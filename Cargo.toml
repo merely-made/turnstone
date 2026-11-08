@@ -164,10 +164,10 @@ chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "
 # stable path-derived ids. Not facade-re-exported by mere (a named facade
 # gap), so a direct git dep.
 uxtree = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["frozen"] }
-# Navigation vocabulary (the r3-owed Back/Forward/Reload): chrome's History
+# Navigation vocabulary (the r3-owed Back/Forward/Reload): backstep's History
 # is the cursor over visited addresses. Not facade-re-exported; direct dep
 # like uxtree.
-chrome = { package = "mere-chrome", git = "https://github.com/merely-made/mere.git", branch = "main" }
+backstep = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 # AccessKit node vocabulary for the projection (matches mere's 0.25 pin).
 accesskit = "0.25"
 # The actor-kernel runtime: the physics + fetch actors wake this shell's
