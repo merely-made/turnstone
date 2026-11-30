@@ -61,7 +61,7 @@ fn the_stitched_tree_is_coherent() {
     }
     let (_, root) = tree.nodes.iter().find(|(id, _)| *id == tree.root).unwrap();
     assert_eq!(root.role(), Role::Window);
-    assert_eq!(root.label(), Some("Turnstone"));
+    assert_eq!(root.label(), Some(app.native_window_title(0).as_str()));
 }
 
 /// The pane structure, the workbench tiling, and the live document's

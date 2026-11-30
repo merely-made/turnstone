@@ -38,7 +38,7 @@ pub(crate) fn project_lens_with_contributions(
         _ => None,
     });
     let mut root = Node::new(Role::Window);
-    root.set_label(lens_window_label(ordinal));
+    root.set_label(app.native_window_title(ordinal + 1));
     let mut tree = stitch(&format!("turnstone/lens/{ordinal}"), root, vec![panes]);
     let mut routes = ActionEnvelopes::new();
     if let Some(pane) = frozen {

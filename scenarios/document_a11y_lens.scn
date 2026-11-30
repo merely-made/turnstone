@@ -13,6 +13,12 @@ settle 30
 assert windows == 2
 assert lens-surface content
 assert no-surface content
-assert a11y window: Turnstone lens 0 >> link: First Gemini >> link: Second Gemini
+assert a11y Lens 1 | Turnstone >> link: First Gemini >> link: Second Gemini
 capture a11y_primary_after_tearout
 capture-lens a11y_lens_document
+act Close workbench tile
+settle 12
+key-window 0 primary+shift+t
+settle 30
+assert lens-surface content
+assert a11y Lens 1 | Turnstone >> link: First Gemini >> link: Second Gemini

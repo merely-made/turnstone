@@ -42,6 +42,14 @@ pub struct ReadingState {
     pub excerpts: BTreeMap<Uuid, String>,
     pub scope: crate::scope_navigation::ScopeState,
     pub load_error: Option<String>,
+    pub(crate) closed: std::collections::VecDeque<ClosedReading>,
+}
+
+pub(crate) struct ClosedReading {
+    pub target: ReadTarget,
+    pub forme: crate::app::FormeRuntimeKey,
+    pub neighbors: Vec<Uuid>,
+    pub anchor: Option<tabard::ReadingAnchor>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReadVisit {
@@ -66,6 +74,65 @@ struct Choice {
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
 }
+impl App {
+    pub(crate) fn reopen_closed_reading(&mut self) -> Vec<Effect> {
+        while let Some(closed) = self.reading.closed.pop_back() {
+            let target = closed.target;
+            if self.forme_for_pane(target.pane) != Some(closed.forme)
+                || !self
+                    .graph_runtimes
+                    .canvas(closed.forme.graph)
+                    .is_some_and(|canvas| canvas.graph().get_node_by_id(target.member).is_some())
+            {
+                continue;
+            }
+            let Some(workbench) = self.workbench_for_pane(target.pane) else {
+                continue;
+            };
+            if workbench.has_tile(target.member) {
+                continue;
+            }
+            let sibling = closed
+                .neighbors
+                .iter()
+                .find(|peer| workbench.has_tile(**peer))
+                .copied();
+            self.capture_scope_origin();
+            if let Some(peer) = sibling
+                && let Some(workbench) = self.workbench_for_pane_mut(target.pane)
+            {
+                let index = closed
+                    .neighbors
+                    .iter()
+                    .position(|m| *m == target.member)
+                    .unwrap_or(0);
+                workbench.open_in_slot_of(target.member, peer);
+                workbench.move_to_stack_index_of(target.member, peer, index);
+            }
+            let mut effects = self.read_visit_in_pane(target.pane, target.member);
+            self.record_scope_reading(target.pane, target.member);
+            self.reading
+                .trails
+                .entry(target.pane)
+                .or_default()
+                .visit(ReadVisit {
+                    graph: closed.forme.graph,
+                    member: target.member,
+                });
+            if let Some(anchor) = closed.anchor {
+                self.reading.anchors.insert(target, anchor.clone());
+                effects.push(Effect::RestoreReadingAnchor { target, anchor });
+            }
+            effects.extend([
+                Effect::SaveReadingPreferences,
+                Effect::FocusPaneWindow(target.pane),
+            ]);
+            return effects;
+        }
+        Vec::new()
+    }
+}
+
 impl ReadingState {
     pub fn preferences(&self, target: ReadTarget) -> tabard::ReadingPreferences {
         self.preferences.get(&target)

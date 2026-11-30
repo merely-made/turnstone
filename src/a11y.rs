@@ -109,9 +109,6 @@ mod lens_window_tests;
 #[path = "a11y/project_app.rs"]
 mod project_app;
 pub use project_app::project_app;
-#[path = "a11y/lens_window_label.rs"]
-mod lens_window_label;
-pub(crate) use lens_window_label::lens_window_label;
 #[path = "a11y/project_lens_with_contributions.rs"]
 mod project_lens_with_contributions;
 pub(crate) use project_lens_with_contributions::project_lens_with_contributions;

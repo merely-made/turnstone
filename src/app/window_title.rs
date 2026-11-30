@@ -1,0 +1,80 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+use super::*;
+
+impl App {
+    /// Name a window from its own visible panes, even while another window has focus.
+    pub(crate) fn window_context(&self, slot: usize) -> String {
+        let layout = if slot == 0 {
+            Some(&self.frisket)
+        } else {
+            self.lenses.get(slot - 1).and_then(Option::as_ref)
+        };
+        let mut titles = Vec::new();
+        if let Some(frame) = layout.and_then(|space| space.outer_workspace().ok()) {
+            for tile in frame.active_ids() {
+                let pane = PaneId(tile.0);
+                if slot == 0 && self.maximized.is_some_and(|id| id != pane) {
+                    continue;
+                }
+                let Some((content, graph)) = frame.panes.get(&tile.0) else {
+                    continue;
+                };
+                let member_title = |member| {
+                    let canvas = self.graph_runtimes.canvas(*graph)?;
+                    let (key, _) = canvas.graph().get_node_by_id(member)?;
+                    Some(canvas.graph().node_display_label(key))
+                };
+                let mut title = match content {
+                    PaneContent::Orrery => self
+                        .sessions
+                        .iter()
+                        .find(|(_, manifest)| manifest.root_graph_id == *graph)
+                        .and_then(|(_, manifest)| manifest.display_name.clone())
+                        .unwrap_or_else(|| "Document graph".into()),
+                    PaneContent::Workbench => self
+                        .workbench_for_pane(pane)
+                        .and_then(|wb| {
+                            let member = self
+                                .follower_context(pane)
+                                .and_then(|ctx| ctx.member)
+                                .filter(|m| {
+                                    wb.slot_views().any(|s| s.members.get(s.active) == Some(m))
+                                })
+                                .or_else(|| {
+                                    wb.slot_views()
+                                        .find_map(|s| s.members.get(s.active).copied())
+                                })?;
+                            member_title(member)
+                        })
+                        .unwrap_or_else(|| "Reading".into()),
+                    PaneContent::Tile(member) => {
+                        member_title(*member).unwrap_or_else(|| "Document".into())
+                    },
+                    _ => pane_label(content),
+                };
+                // Native title APIs accept a single line and X11 rejects embedded NUL.
+                title.retain(|ch| !ch.is_control());
+                if title.trim().is_empty() {
+                    title = pane_label(content);
+                }
+                if !titles.contains(&title) {
+                    titles.push(title);
+                }
+            }
+        }
+        if slot > 0 {
+            titles.push(format!("Lens {slot}"));
+        }
+        if titles.is_empty() {
+            "Workspace".into()
+        } else {
+            titles.join(" · ")
+        }
+    }
+
+    pub(crate) fn native_window_title(&self, slot: usize) -> String {
+        format!("{} | Turnstone", self.window_context(slot))
+    }
+}

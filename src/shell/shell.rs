@@ -148,6 +148,7 @@ pub struct Shell {
     pub(super) pending_lens_capture: Option<std::path::PathBuf>,
     pub(super) pending_lens_capture_window: Option<WindowId>,
     pub(super) window: Option<Arc<dyn Window>>,
+    pub(super) native_title: String,
     /// The common native accessibility publisher for the primary window.
     pub(super) a11y_adapter: Option<crate::shell::a11y_bridge::ForestPublisher>,
     /// Captured actions from the platform thread and their published routes.

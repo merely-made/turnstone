@@ -40,6 +40,7 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 "shift+tab" => Step::Key(EditKey::BackTab),
                 "ctrl+f6" => Step::Key(EditKey::FrameFocus),
                 "ctrl+w" => Step::Key(EditKey::FrameClose),
+                "primary+shift+t" => Step::Key(EditKey::ReopenReading),
                 "backspace" => Step::Key(EditKey::Backspace),
                 "delete" => Step::Key(EditKey::Delete),
                 "up" => Step::Key(EditKey::Up),

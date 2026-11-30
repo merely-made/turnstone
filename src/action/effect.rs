@@ -17,6 +17,7 @@ pub enum Effect {
     CancelResearchSearch,
     ResearchCompare(crate::research_compare::Request),
     SaveReadingPreferences,
+    FocusPaneWindow(crate::panes::PaneId),
     RestoreReadingAnchor {
         target: crate::reading_view::ReadTarget,
         anchor: tabard::ReadingAnchor,

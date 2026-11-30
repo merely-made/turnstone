@@ -218,6 +218,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::Reading(..)
         | Action::WorkbenchActivate(..)
         | Action::CloseWorkbenchTile
+        | Action::ReopenClosedReading
         | Action::WorkbenchStackOnto { .. }
         | Action::WorkbenchSplitBeside { .. }
         | Action::WorkbenchSplitOut { .. }

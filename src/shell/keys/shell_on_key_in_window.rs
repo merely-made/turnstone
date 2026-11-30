@@ -108,6 +108,13 @@ impl Shell {
             }
             return;
         }
+        if !self.app.omnibar.open
+            && !self.app.document_find.open
+            && self.is_reopen_reading_chord(key)
+        {
+            self.act(Action::ReopenClosedReading);
+            return;
+        }
         // Close projection Find before the generic pane/frame Escape path
         // blurs its editable field back to the graph.
         if !self.app.omnibar.open

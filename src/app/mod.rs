@@ -417,6 +417,7 @@ mod navigation_caption;
 pub(crate) use navigation_caption::navigation_caption;
 #[path = "pane_label.rs"]
 mod pane_label;
+mod window_title;
 use pane_label::pane_label;
 #[path = "app_graph_pane_frame.rs"]
 mod app_graph_pane_frame;

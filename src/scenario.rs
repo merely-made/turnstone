@@ -512,6 +512,7 @@ pub enum EditKey {
     KeepCommand,
     FrameFocus,
     FrameClose,
+    ReopenReading,
     BackTab,
 }
 

@@ -473,6 +473,7 @@ impl App {
             Action::OpenInWorkbench => self.open_in_workbench(),
             Action::WorkbenchActivate(member) => self.activate_workbench_member(member),
             Action::CloseWorkbenchTile => self.close_workbench_tile(),
+            Action::ReopenClosedReading => self.reopen_closed_reading(),
             Action::WorkbenchStackOnto { dragged, target } => {
                 self.workbench_stack_onto(dragged, target)
             },

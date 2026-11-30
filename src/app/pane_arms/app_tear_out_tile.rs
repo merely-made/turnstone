@@ -316,6 +316,7 @@ impl App {
             focused.as_ref(),
             &target.member,
         );
+        let forme = self.forme_for_pane(target.pane);
         self.capture_scope_origin();
         let mut effects = if next.is_none() && self.active_pane == Some(target.pane) {
             self.scope_command(crate::scope_navigation::ScopeCommand::To(
@@ -328,6 +329,20 @@ impl App {
             .workbench_for_pane_mut(target.pane)
             .is_some_and(|w| w.close_tile(target.member))
         {
+            if let Some(forme) = forme {
+                self.reading
+                    .closed
+                    .retain(|entry| entry.target != target || entry.forme != forme);
+                if self.reading.closed.len() >= 32 {
+                    self.reading.closed.pop_front();
+                }
+                self.reading.closed.push_back(crate::reading_view::ClosedReading {
+                    target,
+                    forme,
+                    neighbors: stack,
+                    anchor: self.reading.anchors.get(&target).cloned(),
+                });
+            }
             if focused == Some(target.member)
                 && let Some(member) = next
             {

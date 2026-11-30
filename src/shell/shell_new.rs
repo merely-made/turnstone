@@ -440,6 +440,7 @@ impl Shell {
             pending_lens_capture: None,
             pending_lens_capture_window: None,
             window: None,
+            native_title: String::new(),
             a11y_adapter: None,
             a11y_actions: Default::default(),
             a11y_epoch: None,

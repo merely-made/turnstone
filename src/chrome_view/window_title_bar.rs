@@ -13,7 +13,7 @@ pub(super) fn caption_width(zoom: f32) -> f32 {
     }
 }
 
-pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: usize) -> ChromeView {
+pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome) -> ChromeView {
     let height = navigation_height(state.zoom).max(win.titlebar_insets.height);
     let merged = win.primary && state.shellbar_visible && !state.layout.toolbar_bottom;
     let title: cambium::TitleBarSlot<ChromeState> = Box::new(
@@ -26,10 +26,8 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
                     "span",
                     if merged {
                         String::new()
-                    } else if win.primary {
-                        "Workspace".into()
                     } else {
-                        format!("Lens {slot}")
+                        win.context.clone()
                     },
                 )
                 .attr("class", "turnstone-title-context"),

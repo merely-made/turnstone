@@ -70,6 +70,6 @@ pub(super) fn project_app_capturing(
         _ => None,
     });
     let mut root = Node::new(Role::Window);
-    root.set_label("Turnstone");
+    root.set_label(app.native_window_title(0));
     stitch("turnstone", root, vec![chrome, panes])
 }

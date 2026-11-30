@@ -125,6 +125,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Read document", Action::SetWorkspaceMap(false)),
         ("Show document in map", Action::SetWorkspaceMap(true)),
         ("Close workbench tile", Action::CloseWorkbenchTile),
+        ("Reopen closed reading", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),
         ("Empty recycle bin", Action::EmptyRecycleBin),
         ("Close pane", Action::CloseActivePane),

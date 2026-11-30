@@ -18,6 +18,13 @@ impl Shell {
     /// layer (transparent-cleared, alpha-blended) above when the omnibar is
     /// open. Chains another redraw while the canvas is still animating.
     pub(in super::super) fn render(&mut self) -> bool {
+        if let Some(window) = &self.window {
+            let title = self.app.native_window_title(0);
+            if self.native_title != title {
+                window.set_title(&title);
+                self.native_title = title;
+            }
+        }
         for action in self.live_settings.take_actions() {
             self.act(action);
         }

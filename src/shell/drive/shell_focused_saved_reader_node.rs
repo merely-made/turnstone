@@ -185,6 +185,7 @@ impl Shell {
             EditKey::Tab | EditKey::BackTab => (WinitKey::Named(WinitNamedKey::Tab), false),
             EditKey::FrameFocus => (WinitKey::Named(WinitNamedKey::F6), true),
             EditKey::FrameClose => (WinitKey::Character("w".into()), true),
+            EditKey::ReopenReading => (WinitKey::Character("T".into()), !cfg!(target_os = "macos")),
             EditKey::Backspace => (WinitKey::Named(WinitNamedKey::Backspace), false),
             EditKey::Delete => (WinitKey::Named(WinitNamedKey::Delete), false),
             EditKey::Up => (WinitKey::Named(WinitNamedKey::ArrowUp), false),
@@ -206,10 +207,16 @@ impl Shell {
             EditKey::KeepCommand => (WinitKey::Character("d".into()), true),
         };
         let previous_ctrl = self.ctrl;
+        let previous_meta = self.meta;
         let previous_shift = self.shift;
+        self.meta |= cfg!(target_os = "macos") && matches!(key, EditKey::ReopenReading);
         self.shift |= matches!(
             key,
-            EditKey::BackTab | EditKey::ShiftRight | EditKey::ShiftLeft | EditKey::ShiftEnter
+            EditKey::BackTab
+                | EditKey::ShiftRight
+                | EditKey::ShiftLeft
+                | EditKey::ShiftEnter
+                | EditKey::ReopenReading
         );
         self.ctrl |= ctrl;
         // Match the text accompanying a native winit key press. In
@@ -239,6 +246,7 @@ impl Shell {
             self.on_key_in_window(window, size, &winit_key);
         }
         self.ctrl = previous_ctrl;
+        self.meta = previous_meta;
         self.shift = previous_shift;
         Ok(())
     }

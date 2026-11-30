@@ -342,6 +342,7 @@ impl ChromeSurfaces {
                 win.h = h / win.scale;
                 win.caption = caption.clone();
                 win.primary = slot == 0;
+                win.context = app.window_context(slot);
                 win.titlebar_insets = chrome
                     .titlebar_insets
                     .get(&slot)

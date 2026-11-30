@@ -130,6 +130,7 @@ enum DecisionCard {
 /// `scale`, the layout scale its retained layout rasterizes at.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct WindowChrome {
+    context: String,
     w: f32,
     h: f32,
     caption: Option<String>,

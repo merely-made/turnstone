@@ -135,8 +135,9 @@ impl ApplicationHandler for Shell {
         if self.window.is_some() {
             return;
         }
+        self.native_title = self.app.native_window_title(0);
         let attributes = super::super::titlebar::window_attributes()
-            .with_title("Turnstone")
+            .with_title(&self.native_title)
             .with_surface_size(PhysicalSize::new(self.width, self.height))
             // Hidden at creation on purpose: the AccessKit adapter must be
             // installed before the window is first shown, and a window that
@@ -153,7 +154,7 @@ impl ApplicationHandler for Shell {
             window.as_ref(),
             self.a11y_actions.clone(),
             self.proxy.clone(),
-            "Turnstone",
+            &self.native_title,
         ));
         window.set_visible(true);
         let size = window.surface_size();

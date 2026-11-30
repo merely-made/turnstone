@@ -60,8 +60,9 @@ impl Shell {
                 continue;
             };
             let shared_core = primary.shared_core();
+            let title = self.app.native_window_title(ordinal + 1);
             let attributes = super::super::titlebar::window_attributes()
-                .with_title("Turnstone — lens")
+                .with_title(&title)
                 .with_visible(false)
                 .with_surface_size(PhysicalSize::new(800u32, 600u32));
             let Ok(window) = event_loop.create_window(attributes) else {
@@ -84,7 +85,7 @@ impl Shell {
                         window.as_ref(),
                         a11y_actions.clone(),
                         self.proxy.clone(),
-                        &crate::a11y::lens_window_label(ordinal),
+                        &title,
                     );
                     window.request_redraw();
                     let owner = self
@@ -104,6 +105,7 @@ impl Shell {
                         id,
                         LensWindow {
                             window,
+                            native_title: title,
                             host: Some(host),
                             recovery,
                             width: size.width.max(1),

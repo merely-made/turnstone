@@ -33,11 +33,16 @@ impl Shell {
         if self.poll_live_settings() {
             self.request_redraw();
         }
-        let Some(lens) = self.lens_windows.get(&id) else {
+        let Some(lens) = self.lens_windows.get_mut(&id) else {
             self.native_frames.cancel(id);
             return presented;
         };
         let (lw, lh, ordinal) = (lens.width, lens.height, lens.ordinal);
+        let title = self.app.native_window_title(ordinal + 1);
+        if lens.native_title != title {
+            lens.window.set_title(&title);
+            lens.native_title = title;
+        }
         let Some(host) = lens.host.as_ref() else {
             self.native_frames.cancel(id);
             return presented;

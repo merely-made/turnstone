@@ -593,6 +593,7 @@ pub enum Action {
     /// Close the focused node's workbench tile (its cell collapses when
     /// emptied). A no-op when the focused node has no tile.
     CloseWorkbenchTile,
+    ReopenClosedReading,
     /// Stack `dragged` into the cell holding `target` — the tab-drag gesture's
     /// lowering (platen's `move_to_slot_of`).
     WorkbenchStackOnto {

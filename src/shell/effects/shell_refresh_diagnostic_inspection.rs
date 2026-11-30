@@ -410,6 +410,22 @@ impl Shell {
                 Effect::TrashSession { .. } | Effect::SwitchSession { .. } => {
                     self.effect_trash_session(effect)
                 },
+                Effect::FocusPaneWindow(pane) => {
+                    let slot = self.app.pane_window_slot(pane);
+                    if slot as u64 != self.input_window {
+                        let window = if slot == 0 {
+                            self.window.as_ref()
+                        } else {
+                            self.lens_windows
+                                .values()
+                                .find(|lens| lens.ordinal + 1 == slot)
+                                .map(|lens| &lens.window)
+                        };
+                        if let Some(window) = window {
+                            window.focus_window();
+                        }
+                    }
+                },
                 Effect::SpawnContent { .. } | Effect::UpdateContent { .. } => {
                     self.effect_spawn_content(effect)
                 },

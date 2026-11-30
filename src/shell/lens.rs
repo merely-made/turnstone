@@ -35,6 +35,7 @@ use super::{CompositeLayer, PlannedLayer, PlannedScene, Shell, capture_composed,
 /// cursor, and graph gesture capture.
 pub(super) struct LensWindow {
     pub(super) window: Arc<dyn Window>,
+    pub(super) native_title: String,
     pub(super) host: Option<SurfaceHost>,
     pub(super) recovery: super::WindowRecovery,
     pub(super) width: u32,

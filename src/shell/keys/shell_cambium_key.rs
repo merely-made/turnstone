@@ -72,6 +72,18 @@ impl Shell {
         true
     }
 
+    pub(super) fn is_reopen_reading_chord(&self, key: &WinitKey) -> bool {
+        let command = if cfg!(target_os = "macos") {
+            self.meta && !self.ctrl
+        } else {
+            self.ctrl && !self.meta
+        };
+        command
+            && self.shift
+            && !self.alt
+            && matches!(key, WinitKey::Character(s) if s.eq_ignore_ascii_case("t"))
+    }
+
     /// Deliver a key directly to a focused frame-streaming surface. Document
     /// sessions keep their semantic scroll-key path below; a browser surface
     /// needs the platform-style key stream itself. Escape intentionally falls
@@ -96,6 +108,7 @@ impl Shell {
         if self.app.omnibar.open
             || self.app.user_agent_decision.is_open()
             || self.app.document_find.open
+            || self.is_reopen_reading_chord(key)
             || (self.ctrl && is_claimed_ctrl_chord(key))
             || (self.meta
                 && matches!(key, WinitKey::Character(value) if value.eq_ignore_ascii_case("f")))

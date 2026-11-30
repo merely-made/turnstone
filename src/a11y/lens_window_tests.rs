@@ -63,7 +63,8 @@ fn lens_projection_identity_keeps_retained_links_per_window_and_refuses_missing_
                 A11yRoute::WindowCaption(cambium_rootstock::WindowCommand::Close)
             );
         }
-        let expected = format!("Turnstone lens {ordinal}");
+        let expected = app.native_window_title(ordinal + 1);
+        assert!(expected.contains(&format!("Lens {}", ordinal + 1)));
         assert_eq!(window.1.label(), Some(expected.as_str()));
         assert!(
             retained_ids
