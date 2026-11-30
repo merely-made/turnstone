@@ -9,7 +9,12 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     let notes = temp.path().join("notes");
     fs::create_dir(&notes).unwrap();
     let path = notes.join("field.knot");
-    let (source, target) = crate::knot_saved_citations::tests::fixture();
+    let (passage, target) = crate::knot_saved_citations::tests::fixture();
+    let earlier = passage
+        .replace("start=11&end=15", "start=0&end=4")
+        .replace("\"start\":11", "\"start\":0")
+        .replace("\"end\":15", "\"end\":4");
+    let source = format!("{passage}\n{passage}\n{earlier}");
     fs::write(&path, &source).unwrap();
     let (hub, _) = KnotHub::host(
         HostedKnot::Directory { root: notes },
@@ -34,13 +39,55 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     let offered = note.research_clip_handle().unwrap();
     let reader = crate::saved_sources::address(&target).unwrap();
     let expected_source = blake3::hash(source.as_bytes());
-    note.runner.update(|state| {
-        state.requests.push(AuthoringRequest::OpenSavedCitation {
-            address: reader.clone(),
-            expected_source,
-        })
-    });
-    assert_eq!(note.run_authoring_requests(), Some(reader.clone()));
+    for selector in [
+        taproot::Selector::class("knot-saved-citation").containing("Read saved passage 1: A1"),
+        taproot::Selector::class("knot-quote-wire")
+            .with_attr("aria-label", "Quote 2 in this note to A1, Characters 12–15"),
+    ] {
+        assert!(
+            matches!(click_citation(&mut note, &selector), SessionClick::Navigate(address) if address == reader)
+        );
+    }
+    {
+        let dom = note.dom.borrow();
+        for selector in [
+            taproot::Selector::class("knot-quote-share")
+                .with_attr("aria-label", "2 of 2 saved passages"),
+            taproot::Selector::class("knot-passage-range").containing("Characters 12–15"),
+            taproot::Selector::class("knot-passage-range").containing("Characters 1–4"),
+        ] {
+            assert_eq!(
+                taproot::matching_classes(&dom, &selector).len(),
+                1,
+                "{selector:?}"
+            );
+        }
+    }
+    assert!(matches!(
+        click_citation(
+            &mut note,
+            &taproot::Selector::class("knot-quote-reverse")
+                .with_attr("data-key", "quote-reverse-1"),
+        ),
+        SessionClick::Handled
+    ));
+    {
+        let dom = note.dom.borrow();
+        let marked =
+            taproot::Selector::class("knot-quote-wire").with_attr("data-reverse-match", "true");
+        assert_eq!(taproot::matching_classes(&dom, &marked).len(), 2);
+        for label in ["Quote 1 in this note", "Quote 2 in this note"] {
+            let backlink = taproot::Selector::class("knot-quote-backlink").containing(label);
+            assert_eq!(taproot::matching_classes(&dom, &backlink).len(), 1);
+        }
+        let unmatched =
+            taproot::Selector::class("knot-quote-wire").with_attr("data-reverse-match", "false");
+        let different_range = taproot::Selector::class("knot-quote-wire")
+            .with_attr("aria-label", "Quote 3 in this note to A1, Characters 1–4");
+        let unmatched = taproot::matching_classes(&dom, &unmatched);
+        assert_eq!(unmatched.len(), 1);
+        assert_eq!(unmatched, taproot::matching_classes(&dom, &different_range));
+    }
     focus_editor(&mut note);
     type_text(&mut note, "Local unsaved commentary.");
     assert!(note.research_clip_handle().is_err());
@@ -93,6 +140,21 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
             .unwrap()
             .contains("Stale clip must not appear")
     );
+}
+
+fn click_citation(note: &mut KnotDocumentSession, selector: &taproot::Selector) -> SessionClick {
+    let _ = note.frame(900, 600);
+    let (x, y, w, h) = {
+        let dom = note.dom.borrow();
+        let matches = taproot::matching_classes(&dom, selector);
+        let [node] = matches.as_slice() else {
+            panic!("expected one citation control, got {matches:?}");
+        };
+        note.layout
+            .painted_rect(&dom, *node)
+            .expect("painted citation control")
+    };
+    note.click_at(x + w / 2.0, y + h / 2.0)
 }
 
 #[test]
@@ -295,6 +357,7 @@ fn projected_action_is_probe_drivable_by_instance_identity() {
             status: AuthoringStatus::Current,
             detail: String::new(),
             requests: Vec::new(),
+            citations: None,
             resolve_available: true,
             run_available: true,
             derived: None,

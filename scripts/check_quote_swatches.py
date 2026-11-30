@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Exercise a research note's quote wires and source tiles after an offline restart.
+
+Run on a desktop with an authoring-enabled Turnstone and Graphshell's Unix
+private_workshop_fixture. Pass their executable paths and a new receipt directory.
+"""
+import argparse
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+from threading import Thread
+
+
+QUOTE = "Keep the earlier title in the index."
+CORRECTION = "The second proof corrected the page numbers."
+PROOF = "Proof copy"
+EDITOR = "Editorial history"
+PAGES = {
+    "proof": (PROOF, f"The café proof arrived on Tuesday. {QUOTE} {CORRECTION}"),
+    "editor": (EDITOR, f"An editor’s note quotes the proof. {QUOTE} The note survives."),
+}
+REPO = Path(__file__).resolve().parents[1]
+
+
+def clip(title, literal, ordinal):
+    context = """choose-suggestion Search settings
+choose-suggestion Characters around each match
+insert 0
+choose-suggestion Enter a value
+key escape
+act Search saved sources
+choose-suggestion Search options
+""" if ordinal == 1 else ""
+    return f"""act Search saved sources
+choose-suggestion Search options
+{context}choose-suggestion Search mode
+choose-suggestion Phrase
+insert {literal}
+settle 8
+wait-research-search 240
+choose-suggestion {title}
+wait-saved-reader 600
+assert snap saved-reader-quote == {literal}
+record-saved-sources selected_{ordinal}
+act Open Inspector pane
+settle 8
+scroll 855 445 100000
+settle 5
+click surface:inspector role:button Research tools
+settle 5
+scroll 855 445 100000
+settle 5
+click surface:inspector role:button Clip saved passage
+settle 60
+act Open research note
+settle 30
+assert text quotes {ordinal}
+"""
+
+
+def seed(origin):
+    steps = "act New session\nsettle 8\nact New research note\nsettle 30\n"
+    for index, slug in enumerate(PAGES, 1):
+        steps += f"""open {origin}/{slug}.html
+settle 45
+act Save source and keep
+settle 25
+record-source-captures keep_{index}
+wait-source-capture 600 {index} saved
+"""
+    # Four authored assertions over three distinct kept passages.
+    steps += "act Open Inspector pane\nsettle 8\nact Open research note\nsettle 30\n"
+    for index, (title, literal) in enumerate(
+        [(PROOF, QUOTE), (PROOF, CORRECTION), (EDITOR, QUOTE), (PROOF, QUOTE)], 1
+    ):
+        steps += clip(title, literal, index)
+    return steps + "act id:session:save\nsettle 20\n"
+
+
+def inspect(selected):
+    note = "act Open research note\nsettle 25\nassert snap saved-reader-state == None\n"
+
+    def select_group(index):
+        other = 2 if index == 1 else 1
+        return (f"click surface:knot key:quote-share-{other}\nsettle 3\n"
+                f"click surface:knot key:quote-share-{index}\nsettle 3\n")
+
+    steps = ("assert snap network-offline == true\nact Open Inspector pane\n"
+             "settle 3\nact Close pane\nsettle 8\n" + note + select_group(1))
+    steps += """assert text 2 of 3 passages
+assert text 1 of 3 passages
+assert text Read saved passage 1: Proof copy
+assert text Read saved passage 2: Proof copy
+click surface:knot key:quote-reverse-1
+settle 3
+assert text Quotes of this passage
+assert text Quote 1 in this note
+assert text Quote 4 in this note
+click surface:knot key:quote-backlink-4
+settle 3
+capture reverse
+"""
+    for key, slug, literal, name, index in [
+        ("quote-wire-4 @aria-pressed=true", "proof", QUOTE, "wire", 3),
+        ("quote-passage-1", "proof", QUOTE, "member", 0),
+        ("quote-passage-2", "proof", CORRECTION, "other_member", 1),
+        ("quote-passage-3", "editor", QUOTE, "other_capture", 2),
+    ]:
+        target = selected[index]
+        selector = target["selector"]
+        if key.startswith("quote-passage"):
+            steps += select_group(2 if slug == "editor" else 1)
+        steps += f"""click surface:knot key:{key}
+settle 12
+wait-saved-reader 600
+assert snap saved-reader-quote == {literal}
+assert snap saved-reader-origin ~ /{slug}.html
+assert snap saved-reader-manifest == {target["key"]["annotation_manifest"]}
+assert snap saved-reader-selector == {selector["start"]}..{selector["end"]}
+record-saved-sources {name}
+"""
+        if name == "wire":
+            steps += "capture quoted_passage\n"
+        steps += note
+    return steps
+
+
+def run_app(binary, profile, endpoint, output, steps, offline):
+    output.mkdir()
+    scenario = output / "run.scn"
+    scenario.write_text("resize 1024 600\nsettle 20\nkey escape\n" + steps, encoding="utf-8")
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith(("TURNSTONE_", "GRAPHSHELL_", "MERE_", "PERSONAE_"))}
+    for key in ("XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "MERE_ROOT"):
+        env[key] = str(profile / key)
+    env.update(TURNSTONE_ROOT=str(profile / "app"), GRAPHSHELL_APP_ENDPOINT=endpoint,
+               TURNSTONE_CAPTURE_DIR=str(output), TURNSTONE_SCENARIO=str(scenario),
+               TURNSTONE_OFFLINE=str(int(offline)), TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT="1",
+               RUST_LOG="warn")
+    with (output / "app.log").open("w") as log:
+        subprocess.run([binary], cwd=REPO, env=env, stdout=log, stderr=subprocess.STDOUT,
+                       check=True, timeout=480)
+    result = (output / "scenario.done").read_text()
+    if not result.startswith("RESULT ok"):
+        raise RuntimeError(result)
+
+
+def read_target(directory, name, origin, slug, literal):
+    snapshot = json.loads((directory / f"{name}.saved-sources.json").read_text())
+    matches = []
+    for reader in snapshot["readers"]:
+        body, target = reader["content"], reader["target"]
+        if reader["phase"] != "Ready" or not body or body["origin"] != f"{origin}/{slug}.html":
+            continue
+        sel = target["selector"]
+        if sel and body["text"][sel["start"]:sel["end"]] == literal:
+            if target not in matches:
+                matches.append(target)
+    if len(matches) != 1:
+        raise RuntimeError(f"{name}: expected one exact saved reader, found {len(matches)}")
+    return matches[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("binary", "broker", "output"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    with args.binary.open("rb") as binary:
+        binary_hash = hashlib.file_digest(binary, "sha256").hexdigest()
+    with tempfile.TemporaryDirectory(prefix="ts-quotes-") as tmp:
+        profile = Path(tmp)
+        site = profile / "site"
+        site.mkdir()
+        for slug, (title, body) in PAGES.items():
+            (site / f"{slug}.html").write_text(
+                f"<!doctype html><meta charset=utf-8><title>{title}</title><p>{body}</p>",
+                encoding="utf-8")
+        with (output / "broker.log").open("w") as log, subprocess.Popen(
+            [args.broker.resolve(), profile / "custody"], text=True, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=log
+        ) as broker:
+            try:
+                ready = json.loads(broker.stdout.readline())
+                if not (ready["ready"] and ready["synthetic"] and ready["pid"] == broker.pid):
+                    raise RuntimeError("Expected the synthetic custody broker")
+                handler = partial(SimpleHTTPRequestHandler, directory=site)
+                with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+                    host, port = server.server_address
+                    origin = f"http://{host}:{port}"
+                    thread = Thread(target=server.serve_forever, daemon=True)
+                    thread.start()
+                    try:
+                        run_app(args.binary.resolve(), profile, ready["endpoint"],
+                                output / "seed", seed(origin), False)
+                    finally:
+                        server.shutdown()
+                        thread.join()
+                try:
+                    socket.create_connection((host, port), timeout=2).close()
+                except ConnectionRefusedError:
+                    pass
+                else:
+                    raise RuntimeError("The origin is still accepting connections")
+                cold = output / "offline"
+                selected = [read_target(output / "seed", f"selected_{n}", origin, slug, literal)
+                            for n, (slug, literal) in enumerate(
+                                [("proof", QUOTE), ("proof", CORRECTION), ("editor", QUOTE),
+                                 ("proof", QUOTE)], 1)]
+                if selected[0] != selected[3]:
+                    raise RuntimeError("The two clips selected different saved passages")
+                run_app(args.binary.resolve(), profile, ready["endpoint"], cold,
+                        inspect(selected), True)
+                wire = read_target(cold, "wire", origin, "proof", QUOTE)
+                member = read_target(cold, "member", origin, "proof", QUOTE)
+                other = read_target(cold, "other_member", origin, "proof", CORRECTION)
+                editor = read_target(cold, "other_capture", origin, "editor", QUOTE)
+                if not (selected == [wire, other, editor, member]
+                        and wire == member and wire != other and wire["key"] == other["key"]
+                        and wire["key"] != editor["key"]):
+                    raise RuntimeError("Wire and membership do not identify the expected targets")
+                with args.binary.open("rb") as binary:
+                    if hashlib.file_digest(binary, "sha256").hexdigest() != binary_hash:
+                        raise RuntimeError("Turnstone changed during the replay")
+                (output / "result.json").write_text(json.dumps({
+                    "turnstone_sha256": binary_hash,
+                    "origin_refused_before_restart": True,
+                    "unique_passages": len({json.dumps(t, sort_keys=True) for t in selected}),
+                    "quote_occurrences": len(selected),
+                    "quotes_of_first_passage": [n for n, t in enumerate(selected, 1) if t == wire],
+                    "wire_and_member": wire,
+                    "second_proof_passage": other, "editorial_copy": editor,
+                }, indent=2) + "\n")
+            finally:
+                if broker.poll() is None:
+                    broker.communicate("quit\n", timeout=30)
+
+
+if __name__ == "__main__":
+    main()

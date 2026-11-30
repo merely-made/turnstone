@@ -123,8 +123,15 @@ impl Shell {
             let url = content_link_target(&self.app, node, &navigation.request.address);
             if super::practice_audio::blocks_content_navigation(&url) {
                 tracing::debug!(%node, "content navigation cannot open a native recording practice pane");
-            } else if !self.app.peek_inline_reference(node, &url) {
-                self.act(Action::OpenAddress(url));
+            } else {
+                let from_knot = self.content_sessions.session(&node).is_some_and(|session| {
+                    session
+                        .as_any_ref()
+                        .is::<crate::knot_authoring::KnotDocumentSession>()
+                });
+                if let Some(action) = content_navigation(&mut self.app, node, from_knot, url) {
+                    self.act(action);
+                }
             }
             acted = true;
         }
@@ -175,6 +182,87 @@ impl Shell {
                 SessionFocusDirection::Forward
             }),
         )
+    }
+}
+
+fn content_navigation(
+    app: &mut crate::app::App,
+    source: uuid::Uuid,
+    from_knot: bool,
+    url: String,
+) -> Option<Action> {
+    // A saved passage in a Knot note is an exact reader intent. Its durable
+    // graph member can already exist after a restart. OpenAddress owns the
+    // current-session admission and custody checks on every explicit open.
+    let exact_passage = from_knot
+        && crate::saved_sources::parse_address(&url).is_ok_and(|target| {
+            target.is_some_and(|target| {
+                target.selector.is_some()
+                    && crate::saved_sources::address(&target).as_deref() == Ok(url.as_str())
+            })
+        });
+    if exact_passage || !app.peek_inline_reference(source, &url) {
+        Some(Action::OpenAddress(url))
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+
+    #[test]
+    fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
+        let mut app = crate::app::App::test_stub();
+        let pane = app.default_graph_pane();
+        let reference = "https://reference.test/";
+        app.update(Action::OpenAddress("file:///research.knot".into()));
+        let note = app.graph_pane_focused_member(pane).unwrap();
+        let mut passage = crate::saved_sources::Target {
+            key: crate::saved_sources::Key {
+                session: app.session_id,
+                graph: app.graph_for_pane(pane).unwrap(),
+                node: uuid::Uuid::new_v4(),
+                annotation_manifest: format!("sealed-v1:{}", eidetic::Hash::of(b"capture")),
+            },
+            text_hash: eidetic::Hash::of(b"one passage").to_string(),
+            selector: Some(crate::saved_sources::Selector { start: 0, end: 3 }),
+        };
+        let exact = crate::saved_sources::address(&passage).unwrap();
+        passage.selector = None;
+        let whole = crate::saved_sources::address(&passage).unwrap();
+        app.with_graph_pane(pane, |canvas| {
+            for address in [exact.as_str(), whole.as_str(), reference] {
+                canvas.open_member_as_new_node(Some(note), address);
+            }
+        })
+        .unwrap();
+
+        let action = content_navigation(&mut app, note, true, exact.clone());
+        assert!(matches!(&action, Some(Action::OpenAddress(url)) if url == &exact));
+        assert!(app.reading.cards.peek.is_none());
+        app.update(action.unwrap());
+        assert!(app.take_events().iter().any(|event| matches!(event,
+            crate::observe::AppEvent::AffordanceUnavailable { what: "saved-source", target }
+            if target == "This saved source is not attached in the current session"
+        )));
+
+        for (from_knot, address) in [
+            (true, reference),
+            (true, whole.as_str()),
+            (false, exact.as_str()),
+        ] {
+            assert!(content_navigation(&mut app, note, from_knot, address.into()).is_none());
+            assert_eq!(
+                app.reading
+                    .cards
+                    .peek
+                    .as_ref()
+                    .map(|target| target.address.as_str()),
+                Some(address)
+            );
+        }
     }
 }
 

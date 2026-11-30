@@ -123,6 +123,7 @@ impl KnotDocumentSession {
             status: AuthoringStatus::Current,
             detail: String::new(),
             requests: Vec::new(),
+            citations: None,
             resolve_available,
             run_available,
             derived: opened.binding.editable.derived,

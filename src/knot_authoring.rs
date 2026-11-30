@@ -302,6 +302,7 @@ struct AuthoringState {
     /// Toolbar commands in the order they were asked for, drained after
     /// dispatch.
     requests: Vec<AuthoringRequest>,
+    citations: Option<authoring_view::CitationSelection>,
     resolve_available: bool,
     run_available: bool,
     derived: Option<DerivedTextV1>,

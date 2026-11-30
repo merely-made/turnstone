@@ -3,6 +3,10 @@
 
 use super::*;
 
+#[path = "citation_view.rs"]
+mod citation_view;
+pub(super) use citation_view::CitationSelection;
+
 pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
     let mut styles = state
         .editor
@@ -169,30 +173,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             .attr("data-projection-intent", receipt.intent.clone())
             .attr("data-intent-result", receipt.result_word())
     });
-    let mut citations: Vec<AuthoringView> = Vec::new();
-    match crate::knot_saved_citations::controls(state.editor.source()) {
-        Ok(controls) => {
-            let expected_source = blake3::hash(state.editor.source().as_bytes());
-            for (label, address) in controls {
-                citations.push(Box::new(
-                    button(
-                        label,
-                        move |state: &mut AuthoringState, _click: PointerClick| {
-                            state.requests.push(AuthoringRequest::OpenSavedCitation {
-                                address: address.clone(),
-                                expected_source,
-                            });
-                        },
-                    )
-                    .attr("class", "knot-saved-citation"),
-                ));
-            }
-        },
-        Err(error) => citations.push(Box::new(el::<_, AuthoringState, ()>(
-            "div",
-            format!("Saved citations unavailable: {error}"),
-        ))),
-    }
+    let citations = citation_view::view(state);
     let editor = el::<_, AuthoringState, ()>("div", field).attr("class", "knot-editor-wrap");
     let readout = el::<_, AuthoringState, ()>(
         "div",
@@ -205,7 +186,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             (
                 toolbar,
                 intent_receipt,
-                el("div", citations).attr("class", "knot-citations"),
+                citations,
                 el("div", (editor, readout)).attr("class", "knot-body"),
             ),
         )

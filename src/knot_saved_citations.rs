@@ -4,14 +4,103 @@
 //! The product's private-reader navigation over Knot-owned citation records.
 //! No origin fetch, new evidence format, or alternate text resolver.
 use chirograph::{KnotClipArtifactRoleV1, KnotClipSelectorV1};
+use std::collections::{HashMap, HashSet};
+
+use crate::saved_sources::{Key, Target, address, parse_address};
+
+/// One citation block in the current Knot note revision. Repeated citations
+/// have separate handles even when they open the same exact passage.
+pub(crate) struct Occurrence {
+    pub id: String,
+    pub ordinal: usize,
+    pub address: String,
+    pub target: Target,
+    pub title: String,
+}
+
+pub(crate) struct Passage {
+    pub address: String,
+    pub target: Target,
+    pub title: String,
+}
+
+pub(crate) struct SourceGroup {
+    pub key: Key,
+    pub passages: Vec<Passage>,
+}
+
+pub(crate) struct Inventory {
+    pub occurrences: Vec<Occurrence>,
+    pub groups: Vec<SourceGroup>,
+}
+
+impl Inventory {
+    pub fn occurrences_for<'a>(
+        &'a self,
+        target: &'a Target,
+    ) -> impl Iterator<Item = &'a Occurrence> {
+        self.occurrences
+            .iter()
+            .filter(move |occurrence| &occurrence.target == target)
+    }
+}
+
+/// Read this note's exact saved passage citations. Grouping retains the first
+/// appearance of each source and counts each full passage target once.
+pub(crate) fn inventory(source: &str) -> Result<Inventory, String> {
+    let occurrences = saved_occurrences(source)?;
+    let mut groups: Vec<SourceGroup> = Vec::new();
+    let mut group_indexes = HashMap::new();
+    let mut seen_targets = HashSet::new();
+    for occurrence in &occurrences {
+        if !seen_targets.insert(&occurrence.target) {
+            continue;
+        }
+        let key = &occurrence.target.key;
+        let index = *group_indexes.entry(key).or_insert_with(|| {
+            let index = groups.len();
+            groups.push(SourceGroup {
+                key: key.clone(),
+                passages: Vec::new(),
+            });
+            index
+        });
+        groups[index].passages.push(Passage {
+            address: occurrence.address.clone(),
+            target: occurrence.target.clone(),
+            title: occurrence.title.clone(),
+        });
+    }
+    Ok(Inventory {
+        occurrences,
+        groups,
+    })
+}
 
 pub(crate) fn controls(source: &str) -> Result<Vec<(String, String)>, String> {
-    let mut controls = Vec::new();
-    for citation in knot::clip_citations(source.as_bytes())? {
+    Ok(saved_occurrences(source)?
+        .into_iter()
+        .enumerate()
+        .map(|(index, occurrence)| {
+            (
+                format!("Read saved passage {}: {}", index + 1, occurrence.title),
+                occurrence.address,
+            )
+        })
+        .collect())
+}
+
+fn saved_occurrences(source: &str) -> Result<Vec<Occurrence>, String> {
+    let mut occurrences = Vec::new();
+    let revision = eidetic::Hash::of(source.as_bytes()).to_hex();
+    for (index, citation) in knot::clip_citations(source.as_bytes())?
+        .into_iter()
+        .enumerate()
+    {
         if !citation.source_url.starts_with("mere://saved-source/") {
             continue;
         }
-        let target = crate::saved_sources::parse_address(&citation.source_url)?
+        let target = parse_address(&citation.source_url)?
             .ok_or("The saved citation has no private reader identity.")?;
         let range = target
             .selector
@@ -19,7 +108,7 @@ pub(crate) fn controls(source: &str) -> Result<Vec<(String, String)>, String> {
             .ok_or("The saved citation has no exact range.")?;
         let mut whole = target.clone();
         whole.selector = None;
-        let canonical = crate::saved_sources::address(&whole)?;
+        let canonical = address(&whole)?;
         let references: Vec<_> = citation
             .evidence
             .iter()
@@ -50,16 +139,16 @@ pub(crate) fn controls(source: &str) -> Result<Vec<(String, String)>, String> {
         if positions != vec![(range.start as u64, range.end as u64)] {
             return Err("The saved citation's scalar range differs from its reader target.".into());
         }
-        controls.push((
-            format!(
-                "Read saved passage {}: {}",
-                controls.len() + 1,
-                citation.title.as_deref().unwrap_or("Saved source")
-            ),
-            citation.source_url,
-        ));
+        let ordinal = index + 1;
+        occurrences.push(Occurrence {
+            id: format!("{revision}-{ordinal}"),
+            ordinal,
+            address: citation.source_url,
+            target,
+            title: citation.title.unwrap_or_else(|| "Saved source".into()),
+        });
     }
-    Ok(controls)
+    Ok(occurrences)
 }
 
 #[cfg(test)]
@@ -133,5 +222,38 @@ pub(crate) mod tests {
             controls(&source.replace("```knot.clip.provenance\n", "```knot.clip.provenance\n{"))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn inventory_keeps_occurrences_and_counts_exact_passages_once() {
+        let (source, target) = fixture();
+        let address = crate::saved_sources::address(&target).unwrap();
+        let external = source.replace(&address, "https://external.test/passage");
+        let earlier = source
+            .replace("start=11&end=15", "start=0&end=4")
+            .replace("\"start\":11", "\"start\":0")
+            .replace("\"end\":15", "\"end\":4");
+        let other_capture = source.replace(
+            &eidetic::Hash::of(b"A1").to_hex(),
+            &eidetic::Hash::of(b"B1").to_hex(),
+        );
+        let note = format!("{source}\n{external}\n{source}\n{earlier}\n{other_capture}");
+        let reading = inventory(&note).unwrap();
+        let occurrences = reading.occurrences_for(&target).collect::<Vec<_>>();
+        assert_eq!(occurrences.len(), 2);
+        assert_eq!((occurrences[0].ordinal, occurrences[1].ordinal), (1, 3));
+        assert_ne!(occurrences[0].id, occurrences[1].id);
+        assert_eq!(reading.groups.len(), 2);
+        assert_eq!(reading.groups[0].key, target.key);
+        assert_eq!(reading.groups[0].passages.len(), 2);
+        assert_eq!(reading.groups[0].passages[0].target, target);
+        assert_eq!(reading.groups[0].passages[0].address, address);
+        assert_eq!(reading.groups[0].passages[0].title, "A1");
+        assert_ne!(reading.groups[1].key, target.key);
+        assert_eq!(reading.groups[1].passages.len(), 1);
+        assert_eq!(controls(&note).unwrap()[1].0, "Read saved passage 2: A1");
+
+        let edited = inventory(&format!("{note}\nAn edit to the note.\n")).unwrap();
+        assert_ne!(reading.occurrences[0].id, edited.occurrences[0].id);
     }
 }

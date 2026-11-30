@@ -4,6 +4,10 @@
 use super::*;
 use muniment::{Backend, StoreError, StoreLimitKind, WriteOp};
 
+#[cfg(feature = "authoring")]
+#[path = "saved_sources_note_tests.rs"]
+mod note_tests;
+
 struct RefusingStore;
 #[async_trait::async_trait]
 impl Backend for RefusingStore {
