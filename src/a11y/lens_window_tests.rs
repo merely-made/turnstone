@@ -45,7 +45,7 @@ fn lens_projection_identity_keeps_retained_links_per_window_and_refuses_missing_
             .collect();
         let contribution = stitch(&format!("test/lens/{ordinal}/document"), document, links);
         let retained_ids: Vec<_> = contribution.nodes.iter().map(|(id, _)| *id).collect();
-        let (tree, _) = project_lens_with_contributions(
+        let (tree, routes) = project_lens_with_contributions(
             &app,
             ordinal,
             std::collections::HashMap::from([(pane, contribution)]),
@@ -53,6 +53,16 @@ fn lens_projection_identity_keeps_retained_links_per_window_and_refuses_missing_
         .expect("a live shared Workspace lens projects its retained subtree");
         let window = tree.nodes.iter().find(|(id, _)| *id == tree.root).unwrap();
         assert_eq!(window.1.role(), Role::Window);
+        let close = node_id_for_path(&format!("turnstone/window/{}/close", ordinal + 1));
+        if cfg!(target_os = "macos") {
+            assert!(!routes.contains_key(&close));
+        } else {
+            assert!(window.1.children().contains(&close));
+            assert_eq!(
+                routes[&close].provenance,
+                A11yRoute::WindowCaption(cambium_rootstock::WindowCommand::Close)
+            );
+        }
         let expected = format!("Turnstone lens {ordinal}");
         assert_eq!(window.1.label(), Some(expected.as_str()));
         assert!(

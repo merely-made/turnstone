@@ -519,6 +519,9 @@ impl Shell {
             outer_frames: Default::default(),
             outer_capture: None,
             outer_focus: None,
+            #[cfg(windows)]
+            caption_bridges: HashMap::new(),
+            frame_resize_cursors: Default::default(),
             titlebar_clicks: HashMap::new(),
             surface_providers,
             redshank_docks,

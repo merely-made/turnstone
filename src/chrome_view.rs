@@ -51,6 +51,7 @@ use crate::ui::{CARD_TOP, CARD_W, OmnibarState, Suggestion};
 /// original index (the shell lowers `Action::OmnibarCommitRow`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChromeIntent {
+    WindowCaption(cambium_rootstock::WindowCommand),
     CommitRow(usize),
     /// Keep or drop the command on this suggestion row.
     ToggleKeep(usize),

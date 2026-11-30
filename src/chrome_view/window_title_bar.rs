@@ -3,6 +3,16 @@
 
 use super::*;
 
+pub(super) const CAPTION_BUTTON_WIDTH: f32 = 36.0;
+
+pub(super) fn caption_width(zoom: f32) -> f32 {
+    if cfg!(target_os = "macos") {
+        0.0
+    } else {
+        3.0 * CAPTION_BUTTON_WIDTH * zoom
+    }
+}
+
 pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: usize) -> ChromeView {
     let height = navigation_height(state.zoom).max(win.titlebar_insets.height);
     let merged = win.primary && state.shellbar_visible && !state.layout.toolbar_bottom;
@@ -39,25 +49,27 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
             )
             .attr("aria-hidden", "true"),
     );
+    let commands = cambium_rootstock::WindowCommands::new();
     let bar = cambium::title_bar(
         ornament,
         title,
         Box::new(el("span", ())),
-        Box::new(el("span", ())),
+        cambium_genet_winit_host::platform_caption_controls(&commands, &Default::default()),
     );
-    // The identity slots are inert; window dragging is interpreted by the
-    // native shell from Cambium's computed app-region after retained hit testing.
-    let bar = cambium::map_message_result(bar, |_: &mut ChromeState, result| match result {
-        cambium::MessageResult::Action(()) | cambium::MessageResult::Nop => {
-            cambium::MessageResult::<ChromeIntent>::Nop
-        },
-        cambium::MessageResult::RequestRebuild => cambium::MessageResult::RequestRebuild,
-        cambium::MessageResult::Stale => cambium::MessageResult::Stale,
+    let bar = cambium::map_message_result(bar, move |_: &mut ChromeState, result| {
+        if let Some(command) = commands.drain().into_iter().next() {
+            return cambium::MessageResult::Action(ChromeIntent::WindowCaption(command));
+        }
+        match result {
+            cambium::MessageResult::RequestRebuild => cambium::MessageResult::RequestRebuild,
+            cambium::MessageResult::Stale => cambium::MessageResult::Stale,
+            _ => cambium::MessageResult::Nop,
+        }
     });
     Box::new(el::<_, ChromeState, ChromeIntent>("div", bar)
         .attr("class", "turnstone-title-frame")
         .attr("style", format!(
-            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-gap:{}px; {}",
-            win.w, 10.0 * state.zoom, win.titlebar_insets.declarations(win.w),
+            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-gap:{}px; --turnstone-caption-width:{}px; {}",
+            win.w, 10.0 * state.zoom, CAPTION_BUTTON_WIDTH * state.zoom, win.titlebar_insets.declarations(win.w),
         )))
 }

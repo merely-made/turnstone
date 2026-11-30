@@ -359,6 +359,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let result = run(
         HostOptions {
             title: "Graphshell · Alembic".into(),
+            window_frame: cambium_genet_winit_host::WindowFrame::App,
             initial_logical_size: (980., 900.),
             ..HostOptions::default()
         },

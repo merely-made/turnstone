@@ -21,6 +21,7 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
     let title_bar = cambium::TITLE_BAR_CSS;
     let sheet = format!(
         "{title_bar} {CHROME_SHEET} \
+        .turnstone-title-frame .window-caption-controls button {{ box-sizing:border-box; flex:none; width:var(--turnstone-caption-width); min-width:0; padding:0; color:inherit; background:transparent; }} \
         .turnstone-title-frame {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface); font-size: {z13:.2}px; }} \
         .cambium-title-bar {{ height:100%; overflow:hidden; }} \
         .turnstone-title-identity {{ display:flex; align-items:center; gap:10px; min-width:0; overflow:hidden; white-space:nowrap; }} \

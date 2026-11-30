@@ -4,6 +4,17 @@
 use super::*;
 
 impl PrimaryPressAdmissionHost for Shell {
+    fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand) {
+        if let Some(window) = self.window.as_ref() {
+            let _ = self
+                .proxy
+                .send_event(crate::shell::ShellEvent::WindowCaption(
+                    window.id(),
+                    command,
+                ));
+        }
+    }
+
     fn pointer_press_action(&mut self, action: Action) {
         self.act(action);
     }

@@ -75,6 +75,7 @@ pub(super) trait PrimaryPointerHost {
 /// Portable admission for primary presses consumed before surface dispatch.
 /// The host executes the same App action as Shell's chrome/modal handlers.
 pub(super) trait PrimaryPressAdmissionHost: PrimaryPointerHost {
+    fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand);
     fn pointer_press_action(&mut self, action: Action);
     fn pointer_omnibar_open(&self) -> bool;
     fn pointer_retire_primary_pointers(&mut self);

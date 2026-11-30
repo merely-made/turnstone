@@ -226,6 +226,10 @@ impl Shell {
                 ],
             );
             let scene = self.chrome.scene(slot, lw, lh);
+            #[cfg(windows)]
+            if let Some((bridge, window)) = self.caption_bridges.get(&id) {
+                bridge.update(self.chrome.maximize_rect(slot), window.scale_factor());
+            }
             scenes.push(PlannedLayer::Scene(PlannedScene {
                 id: crate::surface::SurfaceId::CHROME.0,
                 kind: crate::surface::SurfaceKind::Chrome,

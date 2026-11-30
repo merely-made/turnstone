@@ -11,6 +11,11 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         return false;
     };
     let action = match intent {
+        crate::chrome_view::ChromeIntent::WindowCaption(command) => {
+            host.pointer_window_caption(command);
+            return true;
+        },
+
         crate::chrome_view::ChromeIntent::CommitRow(index) => Action::OmnibarCommitRow(index),
         crate::chrome_view::ChromeIntent::ToggleKeep(index) => Action::OmnibarToggleKeepRow(index),
         crate::chrome_view::ChromeIntent::Scope(command) => Action::Scope(command),

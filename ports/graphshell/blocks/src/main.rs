@@ -80,6 +80,7 @@ struct Candidate {
 }
 
 struct App {
+    window_commands: cambium_genet_winit_host::WindowCommands,
     pane: Pane,
     size: (u32, u32),
     engine: Rc<GuestEngine>,
@@ -215,7 +216,12 @@ fn root(app: &App) -> Child<App> {
     if app.panel {
         children.push(adapters(app));
     }
-    Box::new(el("main", children))
+    cambium_genet_winit_host::desktop_window(
+        "G",
+        "Graphshell · Block pane",
+        &app.window_commands,
+        Box::new(el("main", children)),
+    )
 }
 
 fn approve_offered(candidate: &Candidate) -> bool {
@@ -344,7 +350,7 @@ fn main() {
     }
     let lane = LaneConfig::from_env("GRAPHSHELL_BLOCKS").map(|config| {
         let product = LaneProduct {
-            sheet: format!("{CSS}\n{}", block_pane::SHEET),
+            sheet: [CSS, block_pane::SHEET, cambium::TITLE_BAR_CSS].join("\n"),
         };
         let lane = if std::env::var_os("GRAPHSHELL_BLOCKS_JSON_RECEIPT").is_some() {
             let scenario = taproot::Scenario::parse(
@@ -395,11 +401,12 @@ fn main() {
     run(
         HostOptions {
             title: "Graphshell · block pane".into(),
+            window_frame: cambium_genet_winit_host::WindowFrame::App,
             initial_logical_size: (1100., 800.),
             size_env: Some(("GRAPHSHELL_BLOCKS_WIDTH".into(), "GRAPHSHELL_BLOCKS_HEIGHT".into())),
             ..Default::default()
         },
-        move |_, _, _wake| {
+        move |_, commands, _wake| {
             let storage = (!woodshed_passage).then(|| (storage, "blocks".into()));
             let mut pane = pollster::block_on(Pane::load_with(storage, ports, editors()));
             if woodshed_passage {
@@ -409,9 +416,16 @@ fn main() {
             }
             let panel = !candidates.is_empty();
             Init {
-                state: App { pane, size: (1100, 800), engine, candidates, panel },
+                state: App {
+                    window_commands: commands.clone(),
+                    pane,
+                    size: (1100, 800),
+                    engine,
+                    candidates,
+                    panel,
+                },
                 logic: root as Logic,
-                sheet: format!("{CSS}\n{}", block_pane::SHEET),
+                sheet: [CSS, block_pane::SHEET, cambium::TITLE_BAR_CSS].join("\n"),
                 fonts: Vec::new(),
                 images: Vec::new(),
             }
@@ -461,7 +475,14 @@ mod tests {
         let ports = Rc::new(NativePorts { exports: dir.join("exports") });
         let mut pane = pollster::block_on(Pane::load_with(Some((storage, "blocks".into())), ports, editors()));
         pane.set_open(true);
-        App { pane, size: (1100, 800), engine: Rc::new(GuestEngine::new().unwrap()), candidates, panel: true }
+        App {
+            window_commands: Default::default(),
+            pane,
+            size: (1100, 800),
+            engine: Rc::new(GuestEngine::new().unwrap()),
+            candidates,
+            panel: true,
+        }
     }
 
     #[test]

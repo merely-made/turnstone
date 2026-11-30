@@ -13,6 +13,7 @@ use graphshell_host::coop::{
     self, Contact, Data, Edit, Invitation, Operation, Owner,
     network::{self, Guest},
 };
+use incipit_session::IncipitSessions;
 use muniment::RedbBackend;
 use pandect::SessionId;
 use personae::IdentityProvider;
@@ -52,6 +53,7 @@ struct Update {
     root: String,
 }
 struct App {
+    window_commands: cambium_genet_winit_host::WindowCommands,
     tx: mpsc::Sender<Command>,
     rx: mpsc::Receiver<Update>,
     update: Update,
@@ -113,7 +115,6 @@ fn field(i: usize, label: &'static str) -> View {
 }
 fn view(app: &App) -> View {
     let mut body: Vec<View> = vec![
-        Box::new(el("h1", "Graphshell · Co-op")),
         Box::new(el(
             "p",
             if app.owner {
@@ -241,7 +242,12 @@ fn view(app: &App) -> View {
             .attr("id", "reconnect"),
         ));
     }
-    Box::new(el("main", body))
+    cambium_genet_winit_host::desktop_window(
+        "G",
+        "Graphshell · Co-op",
+        &app.window_commands,
+        Box::new(el("main", body)),
+    )
 }
 #[derive(Clone)]
 struct Args {
@@ -563,7 +569,8 @@ fn start() -> Result<(), String> {
             });
         }
     });
-    let state = App {
+    let mut state = App {
+        window_commands: Default::default(),
         tx: tx.clone(),
         rx,
         owner: mode == "owner",
@@ -750,9 +757,11 @@ fn start() -> Result<(), String> {
         HostOptions {
             title: format!("Graphshell · Co-op · {mode}"),
             initial_logical_size: (1100., 850.),
+            window_frame: cambium_genet_winit_host::WindowFrame::App,
             ..Default::default()
         },
-        move |_, _, wake| {
+        move |_, commands, wake| {
+            state.window_commands = commands.clone();
             let callback = wake.callback();
             *slot.borrow_mut() = Some(std::thread::spawn(move || {
                 while timer_running.load(Ordering::Relaxed) {
@@ -760,7 +769,14 @@ fn start() -> Result<(), String> {
                     callback();
                 }
             }));
-            Init{state,logic:view as Logic,sheet:"main{font-family:sans-serif;font-size:15px;color:#192c35;background:#f4f7f6;padding:24px;min-height:100vh}h1{font-size:26px}h2{font-size:19px}p,pre{overflow-wrap:anywhere;white-space:pre-wrap}.graph{display:flex;flex-wrap:wrap;gap:12px}.node{padding:12px;background:#fff;border:1px solid #b5c7c5;min-width:200px;max-width:420px}label{display:flex;gap:12px;margin:8px 0}button{color:#12302c;background:#deebe7;border:1px solid #789b91;padding:7px 12px;margin:4px}[role=textbox]{color:#192c35;background:#fff;border:1px solid #789b91;min-width:440px;min-height:1.2em;padding:6px}[role=textbox]:focus{outline:2px solid #2e7768}#status{padding:10px;background:#e4eeeb}small{font-size:12px}pre{font-size:12px}".into(),fonts:vec![],images:vec![]}
+            Init {
+                state,
+                logic: view as Logic,
+                sheet: ["main{font-family:sans-serif;font-size:15px;color:#192c35;background:#f4f7f6;padding:24px;min-height:100%}h1{font-size:26px}h2{font-size:19px}p,pre{overflow-wrap:anywhere;white-space:pre-wrap}.graph{display:flex;flex-wrap:wrap;gap:12px}.node{padding:12px;background:#fff;border:1px solid #b5c7c5;min-width:200px;max-width:420px}label{display:flex;gap:12px;margin:8px 0}button{color:#12302c;background:#deebe7;border:1px solid #789b91;padding:7px 12px;margin:4px}[role=textbox]{color:#192c35;background:#fff;border:1px solid #789b91;min-width:440px;min-height:1.2em;padding:6px}[role=textbox]:focus{outline:2px solid #2e7768}#status{padding:10px;background:#e4eeeb}small{font-size:12px}pre{font-size:12px}", cambium::TITLE_BAR_CSS,
+                        ".cambium-window { background:#f4f7f6; color:#192c35; font-family:sans-serif; }"].concat(),
+                fonts: vec![],
+                images: vec![],
+            }
         },
         hooks,
     );

@@ -4,6 +4,10 @@
 use super::*;
 
 impl super::super::super::input::PrimaryPressAdmissionHost for PrimaryPaneCaptureFixture {
+    fn pointer_window_caption(&mut self, _: cambium_rootstock::WindowCommand) {
+        panic!("a content press reached a window caption");
+    }
+
     fn pointer_press_action(&mut self, action: crate::action::Action) {
         let events = self.content.pointers[0].lock().unwrap();
         if self.content.window == 0 {

@@ -309,6 +309,7 @@ pub use shell::Shell;
 /// Events sent to the native shell across its platform event loop.
 #[derive(Clone, Debug)]
 pub enum ShellEvent {
+    WindowCaption(winit::window::WindowId, cambium_rootstock::WindowCommand),
     ActorWake,
     #[cfg(all(windows, feature = "scry"))]
     PageMediaReady,

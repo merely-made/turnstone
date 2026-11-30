@@ -306,6 +306,11 @@ pub struct Shell {
     pub(super) outer_frames: std::cell::RefCell<HashMap<usize, crate::outer_frame::OuterFrame>>,
     pub(super) outer_capture: Option<outer_workspace::OuterCapture>,
     pub(super) outer_focus: Option<frame_keys::HeaderFocus>,
+    #[cfg(windows)]
+    // Detach the Win32 subclass before releasing its last window reference.
+    pub(super) caption_bridges:
+        HashMap<WindowId, (cambium_genet_winit_host::SnapLayoutBridge, Arc<dyn Window>)>,
+    pub(super) frame_resize_cursors: std::collections::HashSet<WindowId>,
     pub(super) titlebar_clicks: HashMap<usize, cambium_genet_winit_host::ClickCadence>,
     /// Runtime product surface factories. Concrete product state never enters
     /// the shell; admission yields the erased sessions retained above.

@@ -31,7 +31,13 @@ pub(super) fn append_window_navigation(
         } else {
             0.0
         };
-        let available = win.w - leading;
+        // The navigation overlay ends before the title row's trailing controls.
+        let trailing = if merged {
+            super::window_title_bar::caption_width(zoom) + win.titlebar_insets.right + 12.0
+        } else {
+            0.0
+        };
+        let available = win.w - leading - trailing;
         let density = cambium::ShellDensity::for_width(available, zoom);
         let tiny = density == cambium::ShellDensity::Tiny;
         let compact = density.is_compact();
@@ -166,7 +172,7 @@ pub(super) fn append_window_navigation(
         let left_padding = leading + if merged && !tiny { 38.0 * zoom } else { 6.0 };
         children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div", cambium::shell_toolbar("Document graph navigation", leading_controls, location, controls))
             .attr("class", if state.fetching { "browser-strip browser-loading" } else { "browser-strip" })
-            .attr("style", format!("transform:translate({left_padding}px,{navigation_top}px);width:{}px;height:{height}px;padding-left:0px;--app-region:{};",(win.w-left_padding).max(0.0), if merged { "drag" } else { "no-drag" }))));
+            .attr("style", format!("transform:translate({left_padding}px,{navigation_top}px);width:{}px;height:{height}px;padding-left:0px;--app-region:{};",(win.w-left_padding-trailing).max(0.0), if merged { "drag" } else { "no-drag" }))));
 
         let top_status = matches!(
             state.shellbar_placement,

@@ -319,6 +319,12 @@ impl Shell {
                     let sync_elapsed = sync_started.elapsed();
                     let chrome_scene_started = std::time::Instant::now();
                     let scene = self.chrome.scene(0, rw, rh);
+                    #[cfg(windows)]
+                    if let Some(window) = self.window.as_ref()
+                        && let Some((bridge, _)) = self.caption_bridges.get(&window.id())
+                    {
+                        bridge.update(self.chrome.maximize_rect(0), window.scale_factor());
+                    }
                     let scene_elapsed = chrome_scene_started.elapsed();
                     let timings = &mut self.app.frame_timings;
                     timings.chrome_sync += sync_elapsed;

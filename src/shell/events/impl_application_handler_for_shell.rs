@@ -246,13 +246,16 @@ impl ApplicationHandler for Shell {
     /// An actor woke us through the proxy: a physics layout snapshot or a
     /// completed fetch is waiting. Drain fetches through the spine, then
     /// redraw so `frame()` folds everything in (and chains while settling).
-    fn proxy_wake_up(&mut self, _event_loop: &dyn ActiveEventLoop) {
+    fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
         // Winit's macOS adapter drains proxy callbacks until its queue is empty.
         // Projecting accessibility here can take longer than the producers'
         // cadence, starving window/input events and the next presentation.
         // Keep callbacks cheap; the retained actor queues drain once per batch.
         while let Ok(event) = self.events.try_recv() {
             match event {
+                crate::shell::ShellEvent::WindowCaption(id, command) => {
+                    self.perform_caption(event_loop, id, command);
+                },
                 #[cfg(all(windows, feature = "scry"))]
                 crate::shell::ShellEvent::PageMediaReady => {}, // The owner polls in about_to_wait.
                 crate::shell::ShellEvent::ActorWake => self.actor_wake_pending = true,
@@ -312,7 +315,7 @@ impl ApplicationHandler for Shell {
         if self.alembic_workshop_event(window_id, &event) {
             return;
         }
-        if self.titlebar_event(window_id, &event) {
+        if self.titlebar_event(event_loop, window_id, &event) {
             return;
         }
         if let (Some(adapter), Some(window)) = (self.a11y_adapter.as_mut(), self.window.as_ref())

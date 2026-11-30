@@ -39,7 +39,7 @@ pub(crate) fn project_lens_with_contributions(
     });
     let mut root = Node::new(Role::Window);
     root.set_label(lens_window_label(ordinal));
-    let tree = stitch(&format!("turnstone/lens/{ordinal}"), root, vec![panes]);
+    let mut tree = stitch(&format!("turnstone/lens/{ordinal}"), root, vec![panes]);
     let mut routes = ActionEnvelopes::new();
     if let Some(pane) = frozen {
         for (_, node) in app.graph_runtimes.graph().nodes() {
@@ -51,5 +51,10 @@ pub(crate) fn project_lens_with_contributions(
             routes.insert(id, action_envelope(tree.root, id, route));
         }
     }
+    super::project_app_with_routes_and_contributions::add_window_captions(
+        &mut tree,
+        &mut routes,
+        ordinal + 1,
+    );
     Some((tree, routes))
 }

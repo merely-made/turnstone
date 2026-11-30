@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Native bridge for Cambium's retained, application-owned title row.
-//! Native caption controls stay with the OS. The shared title-bar component
-//! owns its slots and drag declarations; this shell supplies the window verbs.
+//! Cambium supplies caption buttons on Windows and Linux and reserves the native
+//! traffic lights on macOS. The shell applies each verb to its originating window.
 
 use std::sync::Arc;
 
@@ -15,26 +15,69 @@ use winit::window::{Window, WindowAttributes, WindowId};
 use super::Shell;
 
 pub(super) fn window_attributes() -> WindowAttributes {
-    let attributes = winit::window::WindowAttributes::default();
-    // Extend the app's title row behind the standard traffic lights. The
-    // caption-area observation below supplies their actual occupied space.
-    #[cfg(target_os = "macos")]
-    let attributes = {
-        use winit::platform::macos::WindowAttributesMacOS;
-        attributes.with_platform_attributes(Box::new(
-            WindowAttributesMacOS::default()
-                .with_titlebar_transparent(true)
-                .with_fullsize_content_view(true)
-                .with_title_hidden(true),
-        ))
-    };
-    attributes
+    cambium_genet_winit_host::frame_window_attributes(cambium_rootstock::WindowFrame::App)
+}
+
+fn resize_edge(
+    window: &dyn Window,
+    position: winit::dpi::PhysicalPosition<f64>,
+) -> Option<winit::window::ResizeDirection> {
+    if cfg!(target_os = "macos")
+        || window.is_maximized()
+        || window.fullscreen().is_some()
+        || !window.is_resizable()
+    {
+        return None;
+    }
+    let scale = window.scale_factor();
+    let pos = position.to_logical::<f32>(scale);
+    let size = window.surface_size().to_logical::<f32>(scale);
+    cambium_genet_winit_host::resize_edge(pos.x, pos.y, size.width, size.height)
 }
 
 impl Shell {
+    pub(super) fn perform_caption(
+        &mut self,
+        event_loop: &dyn winit::event_loop::ActiveEventLoop,
+        id: WindowId,
+        command: cambium_rootstock::WindowCommand,
+    ) {
+        use cambium_rootstock::WindowCommand;
+        let Some(window) = self
+            .window
+            .as_ref()
+            .filter(|w| w.id() == id)
+            .or_else(|| self.lens_windows.get(&id).map(|lens| &lens.window))
+        else {
+            return;
+        };
+        match command {
+            WindowCommand::Minimize => window.set_minimized(true),
+            WindowCommand::ToggleMaximize => window.set_maximized(!window.is_maximized()),
+            WindowCommand::Close => winit::application::ApplicationHandler::window_event(
+                self,
+                event_loop,
+                id,
+                WindowEvent::CloseRequested,
+            ),
+            _ => {},
+        }
+    }
+
     pub(super) fn publish_titlebar_insets(&mut self, slot: usize, window: &Arc<dyn Window>) {
         // The native caption reservation is in layout pixels, as the chrome
         // that clears it is laid out.
+        #[cfg(windows)]
+        if let std::collections::hash_map::Entry::Vacant(entry) =
+            self.caption_bridges.entry(window.id())
+        {
+            match cambium_genet_winit_host::SnapLayoutBridge::attach(window.as_ref()) {
+                Ok(bridge) => {
+                    entry.insert((bridge, window.clone()));
+                },
+                Err(error) => tracing::warn!(%error, "Windows Snap Layouts unavailable"),
+            }
+        }
         let insets = WinitWindow(window.clone()).titlebar_insets();
         let mut chrome = self.app.shell_chrome_config().clone();
         let scale = crate::ui::clean_scale(window.scale_factor() as f32);
@@ -67,18 +110,23 @@ impl Shell {
     /// Run before content delivery. The drag decision is read from the same
     /// retained chrome cascade and hit target that paint uses, including any
     /// authored no-drag descendants.
-    pub(super) fn titlebar_event(&mut self, id: WindowId, event: &WindowEvent) -> bool {
+    pub(super) fn titlebar_event(
+        &mut self,
+        event_loop: &dyn winit::event_loop::ActiveEventLoop,
+        id: WindowId,
+        event: &WindowEvent,
+    ) -> bool {
         let owner = self
             .window
             .as_ref()
             .filter(|window| window.id() == id)
-            .map(|window| (0, window.clone(), self.cursor))
+            .map(|window| (0, window.clone()))
             .or_else(|| {
                 self.lens_windows
                     .get(&id)
-                    .map(|lens| (lens.ordinal + 1, lens.window.clone(), lens.cursor))
+                    .map(|lens| (lens.ordinal + 1, lens.window.clone()))
             });
-        let Some((slot, window, cursor)) = owner else {
+        let Some((slot, window)) = owner else {
             return false;
         };
         if matches!(
@@ -94,33 +142,50 @@ impl Shell {
             WindowEvent::Focused(false) | WindowEvent::CloseRequested
         ) {
             self.titlebar_clicks.remove(&slot);
+            self.frame_resize_cursors.remove(&id);
         }
         if slot != 0 && matches!(event, WindowEvent::CloseRequested) {
+            #[cfg(windows)]
+            self.caption_bridges.remove(&id);
             let mut chrome = self.app.shell_chrome_config().clone();
             chrome.titlebar_insets.remove(&slot);
             chrome.layout_scales.remove(&slot);
             self.app.set_shell_chrome_config(chrome);
         }
-        let WindowEvent::PointerButton {
-            state: ElementState::Pressed,
-            button: winit::event::ButtonSource::Mouse(button),
-            ..
-        } = event
-        else {
-            return false;
-        };
-        if !matches!(button, MouseButton::Left | MouseButton::Right)
-            || self.contributed_pointer.is_some()
+        let captured = self.contributed_pointer.is_some()
             || self.pointer_capture.is_some()
             || self.outer_capture.is_some()
             || super::window_input::captured_mouse(&self.content_sessions.pool).is_some()
             || self
                 .lens_windows
                 .values()
-                .any(|lens| lens.pointer_graph.is_some())
-        {
+                .any(|lens| lens.pointer_graph.is_some());
+        if captured {
             return false;
         }
+        if let WindowEvent::PointerMoved { position, .. } = event {
+            if let Some(edge) = resize_edge(&*window, *position) {
+                window.set_cursor(cambium_genet_winit_host::edge_cursor(edge).into());
+                self.frame_resize_cursors.insert(id);
+                return true;
+            }
+            if self.frame_resize_cursors.remove(&id) {
+                window.set_cursor(winit::cursor::CursorIcon::Default.into());
+            }
+        }
+        let WindowEvent::PointerButton {
+            state: ElementState::Pressed,
+            button: winit::event::ButtonSource::Mouse(button),
+            position,
+            ..
+        } = event
+        else {
+            return false;
+        };
+        if !matches!(button, MouseButton::Left | MouseButton::Right) {
+            return false;
+        }
+        let cursor = (position.x as f32, position.y as f32);
         let mut sizes = vec![(0, self.width as f32, self.height as f32)];
         sizes.extend(
             self.lens_windows
@@ -129,6 +194,21 @@ impl Shell {
         );
         self.chrome.sync(&self.app, &sizes);
         let size = window.surface_size();
+        if *button == MouseButton::Left {
+            if let Some(edge) = resize_edge(&*window, *position) {
+                self.titlebar_clicks.remove(&slot);
+                let _ = window.drag_resize_window(edge);
+                return true;
+            }
+            if let Some(command) =
+                self.chrome
+                    .click_window_caption(slot, cursor.0, cursor.1, size.width, size.height)
+            {
+                self.titlebar_clicks.remove(&slot);
+                self.perform_caption(event_loop, id, command);
+                return true;
+            }
+        }
         if self
             .chrome
             .app_region_at(slot, cursor.0, cursor.1, size.width, size.height)

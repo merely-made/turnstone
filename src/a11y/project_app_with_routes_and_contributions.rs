@@ -8,7 +8,7 @@ pub(crate) fn project_app_with_routes_and_contributions(
     mut contributions: std::collections::HashMap<crate::panes::PaneId, UxTree>,
 ) -> (UxTree, ActionEnvelopes) {
     let mut orrery_pane = None;
-    let tree = project_app_capturing(app, &mut orrery_pane, &mut |pane| {
+    let mut tree = project_app_capturing(app, &mut orrery_pane, &mut |pane| {
         contributions.remove(&pane)
     });
 
@@ -38,5 +38,32 @@ pub(crate) fn project_app_with_routes_and_contributions(
             routes.insert(id, action_envelope(tree.root, id, route));
         }
     }
+    add_window_captions(&mut tree, &mut routes, 0);
     (tree, routes)
+}
+
+pub(super) fn add_window_captions(tree: &mut UxTree, routes: &mut ActionEnvelopes, slot: usize) {
+    use cambium_rootstock::WindowCommand;
+    if cfg!(target_os = "macos") {
+        return;
+    }
+    let labels = cambium_genet_winit_host::CaptionLabels::default();
+    for (key, label, command) in [
+        ("minimize", labels.minimize, WindowCommand::Minimize),
+        ("maximize", labels.maximize, WindowCommand::ToggleMaximize),
+        ("close", labels.close, WindowCommand::Close),
+    ] {
+        let id = node_id_for_path(&format!("turnstone/window/{slot}/{key}"));
+        let mut button = Node::new(Role::Button);
+        button.set_label(label);
+        button.add_action(accesskit::Action::Click);
+        if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| *id == tree.root) {
+            root.push_child(id);
+        }
+        tree.nodes.push((id, button));
+        routes.insert(
+            id,
+            action_envelope(tree.root, id, A11yRoute::WindowCaption(command)),
+        );
+    }
 }

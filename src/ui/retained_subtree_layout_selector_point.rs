@@ -4,6 +4,40 @@
 use super::*;
 
 impl RetainedSubtreeLayout {
+    #[cfg(windows)]
+    pub(crate) fn frame_control_rect(
+        &self,
+        dom: &ScriptedDom,
+        root: DomNodeId,
+        node: DomNodeId,
+    ) -> Option<NodeRect> {
+        let view = SubtreeView::new(dom, root);
+        let snapshot = self.snapshot.as_ref()?;
+        let viewport = logical_size(self.size, self.scale);
+        let rect = snapshot_visible_rect(
+            &view,
+            snapshot,
+            node,
+            &self.element_scroll,
+            (0.0, 0.0),
+            viewport,
+        )?;
+        // The Win32 non-client handler bypasses normal pointer dispatch. Withdraw
+        // the Snap target if another retained surface covers the button.
+        let hit = snapshot_hit_test(
+            &view,
+            snapshot,
+            rect.0 + rect.2 / 2.0,
+            rect.1 + rect.3 / 2.0,
+            &self.element_scroll,
+            (0.0, 0.0),
+            viewport,
+        )?;
+        std::iter::successors(Some(hit), |hit| view.parent(*hit))
+            .any(|hit| hit == node)
+            .then_some(rect)
+    }
+
     pub(crate) fn selector_point(
         &self,
         dom: &ScriptedDom,

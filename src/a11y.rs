@@ -29,6 +29,7 @@ use crate::content::{NodeContent, OutlineFact};
 /// rebuilt where the projection actually lives now.
 #[derive(Clone, Debug, PartialEq)]
 pub enum A11yRoute {
+    WindowCaption(cambium_rootstock::WindowCommand),
     /// Exact shared frame control; the publishing window owns its route table.
     Frame(crate::frame_controls::FrameRoute),
     /// The chrome: open the omnibar in its find lane.

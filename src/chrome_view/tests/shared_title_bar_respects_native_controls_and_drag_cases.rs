@@ -55,6 +55,23 @@ fn shared_title_bar_respects_native_controls_and_drag_regions() {
                 }),
             )
         };
+        let _ = chrome.scene(slot, width, height);
+        #[cfg(windows)]
+        {
+            let (x, y, w, h) = chrome
+                .maximize_rect(slot)
+                .expect("retained maximize button");
+            assert!(x + w <= width as f32);
+            assert_eq!(
+                chrome.click_window_caption(slot, x + w / 2.0, y + h / 2.0, width, height),
+                Some(cambium_rootstock::WindowCommand::ToggleMaximize),
+                "navigation must leave window {slot}'s caption clickable",
+            );
+            assert_eq!(
+                chrome.click_window_caption(slot, 1.0, 90.0, width, height),
+                None
+            );
+        }
         assert!(ornament.0 >= leading, "ornament must clear native captions");
         assert!(title.0 >= leading);
         let point = (title.0 + title.2 / 2.0, title.1 + title.3 / 2.0);

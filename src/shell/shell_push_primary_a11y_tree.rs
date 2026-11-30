@@ -258,7 +258,8 @@ impl Shell {
                             matches!(action, Action::Click | Action::Focus)
                         },
                         Some(
-                            A11yRoute::Action(_)
+                            A11yRoute::WindowCaption(_)
+                            | A11yRoute::Action(_)
                             | A11yRoute::OmnibarRow { .. }
                             | A11yRoute::SelectMember { .. },
                         ) => action == Action::Click,
@@ -438,6 +439,16 @@ impl Shell {
                 None => return,
             },
         };
+        if let crate::a11y::A11yRoute::WindowCaption(command) = &route {
+            if request.action == accesskit::Action::Click
+                && let Some(id) = window.or_else(|| self.window.as_ref().map(|w| w.id()))
+            {
+                let _ = self
+                    .proxy
+                    .send_event(crate::shell::ShellEvent::WindowCaption(id, *command));
+            }
+            return;
+        }
         if let crate::a11y::A11yRoute::Frame(route) = &route {
             if !self.apply_frame_a11y(slot, route, request.action) {
                 self.app.note(crate::observe::AppEvent::InteractionMissed {

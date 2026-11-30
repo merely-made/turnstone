@@ -41,6 +41,68 @@ impl ChromeSurfaces {
             },
         }
     }
+    #[cfg(windows)]
+    pub(crate) fn maximize_rect(&self, slot: usize) -> Option<(f32, f32, f32, f32)> {
+        let root = self.runner.window_root(*self.projections.get(slot)?)?;
+        let dom = self.dom.borrow();
+        let group = *dom
+            .all_with_class(root, "window-caption-controls")
+            .first()?;
+        let ns = layout_dom_api::Namespace::from("");
+        let action = layout_dom_api::LocalName::from("data-window-action");
+        let button = dom
+            .dom_children(group)
+            .find(|node| dom.attribute(*node, &ns, &action) == Some("maximize"))?;
+        self.layouts
+            .get(slot)?
+            .frame_control_rect(&dom, root, button)
+    }
+
+    pub(crate) fn click_window_caption(
+        &mut self,
+        slot: usize,
+        x: f32,
+        y: f32,
+        w: u32,
+        h: u32,
+    ) -> Option<cambium_rootstock::WindowCommand> {
+        let id = *self.projections.get(slot)?;
+        let root = self.runner.window_root(id)?;
+        self.absorb_dom_mutations();
+        let scale = self.window_scale(slot);
+        let hit = {
+            let dom = self.dom.borrow();
+            let layout = self.layouts.get_mut(slot)?;
+            layout.set_scale(scale);
+            let node = layout.hit_test(
+                &dom,
+                root,
+                &crate::ui::chrome_sheet(&self.appearance),
+                w,
+                h,
+                x,
+                y,
+            )?;
+            let action = layout_dom_api::LocalName::from("data-window-action");
+            let ns = layout_dom_api::Namespace::from("");
+            let mut ancestor = node;
+            while dom.attribute(ancestor, &ns, &action).is_none() {
+                if ancestor == root {
+                    return None;
+                }
+                ancestor = dom.parent(ancestor)?;
+            }
+            node
+        };
+        self.runner
+            .dispatch_click(id, hit, PointerClick::at((x, y)))
+            .into_iter()
+            .find_map(|intent| match intent {
+                ChromeIntent::WindowCaption(command) => Some(command),
+                _ => None,
+            })
+    }
+
     /// Route a click at window-local `(x, y)` into `slot`'s chrome: hit-test
     /// that window-root's own subtree layout, dispatch through the runner,
     /// return what bubbled (a row commit).
