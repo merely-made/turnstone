@@ -48,6 +48,7 @@
 //! assert node [window:<slot>] role:<role> <name> [ = <value>]
 //! assert node [window:<slot>] key:<key> [ = <value>]
 //! select-graph-member <url>|none # Canvas multi-selection in the owner pane
+//! reveal-graph-member <uuid> # reveal the named member through the normal action
 //! activate-graph-fold <index> # press/release a real native fold badge
 //! record-graph-folds <name> <count> # read native/source/saved-state checkpoint
 //! record-graph-scene <name> # read owning graph scene, geometry and saved facets
@@ -55,6 +56,7 @@
 //!                            # through the same spine (the automation runner —
 //!                            # needs the `piccolo` feature)
 //! click-at <x> <y>          # window-space pointer test or a target without semantics
+//! ctrl-click-at <x> <y>     # control-modified native pointer press and release
 //! press-at <x> <y>          # mouse down, retained until release-at
 //! release-at <x> <y>        # mouse up after intervening frames/moves
 //! move-at <x> <y>           # pointer hover at window px (cursor/hover receipts)
@@ -182,6 +184,8 @@ pub enum Step {
     /// Drives the same surface-routed path winit does; a click on content
     /// resolves links, a click on the canvas is a canvas gesture.
     Click(f32, f32),
+    CtrlClick(f32, f32),
+    RevealGraphMember(uuid::Uuid),
     /// Click admitted document content in one focused native window. Header,
     /// graph and pane hits are refused rather than borrowing another window.
     ClickContentWindow(usize, f32, f32),

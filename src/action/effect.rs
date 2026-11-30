@@ -31,6 +31,12 @@ pub enum Effect {
     SaveGraphFolds {
         graph: crate::panes::GraphId,
     },
+    /// Persist the specific loaded session graph that accepted an edit.
+    SaveGraphSnapshot {
+        graph: crate::panes::GraphId,
+        runtime: uuid::Uuid,
+        session: crate::panes::SessionId,
+    },
     /// Open/focus the host-owned workshop on the existing render core.
     OpenThemeWorkshop,
     OpenAlembicWorkshop,

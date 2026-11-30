@@ -5,6 +5,176 @@ use crate::action::{Action, Effect};
 use crate::app::App;
 
 #[test]
+fn stale_link_source_refuses_without_recording_an_address_open() {
+    let mut app = App::test_stub();
+    let count = app.graph_runtimes.graph().node_count();
+    app.take_events();
+    app.update(Action::FollowContentLink {
+        source: uuid::Uuid::new_v4(),
+        url: "https://trail.test/refused".into(),
+        new_surface: true,
+    });
+    assert_eq!(app.graph_runtimes.graph().node_count(), count);
+    assert!(!app.take_events().iter().any(|event| matches!(event, crate::observe::AppEvent::AddressOpened(url) if url == "https://trail.test/refused")));
+}
+
+#[test]
+fn content_link_navigates_its_own_graph_and_fetches_its_new_member() {
+    use crate::panes::{GraphId, PaneContent, PaneId, PaneNode, SplitAxis};
+    use crate::surface::{FocusTarget, SurfaceId};
+    let mut app = App::test_stub();
+    let graph_a = app.graph_runtimes.active_graph();
+    let canvas_a = app.graph_runtimes.canvas_mut(graph_a).unwrap();
+    canvas_a.visit("https://other.test/a");
+    canvas_a.visit("https://other.test/b");
+    let graph_b = GraphId::new();
+    let mut canvas_b = cartography::canvas::Canvas::new();
+    let source_key = canvas_b.visit("https://source.test/");
+    let source = canvas_b.graph().get_node(source_key).unwrap().id;
+    let canvas_a = app.graph_runtimes.canvas_mut(graph_a).unwrap();
+    canvas_a.recover_node(source, "https://other.test/duplicate", None, &[]);
+    let untouched = serde_json::to_value(canvas_a.graph().to_snapshot_at(0)).unwrap();
+    app.graph_runtimes
+        .activate_or_insert(graph_b, None, canvas_b);
+    assert!(app.graph_runtimes.activate(graph_a));
+    let pane_a = PaneId(0);
+    let pane_b = PaneId(1);
+    app.frisket.root = PaneNode::Split {
+        axis: SplitAxis::Horizontal,
+        ratio: 0.5,
+        first: Box::new(PaneNode::Leaf {
+            pane_id: pane_a,
+            content: PaneContent::Orrery,
+            graph_id: graph_a,
+        }),
+        second: Box::new(PaneNode::Leaf {
+            pane_id: pane_b,
+            content: PaneContent::Orrery,
+            graph_id: graph_b,
+        }),
+    };
+    app.next_pane_id = 2;
+    app.index_pane_spaces();
+    app.active_pane = None;
+    app.focus = FocusTarget::Chrome;
+    let ambiguous = app.update(Action::FollowContentLink {
+        source,
+        url: "https://ambiguous.test/".into(),
+        new_surface: true,
+    });
+    assert!(!ambiguous.iter().any(|effect| matches!(effect, Effect::FetchPage { .. })));
+    assert!(app.graph_runtimes.canvas(graph_a).unwrap().graph().get_node_by_url("https://ambiguous.test/").is_none());
+    assert!(app.graph_runtimes.canvas(graph_b).unwrap().graph().get_node_by_url("https://ambiguous.test/").is_none());
+    app.active_pane = Some(pane_b);
+    app.focus = FocusTarget::Content {
+        node: source,
+        appearance: SurfaceId::content(source),
+    };
+    let effects = app.update(Action::FollowContentLink {
+        source,
+        url: "https://target.test/".into(),
+        new_surface: true,
+    });
+    let target = app
+        .graph_runtimes
+        .canvas(graph_b)
+        .unwrap()
+        .graph()
+        .nodes()
+        .find(|(_, node)| node.url() == "https://target.test/")
+        .unwrap()
+        .1
+        .id;
+    assert!(effects.iter().any(|effect| matches!(effect,
+        Effect::FetchPage { node, url, .. } if *node == target && url == "https://target.test/")));
+    assert_eq!(
+        serde_json::to_value(
+            app.graph_runtimes
+                .canvas(graph_a)
+                .unwrap()
+                .graph()
+                .to_snapshot_at(0)
+        )
+        .unwrap(),
+        untouched
+    );
+    let graph = app.graph_runtimes.canvas(graph_b).unwrap().graph();
+    assert!(
+        graph
+            .surface_relation_buckets()
+            .any(
+                |(_, from, to, payload)| graph.get_node(from).unwrap().id == source
+                    && graph.get_node(to).unwrap().id == target
+                    && payload
+                        .traversal
+                        .iter()
+                        .flat_map(|data| &data.traversals)
+                        .any(|event| event.trigger == kernel::graph::NavigationTrigger::LinkClick)
+            )
+    );
+}
+
+#[test]
+fn modified_link_opens_distinct_surfaces_and_preserves_source() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("https://trail.test/source".into()));
+    let source = app.graph_runtimes.focused_member().unwrap();
+    for new_surface in [false, true, false] {
+        app.update(Action::FollowContentLink {
+            source,
+            url: "https://trail.test/shared".into(),
+            new_surface,
+        });
+    }
+    let graph = app.graph_runtimes.graph();
+    let targets: Vec<_> = graph
+        .nodes()
+        .filter(|(_, node)| node.url() == "https://trail.test/shared")
+        .map(|(_, node)| node.id)
+        .collect();
+    assert_eq!(targets.len(), 2);
+    assert_ne!(targets[0], targets[1]);
+    let clicks: Vec<_> = graph
+        .surface_relation_buckets()
+        .flat_map(|(_, from, to, data)| {
+            data.traversal.iter().flat_map(move |events| {
+                events.traversals.iter().map(move |event| (from, to, event))
+            })
+        })
+        .collect();
+    assert_eq!(clicks.len(), 3);
+    for (from, to, event) in clicks {
+        assert_eq!(graph.get_node(from).unwrap().id, source);
+        assert!(targets.contains(&graph.get_node(to).unwrap().id));
+        assert_eq!(event.trigger, kernel::graph::NavigationTrigger::LinkClick);
+        assert!(event.timestamp_ms > 0);
+    }
+    let count = graph.node_count();
+    app.update(Action::OpenAddress("https://trail.test/shared".into()));
+    assert_eq!(app.graph_runtimes.graph().node_count(), count);
+    app.update(Action::OpenAddress("https://trail.test/typed".into()));
+    let snapshot = app.graph_runtimes.graph().to_snapshot_at(0);
+    let navigation = snapshot.navigation.snapshot();
+    assert!(navigation.visits.iter().any(|visit| {
+        navigation.entries[visit.entry].payload == "https://trail.test/typed"
+            && visit.inbound.as_ref().is_some_and(|event| {
+                event.kind == kernel::graph::NodeHistoryTransitionKind::UrlTyped
+            })
+    }));
+    assert_eq!(
+        app.graph_runtimes
+            .graph()
+            .surface_relation_buckets()
+            .flat_map(|(_, _, _, payload)| payload
+                .traversal
+                .iter()
+                .flat_map(|data| &data.traversals))
+            .count(),
+        3
+    );
+}
+
+#[test]
 fn opening_an_address_keeps_the_new_selection_through_pane_rendering() {
     let mut app = App::test_stub();
     let pane = app.default_graph_pane();

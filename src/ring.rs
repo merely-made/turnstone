@@ -120,7 +120,7 @@ pub fn ring_of(action: &Action) -> Ring {
     }
     match action {
         // Moving through content.
-        OpenAddress(_) | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | Reload | Stop => Ring::Navigate,
+        OpenAddress(_) | FollowContentLink { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | Reload | Stop => Ring::Navigate,
 
         // Window / pane / workbench arrangement.
         NewWindow
@@ -248,7 +248,7 @@ pub fn ring_of(action: &Action) -> Ring {
 
         // Authoring content into the graph. Its own ring, so granting it is a
         // separate decision from granting dispatch.
-        WriteNote { .. } => Ring::Author,
+        WriteNote { .. } | EditRelationship(_) => Ring::Author,
 
         // Gate management: never emittable in effect, whatever the grant.
         InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen

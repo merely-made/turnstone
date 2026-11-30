@@ -32,6 +32,22 @@ impl Shell {
             },
             Effect::ModProjectPage(step) => self.run_mod_page_step(step),
             Effect::SaveSession => self.save_session(),
+            Effect::SaveGraphSnapshot {
+                graph,
+                runtime,
+                session,
+            } => {
+                if let Err(error) = self
+                    .app
+                    .persist_bound_graph_snapshot(graph, runtime, session)
+                {
+                    tracing::warn!(%error, ?graph, ?session, "session graph snapshot save failed");
+                    self.app.note(crate::observe::AppEvent::InteractionMissed {
+                        what: "save-graph-snapshot",
+                        target: error.to_string(),
+                    });
+                }
+            },
             Effect::PersistSettingsPaneRecord { pane, request_id } => {
                 let result = self.persist_settings_pane_record(pane);
                 self.settings_pane_record_result(pane, request_id, result);

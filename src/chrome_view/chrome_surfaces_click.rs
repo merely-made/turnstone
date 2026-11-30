@@ -135,7 +135,9 @@ impl ChromeSurfaces {
             .iter()
             .any(|intent| !matches!(intent, ChromeIntent::MenuChanged))
         {
-            self.runner.update(|state| state.menu = None);
+            if intents.iter().any(closes_navigation_menu) {
+                self.runner.update(|state| state.menu = None);
+            }
             // Focus may emit a view-only hint before the actual click. The
             // pointer host consumes one intent, so keep the admitted action
             // ahead of ephemeral chrome updates.
@@ -352,10 +354,7 @@ impl ChromeSurfaces {
                 targets[selected],
                 PointerClick::at((0.0, 0.0)),
             );
-            if intents
-                .iter()
-                .any(|intent| !matches!(intent, ChromeIntent::MenuChanged))
-            {
+            if intents.iter().any(closes_navigation_menu) {
                 self.runner.update(|state| state.menu = None);
             }
             return Some(intents);
@@ -368,4 +367,11 @@ impl ChromeSurfaces {
         self.runner.update(|state| state.menu_selected = next);
         Some(Vec::new())
     }
+}
+
+fn closes_navigation_menu(intent: &ChromeIntent) -> bool {
+    !matches!(
+        intent,
+        ChromeIntent::MenuChanged | ChromeIntent::EditRelationship(_)
+    )
 }

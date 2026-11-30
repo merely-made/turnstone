@@ -24,6 +24,7 @@ pub(super) fn menu_button(
             };
             state.menu_selected = 0;
             state.documents_start = 0;
+            state.relationship_editor = Default::default();
             ChromeIntent::MenuChanged
         },
     )

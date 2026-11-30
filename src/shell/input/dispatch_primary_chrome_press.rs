@@ -41,6 +41,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::RevealRelationship(target) => {
             Action::RevealRelationship(target)
         },
+        crate::chrome_view::ChromeIntent::EditRelationship(edit) => Action::EditRelationship(edit),
         crate::chrome_view::ChromeIntent::RevealMember(member) => Action::RevealGraphMember(member),
         crate::chrome_view::ChromeIntent::Layout(layout) => Action::SetChromeLayout(layout),
         crate::chrome_view::ChromeIntent::FitGraph => {

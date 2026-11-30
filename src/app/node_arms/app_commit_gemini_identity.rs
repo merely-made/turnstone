@@ -140,6 +140,33 @@ impl App {
     }
 
     pub(in super::super) fn open_address(&mut self, url: String) -> Vec<Effect> {
+        self.open_address_inner(url, None)
+    }
+
+    pub(in super::super) fn open_address_from_link(
+        &mut self,
+        source: Uuid,
+        url: String,
+        new_surface: bool,
+    ) -> Vec<Effect> {
+        let Some(graph) = self.pane_or_unique_member_graph(source) else {
+            return vec![Effect::Redraw];
+        };
+        let Some(pane) = self.graph_pane_for_navigation(graph) else {
+            return vec![Effect::Redraw];
+        };
+        let mut effects = self.open_address_inner(url, Some((source, new_surface, pane)));
+        if let Some(save) = self.graph_snapshot_save_effect(graph) {
+            effects.push(save);
+        }
+        effects
+    }
+
+    fn open_address_inner(
+        &mut self,
+        url: String,
+        source: Option<(Uuid, bool, crate::panes::PaneId)>,
+    ) -> Vec<Effect> {
         let url = crate::shell::practice_audio::normalize_recording_path(&url).unwrap_or(url);
         let local_recording = crate::shell::practice_audio::local_recording(&url).is_some();
         if let Some(domain) = url.strip_prefix(crate::resident_graph::ADDRESS_PREFIX) {
@@ -170,9 +197,10 @@ impl App {
         // canvas cursor selected the node only until the next render installed
         // that pane's saved selection, at which point an address opened from
         // the omnibar became unfocused and could not spawn or retarget content.
-        let pane = self
-            .focused_graph_pane()
-            .unwrap_or_else(|| self.default_graph_pane());
+        let pane = source.map(|(_, _, pane)| pane).unwrap_or_else(|| {
+            self.focused_graph_pane()
+                .unwrap_or_else(|| self.default_graph_pane())
+        });
         if saved.is_some()
             && !self
                 .graph_for_pane(pane)
@@ -188,7 +216,16 @@ impl App {
             self.reveal_pane(pane);
             self.focus = FocusTarget::Graph(pane);
         }
-        let Some(key) = self.with_graph_pane(pane, |canvas| canvas.visit(&url)) else {
+        let Some(node) = self
+            .with_graph_pane(pane, |canvas| match source {
+                Some((source, new_surface, _)) => canvas.follow_link(source, &url, new_surface),
+                None => {
+                    let key = canvas.visit(&url);
+                    canvas.graph().get_node(key).map(|node| node.id)
+                },
+            })
+            .flatten()
+        else {
             effects.push(Effect::Redraw);
             return effects;
         };
@@ -200,13 +237,7 @@ impl App {
             effects.extend(self.open_in_workbench());
             return effects;
         }
-        if saved.is_some()
-            && let Some(node) = self
-                .graph_for_pane(pane)
-                .and_then(|graph| self.graph_runtimes.canvas(graph))
-                .and_then(|canvas| canvas.graph().get_node(key))
-                .map(|node| node.id)
-        {
+        if saved.is_some() {
             // The internal address is durable reader intent, never a new origin
             // fetch or source capture. Every explicit open revalidates locally.
             self.saved_readers.remove(&node);
@@ -220,8 +251,7 @@ impl App {
         if matches!(
             crate::retained_clip::request(&url),
             Ok(Some(crate::retained_clip::ClipRequest::Read(_)))
-        ) && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
-        {
+        ) {
             self.content.note_requested(node);
             effects.push(Effect::CloseContent { node });
             effects.push(Effect::SpawnContent { node, url });
@@ -245,13 +275,9 @@ impl App {
                 return effects;
             }
         }
-        if url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan")
-            && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
-        {
+        if url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan") {
             effects.extend(self.begin_smolweb_submission(Some(node), url));
-        } else if crate::browse::is_fetchable(&url)
-            && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
-        {
+        } else if crate::browse::is_fetchable(&url) {
             effects.push(self.fetch_page_effect(node, url.clone(), url));
         }
         effects

@@ -57,6 +57,7 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .chrome-menu-entry[data-menu-focus=true] {{ outline:1px solid currentColor; outline-offset:-1px; }}
         .chrome-menu .shell-control, .chrome-menu .shell-paged-range {{ text-align:left; width:100%; height:{menu_row:.2}px; overflow:hidden; white-space:nowrap; flex-shrink:0; }}
         .chrome-relations-menu .shell-navigation-item {{ height:auto; min-height:{relation_row:.2}px; }}
+        .chrome-relations-menu .chrome-relation-choice .shell-control {{ height:auto; min-height:{relation_row:.2}px; white-space:pre-line; }}
         .chrome-menu .shell-popup {{ padding:0; border:0; background:transparent; max-height:none; }}
         .chrome-panes-menu .shell-popup {{ flex-direction:row; flex-wrap:wrap; }}
         .chrome-panes-menu .chrome-menu-entry {{ width:50%; flex-basis:50%; }}"

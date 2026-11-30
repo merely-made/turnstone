@@ -1,0 +1,92 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+use super::*;
+
+#[test]
+fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
+    let mut app = crate::app::App::test_stub();
+    let pane = app.default_graph_pane();
+    let reference = "https://reference.test/";
+    app.update(Action::OpenAddress("file:///research.knot".into()));
+    let note = app.graph_pane_focused_member(pane).unwrap();
+    let mut passage = crate::saved_sources::Target {
+        key: crate::saved_sources::Key {
+            session: app.session_id,
+            graph: app.graph_for_pane(pane).unwrap(),
+            node: uuid::Uuid::new_v4(),
+            annotation_manifest: format!("sealed-v1:{}", eidetic::Hash::of(b"capture")),
+        },
+        text_hash: eidetic::Hash::of(b"one passage").to_string(),
+        selector: Some(crate::saved_sources::Selector { start: 0, end: 3 }),
+    };
+    let exact = crate::saved_sources::address(&passage).unwrap();
+    passage.selector = None;
+    let whole = crate::saved_sources::address(&passage).unwrap();
+    app.with_graph_pane(pane, |canvas| {
+        for address in [exact.as_str(), whole.as_str(), reference] {
+            canvas.open_member_as_new_node(Some(note), address);
+        }
+    })
+    .unwrap();
+
+    let link = || pelt_core::PeltNavigationCause::Link {
+        modifiers: Default::default(),
+    };
+    let action = content_navigation(&mut app, note, true, exact.clone(), link());
+    assert!(matches!(&action, Some(Action::OpenAddress(url)) if url == &exact));
+    assert!(app.reading.cards.peek.is_none());
+    app.update(action.unwrap());
+    assert!(app.take_events().iter().any(|event| matches!(event,
+        crate::observe::AppEvent::AffordanceUnavailable { what: "saved-source", target }
+        if target == "This saved source is not attached in the current session"
+    )));
+
+    for (from_knot, address) in [
+        (true, reference),
+        (true, whole.as_str()),
+        (false, exact.as_str()),
+    ] {
+        assert!(
+            content_navigation(&mut app, note, from_knot, address.into(), link()).is_none()
+        );
+        assert_eq!(
+            app.reading
+                .cards
+                .peek
+                .as_ref()
+                .map(|target| target.address.as_str()),
+            Some(address)
+        );
+    }
+    let modified = || pelt_core::PeltNavigationCause::Link {
+        modifiers: SessionModifiers {
+            control: true,
+            ..Default::default()
+        },
+    };
+    for address in [&exact, &whole] {
+        let action = content_navigation(&mut app, note, true, address.clone(), modified());
+        assert!(matches!(&action, Some(Action::OpenAddress(url)) if url == address));
+        app.update(action.unwrap());
+        assert!(app.take_events().iter().any(|event| matches!(
+            event,
+            crate::observe::AppEvent::AffordanceUnavailable {
+                what: "saved-source",
+                ..
+            }
+        )));
+    }
+    assert!(
+        matches!(content_navigation(&mut app, note, true, reference.into(), modified()),
+        Some(Action::FollowContentLink { source, new_surface: true, .. }) if source == note)
+    );
+    assert!(
+        matches!(content_navigation(&mut app, note, true, "https://new.test/".into(), link()),
+        Some(Action::FollowContentLink { source, new_surface: false, .. }) if source == note)
+    );
+    assert!(
+        matches!(content_navigation(&mut app, note, true, "https://form.test/".into(), pelt_core::PeltNavigationCause::FormGet),
+        Some(Action::OpenAddress(url)) if url == "https://form.test/")
+    );
+}

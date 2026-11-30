@@ -24,6 +24,16 @@ fn pointer_move_is_a_distinct_scenario_step() {
 }
 
 #[test]
+fn trail_scenario_gestures_keep_their_coordinates_and_surface_identity() {
+    let id = uuid::Uuid::new_v4();
+    let steps = parse(&format!("ctrl-click-at 120 240\nreveal-graph-member {id}")).unwrap();
+    assert!(
+        matches!(steps.as_slice(), [Step::CtrlClick(120.0, 240.0), Step::RevealGraphMember(actual)] if *actual == id)
+    );
+    assert!(parse("reveal-graph-member not-a-uuid").is_err());
+}
+
+#[test]
 fn browser_receipt_assertions_are_typed_steps() {
     let steps = parse("assert fetch stopped\nassert link-preview /inside").unwrap();
     assert!(matches!(

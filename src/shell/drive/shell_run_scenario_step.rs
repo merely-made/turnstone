@@ -20,6 +20,7 @@ impl Shell {
             Step::Open(..)
             | Step::SeedTree(..)
             | Step::SelectGraphMember(..)
+            | Step::RevealGraphMember(..)
             | Step::ClickNoteMember
             | Step::ActivateGraphFold(..)
             | Step::DoubleClickGraphNode(..)
@@ -34,6 +35,7 @@ impl Shell {
             | Step::KeyWindow(..)
             | Step::Script(..)
             | Step::Click(..)
+            | Step::CtrlClick(..)
             | Step::ClickContentWindow(..)
             | Step::Press(..)
             | Step::Release(..)
@@ -410,6 +412,19 @@ impl Shell {
                 self.deliver_press(*x, *y, MouseButton::Left);
                 self.deliver_release(*x, *y, MouseButton::Left);
             },
+            Step::CtrlClick(x, y) => {
+                let previous = self.ctrl;
+                self.ctrl = true;
+                self.deliver_press(*x, *y, MouseButton::Left);
+                self.deliver_release(*x, *y, MouseButton::Left);
+                self.ctrl = previous;
+            },
+            Step::RevealGraphMember(id) => {
+                if self.app.graph_runtimes.graph_containing_member(*id).is_none() {
+                    return Err("source member absent".into());
+                }
+                self.act(Action::RevealGraphMember(*id));
+            },
             Step::ClickContentWindow(window, x, y) => {
                 self.scenario_click_content_window(*window, *x, *y)?
             },
@@ -426,52 +441,7 @@ impl Shell {
             Step::ClickRow(substr) => self.click_pane_row(substr),
             Step::ClickTab(label) => self.click_pane_tab(label),
             Step::ClickNode(substr) => self.click_pane_node(substr),
-            Step::ClickReadingReference(address) => {
-                let target = self
-                    .app
-                    .focused_read_target()
-                    .ok_or("No focused retained reading")?;
-                self.sync_content_placements();
-                let id = target.appearance(0);
-                let surface = self
-                    .surface_plan()
-                    .into_iter()
-                    .find(|s| s.id == id)
-                    .ok_or("Reading appearance is not visible")?;
-                let _ = self.content_sessions.pool.prepare(&id);
-                let links = self
-                    .content_sessions
-                    .appearance(target.member, id)
-                    .and_then(pelt_core::PeltContent::document)
-                    .ok_or("No retained reading controller")?
-                    .links();
-                let link = links
-                    .into_iter()
-                    .find(|link| {
-                        super::super::content_link_target(&self.app, target.member, &link.url)
-                            == *address
-                    })
-                    .ok_or("Reference is not in the retained document")?;
-                let scale = self
-                    .content_sessions
-                    .pool
-                    .placement(&id)
-                    .ok_or("No reading placement")?
-                    .scale_factor;
-                let [left, top, width, height] = link.rect;
-                let (x, y) = (
-                    surface.rect.x + (left + width * 0.5) * scale,
-                    surface.rect.y + (top + height * 0.5) * scale,
-                );
-                if !surface.rect.contains(x, y) {
-                    return Err(
-                        "Reference is outside the visible reading; scroll or Find it first".into(),
-                    );
-                }
-                self.deliver_move(x, y);
-                self.deliver_press(x, y, MouseButton::Left);
-                self.deliver_release(x, y, MouseButton::Left);
-            },
+            Step::ClickReadingReference(address) => self.scenario_click_reading_reference(address)?,
             Step::Drag(from, to) => {
                 self.deliver_press(from.0, from.1, MouseButton::Left);
                 let mid = ((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);

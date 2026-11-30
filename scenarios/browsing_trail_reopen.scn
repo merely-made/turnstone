@@ -1,0 +1,27 @@
+# Run against the fresh profile produced by `browsing-trail reopen`.
+# IDs are read from the saved product graph, not supplied by a fixture.
+settle 30
+key escape
+reveal-graph-member ${TRAIL_FIRST_SURFACE}
+act Open node in Workbench
+settle 30
+act id:nav:back
+settle 40
+assert focused /a.html
+capture first_back
+act id:nav:forward
+settle 40
+assert focused /b.html
+capture first_forward
+reveal-graph-member ${TRAIL_SECOND_SURFACE}
+act Open node in Workbench
+settle 30
+act id:nav:back
+settle 40
+assert focused /a.html
+capture second_back
+act id:nav:forward
+settle 40
+assert focused /b.html
+capture second_forward
+log both product surfaces walked

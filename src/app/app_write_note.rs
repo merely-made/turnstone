@@ -39,7 +39,7 @@ impl App {
     /// woken body sees the world the action left rather than the one it found,
     /// and its own effects join the same return.
     pub fn update(&mut self, action: Action) -> Vec<Effect> {
-        if matches!(&action,Action::OpenAddress(_) | Action::OpenSavedSource(_) | Action::NavBack | Action::NavForward | Action::Reload | Action::Stop) {self.next_place_request=self.next_place_request.wrapping_add(1);}
+        if matches!(&action,Action::OpenAddress(_) | Action::FollowContentLink { .. } | Action::OpenSavedSource(_) | Action::NavBack | Action::NavForward | Action::Reload | Action::Stop) {self.next_place_request=self.next_place_request.wrapping_add(1);}
         if self.session_load_refused()
             && !matches!(
                 &action,
@@ -60,7 +60,7 @@ impl App {
         {
             return vec![Effect::Redraw];
         }
-        let records_visit = matches!(&action, Action::OpenAddress(_));
+        let records_visit = matches!(&action, Action::OpenAddress(_) | Action::FollowContentLink { .. });
         if records_visit || matches!(&action, Action::WorkbenchActivate(_)) {
             self.capture_scope_origin();
         }
@@ -85,6 +85,7 @@ impl App {
             Action::OpenThemeWorkshop => vec![Effect::OpenThemeWorkshop],
             Action::OpenAlembicWorkshop => vec![Effect::OpenAlembicWorkshop],
             Action::OpenAddress(url) => self.open_address(url),
+            Action::FollowContentLink { source, url, new_surface } => self.open_address_from_link(source, url, new_surface),
             Action::OpenResidentGraphPrompt => {
                 let mut effects = self.open_omnibar(false);
                 effects.extend(self.update(Action::OmnibarInsert(
@@ -404,6 +405,7 @@ impl App {
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),
             Action::RevealRelationship(target) => self.reveal_relationship(target),
+            Action::EditRelationship(edit) => self.edit_relationship(edit),
             Action::SetPaneBinding(intent) => self.apply_pane_binding(intent),
             Action::SetSettingsPaneRecord((pane, admission, request_id, config, view)) => {
                 self.set_settings_pane_record(pane, admission, request_id, config, view)

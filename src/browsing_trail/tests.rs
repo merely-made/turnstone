@@ -123,6 +123,151 @@ fn clicks(graph: &Graph) -> Vec<(Uuid, Uuid, u64, NavigationTrigger)> {
     events
 }
 
+/// Inspect the saved graph and the independently reopened product exchange
+/// from a headed browsing run. The caller supplies both product session IDs.
+#[test]
+#[ignore = "requires a headed browsing session and product CLI export/reopen"]
+fn real_browsing_trail_product_acceptance() {
+    let path = |name: &str| std::env::var_os(name).unwrap_or_else(|| panic!("missing {name}"));
+    let session =
+        |name: &str| SessionId::from_uuid(Uuid::parse_str(&std::env::var(name).unwrap()).unwrap());
+    let source_profile = path("TURNSTONE_REAL_TRAIL_PROFILE");
+    let fresh_profile = path("TURNSTONE_REAL_TRAIL_REOPEN_PROFILE");
+    let source_id = session("TURNSTONE_REAL_TRAIL_SESSION");
+    let fresh_id = session("TURNSTONE_REAL_TRAIL_REOPEN_SESSION");
+    let source_url = std::env::var("TURNSTONE_REAL_TRAIL_SOURCE_URL").unwrap();
+    let target_url = std::env::var("TURNSTONE_REAL_TRAIL_TARGET_URL").unwrap();
+    let source =
+        crate::session::load_session_graph(&session_dir(Path::new(&source_profile), source_id))
+            .unwrap();
+    let mut reopened =
+        crate::session::load_session_graph(&session_dir(Path::new(&fresh_profile), fresh_id))
+            .unwrap();
+    assert_ne!(source_id, fresh_id);
+    let source_member = source
+        .nodes()
+        .find(|(_, node)| node.url() == source_url)
+        .unwrap()
+        .1
+        .id;
+    let targets: Vec<_> = source
+        .nodes()
+        .filter(|(_, node)| node.url() == target_url)
+        .map(|(_, node)| node.id)
+        .collect();
+    assert_eq!(
+        targets.len(),
+        2,
+        "two distinct product surfaces must visit the target"
+    );
+    assert_ne!(targets[0], targets[1]);
+    let events = clicks(&source);
+    let matching: Vec<_> = events
+        .iter()
+        .filter(|(from, to, _, trigger)| {
+            *from == source_member
+                && targets.contains(to)
+                && *trigger == NavigationTrigger::LinkClick
+        })
+        .collect();
+    assert_eq!(matching.len(), 2);
+    assert!(matching.iter().all(|event| event.2 > 0));
+    assert_eq!(clicks(&reopened), events);
+    let attribution = |graph: &Graph| {
+        let mut rows: Vec<_> = graph
+            .surface_relation_buckets()
+            .flat_map(|(_, from, to, data)| {
+                let from = graph.get_node(from).unwrap().id;
+                let to = graph.get_node(to).unwrap().id;
+                data.traversal.iter().flat_map(move |history| {
+                    history.traversals.iter().map(move |event| {
+                        (
+                            from,
+                            to,
+                            event.id,
+                            event.recorded_by.clone(),
+                            event.browsing_session,
+                        )
+                    })
+                })
+            })
+            .collect();
+        rows.sort();
+        rows
+    };
+    let recorded = attribution(&source);
+    assert_eq!(recorded, attribution(&reopened));
+    let mut event_ids = std::collections::HashSet::new();
+    for (_, _, id, agent, browsing_session) in &recorded {
+        assert!(event_ids.insert(*id));
+        assert!(!agent.is_empty() && !browsing_session.is_nil());
+    }
+    assert_eq!(
+        reopened.to_snapshot_at(0).navigation,
+        source.to_snapshot_at(0).navigation
+    );
+    let memberships = |graph: &Graph| {
+        let mut rows: Vec<_> = graph
+            .arrangement_edges()
+            .filter(|edge| edge.predicate == workspace_ids::REL_ARRANGEMENT_FRAME_MEMBER)
+            .map(|edge| {
+                (
+                    graph.get_node(edge.from).unwrap().id,
+                    graph.get_node(edge.to).unwrap().id,
+                )
+            })
+            .collect();
+        rows.sort();
+        rows
+    };
+    let source_memberships = memberships(&source);
+    assert_eq!(memberships(&reopened), source_memberships);
+    for target in &targets {
+        let key = reopened.get_node_key_by_id(*target).unwrap();
+        assert_eq!(
+            node_history_back(&mut reopened, key).as_deref(),
+            Some(source_url.as_str())
+        );
+        assert_eq!(
+            node_history_forward(&mut reopened, key).as_deref(),
+            Some(target_url.as_str())
+        );
+    }
+    let generic = mere::formats::serialize::to_trig(&source).unwrap();
+    let contribution = mere::formats::serialize::from_trig(&generic, "real-trail-control").unwrap();
+    let mut loss_control = Graph::new();
+    kernel::rdf::apply_contribution(&mut loss_control, &contribution);
+    assert_eq!(loss_control.to_snapshot_at(0).navigation.visit_count(), 0);
+    assert!(clicks(&loss_control).is_empty());
+    println!(
+        "Two visits and link events survived fresh reopen; both walked. Generic TriG lost navigation."
+    );
+    assert!(
+        !source_memberships.is_empty(),
+        "the real session must contain authored frame membership"
+    );
+    for target in &targets {
+        assert!(
+            source_memberships
+                .iter()
+                .any(|(_, member)| member == target),
+            "each visited surface must belong to a frame"
+        );
+    }
+    assert!(
+        source_memberships.iter().any(|(frame, member)| {
+            *member == targets[0]
+                && source_memberships
+                    .iter()
+                    .any(|(other_frame, other_member)| {
+                        other_frame == frame && *other_member == targets[1]
+                    })
+        }),
+        "both visited surfaces must share a frame"
+    );
+    println!("Both visited surfaces retained their authored frame memberships.");
+}
+
 #[test]
 fn graphshell_rdf_browsing_trail_reopens_in_a_fresh_turnstone_store() {
     if let Some(path) = std::env::var_os(IMPORT_FIXTURE) {

@@ -111,27 +111,9 @@ impl ChromeSurfaces {
                 })
             });
         // The document navigator projects graph membership, not open tabs.
-        let navigation_graph = app
-            .active_pane
-            .and_then(|pane| {
-                let context = if app.has_pane_binding(pane) {
-                    app.pane_bound_context(pane)
-                } else {
-                    app.pane_context.resolve_context(
-                        pane,
-                        &crate::panes::ContextBinding::Own,
-                        crate::panes::SourceSelector::Graph,
-                    )
-                };
-                context
-                    .filter(|context| context.member == focused)
-                    .and_then(|context| context.graph)
-            })
-            .or_else(|| {
-                focused.and_then(|member| app.graph_runtimes.graph_containing_member(member))
-            })
-            .or_else(|| app.active_pane.and_then(|pane| app.graph_for_pane(pane)))
-            .unwrap_or_else(|| app.graph_runtimes.active_graph());
+        let navigation_graph = app.relationship_graph(focused);
+        let relationship_source =
+            focused.and_then(|member| app.focused_relationship_source(navigation_graph, member));
         let arranged = app
             .frisket
             .iter_leaves()
@@ -321,6 +303,21 @@ impl ChromeSurfaces {
                 .collect();
             state.layout = chrome.layout;
             state.tools = tools.clone();
+            if state.relationship_source != relationship_source {
+                state.relationship_editor = Default::default();
+            }
+            state.relationship_source = relationship_source;
+            state.editable_assertions = relationship_source
+                .filter(|_| {
+                    state.menu == Some(ChromeMenu::Connections)
+                        && matches!(
+                            state.relationship_editor,
+                            navigation_menu::RelationshipEditor::ChooseAssertion(_)
+                                | navigation_menu::RelationshipEditor::EditAssertion(_)
+                        )
+                })
+                .map(|source| app.editable_relationship_assertions(source))
+                .unwrap_or_default();
             if state.focused_node != focused || state.connections != connections {
                 state.relationships_start = 0;
                 if state.menu == Some(ChromeMenu::Connections) {

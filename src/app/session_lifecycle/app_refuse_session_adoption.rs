@@ -46,12 +46,54 @@ impl App {
     }
 
     pub(crate) fn persist_owned_graph(&self) -> std::io::Result<()> {
-        let directory = self.session_dir();
-        let graph = self.graph_runtimes.graph();
-        self.graph_runtimes.active_persistence().save_graph_with(
-            &directory,
+        let graph = self.graph_runtimes.active_graph();
+        self.save_loaded_graph_snapshot(graph, &self.session_dir())
+    }
+
+    pub(crate) fn graph_snapshot_save_effect(&self, graph: GraphId) -> Option<Effect> {
+        if graph == self.graph_runtimes.active_graph() {
+            return Some(Effect::SaveSession);
+        }
+        let owner = self.graph_runtimes.get(graph)?;
+        let session = owner.session?;
+        let directory = session::session_dir(&self.data_root, session);
+        owner
+            .persistence
+            .owns_directory(&directory)
+            .then_some(Effect::SaveGraphSnapshot {
+                graph,
+                runtime: owner.instance,
+                session,
+            })
+    }
+
+    pub(crate) fn persist_bound_graph_snapshot(
+        &self,
+        graph: GraphId,
+        runtime: uuid::Uuid,
+        session: SessionId,
+    ) -> std::io::Result<()> {
+        self.graph_runtimes
+            .get(graph)
+            .filter(|owner| owner.instance == runtime && owner.session == Some(session))
+            .ok_or_else(|| std::io::Error::other("session graph owner changed before saving"))?;
+        self.save_loaded_graph_snapshot(graph, &session::session_dir(&self.data_root, session))
+    }
+
+    fn save_loaded_graph_snapshot(
+        &self,
+        graph: GraphId,
+        directory: &std::path::Path,
+    ) -> std::io::Result<()> {
+        let owner = self
+            .graph_runtimes
+            .get(graph)
+            .ok_or_else(|| std::io::Error::other("session graph owner is unavailable"))?;
+        let graph = owner.canvas.graph();
+        owner.persistence.save_graph_with(
+            directory,
             graph,
-            || pandect::save_node_facets(&directory, graph.facets()),
+            || pandect::save_node_facets(directory, graph.facets()),
             |placement| {
                 crate::session_graph_file::save_profiled(
                     &directory.join(pandect::session_graph_store::GRAPH_FILE),
@@ -210,5 +252,53 @@ impl App {
             loaded += 1;
         }
         loaded
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn graph_snapshot_saves_the_inactive_leased_owner_and_rejects_a_stale_runtime() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = App::test_stub();
+        app.data_root = root.path().to_owned();
+        let active = app.graph_runtimes.active_graph();
+        let graph = GraphId::from_uuid(Uuid::new_v4());
+        let session = SessionId::new();
+        let directory = session::session_dir(root.path(), session);
+        let mut canvas = Canvas::new();
+        let member = canvas.open_member_as_new_node(None, "https://example.test/inactive");
+        app.graph_runtimes
+            .activate_or_insert(graph, Some(session), canvas);
+        app.graph_runtimes.activate(active);
+        assert_eq!(app.graph_snapshot_save_effect(graph), None);
+        app.graph_runtimes.get_mut(graph).unwrap().persistence =
+            crate::session_persistence::SessionPersistence::writable(directory.clone(), None)
+                .unwrap();
+        let Some(Effect::SaveGraphSnapshot {
+            graph,
+            runtime,
+            session,
+        }) = app.graph_snapshot_save_effect(graph)
+        else {
+            panic!("inactive session should have its own save effect");
+        };
+        let path = directory.join(pandect::session_graph_store::GRAPH_FILE);
+        assert!(
+            app.persist_bound_graph_snapshot(graph, Uuid::new_v4(), session)
+                .is_err()
+        );
+        assert!(!path.exists());
+        app.persist_bound_graph_snapshot(graph, runtime, session)
+            .unwrap();
+        let reopened = crate::session_graph_file::load(&path).unwrap().unwrap();
+        assert!(reopened.get_node_by_id(member).is_some());
+        assert!(
+            !app.session_dir()
+                .join(pandect::session_graph_store::GRAPH_FILE)
+                .exists()
+        );
     }
 }

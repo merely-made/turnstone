@@ -1,6 +1,6 @@
 # Integrate the Graphshell app into Turnstone
 
-**Status (2026-11-19):** Native integration is first (D2). N1 opens resident graphs in native Turnstone, with headed Windows and Linux receipts. N2 has moved kept pages, advertised record actions, and Personae into native Turnstone, with headed Linux receipts. Saved view-state handoff passed on Linux. The two-device co-op cutover and standalone app retirement are still open. The H and T phases below retain their existing evidence and dependencies. For the web tree, the earlier architecture was accepted and the five routes mount in source. Fresh Wasm, all five pages and the live scenario wall are still owed under T4. L1 and L2, added 2026-11-19, are plan only.
+**Status (2026-11-19):** Native integration is first (D2). N1 opens resident graphs in native Turnstone, with headed Windows and Linux receipts. N2 has moved kept pages, advertised record actions, and Personae into native Turnstone, with headed Linux receipts. Saved view-state handoff passed on Linux. The two-device co-op cutover and standalone app retirement are still open. The H and T phases below retain their existing evidence and dependencies. For the web tree, the earlier architecture was accepted and the five routes mount in source. Fresh Wasm, all five pages and the live scenario wall are still owed under T4. L1, added 2026-11-19, remains plan only. L2 has a native Windows browsing, export, reopen and walk receipt below.
 
 **For:** Moving the Graphshell app's graph portal, Personae surface, launcher and cross-device workflows into Turnstone, then retiring the standalone app. The browser companion and retained Cambium web tree also have open work here. The [tree migration inventory](2026-09-27_graphshell_tree_migration_inventory.md) covers the web tree. This plan was cut on 2026-10-28 from the reference host and one-tree plans in `archive_docs/2026-10-28/`.
 Not here:
@@ -117,8 +117,9 @@ The resource neighborhood also reopens kept pages without fetching their address
 Turnstone's half of `mere:engine-split P7`'s added acceptance. The trail is one a person made here, not a constructed one.
 
 - Done when: the same address is visited twice through two distinct surfaces, the workspace is exported as an RDF dataset and reopened in a fresh store, and the reopened trail shows both visits with their endpoints, triggers, timestamps and frame membership, and can be walked.
-- Needs: the workspace pack's event representation (`mere:engine-split D182`), whose four forks (event identity, multiplicity, graph scope, provenance) are not yet ruled.
-- Rulings: -
+- Needs: Graphshell's workspace event exchange (`mere:engine-split D182`, D199). Mark ruled on 2026-11-29: “Add explicit relation editing to Turnstone’s Relationships panel, using the existing workspace predicates.”
+- Native receipt: on Windows, the 86192710-based candidate followed an ordinary link and a modified link into two distinct surfaces, used Relationships to add both frame-member claims, exported through `browsing-trail export`, reopened the RDF in a fresh profile, and visibly walked Back and Forward on each surface. The product verifier preserved event endpoints, triggers, timestamps, histories and the common frame; a generic TriG control lost navigation. Evidence and copyable commands: `Code/testing/turnstone/browsing_trail_l2/receipt.md`. The retained chrome buttons were exercised with pointer gestures; an AccessKit-forest probe did not find those menu controls and is not an accessibility pass.
+- Rulings: `mere:engine-split D195` to `D198` settle event identity, retained events and metrics, workspace history scope and attribution; D199 reworks the exchange to those rulings. D200 sets the configurable idle-gap session boundary.
 - From: `mere:engine-split P7`, acceptance added 2026-11-19.
 
 ### H4r. Personae surface residue

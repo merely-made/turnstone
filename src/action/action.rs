@@ -10,6 +10,8 @@ pub enum Action {
     /// Open Alembic's shared evidence-brief workshop.
     OpenAlembicWorkshop,
     OpenAddress(String),
+    /// A user-activated content link, with its originating surface.
+    FollowContentLink { source: uuid::Uuid, url: String, new_surface: bool },
     OpenResidentGraphPrompt,
     /// Open the submission composer for the focused Titan or Spartan address.
     ComposeFocusedSmolwebSubmission,
@@ -493,6 +495,7 @@ pub enum Action {
     ReadGraphMember(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),
     RevealRelationship(crate::relationship_navigation::RelationshipTarget),
+    EditRelationship(crate::relationship_navigation::RelationshipEdit),
     SetPaneBinding(crate::pane_binding::BindingIntent),
     SetSettingsPaneRecord(crate::action::SettingsPaneRecordIntent),
     /// Reveal an existing graph member without changing its reading arrangement.

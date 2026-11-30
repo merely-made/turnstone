@@ -365,6 +365,7 @@ impl Shell {
                 | Effect::OpenAlembicWorkshop
                 | Effect::ReplaceGeminiTrust { .. }
                 | Effect::SaveSession
+                | Effect::SaveGraphSnapshot { .. }
                 | Effect::PersistSettingsPaneRecord { .. }
                 | Effect::SettingsPaneRecordResult { .. }
                 | Effect::SaveChromeLayout(..)

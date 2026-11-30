@@ -1,0 +1,27 @@
+# Reopen the saved native session with the three IDs extracted from its snapshot.
+# Both members are chosen by the Relationships panel's full UUID labels.
+settle 60
+reveal-graph-member ${TRAIL_SOURCE_SURFACE}
+settle 20
+click surface:chrome role:button Panes
+settle 20
+click surface:chrome role:button Browse document connections
+settle 20
+capture relations_menu
+click surface:chrome role:button Add relation
+settle 20
+click surface:chrome role:button Frame member
+settle 20
+capture relation_targets
+click surface:chrome role:button Relate to ${TRAIL_FIRST_SURFACE}
+settle 20
+click surface:chrome role:button Add relation
+settle 20
+click surface:chrome role:button Frame member
+settle 20
+click surface:chrome role:button Relate to ${TRAIL_SECOND_SURFACE}
+settle 20
+capture frame_relations
+act Save session
+settle 30
+log frame memberships saved

@@ -19,6 +19,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         Action::ContentNavigationCommitted { .. }
         | Action::ContentTitleChanged { .. }
         | Action::KeepNode { .. }
+        | Action::EditRelationship(..)
         | Action::SetNodeSprite { .. }
         | Action::ResearchNoteCreated { .. }
         | Action::ForkNode { .. }
@@ -31,6 +32,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::WriteNote { .. }
         | Action::RecoverSession(..) => EffectClass::DomainTruth,
         Action::OpenAddress(..)
+        | Action::FollowContentLink { .. }
         | Action::PageMedia { .. }
         | Action::CapturePage { .. }
         | Action::CaptureSourceDocument { .. }

@@ -1,0 +1,11 @@
+# Set TRAIL_FIXTURE_BASE and run in a disposable calibration profile.
+settle 30
+key escape
+open ${TRAIL_FIXTURE_BASE}/a.html
+settle 80
+act Open node in Workbench
+settle 80
+assert content-live
+act Maximize pane
+settle 30
+capture trail_calibration

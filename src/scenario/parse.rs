@@ -139,6 +139,12 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 })?;
                 Step::Click(x, y)
             }
+            "ctrl-click-at" => {
+                let (x, y) = parse_xy(rest).ok_or_else(|| {
+                    format!("line {}: ctrl-click-at wants '<x> <y>': '{line}'", i + 1)
+                })?;
+                Step::CtrlClick(x, y)
+            }
             "click-content-window" => {
                 let values: Vec<_> = rest.split_whitespace().collect();
                 if values.len() != 3 {
@@ -258,6 +264,8 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 Step::RecordUxTree(rest.to_string())
             }
             "select-graph-member" if !rest.is_empty() => Step::SelectGraphMember(rest.to_string()),
+            "reveal-graph-member" => Step::RevealGraphMember(uuid::Uuid::parse_str(rest)
+                .map_err(|_| format!("line {}: invalid member ID", i + 1))?),
             "click-note-member" if rest.is_empty() => Step::ClickNoteMember,
             "activate-graph-fold" => Step::ActivateGraphFold(rest.parse().map_err(|_| format!("line {}: fold index required", i + 1))?),
             "double-click-node" if !rest.is_empty() => Step::DoubleClickGraphNode(rest.to_string()),

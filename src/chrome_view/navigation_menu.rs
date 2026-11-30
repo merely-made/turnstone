@@ -2,6 +2,236 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use crate::relationship_navigation::{
+    EDITABLE_RELATIONS, EditableAssertion, RelationshipEdit, relation_label,
+};
+use mere::profile::intern::TermId;
+
+#[derive(Clone, Default)]
+pub(super) enum RelationshipEditor {
+    #[default]
+    Browse,
+    ChoosePredicate,
+    ChooseTarget(TermId, usize),
+    ChooseAssertion(usize),
+    EditAssertion(EditableAssertion),
+}
+
+fn editor_button(label: &str, editor: RelationshipEditor) -> ChromeView {
+    cambium::shell_control(
+        label.to_string(),
+        label,
+        Default::default(),
+        move |state: &mut ChromeState, _: PointerClick| {
+            state.relationship_editor = editor.clone();
+            state.menu_selected = 0;
+            ChromeIntent::MenuChanged
+        },
+    )
+}
+
+fn apply_relation(edit: RelationshipEdit, state: &mut ChromeState) -> ChromeIntent {
+    state.relationship_editor = RelationshipEditor::Browse;
+    state.menu_selected = 0;
+    ChromeIntent::EditRelationship(edit)
+}
+
+fn relationship_editor_rows(state: &ChromeState, page_size: usize) -> Vec<ChromeView> {
+    let Some(source) = state.relationship_source else {
+        return Vec::new();
+    };
+    let mut rows = vec![editor_button(
+        "Back to relationships",
+        RelationshipEditor::Browse,
+    )];
+    match &state.relationship_editor {
+        RelationshipEditor::Browse => {
+            return vec![
+                editor_button("Add relation", RelationshipEditor::ChoosePredicate),
+                editor_button("Edit assertions", RelationshipEditor::ChooseAssertion(0)),
+            ];
+        },
+        RelationshipEditor::ChoosePredicate => {
+            rows.extend(EDITABLE_RELATIONS.into_iter().map(|id| {
+                editor_button(relation_label(id), RelationshipEditor::ChooseTarget(id, 0))
+            }));
+        },
+        RelationshipEditor::ChooseTarget(predicate, start) => {
+            let predicate = *predicate;
+            let candidates: Vec<_> = state
+                .documents
+                .iter()
+                .filter(|(id, _, _)| *id != source.member)
+                .collect();
+            rows.extend(relationship_picker(
+                "relation targets",
+                "This document has no other documents in its map",
+                &candidates,
+                *start,
+                page_size,
+                |(member, title, _)| {
+                    let member = *member;
+                    let name = format!("Relate to {member}");
+                    relationship_choice(cambium::shell_control(
+                        format!("{title}\n{member}"),
+                        name,
+                        Default::default(),
+                        move |state: &mut ChromeState, _: PointerClick| {
+                            apply_relation(
+                                RelationshipEdit::Add {
+                                    source,
+                                    member,
+                                    predicate,
+                                },
+                                state,
+                            )
+                        },
+                    ))
+                },
+                move |state: &mut ChromeState, start| {
+                    state.relationship_editor = RelationshipEditor::ChooseTarget(predicate, start);
+                    state.menu_selected = 0;
+                    ChromeIntent::MenuChanged
+                },
+            ));
+        },
+        RelationshipEditor::ChooseAssertion(start) => {
+            rows.extend(relationship_picker(
+                "assertions",
+                "No editable assertions for this document",
+                &state.editable_assertions,
+                *start,
+                page_size,
+                |assertion| {
+                    let direction = if assertion.incoming {
+                        "Incoming"
+                    } else {
+                        "Outgoing"
+                    };
+                    let name = format!("Edit assertion {}", assertion.id);
+                    let title = state
+                        .documents
+                        .iter()
+                        .find(|(id, _, _)| *id == assertion.member)
+                        .map_or("Document", |(_, title, _)| title);
+                    let assertion = assertion.clone();
+                    relationship_choice(cambium::shell_control(
+                        format!(
+                            "{direction} {} · {title}\n{}",
+                            relation_label(assertion.predicate),
+                            assertion.id
+                        ),
+                        name,
+                        Default::default(),
+                        move |state: &mut ChromeState, _: PointerClick| {
+                            state.relationship_editor =
+                                RelationshipEditor::EditAssertion(assertion.clone());
+                            state.menu_selected = 0;
+                            ChromeIntent::MenuChanged
+                        },
+                    ))
+                },
+                |state: &mut ChromeState, start| {
+                    state.relationship_editor = RelationshipEditor::ChooseAssertion(start);
+                    state.menu_selected = 0;
+                    ChromeIntent::MenuChanged
+                },
+            ));
+        },
+        RelationshipEditor::EditAssertion(assertion) => {
+            if state.editable_assertions.contains(assertion) {
+                rows.extend(
+                    EDITABLE_RELATIONS
+                        .into_iter()
+                        .filter(|id| *id != assertion.predicate)
+                        .map(|predicate| {
+                            let assertion = assertion.clone();
+                            let name = format!("Change to {}", relation_label(predicate));
+                            cambium::shell_control(
+                                name.clone(),
+                                name,
+                                Default::default(),
+                                move |state: &mut ChromeState, _: PointerClick| {
+                                    apply_relation(
+                                        RelationshipEdit::Change {
+                                            source,
+                                            assertion: assertion.clone(),
+                                            predicate,
+                                        },
+                                        state,
+                                    )
+                                },
+                            )
+                        }),
+                );
+                let assertion = assertion.clone();
+                rows.push(cambium::shell_control(
+                    "Remove assertion",
+                    "Remove assertion",
+                    Default::default(),
+                    move |state: &mut ChromeState, _: PointerClick| {
+                        apply_relation(
+                            RelationshipEdit::Remove {
+                                source,
+                                assertion: assertion.clone(),
+                            },
+                            state,
+                        )
+                    },
+                ));
+            }
+        },
+    }
+    rows
+}
+
+fn relationship_picker<T>(
+    noun: &str,
+    empty: &str,
+    items: &[T],
+    start: usize,
+    page_size: usize,
+    row: impl FnMut(&T) -> ChromeView,
+    set_start: impl Fn(&mut ChromeState, usize) -> ChromeIntent + Clone + 'static,
+) -> Vec<ChromeView> {
+    if items.is_empty() {
+        return vec![Box::new(el("p", empty.to_string()).attr("role", "status"))];
+    }
+    let page = cambium::PagedWindow::new(start, page_size, items.len());
+    let mut rows = Vec::new();
+    if page.is_paged() {
+        // Keep paging reachable in a short, zoomed popup, before the items.
+        for (name, enabled, target) in [
+            (
+                format!("Previous {noun}"),
+                page.has_previous(),
+                page.start.saturating_sub(page.page_size),
+            ),
+            (
+                format!("More {noun}"),
+                page.has_more(),
+                page.start + page.page_size,
+            ),
+        ] {
+            let set_start = set_start.clone();
+            rows.push(cambium::shell_control(
+                name.clone(),
+                name,
+                cambium::ShellControl {
+                    disabled: !enabled,
+                    ..Default::default()
+                },
+                move |state, _| set_start(state, target),
+            ));
+        }
+    }
+    rows.extend(items[page.start..page.end].iter().map(row));
+    rows
+}
+
+fn relationship_choice(button: ChromeView) -> ChromeView {
+    Box::new(el("div", button).attr("class", "chrome-relation-choice"))
+}
 
 pub(super) fn append_navigation_menu(
     state: &ChromeState,
@@ -17,6 +247,12 @@ pub(super) fn append_navigation_menu(
         height,
     } = geometry;
     if let Some(menu) = state.menu {
+        let menu_space = (win.h - title_height - navigation_height - 12.0).max(0.0);
+        let control_height = 22.0 + 6.0 * zoom;
+        let detail_height = 38.0 + 6.0 * zoom;
+        let picker_page_size = ((menu_space - 16.0 - 3.0 * control_height) / detail_height)
+            .floor()
+            .clamp(1.0, 6.0) as usize;
         children.push(Box::new(on_click(
             el::<_, ChromeState, ChromeIntent>("div", ())
                 .attr("class", "chrome-menu-dismiss")
@@ -30,6 +266,7 @@ pub(super) fn append_navigation_menu(
                 ),
             |state: &mut ChromeState, _: PointerClick| {
                 state.menu = None;
+                state.relationship_editor = RelationshipEditor::Browse;
                 ChromeIntent::MenuChanged
             },
         )));
@@ -44,8 +281,18 @@ pub(super) fn append_navigation_menu(
                     "Show Map",
                     Some(ChromeIntent::WorkspaceMap(true)),
                 ));
+                rows.push(menu_button(
+                    state,
+                    "Document connections…".into(),
+                    "Browse document connections",
+                    ChromeMenu::Connections,
+                ));
                 for (kind, label, visible) in &state.tools {
-                    rows.push(selected_button(label, ChromeIntent::Tool(kind.clone()), *visible));
+                    rows.push(selected_button(
+                        label,
+                        ChromeIntent::Tool(kind.clone()),
+                        *visible,
+                    ));
                 }
                 rows.push(selected_button(
                     "Territory",
@@ -95,12 +342,6 @@ pub(super) fn append_navigation_menu(
                 ));
                 rows.push(menu_button(
                     state,
-                    "Document connections…".into(),
-                    "Browse document connections",
-                    ChromeMenu::Connections,
-                ));
-                rows.push(menu_button(
-                    state,
                     "Documents in this map…".into(),
                     "Documents in this map",
                     ChromeMenu::Documents,
@@ -137,6 +378,11 @@ pub(super) fn append_navigation_menu(
                     ));
                 }
             },
+            ChromeMenu::Connections
+                if !matches!(state.relationship_editor, RelationshipEditor::Browse) =>
+            {
+                rows.extend(relationship_editor_rows(state, picker_page_size));
+            },
             ChromeMenu::Connections => {
                 rows.push(browser_button(
                     "Reveal this document in Map",
@@ -146,6 +392,7 @@ pub(super) fn append_navigation_menu(
                     "Explore resource neighborhood",
                     Some(ChromeIntent::ResourceNeighborhood),
                 ));
+                rows.extend(relationship_editor_rows(state, picker_page_size));
                 rows.extend(cambium::shell_paged_list(
                     incipit::navigation::RELATIONSHIPS_NOUN,
                     incipit::navigation::NO_RELATIONSHIPS,
@@ -219,12 +466,11 @@ pub(super) fn append_navigation_menu(
             rows.len()
         };
         let menu_height = if menu == ChromeMenu::Connections {
-            row_count as f32 * (38.0 + 6.0 * zoom) + 16.0
+            row_count as f32 * detail_height + 16.0
         } else {
-            row_count as f32 * (22.0 + 6.0 * zoom) + 16.0
+            row_count as f32 * control_height + 16.0
         };
-        let menu_height =
-            menu_height.min((win.h - title_height - navigation_height - 12.0).max(0.0));
+        let menu_height = menu_height.min(menu_space);
         let top = if state.layout.toolbar_bottom {
             (navigation_top - menu_height - 4.0).max(title_height)
         } else {
