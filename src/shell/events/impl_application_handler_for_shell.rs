@@ -94,6 +94,9 @@ impl ApplicationHandler for Shell {
         self.poll_page_media();
         self.pump_redshank();
         self.pump_research();
+        self.poll_saved_reader_quotes();
+        #[cfg(feature = "authoring")]
+        self.finish_reader_note_jump();
         #[cfg(all(
             feature = "servo",
             any(windows, target_os = "macos", target_os = "linux")

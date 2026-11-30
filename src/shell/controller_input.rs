@@ -120,19 +120,7 @@ impl Shell {
         }
         let mut acted = false;
         if let Some(navigation) = effect.navigation {
-            let url = content_link_target(&self.app, node, &navigation.request.address);
-            if super::practice_audio::blocks_content_navigation(&url) {
-                tracing::debug!(%node, "content navigation cannot open a native recording practice pane");
-            } else {
-                let from_knot = self.content_sessions.session(&node).is_some_and(|session| {
-                    session
-                        .as_any_ref()
-                        .is::<crate::knot_authoring::KnotDocumentSession>()
-                });
-                if let Some(action) = content_navigation(&mut self.app, node, from_knot, url) {
-                    self.act(action);
-                }
-            }
+            self.follow_content_link(node, &navigation.request.address);
             acted = true;
         }
         if let Some(submission) = effect.submission {
@@ -151,6 +139,25 @@ impl Shell {
             self.request_redraw();
         }
         effect.handled || acted
+    }
+
+    fn follow_content_link(&mut self, node: uuid::Uuid, href: &str) {
+        if self.handle_saved_reader_quote_link(node, href) {
+            return;
+        }
+        let url = content_link_target(&self.app, node, href);
+        if super::practice_audio::blocks_content_navigation(&url) {
+            tracing::debug!(%node, "content navigation cannot open a native recording practice pane");
+            return;
+        }
+        let from_knot = self.content_sessions.session(&node).is_some_and(|session| {
+            session
+                .as_any_ref()
+                .is::<crate::knot_authoring::KnotDocumentSession>()
+        });
+        if let Some(action) = content_navigation(&mut self.app, node, from_knot, url) {
+            self.act(action);
+        }
     }
 
     /// A pressed key for the focused document: the key itself first, so an

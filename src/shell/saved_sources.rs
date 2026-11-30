@@ -44,6 +44,12 @@ impl SessionEngine<Scene> for SavedSourceSessionEngine {
                 "saved source presentation identity differs".into(),
             ));
         }
+        #[cfg(feature = "authoring")]
+        let document = if target.selector.is_some() {
+            super::saved_reader_quotes::with_quote_controls(document, Vec::new())
+        } else {
+            document
+        };
         let doc = mere_document_lanes::SmolwebDocument::from_document_with_theme(
             document,
             mere_document_lanes::SmolwebTheme::System,
@@ -95,6 +101,21 @@ mod tests {
             .as_any()
             .downcast_mut::<mere_document_lanes::SmolwebDocumentSession>()
             .expect("same retained session used for document rendering");
+        #[cfg(feature = "authoring")]
+        {
+            let mut rendered = retained.document_mut().document().clone();
+            assert_eq!(rendered.address, document.address);
+            let prompt = rendered.blocks.remove(5);
+            assert!(matches!(
+                prompt,
+                inker::Block::Paragraph { spans }
+                    if matches!(spans.as_slice(), [inker::InlineSpan::Link { url, title, .. }]
+                        if url == "mere://reader-quotes/find"
+                        && title.as_deref() == Some("What else quotes this passage?"))
+            ));
+            assert_eq!(rendered, document);
+        }
+        #[cfg(not(feature = "authoring"))]
         assert_eq!(retained.document_mut().document(), &document);
         let original = SessionSpawnRequest::new("https://gone.test/original")
             .with_body(serde_json::to_string(&document).unwrap());

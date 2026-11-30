@@ -26,6 +26,9 @@ impl Shell {
             // next viewport sync. Poll the same native drain during waits.
             self.drain_fetch_updates();
             self.pump_research();
+            self.poll_saved_reader_quotes();
+            #[cfg(feature = "authoring")]
+            self.finish_reader_note_jump();
             self.drain_research_worker_updates();
             while let Ok(update) = self.trail_rx.try_recv() {
                 let effects = self.app.apply_update(update);

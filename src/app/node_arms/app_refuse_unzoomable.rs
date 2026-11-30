@@ -51,12 +51,7 @@ impl App {
         };
         let (node, url) = target;
         if self.content.flip_spawns(node) {
-            self.content.note_requested(node);
-            self.events.push(AppEvent::ContentState {
-                node,
-                state: "requested".to_string(),
-            });
-            vec![Effect::SpawnContent { node, url }, Effect::Redraw]
+            self.request_node_content(node, url)
         } else {
             self.content.note_closed(node);
             self.events.push(AppEvent::ContentState {
@@ -68,6 +63,15 @@ impl App {
             effects.push(Effect::Redraw);
             effects
         }
+    }
+
+    pub(in super::super) fn request_node_content(&mut self, node: Uuid, url: String) -> Vec<Effect> {
+        self.content.note_requested(node);
+        self.events.push(AppEvent::ContentState {
+            node,
+            state: "requested".into(),
+        });
+        vec![Effect::SpawnContent { node, url }, Effect::Redraw]
     }
 
     pub(in super::super) fn reload_focused(&mut self) -> Vec<Effect> {

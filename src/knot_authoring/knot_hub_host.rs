@@ -234,10 +234,15 @@ impl KnotHub {
         let registration = self.next_registration.fetch_add(1, Ordering::Relaxed);
         let (events_send, events) = mpsc::channel();
         let (reply_send, reply) = mpsc::sync_channel(1);
+        let address = self
+            .directory
+            .as_ref()
+            .and_then(|_| super::address_matches::directory_file_disclosure(address))
+            .unwrap_or_else(|| address.to_owned());
         self.commands
             .send(HubCommand::Open {
                 registration,
-                address: address.to_string(),
+                address,
                 events: events_send,
                 reply: reply_send,
             })

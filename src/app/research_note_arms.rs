@@ -38,6 +38,14 @@ impl NoteChoice {
 impl App {
     pub(crate) fn note_choice(&self, member: uuid::Uuid) -> Option<NoteChoice> {
         let graph = self.graph_runtimes.graph_containing_member(member)?;
+        self.note_choice_in_graph(graph, member)
+    }
+
+    pub(crate) fn note_choice_in_graph(
+        &self,
+        graph: GraphId,
+        member: uuid::Uuid,
+    ) -> Option<NoteChoice> {
         let runtime = self.graph_runtimes.get(graph)?;
         if runtime.session != Some(self.session_id) {
             return None;
@@ -72,7 +80,7 @@ impl App {
                     if node.url() != address {
                         return Err("The chosen note member now names another document; choose a note again.".into());
                     }
-                    if let Some(note) = self.note_choice(node.id) {
+                    if let Some(note) = self.note_choice_in_graph(runtime.graph, node.id) {
                         notes.push(note);
                     }
                 }
@@ -176,24 +184,48 @@ impl App {
             },
             Err(reason) => return self.saved_source_refusal(reason),
         };
-        let pane = self.frisket.iter_leaves().find_map(|(pane, content, _)| {
-            (matches!(content, PaneContent::Orrery | PaneContent::Workbench)
-                && self.graph_for_pane(pane) == Some(note.graph))
-            .then_some(pane)
+        self.open_note_choice(note)
+    }
+
+    pub(crate) fn open_note_choice(&mut self, note: NoteChoice) -> Vec<Effect> {
+        if self.note_choice_in_graph(note.graph, note.member).as_ref() != Some(&note) {
+            return self
+                .saved_source_refusal("The note has moved or its graph has changed.".into());
+        }
+        let pane = self.graph_pane_for_navigation(note.graph).or_else(|| {
+            self.frisket
+                .iter_leaves()
+                .chain(
+                    self.lenses
+                        .iter()
+                        .flatten()
+                        .flat_map(|space| space.iter_leaves()),
+                )
+                .find_map(|(pane, content, graph)| {
+                    (matches!(content, PaneContent::Workbench) && graph == note.graph)
+                        .then_some(pane)
+                })
         });
         let Some(pane) = pane else {
             return self.saved_source_refusal(
                 "Reveal the graph that owns the chosen research note first.".into(),
             );
         };
-        self.reveal_pane(pane);
-        self.focus = crate::surface::FocusTarget::Graph(pane);
-        self.graph_pane_select_member(pane, note.member);
-        self.publish_member_context(pane, Some(note.member));
-        // Opening the owned member uses the ordinary address/content path.
-        let mut effects = self.update(Action::OpenAddress(note.address));
+        let mut effects = if self.pane_content(pane) == Some(&PaneContent::Workbench) {
+            self.read_visit_in_pane(pane, note.member)
+        } else {
+            self.reveal_pane(pane);
+            self.focus = crate::surface::FocusTarget::Graph(pane);
+            self.graph_pane_select_member(pane, note.member);
+            self.publish_member_context(pane, Some(note.member));
+            vec![Effect::Redraw]
+        };
+        self.note(crate::observe::AppEvent::AddressOpened(
+            note.address.clone(),
+        ));
+        self.history.visit(note.address.clone());
         if self.content.flip_spawns(note.member) {
-            effects.extend(self.toggle_node_content());
+            effects.extend(self.request_node_content(note.member, note.address));
         }
         effects
     }
@@ -202,6 +234,33 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn opening_a_quote_use_selects_its_member_when_two_notes_share_an_address() {
+        let mut app = App::test_stub();
+        let address = "file:///notes/shared.knot";
+        app.update(Action::OpenAddress(address.into()));
+        let first = app.graph_runtimes.focused_member().unwrap();
+        let second = uuid::Uuid::new_v4();
+        let mut graph = app.graph_runtimes.graph().clone();
+        kernel::graph::apply::add_node(
+            &mut graph,
+            Some(second),
+            address.into(),
+            Default::default(),
+        );
+        app.graph_runtimes.set_graph(graph);
+        let writer = app.note_choice(first).unwrap();
+        app.commit_research_note(writer);
+        let note = app.note_choice(second).unwrap();
+        assert!(app.open_note_choice(note).contains(&Effect::SpawnContent {
+            node: second,
+            url: address.into(),
+        }));
+        let pane = app.active_pane.unwrap();
+        assert_eq!(app.graph_pane_focused_member(pane), Some(second));
+        assert_eq!(app.research_note().unwrap().unwrap().member, first);
+    }
+
     #[test]
     fn research_note_choice_is_owned_address_bound_and_rejects_stale_generation() {
         let mut app = App::test_stub();

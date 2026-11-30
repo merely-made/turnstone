@@ -22,7 +22,42 @@ impl KnotDocumentSession {
                     .note_range
                     .clone()
             });
-        let Some(range) = range else { return };
+        if let Some(range) = range {
+            self.select_citation_range(range);
+        }
+    }
+
+    pub(crate) fn jump_to_saved_use(
+        &mut self,
+        id: &str,
+        revision: blake3::Hash,
+        target: &crate::saved_sources::Target,
+        range: &std::ops::Range<usize>,
+    ) -> bool {
+        self.drain_events();
+        let state = self.runner.state();
+        if self.visiting
+            || state.status != AuthoringStatus::Current
+            || state.editor.is_dirty()
+            || state.editor.input().composition().is_some()
+        {
+            return false;
+        }
+        let matches = state.with_citation_inventory(|current, parsed| {
+            current == revision
+                && parsed.is_ok_and(|inventory| {
+                    inventory.occurrences.iter().any(|o| {
+                        o.id == id && &o.target == target && o.note_range.as_ref() == Some(range)
+                    })
+                })
+        });
+        if matches {
+            self.select_citation_range(range.clone());
+        }
+        matches && self.citation_jump() == Some((range.start, range.end))
+    }
+
+    fn select_citation_range(&mut self, range: std::ops::Range<usize>) {
         let editor = {
             let dom = self.dom.borrow();
             self.runner.focusables().into_iter().find(|&node| {

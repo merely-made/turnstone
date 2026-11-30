@@ -50,6 +50,11 @@ mod builtin_surfaces;
 mod renderers;
 mod research_notes;
 mod retained_clips;
+#[cfg(feature = "authoring")]
+mod reader_note_citations;
+#[cfg(feature = "authoring")]
+mod reader_note_jump;
+mod saved_reader_quotes;
 mod saved_sources;
 #[cfg(all(feature = "scry", windows))]
 mod scry;

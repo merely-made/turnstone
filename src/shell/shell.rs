@@ -232,6 +232,9 @@ pub struct Shell {
     pub(super) knot_clip: Option<crate::knot_authoring::KnotClipHandle>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,
+    pub(super) reader_quotes: saved_reader_quotes::SavedReaderQuotes,
+    #[cfg(feature = "authoring")]
+    pub(super) pending_reader_note_jump: Option<reader_note_jump::PendingReaderNoteJump>,
     /// Mere's routing vocabulary over inker's engine rules: address -> engine id.
     pub(super) route_policy: inker::EngineRoutePolicy,
     /// Profile/origin user-agent policy, pending prompts, and the process-only

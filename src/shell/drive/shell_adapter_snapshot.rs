@@ -8,15 +8,21 @@ impl Shell {
         let snap = crate::observe::snapshot(&self.app);
         let appearance = self.live_settings.snapshot();
         let kept = snap.focused.as_ref().is_some_and(|node| node.kept);
-        let visible_note_selection = focused_node(&self.app)
+        let focused_note = focused_node(&self.app)
             .and_then(|node| self.content_sessions.session(&node))
             .and_then(|session| {
                 session
                     .as_any_ref()
                     .downcast_ref::<crate::knot_authoring::KnotDocumentSession>()
-            })
-            .and_then(|note| note.citation_jump());
+            });
+        let visible_note_selection = focused_note.and_then(|note| note.citation_jump());
         let saved_reader_node = self.focused_saved_reader_node();
+        let citation_count = saved_reader_node
+            .and_then(|node| self.content_sessions.session(&node))
+            .and_then(|s| s.as_any_ref().downcast_ref::<mere_document_lanes::SmolwebDocumentSession>())
+            .map(|s| s.document().document().outgoing_links().into_iter()
+                .filter(|href| href.starts_with("mere://reader-quotes/use/")).count())
+            .unwrap_or_default();
         let saved_reader = saved_reader_node.and_then(|node| self.app.saved_readers.get(&node));
         let saved_reader_state = match saved_reader {
             None => "None",
@@ -87,9 +93,13 @@ impl Shell {
             .with_field("saved-reader-state", saved_reader_state)
             .with_field("saved-reader-text", saved_reader_text)
             .with_field("saved-reader-quote", saved_reader_quote)
+            .with_field("saved-reader-citation-count", citation_count.to_string())
             .with_field("saved-reader-manifest", saved_reader_manifest)
             .with_field("saved-reader-origin", saved_reader_origin)
             .with_field("saved-reader-selector", saved_reader_selector)
+            .with_field("knot-note-address", focused_note.map(|note| note.address()).unwrap_or_default())
+            .with_field("knot-live-note-count", self.content_sessions.sessions()
+                .filter(|s| s.as_any_ref().is::<crate::knot_authoring::KnotDocumentSession>()).count().to_string())
             .with_field(
                 "knot-visible-selection",
                 visible_note_selection

@@ -132,10 +132,22 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
         .as_ref()
         .expect("anchored quote");
     assert_eq!(note.citation_jump(), Some((last.start, last.end)));
+    let first = &inventory.occurrences[0];
+    let first_range = first.note_range.as_ref().unwrap();
+    assert!(!note.jump_to_saved_use(
+        &first.id,
+        expected_source,
+        &inventory.occurrences[2].target,
+        first_range
+    ));
+    assert!(!note.jump_to_saved_use(&first.id, expected_source, &first.target, last));
+    assert_eq!(note.citation_jump(), Some((last.start, last.end)));
     focus_editor(&mut note);
     type_text(&mut note, "Local unsaved commentary.");
     assert!(note.research_clip_handle().is_err());
     let selection_after_edit = note.runner.state().editor.selection();
+    assert!(!note.jump_to_saved_use(&first.id, expected_source, &first.target, first_range));
+    assert_eq!(note.runner.state().editor.selection(), selection_after_edit);
     note.runner.update(|state| {
         state.requests.push(AuthoringRequest::JumpToCitation {
             id: inventory.occurrences[0].id.clone(),

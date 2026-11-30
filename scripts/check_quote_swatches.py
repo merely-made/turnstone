@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise a research note's quote wires and source tiles after an offline restart.
+"""Exercise quote wires, source tiles and reverse jumps after an offline restart.
 
 Run on a desktop with an authoring-enabled Turnstone and Graphshell's Unix
 private_workshop_fixture. Pass their executable paths and a new receipt directory.
@@ -26,9 +26,15 @@ PAGES = {
     "editor": (EDITOR, f"An editor’s note quotes the proof. {QUOTE} The note survives."),
 }
 REPO = Path(__file__).resolve().parents[1]
+PRIMARY_CLIPS = [(PROOF, QUOTE), (PROOF, CORRECTION), (EDITOR, QUOTE), (PROOF, QUOTE)]
+READER_USES = {
+    "proof": (0, [("primary", 1), ("primary", 4), ("second", 1)]),
+    "editorial": (2, [("primary", 3)]),
+}
+CLOSE_NOTE = "act Toggle live content\nsettle 12\n"
 
 
-def clip(title, literal, ordinal):
+def clip(title, literal, receipt, ordinal, configure_search=False):
     context = """choose-suggestion Search settings
 choose-suggestion Characters around each match
 insert 0
@@ -36,7 +42,7 @@ choose-suggestion Enter a value
 key escape
 act Search saved sources
 choose-suggestion Search options
-""" if ordinal == 1 else ""
+""" if configure_search else ""
     return f"""act Search saved sources
 choose-suggestion Search options
 {context}choose-suggestion Search mode
@@ -47,7 +53,7 @@ wait-research-search 240
 choose-suggestion {title}
 wait-saved-reader 600
 assert snap saved-reader-quote == {literal}
-record-saved-sources selected_{ordinal}
+record-saved-sources selected_{receipt}
 act Open Inspector pane
 settle 8
 scroll 855 445 100000
@@ -74,19 +80,20 @@ settle 25
 record-source-captures keep_{index}
 wait-source-capture 600 {index} saved
 """
-    # Four authored assertions over three distinct kept passages.
+    # First make a second note with one use of the same exact Proof passage.
     steps += "act Open Inspector pane\nsettle 8\nact Open research note\nsettle 30\n"
-    for index, (title, literal) in enumerate(
-        [(PROOF, QUOTE), (PROOF, CORRECTION), (EDITOR, QUOTE), (PROOF, QUOTE)], 1
-    ):
-        steps += clip(title, literal, index)
-    return steps + "act id:session:save\nsettle 20\n"
+    steps += clip(PROOF, QUOTE, 5, 1, configure_search=True)
+    steps += CLOSE_NOTE
+    # The active note retains the original four-wire and two-tile fixture.
+    steps += "act New research note\nsettle 30\n"
+    for index, (title, literal) in enumerate(PRIMARY_CLIPS, 1):
+        steps += clip(title, literal, index, index)
+    return steps + CLOSE_NOTE + "act id:session:save\nsettle 20\n"
 
 
-def note_quote_ranges(notes):
+def note_quote_ranges(note):
     # Independently read the saved note. Each fixture clip has its own line;
     # the same words also appear inside provenance JSON, which is not a use.
-    [note] = notes.glob("*.djot")
     uses = []
     offset = 0
     for line in note.read_bytes().splitlines(keepends=True):
@@ -94,13 +101,35 @@ def note_quote_ranges(notes):
         if words in (QUOTE.encode(), CORRECTION.encode()):
             uses.append((words.decode(), offset, offset + len(words)))
         offset += len(line)
-    if [words for words, _, _ in uses] != [QUOTE, CORRECTION, QUOTE, QUOTE]:
-        raise RuntimeError("The saved note does not contain the four expected quote bodies")
-    return [(start, end) for _, start, end in uses]
+    return uses
 
 
-def inspect(selected, note_ranges):
-    note = "act Open research note\nsettle 25\nassert snap saved-reader-state == None\n"
+def note_fixtures(directory):
+    shapes = {
+        tuple(literal for _, literal in PRIMARY_CLIPS): "primary",
+        (QUOTE,): "second",
+    }
+    notes = {}
+    for path in directory.glob("*.djot"):
+        uses = note_quote_ranges(path)
+        name = shapes.get(tuple(words for words, _, _ in uses))
+        if name is None or name in notes:
+            raise RuntimeError(f"{path.name}: unexpected quote bodies")
+        notes[name] = (path, [(start, end) for _, start, end in uses])
+    if notes.keys() != {"primary", "second"}:
+        raise RuntimeError("Expected two distinct saved notes with the fixture's quote bodies")
+    return notes
+
+
+def inspect(selected, notes):
+    primary, note_ranges = notes["primary"]
+    note = f"""act Open research note
+settle 25
+assert snap saved-reader-state == None
+assert snap knot-note-address == {primary.resolve().as_uri()}
+scroll 800 445 -100000
+settle 5
+"""
 
     def select_group(index):
         other = 2 if index == 1 else 1
@@ -108,7 +137,10 @@ def inspect(selected, note_ranges):
                 f"click surface:knot key:quote-share-{index}\nsettle 3\n")
 
     steps = ("assert snap network-offline == true\nact Open Inspector pane\n"
-             "settle 3\nact Close pane\nsettle 8\n" + note + select_group(1))
+             "settle 3\nact Close pane\nsettle 8\n")
+    # Look up and follow backlinks before explicitly opening a research note
+    # or using any in-note swatch. The last backlink lands in the second note.
+    steps += reader_jumps(selected, notes) + note + select_group(1)
     steps += f"""assert text 2 of 3 passages
 assert text 1 of 3 passages
 assert text {QUOTE}
@@ -132,7 +164,7 @@ settle 5
         ("quote-passage-2", "proof", CORRECTION, "other_member", 1),
         ("quote-passage-3", "editor", QUOTE, "other_capture", 2),
     ]:
-        target = selected[index]
+        target = selected[index]["target"]
         selector = target["selector"]
         if key.startswith("quote-passage"):
             steps += select_group(2 if slug == "editor" else 1)
@@ -159,6 +191,44 @@ record-saved-sources {name}
     return steps
 
 
+def reader_jumps(selected, notes):
+    steps = ""
+    cases = [(source, reader_index, len(uses), note, ordinal)
+             for source, (reader_index, uses) in READER_USES.items()
+             for note, ordinal in uses]
+    # Jump to the other note last, immediately before checking the destination
+    # of Open research note.
+    cases.sort(key=lambda case: case[3] == "second")
+    for index, (source, reader_index, expected_count, note, ordinal) in enumerate(cases):
+        reader = selected[reader_index]
+        quote = PRIMARY_CLIPS[reader_index][1]
+        path, ranges = notes[note]
+        start, end = ranges[ordinal - 1]
+        label = f"{path.name} · Quote {ordinal}"
+        steps += f"""open {reader["url"]}
+wait-saved-reader 600
+assert snap saved-reader-quote == {quote}
+assert node role:link What else quotes this passage?
+click surface:content role:link What else quotes this passage?
+settle 40
+assert snap saved-reader-citation-count == {expected_count}
+"""
+        if index == 0:
+            steps += "assert snap knot-live-note-count == 0\n"
+            for result_note, result_ordinal in READER_USES["proof"][1]:
+                steps += f"assert node role:link {notes[result_note][0].name} · Quote {result_ordinal}\n"
+            steps += "capture reader_proof_matches\nsettle 5\n"
+        steps += f"""assert node role:link {label}
+click surface:content role:link {label}
+settle 30
+assert snap saved-reader-state == None
+assert snap knot-note-address == {path.resolve().as_uri()}
+assert snap knot-visible-selection == {start}..{end}
+capture reader_use_{source}_{note}_{ordinal}
+"""
+    return steps
+
+
 def run_app(binary, profile, endpoint, output, steps, offline):
     output.mkdir()
     scenario = output / "run.scn"
@@ -179,7 +249,7 @@ def run_app(binary, profile, endpoint, output, steps, offline):
         raise RuntimeError(result)
 
 
-def read_target(directory, name, origin, slug, literal):
+def read_reader(directory, name, origin, slug, literal):
     snapshot = json.loads((directory / f"{name}.saved-sources.json").read_text())
     matches = []
     for reader in snapshot["readers"]:
@@ -188,11 +258,16 @@ def read_target(directory, name, origin, slug, literal):
             continue
         sel = target["selector"]
         if sel and body["text"][sel["start"]:sel["end"]] == literal:
-            if target not in matches:
-                matches.append(target)
+            saved = {"target": target, "url": reader["url"]}
+            if saved not in matches:
+                matches.append(saved)
     if len(matches) != 1:
         raise RuntimeError(f"{name}: expected one exact saved reader, found {len(matches)}")
     return matches[0]
+
+
+def read_target(directory, name, origin, slug, literal):
+    return read_reader(directory, name, origin, slug, literal)["target"]
 
 
 def main():
@@ -239,20 +314,21 @@ def main():
                 else:
                     raise RuntimeError("The origin is still accepting connections")
                 cold = output / "offline"
-                selected = [read_target(output / "seed", f"selected_{n}", origin, slug, literal)
+                readers = [read_reader(output / "seed", f"selected_{n}", origin, slug, literal)
                             for n, (slug, literal) in enumerate(
                                 [("proof", QUOTE), ("proof", CORRECTION), ("editor", QUOTE),
-                                 ("proof", QUOTE)], 1)]
-                if selected[0] != selected[3]:
-                    raise RuntimeError("The two clips selected different saved passages")
-                note_ranges = note_quote_ranges(profile / "app" / "notes")
+                                 ("proof", QUOTE), ("proof", QUOTE)], 1)]
+                selected = [reader["target"] for reader in readers]
+                if not (selected[0] == selected[3] == selected[4]):
+                    raise RuntimeError("The three clips selected different saved passages")
+                notes = note_fixtures(profile / "app" / "notes")
                 run_app(args.binary.resolve(), profile, ready["endpoint"], cold,
-                        inspect(selected, note_ranges), True)
+                        inspect(readers, notes), True)
                 wire = read_target(cold, "wire", origin, "proof", QUOTE)
                 member = read_target(cold, "member", origin, "proof", QUOTE)
                 other = read_target(cold, "other_member", origin, "proof", CORRECTION)
                 editor = read_target(cold, "other_capture", origin, "editor", QUOTE)
-                if not (selected == [wire, other, editor, member]
+                if not (selected[:4] == [wire, other, editor, member]
                         and wire == member and wire != other and wire["key"] == other["key"]
                         and wire["key"] != editor["key"]):
                     raise RuntimeError("Wire and membership do not identify the expected targets")
@@ -265,7 +341,13 @@ def main():
                     "unique_passages": len({json.dumps(t, sort_keys=True) for t in selected}),
                     "quote_occurrences": len(selected),
                     "quotes_of_first_passage": [n for n, t in enumerate(selected, 1) if t == wire],
-                    "verified_note_byte_ranges": dict(enumerate(note_ranges, 1)),
+                    "verified_note_byte_ranges": {
+                        path.name: dict(enumerate(ranges, 1)) for path, ranges in notes.values()
+                    },
+                    "verified_reader_quote_uses": {
+                        source: [[notes[note][0].name, ordinal] for note, ordinal in uses]
+                        for source, (_, uses) in READER_USES.items()
+                    },
                     "wire_and_member": wire,
                     "second_proof_passage": other, "editorial_copy": editor,
                 }, indent=2) + "\n")

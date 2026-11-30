@@ -496,6 +496,9 @@ impl Shell {
             knot_clip,
             knot_notes_root,
             clip_offers: HashMap::new(),
+            reader_quotes: Default::default(),
+            #[cfg(feature = "authoring")]
+            pending_reader_note_jump: None,
             route_policy,
             web_policy,
             epoch: std::time::Instant::now(),
