@@ -83,7 +83,23 @@ wait-source-capture 600 {index} saved
     return steps + "act id:session:save\nsettle 20\n"
 
 
-def inspect(selected):
+def note_quote_ranges(notes):
+    # Independently read the saved note. Each fixture clip has its own line;
+    # the same words also appear inside provenance JSON, which is not a use.
+    [note] = notes.glob("*.djot")
+    uses = []
+    offset = 0
+    for line in note.read_bytes().splitlines(keepends=True):
+        words = line.rstrip(b"\r\n")
+        if words in (QUOTE.encode(), CORRECTION.encode()):
+            uses.append((words.decode(), offset, offset + len(words)))
+        offset += len(line)
+    if [words for words, _, _ in uses] != [QUOTE, CORRECTION, QUOTE, QUOTE]:
+        raise RuntimeError("The saved note does not contain the four expected quote bodies")
+    return [(start, end) for _, start, end in uses]
+
+
+def inspect(selected, note_ranges):
     note = "act Open research note\nsettle 25\nassert snap saved-reader-state == None\n"
 
     def select_group(index):
@@ -93,18 +109,22 @@ def inspect(selected):
 
     steps = ("assert snap network-offline == true\nact Open Inspector pane\n"
              "settle 3\nact Close pane\nsettle 8\n" + note + select_group(1))
-    steps += """assert text 2 of 3 passages
+    steps += f"""assert text 2 of 3 passages
 assert text 1 of 3 passages
-assert text Read saved passage 1: Proof copy
-assert text Read saved passage 2: Proof copy
+assert text {QUOTE}
+assert text {CORRECTION}
 click surface:knot key:quote-reverse-1
 settle 3
-assert text Quotes of this passage
-assert text Quote 1 in this note
-assert text Quote 4 in this note
-click surface:knot key:quote-backlink-4
-settle 3
 capture reverse
+"""
+    for ordinal in (1, 4):
+        start, end = note_ranges[ordinal - 1]
+        steps += f"""click surface:knot key:quote-backlink-{ordinal}
+settle 5
+assert snap knot-visible-selection == {start}..{end}
+capture use_{ordinal}
+scroll 800 445 -100000
+settle 5
 """
     for key, slug, literal, name, index in [
         ("quote-wire-4 @aria-pressed=true", "proof", QUOTE, "wire", 3),
@@ -116,6 +136,14 @@ capture reverse
         selector = target["selector"]
         if key.startswith("quote-passage"):
             steps += select_group(2 if slug == "editor" else 1)
+            if index in (1, 2):
+                start, end = note_ranges[index]
+                steps += f"""click surface:knot key:quote-reverse-{index + 1}
+settle 5
+assert snap knot-visible-selection == {start}..{end}
+scroll 800 445 -100000
+settle 5
+"""
         steps += f"""click surface:knot key:{key}
 settle 12
 wait-saved-reader 600
@@ -217,8 +245,9 @@ def main():
                                  ("proof", QUOTE)], 1)]
                 if selected[0] != selected[3]:
                     raise RuntimeError("The two clips selected different saved passages")
+                note_ranges = note_quote_ranges(profile / "app" / "notes")
                 run_app(args.binary.resolve(), profile, ready["endpoint"], cold,
-                        inspect(selected), True)
+                        inspect(selected, note_ranges), True)
                 wire = read_target(cold, "wire", origin, "proof", QUOTE)
                 member = read_target(cold, "member", origin, "proof", QUOTE)
                 other = read_target(cold, "other_member", origin, "proof", CORRECTION)
@@ -236,6 +265,7 @@ def main():
                     "unique_passages": len({json.dumps(t, sort_keys=True) for t in selected}),
                     "quote_occurrences": len(selected),
                     "quotes_of_first_passage": [n for n, t in enumerate(selected, 1) if t == wire],
+                    "verified_note_byte_ranges": dict(enumerate(note_ranges, 1)),
                     "wire_and_member": wire,
                     "second_proof_passage": other, "editorial_copy": editor,
                 }, indent=2) + "\n")

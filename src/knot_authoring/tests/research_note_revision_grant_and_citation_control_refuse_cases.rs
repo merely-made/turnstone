@@ -14,7 +14,8 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
         .replace("start=11&end=15", "start=0&end=4")
         .replace("\"start\":11", "\"start\":0")
         .replace("\"end\":15", "\"end\":4");
-    let source = format!("{passage}\n{passage}\n{earlier}");
+    let separation = "Intervening note text.\n".repeat(42);
+    let source = format!("{passage}\n{separation}\n{passage}\n{earlier}");
     fs::write(&path, &source).unwrap();
     let (hub, _) = KnotHub::host(
         HostedKnot::Directory { root: notes },
@@ -39,8 +40,21 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     let offered = note.research_clip_handle().unwrap();
     let reader = crate::saved_sources::address(&target).unwrap();
     let expected_source = blake3::hash(source.as_bytes());
+    let members = taproot::Selector::class("knot-saved-citation").containing("“café”");
+    assert!(taproot::matching_classes(&note.dom.borrow(), &members).is_empty());
+    assert!(matches!(
+        click_citation(
+            &mut note,
+            &taproot::Selector::class("knot-quote-share").with_attr("data-key", "quote-share-1"),
+        ),
+        SessionClick::Handled
+    ));
+    assert_eq!(
+        taproot::matching_classes(&note.dom.borrow(), &members).len(),
+        2
+    );
     for selector in [
-        taproot::Selector::class("knot-saved-citation").containing("Read saved passage 1: A1"),
+        members.with_attr("data-key", "quote-passage-1"),
         taproot::Selector::class("knot-quote-wire")
             .with_attr("aria-label", "Quote 2 in this note to A1, Characters 12–15"),
     ] {
@@ -67,6 +81,7 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
         click_citation(
             &mut note,
             &taproot::Selector::class("knot-quote-reverse")
+                .containing("2 uses")
                 .with_attr("data-key", "quote-reverse-1"),
         ),
         SessionClick::Handled
@@ -88,16 +103,51 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
         assert_eq!(unmatched.len(), 1);
         assert_eq!(unmatched, taproot::matching_classes(&dom, &different_range));
     }
+    let inventory = crate::knot_saved_citations::inventory(&source).unwrap();
+    for occurrence in &inventory.occurrences[..2] {
+        note.scroll_by(0.0, -100_000.0);
+        let backlink = taproot::Selector::class("knot-quote-backlink").with_attr(
+            "aria-label",
+            format!("Quote {} in this note", occurrence.ordinal),
+        );
+        assert!(matches!(
+            click_citation(&mut note, &backlink),
+            SessionClick::Handled
+        ));
+        let range = occurrence.note_range.as_ref().expect("anchored quote");
+        assert_eq!(note.citation_jump(), Some((range.start, range.end)));
+        assert_eq!(note.runner.state().editor.source(), source);
+    }
+    assert!(note.scroll.offset().1 > 0.0);
+    note.scroll_by(0.0, -100_000.0);
+    let single_use = taproot::Selector::class("knot-quote-reverse")
+        .containing("1 use")
+        .with_attr("data-key", "quote-reverse-3");
+    assert!(matches!(
+        click_citation(&mut note, &single_use),
+        SessionClick::Handled
+    ));
+    let last = inventory.occurrences[2]
+        .note_range
+        .as_ref()
+        .expect("anchored quote");
+    assert_eq!(note.citation_jump(), Some((last.start, last.end)));
     focus_editor(&mut note);
     type_text(&mut note, "Local unsaved commentary.");
     assert!(note.research_clip_handle().is_err());
+    let selection_after_edit = note.runner.state().editor.selection();
     note.runner.update(|state| {
+        state.requests.push(AuthoringRequest::JumpToCitation {
+            id: inventory.occurrences[0].id.clone(),
+            expected_source,
+        });
         state.requests.push(AuthoringRequest::OpenSavedCitation {
             address: reader,
             expected_source,
         })
     });
     assert_eq!(note.run_authoring_requests(), None);
+    assert_eq!(note.runner.state().editor.selection(), selection_after_edit);
     assert!(note.runner.state().detail.contains("changed"));
     // An offer already queued at the endpoint cannot overwrite a later save.
     fs::write(&path, format!("{source}\nRemote saved revision.\n")).unwrap();
@@ -358,6 +408,10 @@ fn projected_action_is_probe_drivable_by_instance_identity() {
             detail: String::new(),
             requests: Vec::new(),
             citations: None,
+            citation_inventory: std::cell::RefCell::new(CachedCitationInventory::parse(
+                "# Test",
+                blake3::hash(b"# Test"),
+            )),
             resolve_available: true,
             run_available: true,
             derived: None,

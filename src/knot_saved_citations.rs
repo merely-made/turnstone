@@ -4,7 +4,8 @@
 //! The product's private-reader navigation over Knot-owned citation records.
 //! No origin fetch, new evidence format, or alternate text resolver.
 use chirograph::{KnotClipArtifactRoleV1, KnotClipSelectorV1};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::ops::Range;
 
 use crate::saved_sources::{Key, Target, address, parse_address};
 
@@ -16,12 +17,19 @@ pub(crate) struct Occurrence {
     pub address: String,
     pub target: Target,
     pub title: String,
+    /// Exact words recorded in the clip's text-quote selector.
+    pub excerpt: Option<String>,
+    /// Bytes of the matched clip paragraph in the current note revision.
+    pub note_range: Option<Range<usize>>,
 }
 
 pub(crate) struct Passage {
     pub address: String,
     pub target: Target,
     pub title: String,
+    pub excerpt: Option<String>,
+    /// Zero-based indexes into the inventory's occurrences.
+    pub occurrence_indexes: Vec<usize>,
 }
 
 pub(crate) struct SourceGroup {
@@ -34,6 +42,7 @@ pub(crate) struct Inventory {
     pub groups: Vec<SourceGroup>,
 }
 
+#[cfg(test)]
 impl Inventory {
     pub fn occurrences_for<'a>(
         &'a self,
@@ -47,17 +56,23 @@ impl Inventory {
 
 /// Read this note's exact saved passage citations. Grouping retains the first
 /// appearance of each source and counts each full passage target once.
+#[cfg(test)]
 pub(crate) fn inventory(source: &str) -> Result<Inventory, String> {
-    let occurrences = saved_occurrences(source)?;
+    inventory_at_revision(source, blake3::hash(source.as_bytes()))
+}
+
+/// `revision` is the digest of `source`, supplied by the caller's note cache.
+pub(crate) fn inventory_at_revision(
+    source: &str,
+    revision: blake3::Hash,
+) -> Result<Inventory, String> {
+    let occurrences = saved_occurrences(source, revision)?;
     let mut groups: Vec<SourceGroup> = Vec::new();
     let mut group_indexes = HashMap::new();
-    let mut seen_targets = HashSet::new();
-    for occurrence in &occurrences {
-        if !seen_targets.insert(&occurrence.target) {
-            continue;
-        }
+    let mut passage_indexes = HashMap::new();
+    for (occurrence_index, occurrence) in occurrences.iter().enumerate() {
         let key = &occurrence.target.key;
-        let index = *group_indexes.entry(key).or_insert_with(|| {
+        let group_index = *group_indexes.entry(key).or_insert_with(|| {
             let index = groups.len();
             groups.push(SourceGroup {
                 key: key.clone(),
@@ -65,11 +80,34 @@ pub(crate) fn inventory(source: &str) -> Result<Inventory, String> {
             });
             index
         });
-        groups[index].passages.push(Passage {
-            address: occurrence.address.clone(),
-            target: occurrence.target.clone(),
-            title: occurrence.title.clone(),
-        });
+        let passages = &mut groups[group_index].passages;
+        let passage_index = *passage_indexes
+            .entry(&occurrence.target)
+            .or_insert_with(|| {
+                let index = passages.len();
+                passages.push(Passage {
+                    address: occurrence.address.clone(),
+                    target: occurrence.target.clone(),
+                    title: occurrence.title.clone(),
+                    excerpt: None,
+                    occurrence_indexes: Vec::new(),
+                });
+                index
+            });
+        passages[passage_index]
+            .occurrence_indexes
+            .push(occurrence_index);
+    }
+    for passage in groups.iter_mut().flat_map(|group| &mut group.passages) {
+        let mut excerpts = passage
+            .occurrence_indexes
+            .iter()
+            .filter_map(|&index| occurrences[index].excerpt.as_ref());
+        if let Some(first) = excerpts.next()
+            && excerpts.all(|other| other == first)
+        {
+            passage.excerpt = Some(first.clone());
+        }
     }
     Ok(Inventory {
         occurrences,
@@ -77,26 +115,15 @@ pub(crate) fn inventory(source: &str) -> Result<Inventory, String> {
     })
 }
 
-pub(crate) fn controls(source: &str) -> Result<Vec<(String, String)>, String> {
-    Ok(saved_occurrences(source)?
-        .into_iter()
-        .enumerate()
-        .map(|(index, occurrence)| {
-            (
-                format!("Read saved passage {}: {}", index + 1, occurrence.title),
-                occurrence.address,
-            )
-        })
-        .collect())
-}
-
-fn saved_occurrences(source: &str) -> Result<Vec<Occurrence>, String> {
+fn saved_occurrences(source: &str, revision: blake3::Hash) -> Result<Vec<Occurrence>, String> {
     let mut occurrences = Vec::new();
-    let revision = eidetic::Hash::of(source.as_bytes()).to_hex();
-    for (index, citation) in knot::clip_citations(source.as_bytes())?
-        .into_iter()
-        .enumerate()
-    {
+    let revision = revision.to_hex();
+    let mut ordinal = 0;
+    for fence in citation_fences(source)? {
+        let Some(citation) = knot::clip_citations(&source.as_bytes()[fence.clone()])?.pop() else {
+            continue;
+        };
+        ordinal += 1;
         if !citation.source_url.starts_with("mere://saved-source/") {
             continue;
         }
@@ -139,121 +166,103 @@ fn saved_occurrences(source: &str) -> Result<Vec<Occurrence>, String> {
         if positions != vec![(range.start as u64, range.end as u64)] {
             return Err("The saved citation's scalar range differs from its reader target.".into());
         }
-        let ordinal = index + 1;
+        let quote = recorded_quote(&citation, range.end - range.start);
+        let note_range =
+            quote.and_then(|exact| authored_note_range(source, &fence, &citation, exact));
+        let excerpt = quote.map(str::to_owned);
         occurrences.push(Occurrence {
             id: format!("{revision}-{ordinal}"),
             ordinal,
             address: citation.source_url,
             target,
             title: citation.title.unwrap_or_else(|| "Saved source".into()),
+            excerpt,
+            note_range,
         });
     }
     Ok(occurrences)
 }
 
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use knot::KnotClipEvidenceStore;
+const FENCE_OPEN: &str = "```knot.clip.provenance\n";
+const FENCE_CLOSE: &str = "\n```";
 
-    pub(crate) fn fixture() -> (String, crate::saved_sources::Target) {
-        let text = "café · 🐦 · café";
-        let target = crate::saved_sources::Target {
-            key: crate::saved_sources::Key {
-                session: crate::panes::SessionId::new(),
-                graph: crate::panes::GraphId::new(),
-                node: uuid::Uuid::new_v4(),
-                annotation_manifest: eidetic::Hash::of(b"A1").to_string(),
-            },
-            text_hash: eidetic::Hash::of(text.as_bytes()).to_string(),
-            selector: Some(crate::saved_sources::Selector { start: 11, end: 15 }),
-        };
-        let content = crate::saved_sources::Content {
-            edition: None,
-            title: "A1".into(),
-            origin: "https://gone.test/A".into(),
-            captured_at_ms: 42,
-            text: text.into(),
-            text_hash: target.text_hash.clone(),
-            raw_manifest: eidetic::Hash::of(b"raw").to_string(),
-        };
-        let clip = crate::saved_sources::clip(&content, &target).unwrap();
-        assert_eq!(clip.text, "café");
-        assert!(clip.links.is_empty());
-        let temp = tempfile::tempdir().unwrap();
-        let mut store = knot::FileClipEvidenceStore::new(temp.path(), 4096);
-        let reference = store
-            .retain(&chirograph::KnotClipArtifactV1 {
-                role: KnotClipArtifactRoleV1::ObservedRepresentation,
-                media_type: clip.artifacts[0].media_type.clone(),
-                canonical_uri: clip.artifacts[0].canonical_uri.clone(),
-                bytes: clip.artifacts[0].bytes.clone(),
-            })
-            .unwrap();
-        let value = serde_json::json!({"schema":chirograph::KNOT_CLIP_INSERT_SCHEMA_V2,"source_url":clip.source_url,"title":clip.title,"selectors":[KnotClipSelectorV1::TextPosition {artifact_role:KnotClipArtifactRoleV1::ObservedRepresentation,start:11,end:15},KnotClipSelectorV1::TextQuote {artifact_role:KnotClipArtifactRoleV1::ObservedRepresentation,exact:"café".into(),prefix:None,suffix:None}],"evidence":[reference]});
-        (
-            format!("# My authored observation\n\n```knot.clip.provenance\n{value}\n```\n\ncafé\n"),
-            target,
-        )
+/// Locate the envelope boundaries emitted by Knot. Its parser still owns
+/// schema/version checks and typed receipt extraction for each envelope.
+fn citation_fences(source: &str) -> Result<Vec<Range<usize>>, String> {
+    let mut fences = Vec::new();
+    let mut offset = 0;
+    while let Some(start) = source[offset..].find(FENCE_OPEN) {
+        let start = offset + start;
+        let body = start + FENCE_OPEN.len();
+        let end = source[body..]
+            .find(FENCE_CLOSE)
+            .ok_or("Clip provenance fence is not closed.")?;
+        offset = body + end + FENCE_CLOSE.len();
+        fences.push(start..offset);
     }
-
-    #[test]
-    fn saved_citation_control_binds_artifact_and_exact_range() {
-        let (source, target) = fixture();
-        let expected = crate::saved_sources::address(&target).unwrap();
-        assert_eq!(
-            controls(&source).unwrap(),
-            vec![("Read saved passage 1: A1".into(), expected.clone())]
-        );
-        assert_eq!(
-            knot::clip_citations(source.as_bytes()).unwrap()[0]
-                .read_passage(0, "café · 🐦 · café".as_bytes())
-                .unwrap(),
-            "café"
-        );
-        for tampered in [
-            source.replace("start=11", "start=10"),
-            source.replace("\"start\":11", "\"start\":10"),
-            source.replace(&expected, &expected.replace("start=11", "start=10")),
-        ] {
-            assert!(controls(&tampered).is_err());
-        }
-        assert!(
-            controls(&source.replace("```knot.clip.provenance\n", "```knot.clip.provenance\n{"))
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn inventory_keeps_occurrences_and_counts_exact_passages_once() {
-        let (source, target) = fixture();
-        let address = crate::saved_sources::address(&target).unwrap();
-        let external = source.replace(&address, "https://external.test/passage");
-        let earlier = source
-            .replace("start=11&end=15", "start=0&end=4")
-            .replace("\"start\":11", "\"start\":0")
-            .replace("\"end\":15", "\"end\":4");
-        let other_capture = source.replace(
-            &eidetic::Hash::of(b"A1").to_hex(),
-            &eidetic::Hash::of(b"B1").to_hex(),
-        );
-        let note = format!("{source}\n{external}\n{source}\n{earlier}\n{other_capture}");
-        let reading = inventory(&note).unwrap();
-        let occurrences = reading.occurrences_for(&target).collect::<Vec<_>>();
-        assert_eq!(occurrences.len(), 2);
-        assert_eq!((occurrences[0].ordinal, occurrences[1].ordinal), (1, 3));
-        assert_ne!(occurrences[0].id, occurrences[1].id);
-        assert_eq!(reading.groups.len(), 2);
-        assert_eq!(reading.groups[0].key, target.key);
-        assert_eq!(reading.groups[0].passages.len(), 2);
-        assert_eq!(reading.groups[0].passages[0].target, target);
-        assert_eq!(reading.groups[0].passages[0].address, address);
-        assert_eq!(reading.groups[0].passages[0].title, "A1");
-        assert_ne!(reading.groups[1].key, target.key);
-        assert_eq!(reading.groups[1].passages.len(), 1);
-        assert_eq!(controls(&note).unwrap()[1].0, "Read saved passage 2: A1");
-
-        let edited = inventory(&format!("{note}\nAn edit to the note.\n")).unwrap();
-        assert_ne!(reading.occurrences[0].id, edited.occurrences[0].id);
-    }
+    Ok(fences)
 }
+
+fn recorded_quote(citation: &knot::KnotClipCitation, scalar_len: usize) -> Option<&str> {
+    let mut quotes = citation
+        .selectors
+        .iter()
+        .filter_map(|selector| match selector {
+            KnotClipSelectorV1::TextQuote {
+                artifact_role: KnotClipArtifactRoleV1::ObservedRepresentation,
+                exact,
+                ..
+            } => Some(exact),
+            _ => None,
+        });
+    let exact = quotes.next()?;
+    (quotes.next().is_none() && !exact.trim().is_empty() && exact.chars().count() == scalar_len)
+        .then_some(exact.as_str())
+}
+
+fn authored_note_range(
+    source: &str,
+    fence: &Range<usize>,
+    citation: &knot::KnotClipCitation,
+    exact: &str,
+) -> Option<Range<usize>> {
+    if fence.start != 0 && source.as_bytes()[fence.start - 1] != b'\n' {
+        return None;
+    }
+    let body = source[fence.end..].strip_prefix("\n\n")?;
+    let fragment = fleece::clip::fragment_from_text(
+        &citation.source_url,
+        citation.title.clone(),
+        exact,
+        None,
+        Vec::new(),
+    );
+    let mut document = inker::EngineDocument {
+        address: fragment.source_url.clone(),
+        title: None,
+        content_type: "text/x-knot".into(),
+        lang: None,
+        provenance: Default::default(),
+        trust: inker::DocumentTrustState::Unknown,
+        diagnostics: Vec::new(),
+        navigation: Default::default(),
+        blocks: fleece::clip::fragment_blocks(&fragment),
+    };
+    let paragraph = document.blocks.pop()?;
+    let mut heading = String::new();
+    document.write_knot_body(&mut heading);
+    document.blocks = vec![paragraph];
+    let mut rendered = String::new();
+    document.write_knot_body(&mut rendered);
+    let rendered = rendered.trim_end();
+    let suffix = body.strip_prefix(&heading)?.strip_prefix(rendered)?;
+    if !suffix.is_empty() && suffix != "\n" && !suffix.starts_with("\n\n") {
+        return None;
+    }
+    let start = fence.end + 2 + heading.len();
+    Some(start..start + rendered.len())
+}
+
+#[cfg(test)]
+#[path = "knot_saved_citations_tests.rs"]
+pub(crate) mod tests;

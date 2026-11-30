@@ -287,6 +287,10 @@ enum AuthoringRequest {
         address: String,
         expected_source: blake3::Hash,
     },
+    JumpToCitation {
+        id: String,
+        expected_source: blake3::Hash,
+    },
     Save,
     Resolve,
     Run,
@@ -303,11 +307,41 @@ struct AuthoringState {
     /// dispatch.
     requests: Vec<AuthoringRequest>,
     citations: Option<authoring_view::CitationSelection>,
+    citation_inventory: std::cell::RefCell<CachedCitationInventory>,
     resolve_available: bool,
     run_available: bool,
     derived: Option<DerivedTextV1>,
     width: u32,
     height: u32,
+}
+
+struct CachedCitationInventory {
+    revision: blake3::Hash,
+    parsed: Result<crate::knot_saved_citations::Inventory, String>,
+}
+
+impl CachedCitationInventory {
+    fn parse(source: &str, revision: blake3::Hash) -> Self {
+        Self {
+            revision,
+            parsed: crate::knot_saved_citations::inventory_at_revision(source, revision),
+        }
+    }
+}
+
+impl AuthoringState {
+    fn with_citation_inventory<T>(
+        &self,
+        read: impl FnOnce(blake3::Hash, Result<&crate::knot_saved_citations::Inventory, &str>) -> T,
+    ) -> T {
+        let source = self.editor.source();
+        let revision = blake3::hash(source.as_bytes());
+        let mut cached = self.citation_inventory.borrow_mut();
+        if cached.revision != revision {
+            *cached = CachedCitationInventory::parse(source, revision);
+        }
+        read(revision, cached.parsed.as_ref().map_err(String::as_str))
+    }
 }
 
 type AuthoringView = Box<dyn AnyView<AuthoringState, (), GenetCtx, GenetElement>>;

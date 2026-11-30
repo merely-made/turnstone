@@ -4,6 +4,35 @@
 use super::*;
 
 impl RetainedLayout {
+    /// Per-line paint boxes for an inline element in this document viewport.
+    pub(crate) fn inline_box_rects(
+        &self,
+        dom: &ScriptedDom,
+        node: DomNodeId,
+    ) -> impl Iterator<Item = NodeRect> + '_ {
+        let (rects, (x, y)) = self
+            .snapshot
+            .as_ref()
+            .map_or((&[][..], (0.0, 0.0)), |snapshot| {
+                let translated = accumulated_translation(dom, snapshot, node);
+                let scroll = ancestor_scroll(dom, node, &self.element_scroll);
+                let offset = (
+                    translated.0 - scroll.0 - self.viewport_scroll.0,
+                    translated.1 - scroll.1 - self.viewport_scroll.1,
+                );
+                (
+                    snapshot
+                        .fragments
+                        .inline_box_fragments(node)
+                        .unwrap_or_default(),
+                    offset,
+                )
+            });
+        rects
+            .iter()
+            .map(move |rect| self.physical((rect.x + x, rect.y + y, rect.width, rect.height)))
+    }
+
     pub fn visible_rect(&self, dom: &ScriptedDom, node: DomNodeId) -> Option<NodeRect> {
         if let Some((layout, owner)) = self.inline_target() {
             if !cambium_rootstock::WindowDom::new(dom, owner).contains(node) {

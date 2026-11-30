@@ -56,6 +56,9 @@ impl KnotDocumentSession {
     pub fn retained_selection(&self) -> Option<crate::producer_retention::KnotSelection> {
         match *self {}
     }
+    pub(crate) fn citation_jump(&self) -> Option<(usize, usize)> {
+        match *self {}
+    }
     pub fn dom_ref(&self) -> std::cell::Ref<'_, genet_scripted_dom::ScriptedDom> {
         match *self {}
     }

@@ -2,6 +2,101 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use genet_scripted_dom::NodeId;
+use layout_dom_api::{LayoutDom, LocalName, Namespace};
+
+impl KnotDocumentSession {
+    pub(super) fn jump_to_citation(&mut self, id: &str, expected_source: blake3::Hash) {
+        let range = self
+            .runner
+            .state()
+            .with_citation_inventory(|revision, parsed| {
+                if revision != expected_source {
+                    return None;
+                }
+                parsed
+                    .ok()?
+                    .occurrences
+                    .iter()
+                    .find(|occurrence| occurrence.id == id)?
+                    .note_range
+                    .clone()
+            });
+        let Some(range) = range else { return };
+        let editor = {
+            let dom = self.dom.borrow();
+            self.runner.focusables().into_iter().find(|&node| {
+                dom.attribute(
+                    node,
+                    &Namespace::from(""),
+                    &LocalName::from("data-cambium-text-value"),
+                )
+                .is_some()
+            })
+        };
+        let Some(editor) = editor else { return };
+        self.text_drag = None;
+        self.runner.update(|state| {
+            state
+                .editor
+                .apply_layout_selection(cambium::CaretSelection {
+                    anchor: cambium::CaretPosition {
+                        byte: range.start,
+                        ..Default::default()
+                    },
+                    focus: cambium::CaretPosition {
+                        byte: range.end,
+                        ..Default::default()
+                    },
+                });
+        });
+        self.runner.set_focus(Some(editor));
+        let (width, height) = (self.runner.state().width, self.runner.state().height);
+        let sheet = format!("{} {}", crate::ui::CAMBIUM_SHEET, KNOT_SHEET);
+        self.layout
+            .ensure(&mut self.dom.borrow_mut(), &sheet, width, height);
+        let first_line = {
+            let dom = self.dom.borrow();
+            self.citation_selection_rects(&dom, editor).next()
+        };
+        if let Some((_, top, _, line_height)) = first_line
+            && (top < 0.0 || top + line_height > height as f32)
+        {
+            self.scroll.nudge(0.0, top - height as f32 / 3.0);
+            let _ = self.frame(width, height);
+        }
+    }
+
+    /// Report the live editor selection only while a selected fragment is visible.
+    pub(crate) fn citation_jump(&self) -> Option<(usize, usize)> {
+        let state = self.runner.state();
+        let selection = state.editor.selection();
+        let a = selection.anchor.byte;
+        let b = selection.focus.byte;
+        let dom = self.dom.borrow();
+        let editor = self.runner.focus()?;
+        let visible = a != b
+            && self.layout.has_current_snapshot(&dom)
+            && self.layout.editable_focus(&dom, Some(editor))
+            && self
+                .citation_selection_rects(&dom, editor)
+                .any(|(x, y, w, h)| {
+                    x < state.width as f32 && x + w > 0.0 && y < state.height as f32 && y + h > 0.0
+                });
+        visible.then_some((a.min(b), a.max(b)))
+    }
+
+    fn citation_selection_rects<'a>(
+        &'a self,
+        dom: &'a ScriptedDom,
+        editor: NodeId,
+    ) -> impl Iterator<Item = (f32, f32, f32, f32)> + 'a {
+        dom.dom_children(editor)
+            .filter(move |&node| dom.has_class(node, "knot-selection"))
+            .flat_map(move |node| self.layout.inline_box_rects(dom, node))
+            .filter(|&(_, _, w, h)| w > 0.0 && h > 0.0)
+    }
+}
 
 impl DocumentSession<Scene> for KnotDocumentSession {
     fn frame(&mut self, width: u32, height: u32) -> Scene {

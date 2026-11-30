@@ -78,12 +78,13 @@ impl KnotDocumentSession {
                     address,
                     expected_source,
                 } => {
-                    let source = self.runner.state().editor.source();
-                    if blake3::hash(source.as_bytes()) == expected_source
-                        && crate::knot_saved_citations::controls(source).is_ok_and(|controls| {
-                            controls.iter().any(|(_, target)| target == &address)
-                        })
-                    {
+                    let current = self.runner.state().with_citation_inventory(|revision, parsed| {
+                        revision == expected_source
+                            && parsed.is_ok_and(|inventory| {
+                                inventory.occurrences.iter().any(|item| item.address == address)
+                            })
+                    });
+                    if current {
                         navigation = Some(address);
                         continue;
                     }
@@ -92,6 +93,12 @@ impl KnotDocumentSession {
                             "Saved citation changed; use the current passage control.".into();
                         state.status = AuthoringStatus::Rejected;
                     });
+                },
+                AuthoringRequest::JumpToCitation {
+                    id,
+                    expected_source,
+                } => {
+                    self.jump_to_citation(&id, expected_source);
                 },
                 AuthoringRequest::Save => self.save(),
                 AuthoringRequest::Resolve => self.invoke_effect(KnotEffectKind::Resolve),
@@ -116,6 +123,9 @@ impl KnotDocumentSession {
         let resolve_available = opened.binding.resolve_action.is_some();
         let run_available = opened.binding.run_action.is_some();
         let dom: DomHandle = Rc::new(std::cell::RefCell::new(ScriptedDom::new()));
+        let source = &opened.binding.editable.source;
+        let citation_inventory =
+            CachedCitationInventory::parse(source, blake3::hash(source.as_bytes()));
         let state = AuthoringState {
             editor: KnotEditor::scratch(&address, opened.binding.editable.source),
             projection_target: opened.binding.target,
@@ -124,6 +134,7 @@ impl KnotDocumentSession {
             detail: String::new(),
             requests: Vec::new(),
             citations: None,
+            citation_inventory: std::cell::RefCell::new(citation_inventory),
             resolve_available,
             run_available,
             derived: opened.binding.editable.derived,

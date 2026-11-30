@@ -46,11 +46,15 @@ pub(crate) const KNOT_SHEET: &str = "\
     .knot-quote-passages { margin-top: 5px; } \
     .knot-quote-passage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 2px; } \
     .knot-passage-range { padding-inline: 4px; } \
-    .knot-saved-citation, .knot-quote-reverse, .knot-quote-backlink { color: rgb(163, 208, 243); \
+    .knot-quote-reverse, .knot-quote-backlink { color: rgb(163, 208, 243); \
         background-color: rgb(28, 34, 50); padding: 3px 8px; border: 1px solid rgb(52, 62, 86); } \
-    .knot-saved-citation { min-width: 0; text-align: left; overflow-wrap: anywhere; } \
-    .knot-quote-reverse { flex: 0 0 auto; max-width: 100%; } \
-    .knot-quote-reverse[aria-pressed=true], .knot-quote-backlink[aria-pressed=true] { color: rgb(246, 196, 117); } \
+    .knot-saved-citation { min-width: 0; max-width: 100%; padding: 2px 4px; border: 0; \
+        color: rgb(163, 208, 243); background-color: transparent; text-align: left; \
+        text-decoration: underline; overflow-wrap: anywhere; cursor: pointer; } \
+    .knot-quote-reverse { flex: 0 0 auto; max-width: 100%; padding: 2px 6px; } \
+    .knot-quote-backlinks { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 5px 6px; } \
+    .knot-quote-backlink[aria-disabled=true] { opacity: 0.55; } \
+    .knot-quote-reverse[aria-expanded=true], .knot-quote-backlink[aria-pressed=true] { color: rgb(246, 196, 117); } \
     .knot-body { display: flex; } \
     .knot-editor-wrap { width: 70%; min-width: 0; box-sizing: border-box; padding: 10px; overflow: hidden; } \
     .knot-editor-wrap textarea, .knot-editor-wrap [role=textbox][data-cambium-text-value] { color: rgb(218, 224, 236); \

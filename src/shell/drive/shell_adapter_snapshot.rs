@@ -8,6 +8,14 @@ impl Shell {
         let snap = crate::observe::snapshot(&self.app);
         let appearance = self.live_settings.snapshot();
         let kept = snap.focused.as_ref().is_some_and(|node| node.kept);
+        let visible_note_selection = focused_node(&self.app)
+            .and_then(|node| self.content_sessions.session(&node))
+            .and_then(|session| {
+                session
+                    .as_any_ref()
+                    .downcast_ref::<crate::knot_authoring::KnotDocumentSession>()
+            })
+            .and_then(|note| note.citation_jump());
         let saved_reader_node = self.focused_saved_reader_node();
         let saved_reader = saved_reader_node.and_then(|node| self.app.saved_readers.get(&node));
         let saved_reader_state = match saved_reader {
@@ -82,6 +90,12 @@ impl Shell {
             .with_field("saved-reader-manifest", saved_reader_manifest)
             .with_field("saved-reader-origin", saved_reader_origin)
             .with_field("saved-reader-selector", saved_reader_selector)
+            .with_field(
+                "knot-visible-selection",
+                visible_note_selection
+                    .map(|(start, end)| format!("{start}..{end}"))
+                    .unwrap_or_default(),
+            )
             .with_field(
                 "host-surface-producers",
                 self.content_sessions.surface_count().to_string(),

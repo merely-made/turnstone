@@ -1,12 +1,10 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-use std::collections::HashMap;
-
 use cambium::button_with;
 
 use super::{AuthoringRequest, AuthoringState, AuthoringView, button, el};
-use crate::knot_saved_citations::{Inventory, Occurrence, inventory};
+use crate::knot_saved_citations::Inventory;
 use crate::saved_sources::{Key, Target};
 
 pub(crate) struct CitationSelection {
@@ -21,7 +19,7 @@ fn selection_for(
     state: &mut AuthoringState,
     revision: blake3::Hash,
 ) -> Option<&mut CitationSelection> {
-    if blake3::hash(state.editor.source().as_bytes()) != revision {
+    if !state.with_citation_inventory(|current, _| revision == current) {
         return None;
     }
     if state.citations.as_ref().map(|state| state.revision) != Some(revision) {
@@ -43,12 +41,20 @@ fn open(state: &mut AuthoringState, address: &str, expected_source: blake3::Hash
     });
 }
 
+fn jump(state: &mut AuthoringState, id: &str, revision: blake3::Hash) {
+    if let Some(selection) = selection_for(state, revision) {
+        selection.wire = Some(id.to_owned());
+        state.requests.push(AuthoringRequest::JumpToCitation {
+            id: id.to_owned(),
+            expected_source: revision,
+        });
+    }
+}
+
 pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
-    let source = state.editor.source();
-    match inventory(source) {
+    state.with_citation_inventory::<Option<AuthoringView>>(|revision, parsed| match parsed {
         Ok(inventory) if inventory.occurrences.is_empty() => None,
         Ok(inventory) => {
-            let revision = blake3::hash(source.as_bytes());
             let selection = state
                 .citations
                 .as_ref()
@@ -71,7 +77,7 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
                     "section",
                     (
                         toggle,
-                        expanded.then(|| render(&inventory, selection, revision)),
+                        expanded.then(|| render(inventory, selection, revision)),
                     ),
                 )
                 .attr(
@@ -89,7 +95,7 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
             el("div", format!("Saved citations unavailable: {error}"))
                 .attr("class", "knot-citations"),
         )),
-    }
+    })
 }
 
 fn render(
@@ -100,13 +106,6 @@ fn render(
     let selected_source = selection.and_then(|selection| selection.source.as_ref());
     let selected_wire = selection.and_then(|selection| selection.wire.as_deref());
     let reverse = selection.and_then(|selection| selection.reverse.as_ref());
-    let mut first_occurrence = HashMap::new();
-    for (index, occurrence) in inventory.occurrences.iter().enumerate() {
-        first_occurrence
-            .entry(&occurrence.target)
-            .or_insert((index, occurrence));
-    }
-
     let wires: Vec<_> = inventory
         .occurrences
         .iter()
@@ -160,7 +159,11 @@ fn render(
         })
         .collect();
 
-    let total = first_occurrence.len();
+    let total: usize = inventory
+        .groups
+        .iter()
+        .map(|group| group.passages.len())
+        .sum();
     let tiles: Vec<_> = inventory
         .groups
         .iter()
@@ -182,6 +185,7 @@ fn render(
                         } else {
                             Some(key.clone())
                         };
+                        selection.reverse = None;
                     }
                 },
             )
@@ -200,74 +204,120 @@ fn render(
     let passages: Vec<_> = inventory
         .groups
         .iter()
-        .filter(|group| selected_source.is_none_or(|key| key == &group.key))
+        .filter(|group| selected_source == Some(&group.key))
         .flat_map(|group| &group.passages)
         .map(|passage| {
-            let (index, occurrence) = first_occurrence[&passage.target];
-            let n = index + 1;
+            let n = passage.occurrence_indexes[0] + 1;
             let address = passage.address.clone();
             let target = passage.target.clone();
+            let range = range_label(&passage.target);
+            let label = passage.excerpt.as_ref().map_or_else(
+                || format!("Read saved passage from {}", passage.title),
+                |text| format!("“{text}”"),
+            );
+            let count = passage.occurrence_indexes.len();
+            let selected = reverse == Some(&passage.target);
+            let expanded = count > 1 && selected;
+            let sole = (count == 1).then(|| {
+                let occurrence = &inventory.occurrences[passage.occurrence_indexes[0]];
+                (occurrence.id.clone(), occurrence.note_range.is_some())
+            });
+            let unavailable = sole.as_ref().is_some_and(|(_, available)| !available);
+            let uses = if count == 1 {
+                "1 use".into()
+            } else {
+                format!("{count} uses")
+            };
+            let jumps = expanded.then(|| {
+                let controls: Vec<_> = passage
+                    .occurrence_indexes
+                    .iter()
+                    .map(|&index| {
+                        let occurrence = &inventory.occurrences[index];
+                        let id = occurrence.id.clone();
+                        let ordinal = occurrence.ordinal;
+                        let can_jump = occurrence.note_range.is_some();
+                        button(
+                            format!("Quote {ordinal}"),
+                            move |state: &mut AuthoringState, _| {
+                                if can_jump {
+                                    jump(state, &id, revision);
+                                }
+                            },
+                        )
+                        .attr("class", "knot-quote-backlink")
+                        .attr("aria-label", format!("Quote {ordinal} in this note"))
+                        .attr(
+                            "aria-pressed",
+                            word(selected_wire == Some(occurrence.id.as_str())),
+                        )
+                        .attr("aria-disabled", word(!can_jump))
+                        .attr("data-key", format!("quote-backlink-{ordinal}"))
+                        .attr("data-citation-occurrence", occurrence.id.clone())
+                    })
+                    .collect();
+                el("div", controls)
+                    .attr("class", "knot-quote-backlinks")
+                    .attr("aria-label", "Quotes of this passage")
+                    .attr("data-key", "quote-reverse-results")
+            });
             el(
                 "div",
                 (
-                    button(
-                        read_label(index, occurrence),
-                        move |state: &mut AuthoringState, _| {
-                            open(state, &address, revision);
-                        },
+                    el(
+                        "div",
+                        (
+                            button(label, move |state: &mut AuthoringState, _| {
+                                open(state, &address, revision);
+                            })
+                            .attr("class", "knot-saved-citation")
+                            .attr("role", "link")
+                            .attr("data-key", format!("quote-passage-{n}")),
+                            el("span", range)
+                                .attr("class", "knot-citation-range knot-passage-range"),
+                            button(uses, move |state: &mut AuthoringState, _| {
+                                if unavailable {
+                                    return;
+                                }
+                                if let Some(selection) = selection_for(state, revision) {
+                                    selection.reverse = if count > 1
+                                        && selection.reverse.as_ref() == Some(&target)
+                                    {
+                                        None
+                                    } else {
+                                        Some(target.clone())
+                                    };
+                                }
+                                if let Some((id, true)) = &sole {
+                                    jump(state, id, revision);
+                                }
+                            })
+                            .attr("class", "knot-quote-reverse")
+                            .attr(
+                                "aria-label",
+                                format!(
+                                    "{count} quote {} in this note",
+                                    if count == 1 { "use" } else { "uses" }
+                                ),
+                            )
+                            .attr(
+                                if count == 1 {
+                                    "aria-pressed"
+                                } else {
+                                    "aria-expanded"
+                                },
+                                word(selected),
+                            )
+                            .attr("aria-disabled", word(unavailable))
+                            .attr("data-key", format!("quote-reverse-{n}")),
+                        ),
                     )
-                    .attr("class", "knot-saved-citation")
-                    .attr("data-key", format!("quote-passage-{n}")),
-                    el("span", range_label(&passage.target))
-                        .attr("class", "knot-citation-range knot-passage-range"),
-                    button(
-                        "What quotes this passage?",
-                        move |state: &mut AuthoringState, _| {
-                            if let Some(selection) = selection_for(state, revision) {
-                                selection.reverse = Some(target.clone());
-                            }
-                        },
-                    )
-                    .attr("class", "knot-quote-reverse")
-                    .attr("aria-pressed", word(reverse == Some(&passage.target)))
-                    .attr("data-key", format!("quote-reverse-{n}")),
+                    .attr("class", "knot-quote-passage-row"),
+                    jumps,
                 ),
             )
-            .attr("class", "knot-quote-passage-row")
         })
         .collect();
-
-    let backlinks = reverse.map(|target| {
-        let matches: Vec<_> = inventory
-            .occurrences_for(target)
-            .map(|occurrence| {
-                let id = occurrence.id.clone();
-                button(
-                    format!("Quote {} in this note", occurrence.ordinal),
-                    move |state: &mut AuthoringState, _| {
-                        if let Some(selection) = selection_for(state, revision) {
-                            selection.wire = Some(id.clone());
-                        }
-                    },
-                )
-                .attr("class", "knot-quote-backlink")
-                .attr(
-                    "aria-pressed",
-                    word(selected_wire == Some(occurrence.id.as_str())),
-                )
-                .attr("data-key", format!("quote-backlink-{}", occurrence.ordinal))
-                .attr("data-citation-occurrence", occurrence.id.clone())
-            })
-            .collect();
-        el(
-            "div",
-            (
-                el("div", "Quotes of this passage").attr("class", "knot-quote-heading"),
-                el("div", matches).attr("class", "knot-quote-backlinks"),
-            ),
-        )
-        .attr("data-key", "quote-reverse-results")
-    });
 
     Box::new(el(
         "div",
@@ -298,13 +348,8 @@ fn render(
             el("div", passages)
                 .attr("class", "knot-quote-passages")
                 .attr("data-key", "quote-passages"),
-            backlinks,
         ),
     ))
-}
-
-fn read_label(index: usize, occurrence: &Occurrence) -> String {
-    format!("Read saved passage {}: {}", index + 1, occurrence.title)
 }
 
 fn range_label(target: &Target) -> String {
