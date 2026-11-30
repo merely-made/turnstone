@@ -1,0 +1,11 @@
+# Run in a fresh CLI-reopened product session; the observer invokes native UIA.
+settle 40
+key escape
+reveal-graph-member ${TRAIL_SOURCE_SURFACE}
+settle 30
+record-uxtree before_uia
+write-file ${TRAIL_UIA_READY} ready
+wait-file 3600 ${TRAIL_UIA_DONE}
+capture relationships_after_uia
+act Save session
+settle 30

@@ -108,7 +108,7 @@ fn relationship_editor_rows(state: &ChromeState, page_size: usize) -> Vec<Chrome
                     } else {
                         "Outgoing"
                     };
-                    let name = format!("Edit assertion {}", assertion.id);
+                    let name = format!("Edit assertion {} for {}", assertion.id, assertion.member);
                     let title = state
                         .documents
                         .iter()
@@ -140,6 +140,21 @@ fn relationship_editor_rows(state: &ChromeState, page_size: usize) -> Vec<Chrome
         },
         RelationshipEditor::EditAssertion(assertion) => {
             if state.editable_assertions.contains(assertion) {
+                let removing = assertion.clone();
+                rows.push(cambium::shell_control(
+                    "Remove assertion",
+                    "Remove assertion",
+                    Default::default(),
+                    move |state: &mut ChromeState, _: PointerClick| {
+                        apply_relation(
+                            RelationshipEdit::Remove {
+                                source,
+                                assertion: removing.clone(),
+                            },
+                            state,
+                        )
+                    },
+                ));
                 rows.extend(
                     EDITABLE_RELATIONS
                         .into_iter()
@@ -164,21 +179,6 @@ fn relationship_editor_rows(state: &ChromeState, page_size: usize) -> Vec<Chrome
                             )
                         }),
                 );
-                let assertion = assertion.clone();
-                rows.push(cambium::shell_control(
-                    "Remove assertion",
-                    "Remove assertion",
-                    Default::default(),
-                    move |state: &mut ChromeState, _: PointerClick| {
-                        apply_relation(
-                            RelationshipEdit::Remove {
-                                source,
-                                assertion: assertion.clone(),
-                            },
-                            state,
-                        )
-                    },
-                ));
             }
         },
     }

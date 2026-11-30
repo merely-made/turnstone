@@ -47,6 +47,31 @@ impl Shell {
             guests,
             admissions,
         } = self.projected_a11y_tree_in(plan);
+        // Publish the current painted menu from retained chrome.
+        let chrome_root = uxtree::node_id_for_path("turnstone/chrome");
+        let mut chrome_focus = None;
+        for (id, node, source, generation, focused) in
+            self.chrome.accessibility_controls(self.width, self.height)
+        {
+            if let Some((_, parent)) = tree.nodes.iter_mut().find(|(id, _)| *id == chrome_root) {
+                parent.push_child(id);
+            }
+            tree.nodes.push((id, node));
+            routes.insert(
+                id,
+                crate::a11y::action_envelope(
+                    tree.root,
+                    id,
+                    crate::a11y::A11yRoute::RetainedChrome {
+                        node: source,
+                        generation,
+                    },
+                ),
+            );
+            if focused {
+                chrome_focus = Some(id);
+            }
+        }
         let mut visible = Vec::new();
         for &(node, rect) in &placements {
             let Some(mut graft) = self.surface_a11y.graft(node, rect) else {
@@ -111,9 +136,12 @@ impl Shell {
         // remains the selected graph content behind it.
         let published: std::collections::HashSet<_> =
             tree.nodes.iter().map(|(id, _)| *id).collect();
-        focus =
-            frame_keys::accessibility_focus(crate::a11y::host_input_focus(&self.app), None, focus)
-                .filter(|id| published.contains(id));
+        focus = frame_keys::accessibility_focus(
+            crate::a11y::host_input_focus(&self.app),
+            chrome_focus,
+            focus,
+        )
+        .filter(|id| published.contains(id));
         // Some app routes outlive their optional projected nodes. A route
         // becomes available to the platform only while its node is published.
         routes.retain(|id, _| published.contains(id));
@@ -145,7 +173,6 @@ impl Shell {
             routes,
         }
     }
-
     pub(super) fn push_primary_a11y_tree(
         &mut self,
         override_placements: Option<Vec<(uuid::Uuid, accesskit::Rect)>>,
@@ -224,7 +251,6 @@ impl Shell {
             a11y_publish_ms = ms(composed.elapsed()), a11y_primary_ms = ms(started.elapsed()),
             "native a11y primary");
     }
-
     pub(super) fn lint_primary_a11y(&mut self) -> uxtree::lint::Report {
         use crate::a11y::A11yRoute;
         use accesskit::{Action, TreeId};
@@ -254,6 +280,10 @@ impl Shell {
                 if tree == TreeId::ROOT {
                     return match routes.get(&local).map(|envelope| &envelope.provenance) {
                         Some(A11yRoute::Frame(_)) => true,
+                        Some(A11yRoute::RetainedChrome { .. }) => matches!(
+                            action,
+                            Action::Click | Action::Focus | Action::Expand | Action::Collapse
+                        ),
                         Some(A11yRoute::OpenOmnibar) => {
                             matches!(action, Action::Click | Action::Focus)
                         },
@@ -439,6 +469,31 @@ impl Shell {
                 None => return,
             },
         };
+        if let crate::a11y::A11yRoute::RetainedChrome { node, generation } = &route {
+            let intents = (slot == 0)
+                .then(|| {
+                    self.chrome.accessibility_action(
+                        *node,
+                        *generation,
+                        request.action,
+                        self.width,
+                        self.height,
+                    )
+                })
+                .flatten();
+            if let Some(intents) = intents {
+                for intent in intents {
+                    super::input::dispatch_primary_chrome_press(self, Some(intent));
+                }
+                self.request_redraw();
+            } else {
+                self.app.note(crate::observe::AppEvent::InteractionMissed {
+                    what: "a11y-action",
+                    target: "retired or unsupported chrome control".into(),
+                });
+            }
+            return;
+        }
         if let crate::a11y::A11yRoute::WindowCaption(command) = &route {
             if request.action == accesskit::Action::Click
                 && let Some(id) = window.or_else(|| self.window.as_ref().map(|w| w.id()))

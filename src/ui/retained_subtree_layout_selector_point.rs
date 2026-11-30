@@ -162,6 +162,56 @@ impl RetainedSubtreeLayout {
         self.mutation_cursor = revision;
     }
 
+    /// Visible semantic nodes from the same fragments that paint and hit-test this root.
+    pub(crate) fn visible_accessibility_nodes(
+        &mut self,
+        dom: &ScriptedDom,
+        root: DomNodeId,
+        sheet: &str,
+        w: u32,
+        h: u32,
+        focus: Option<DomNodeId>,
+    ) -> Option<(
+        Vec<(accesskit::NodeId, accesskit::Node)>,
+        HashMap<accesskit::NodeId, DomNodeId>,
+        u64,
+    )> {
+        self.ensure(dom, root, sheet, w, h);
+        let snapshot = self.snapshot.as_ref()?;
+        let scoped = cambium_rootstock::WindowDom::new(dom, root);
+        let projected =
+            genet_render::document_a11y_projection(&scoped, &snapshot.fragments, focus, 0);
+        let (mut update, map) = RetainedLayout::lower_accessibility(dom, projected);
+        let view = SubtreeView::new(dom, root);
+        let viewport = logical_size(self.size, self.scale);
+        update.nodes.retain_mut(|(id, node)| {
+            let Some(dom_node) = map.get(id) else {
+                return false;
+            };
+            let Some((x, y, w, h)) = snapshot_visible_rect(
+                &view,
+                snapshot,
+                *dom_node,
+                &self.element_scroll,
+                (0.0, 0.0),
+                viewport,
+            ) else {
+                return false;
+            };
+            if w <= 0.0 || h <= 0.0 {
+                return false;
+            }
+            node.set_bounds(accesskit::Rect::new(
+                (x * self.scale) as f64,
+                (y * self.scale) as f64,
+                ((x + w) * self.scale) as f64,
+                ((y + h) * self.scale) as f64,
+            ));
+            true
+        });
+        Some((update.nodes, map, self.mutation_cursor))
+    }
+
     /// This root's scene, cascading only when something actually changed.
     pub fn scene(
         &mut self,

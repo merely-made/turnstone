@@ -50,7 +50,12 @@ pub(crate) fn apply_route(
                 Vec::new()
             }
         },
-        Some(A11yRoute::Contributed { .. } | A11yRoute::Frame(_) | A11yRoute::WindowCaption(_)) => {
+        Some(
+            A11yRoute::Contributed { .. }
+            | A11yRoute::RetainedChrome { .. }
+            | A11yRoute::Frame(_)
+            | A11yRoute::WindowCaption(_),
+        ) => {
             // The shell owns retained sessions and intercepts this variant
             // before app-only route lowering. Keep a misplaced call loud.
             app.note(crate::observe::AppEvent::InteractionMissed {

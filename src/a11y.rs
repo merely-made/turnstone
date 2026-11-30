@@ -49,6 +49,11 @@ pub enum A11yRoute {
         pane: crate::panes::PaneId,
         member: uuid::Uuid,
     },
+    /// A retained chrome control, scoped to the DOM revision that published it.
+    RetainedChrome {
+        node: genet_scripted_dom::NodeId,
+        generation: u64,
+    },
     /// A retained product surface: route the original action, unchanged, to
     /// the DOM node that Genet projected for this pane.
     Contributed {

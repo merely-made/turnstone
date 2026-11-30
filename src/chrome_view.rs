@@ -319,3 +319,10 @@ struct NavigationGeometry {
 #[path = "chrome_view/navigation_menu.rs"]
 mod navigation_menu;
 use navigation_menu::append_navigation_menu;
+
+#[path = "chrome_view/retained_accessibility.rs"]
+mod retained_accessibility;
+
+#[cfg(test)]
+#[path = "chrome_view/retained_accessibility_tests.rs"]
+mod retained_accessibility_tests;
