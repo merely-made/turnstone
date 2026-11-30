@@ -33,7 +33,7 @@ impl App {
         let mut transition = self.graph_runtimes.get_mut(graph)?.scene_transition.take();
         let restored =
             std::mem::take(&mut self.graph_runtimes.get_mut(graph)?.scene_restore_pending);
-        let fit = self.graph_views.take_fit(pane);
+        let fit = width > 1 && height > 1 && self.graph_views.take_fit(pane);
         static CLOCK: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
         let host_ms = CLOCK
             .get_or_init(std::time::Instant::now)
@@ -68,8 +68,7 @@ impl App {
                 host_ms,
             );
             if fit {
-                canvas.resize(width, height);
-                canvas.fit_visible();
+                canvas.fit_visible_on_next_frame();
             }
             let (scene, redraw) = if tracing::enabled!(
                 target: "turnstone::shell::render",

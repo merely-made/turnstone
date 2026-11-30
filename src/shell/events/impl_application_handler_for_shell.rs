@@ -168,10 +168,6 @@ impl ApplicationHandler for Shell {
         self.physics_display_rate_last_observed = Some(std::time::Instant::now());
         self.app.viewport = (self.width as f32, self.height as f32);
         self.app.reflow_omnibar();
-        // Frame the content, not the origin: a restored session's persisted
-        // positions can have settled anywhere in world space, and a camera
-        // centered on the origin would then show empty ground.
-        self.app.graph_runtimes.fit_to_content();
 
         let options = NetrenderOptions {
             tile_cache_size: Some(

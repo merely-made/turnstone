@@ -177,6 +177,18 @@ impl App {
             app.focus = FocusTarget::Chrome;
             app.recompute_omnibar_suggestions();
         }
+        // Each restored map gets its own fit when its first sized surface draws.
+        for (pane, content, graph) in app.frisket.iter_leaves().chain(
+            app.lenses
+                .iter()
+                .flatten()
+                .flat_map(|space| space.iter_leaves()),
+        ) {
+            if matches!(content, PaneContent::Orrery) {
+                app.graph_views.bind_graph(pane, graph);
+                app.graph_views.request_fit(pane);
+            }
+        }
         (app, effects)
     }
 
