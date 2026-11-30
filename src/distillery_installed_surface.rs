@@ -153,6 +153,7 @@ fn snapshot_from_source(
                 retention: RetentionSettings {
                     collect_after_checkpoint: resident.collect_after_checkpoint,
                 },
+                bind: distillery::BindIps::WILDCARD,
             };
             settings
                 .validate()
