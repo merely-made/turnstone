@@ -38,11 +38,16 @@ impl GraphPaneViews {
         }
     }
 
-    pub(crate) fn bind_graph(&mut self, pane: PaneId, graph: GraphId) {
-        if self.owners.get(&pane).is_some_and(|owner| *owner != graph) {
+    /// Returns true when this pane is opening a different or previously unseen graph.
+    pub(crate) fn bind_graph(&mut self, pane: PaneId, graph: GraphId) -> bool {
+        if let Some(owner) = self.owners.get(&pane) {
+            if *owner == graph {
+                return false;
+            }
             self.remove(pane);
         }
         self.owners.insert(pane, graph);
+        true
     }
 
     pub(crate) fn set_scope(&mut self, pane: PaneId, scope: Option<Vec<uuid::Uuid>>) {

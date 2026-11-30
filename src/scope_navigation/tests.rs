@@ -1,4 +1,5 @@
 use super::*;
+mod graph_switch;
 #[test]
 fn nested_contexts_survive_reading_visits_and_up_follows_the_chosen_route() {
     let (mut app, a, b, _) = fixture();

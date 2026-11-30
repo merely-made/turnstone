@@ -4,7 +4,11 @@
 use super::*;
 
 impl App {
-    pub(super) fn apply_scope_visit(&mut self, visit: &Visit) -> Option<Vec<Effect>> {
+    pub(super) fn apply_scope_visit(
+        &mut self,
+        visit: &Visit,
+        previous_graph: Option<GraphId>,
+    ) -> Option<Vec<Effect>> {
         let place = &visit.place;
         if place.level == ScopeLevel::Overmap {
             if !self
@@ -146,16 +150,22 @@ impl App {
         if let Some(member) = place.focus {
             self.graph_pane_select_member(pane, member);
         }
-        self.with_graph_pane(pane, |canvas| {
-            if let Some(camera) = visit.camera {
+        if previous_graph.is_some_and(|graph| graph != place.graph) {
+            self.graph_views.request_fit(pane);
+        } else if let Some(camera) = visit.camera {
+            if previous_graph.is_some() {
+                // A later visit within this graph can restore its camera before the fit draws.
+                self.graph_views.take_fit(pane);
+            }
+            self.with_graph_pane(pane, |canvas| {
                 canvas.set_camera(cartography::canvas::CameraView {
                     offset: (camera.x, camera.y),
                     zoom: camera.zoom,
                 });
-            } else {
-                canvas.fit_visible();
-            }
-        });
+            });
+        } else {
+            self.with_graph_pane(pane, |canvas| canvas.fit_visible());
+        }
         self.focus = crate::surface::FocusTarget::Graph(pane);
         Some(Vec::new())
     }

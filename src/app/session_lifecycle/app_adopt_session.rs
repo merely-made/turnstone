@@ -402,18 +402,28 @@ impl App {
             self.graph_runtimes.select_by_url(&last);
         }
         self.graph_runtimes.center_on_selected();
-        // Seed the primary graph pane's published context after restore. Its
-        // view is first installed lazily, so a restored graph selection is
-        // captured into that pane rather than becoming a global follower
-        // source.
-        let primary_graph_pane = self.default_graph_pane();
+        // Bind the restored maps before installing any pane's camera. A map
+        // pinned to a different graph can stay open across session switches.
         let active_graph = self.graph_runtimes.active_graph();
-        if let Some(canvas) = self.graph_runtimes.canvas_mut(active_graph) {
-            self.graph_views
-                .bind_graph(primary_graph_pane, active_graph);
-            self.graph_views.install(primary_graph_pane, canvas);
+        for (pane, content, graph) in self.frisket.iter_leaves().chain(
+            self.lenses
+                .iter()
+                .flatten()
+                .flat_map(|space| space.iter_leaves()),
+        ) {
+            if matches!(content, PaneContent::Orrery) {
+                let opened = self.graph_views.bind_graph(pane, graph);
+                if opened || graph == active_graph {
+                    self.graph_views.request_fit(pane);
+                }
+            }
         }
-        self.publish_graph_context(primary_graph_pane);
+        if let Some(pane) = self.graph_pane_for_navigation(active_graph)
+            && let Some(canvas) = self.graph_runtimes.canvas_mut(active_graph)
+        {
+            self.graph_views.install(pane, canvas);
+            self.publish_graph_context(pane);
+        }
         // Browser state + content-state restore: read from the web.* facets
         // (the converged home); a pre-convergence profile's browser_nodes.json
         // seeds nodes the facets don't know (one-time legacy absorb — the next

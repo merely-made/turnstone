@@ -276,7 +276,22 @@ impl App {
             }
         }
         self.reading.scope.restoring = true;
-        let effects = self.apply_scope_visit(&destination);
+        // The Overmap cursor already names the highlighted graph. Its parent
+        // visit still identifies the map from which the picker was opened.
+        let previous_graph = if origin.place.level == ScopeLevel::Overmap {
+            self.reading
+                .scope
+                .navigation
+                .destination(false)
+                .filter(|visit| visit.place.level != ScopeLevel::Overmap)
+                .map_or_else(
+                    || self.graph_runtimes.active_graph(),
+                    |visit| visit.place.graph,
+                )
+        } else {
+            origin.place.graph
+        };
+        let effects = self.apply_scope_visit(&destination, Some(previous_graph));
         self.reading.scope.restoring = false;
         let Some(mut effects) = effects else {
             return vec![Effect::Redraw];
@@ -411,7 +426,7 @@ impl App {
             }
         }
         self.reading.scope.restoring = true;
-        let restored = self.apply_scope_visit(&visit);
+        let restored = self.apply_scope_visit(&visit, None);
         self.reading.scope.restoring = false;
         let Some(mut effects) = restored else {
             return Vec::new();
