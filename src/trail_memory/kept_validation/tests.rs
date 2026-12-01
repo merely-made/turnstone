@@ -325,6 +325,8 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
 }
 
 mod cross_script;
+#[path = "tests/html_manifest.rs"]
+mod html_manifest;
 
 fn append_independent_source(
     journal: &Path,

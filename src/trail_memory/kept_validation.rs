@@ -4,8 +4,8 @@
 use incipit_session::IncipitSessions;
 use std::path::{Path, PathBuf};
 
-use cambium::{DetailRow, DetailSection, ValidationEvidence, ValidationFinding};
 use crate::MereSessions;
+use cambium::{DetailRow, DetailSection, ValidationEvidence, ValidationFinding};
 use graphshell_host::pinned_shacl::PinnedValidation;
 use muniment::{Backend, DirectoryBackend, FjallStore};
 use oxrdf::NamedNode;
@@ -125,7 +125,14 @@ async fn validate_capture(
     let address = url::Url::parse(origin).map_err(|error| error.to_string())?;
     let dom = genet_static_dom::StaticDocument::parse(&document.body);
     let base = crate::swatch_pane::document_base(&dom, &address);
-    let blocks = fleece::extract_json_ld_blocks(&dom);
+    let extracted = crate::swatch_pane::process_html_json_ld(
+        &dom,
+        &base,
+        &crate::swatch_pane::JsonLdScriptSelection::All,
+        crate::swatch_pane::JsonLdProcessingStrictness::PreserveDiagnostics,
+    )
+    .expect("all-script selection accepts an empty document");
+    let blocks = extracted.blocks;
     let source = NamedNode::new(format!(
         "urn:mere:kept-source:{}",
         eidetic::Hash::of(request.read.stored.annotation_manifest.as_bytes()).to_hex(),
@@ -173,9 +180,8 @@ async fn validate_capture(
         return Err("Profile custody changed before validation.".into());
     }
     if request.shapes != Shapes::Reopen {
-        let claims = crate::swatch_pane::interpret_blocks(&blocks, &base);
         session
-            .admit_page_claims(author, &source, &claims, SystemTime::now())
+            .admit_page_claims(author, &source, &extracted.claims, SystemTime::now())
             .await
             .map_err(|error| error.to_string())?;
     }

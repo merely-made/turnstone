@@ -142,7 +142,7 @@ fn disposition_filename(value: &str) -> Option<String> {
     plain
 }
 
-fn percent_decode(value: &str) -> String {
+pub(crate) fn percent_decode(value: &str) -> String {
     let source = value.as_bytes();
     let mut decoded = Vec::with_capacity(source.len());
     let mut index = 0;
