@@ -1,0 +1,142 @@
+# The watch list: duplicated crates outside the convergence set, and each holder of an
+# older copy with its class. Written by `house duplicates` (eidetic, crates/house);
+# the weekly sweep rewrites it and no hook reads it. Eidetic's convergence plan D4.
+
+[[duplicate]]
+crate = "base64"
+copies = ["0.22.1 from crates.io", "0.23.1 from crates.io"]
+holders = [
+  { holds = "0.22.1", holder = "pem 3.0.6", class = "goes with it" },
+  { holds = "0.22.1", holder = "tokio-rustls-acme 0.9.1", class = "drops it", newer = "0.11.0" },
+  { holds = "0.22.1", holder = "tokio-websockets 0.13.3", class = "latest" },
+]
+
+[[duplicate]]
+crate = "cpufeatures"
+copies = ["0.2.17 from crates.io", "0.3.1 from crates.io"]
+holders = [
+  { holds = "0.2.17", holder = "aes 0.8.4", class = "drops it", newer = "0.9.4" },
+  { holds = "0.2.17", holder = "polyval 0.6.2", class = "drops it", newer = "0.7.3" },
+]
+
+[[duplicate]]
+crate = "crypto-common"
+copies = ["0.1.7 from crates.io", "0.2.2 from crates.io"]
+holders = [
+  { holds = "0.1.7", holder = "aead 0.5.2", class = "drops it", newer = "0.6.1" },
+  { holds = "0.1.7", holder = "cipher 0.4.4", class = "drops it", newer = "0.5.2" },
+  { holds = "0.1.7", holder = "universal-hash 0.5.1", class = "drops it", newer = "0.6.1" },
+]
+
+[[duplicate]]
+crate = "getrandom"
+copies = ["0.2.17 from crates.io", "0.4.3 from crates.io"]
+holders = [
+  { holds = "0.2.17", holder = "ring 0.17.14", class = "latest" },
+]
+
+[[duplicate]]
+crate = "hashbrown"
+copies = ["0.14.5 from crates.io", "0.17.1 from crates.io"]
+holders = [
+  { holds = "0.14.5", holder = "dashmap 6.2.1", class = "latest" },
+]
+
+[[duplicate]]
+crate = "pem"
+copies = ["3.0.6 from crates.io", "4.0.0 from crates.io"]
+holders = [
+  { holds = "3.0.6", holder = "tokio-rustls-acme 0.9.1", class = "drops it", newer = "0.11.0" },
+]
+
+[[duplicate]]
+crate = "syn"
+copies = ["2.0.119 from crates.io", "3.0.10 from crates.io"]
+holders = [
+  { holds = "2.0.119", holder = "asn1-rs-derive 0.6.0", class = "still needs it", newer = "0.7.0" },
+  { holds = "2.0.119", holder = "asn1-rs-impl 0.2.0", class = "still needs it", newer = "0.3.0" },
+  { holds = "2.0.119", holder = "curve25519-dalek-derive 0.1.1", class = "latest" },
+  { holds = "2.0.119", holder = "derive_more-impl 2.1.1", class = "latest" },
+  { holds = "2.0.119", holder = "iroh-metrics-derive 1.0.1", class = "latest" },
+  { holds = "2.0.119", holder = "jni-macros 0.22.4", class = "latest" },
+  { holds = "2.0.119", holder = "jni-sys-macros 0.4.1", class = "latest" },
+  { holds = "2.0.119", holder = "n0-error-macros 1.0.3", class = "latest" },
+  { holds = "2.0.119", holder = "num_enum_derive 0.7.6", class = "latest" },
+  { holds = "2.0.119", holder = "pin-project-internal 1.1.13", class = "drops it", newer = "1.2.0" },
+  { holds = "2.0.119", holder = "postcard-derive 0.2.2", class = "still needs it", newer = "0.2.3" },
+  { holds = "2.0.119", holder = "spez 0.1.2", class = "latest" },
+  { holds = "2.0.119", holder = "strum_macros 0.28.0", class = "latest" },
+  { holds = "2.0.119", holder = "synstructure 0.13.2", class = "goes with it" },
+  { holds = "2.0.119", holder = "tracing-attributes 0.1.31", class = "latest" },
+  { holds = "2.0.119", holder = "windows-implement 0.100.0", class = "still needs it", newer = "0.101.0" },
+  { holds = "2.0.119", holder = "windows-implement 0.60.2", class = "goes with it" },
+  { holds = "2.0.119", holder = "windows-interface 0.100.0", class = "still needs it", newer = "0.101.0" },
+  { holds = "2.0.119", holder = "windows-interface 0.59.3", class = "goes with it" },
+  { holds = "2.0.119", holder = "zeroize_derive 1.5.0", class = "latest" },
+]
+
+[[duplicate]]
+crate = "synstructure"
+copies = ["0.13.2 from crates.io", "0.14.0 from crates.io"]
+holders = [
+  { holds = "0.13.2", holder = "asn1-rs-derive 0.6.0", class = "still needs it", newer = "0.7.0" },
+]
+
+[[duplicate]]
+crate = "windows-core"
+copies = ["0.100.0 from crates.io", "0.62.2 from crates.io"]
+holders = [
+  { holds = "0.62.2", holder = "iana-time-zone 0.1.65", class = "latest" },
+]
+
+[[duplicate]]
+crate = "windows-implement"
+copies = ["0.100.0 from crates.io", "0.60.2 from crates.io"]
+holders = [
+  { holds = "0.60.2", holder = "windows-core 0.62.2", class = "goes with it" },
+]
+
+[[duplicate]]
+crate = "windows-interface"
+copies = ["0.100.0 from crates.io", "0.59.3 from crates.io"]
+holders = [
+  { holds = "0.59.3", holder = "windows-core 0.62.2", class = "goes with it" },
+]
+
+[[duplicate]]
+crate = "windows-link"
+copies = ["0.100.0 from crates.io", "0.2.1 from crates.io"]
+holders = [
+  { holds = "0.2.1", holder = "chrono 0.4.45", class = "latest" },
+  { holds = "0.2.1", holder = "jni 0.22.4", class = "latest" },
+  { holds = "0.2.1", holder = "parking_lot_core 0.9.12", class = "still needs it", newer = "0.10.0" },
+  { holds = "0.2.1", holder = "windows-core 0.62.2", class = "goes with it" },
+  { holds = "0.2.1", holder = "windows-registry 0.6.1", class = "drops it", newer = "0.101.0" },
+  { holds = "0.2.1", holder = "windows-result 0.4.1", class = "goes with it" },
+  { holds = "0.2.1", holder = "windows-strings 0.5.1", class = "goes with it" },
+  { holds = "0.2.1", holder = "windows-sys 0.61.2", class = "drops it", newer = "0.101.0" },
+]
+
+[[duplicate]]
+crate = "windows-result"
+copies = ["0.100.0 from crates.io", "0.4.1 from crates.io"]
+holders = [
+  { holds = "0.4.1", holder = "ipconfig 0.3.4", class = "latest" },
+  { holds = "0.4.1", holder = "windows-core 0.62.2", class = "goes with it" },
+  { holds = "0.4.1", holder = "windows-registry 0.6.1", class = "drops it", newer = "0.101.0" },
+]
+
+[[duplicate]]
+crate = "windows-strings"
+copies = ["0.100.0 from crates.io", "0.5.1 from crates.io"]
+holders = [
+  { holds = "0.5.1", holder = "windows-core 0.62.2", class = "goes with it" },
+  { holds = "0.5.1", holder = "windows-registry 0.6.1", class = "drops it", newer = "0.101.0" },
+]
+
+[[duplicate]]
+crate = "windows-sys"
+copies = ["0.52.0 from crates.io", "0.61.2 from crates.io"]
+holders = [
+  { holds = "0.52.0", holder = "ring 0.17.14", class = "latest" },
+]

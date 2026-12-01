@@ -33,21 +33,21 @@ repos:
         language: system
         files: '(^|/)(Cargo\.toml|rust-toolchain\.toml|[^/]+\.rs)$'
         pass_filenames: false
-      - id: dependency-bans
-        name: dependency bans
-        entry: cargo deny --workspace --all-features check -D unmatched-skip bans
+      - id: convergence
+        name: convergence
+        entry: house convergence
         language: system
         pass_filenames: false
         always_run: true
-      - id: dependency-bans-ports-graphshell-web
-        name: dependency bans ports/graphshell/web
-        entry: cargo deny --manifest-path ports/graphshell/web/Cargo.toml --workspace --all-features --config ports/graphshell/web/deny.toml check -D unmatched-skip bans
+      - id: convergence-ports-graphshell-web
+        name: convergence ports/graphshell/web
+        entry: house convergence --manifest ports/graphshell/web/Cargo.toml
         language: system
         pass_filenames: false
         always_run: true
-      - id: dependency-bans-support-graphshell-coop-relay_server
-        name: dependency bans support/graphshell-coop/relay_server
-        entry: cargo deny --manifest-path support/graphshell-coop/relay_server/Cargo.toml --workspace --all-features --config support/graphshell-coop/relay_server/deny.toml check -D unmatched-skip bans
+      - id: convergence-support-graphshell-coop-relay_server
+        name: convergence support/graphshell-coop/relay_server
+        entry: house convergence --manifest support/graphshell-coop/relay_server/Cargo.toml
         language: system
         pass_filenames: false
         always_run: true
