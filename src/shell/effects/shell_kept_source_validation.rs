@@ -19,6 +19,12 @@ impl Shell {
         if !self.app.admits_neighborhood_validation(pane, &source) {
             return;
         }
+        if matches!(shapes, Shapes::Choose | Shapes::ChoosePack | Shapes::File(_) | Shapes::Pack(_))
+            && self.renderers.gloss.get(&pane)
+                .is_some_and(|view| view.validation_is_historical(&source))
+        {
+            return;
+        }
         if matches!(shapes, Shapes::Choose | Shapes::ChoosePack) {
             let pack = shapes == Shapes::ChoosePack;
             let dialog = rfd::FileDialog::new();
@@ -31,7 +37,13 @@ impl Shell {
                     .set_title("Choose SHACL shapes")
                     .add_filter("Turtle shapes", &["ttl"])
             };
-            if let Some(path) = dialog.pick_file() {
+            // A self-drive run can supply the result of this picker. The click,
+            // admission and file validation still use the ordinary product path.
+            let scenario_choice = std::env::var_os("TURNSTONE_SCENARIO")
+                .and_then(|_| std::env::var_os("TURNSTONE_SCENARIO_SHAPES_FILE"))
+                .filter(|path| !path.is_empty())
+                .map(std::path::PathBuf::from);
+            if let Some(path) = scenario_choice.or_else(|| dialog.pick_file()) {
                 self.act(Action::ValidateKeptSource {
                     pane,
                     source,
@@ -111,12 +123,12 @@ impl Shell {
         {
             return;
         }
-        let Some(revision) = self
+        let Some((revision, historical)) = self
             .renderers
             .gloss
             .get(&pane)
             .and_then(|view| view.validation_evidence(&target))
-            .map(|report| report.projection.revision().clone())
+            .map(|report| (report.projection.revision().clone(), report.historical))
         else {
             return;
         };
@@ -126,6 +138,7 @@ impl Shell {
             pane,
             target: target.clone(),
             revision,
+            historical,
             directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
         };
         if !self
@@ -157,7 +170,7 @@ impl Shell {
         {
             return;
         }
-        let Some((origin, block)) = self
+        let Some((origin, block, historical)) = self
             .renderers
             .gloss
             .get(&pane)
@@ -167,7 +180,7 @@ impl Shell {
                     .blocks
                     .iter()
                     .find(|block| block.document_order == target.order)?;
-                Some((report.origin.clone(), block.clone()))
+                Some((report.origin.clone(), block.clone(), report.historical.map(|_| report.projection.revision().cursor.0)))
             })
         else {
             return;
@@ -179,6 +192,7 @@ impl Shell {
                 &target.source.capture_hash,
                 std::slice::from_ref(&block),
                 target.order,
+                historical,
             )
         });
         if let Some(view) = self.renderers.gloss.get_mut(&pane) {

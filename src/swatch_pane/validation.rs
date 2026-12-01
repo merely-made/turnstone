@@ -15,6 +15,8 @@ pub enum Intent {
     Validate(KeptSource),
     ValidateWithPack(KeptSource),
     Reopen(KeptSource),
+    SelectRevision(KeptSource, Uuid),
+    FollowLive(KeptSource),
     OpenEvidence(EvidenceTarget),
 }
 
@@ -38,6 +40,12 @@ impl Intent {
                 source,
                 shapes: Shapes::Reopen,
             },
+            Self::SelectRevision(source, id) => Action::ValidateKeptSource {
+                pane, source, shapes: Shapes::SelectRevision(id),
+            },
+            Self::FollowLive(source) => Action::ValidateKeptSource {
+                pane, source, shapes: Shapes::FollowLive,
+            },
             Self::OpenEvidence(target) => Action::RevealValidationEvidence { pane, target },
         }
     }
@@ -50,6 +58,8 @@ pub enum Shapes {
     File(std::path::PathBuf),
     Pack(std::path::PathBuf),
     Reopen,
+    SelectRevision(Uuid),
+    FollowLive,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,6 +147,14 @@ impl SwatchPane {
                 .any(|entry| entry.evidence.iter().any(|item| item.id == target.order)))
         .then_some(report)
     }
+
+    pub(crate) fn validation_is_historical(&self, source: &KeptSource) -> bool {
+        self.runner.state().neighborhood.as_ref().is_some_and(|selection| {
+            selection.validation.kept.as_ref() == Some(source)
+                && selection.validation.result.as_ref().and_then(|r| r.as_ref().ok())
+                    .is_some_and(|report| report.historical.is_some())
+        })
+    }
 }
 
 pub struct FindingView {
@@ -150,10 +168,36 @@ pub struct Report {
     pub blocks: Vec<fleece::EmbeddedJsonLdBlock>,
     pub conforms: bool,
     pub projection: graphshell_host::pinned_shacl::PinnedValidation,
+    pub historical: Option<Uuid>,
+    pub revisions: Vec<RevisionChoice>,
     pub pack_label: Option<String>,
     pub diagnostics: Vec<String>,
     pub claims: Option<DetailSection>,
     pub findings: Vec<FindingView>,
+}
+
+pub struct RevisionChoice {
+    pub id: Uuid,
+    pub cursor: u64,
+    pub shapes: String,
+}
+
+fn revision_label(choice: &RevisionChoice, all: &[RevisionChoice]) -> String {
+    let mut label = format!("View saved revision {} · {}", choice.cursor, choice.shapes);
+    let peers: Vec<_> = all.iter().filter(|other| {
+        other.id != choice.id && other.cursor == choice.cursor && other.shapes == choice.shapes
+    }).collect();
+    if !peers.is_empty() {
+        let id = choice.id.to_string();
+        let short = &id[..8];
+        let suffix = if peers.iter().any(|other| other.id.to_string().starts_with(short)) {
+            id.as_str()
+        } else {
+            short
+        };
+        label.push_str(&format!(" · {suffix}"));
+    }
+    label
 }
 
 #[derive(Default)]
@@ -253,9 +297,9 @@ fn note(text: impl Into<String>) -> SwatchView {
     )
 }
 
-fn button(label: &'static str, intent: Intent) -> SwatchView {
+fn button(label: impl Into<String>, intent: Intent) -> SwatchView {
     Box::new(cambium::on_click(
-        cambium::el::<_, SwatchState, ()>("button", label.to_owned())
+        cambium::el::<_, SwatchState, ()>("button", label.into())
             .attr("type", "button")
             .attr("class", "shell-control")
             .attr("style", "margin: 2px 12px;"),
@@ -296,7 +340,7 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
     };
     if state.pending.is_some() {
         rows.push(note("Validating kept source…"));
-    } else {
+    } else if displayed.is_none_or(|report| report.historical.is_none()) {
         rows.push(button(
             "Validate with shapes…",
             Intent::Validate(source.clone()),
@@ -314,9 +358,22 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
         Some(Err(error)) => rows.push(note(error.clone())),
         Some(Ok(report)) => {
             rows.push(note(format!(
-                "Source journal cursor {}",
-                report.projection.revision().cursor.0
+                "Source journal cursor {} · {}",
+                report.projection.revision().cursor.0,
+                if report.historical.is_some() { "Historical, read-only" } else { "Live" },
             )));
+            if report.historical.is_some() {
+                rows.push(note("Revalidated with the shapes saved for this revision."));
+                rows.push(button("Return to live validation", Intent::FollowLive(source.clone())));
+            }
+            for revision in &report.revisions {
+                if report.historical != Some(revision.id) {
+                    rows.push(button(
+                        revision_label(revision, &report.revisions),
+                        Intent::SelectRevision(source.clone(), revision.id),
+                    ));
+                }
+            }
             if let Some(pack) = &report.pack_label {
                 rows.push(note(pack.clone()));
             }
@@ -356,4 +413,21 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
         ))));
     }
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_revision_labels_only_add_ids_when_the_labels_collide() {
+        let choices = vec![
+            RevisionChoice { id: Uuid::from_u128(1), cursor: 3, shapes: "Turtle first.ttl".into() },
+            RevisionChoice { id: Uuid::from_u128(2), cursor: 3, shapes: "Turtle second.ttl".into() },
+        ];
+        assert_eq!(revision_label(&choices[0], &choices), "View saved revision 3 · Turtle first.ttl");
+        let mut duplicates = choices;
+        duplicates[1].shapes = duplicates[0].shapes.clone();
+        assert_ne!(revision_label(&duplicates[0], &duplicates), revision_label(&duplicates[1], &duplicates));
+    }
 }

@@ -260,7 +260,9 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
         .result
         .unwrap();
     assert_finding(&reopened);
+    let saved_id = reopened.revisions[0].id;
     assert_eq!(reopened.projection.revision(), live.projection.revision());
+    assert_eq!(reopened.revisions.len(), 1, "reopening the same report is coalesced");
     assert_eq!(reopened.blocks, live.blocks);
     assert_eq!(reopened.diagnostics, live.diagnostics);
     assert_eq!(
@@ -281,11 +283,12 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
             order: order(report, "finding"),
         },
         revision: report.projection.revision().clone(),
+        historical: report.historical,
         directory: directory.clone(),
     };
     let open_evidence = |report: &Report| {
         evidence(report)
-            .run(&directory, generation_after_restart, Some(custody))
+            .run(&directory, generation_after_restart, Some(custody), &limits)
             .result
     };
     assert!(open_evidence(&reopened).is_ok());
@@ -309,7 +312,38 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
     );
     assert_finding(&reopened);
 
-    let refreshed = request(generation_after_restart, Shapes::Reopen)
+    // A later edit to the original file must not change a saved report's shapes.
+    std::fs::write(&shapes_path, "@prefix ex: <https://example.invalid/> .").unwrap();
+    let selected = request(generation_after_restart, Shapes::SelectRevision(saved_id))
+        .run(&directory, generation_after_restart, Some(custody), Some(&store), &limits)
+        .result.unwrap();
+    assert_eq!(selected.historical, Some(saved_id));
+    assert_eq!(selected.projection.revision(), &before);
+    assert_eq!(selected.blocks, reopened.blocks);
+    assert_finding(&selected);
+    assert!(open_evidence(&selected).is_ok());
+    let mut forged = evidence(&selected);
+    forged.revision.digest.push_str("invalid");
+    assert!(forged.run(&directory, generation_after_restart, Some(custody), &limits).result.is_err());
+    let missing = request(generation_after_restart, Shapes::SelectRevision(Uuid::new_v4()))
+        .run(&directory, generation_after_restart, Some(custody), Some(&store), &limits)
+        .result.err().unwrap();
+    assert!(missing.contains("unavailable"));
+    assert!(open_evidence(&selected).is_ok());
+    let refused = request(generation_after_restart, Shapes::File(shapes_path.clone()))
+        .run(&directory, generation_after_restart, Some(custody), Some(&store), &limits)
+        .result.err().unwrap();
+    assert!(refused.contains("Return to live"));
+    drop(store);
+    let store = FjallStore::open(&sealed_dir).unwrap();
+    let restored = request(generation_after_restart, Shapes::Reopen)
+        .run(&directory, generation_after_restart, Some(custody), Some(&store), &limits)
+        .result.unwrap();
+    assert_eq!(restored.historical, Some(saved_id));
+    assert_eq!(restored.projection.revision(), &before);
+    assert!(open_evidence(&restored).is_ok());
+
+    let refreshed = request(generation_after_restart, Shapes::FollowLive)
         .run(
             &directory,
             generation_after_restart,
@@ -320,8 +354,40 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
         .result
         .unwrap();
     assert_eq!(refreshed.projection.revision(), &advanced);
+    assert_eq!(refreshed.revisions.len(), 2, "the newly observed live head is saved");
     assert_finding(&refreshed);
     assert!(open_evidence(&refreshed).is_ok());
+    assert!(open_evidence(&restored).is_err(), "a retired historical selection cannot act");
+}
+
+#[test]
+fn legacy_validation_without_history_reopens_and_registers_its_current_revision() {
+    let root = tempfile::tempdir().unwrap();
+    let session = SessionId::new();
+    let directory = super::super::memory_dir(&root.path().join(session.as_uuid().to_string()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let store = FjallStore::open(&super::super::sealed_memory_dir(&directory)).unwrap();
+    let shapes_path = root.path().join("shapes.ttl");
+    std::fs::write(&shapes_path, SHAPES).unwrap();
+    let mut store = store;
+    let page = keep_page(session, &mut store, HTML, fixture_custody());
+    let generation = Uuid::new_v4();
+    let limits = Ok(StorageLimits::default());
+    let first = page.request(&directory, generation, Shapes::File(shapes_path.clone()))
+        .run(&directory, generation, Some(&page.custody), Some(&store), &limits).result.unwrap();
+    let journal = journal_path(&directory, &page.stored.annotation_manifest);
+    let disk = DirectoryBackend::open(&journal).unwrap();
+    let backend = sporran::WalletSealedBackend::with_sealer(disk, page.custody.sealer.clone());
+    let legacy_shapes = StoredShapes::read_turtle(&shapes_path).unwrap().0;
+    pollster::block_on(backend.put(SHAPES_KEY, &serde_json::to_vec(&legacy_shapes).unwrap())).unwrap();
+    pollster::block_on(backend.delete("validation-reports-v1.json")).unwrap();
+    drop(backend);
+    let reopened = page.request(&directory, generation, Shapes::Reopen)
+        .run(&directory, generation, Some(&page.custody), Some(&store), &limits).result.unwrap();
+    assert_eq!(reopened.projection.revision(), first.projection.revision());
+    assert_eq!(reopened.historical, None);
+    assert_eq!(reopened.revisions.len(), 1);
+    assert_finding(&reopened);
 }
 
 mod cross_script;
@@ -400,7 +466,9 @@ fn kept_validation_advance_native_fixture() {
     assert!(components[4].bytes().all(|byte| byte.is_ascii_hexdigit()));
 
     let endpoint = std::env::var("GRAPHSHELL_APP_ENDPOINT").unwrap();
-    assert_eq!(endpoint, r"\\.\pipe\turnstone-l1-pinned-check");
+    assert!(endpoint == r"\\.\pipe\turnstone-l1-pinned-check"
+        || endpoint.strip_prefix(r"\\.\pipe\turnstone-workshop-fixture-")
+            .is_some_and(|suffix| Uuid::parse_str(suffix).is_ok()));
     let identity = crate::identity::bind_timeout(std::time::Duration::from_secs(2))
         .expect("isolated fixture custody");
     let bound =
@@ -426,9 +494,9 @@ fn assert_journal_sealed(disk: &DirectoryBackend) {
             b"other l1 fixture epoch",
         ));
         let unrelated = sporran::WalletSealedBackend::with_sealer(disk.clone(), unrelated_key);
-        assert!(unrelated.get(SHAPES_KEY).await.is_err());
+        assert!(unrelated.get("validation-reports-v1.json").await.is_err());
         let keys = disk.list("").await.unwrap();
-        assert!(keys.iter().any(|key| key == SHAPES_KEY));
+        assert!(keys.iter().any(|key| key == "validation-reports-v1.json"));
         for key in keys {
             let bytes = disk.get(&key).await.unwrap().unwrap();
             for canary in [

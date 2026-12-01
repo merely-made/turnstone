@@ -72,6 +72,7 @@ struct Block {
     order: u64,
     element_id: Option<String>,
     dom_text: String,
+    historical_cursor: Option<u64>,
 }
 
 impl Block {
@@ -80,6 +81,7 @@ impl Block {
         capture: &str,
         blocks: &[EmbeddedJsonLdBlock],
         order: u64,
+        historical_cursor: Option<u64>,
     ) -> Result<Self, String> {
         let mut matching = blocks.iter().filter(|block| block.document_order == order);
         let block = matching.next().ok_or_else(|| {
@@ -94,6 +96,7 @@ impl Block {
             order,
             element_id: block.element_id.clone(),
             dom_text: block.dom_text.clone(),
+            historical_cursor,
         })
     }
 }
@@ -168,6 +171,7 @@ fn view(
     let heading = format!("JSON-LD block at DOM position {}", block.order);
     let source = format!("Source: {}", block.source);
     let capture = format!("Capture: {}", block.capture);
+    let revision = block.historical_cursor.map(|cursor| el("p", format!("Historical revision {cursor} · read-only")));
     let element_id = block
         .element_id
         .as_ref()
@@ -179,6 +183,7 @@ fn view(
             el("h1", heading),
             el("p", source),
             el("p", capture),
+            revision,
             element_id,
             el("pre", block.dom_text.clone()).attr("class", "source-block-text"),
         ),
@@ -195,6 +200,7 @@ impl Shell {
         capture: &str,
         blocks: &[EmbeddedJsonLdBlock],
         order: u64,
+        historical_cursor: Option<u64>,
     ) -> Result<(), String> {
         self.reconcile_structured_source();
         if capture != admission.capture_hash
@@ -202,7 +208,7 @@ impl Shell {
         {
             return Err("The finding's source is no longer attached".into());
         }
-        let block = Rc::new(Block::at(source, capture, blocks, order)?);
+        let block = Rc::new(Block::at(source, capture, blocks, order, historical_cursor)?);
         *self.structured_source.current.borrow_mut() = Some(OpenBlock {
             admission: admission.clone(),
             generation: self.app.source_capture_generation,

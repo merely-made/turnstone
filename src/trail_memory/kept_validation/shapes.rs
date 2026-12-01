@@ -14,7 +14,7 @@ use oxrdf::{Graph, Triple};
 const MAX_SHAPES_BYTES: u64 = 128 * 1024;
 
 /// Keep the original Turtle receipt shape readable after an upgrade.
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub(super) enum StoredShapes {
     Pack {
@@ -34,6 +34,18 @@ pub(super) struct CheckedShapes {
 }
 
 impl StoredShapes {
+    pub(super) fn label(&self) -> String {
+        match self {
+            Self::Turtle { base, .. } => {
+                let name = url::Url::parse(base).ok().and_then(|url| {
+                    url.path_segments().and_then(|mut segments| segments.next_back()).map(str::to_owned)
+                });
+                format!("Turtle {}", name.filter(|name| !name.is_empty()).unwrap_or_else(|| "shapes".into()))
+            },
+            Self::Pack { shape, .. } => format!("Shape {shape}"),
+        }
+    }
+
     pub(super) fn read_turtle(path: &Path) -> Result<(Self, CheckedShapes), String> {
         let bytes = read_file(path, MAX_SHAPES_BYTES, "Turtle shapes file")?;
         let text = String::from_utf8(bytes).map_err(|_| "The Turtle shapes file is not UTF-8.")?;

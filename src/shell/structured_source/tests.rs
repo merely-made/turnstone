@@ -26,13 +26,13 @@ fn only_an_exact_preorder_match_reveals_a_block() {
     let first = block(2, "first");
     let second = block(4, "second");
     assert_eq!(
-        Block::at(origin, capture, &[first.clone(), second.clone()], 4)
+        Block::at(origin, capture, &[first.clone(), second.clone()], 4, None)
             .unwrap()
             .dom_text,
         "second"
     );
-    assert!(Block::at(origin, capture, &[first.clone(), second], 3).is_err());
-    assert!(Block::at(origin, capture, &[first.clone(), first], 2).is_err());
+    assert!(Block::at(origin, capture, &[first.clone(), second], 3, None).is_err());
+    assert!(Block::at(origin, capture, &[first.clone(), first], 2, None).is_err());
 }
 
 #[test]
@@ -46,6 +46,7 @@ fn the_reader_renders_literal_text_and_rejects_another_session() {
         "blake3:example",
         &[block(4, text)],
         4,
+        None,
     )
     .unwrap();
     *reader.current.borrow_mut() = Some(OpenBlock {

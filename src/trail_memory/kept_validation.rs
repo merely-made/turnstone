@@ -22,6 +22,7 @@ const SHAPES_KEY: &str = "validation-shapes.json";
 
 mod evidence;
 pub use evidence::EvidenceRequest;
+mod history;
 mod shapes;
 use shapes::StoredShapes;
 
@@ -47,7 +48,7 @@ impl Command {
                 Reply::Report(request.run(directory, generation, custody, store, limits))
             },
             Self::OpenEvidence(request) => {
-                Reply::Evidence(request.run(directory, generation, custody))
+                Reply::Evidence(request.run(directory, generation, custody, limits))
             },
         };
         Update::KeptSourceValidated(Box::new(reply))
@@ -98,6 +99,7 @@ impl ValidationRequest {
             &journal_path,
             custody,
             epoch,
+            limits.as_ref().map_err(Clone::clone)?.operation_read.max_value_bytes,
         ));
         if !custody.remains_current(epoch) {
             return Err("Profile custody changed during validation.".into());
@@ -117,6 +119,7 @@ async fn validate_capture(
     journal_path: &Path,
     custody: &SourceCustody,
     epoch: Option<u64>,
+    history_limit: usize,
 ) -> Result<Report, String> {
     let origin = document
         .effective_url
@@ -139,26 +142,44 @@ async fn validate_capture(
     ))
     .map_err(|error| error.to_string())?;
 
-    if request.shapes == Shapes::Reopen && !journal_path.is_dir() {
+    if matches!(request.shapes, Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_))
+        && !journal_path.is_dir()
+    {
         return Err("This kept source has no saved validation.".into());
     }
     let disk = DirectoryBackend::open(journal_path).map_err(|error| error.to_string())?;
     let backend = sporran::WalletSealedBackend::with_sealer(disk, custody.sealer.clone());
+    let mut history = history::History::load(&backend, history_limit).await?;
+    let mut changed = false;
+    if history.live_shapes.is_none()
+        && let Some(bytes) = backend.get(SHAPES_KEY).await.map_err(|error| error.to_string())?
+    {
+        history.live_shapes = Some(serde_json::from_slice(&bytes).map_err(|error| error.to_string())?);
+        changed = true;
+    }
+    if history.selected.is_some() && matches!(&request.shapes, Shapes::File(_) | Shapes::Pack(_)) {
+        return Err("Return to live validation before changing shapes.".into());
+    }
+    let selected = match &request.shapes {
+        Shapes::SelectRevision(id) => Some(*id),
+        Shapes::Reopen => history.selected,
+        _ => None,
+    };
     let (shapes, checked_shapes) = match &request.shapes {
         Shapes::File(path) => StoredShapes::read_turtle(path)?,
         Shapes::Pack(path) => StoredShapes::read_pack(path)?,
-        Shapes::Reopen => {
-            let bytes = backend
-                .get(SHAPES_KEY)
-                .await
-                .map_err(|error| error.to_string())?
-                .ok_or("This kept source has no saved validation.")?;
-            let shapes: StoredShapes =
-                serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        Shapes::SelectRevision(_) | Shapes::Reopen if selected.is_some() => {
+            let shapes = history.entry(selected.expect("selected above"))?.shapes.clone();
+            let checked = shapes.check()?;
+            (shapes, checked)
+        },
+        Shapes::Reopen | Shapes::FollowLive => {
+            let shapes = history.live_shapes.clone().ok_or("This kept source has no saved validation.")?;
             let checked = shapes.check()?;
             (shapes, checked)
         },
         Shapes::Choose | Shapes::ChoosePack => return Err("Choose a shapes file first.".into()),
+        Shapes::SelectRevision(_) => unreachable!("selection is present"),
     };
     let sessions = MereSessions::new(backend.clone());
     let author = mere::model::author::Author::engine("turnstone-structured-source", "1");
@@ -171,7 +192,7 @@ async fn validate_capture(
             .open(manifest.session_id)
             .await
             .map_err(|error| error.to_string())?,
-        None if request.shapes == Shapes::Reopen => {
+        None if matches!(request.shapes, Shapes::Reopen | Shapes::FollowLive | Shapes::SelectRevision(_)) => {
             return Err("The saved validation journal is unavailable.".into());
         },
         None => sessions.begin(author.clone(), None),
@@ -179,27 +200,58 @@ async fn validate_capture(
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed before validation.".into());
     }
-    if request.shapes != Shapes::Reopen {
+    if matches!(request.shapes, Shapes::File(_) | Shapes::Pack(_)) {
         session
             .admit_page_claims(author, &source, &extracted.claims, SystemTime::now())
             .await
             .map_err(|error| error.to_string())?;
     }
+    let mut cursor = session.journal().live_cursor();
+    if let Some(id) = selected {
+        cursor.0 = history.entry(id)?.cursor;
+    }
     let pin = session
-        .pin(session.journal().live_cursor())
+        .pin(cursor)
         .map_err(|error| error.to_string())?;
+    if let Some(id) = selected
+        && !history.entry(id)?.matches(&pin.revision_identity())
+    {
+        return Err("The saved validation revision no longer matches its journal.".into());
+    }
     let projection = PinnedValidation::validate(pin, &source, &checked_shapes.graph)
         .map_err(|error| format!("SHACL validation failed: {error}"))?;
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed during validation.".into());
     }
-    if request.shapes != Shapes::Reopen {
-        let bytes = serde_json::to_vec(&shapes).map_err(|error| error.to_string())?;
-        backend
-            .put(SHAPES_KEY, &bytes)
-            .await
-            .map_err(|error| error.to_string())?;
+    if matches!(request.shapes, Shapes::File(_) | Shapes::Pack(_))
+        && history.live_shapes.as_ref() != Some(&shapes)
+    {
+        history.live_shapes = Some(shapes.clone());
+        changed = true;
     }
+    if selected.is_none()
+        && !history.entries.iter().any(|entry| entry.matches(projection.revision()) && entry.shapes == shapes)
+    {
+        let revision = projection.revision();
+        history.entries.push(history::Entry {
+            id: Uuid::new_v4(), session: revision.session.0, cursor: revision.cursor.0,
+            digest: revision.digest.clone(), shapes: shapes.clone(),
+        });
+        changed = true;
+    }
+    if history.selected != selected {
+        history.selected = selected;
+        changed = true;
+    }
+    if changed {
+        history.save(&backend, history_limit).await?;
+    }
+    if !custody.remains_current(epoch) {
+        return Err("Profile custody changed while saving validation selection.".into());
+    }
+    let revisions = history.entries.iter().map(|entry| crate::swatch_pane::validation::RevisionChoice {
+        id: entry.id, cursor: entry.cursor, shapes: entry.shapes.label(),
+    }).collect();
     Ok(report_view(
         request.request,
         projection,
@@ -207,6 +259,8 @@ async fn validate_capture(
         origin,
         &request.read.source.capture_hash,
         blocks,
+        selected,
+        revisions,
     ))
 }
 
@@ -217,6 +271,8 @@ fn report_view(
     origin: &str,
     capture: &str,
     blocks: Vec<fleece::EmbeddedJsonLdBlock>,
+    historical: Option<Uuid>,
+    revisions: Vec<crate::swatch_pane::validation::RevisionChoice>,
 ) -> Report {
     let report = projection.report();
     let kept = projection.kept();
@@ -293,6 +349,8 @@ fn report_view(
         blocks,
         conforms: report.conforms,
         projection,
+        historical,
+        revisions,
         pack_label,
         claims,
         diagnostics,

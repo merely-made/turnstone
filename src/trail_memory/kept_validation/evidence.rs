@@ -14,6 +14,7 @@ pub struct EvidenceRequest {
     pub pane: PaneId,
     pub target: EvidenceTarget,
     pub revision: ValidationRevision,
+    pub historical: Option<Uuid>,
     pub directory: PathBuf,
 }
 
@@ -23,8 +24,9 @@ impl EvidenceRequest {
         directory: &Path,
         generation: Uuid,
         custody: Option<&SourceCustody>,
+        limits: &Result<StorageLimits, String>,
     ) -> EvidenceResponse {
-        let result = self.check(directory, generation, custody);
+        let result = self.check(directory, generation, custody, limits);
         EvidenceResponse {
             generation: self.generation,
             pane: self.pane,
@@ -38,6 +40,7 @@ impl EvidenceRequest {
         directory: &Path,
         generation: Uuid,
         custody: Option<&SourceCustody>,
+        limits: &Result<StorageLimits, String>,
     ) -> Result<(), String> {
         if self.generation != generation
             || self.directory != directory
@@ -54,7 +57,10 @@ impl EvidenceRequest {
         if !journal.is_dir() {
             return Err("The source journal is unavailable.".into());
         }
-        let result = pollster::block_on(check_revision(&journal, custody, &self.revision));
+        let limit = limits.as_ref().map_err(Clone::clone)?.operation_read.max_value_bytes;
+        let result = pollster::block_on(check_revision(
+            &journal, custody, &self.revision, self.historical, limit,
+        ));
         if !custody.remains_current(epoch) {
             return Err("Profile custody changed before the evidence could be opened.".into());
         }
@@ -66,9 +72,12 @@ async fn check_revision(
     journal: &Path,
     custody: &SourceCustody,
     revision: &ValidationRevision,
+    historical: Option<Uuid>,
+    history_limit: usize,
 ) -> Result<(), String> {
     let disk = DirectoryBackend::open(journal).map_err(|error| error.to_string())?;
     let backend = sporran::WalletSealedBackend::with_sealer(disk, custody.sealer.clone());
+    let history = history::History::load(&backend, history_limit).await?;
     let sessions = MereSessions::new(backend);
     let manifest = sessions
         .latest_live()
@@ -79,6 +88,22 @@ async fn check_revision(
         .open(manifest.session_id)
         .await
         .map_err(|error| error.to_string())?;
+    if let Some(id) = historical {
+        if history.selected != Some(id) || !history.entry(id)?.matches(revision) {
+            return Err("The selected historical validation has changed.".into());
+        }
+        let mut cursor = session.journal().live_cursor();
+        cursor.0 = revision.cursor.0;
+        let pin = session.pin(cursor).map_err(|error| error.to_string())?;
+        return if pin.revision_identity() == *revision {
+            Ok(())
+        } else {
+            Err("The saved validation revision no longer matches its journal.".into())
+        };
+    }
+    if history.selected.is_some() {
+        return Err("The selected validation has changed.".into());
+    }
     require_current_revision(revision, &session).map_err(|error| match error {
         PinnedValidationError::Stale { current, .. } => format!(
             "The source journal is now at cursor {}. Reopen validation for this capture to open its evidence.",
