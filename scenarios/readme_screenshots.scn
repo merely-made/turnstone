@@ -1,8 +1,9 @@
 # README screenshots: the graph canvas over the three offline sample meres,
 # then the same canvas beside the Overview pane. Offline; run on a fresh
-# TURNSTONE_ROOT. The window is sized in logical pixels, so a 2x display
-# captures 2400x1440; the README copies are scaled to 1600 wide.
-resize 1200 720
+# TURNSTONE_ROOT. The window is sized in logical pixels to fill a 1280x800
+# desktop's working area, so a 2x display captures 2560x1504; the README
+# copies are scaled to 1600 wide.
+resize 1280 752
 settle 30
 key escape
 open mere://alpha
@@ -18,5 +19,8 @@ capture 01_canvas
 act Open Gloss pane
 settle 20
 assert pane gloss
+# Fit again so the graph sits in the canvas the pane leaves visible.
+act id:view:fit
+settle 30
 capture 02_overview
 log README screenshots complete

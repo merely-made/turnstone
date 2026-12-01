@@ -1,18 +1,55 @@
-# README Workbench screenshot: a web page tiled beside a Gemini capsule drawn
-# in its per-site palette. Needs the network; run on a fresh TURNSTONE_ROOT.
-# The window is sized in logical pixels, so a 2x display captures 2400x1440;
-# the README copy is scaled to 1600 wide.
-resize 1200 720
+# README tour: type an address, watch the page join the graph, then read a
+# web page, a Gemini capsule and a Gopher menu side by side in the Workbench.
+# Needs the network; run on a fresh TURNSTONE_ROOT. The window is sized in
+# logical pixels to fill a 1280x800 desktop's working area, so a 2x display
+# captures 2560x1504. Frame 06 is the README Workbench image and frame 07 the
+# Inspector image, both scaled to 1600 wide; all nine make the tour GIF.
+resize 1280 752
 settle 30
 key escape
-open https://www.iana.org/
-settle 40
+open mere://alpha
+settle 10
+open mere://beta
+settle 10
+open mere://gamma
+settle 120
+act id:view:fit
+settle 30
+capture 01_canvas
+omnibar find
+type https://merelyllc.com/
+settle 5
+capture 02_address
+key enter
+settle 90
+act id:view:fit
+settle 30
+capture 03_page_is_a_node
 act Open node in Workbench
 settle 40
+capture 04_workbench
 open gemini://geminiprotocol.net/
-settle 40
+settle 60
 act Open node in Workbench
+settle 60
+capture 05_beside_gemini
+open gopher://gopher.floodgap.com/
 settle 80
-assert wb-cells == 2
-capture 03_workbench
-log README live screenshots complete
+act Open node in Workbench
+settle 60
+assert wb-cells == 3
+capture 06_three_protocols
+act Open Inspector pane
+settle 20
+capture 07_inspector
+act Close pane
+settle 10
+act id:pane:trail
+settle 10
+capture 08_trail
+omnibar actions
+type open
+settle 5
+capture 09_commands
+key escape
+log README tour complete
