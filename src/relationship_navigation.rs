@@ -16,7 +16,7 @@ pub type RelationshipTarget = incipit::navigation::RelationshipTarget<GraphId>;
 pub type RelationshipRow = incipit::navigation::RelationshipRow<GraphId>;
 pub use incipit::navigation::relationships;
 
-pub(crate) use graphshell::product::{EDITABLE_RELATIONS, relation_label};
+pub(crate) use incipit::relations::{EDITABLE_RELATIONS, relation_label};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RelationshipSource {

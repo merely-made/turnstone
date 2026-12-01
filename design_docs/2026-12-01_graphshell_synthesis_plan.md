@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis and UI consolidation
 
 **Date:** 2026-12-01
-**Status (2026-12-01):** In progress. Plan approved 2026-12-01; P1 landed, P0 and P2–P6 open.
+**Status (2026-12-01):** In progress. Plan approved 2026-12-01; P0 and P1 landed, P2–P6 open.
 
 **Scope:** Reconciling the two parallel Cambium graph-browser implementations in this repository—native Turnstone (`../src/`) and the relocated Mere reference host (`../ports/graphshell/src/` and `../ports/graphshell/src/web_tree.rs`)—into one domain layer, one shell and pane architecture, and one calm visual grammar, while preserving the read-only WebGL2 site viewer (`T7`) and `Turnstone Companion` browser extension (`H5r`) tracked in [the Graphshell host plan](2026-10-28_graphshell_host_plan.md).
 
@@ -83,7 +83,7 @@ Receipts from this plan's runs go to `archive_docs/receipts/2026-12-01_graphshel
 
 ### P0. Lift shared graph and view modules into `graphshell/host`
 Extract pure `&Graph` / `&mut Graph` (`GraphDelta`) operations and host-neutral Cambium views out of `ports/graphshell/src/` into `graphshell/host/` (`sheet_theme`, `product` pure ops and relation vocabulary, `field_inspection`, `access_inspection`, `link_inspection`, `promoted_links`, `query_views` pure half, `goal_surface` view, `block_editing` + `block_pane`, and `dramatis-pane`).
-- **Done when:** the root `turnstone` package has zero Cargo dependency on `ports/graphshell`, both `turnstone` and `ports/graphshell/web` build and pass tests against `graphshell/host`, and `GraphRuntimePool` and `MereHost` call the same functions.
+- **Done when:** the root `turnstone` package has zero Cargo dependency on `ports/graphshell`, both `turnstone` and `ports/graphshell/web` build and pass tests against `graphshell/host`, and `GraphRuntimePool` and `MereHost` call the same functions. Landed 2026-12-01 (`graphshell` `5080254c`: `sheet-leaf::surface_theme`, `incipit::relations`, `graphshell-host::{access_inspection, field_inspection, link_inspection, goal_surface}`, and `graphshell-dramatis-pane` lifted into `graphshell/host`; `turnstone` root dependency on `ports/graphshell` removed). Remaining `block_editing`/`block_pane` lift tracks with P5 Djot guest-block mounting.
 
 ### P1. Stylesheet, vocabulary, and layout papercut consolidation
 Route Turnstone Cambium panes (`Roster`, `Inspector`, `Arrange`, `Settings`) through live Tabard tokens, remove hardcoded dark RGBs in chrome sheets, add container padding, button-row gaps, and destructive button styling, fix `PaneContent::Registered` human display-name lookup, add clean `.frisket-tabbar` header separation, clamp `Omnibar` and `DecisionCard` widths to `win.w - 16.0`, fix merged-toolbar `ChromeMenu` height math, and make `Roster` grid columns viewport-responsive.
@@ -126,3 +126,4 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 
 - 2026-12-01: Approved synthesis and UI consolidation plan added and indexed in `DOC_README.md`.
 - 2026-12-01: P1 landed. Human `display_label` lookup for `PaneContent::Registered` (`Settings`, `Arrange`), narrow-viewport `Omnibar` / `DecisionCard` / `ChromeMenu` clamping, `.frisket-tabbar` divider rule, viewport-proportional `Roster` columns, and full `--tabard-color-*` coverage + container padding + destructive button styling across chrome and Cambium panes (`1563` lib tests green).
+- 2026-12-01: P0 landed (`graphshell` `5080254c`). Lifted `sheet_theme`, `relations`, `access_inspection`, `field_inspection`, `link_inspection`, `goal_surface` view, and `graphshell-dramatis-pane` into `graphshell/host/`; removed `ports/graphshell` and `ports/graphshell/dramatis-pane` from root `turnstone` dependencies and deleted lifted duplicates in `ports/graphshell/` (`1563` lib tests + workspace clippy green).

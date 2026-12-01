@@ -10,9 +10,10 @@ use chirograph::{
 };
 use eidetic::kept_text::{KEEP_PAGES_INTENT, KeepPagesV1};
 use eidetic_search::{DocumentHit, DocumentIndex, SearchDocument};
-use graphshell::goal_surface::{self, GoalSurface, Start};
 use graphshell_door::projection::AppBrokerClient;
-use graphshell_host::goal_surface::{RetainedPage, RetainedPages, door, source_id};
+use graphshell_host::goal_surface::{
+    self, GoalSurface, RetainedPage, RetainedPages, Start, door, source_id,
+};
 use sceno::InstanceId;
 use scenotime::{Revision, SceneEpoch};
 use std::rc::Rc;

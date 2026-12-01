@@ -11,7 +11,7 @@
 # `tabard-workshop`) or still Mere's (`pelt-core`).
 members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
     # The reference app from Mere (engine split D23, D104): Mere's subpaths kept.
-    "ports/graphshell", "ports/graphshell/dramatis-pane",
+    "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
 exclude = ["vendor/mozjs-icu-collator", "vendor/mozjs-icu-normalizer",
     # Its own lock root (wasm32); the empty [workspace] in its manifest is what keeps it out.
@@ -69,7 +69,6 @@ incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/gra
 # Mere's linked-data engine parses the JSON-LD carried in admitted documents.
 mere = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
-graphshell = { path = "ports/graphshell", default-features = false, features = ["goal-surface", "link-inspection", "sheet-theme"] }
 oxrdf = "0.3"
 # `canvas` is the graph canvas; the default features (physics-engine,
 # image-decode) are what the facade forwarded.
@@ -155,7 +154,7 @@ scenograph = { git = "https://github.com/merely-made/graphshell.git", branch = "
 # `graphshell-host`.
 # The serving half: admission, the carriers, dialling, the session loop with
 # its notices, the endpoint catalog and the projection host (lift plan P4).
-graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["coop", "goal-surface", "mere-host", "pinned-shacl"] }
+graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["coop", "goal-surface", "goal-surface-view", "link-inspection", "mere-host", "pinned-shacl"] }
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 # The in-process carrier and the Knot endpoint it hosts. Turnstone embeds the
@@ -185,7 +184,7 @@ castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/
 sporran = { version = ">=0.0.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 dramatis = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 dramatis-surface.workspace = true
-graphshell-dramatis-pane = { path = "ports/graphshell/dramatis-pane" }
+graphshell-dramatis-pane = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # The pane model (rung 5 slice C) is no longer a dependency at all: it folded
 # into `src/panes` on 2026-07-25. One consumer wants no package, and the name
@@ -444,7 +443,7 @@ mod-host = { git = "https://github.com/merely-made/graphshell.git", branch = "ma
 # The graph feed a viewer mod reads (`encode_graph_feed`).
 authority-host = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # The Mod viewer paints a viewer mod's sheet through it (MP7b, D50, D51).
-sheet-leaf.workspace = true
+sheet-leaf = { workspace = true, features = ["surface-theme"] }
 command-packs = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 toml = "1"
 # The line diff a mod project shows against its last passing snapshot (mod projects D29).

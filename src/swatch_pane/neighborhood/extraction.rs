@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use genet_static_dom::{StaticDocument, StaticNodeKind};
-use graphshell::link_inspection::{ObservationLocator, ObservationSource, OccurrenceText};
+use graphshell_host::link_inspection::{ObservationLocator, ObservationSource, OccurrenceText};
 use mere::{ContextCache, acquire::page_claims};
 use oxrdf::{NamedOrBlankNode, Term};
 use url::Url;

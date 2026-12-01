@@ -12,7 +12,7 @@ pub(crate) use reopen::{NeighborhoodRead, NeighborhoodReply};
 mod tests;
 
 use genet_static_dom::StaticDocument;
-use graphshell::link_inspection::{
+use graphshell_host::link_inspection::{
     LinkObservation as Claim, LinkTarget, ObservationSource, ObservedLinkInspection,
 };
 use url::Url;

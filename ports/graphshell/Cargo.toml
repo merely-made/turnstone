@@ -46,7 +46,7 @@ name = "moot_resources_reopen"
 required-features = ["moot-resources"]
 
 [features]
-link-inspection = ["dep:cambium", "dep:cartography", "dep:kernel", "dep:mere", "dep:serde", "dep:uuid"]
+link-inspection = ["graphshell-host/link-inspection"]
 alembic-workshop = ["web", "dep:athanor", "athanor/workshop-destination", "athanor/workshop-worker", "athanor/workshop-sealed", "athanor/workshop-native", "muniment/directory", "dep:pollster", "dep:cambium-desktop", "dep:servitor", "dep:blake3"]
 # Explicit synthetic/private receiving mode; normal public workshop startup does
 # not connect to custody or automatically admit a real user's retained sources.
@@ -55,18 +55,18 @@ alembic-workshop-private = ["alembic-workshop", "graphshell-door/declaration", "
 coop = ["native", "web", "muniment/redb", "dep:pollster", "graphshell-client/pump", "graphshell-host/coop"]
 coop-window = ["coop", "dep:cambium-desktop", "dep:mien", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
 # One mapping from a surface theme to the sheet painter's roles (`sheet_theme`), for every pane that paints a guest sheet.
-sheet-theme = ["dep:sheet-leaf", "dep:vector-sheet", "dep:cartography"]
+sheet-theme = ["dep:sheet-leaf", "sheet-leaf/surface-theme", "dep:vector-sheet", "dep:cartography"]
 editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:uuid", "uuid/v4"]
 query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
 # Goal-directed traversal over retained page text and the graph's links: the
 # native goal surface (`goal_surface`). Lexical, model-free; reads, never fetches.
-goal-surface = ["web", "dep:cambium", "dep:fleece", "fleece/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface"]
+goal-surface = ["web", "dep:cambium", "dep:fleece", "fleece/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
 # Opt-in model assessor (Eidetic S3 over ESP/Burn, CPU) for the goal surface on
 # native hosts. Off by default and not part of any web build: the browser
 # executor for the model is an open question. The model folder is local and
 # never downloaded.
-goal-surface-model = ["goal-surface", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
+goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
 # Finite headed native proof of the goal surface on the shared Cambium host.
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
 moot-resources = ["web", "webrtc-join", "dep:cambium", "dep:moot", "dep:gemot", "dep:eidetic", "dep:muniment"]

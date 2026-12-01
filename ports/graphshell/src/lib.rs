@@ -72,7 +72,7 @@ pub mod query_views;
 pub mod retained_content;
 
 #[cfg(feature = "link-inspection")]
-pub mod access_inspection;
+pub use graphshell_host::access_inspection;
 #[cfg(feature = "web")]
 pub mod app;
 #[cfg(feature = "web")]
@@ -113,7 +113,7 @@ pub mod host_history_view;
 #[cfg(feature = "web")]
 pub mod host_presenter;
 #[cfg(feature = "link-inspection")]
-pub mod link_inspection;
+pub use graphshell_host::link_inspection;
 #[cfg(feature = "web")]
 pub mod local_edit;
 #[cfg(feature = "web")]

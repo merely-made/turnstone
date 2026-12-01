@@ -268,7 +268,7 @@ async fn an_agent_writes_a_mere_as_its_granted_app_and_the_door_names_it() {
     );
 
     // The stored changes name the app the door admitted, never a client claim.
-    let mere = fixture.reservoir.meres().await.remove(0);
+    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
     let sessions = mere_dir(fixture.root(), persona(41), mere.id).join("sessions");
     let mut changes = String::new();
     for entry in std::fs::read_dir(sessions).unwrap() {
@@ -310,7 +310,7 @@ async fn the_read_only_ambient_route_offers_an_agent_no_way_to_write() {
         AppId::new(AGENT),
         ResidentEndpointRoute::new("identity", MERE_NOTICE_POLL).unwrap(),
     );
-    let mere = fixture.reservoir.meres().await.remove(0);
+    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
     fixture
         .routes
         .set_access(
@@ -471,7 +471,7 @@ async fn an_admitted_agent_appends_a_note_and_finds_it_by_text() {
     assert!(graph.to_string().contains(&address), "{graph}");
 
     // Attributed to the persona via the app the door admitted.
-    let mere = fixture.reservoir.meres().await.remove(0);
+    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
     let sessions = mere_dir(fixture.root(), persona(44), mere.id).join("sessions");
     let mut changes = String::new();
     for entry in std::fs::read_dir(sessions).unwrap() {
@@ -503,7 +503,7 @@ async fn an_unadmitted_app_reaches_no_notes() {
     let mut mcp = server_for(&fixture, &fixture.route, AGENT, true).await;
     let notes = resource_named(&mut mcp, "Notes");
     let (instance, epoch, revision) = advertised(&mut mcp, APPEND_NOTE_INTENT);
-    let mere = fixture.reservoir.meres().await.remove(0);
+    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
     fixture
         .routes
         .set_access(

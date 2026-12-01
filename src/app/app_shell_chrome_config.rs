@@ -445,10 +445,10 @@ impl App {
     }
 
     /// The theme a guest's vector sheet is painted in, and the ground its text must read on,
-    /// from the live appearance (the one mapping, `graphshell::sheet_theme`).
+    /// from the live appearance (the one mapping, `sheet_leaf::surface_theme`).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn sheet_theme(&self) -> (sheet_leaf::SheetTheme, sheet_leaf::ColorF) {
-        use graphshell::sheet_theme::{from_surface, ground_of, surface_of};
+        use sheet_leaf::surface_theme::{from_surface, ground_of, surface_of};
         let appearance = &self.shell.chrome().appearance;
         let builtin = tabard::ThemePresentation::AuthoredStylesheet(Vec::new());
         let palette = tabard::presentation_palette(

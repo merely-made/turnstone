@@ -99,7 +99,7 @@ impl ResidentGraphProvider {
                 "{} {} {CSS} {} {} {} {}",
                 cambium::GRAPH_CANVAS_SWATCH_CSS,
                 mere_view::MERE_VIEW_CSS,
-                graphshell::goal_surface::CSS,
+                graphshell_host::goal_surface::CSS,
                 kept::CSS,
                 actions::CSS,
                 crate::graph_coop::controls::CSS,

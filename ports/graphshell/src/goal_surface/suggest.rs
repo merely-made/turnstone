@@ -22,8 +22,9 @@
 //! Only the writer runs these; a follower reads the ledger through a handle
 //! that refuses writes.
 
-use graphshell_host::goal_surface::{GraphFacts, RetainedPages, resource_of, source_id};
-use super::model::{CONTEXT_CHARS, Snippet, snippet};
+use graphshell_host::goal_surface::{
+    CONTEXT_CHARS, GraphFacts, RetainedPages, Snippet, resource_of, snippet, source_id,
+};
 use crate::app::GraphshellApp;
 use eidetic::Hash;
 use eidetic::models::recall::{RecallSourceId, RetainedSourceText};

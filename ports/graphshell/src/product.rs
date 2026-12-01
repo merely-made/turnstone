@@ -19,6 +19,7 @@ use kernel::graph::capture::{CapturedDelta, replay_captured_deltas_onto_checked}
 use kernel::graph::node_facets::SEMANTIC_PROPERTIES;
 use kernel::graph::{Graph, NodeFacetStore, NodeKey, import_edits};
 use kernel::persistence::GraphSnapshot;
+#[cfg(test)]
 use kernel::workspace::ids as workspace_ids;
 use mere::model::NodeProperty;
 use mere::model::predicate_declarations::PREDICATE_DECLARATIONS_FACET;
@@ -82,55 +83,10 @@ pub const PROJECTION_DEFINITION_FACET: &str = "graphshell.projection-definition/
 /// The channel the projection editor's saves come through, so its Undo save
 /// reaches only them and Graphshell's session undo never does (SE18).
 pub const PROJECTION_EDITOR_VIA: &str = "graphshell.projection-editor";
-/// The predicates the detail pane offers, by generated id (declared-lens
-/// D20, D36); a picker shows each one's short label (D33, D44 (4)).
-pub const EDITABLE_RELATIONS: [TermId; 5] = [
-    core_ids::REL_USER_GROUPED,
-    core_ids::REL_CITES,
-    core_ids::REL_HYPERLINK,
-    core_ids::REL_CONTAINMENT_COLLECTION_MEMBER,
-    workspace_ids::REL_ARRANGEMENT_FRAME_MEMBER,
-];
-
-/// A picker's text for a product relation: its predicate's short label
-/// (D33, D43, D44 (4)).
-pub fn relation_label(predicate: TermId) -> &'static str {
-    kernel::workspace::relation_short_label(Some(predicate))
-}
-
-/// The family filter's choices: every relation, then each core and workspace
-/// family by generated id (D20, D36).
-pub const FAMILY_FILTERS: [Option<TermId>; 7] = [
-    None,
-    Some(core_ids::FAMILY_SEMANTIC),
-    Some(workspace_ids::FAMILY_TRAVERSAL),
-    Some(core_ids::FAMILY_CONTAINMENT),
-    Some(workspace_ids::FAMILY_ARRANGEMENT),
-    Some(core_ids::FAMILY_IMPORTED),
-    Some(core_ids::FAMILY_PROVENANCE),
-];
-
-/// A family filter choice's text: the family's pack label, or the product's
-/// own "All relations" for no filter.
-pub fn family_filter_label(family: Option<TermId>) -> &'static str {
-    family.map_or("All relations", |family| {
-        kernel::workspace::family_label(family).unwrap_or_default()
-    })
-}
-
-/// Whether a relation of `family` passes a family filter: a core or workspace
-/// family id, or `None` for every relation (declared-lens D20, D36).
-fn family_accepts(filter: Option<TermId>, family: TermId) -> bool {
-    filter.is_none_or(|kept| kept == family)
-}
-
-/// The claim a product relation writes: the core or workspace predicate
-/// `predicate`, unlabelled (declared-lens D20, D36). `None` when the id names
-/// no predicate there.
-fn product_claim(predicate: TermId) -> Option<RelationClaim> {
-    let entry = kernel::workspace::terms().get(predicate)?;
-    (entry.kind == eidetic::pack::TermKind::Predicate).then(|| RelationClaim::of(predicate))
-}
+pub use incipit::relations::{
+    EDITABLE_RELATIONS, FAMILY_FILTERS, family_accepts, family_filter_label, product_claim,
+    relation_label,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LocalFileMetadata {

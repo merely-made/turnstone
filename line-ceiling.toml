@@ -65,14 +65,6 @@ path = "ports/graphshell/src/host_dataset_view.rs"
 reason = "A host-supplied dataset as the viewer's graph (mer3ly site canvas plan, S1; Rulings 124, 125 and 128). Existing source-size debt; a responsibility split must preserve ViewedRelation, HostDatasetView, GroupedHostDataset and existing module visibility."
 
 [[exception]]
-path = "ports/graphshell/src/link_inspection.rs"
-reason = "Read-only expansion of a displayed access pair into held source records. Existing source-size debt; a responsibility split must preserve LinkTarget, SourceEndpoint, LinkOwner and existing module visibility."
-
-[[exception]]
-path = "ports/graphshell/src/link_inspection/tests.rs"
-reason = "Link inspection tests. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
-
-[[exception]]
 path = "ports/graphshell/src/practice_disclosure.rs"
 reason = "Bounded parsing for the named Woodshed musical-comparison disclosure. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
 
