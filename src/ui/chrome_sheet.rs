@@ -34,15 +34,20 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .omni-input .field-preedit {{ color: var(--tabard-color-secondary); }} \
         .omni-row {{ color: var(--tabard-color-text); font-size: {z14:.2}px; }} \
         .omni-row-sel {{ color: var(--tabard-color-on-primary); background-color: var(--tabard-color-primary); font-size: {z14:.2}px; }} \
+        .omni-keep {{ color: var(--tabard-color-text-dim); border-color: var(--tabard-color-text-dim); font-size: {z11:.2}px; }} \
         .omni-row-muted {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }} \
         .whereami {{ color: var(--tabard-color-text-dim); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
         .browser-strip, .link-preview, .document-find, .decision-card {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
         .browser-loading {{ border-bottom-color: var(--tabard-color-primary); }} \
         .browser-button {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .browser-button-disabled, .browser-status, .link-preview, .document-find .read-result, .decision-status, .decision-error {{ font-size: {z12:.2}px; }} \
-        .document-find .read-query, .decision-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
+        .browser-button-disabled {{ color: var(--tabard-color-text-disabled); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-surface-2); font-size: {z12:.2}px; }} \
+        .browser-status, .link-preview, .document-find .read-result, .decision-status {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
+        .decision-error {{ color: var(--tabard-color-danger); font-size: {z12:.2}px; }} \
+        .document-find .read-query, .decision-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
         .decision-prompt {{ color: var(--tabard-color-text-header); font-size: {z14:.2}px; }} \
-        .decision-input-active {{ border-color: var(--tabard-color-primary); }}"
+        .decision-input-active {{ border-color: var(--tabard-color-primary); }} \
+        .pane {{ background-color: var(--tabard-color-bg); }} \
+        .pane-label {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }}"
     );
     let controls = format!(
         ".turnstone-stone-hidden {{ display:none; }}

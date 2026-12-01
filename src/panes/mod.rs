@@ -203,10 +203,32 @@ impl PaneContent {
             Self::Alembic => "Alembic",
             Self::Overmap(_) => "Overmap",
             Self::Tile(_) => "Document",
-            Self::Registered(kind) if kind.as_str() == kind::RESOURCE_NEIGHBORHOOD => {
-                "Resource neighborhood"
+            Self::Registered(kind) => registry::BUILTIN_PANES
+                .iter()
+                .find(|definition| definition.id == kind.as_str())
+                .and_then(|definition| match &definition.display_name {
+                    std::borrow::Cow::Borrowed(name) => Some(*name),
+                    std::borrow::Cow::Owned(_) => None,
+                })
+                .unwrap_or_else(|| kind.as_str()),
+        }
+    }
+
+    /// Human-facing label across both built-in and runtime-contributed pane kinds.
+    pub fn display_label(&self) -> std::borrow::Cow<'_, str> {
+        match self {
+            Self::Registered(kind) => {
+                let builtin = self.label();
+                if builtin != kind.as_str() {
+                    std::borrow::Cow::Borrowed(builtin)
+                } else {
+                    pane_definition(kind.as_str()).map_or(
+                        std::borrow::Cow::Borrowed(builtin),
+                        |definition| std::borrow::Cow::Owned(definition.display_name.to_string()),
+                    )
+                }
             },
-            Self::Registered(kind) => kind.as_str(),
+            _ => std::borrow::Cow::Borrowed(self.label()),
         }
     }
     pub fn tag(&self) -> &str {

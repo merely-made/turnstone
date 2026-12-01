@@ -116,7 +116,10 @@ fn convert(
                 return Err("Duplicate legacy pane identity".into());
             }
             Ok(TileTree::Stack(TabStack {
-                tabs: vec![OuterWorkspace::tile(pane_id.0, content.label().into())],
+                tabs: vec![OuterWorkspace::tile(
+                    pane_id.0,
+                    content.display_label().into_owned(),
+                )],
                 active: 0,
             }))
         },

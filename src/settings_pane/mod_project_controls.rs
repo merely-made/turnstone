@@ -9,9 +9,10 @@ use super::*;
 use crate::action::{Action, ModProjectAction as Step};
 use crate::mod_projects::{Level, ProjectRow};
 
-fn action_button(
+fn action_button_with_class(
     label: impl Into<String>,
     aria: String,
+    class: &'static str,
     action: impl Fn() -> Action + 'static,
 ) -> SettingsView {
     Box::new(
@@ -22,8 +23,16 @@ fn action_button(
             },
         )
         .attr("aria-label", aria)
-        .attr("class", "setting-apply pack-switch"),
+        .attr("class", class),
     )
+}
+
+fn action_button(
+    label: impl Into<String>,
+    aria: String,
+    action: impl Fn() -> Action + 'static,
+) -> SettingsView {
+    action_button_with_class(label, aria, "setting-apply pack-switch", action)
 }
 
 fn line(text: String) -> SettingsView {
@@ -151,7 +160,16 @@ fn project(row: &ProjectRow) -> (String, SettingsView) {
             move || Action::ModProject(Step::SetLevel { id: level_id.clone(), dev }),
         ),
     ));
-    buttons.push(step_button("Uninstall", id, Step::Uninstall));
+    let uninstall_id = id.clone();
+    buttons.push((
+        "Uninstall".into(),
+        action_button_with_class(
+            "Uninstall",
+            format!("Uninstall {id}"),
+            "setting-apply pack-switch setting-danger",
+            move || Action::ModProject(Step::Uninstall(uninstall_id.clone())),
+        ),
+    ));
     let mut parts = vec![
         (
             "name".to_string(),
@@ -187,7 +205,9 @@ fn project(row: &ProjectRow) -> (String, SettingsView) {
     }
     parts.push((
         "actions".into(),
-        Box::new(el::<_, SettingsState, ()>("div", Keyed::new(buttons))) as SettingsView,
+        Box::new(
+            el::<_, SettingsState, ()>("div", Keyed::new(buttons)).attr("class", "pack-switch-row"),
+        ) as SettingsView,
     ));
     (
         row.id.clone(),
@@ -252,7 +272,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
             "section",
             (
                 el::<_, SettingsState, ()>("div", "Mod projects").attr("class", "list-section-title"),
-                el::<_, SettingsState, ()>("div", top),
+                el::<_, SettingsState, ()>("div", top).attr("class", "pack-switch-row"),
                 el::<_, SettingsState, ()>("div", Keyed::new(listing.rows.iter().map(project).collect::<Vec<_>>())),
                 el::<_, SettingsState, ()>(
                     "div",

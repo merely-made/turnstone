@@ -31,6 +31,9 @@ fn live_appearance_changes_chrome_and_settings_paint_styles() {
     assert!(chrome.contains(&palette.css_custom_properties()));
     assert!(chrome.contains("24.00px"), "16px chrome input at 1.5x");
     assert!(cambium.contains("var(--tabard-color-bg)"));
+    assert!(cambium.contains(".grid-header, .grid-row-odd, .tablist"));
+    assert!(cambium.contains(".setting-danger { color: var(--tabard-color-danger);"));
+    assert!(chrome.contains(".browser-button-disabled { color: var(--tabard-color-text-disabled);"));
     assert!(
         !cambium.contains("--tabard-color-bg,") && !chrome.contains("--tabard-color-text,"),
         "role rules read tabard's properties with no second fallback palette"

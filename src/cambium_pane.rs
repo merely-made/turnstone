@@ -73,12 +73,20 @@ type RosterView = Box<dyn AnyView<RosterState, RosterAction, GenetCtx, GenetElem
 type RosterRunner =
     GenetAppRunner<RosterState, fn(&RosterState) -> RosterView, RosterView, RosterAction>;
 
-/// Two columns: the node's display name and its address.
-fn roster_spec() -> GridSpec {
+/// Two columns: the node's display name and its address, scaled to fit the
+/// live pane width so narrow tool columns do not overhang off the right edge.
+fn roster_spec(viewport_w: f32) -> GridSpec {
+    let (node_w, address_w) = if viewport_w.is_finite() && viewport_w > 160.0 {
+        let node_w = (viewport_w * 0.40).floor().max(88.0);
+        let address_w = (viewport_w - node_w).max(72.0);
+        (node_w, address_w)
+    } else {
+        (240.0, 360.0)
+    };
     GridSpec {
         columns: vec![
-            GridColumn::new("Node", 240.0),
-            GridColumn::new("Address", 360.0),
+            GridColumn::new("Node", node_w),
+            GridColumn::new("Address", address_w),
         ],
         row_height: 26.0,
         header_height: 28.0,
@@ -161,7 +169,7 @@ fn roster_grid(state: &RosterState) -> RosterView {
     let cell_rows = state.rows.clone();
     let class_rows = state.rows.clone();
     data_grid(
-        &roster_spec(),
+        &roster_spec(state.viewport_w),
         state.rows.len(),
         (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
         0.0,
@@ -201,7 +209,7 @@ fn roster_grid(state: &RosterState) -> RosterView {
 /// DOM through taproot (`grid_dom_is_hit_testable` uses it to aim a probe
 /// click at a known row); kept because it pins the grid's row math to the layout.
 pub fn grid_row_center_y(idx: usize) -> f32 {
-    let spec = roster_spec();
+    let spec = roster_spec(0.0);
     crate::ui::TABLIST_HEIGHT
         + spec.header_height
         + idx as f32 * spec.row_height

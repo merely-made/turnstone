@@ -121,11 +121,13 @@ impl OuterFrame {
         let mut workspace = frame.workspace.clone();
         for (id, (content, _)) in &frame.panes {
             if let Some(tile) = workspace.tile_mut(TileId(*id)) {
-                if matches!(
-                    tile.title.as_str(),
-                    "orrery" | "Orrery" | "inspector" | "Inspector" | "workbench" | "Workbench"
-                ) {
-                    tile.title = content.label().into();
+                if tile.title == content.tag()
+                    || matches!(
+                        tile.title.as_str(),
+                        "orrery" | "Orrery" | "inspector" | "Inspector" | "workbench" | "Workbench"
+                    )
+                {
+                    tile.title = content.display_label().into_owned();
                 }
             }
         }

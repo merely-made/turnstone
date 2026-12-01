@@ -459,3 +459,15 @@ fn every_tab_is_drawn_in_the_strip() {
         last_x = x;
     }
 }
+
+#[test]
+fn roster_columns_fit_narrow_and_wide_viewports_without_overhang() {
+    for pane_w in [254.0_f32, 320.0, 512.0, 960.0] {
+        let spec = roster_spec(pane_w);
+        let total: f32 = spec.columns.iter().map(|c| c.width).sum();
+        assert!(
+            (total - pane_w).abs() <= 1.0,
+            "columns ({total}px) must fit viewport ({pane_w}px)"
+        );
+    }
+}

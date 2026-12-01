@@ -27,24 +27,30 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
                     "list-row muted",
                     state.provider.appearance_notice(),
                 ),
-                button(
-                    "Edit themes",
-                    |state: &mut SettingsState, _: cambium::PointerClick| {
-                        state
-                            .live_settings
-                            .request_action(crate::action::Action::OpenThemeWorkshop);
-                    },
+                el::<_, SettingsState, ()>(
+                    "div",
+                    (
+                        button(
+                            "Edit themes",
+                            |state: &mut SettingsState, _: cambium::PointerClick| {
+                                state
+                                    .live_settings
+                                    .request_action(crate::action::Action::OpenThemeWorkshop);
+                            },
+                        )
+                        .attr("class", "setting-apply")
+                        .attr("data-action", "edit-themes"),
+                        button(
+                            "Discard edits and reload",
+                            |state: &mut SettingsState, _: cambium::PointerClick| {
+                                commands::reload_settings(state);
+                            },
+                        )
+                        .attr("class", "setting-reload")
+                        .attr("data-action", "reload-settings"),
+                    ),
                 )
-                .attr("class", "setting-apply")
-                .attr("data-action", "edit-themes"),
-                button(
-                    "Discard edits and reload",
-                    |state: &mut SettingsState, _: cambium::PointerClick| {
-                        commands::reload_settings(state);
-                    },
-                )
-                .attr("class", "setting-reload")
-                .attr("data-action", "reload-settings"),
+                .attr("class", "pack-switch-row"),
                 pack_controls::view(state),
                 command_pack_controls::view(state),
                 mod_project_controls::view(state),
@@ -58,7 +64,7 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
                 ),
             ),
         )
-        .attr("class", "pane")
+        .attr("class", "pane settings-pane")
         .attr(
             "style",
             format!(

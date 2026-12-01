@@ -74,7 +74,7 @@ impl FrisketLayout {
             target.0,
             edge(side),
             pane_id.0,
-            content.label().into(),
+            content.display_label().into_owned(),
             (content, graph_id),
         )
     }

@@ -109,13 +109,10 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         .rows
         .iter()
         .any(|row| row.class.contains("omni-row-research"));
-    let card_width = if research {
-        CARD_W.min((win.w - 16.0).max(0.0))
-    } else {
-        CARD_W
-    };
+    let card_width = CARD_W.min((win.w - 16.0).max(0.0));
     if win.primary
         && state.open
+        && (!state.inline_address || !state.rows.is_empty())
         && let Some((left, top)) =
             chrome_position(&state.omnibar_placement, win.w, win.h, card_width)
     {
@@ -377,14 +374,17 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
                     .attr("role", "alert"),
             ));
         }
-        let left = ((win.w - 620.0) / 2.0).max(8.0);
+        let decision_width = (win.w - 16.0).clamp(0.0, 620.0);
+        let left = ((win.w - decision_width) / 2.0).max(8.0);
         children.push(Box::new(
             el::<_, ChromeState, ChromeIntent>("div", card_children)
                 .attr("class", "decision-card")
                 .attr("role", "dialog")
                 .attr(
                     "style",
-                    format!("transform: translate({left}px, 108px); width: 620px;"),
+                    format!(
+                        "transform: translate({left}px, 108px); width: {decision_width}px; box-sizing: border-box;"
+                    ),
                 ),
         ));
     }

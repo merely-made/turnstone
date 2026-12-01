@@ -69,7 +69,11 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                             ),
                         )
                         .attr("role", "status"),
-                        VERBS.into_iter().map(scene_button).collect::<Vec<_>>(),
+                        el::<_, ArrangeState, ArrangeIntent>(
+                            "div",
+                            VERBS.into_iter().map(scene_button).collect::<Vec<_>>(),
+                        )
+                        .attr("class", "pack-switch-row"),
                     ),
                 ),
                 section("Physics"),
@@ -119,7 +123,7 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                 .attr("aria-label", "Physics status"),
             ),
         )
-        .attr("class", "pane")
+        .attr("class", "pane arrange-pane")
         .attr(
             "style",
             format!(

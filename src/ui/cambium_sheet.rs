@@ -3,10 +3,9 @@
 
 use super::*;
 
-/// The Settings pane's live Cambium sheet, in layout pixels. Other pane kinds
-/// retain their established host styling until they take the same typed
-/// appearance value as an explicit consumer; this pane is the first proof that
-/// changing the settings changes the currently-running UI.
+/// Live Cambium pane stylesheet, in layout pixels, bound exclusively to
+/// canonical Tabard custom properties across Settings, Arrange, Roster,
+/// Inspector, Trail, and Gloss panes.
 pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig) -> String {
     let zoom = appearance.zoom();
     let (z12, z13) = (12.0 * zoom, 13.0 * zoom);
@@ -14,11 +13,24 @@ pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig
     let sheet = format!(
         "{base} \
         .pane, .grid {{ background-color: var(--tabard-color-bg); color: var(--tabard-color-text); font-size: {z13:.2}px; }} \
+        .arrange-pane, .settings-pane {{ box-sizing: border-box; padding: 10px 14px; }} \
+        .grid-header, .grid-row-odd, .tablist, .wb-body, .graph-canvas-swatch {{ background-color: var(--tabard-color-surface); }} \
+        .grid-row-selected {{ background-color: var(--tabard-color-primary); }} \
+        .grid-cell, .detail-value, .graph-canvas-swatch-label {{ color: var(--tabard-color-text); }} \
+        .grid-cell {{ font-size: {z13:.2}px; }} \
+        .grid-row-selected .grid-cell {{ color: var(--tabard-color-on-primary); }} \
+        .grid-header-cell, .pane-empty, .detail-section-title, .detail-key, .wb-body {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
+        .tab {{ color: var(--tabard-color-text-dim); }} \
+        .tab.selected {{ color: var(--tabard-color-primary); background-color: var(--tabard-color-bg); }} \
+        .graph-canvas-swatch {{ border-color: var(--tabard-color-surface-2); }} \
+        .graph-canvas-swatch-expand {{ color: var(--tabard-color-text-dim); background-color: var(--tabard-color-surface-2); }} \
         .list-section-title, .setting-label {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
         .list-row, .setting-row {{ color: var(--tabard-color-text); font-size: {z13:.2}px; }} \
         .list-row.muted, .setting-unsupported {{ color: var(--tabard-color-text-dim); }} \
-        .setting-apply {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface); border: 1px solid var(--tabard-color-text-dim); font-size: {z13:.2}px; }} \
-        .pack-switch-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 3px 0; }} \
+        .list-row.action {{ color: var(--tabard-color-primary); }} \
+        .setting-apply, .setting-reload {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface); border: 1px solid var(--tabard-color-text-dim); border-radius: 5px; padding: 4px 10px; font-size: {z13:.2}px; }} \
+        .setting-danger {{ color: var(--tabard-color-danger); border-color: var(--tabard-color-danger); }} \
+        .pack-switch-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; }} \
         .pack-switch-label {{ min-width: 10em; }} \
         .pack-switch[aria-pressed=true] {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-primary); }} \
         .radio {{ color: var(--tabard-color-text); font-size: {z13:.2}px; }} \

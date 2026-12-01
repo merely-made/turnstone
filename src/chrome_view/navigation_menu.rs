@@ -247,10 +247,23 @@ pub(super) fn append_navigation_menu(
         height,
     } = geometry;
     if let Some(menu) = state.menu {
-        let menu_space = (win.h - title_height - navigation_height - 12.0).max(0.0);
+        let caption_at_top = matches!(
+            state.shellbar_placement,
+            ChromePlacement::Docked(ChromeEdge::Top)
+        );
+        let bottom_status = if state.shellbar_visible && !caption_at_top {
+            status_height(zoom)
+        } else {
+            0.0
+        };
+        let menu_space = if state.layout.toolbar_bottom {
+            (navigation_top - title_height - 8.0).max(0.0)
+        } else {
+            (win.h - (height + 4.0) - bottom_status - 8.0).max(0.0)
+        };
         let control_height = 22.0 + 6.0 * zoom;
         let detail_height = 38.0 + 6.0 * zoom;
-        let picker_page_size = ((menu_space - 16.0 - 3.0 * control_height) / detail_height)
+        let picker_page_size = ((menu_space - 24.0 - 3.0 * control_height) / detail_height)
             .floor()
             .clamp(1.0, 6.0) as usize;
         children.push(Box::new(on_click(
@@ -465,16 +478,17 @@ pub(super) fn append_navigation_menu(
         } else {
             rows.len()
         };
-        let menu_height = if menu == ChromeMenu::Connections {
-            row_count as f32 * detail_height + 16.0
+        let (top, max_height) = if state.layout.toolbar_bottom {
+            let estimated = if menu == ChromeMenu::Connections {
+                row_count as f32 * (detail_height + 4.0) + 28.0
+            } else {
+                row_count as f32 * (control_height + 4.0) + 28.0
+            }
+            .min(menu_space);
+            let top = (navigation_top - estimated - 4.0).max(title_height);
+            (top, (navigation_top - top - 4.0).max(0.0))
         } else {
-            row_count as f32 * control_height + 16.0
-        };
-        let menu_height = menu_height.min(menu_space);
-        let top = if state.layout.toolbar_bottom {
-            (navigation_top - menu_height - 4.0).max(title_height)
-        } else {
-            height + 4.0
+            (height + 4.0, menu_space)
         };
         let rows = rows
             .into_iter()
@@ -517,7 +531,7 @@ pub(super) fn append_navigation_menu(
                     .attr(
                         "style",
                         format!(
-                            "position:absolute;transform:translate({}px,{top}px);width:{width}px;max-height:{menu_height}px;overflow-y:auto;",
+                            "position:absolute;transform:translate({}px,{top}px);width:{width}px;max-height:{max_height}px;box-sizing:border-box;overflow-y:auto;",
                             (win.w - width - 8.0).max(0.0)
                         ),
                     ),

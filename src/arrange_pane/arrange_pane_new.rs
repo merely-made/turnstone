@@ -151,7 +151,7 @@ impl ArrangePane {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
             &mut self.dom.borrow_mut(),
-            crate::ui::CAMBIUM_SHEET,
+            crate::ui::cambium_shell_sheet(),
             w,
             h,
             &mut self.scroll,
@@ -178,7 +178,7 @@ impl ArrangePane {
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<ArrangeIntent> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),
-            crate::ui::CAMBIUM_SHEET,
+            crate::ui::cambium_shell_sheet(),
             w,
             h,
             x,

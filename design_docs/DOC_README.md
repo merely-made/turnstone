@@ -103,6 +103,7 @@ set.
 ## Current implementation plans and product direction
 
 
+- [Turnstone and Graphshell synthesis and UI consolidation](2026-12-01_graphshell_synthesis_plan.md): in progress. Deduplicating `src/` and `ports/graphshell/src/` onto shared `graphshell/host` primitives and one five-surface Turnstone UI (Stage, bounded Utility Drawer, Activity Rail, 3-zone Chrome Bar, Surface-Anchored Sheets); P1 landed 2026-12-01, P0 and P2–P6 open.
 - [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.
 - [Compare: selection sources, selection commands and shared scenes](2026-10-21_compare_selection_and_shared_scenes_plan.md):
   proposed next slice. A snapshot, live or frozen selection source in `curation`;

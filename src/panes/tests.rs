@@ -69,7 +69,12 @@ fn each_leaf_emits_a_pane_node_with_its_visible_label() {
         .collect();
     assert!(labels.contains(&"Read".to_string()));
     assert!(labels.contains(&"Map".to_string()));
-    assert!(labels.contains(&kind::SETTINGS.to_string()));
+    assert!(labels.contains(&"Settings".to_string()));
+    assert!(!labels.contains(&kind::SETTINGS.to_string()));
+
+    let arrange = PaneContent::Registered(PaneKindId::new(kind::ARRANGE));
+    assert_eq!(arrange.label(), "Arrange");
+    assert_eq!(arrange.tag(), kind::ARRANGE);
 }
 
 #[test]
