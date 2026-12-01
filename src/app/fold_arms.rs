@@ -18,6 +18,35 @@ impl App {
         (self.pane_content(pane) == Some(&PaneContent::Orrery)).then_some(pane)
     }
 
+    /// Change the command pane's camera inside a pane pass, so the change is
+    /// saved with the pane. A change made to the runtime's working canvas
+    /// alone is overwritten when the pane next installs its saved viewport.
+    pub(super) fn edit_command_pane_camera(
+        &mut self,
+        operation: impl Fn(&mut cartography::canvas::Canvas),
+    ) -> Vec<Effect> {
+        let saved = self
+            .graph_command_pane()
+            .and_then(|pane| self.with_graph_pane(pane, &operation))
+            .is_some();
+        if !saved {
+            // No graph pane owns a view yet: the working canvas is the view.
+            operation(&mut *self.graph_runtimes);
+        }
+        vec![Effect::Redraw]
+    }
+
+    /// Whether the command pane's own view is isometric: its saved viewport,
+    /// or the working canvas for a pane that has not had a pass yet.
+    pub(crate) fn command_pane_is_isometric(&self) -> bool {
+        self.graph_command_pane()
+            .and_then(|pane| self.graph_views.viewport(pane))
+            .map_or_else(
+                || self.graph_runtimes.is_isometric(),
+                |viewport| viewport.tilt < 1.0,
+            )
+    }
+
     pub(super) fn edit_graph_folds(&mut self, action: Action) -> Vec<Effect> {
         let Some(pane) = self.graph_command_pane() else {
             return vec![];
@@ -196,6 +225,27 @@ mod tests {
         let fitted = app.graph_views.viewport(pane).unwrap();
         assert_ne!(fitted.offset, (9000.0, -7000.0));
         app.with_graph_pane(pane, |canvas| assert_eq!(canvas.viewport(), fitted));
+    }
+    #[test]
+    fn camera_commands_survive_the_next_pane_viewport_install() {
+        let mut app = fixture();
+        let pane = app.default_graph_pane();
+        // One pass saves the pane's top-down viewport, as a drawn frame does.
+        let yaw = app
+            .with_graph_pane(pane, |canvas| {
+                assert!(!canvas.is_isometric());
+                canvas.yaw()
+            })
+            .unwrap();
+        app.update(Action::ToggleIsometric);
+        app.update(Action::OrbitBy(0.25));
+        app.with_graph_pane(pane, |canvas| {
+            assert!(canvas.is_isometric(), "the next install kept the tilt");
+            assert_eq!(canvas.yaw(), yaw + 0.25);
+        });
+        let tilt = app.graph_views.viewport(pane).unwrap().tilt;
+        app.update(Action::TiltBy(-0.1));
+        app.with_graph_pane(pane, |canvas| assert!(canvas.tilt() < tilt));
     }
     #[test]
     fn adopt_restores_explicit_pause_after_scene_and_layout() {

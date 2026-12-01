@@ -103,6 +103,7 @@ set.
 ## Current implementation plans and product direction
 
 
+- [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.
 - [Compare: selection sources, selection commands and shared scenes](2026-10-21_compare_selection_and_shared_scenes_plan.md):
   proposed next slice. A snapshot, live or frozen selection source in `curation`;
   Compare, Show connections, Read in sequence and Search within selection; the

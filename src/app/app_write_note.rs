@@ -189,20 +189,17 @@ impl App {
             | Action::ApplyPhysicsSchedule(_)
             | Action::UseSingleLaw
             | Action::SetPhysicsSpeed(_)) => self.compose_graph_physics(action),
-            Action::ToggleIsometric => {
-                let on = !self.graph_runtimes.is_isometric();
-                self.graph_runtimes.set_isometric(on);
-                vec![Effect::Redraw]
-            },
+            Action::ToggleIsometric => self.edit_command_pane_camera(|canvas| {
+                let on = !canvas.is_isometric();
+                canvas.set_isometric(on);
+            }),
             Action::OrbitBy(delta) => {
-                self.graph_runtimes.orbit_by(delta);
-                vec![Effect::Redraw]
+                self.edit_command_pane_camera(|canvas| canvas.orbit_by(delta))
             },
-            Action::TiltBy(delta) => {
-                let tilt = self.graph_runtimes.tilt();
-                self.graph_runtimes.set_tilt(tilt + delta);
-                vec![Effect::Redraw]
-            },
+            Action::TiltBy(delta) => self.edit_command_pane_camera(|canvas| {
+                let tilt = canvas.tilt();
+                canvas.set_tilt(tilt + delta);
+            }),
             Action::ToggleHeightByDegree => {
                 let on = !self.graph_runtimes.height_by_degree();
                 self.graph_runtimes.set_height_by_degree(on);

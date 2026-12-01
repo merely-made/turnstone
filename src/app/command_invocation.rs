@@ -105,7 +105,7 @@ impl App {
             None
         };
         let isometric =
-            (action == Action::ToggleIsometric).then(|| self.graph_runtimes.is_isometric());
+            (action == Action::ToggleIsometric).then(|| self.command_pane_is_isometric());
         let effects = self.update(action);
         let outcome = physics.map(|(graph, before)| {
             if self
@@ -122,7 +122,7 @@ impl App {
         });
         let outcome = outcome.or_else(|| {
             isometric.map(|before| {
-                if self.graph_runtimes.is_isometric() != before {
+                if self.command_pane_is_isometric() != before {
                     Outcome::Done
                 } else {
                     Outcome::Refused {
