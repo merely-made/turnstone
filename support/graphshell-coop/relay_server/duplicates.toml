@@ -37,7 +37,7 @@ holders = [
 
 [[duplicate]]
 crate = "hashbrown"
-copies = ["0.14.5 from crates.io", "0.17.1 from crates.io"]
+copies = ["0.14.5 from crates.io", "0.17.2 from crates.io"]
 holders = [
   { holds = "0.14.5", holder = "dashmap 6.2.1", class = "latest" },
 ]
@@ -62,8 +62,7 @@ holders = [
   { holds = "2.0.119", holder = "jni-sys-macros 0.4.1", class = "latest" },
   { holds = "2.0.119", holder = "n0-error-macros 1.0.3", class = "latest" },
   { holds = "2.0.119", holder = "num_enum_derive 0.7.6", class = "latest" },
-  { holds = "2.0.119", holder = "pin-project-internal 1.1.13", class = "drops it", newer = "1.2.0" },
-  { holds = "2.0.119", holder = "postcard-derive 0.2.2", class = "still needs it", newer = "0.2.3" },
+  { holds = "2.0.119", holder = "postcard-derive 0.2.3", class = "latest" },
   { holds = "2.0.119", holder = "spez 0.1.2", class = "latest" },
   { holds = "2.0.119", holder = "strum_macros 0.28.0", class = "latest" },
   { holds = "2.0.119", holder = "synstructure 0.13.2", class = "goes with it" },
