@@ -48,12 +48,14 @@ use eidetic::{
     BrowsingMemory, BrowsingTrace, PageRef, PageTextStore, PageTexts, TraceEvent, TraceTransition,
     bootstrap_browsing_schema,
 };
-use eidetic_search::recall_mint::{
-    MintObserver, MintPhase, MintedRecall, canonical_sources,
-};
+use eidetic_search::recall_mint::{MintObserver, MintPhase, MintedRecall, canonical_sources};
 use muniment::FjallStore;
 
 use crate::action::{RecallHit, StoredSourceDocument, Update};
+mod identity;
+mod kept_document_read;
+mod kept_validation;
+mod peer_edition;
 pub(crate) mod record_actor;
 #[cfg(test)]
 #[path = "trail_memory/research_compare_tests.rs"]
@@ -63,9 +65,6 @@ mod research_compare_tests;
 mod research_search_tests;
 mod saved_sources;
 mod sealed_capture;
-mod peer_edition;
-mod kept_validation;
-mod kept_document_read;
 pub(crate) use kept_document_read::KeptDocumentRead;
 pub use kept_validation::{Command as ValidationCommand, EvidenceRequest, ValidationRequest};
 mod sealed_record_receipts;
@@ -77,9 +76,9 @@ mod structured_bounded_store;
 mod structured_owner_tests;
 mod worker_capture_ops;
 mod worker_open_sealed;
+mod worker_read_saved_source;
 mod worker_research_snapshot;
 mod worker_research_source;
-mod worker_read_saved_source;
 
 /// Traversals per stored trace segment. Segments are the flush granularity:
 /// small enough that a crash loses minutes, large enough that a stored trace
@@ -108,6 +107,12 @@ mod linked_query;
 pub enum TrailCommand {
     LinkedQuery(crate::linked_queries::OwnerRequest),
     ValidateKeptSource(Box<ValidationCommand>),
+    InspectKeptIdentity(crate::identity_inspection::SourceRequest),
+    StoreKeptIdentityDocument {
+        request: crate::identity_inspection::SourceRequest,
+        evidence: crate::identity_inspection::AcquiredDocument,
+        reply: std::sync::mpsc::SyncSender<Result<(), String>>,
+    },
     ReopenNeighborhood(Box<crate::swatch_pane::NeighborhoodRead>),
     ResearchRecords(record_actor::Command),
     /// Ordered custody adoption or withdrawal; no key material is held here.
@@ -350,9 +355,9 @@ mod capture_core;
 #[cfg(test)]
 #[path = "trail_memory/capture_golden_tests.rs"]
 mod capture_golden_tests;
-pub(crate) use capture_core::{capture_source_document_in, verify_source_document_typed};
 #[cfg(test)]
 pub(crate) use capture_core::verify_source_document;
+pub(crate) use capture_core::{capture_source_document_in, verify_source_document_typed};
 #[path = "trail_memory/stored_page_texts.rs"]
 mod stored_page_texts;
 use stored_page_texts::stored_page_texts;

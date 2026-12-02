@@ -132,7 +132,9 @@ impl Shell {
                     }
                 }
             },
-            content if content.uses_gloss_renderer() || matches!(content, PaneContent::Overmap(_)) => {
+            content
+                if content.uses_gloss_renderer() || matches!(content, PaneContent::Overmap(_)) =>
+            {
                 let panes = if content.uses_gloss_renderer() {
                     &mut self.renderers.gloss
                 } else {
@@ -246,6 +248,14 @@ impl Shell {
                         crate::inspector_pane::InspectorIntent::CaptureSourceDocument {
                             target,
                         } => out.push(Action::CaptureSourceDocument { target }),
+                        crate::inspector_pane::InspectorIntent::InspectIdentity {
+                            source,
+                            keep_documents,
+                        } => out.push(Action::InspectKeptIdentity {
+                            pane: pane_id,
+                            source,
+                            keep_documents,
+                        }),
                         crate::inspector_pane::InspectorIntent::SetViewer { member, viewer } => {
                             out.push(Action::SetViewerOverride { member, viewer })
                         },

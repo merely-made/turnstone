@@ -52,6 +52,11 @@ pub struct Shell {
     /// The trail's recall answers (RecallHits / RecallFailed), drained beside
     /// the bin's.
     pub(super) trail_rx: Receiver<Update>,
+    /// Explicit identity inspection results, correlated back to the kept source.
+    pub(super) identity_tx: std::sync::mpsc::Sender<Update>,
+    pub(super) identity_rx: Receiver<Update>,
+    /// Isolated identity-document wire; defaults to the normal TLS transport.
+    pub(super) identity_transport: Arc<dyn netfetcher::Transport>,
     pub(super) research_worker: crate::research_search::Worker,
     pub(super) clip_owner: crate::retained_clip::owner_worker::Worker,
     pub(super) pending_clip_actions: HashMap<uuid::Uuid, super::clip_actions::PendingClipAction>,

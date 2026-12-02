@@ -11,7 +11,11 @@ pub enum Action {
     OpenAlembicWorkshop,
     OpenAddress(String),
     /// A user-activated content link, with its originating surface.
-    FollowContentLink { source: uuid::Uuid, url: String, new_surface: bool },
+    FollowContentLink {
+        source: uuid::Uuid,
+        url: String,
+        new_surface: bool,
+    },
     OpenResidentGraphPrompt,
     /// Open the submission composer for the focused Titan or Spartan address.
     ComposeFocusedSmolwebSubmission,
@@ -65,7 +69,10 @@ pub enum Action {
     },
     /// Capture this exact live page member. The target is resolved when the
     /// action is offered so a later focus change cannot redirect completion.
-    PageMedia { member: uuid::Uuid, command: PageMediaCommand },
+    PageMedia {
+        member: uuid::Uuid,
+        command: PageMediaCommand,
+    },
     CapturePage {
         member: uuid::Uuid,
     },
@@ -82,6 +89,12 @@ pub enum Action {
         pane: crate::panes::PaneId,
         source: crate::saved_sources::KeptSource,
         shapes: crate::swatch_pane::validation::Shapes,
+    },
+    /// Inspect identifiers asserted by one exact kept source capture.
+    InspectKeptIdentity {
+        pane: crate::panes::PaneId,
+        source: crate::saved_sources::KeptSource,
+        keep_documents: bool,
     },
     RevealValidationEvidence {
         pane: crate::panes::PaneId,
@@ -330,13 +343,25 @@ pub enum Action {
     ShowPlaceStatus,
     /// Run a command pack's command (command packs CP4). Its requests lower
     /// through this same spine, each checked against the pack's grants.
-    RunPackCommand { id: String },
+    RunPackCommand {
+        id: String,
+    },
     /// Install the command pack at `path`, in dev mode when `dev` is set.
-    InstallCommandPack { path: String, dev: bool },
-    ReloadCommandPack { id: String },
-    UnloadCommandPack { id: String },
+    InstallCommandPack {
+        path: String,
+        dev: bool,
+    },
+    ReloadCommandPack {
+        id: String,
+    },
+    UnloadCommandPack {
+        id: String,
+    },
     /// Move a command pack to the stated admission level.
-    SetCommandPackLevel { id: String, dev: bool },
+    SetCommandPackLevel {
+        id: String,
+        dev: bool,
+    },
     /// Show recent command pack refusals and failed reloads.
     ShowPackStatus,
     /// One step of a Wasm mod project (mod projects MP5).

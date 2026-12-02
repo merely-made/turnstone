@@ -17,12 +17,12 @@ mod alembic_workshop;
 mod alembic_workshop;
 mod appearance_editor;
 mod appearance_receipt;
+mod builtin_surfaces;
 mod citation_event_history;
 mod clip_actions;
 mod clip_reading;
 mod clip_retaining;
 mod content_pool;
-mod mod_pages;
 mod contributed_automation;
 mod controller_input;
 mod cue_content;
@@ -36,24 +36,25 @@ mod fetch_actor_receiving_tests;
 mod fetch_port;
 mod foreign_a11y;
 mod gestures;
+mod identity_inspection;
 mod keys;
+mod mod_pages;
 mod native_frames;
 mod nomadnet_fetch;
+mod page_capture;
 #[cfg(feature = "canvas-gpu")]
 mod physics_gpu;
-mod page_capture;
-mod reader_observe;
-mod reader_recovery;
-mod reading_edge;
-mod render;
-mod builtin_surfaces;
-mod renderers;
-mod research_notes;
-mod retained_clips;
 #[cfg(feature = "authoring")]
 mod reader_note_citations;
 #[cfg(feature = "authoring")]
 mod reader_note_jump;
+mod reader_observe;
+mod reader_recovery;
+mod reading_edge;
+mod render;
+mod renderers;
+mod research_notes;
+mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;
 #[cfg(all(feature = "scry", windows))]
@@ -188,9 +189,9 @@ pub(crate) mod routing;
 #[path = "standard_route_policy.rs"]
 mod standard_route_policy;
 use standard_route_policy::standard_route_policy;
-pub(crate) mod practice_audio;
 #[path = "content_link_target.rs"]
 mod content_link_target;
+pub(crate) mod practice_audio;
 use content_link_target::content_link_target;
 #[path = "pane_display_label.rs"]
 mod pane_display_label;

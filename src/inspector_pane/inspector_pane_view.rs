@@ -5,8 +5,7 @@ use super::*;
 
 pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
     let is_collapsible_empty = |k: &str, v: &str| {
-        v.trim().eq_ignore_ascii_case("none")
-            && !matches!(k, "Focused node" | "Content state")
+        v.trim().eq_ignore_ascii_case("none") && !matches!(k, "Focused node" | "Content state")
     };
     let hidden_empty: usize = state
         .sections
@@ -24,7 +23,8 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                 .filter(|(k, v)| state.show_empty_fields || !is_collapsible_empty(k, v))
                 .map(|(k, v)| DetailRow::new(k.clone(), v.clone()))
                 .collect();
-            (!rows.is_empty() || s.rows.is_empty()).then(|| DetailSection::new(s.title.clone(), rows))
+            (!rows.is_empty() || s.rows.is_empty())
+                .then(|| DetailSection::new(s.title.clone(), rows))
         })
         .collect();
     let clip_label = match (&state.clip_target, state.clip_offer.is_some()) {
@@ -109,6 +109,92 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
     )
     .attr("class", "detail-value")
     .attr("style", "white-space: normal; overflow-wrap: anywhere;");
+    let identity_source = state.identity_source.clone();
+    let keep_documents = state.identity_keep_documents;
+    let inspect_identity = button(
+        "Inspect identity",
+        move |_state: &mut InspectorState, _click: PointerClick| {
+            identity_source
+                .clone()
+                .map(|source| InspectorIntent::InspectIdentity {
+                    source,
+                    keep_documents,
+                })
+        },
+    )
+    .attr(
+        "class",
+        if state.identity_source.is_some() {
+            "list-row action"
+        } else {
+            "list-row muted"
+        },
+    )
+    .attr(
+        "aria-disabled",
+        if state.identity_source.is_some() {
+            "false"
+        } else {
+            "true"
+        },
+    );
+    let keep_identity_documents = button(
+        format!(
+            "Keep identity documents: {}",
+            if state.identity_keep_documents {
+                "yes"
+            } else {
+                "no"
+            }
+        ),
+        |state: &mut InspectorState, _click: PointerClick| {
+            state.identity_keep_documents = !state.identity_keep_documents;
+            None::<InspectorIntent>
+        },
+    )
+    .attr(
+        "style",
+        if state.identity_source.is_some() {
+            ""
+        } else {
+            "display:none;"
+        },
+    )
+    .attr(
+        "aria-pressed",
+        if state.identity_keep_documents {
+            "true"
+        } else {
+            "false"
+        },
+    );
+    let identity_status = el::<_, InspectorState, InspectorIntent>(
+        "div",
+        state.identity_report.as_ref().map_or_else(
+            || "Identity: no check yet".to_string(),
+            |report| {
+                let mode = if report.offline { "Offline recheck · " } else { "Network check · " };
+                let mut rows = vec![format!("Identity: {mode}{}", report.summary)];
+                for pair in &report.pairs {
+                    rows.push(format!(
+                        "Page claim: {} ↔ {} · claim: {} · DID: {} · controller: {} · WebID profile: {} · reciprocal link: {} · controller input: {} · profile input: {}",
+                        pair.pair.did,
+                        pair.pair.webid,
+                        pair.claim_status,
+                        pair.did_status,
+                        pair.controller_status,
+                        pair.profile_status,
+                        pair.reciprocal_status,
+                        pair.controller_input_status,
+                        pair.profile_input_status,
+                    ));
+                }
+                rows.join("\n")
+            },
+        ),
+    )
+    .attr("class", "detail-value")
+    .attr("style", "white-space: pre-wrap; overflow-wrap: anywhere;");
     let viewer_options = state.viewer_options.clone();
     let viewer = map_message_result(
         lens(
@@ -166,6 +252,15 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                 ),
                 source_button,
                 source_status,
+                el("div", (inspect_identity, keep_identity_documents)).attr(
+                    "style",
+                    if state.identity_source.is_some() {
+                        "display:flex;flex-wrap:wrap;gap:4px;"
+                    } else {
+                        "display:none;"
+                    },
+                ),
+                identity_status,
                 detail_panel(&sections),
                 (hidden_empty > 0).then(|| {
                     let label = if state.show_empty_fields {

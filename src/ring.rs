@@ -376,6 +376,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SetAnswerSelection { .. }
         | NewResearchNote | OpenResearchNote
         | ChooseResearchNote { .. } | CommitResearchNote { .. }
+        | InspectKeptIdentity { .. }
         | ResearchNoteCreated { .. } => Ring::HostOnly,
     }
 }
@@ -411,7 +412,9 @@ pub fn emit_allowed(
             | Action::BeginInviteToPlaceAsReader
             | Action::InviteToPlace { .. }
             | Action::InviteToPlaceWithPrekey { .. } => "inviting to a place",
-            Action::Catalogue(SiteAction::BeginAdvertiseSite {..}) | Action::Catalogue(SiteAction::BeginProtectedSite {..}) | Action::Catalogue(SiteAction::CommitSiteAdvertisement {..}) => "advertising a site",
+            Action::Catalogue(SiteAction::BeginAdvertiseSite { .. })
+            | Action::Catalogue(SiteAction::BeginProtectedSite { .. })
+            | Action::Catalogue(SiteAction::CommitSiteAdvertisement { .. }) => "advertising a site",
             Action::BeginSendPlaceMessage => "opening the place message prompt",
             Action::RevokePlaceMember { .. } => "revoking a place member",
             Action::LeavePlace => "leaving a place",

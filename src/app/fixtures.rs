@@ -101,6 +101,7 @@ impl App {
             content: ContentStates::default(),
             source_captures: Default::default(),
             source_capture_generation: uuid::Uuid::new_v4(),
+            identity_inspections: Default::default(),
             saved_sources: Default::default(),
             research: Default::default(),
             research_search: Default::default(),

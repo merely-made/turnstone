@@ -34,7 +34,12 @@ impl App {
         self.sync_research_context();
         let mut validity_effects = self.invalidate_research_search();
         let mut effects = match update {
-            Update::KeptSourceValidated(_) | Update::NeighborhoodReopened(_) => Vec::new(),
+            Update::KeptSourceValidated(_)
+            | Update::NeighborhoodReopened(_)
+            | Update::KeptIdentityInputsLoaded { .. } => Vec::new(),
+            Update::KeptIdentityInspectionFinished(report) => {
+                self.accept_kept_identity_inspection(report)
+            },
             Update::ResearchRecords(result) => self.structured_completed(result),
             Update::ResearchCompareFinished { request, result } => {
                 self.research_compare_finished(request, result.map_err(|e| e.to_string()))
