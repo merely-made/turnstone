@@ -20,6 +20,7 @@ pub(crate) use linked::LinkPage;
 mod neighborhood;
 pub(crate) use neighborhood::{NeighborhoodRead, NeighborhoodReply};
 mod presets;
+mod signature;
 pub(crate) mod validation;
 use inspection::project_inspection;
 pub(crate) use neighborhood::{

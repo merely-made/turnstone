@@ -37,6 +37,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::CapturePage { .. }
         | Action::CaptureSourceDocument { .. }
         | Action::RetrySourceDocumentCapture { .. }
+        | Action::CheckKeptSignature { .. }
         | Action::ValidateKeptSource { .. }
         | Action::RevealValidationEvidence { .. }
         | Action::OpenSavedSource(..)

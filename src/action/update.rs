@@ -7,6 +7,7 @@ use super::*;
 /// state through [`crate::app::apply_update`]. App-owned types only; port
 /// adapters convert.
 pub enum Update {
+    KeptSignatureChecked(Box<crate::kept_signature::Reply>),
     KeptSourceValidated(Box<crate::swatch_pane::validation::Reply>),
     LinkedQuery(Box<crate::linked_queries::Response>),
     NeighborhoodReopened(Box<crate::swatch_pane::NeighborhoodReply>),

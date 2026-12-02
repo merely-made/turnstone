@@ -25,6 +25,8 @@ use crate::session;
 
 use super::Shell;
 
+mod kept_signature;
+
 #[path = "effects/shell_kept_source_validation.rs"]
 mod shell_kept_source_validation;
 

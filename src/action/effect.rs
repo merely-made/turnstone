@@ -306,6 +306,11 @@ pub enum Effect {
     PersistSourceCapture {
         request: uuid::Uuid,
     },
+    CheckKeptSignature {
+        pane: crate::panes::PaneId,
+        target: crate::kept_signature::Target,
+        choice: crate::kept_signature::Choice,
+    },
     ValidateKeptSource {
         pane: crate::panes::PaneId,
         source: crate::saved_sources::KeptSource,

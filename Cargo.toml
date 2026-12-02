@@ -67,7 +67,7 @@ kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.c
 # The session methods and surface readers over it (engine split D256, D267).
 incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["furnace"] }
 # Mere's linked-data engine parses the JSON-LD carried in admitted documents.
-mere = { git = "https://github.com/merely-made/mere.git", branch = "main" }
+mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity"] }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
 # `canvas` is the graph canvas; the default features (physics-engine,

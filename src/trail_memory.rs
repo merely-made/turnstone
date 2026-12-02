@@ -107,6 +107,7 @@ mod linked_query;
 
 pub enum TrailCommand {
     LinkedQuery(crate::linked_queries::OwnerRequest),
+    CheckKeptSignature(Box<crate::kept_signature::Request>),
     ValidateKeptSource(Box<ValidationCommand>),
     ReopenNeighborhood(Box<crate::swatch_pane::NeighborhoodRead>),
     ResearchRecords(record_actor::Command),

@@ -117,6 +117,10 @@ impl Shell {
             // Recall answers (RecallHits / RecallFailed), already app-owned.
             self.service_private_custody();
             let update = match update {
+                crate::action::Update::KeptSignatureChecked(reply) => {
+                    self.accept_kept_signature(*reply);
+                    continue;
+                },
                 crate::action::Update::KeptSourceValidated(response) => {
                     use crate::swatch_pane::validation::Reply;
                     match *response {

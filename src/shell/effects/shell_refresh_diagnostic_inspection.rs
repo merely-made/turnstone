@@ -401,6 +401,9 @@ impl Shell {
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
                 | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),
+                Effect::CheckKeptSignature { pane, target, choice } => {
+                    self.check_kept_signature(pane, target, choice);
+                },
                 Effect::ValidateKeptSource { pane, source, shapes } => {
                     self.validate_kept_source(pane, source, shapes);
                 },

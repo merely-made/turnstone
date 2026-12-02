@@ -74,6 +74,8 @@ pub(super) struct Page {
     label: Option<String>,
     claims: Vec<Claim>,
     pub(super) structured: Option<mere::acquire::page_claims::PageClaims>,
+    pub(super) scripts: Vec<super::signature::Script>,
+    pub(super) capture_hash: String,
     partial: bool,
 }
 

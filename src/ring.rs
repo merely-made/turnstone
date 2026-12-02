@@ -313,6 +313,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SearchSavedSources
         | CaptureSourceDocument { .. }
         | RetrySourceDocumentCapture { .. }
+        | CheckKeptSignature { .. }
         | ValidateKeptSource { .. }
         | RevealValidationEvidence { .. }
         // Joining a place is a trust act, not a session act, so it sits at the

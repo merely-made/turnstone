@@ -18,6 +18,7 @@ pub enum Intent {
     SelectRevision(KeptSource, Uuid),
     FollowLive(KeptSource),
     OpenEvidence(EvidenceTarget),
+    CheckSignature(crate::kept_signature::Target, crate::kept_signature::Choice),
 }
 
 impl Intent {
@@ -47,6 +48,7 @@ impl Intent {
                 pane, source, shapes: Shapes::FollowLive,
             },
             Self::OpenEvidence(target) => Action::RevealValidationEvidence { pane, target },
+            Self::CheckSignature(target, choice) => Action::CheckKeptSignature { pane, target, choice },
         }
     }
 }
@@ -213,6 +215,7 @@ pub(super) struct State {
     pub(super) result: Option<Result<Report, String>>,
     selected: Option<u64>,
     open_error: Option<String>,
+    pub(super) signature: super::signature::State,
 }
 
 impl State {
@@ -228,9 +231,17 @@ impl State {
             self.result = None;
             self.selected = None;
             self.open_error = None;
+            self.signature = super::signature::State::default();
         }
         self.member = member;
         self.kept = kept;
+        if let Some(page) = page
+            && self.kept.as_ref().is_some_and(|kept| kept.capture_hash == page.capture_hash)
+        {
+            self.signature.scripts.clone_from(&page.scripts);
+        } else {
+            self.signature.scripts.clear();
+        }
         let structured = page.and_then(|page| page.structured.as_ref());
         self.has_claims = structured
             .is_some_and(|input| !input.blocks.is_empty() || !input.diagnostics.is_empty());
@@ -290,7 +301,7 @@ pub(crate) fn claim_preview(claims: &PageClaims) -> Option<DetailSection> {
     Some(DetailSection::new(title, rows))
 }
 
-fn note(text: impl Into<String>) -> SwatchView {
+pub(super) fn note(text: impl Into<String>) -> SwatchView {
     Box::new(
         cambium::el::<_, SwatchState, ()>("div", text.into())
             .attr("style", "padding: 3px 12px; font-size: 12px;"),
@@ -298,11 +309,19 @@ fn note(text: impl Into<String>) -> SwatchView {
 }
 
 fn button(label: impl Into<String>, intent: Intent) -> SwatchView {
+    keyed_button(label, None, intent)
+}
+
+pub(super) fn keyed_button(label: impl Into<String>, key: Option<String>, intent: Intent) -> SwatchView {
+    let mut control = cambium::el::<_, SwatchState, ()>("button", label.into())
+        .attr("type", "button")
+        .attr("class", "shell-control")
+        .attr("style", "margin: 2px 12px;");
+    if let Some(key) = key {
+        control = control.attr("data-key", key);
+    }
     Box::new(cambium::on_click(
-        cambium::el::<_, SwatchState, ()>("button", label.into())
-            .attr("type", "button")
-            .attr("class", "shell-control")
-            .attr("style", "margin: 2px 12px;"),
+        control,
         move |state: &mut SwatchState, _: cambium::PointerClick| {
             state.pending.push(SwatchIntent::Validation(intent.clone()));
         },
@@ -338,6 +357,7 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
         }
         return rows;
     };
+    rows.extend(super::signature::controls(&state.signature, source));
     if state.pending.is_some() {
         rows.push(note("Validating kept source…"));
     } else if displayed.is_none_or(|report| report.historical.is_none()) {

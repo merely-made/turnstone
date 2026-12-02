@@ -135,6 +135,13 @@ impl App {
             Action::CapturePage { member } => vec![Effect::CaptureContent { node: member }],
             Action::CaptureSourceDocument { target } => self.begin_source_capture(target),
             Action::RetrySourceDocumentCapture { request } => self.retry_source_capture(request),
+            Action::CheckKeptSignature { pane, target, choice } => {
+                if self.admits_neighborhood_validation(pane, &target.source) {
+                    vec![Effect::CheckKeptSignature { pane, target, choice }]
+                } else {
+                    Vec::new()
+                }
+            },
             Action::ValidateKeptSource { pane, source, shapes } => self.validate_kept_source(pane, source, shapes),
             Action::RevealValidationEvidence { pane, target } => self.reveal_validation_evidence(pane, target),
             Action::SearchSavedSources => self.search_saved_sources(),

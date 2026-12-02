@@ -18,8 +18,12 @@ relicensed, and nothing here receives a Merely copyright line.
 
 | Path | License | Upstream | Notice files |
 |---|---|---|---|
+| `src/kept_signature/contexts/credentials-v2.jsonld` | W3C Software and Document (2023) | [Verifiable Credentials v2](https://www.w3.org/ns/credentials/v2) | [Context notices](src/kept_signature/contexts/NOTICE.md) |
+| `src/kept_signature/contexts/examples-v2.jsonld` | W3C Software and Document (2023) | [Verifiable Credentials examples v2](https://www.w3.org/ns/credentials/examples/v2) | [Context notices](src/kept_signature/contexts/NOTICE.md) |
+| `src/kept_signature/contexts/citizenship-v4rc1.jsonld` | W3C Software and Document (2015) | [W3C CCG Citizenship Vocabulary](https://w3id.org/citizenship/v4rc1) | [Context notices](src/kept_signature/contexts/NOTICE.md) |
+| `src/kept_signature/contexts/LICENSE-W3C-2023` | Upstream license text | [W3C](https://www.w3.org/copyright/software-license-2023/) | Included in full |
 
-**Empty, as of 2026-09-03.** Turnstone vendors nothing. The sweep plan's
+The table was empty at the 2026-09-03 sweep. The sweep plan's
 invariant 1 discovery — `Copyright` unqualified, `Licensed under`,
 `Permission is hereby granted`, `Apache License`, and any SPDX line naming
 something other than MPL-2.0 — was run over every tracked file and returned
@@ -27,9 +31,8 @@ hits only inside the repository's own `LICENSE-MIT` and `LICENSE-APACHE`,
 which were Mark's own dual-license texts and are removed by this sweep. The
 scenario fixtures under `scenarios/fixtures/` (PowerShell servers, Lua
 handlers, HTML and Gemini pages, the `app_core_guest.wasm` guest) are Mark's
-own test material, not imports. Turnstone's third-party code all arrives as
-Cargo dependencies, which carry their own terms in their own registries and
-are not part of this tree.
+own test material. At the time, third-party code came through Cargo
+dependencies carrying their own terms.
 
 ## Derivatives carrying MPL-2.0 with an upstream notice retained
 

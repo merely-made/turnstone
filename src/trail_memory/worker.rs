@@ -50,6 +50,12 @@ pub(super) fn run(
                     &limits,
                 ))));
             },
+            TrailCommand::CheckKeptSignature(request) => {
+                out.emit(Update::KeptSignatureChecked(Box::new(request.run(
+                    &current_dir, current_capture_generation, custody.as_ref(),
+                    sealed_store.as_ref(), &limits,
+                ))));
+            },
             TrailCommand::ValidateKeptSource(request) => {
                 out.emit(request.run(
                     &current_dir,

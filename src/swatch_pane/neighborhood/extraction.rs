@@ -182,6 +182,7 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
     };
     let mut page = Page {
         address: address.to_string(),
+        capture_hash: hash.into(),
         ..Page::default()
     };
     if document.body.len() > MAX_HTML_BYTES {
@@ -199,6 +200,13 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
     )
     .expect("all-script selection accepts an empty document");
     let blocks = &extracted.blocks;
+    page.scripts = blocks.iter().map(|block| {
+        super::super::signature::Script {
+            order: block.document_order,
+            label: block.element_id.clone().filter(|id| !id.is_empty())
+                .unwrap_or_else(|| format!("JSON-LD block {}", block.document_order + 1)),
+        }
+    }).collect();
     let max_links = if blocks.is_empty() {
         MAX_CLAIMS
     } else {
