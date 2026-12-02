@@ -21,16 +21,8 @@ reason = "Explicit, finite two-independent-window shared-device recovery gate. E
 # exceptions are carried verbatim from Mere's line-ceiling.toml.
 
 [[exception]]
-path = "ports/graphshell/src/alembic_workshop.rs"
-reason = "Graphshell's evidence-brief embedding through its sole MereHost graph writer. Existing source-size debt; a responsibility split must preserve Store, GraphshellWorkshop and existing module visibility."
-
-[[exception]]
 path = "ports/graphshell/src/app.rs"
 reason = "Graphshell's reference-host composition over local and remote projections. Existing source-size debt; a responsibility split must preserve AppError, GraphshellApp and existing module visibility."
-
-[[exception]]
-path = "ports/graphshell/src/bin/graphshell_alembic.rs"
-reason = "Public evidence-brief workshop through Graphshell's canonical MereHost. Existing source-size debt; a responsibility split must preserve OwnerMode, CustodyObserver, Command and existing module visibility."
 
 [[exception]]
 path = "ports/graphshell/src/bin/graphshell_coop.rs"

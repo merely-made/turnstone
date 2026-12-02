@@ -4,17 +4,27 @@
 use super::*;
 
 pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
+    let is_collapsible_empty = |k: &str, v: &str| {
+        v.trim().eq_ignore_ascii_case("none")
+            && !matches!(k, "Focused node" | "Content state")
+    };
+    let hidden_empty: usize = state
+        .sections
+        .iter()
+        .flat_map(|s| s.rows.iter())
+        .filter(|(k, v)| is_collapsible_empty(k, v))
+        .count();
     let sections: Vec<DetailSection> = state
         .sections
         .iter()
-        .map(|s| {
-            DetailSection::new(
-                s.title.clone(),
-                s.rows
-                    .iter()
-                    .map(|(k, v)| DetailRow::new(k.clone(), v.clone()))
-                    .collect(),
-            )
+        .filter_map(|s| {
+            let rows: Vec<DetailRow> = s
+                .rows
+                .iter()
+                .filter(|(k, v)| state.show_empty_fields || !is_collapsible_empty(k, v))
+                .map(|(k, v)| DetailRow::new(k.clone(), v.clone()))
+                .collect();
+            (!rows.is_empty() || s.rows.is_empty()).then(|| DetailSection::new(s.title.clone(), rows))
         })
         .collect();
     let clip_label = match (&state.clip_target, state.clip_offer.is_some()) {
@@ -157,6 +167,28 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                 source_button,
                 source_status,
                 detail_panel(&sections),
+                (hidden_empty > 0).then(|| {
+                    let label = if state.show_empty_fields {
+                        "Hide empty fields".to_string()
+                    } else if hidden_empty == 1 {
+                        "Show 1 empty field".to_string()
+                    } else {
+                        format!("Show {hidden_empty} empty fields")
+                    };
+                    button(label, |state: &mut InspectorState, _| {
+                        state.show_empty_fields = !state.show_empty_fields;
+                        None::<InspectorIntent>
+                    })
+                    .attr("class", "shell-control")
+                    .attr(
+                        "aria-expanded",
+                        if state.show_empty_fields {
+                            "true"
+                        } else {
+                            "false"
+                        },
+                    )
+                }),
                 button("Research tools", |state: &mut InspectorState, _| {
                     state.research_expanded = !state.research_expanded;
                     None::<InspectorIntent>

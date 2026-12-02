@@ -30,6 +30,7 @@ impl InspectorPane {
             }],
             viewer_expanded: false,
             research_expanded: false,
+            show_empty_fields: false,
             clip_target: None,
             clip_offer: None,
             note_choice: None,

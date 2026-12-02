@@ -55,6 +55,7 @@ struct InspectorState {
     viewer_options: Vec<crate::inspector_controls::ViewerOption>,
     viewer_expanded: bool,
     research_expanded: bool,
+    show_empty_fields: bool,
     clip_target: Option<String>,
     clip_offer: Option<uuid::Uuid>,
     clip_status: String,

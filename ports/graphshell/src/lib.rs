@@ -9,9 +9,6 @@
 //! G1 adds a native semantic view over the portable client state. Networking,
 //! product models, and source authority remain injected at the edge.
 
-#[cfg(all(feature = "alembic-workshop", not(target_arch = "wasm32")))]
-pub mod alembic_workshop;
-
 #[cfg(feature = "editable-blocks")]
 pub mod block_editing;
 #[cfg(feature = "editable-blocks")]
@@ -19,7 +16,7 @@ pub mod block_pane;
 pub mod bound_actions;
 #[cfg(feature = "sheet-theme")]
 pub mod sheet_theme;
-#[cfg(any(feature = "native", feature = "alembic-workshop-private"))]
+#[cfg(feature = "native")]
 pub use graphshell_door::declaration;
 
 // pandect's kernel-specialised loads over this crate's graph, through their

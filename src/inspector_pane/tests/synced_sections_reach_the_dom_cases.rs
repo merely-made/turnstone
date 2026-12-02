@@ -544,3 +544,40 @@ fn long_inspector_value_wraps_and_later_controls_remain_reachable() {
         }]
     );
 }
+
+#[test]
+fn empty_secondary_rows_collapse_behind_show_empty_fields_toggle() {
+    let mut pane = InspectorPane::new();
+    pane.runner.update(|state| {
+        state.sections = vec![InspectorSection {
+            title: "Node".into(),
+            rows: vec![
+                ("Title".into(), "Field Notes".into()),
+                ("Tags".into(), "none".into()),
+                ("Mime hint".into(), "none".into()),
+            ],
+        }];
+        state.viewport_w = 400.0;
+        state.viewport_h = 600.0;
+    });
+    pane.scene(400, 600, 1.0);
+    assert_eq!(
+        pane.dom.borrow().all_with_class(pane.dom.borrow().document(), "detail-row").len(),
+        1,
+        "secondary ': none' rows should be hidden by default"
+    );
+    let (x, y) = pane
+        .selector_point(
+            &taproot::Selector::role("button")
+                .containing("Show 2 empty fields")
+                .on_surface("inspector"),
+        )
+        .unwrap()
+        .expect("empty-fields toggle button must be visible");
+    pane.click(x, y, 400, 600);
+    assert_eq!(
+        pane.dom.borrow().all_with_class(pane.dom.borrow().document(), "detail-row").len(),
+        3,
+        "clicking Show 2 empty fields should reveal the hidden rows"
+    );
+}
