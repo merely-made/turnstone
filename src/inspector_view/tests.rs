@@ -266,3 +266,55 @@ fn closing_content_drops_the_facts() {
     assert!(lines.iter().any(|l| l == "Content state: none"));
     assert!(!lines.iter().any(|l| l.starts_with("Engine")));
 }
+
+#[test]
+fn inspector_reads_published_resident_graph_record_card() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://resident/notes".into()));
+    let resident_pane = app
+        .frisket
+        .iter_leaves()
+        .find_map(|(id, content, _)| {
+            (content.kind_id().as_str() == crate::resident_graph::PANE_KIND).then_some(id)
+        })
+        .expect("resident graph pane should open");
+    app.update(Action::SummonPane(crate::panes::PaneKindId::new(
+        crate::panes::kind::INSPECTOR,
+    )));
+    let inspector_pane = app
+        .frisket
+        .iter_leaves()
+        .find_map(|(id, content, _)| {
+            matches!(content, crate::panes::PaneContent::Inspector).then_some(id)
+        })
+        .expect("inspector pane should open");
+    app.active_pane = Some(resident_pane);
+    app.external_records.publish(
+        &crate::resident_graph::resident_mirror_key("notes"),
+        crate::resident_graph::ExternalRecordSnapshot {
+            kind_label: crate::resident_graph::LABEL,
+            graph_title: "Resident graph: notes".into(),
+            status: "ready".into(),
+            focused_id: Some("urn:example:rec-1".into()),
+            card: Some(chirograph::PortableCardV1 {
+                title: "Field Notes".into(),
+                values: vec![chirograph::CardValueV1 {
+                    label: "Address".into(),
+                    value: "https://example.org/notes".into(),
+                }],
+                badges: Vec::new(),
+                media: Vec::new(),
+            }),
+        },
+    );
+    let sections = inspector_sections_for_pane(&app, inspector_pane);
+    assert!(sections.iter().any(|s| {
+        s.title == "Resident graph"
+            && s.rows.iter().any(|(k, v)| k == "Graph" && v == "Resident graph: notes")
+            && s.rows.iter().any(|(k, v)| k == "Focused record" && v == "Field Notes")
+    }));
+    assert!(sections.iter().any(|s| {
+        s.title == "Record"
+            && s.rows.iter().any(|(k, v)| k == "Address" && v == "https://example.org/notes")
+    }));
+}

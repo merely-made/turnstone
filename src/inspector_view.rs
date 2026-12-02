@@ -47,6 +47,9 @@ pub fn inspector_sections(app: &App) -> Vec<InspectorSection> {
 /// Build the inspector from the pane's followed context. The Inspector is a
 /// follower: it does not read a process-wide canvas selection.
 pub fn inspector_sections_for_pane(app: &App, pane: crate::panes::PaneId) -> Vec<InspectorSection> {
+    if let Some(snapshot) = external_record_for_pane(app, pane) {
+        return external_record_sections(app, &snapshot);
+    }
     let context = app.follower_context(pane);
     let graph_id = context
         .and_then(|context| context.graph)
@@ -54,6 +57,77 @@ pub fn inspector_sections_for_pane(app: &App, pane: crate::panes::PaneId) -> Vec
     let canvas = graph_id.and_then(|graph| app.graph_runtimes.canvas(graph));
     let member = inspector_member(app, pane);
     inspector_sections_for_context(app, canvas, member)
+}
+
+fn external_record_for_pane(
+    app: &App,
+    pane: crate::panes::PaneId,
+) -> Option<crate::resident_graph::ExternalRecordSnapshot> {
+    let target = match app.pane_binding_spec(pane).map(|spec| spec.context) {
+        Some(crate::panes::ContextBinding::Follow(target)) => target,
+        _ => app.active_pane?,
+    };
+    if target == pane {
+        return None;
+    }
+    let space = app.space_of(target)?;
+    let source = app
+        .blueprint_space(space)
+        .and_then(|bp| bp.pane(target))
+        .map(|spec| spec.source.clone())
+        .or_else(|| {
+            let layout = app.space(space)?;
+            let crate::panes::PaneNode::Workspace(frame) = &layout.root else {
+                return None;
+            };
+            let value = frame.descriptors.get(&target.0)?;
+            let spec: crate::panes::PaneSpec = serde_json::from_value(value.clone()).ok()?;
+            Some(spec.source)
+        })?;
+    let key = crate::resident_graph::mirror_key_for_source(&source)?;
+    app.external_records.get(&key)
+}
+
+fn external_record_sections(
+    app: &App,
+    snapshot: &crate::resident_graph::ExternalRecordSnapshot,
+) -> Vec<InspectorSection> {
+    let mut sections = vec![InspectorSection {
+        title: snapshot.kind_label.to_string(),
+        rows: vec![
+            ("Graph".to_string(), snapshot.graph_title.clone()),
+            ("Status".to_string(), snapshot.status.clone()),
+            (
+                "Focused record".to_string(),
+                snapshot
+                    .card
+                    .as_ref()
+                    .map(|card| card.title.clone())
+                    .or_else(|| snapshot.focused_id.clone())
+                    .unwrap_or_else(|| "none".to_string()),
+            ),
+        ],
+    }];
+    if let Some(card) = &snapshot.card {
+        let mut rows = vec![("Title".to_string(), card.title.clone())];
+        if let Some(id) = &snapshot.focused_id {
+            rows.push(("Record id".to_string(), id.clone()));
+        }
+        rows.extend(
+            card.values
+                .iter()
+                .map(|field| (field.label.clone(), field.value.clone())),
+        );
+        sections.push(InspectorSection {
+            title: "Record".to_string(),
+            rows,
+        });
+    }
+    sections.push(InspectorSection {
+        title: "Journal".to_string(),
+        rows: journal_rows(app),
+    });
+    sections
 }
 
 /// The member this Inspector follows, shared by readouts and editable controls.

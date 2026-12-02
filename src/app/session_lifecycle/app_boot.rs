@@ -71,6 +71,7 @@ impl App {
             graph_views: super::super::GraphPaneViews::default(),
             forme_runtimes: super::super::FormeRuntimePool::default(),
             pane_context: crate::panes::ContextIndex::default(),
+            external_records: crate::resident_graph::ExternalRecordMirror::default(),
             omnibar: OmnibarState::default(),
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),

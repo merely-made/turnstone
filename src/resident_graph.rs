@@ -25,10 +25,15 @@ use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSchemaId};
 
 mod actions;
+mod context_mirror;
 mod coop;
 mod kept;
 mod linked;
 mod worker;
+pub(crate) use context_mirror::{
+    CSS, ExternalRecordMirror, ExternalRecordSnapshot, INVITED_MIRROR_KEY, mirror_key_for_source,
+    resident_mirror_key, resident_route, status_label,
+};
 #[cfg(test)]
 pub(crate) use linked::open_fixture_graph;
 pub(crate) use linked::{LinkedRoutes, Share};
@@ -41,18 +46,6 @@ const GRAPH_LEAF: u64 = 0x6d65_7265;
 const TOOLBAR_HEIGHT: u32 = 32;
 const DETAIL_HEIGHT: u32 = 104;
 const RECONNECT: &str = "reconnect";
-pub(crate) const CSS: &str = "
-.resident-graph-toolbar { height: 32px; }
-.resident-graph { display: flex; flex-direction: column; color: var(--tabard-color-text, rgb(220, 226, 238)); }
-.resident-graph .mere-view-bar { padding-inline: 8px; }
-.resident-graph button:not(.graph-canvas-swatch-node) { color: inherit; background: var(--tabard-color-surface, rgb(28, 34, 50)); border: 1px solid var(--tabard-color-text-dim, rgb(120, 130, 150)); border-radius: 4px; padding: 3px 6px; }
-.resident-graph button[aria-pressed=true]:not(.graph-canvas-swatch-node) { background: var(--tabard-color-surface-2, rgb(45, 58, 81)); border-color: var(--tabard-color-primary, rgb(116, 166, 223)); }
-.resident-graph .mere-view-main > [role=status] { padding-inline: 8px; }
-.resident-graph-detail { box-sizing: border-box; padding: 6px 8px; height: 104px; overflow: auto; }
-.resident-graph-detail h3, .resident-graph-detail p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.resident-graph .mere-view-session, .resident-graph .mere-view-archive { padding: 4px; }
-.resident-graph .mere-view-notice { color: inherit; }
-";
 
 #[derive(Deserialize)]
 struct ResidentSource {
@@ -71,6 +64,7 @@ pub(crate) fn source(domain: &str) -> PaneSource {
 
 pub(crate) struct ResidentGraphProvider {
     linked_routes: LinkedRoutes,
+    external_records: ExternalRecordMirror,
     kind: PaneKindId,
     schema: SourceSchemaId,
     descriptor: SurfaceDescriptor,
@@ -84,9 +78,11 @@ impl ResidentGraphProvider {
         wake: armillary::Wake,
         open_address: actions::OpenAddress,
         linked_routes: LinkedRoutes,
+        external_records: ExternalRecordMirror,
     ) -> Self {
         Self {
             linked_routes,
+            external_records,
             kind: PaneKindId::new(PANE_KIND),
             schema: SourceSchemaId::new(SOURCE_SCHEMA),
             descriptor: SurfaceDescriptor {
@@ -147,8 +143,11 @@ impl SurfaceProvider for ResidentGraphProvider {
         let source: ResidentSource = serde_json::from_value(payload.payload.clone())
             .map_err(|error| invalid(error.to_string()))?;
         let route = resident_route(&source.domain);
+        let mirror_key = resident_mirror_key(&source.domain);
         let mut state = State {
             linked_routes: self.linked_routes.clone(),
+            external_records: self.external_records.clone(),
+            mirror_key,
             route,
             wake: self.wake.clone(),
             open_address: self.open_address.clone(),
@@ -177,21 +176,10 @@ impl SurfaceProvider for ResidentGraphProvider {
     }
 }
 
-fn resident_route(domain: &str) -> Result<AppRouteId, String> {
-    if domain.is_empty()
-        || !domain
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
-    {
-        return Err(
-            "Enter a resident graph domain using letters, digits, hyphens or underscores.".into(),
-        );
-    }
-    AppRouteId::new(format!("mere/{domain}")).map_err(|error| error.to_string())
-}
-
 struct State {
     linked_routes: LinkedRoutes,
+    external_records: ExternalRecordMirror,
+    mirror_key: String,
     route: Result<AppRouteId, String>,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
@@ -248,6 +236,20 @@ impl State {
         self.record = None;
         self.focused = None;
         self.view = MereViewState::default();
+        self.publish_context();
+    }
+
+    fn publish_context(&self) {
+        self.external_records.publish(
+            &self.mirror_key,
+            ExternalRecordSnapshot {
+                kind_label: LABEL,
+                graph_title: self.model.title.clone(),
+                status: status_label(&self.model.status),
+                focused_id: self.focused.clone(),
+                card: self.record.clone(),
+            },
+        );
     }
 
     fn request(&mut self, request: MereViewRequest) {
@@ -328,6 +330,7 @@ impl State {
                     self.kept.apply(&reply);
                 }
                 self.completed = read.completed;
+                self.publish_context();
             },
         }
     }

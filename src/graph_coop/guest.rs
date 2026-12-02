@@ -65,10 +65,14 @@ pub(crate) struct Provider {
     stylesheet: String,
     wake: armillary::Wake,
     visit: Option<Visit>,
+    external_records: crate::resident_graph::ExternalRecordMirror,
 }
 
 impl Provider {
-    pub(crate) fn new(wake: armillary::Wake) -> Self {
+    pub(crate) fn new(
+        wake: armillary::Wake,
+        external_records: crate::resident_graph::ExternalRecordMirror,
+    ) -> Self {
         Self {
             kind: PaneKindId::new(PANE_KIND),
             schema: SourceSchemaId::new(SOURCE_SCHEMA),
@@ -87,6 +91,7 @@ impl Provider {
             ),
             wake,
             visit: None,
+            external_records,
         }
     }
 
@@ -149,6 +154,7 @@ impl SurfaceProvider for Provider {
             }),
         };
         let state = State {
+            external_records: self.external_records.clone(),
             panel,
             model: MereViewModel {
                 title: LABEL.into(),
@@ -160,6 +166,7 @@ impl SurfaceProvider for Provider {
             cards: HashMap::new(),
             size: (1, 1),
         };
+        state.publish_context();
         Ok(Box::new(Session {
             descriptor: self.descriptor.clone(),
             runner: GenetAppRunner::new(dom, view as fn(&State) -> Child<State>, state),
@@ -171,6 +178,7 @@ impl SurfaceProvider for Provider {
 }
 
 struct State {
+    external_records: crate::resident_graph::ExternalRecordMirror,
     panel: Option<worker::Panel>,
     model: MereViewModel,
     view: MereViewState,
@@ -180,10 +188,24 @@ struct State {
 }
 
 impl State {
+    fn publish_context(&self) {
+        self.external_records.publish(
+            crate::resident_graph::INVITED_MIRROR_KEY,
+            crate::resident_graph::ExternalRecordSnapshot {
+                kind_label: LABEL,
+                graph_title: self.model.title.clone(),
+                status: crate::resident_graph::status_label(&self.model.status),
+                focused_id: self.focused.clone(),
+                card: self.record().cloned(),
+            },
+        );
+    }
+
     fn request(&mut self, request: MereViewRequest) {
         match request {
             MereViewRequest::Activate(key) if self.cards.contains_key(&key) => {
                 self.focused = Some(key);
+                self.publish_context();
             },
             MereViewRequest::Layout(layout) => {
                 self.model.layout = layout;
@@ -243,6 +265,7 @@ impl State {
             self.view = MereViewState::default();
         }
         self.model.layout = layout;
+        self.publish_context();
     }
 
     fn mere_view(&self) -> MereView<'_> {
