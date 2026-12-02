@@ -11,6 +11,9 @@ use mere::formats::parse::parse_turtle;
 use mere::profile::{lens::SelectionRecord, load::Limits};
 use oxrdf::{Graph, Triple};
 
+use super::schema;
+use mere::rules::ValidatedRuleSet;
+
 const MAX_SHAPES_BYTES: u64 = 128 * 1024;
 
 /// Keep the original Turtle receipt shape readable after an upgrade.
@@ -21,6 +24,8 @@ pub(super) enum StoredShapes {
         canonical_pack: String,
         selection: String,
         shape: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        interpretation: Option<Interpretation>,
     },
     Turtle {
         text: String,
@@ -31,6 +36,18 @@ pub(super) enum StoredShapes {
 pub(super) struct CheckedShapes {
     pub graph: Graph,
     pub pack_label: Option<String>,
+    pub rules: Option<ValidatedRuleSet>,
+    pub schema: Vec<schema::Stored>,
+}
+
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "version", deny_unknown_fields)]
+pub(super) enum Interpretation {
+    #[serde(rename = "1")]
+    Rdfs {
+        digest: String,
+        schema: Vec<schema::Stored>,
+    },
 }
 
 impl StoredShapes {
@@ -38,9 +55,15 @@ impl StoredShapes {
         match self {
             Self::Turtle { base, .. } => {
                 let name = url::Url::parse(base).ok().and_then(|url| {
-                    url.path_segments().and_then(|mut segments| segments.next_back()).map(str::to_owned)
+                    url.path_segments()
+                        .and_then(|mut segments| segments.next_back())
+                        .map(str::to_owned)
                 });
-                format!("Turtle {}", name.filter(|name| !name.is_empty()).unwrap_or_else(|| "shapes".into()))
+                format!(
+                    "Turtle {}",
+                    name.filter(|name| !name.is_empty())
+                        .unwrap_or_else(|| "shapes".into())
+                )
             },
             Self::Pack { shape, .. } => format!("Shape {shape}"),
         }
@@ -57,10 +80,18 @@ impl StoredShapes {
         Ok((shapes, checked))
     }
 
-    pub(super) fn read_pack(path: &Path) -> Result<(Self, CheckedShapes), String> {
+    pub(super) fn read_pack(
+        path: &Path,
+        schema: Vec<schema::Stored>,
+    ) -> Result<(Self, CheckedShapes), String> {
         let limits = Limits::default();
         let bytes = read_file(path, limits.max_pack_bytes as u64, "shape pack")?;
-        let profile = load_pack(&bytes, &limits)?;
+        let (profile, rules) = load_rule_pack(&bytes, &limits)?;
+        if rules.is_none() && !schema.is_empty() {
+            return Err(
+                "The chosen lens must enable RDFS before it can use schema sources.".into(),
+            );
+        }
         let mut shapes = profile.shapes();
         let selected = shapes.next().ok_or("The pack's lens selects no shapes.")?;
         if shapes.next().is_some() {
@@ -71,8 +102,12 @@ impl StoredShapes {
                 canonical_pack: STANDARD.encode(&bytes),
                 selection: selection_identity(profile.selection())?,
                 shape: selected.iri().to_owned(),
+                interpretation: rules.as_ref().map(|rules| Interpretation::Rdfs {
+                    digest: rule_identity(rules),
+                    schema: schema.clone(),
+                }),
             },
-            checked_pack(&profile, selected),
+            checked_pack(&profile, selected, rules, schema),
         ))
     }
 
@@ -90,12 +125,15 @@ impl StoredShapes {
                         .map(|quad| Triple::new(quad.subject, quad.predicate, quad.object))
                         .collect(),
                     pack_label: None,
+                    rules: None,
+                    schema: Vec::new(),
                 })
             },
             Self::Pack {
                 canonical_pack,
                 selection,
                 shape,
+                interpretation,
             } => {
                 let limits = Limits::default();
                 if canonical_pack.len() > 4 * limits.max_pack_bytes.div_ceil(3) {
@@ -104,13 +142,22 @@ impl StoredShapes {
                 let bytes = STANDARD
                     .decode(canonical_pack)
                     .map_err(|_| "The saved shape pack encoding is invalid.")?;
-                let profile = load_pack(&bytes, &limits)?;
+                let (profile, rules, schema) = match interpretation {
+                    None => (load_pack(&bytes, &limits)?, None, Vec::new()),
+                    Some(Interpretation::Rdfs { digest, schema }) => {
+                        let (profile, rules) = load_rule_pack(&bytes, &limits)?;
+                        let rules = rules
+                            .filter(|rules| rule_identity(rules) == *digest)
+                            .ok_or("The saved RDFS rule digest has changed.")?;
+                        (profile, Some(rules), schema.clone())
+                    },
+                };
                 if selection_identity(profile.selection())? != *selection {
                     return Err("The saved shape pack selection has changed.".into());
                 }
                 profile
                     .shape(shape)
-                    .map(|shape| checked_pack(&profile, shape))
+                    .map(|shape| checked_pack(&profile, shape, rules, schema))
                     .ok_or_else(|| "The saved shape pack no longer selects those shapes.".into())
             },
         }
@@ -127,12 +174,44 @@ fn selection_identity(selection: &SelectionRecord) -> Result<String, String> {
 fn checked_pack(
     profile: &mere_shacl::ShapeProfile,
     shape: &mere_shacl::PackedShape,
+    rules: Option<ValidatedRuleSet>,
+    schema: Vec<schema::Stored>,
 ) -> CheckedShapes {
     let pin = &profile.selection().lens;
     CheckedShapes {
         graph: shape.graph().clone(),
-        pack_label: Some(format!("Shape pack {} {}", pin.id, pin.version)),
+        pack_label: Some(format!(
+            "Shape pack {} {}{}",
+            pin.id,
+            pin.version,
+            if rules.is_some() { " · RDFS" } else { "" }
+        )),
+        rules,
+        schema,
     }
+}
+
+fn rule_identity(rules: &ValidatedRuleSet) -> String {
+    STANDARD.encode(rules.digest().0.to_multihash_bytes())
+}
+
+fn load_rule_pack(
+    bytes: &[u8],
+    limits: &Limits,
+) -> Result<(mere_shacl::ShapeProfile, Option<ValidatedRuleSet>), String> {
+    let shape_profile = load_pack(bytes, limits)?;
+    if !shape_profile.profile().lens.entail.rdfs {
+        return Ok((shape_profile, None));
+    }
+    let profile = mere_shacl::RuleShapeProfile::load_local(bytes, limits)
+        .map_err(|error| format!("Could not admit the rule and shape pack: {error}"))?;
+    let rules = profile
+        .rules
+        .into_iter()
+        .find(|set| set.iri == mere::profile::rdfs::RDFS_RULE_SET)
+        .ok_or("The lens requested RDFS but its first-party rules are unavailable.")?
+        .set;
+    Ok((profile.shapes, Some(rules)))
 }
 
 fn load_pack(bytes: &[u8], limits: &Limits) -> Result<mere_shacl::ShapeProfile, String> {
@@ -140,7 +219,7 @@ fn load_pack(bytes: &[u8], limits: &Limits) -> Result<mere_shacl::ShapeProfile, 
         .map_err(|error| format!("Could not admit the shape pack: {error}"))
 }
 
-fn read_file(path: &Path, limit: u64, description: &str) -> Result<Vec<u8>, String> {
+pub(super) fn read_file(path: &Path, limit: u64, description: &str) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)
         .and_then(|file| file.take(limit + 1).read_to_end(&mut bytes))

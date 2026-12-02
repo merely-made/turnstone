@@ -4,7 +4,9 @@
 use super::*;
 use crate::panes::PaneId;
 use crate::saved_sources::KeptSource;
-use crate::swatch_pane::validation::{EvidenceResponse, EvidenceTarget, Response, Shapes};
+use crate::swatch_pane::validation::{
+    EvidenceResponse, EvidenceTarget, KeptSchema, Response, Shapes,
+};
 use crate::trail_memory::{
     EvidenceRequest, TrailCommand, ValidationCommand as Command, ValidationRequest,
 };
@@ -19,14 +21,20 @@ impl Shell {
         if !self.app.admits_neighborhood_validation(pane, &source) {
             return;
         }
-        if matches!(shapes, Shapes::Choose | Shapes::ChoosePack | Shapes::File(_) | Shapes::Pack(_))
-            && self.renderers.gloss.get(&pane)
+        if shapes.changes_shapes()
+            && self
+                .renderers
+                .gloss
+                .get(&pane)
                 .is_some_and(|view| view.validation_is_historical(&source))
         {
             return;
         }
-        if matches!(shapes, Shapes::Choose | Shapes::ChoosePack) {
-            let pack = shapes == Shapes::ChoosePack;
+        if matches!(
+            shapes,
+            Shapes::Choose | Shapes::ChoosePack | Shapes::ChoosePackWithSchema { .. }
+        ) {
+            let pack = shapes != Shapes::Choose;
             let dialog = rfd::FileDialog::new();
             let dialog = if pack {
                 dialog
@@ -44,14 +52,55 @@ impl Shell {
                 .filter(|path| !path.is_empty())
                 .map(std::path::PathBuf::from);
             if let Some(path) = scenario_choice.or_else(|| dialog.pick_file()) {
+                let selected = match shapes {
+                    Shapes::ChoosePackWithSchema { kept, files } => {
+                        let mut schema = Vec::new();
+                        for source in kept {
+                            let Some(attempt) = self.app.admit_pinned_kept_source(&source) else {
+                                return;
+                            };
+                            let Some(stored) = attempt.stored.clone() else {
+                                return;
+                            };
+                            schema.push(KeptSchema {
+                                source,
+                                capture: attempt.request.clone(),
+                                stored,
+                            });
+                        }
+                        let files = if files {
+                            let scenario = std::env::var_os("TURNSTONE_SCENARIO")
+                                .and_then(|_| std::env::var_os("TURNSTONE_SCENARIO_SCHEMA_FILE"))
+                                .filter(|path| !path.is_empty())
+                                .map(|path| vec![std::path::PathBuf::from(path)]);
+                            let Some(files) = scenario.or_else(|| {
+                                rfd::FileDialog::new()
+                                    .set_title("Choose RDF schema files")
+                                    .add_filter(
+                                        "RDF",
+                                        &["ttl", "nt", "nq", "trig", "rdf", "xml", "jsonld"],
+                                    )
+                                    .pick_files()
+                            }) else {
+                                return;
+                            };
+                            files
+                        } else {
+                            Vec::new()
+                        };
+                        Shapes::PackWithSchema {
+                            path,
+                            files,
+                            kept: schema,
+                        }
+                    },
+                    Shapes::ChoosePack => Shapes::Pack(path),
+                    _ => Shapes::File(path),
+                };
                 self.act(Action::ValidateKeptSource {
                     pane,
                     source,
-                    shapes: if pack {
-                        Shapes::Pack(path)
-                    } else {
-                        Shapes::File(path)
-                    },
+                    shapes: selected,
                 });
             }
             return;
@@ -170,28 +219,44 @@ impl Shell {
         {
             return;
         }
-        let Some((origin, block, historical)) = self
+        let Some(report) = self
             .renderers
             .gloss
             .get(&pane)
             .and_then(|view| view.validation_evidence(&target))
-            .and_then(|report| {
-                let block = report
-                    .blocks
-                    .iter()
-                    .find(|block| block.document_order == target.order)?;
-                Some((report.origin.clone(), block.clone(), report.historical.map(|_| report.projection.revision().cursor.0)))
-            })
         else {
             return;
         };
+        let file_evidence = report.schema_files.contains(&target.order);
+        let block_evidence = if let Some(schema) = report.schema_blocks.get(&target.order) {
+            Some((
+                schema.source.clone(),
+                schema.origin.clone(),
+                schema.block.clone(),
+            ))
+        } else {
+            report
+                .blocks
+                .iter()
+                .find(|block| block.document_order == target.order)
+                .map(|block| (target.source.clone(), report.origin.clone(), block.clone()))
+        };
+        let historical = report
+            .historical
+            .map(|_| report.projection.revision().cursor.0);
         let result = result.and_then(|()| {
+            if file_evidence {
+                return Ok(());
+            }
+            let (source, origin, block) =
+                block_evidence.ok_or("The supporting source block is unavailable.")?;
+            let order = block.document_order;
             self.reveal_structured_source(
-                &target.source,
+                &source,
                 &origin,
-                &target.source.capture_hash,
+                &source.capture_hash,
                 std::slice::from_ref(&block),
-                target.order,
+                order,
                 historical,
             )
         });

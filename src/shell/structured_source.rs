@@ -204,7 +204,7 @@ impl Shell {
     ) -> Result<(), String> {
         self.reconcile_structured_source();
         if capture != admission.capture_hash
-            || self.app.admit_structured_validation(admission).is_none()
+            || self.app.admit_pinned_kept_source(admission).is_none()
         {
             return Err("The finding's source is no longer attached".into());
         }
@@ -245,7 +245,7 @@ impl Shell {
                 open.generation != self.app.source_capture_generation
                     || self
                         .app
-                        .admit_structured_validation(&open.admission)
+                        .admit_pinned_kept_source(&open.admission)
                         .is_none()
             });
         if expired {
