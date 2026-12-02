@@ -32,6 +32,20 @@ impl App {
         effects
     }
 
+    /// The page `owner`'s Workbench shows now: what the pane itself published,
+    /// before the selection of the Map it follows.
+    pub(super) fn active_tile(&self, owner: crate::panes::PaneId) -> Option<Uuid> {
+        self.pane_context
+            .resolve_context(
+                owner,
+                &crate::panes::ContextBinding::Own,
+                crate::panes::SourceSelector::Graph,
+            )
+            .and_then(|context| context.member)
+            .or_else(|| self.follower_context(owner).and_then(|context| context.member))
+            .or_else(|| self.graph_pane_focused_member(owner))
+    }
+
     /// Activate the tile after (or before) the active one in layout order.
     pub(super) fn cycle_tile(&mut self, back: bool) -> Vec<Effect> {
         let Some(owner) = self.workbench_owner_pane() else {
@@ -41,11 +55,7 @@ impl App {
             .workbench_for_pane(owner)
             .map(platen::Workbench::open_members)
             .unwrap_or_default();
-        let active = self
-            .follower_context(owner)
-            .and_then(|context| context.member)
-            .or_else(|| self.graph_pane_focused_member(owner));
-        match neighbour(&order, active, back) {
+        match neighbour(&order, self.active_tile(owner), back) {
             Some(member) => self.update(Action::WorkbenchActivate(member)),
             None => vec![Effect::Redraw],
         }

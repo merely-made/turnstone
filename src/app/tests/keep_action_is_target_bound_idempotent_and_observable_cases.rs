@@ -403,11 +403,11 @@ fn workbench_actions_flow_through_the_spine() {
     });
     assert_eq!(app.active_workbench().unwrap().slot_count(), 1);
     assert_eq!(app.active_workbench().unwrap().tile_count(), 2);
-    // Activate the buried tab; close the focused (beta) tile.
+    // Activate the buried tab; Close tile closes it, not Map's selection (D17).
     app.update(Action::WorkbenchActivate(a));
     app.update(Action::CloseWorkbenchTile);
     assert_eq!(app.active_workbench().unwrap().tile_count(), 1);
-    assert!(app.active_workbench().unwrap().has_tile(a));
+    assert!(app.active_workbench().unwrap().has_tile(b));
 }
 
 #[test]

@@ -514,6 +514,11 @@ pub enum EditKey {
     FrameClose,
     ReopenReading,
     BackTab,
+    /// A browser chord on a letter (`ctrl+t`), through the real key seam.
+    Ctrl(char),
+    NextTile,
+    PreviousTile,
+    Reload,
 }
 
 #[derive(Debug)]

@@ -67,6 +67,22 @@ fn find_chord_is_one_focus_routed_key_step() {
 }
 
 #[test]
+fn browser_chords_are_focus_routed_key_steps() {
+    let steps = parse("key ctrl+t\nkey ctrl+tab\nkey ctrl+shift+tab\nkey f5\nkey ctrl+w").unwrap();
+    assert!(matches!(
+        steps.as_slice(),
+        [
+            Step::Key(EditKey::Ctrl('t')),
+            Step::Key(EditKey::NextTile),
+            Step::Key(EditKey::PreviousTile),
+            Step::Key(EditKey::Reload),
+            Step::Key(EditKey::FrameClose),
+        ]
+    ));
+    assert!(parse("key ctrl+tt").is_err());
+}
+
+#[test]
 fn tab_is_a_focus_routed_key_step() {
     let steps = parse("key tab").unwrap();
     assert!(matches!(steps.as_slice(), [Step::Key(EditKey::Tab)]));

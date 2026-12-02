@@ -59,11 +59,15 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 "ctrl+s" => Step::Key(EditKey::Save),
                 "ctrl+f" => Step::Key(EditKey::Find),
                 "ctrl+d" => Step::Key(EditKey::KeepCommand),
-                _ => {
-                    return err(
-                        "key wants enter|escape|tab|backspace|delete|up|down|left|right|home|end|pagedown|pageup|space|shift+right|shift+left|shift+enter|ctrl+a|ctrl+s|ctrl+f|ctrl+d",
-                    );
-                }
+                "ctrl+tab" => Step::Key(EditKey::NextTile),
+                "ctrl+shift+tab" => Step::Key(EditKey::PreviousTile),
+                "f5" => Step::Key(EditKey::Reload),
+                _ => match rest.strip_prefix("ctrl+").map(str::as_bytes) {
+                    Some([letter @ b'a'..=b'z']) => Step::Key(EditKey::Ctrl(*letter as char)),
+                    _ => return err(
+                        "key wants enter|escape|tab|backspace|delete|up|down|left|right|home|end|pagedown|pageup|space|f5|shift+right|shift+left|shift+enter|shift+tab|ctrl+<letter>|ctrl+tab|ctrl+shift+tab|ctrl+f6|primary+shift+t",
+                    ),
+                },
             },
             "act" if !rest.is_empty() => Step::Act(rest.to_string()),
             "script" if !rest.is_empty() => Step::Script(rest.to_string()),

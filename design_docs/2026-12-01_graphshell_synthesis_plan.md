@@ -105,6 +105,12 @@ Mark, 2026-12-02, asked which labels D9 renames, with `Open node in Workbench` o
 
 Links: area chrome · applies graphshell_synthesis D9 · plans P2 · summary user-facing labels say page and tile; scenario scripts follow without aliases
 
+### graphshell_synthesis D17: Close tile closes the active tab (2026-12-02)
+
+Mark, 2026-12-02, asked which tile `Ctrl+W` closes when the tab in view differs from the node selected in Map, where it closed the Map-selected node's tile and a test pinned that: "The active tab". `Close tile` closes the tab the Workbench shows (the pane's own published member) and falls back to Map's selection only when the Workbench has published none. `Next tile` and `Previous tile` read the same active tab.
+
+Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary Close tile closes the tab in view, not Map's selection
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -281,6 +287,8 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-02: the UI names one thing eight ways (document, node, reading, tile, tab, page, source, member), as in `Read document`, `Open node in Workbench`, `Close workbench tile`, `Reopen closed reading` and `Reading tabs` (D9).
 - 2026-12-02: a clicked link is not in-place navigation. `Canvas::follow_link` adds a node (or selects the one already holding that address) and a hyperlink edge with a `LinkClick` transition; `Canvas::navigate_member` is the only path that keeps the node and grows its history. D13's card described the first as the second.
 - 2026-12-02: labels outside D16's table still say document: `Document connections`, `Document graph navigation`, `No arranged documents`, `Search document graph`. `ports/graphshell` strings are untouched.
+- 2026-12-02: a Workbench pane's active tile is what the pane itself published (`ContextBinding::Own`). `follower_context` answers with the selection of the Map it follows, which goes stale as soon as a tile is activated without moving that selection. `Close tile` read the stale one, so after switching tiles it closed a tile other than the one in view, which one test pinned as intended (D17 rules the other way); found by the headed chord run.
+- 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run; not investigated.
 
 ## Progress
 
@@ -297,3 +305,4 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-02: the `SurfaceRecord` cut landed (`9fb5f022`; D1, D4, D7). Plan reviewed against the tree: P3's status, the drawer share constant, D7's missing answer, the D8 and D3 contradictions in the Unified UI specification, retired-file leftovers and two counts corrected. D9–D12 recorded and Unified UI §7 (browser basics) added, owed under P2.
 - 2026-12-02: D13–D16 recorded. The D12 chords run from one table ([browser_chord.rs](../src/shell/keys/browser_chord.rs)) ahead of page and pane key delivery, so Map, a page and a pane share them; the page-focus copy is gone. `New tile`, `Next tile` and `Previous tile` are actions with palette rows (D14). D16's renames are applied across `src`, `tests` and `scenarios` with no aliases. Owed from this slice: `Ctrl+J` summons Overview without bringing Downloads into view (D15), since Overview has no section scroll.
 - 2026-12-02: D13's mechanism ruled and built. The Omnibar remembers the page that held focus when it opened; a committed address replaces that page in its own node and focus returns to it. Reload's two halves (`forget_page`, `respawn_content`) are shared with it. Verified by a reducer test, not a headed run.
+- 2026-12-02: headed chord run. [browser_chords.scn](../scenarios/browser_chords.scn) drives `Ctrl+L`, `T`, `Tab`, `Shift+Tab`, `W`, `Shift+T`, `H` and `J` through the real key seam and passes (`Code/testing/turnstone/browser_chords/`); the scenario `key` verb learned `ctrl+<letter>`, `ctrl+tab`, `ctrl+shift+tab` and `f5`. Two faults it found are fixed: the chords ran ahead of a focused frame header's keys, so `Ctrl+W` there closed a tile instead of the frame (`frame_controls_keyboard.scn` passes again), and `Next tile` read Map's selection for the active tile, as `Close tile` did (D17). Not covered headed: `Ctrl+L` on a focused page (the offline tiles have no page to focus), `Ctrl+N`, `Ctrl+D`, `F5`. `frame_controls_accessibility.scn` and `frame_controls_reopen.scn` fail at a frame accessibility action and at `Ctrl+F6` on a one-pane window; neither step reaches the chord table, and no run from before this work was taken to compare.

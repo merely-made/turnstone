@@ -280,11 +280,7 @@ impl App {
         let Some(owner) = self.workbench_owner_pane() else {
             return vec![Effect::Redraw];
         };
-        let member = self
-            .follower_context(owner)
-            .and_then(|context| context.member)
-            .or_else(|| self.graph_pane_focused_member(owner));
-        let Some(member) = member else {
+        let Some(member) = self.active_tile(owner) else {
             return vec![Effect::Redraw];
         };
         self.close_reading_view(crate::reading_view::ReadTarget {

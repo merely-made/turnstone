@@ -205,6 +205,11 @@ impl Shell {
             EditKey::Save => (WinitKey::Character("s".into()), true),
             EditKey::Find => (WinitKey::Character("f".into()), true),
             EditKey::KeepCommand => (WinitKey::Character("d".into()), true),
+            EditKey::Ctrl(letter) => (WinitKey::Character(letter.to_string().into()), true),
+            EditKey::NextTile | EditKey::PreviousTile => {
+                (WinitKey::Named(WinitNamedKey::Tab), true)
+            },
+            EditKey::Reload => (WinitKey::Named(WinitNamedKey::F5), false),
         };
         let previous_ctrl = self.ctrl;
         let previous_meta = self.meta;
@@ -217,6 +222,7 @@ impl Shell {
                 | EditKey::ShiftLeft
                 | EditKey::ShiftEnter
                 | EditKey::ReopenReading
+                | EditKey::PreviousTile
         );
         self.ctrl |= ctrl;
         // Match the text accompanying a native winit key press. In

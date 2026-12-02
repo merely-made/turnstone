@@ -163,6 +163,10 @@ impl Shell {
             }
             return;
         }
+        // A focused frame header keeps its own keys: Ctrl+W there closes the frame.
+        if self.deliver_frame_key(slot, size, key) {
+            return;
+        }
         // The browser chords run from Map, a page and a pane alike (D12).
         if !self.app.omnibar.open
             && !self.app.document_find.open
@@ -171,9 +175,6 @@ impl Shell {
             if let Some(action) = self.chord_action(chord) {
                 let _ = self.act_command(action);
             }
-            return;
-        }
-        if self.deliver_frame_key(slot, size, key) {
             return;
         }
         // Page zoom on the focused document, beside Ctrl+F because it is the
