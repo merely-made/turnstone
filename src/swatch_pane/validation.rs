@@ -14,6 +14,7 @@ pub enum Intent {
     Keep(SourceCaptureTarget),
     Validate(KeptSource),
     ValidateWithPack(KeptSource),
+    ValidateWithSchema(KeptSource, Vec<KeptSource>, bool),
     Reopen(KeptSource),
     SelectRevision(KeptSource, Uuid),
     FollowLive(KeptSource),
@@ -36,16 +37,25 @@ impl Intent {
                 source,
                 shapes: Shapes::ChoosePack,
             },
+            Self::ValidateWithSchema(source, kept, files) => Action::ValidateKeptSource {
+                pane,
+                source,
+                shapes: Shapes::ChoosePackWithSchema { kept, files },
+            },
             Self::Reopen(source) => Action::ValidateKeptSource {
                 pane,
                 source,
                 shapes: Shapes::Reopen,
             },
             Self::SelectRevision(source, id) => Action::ValidateKeptSource {
-                pane, source, shapes: Shapes::SelectRevision(id),
+                pane,
+                source,
+                shapes: Shapes::SelectRevision(id),
             },
             Self::FollowLive(source) => Action::ValidateKeptSource {
-                pane, source, shapes: Shapes::FollowLive,
+                pane,
+                source,
+                shapes: Shapes::FollowLive,
             },
             Self::OpenEvidence(target) => Action::RevealValidationEvidence { pane, target },
             Self::CheckSignature(target, choice) => Action::CheckKeptSignature { pane, target, choice },
@@ -57,11 +67,41 @@ impl Intent {
 pub enum Shapes {
     Choose,
     ChoosePack,
+    ChoosePackWithSchema {
+        kept: Vec<KeptSource>,
+        files: bool,
+    },
     File(std::path::PathBuf),
     Pack(std::path::PathBuf),
+    PackWithSchema {
+        path: std::path::PathBuf,
+        files: Vec<std::path::PathBuf>,
+        kept: Vec<KeptSchema>,
+    },
     Reopen,
     SelectRevision(Uuid),
     FollowLive,
+}
+
+impl Shapes {
+    pub(crate) fn changes_shapes(&self) -> bool {
+        matches!(
+            self,
+            Self::Choose
+                | Self::ChoosePack
+                | Self::ChoosePackWithSchema { .. }
+                | Self::File(_)
+                | Self::Pack(_)
+                | Self::PackWithSchema { .. }
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct KeptSchema {
+    pub source: KeptSource,
+    pub capture: crate::source_capture::CaptureRequest,
+    pub stored: crate::action::StoredSourceDocument,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,11 +191,19 @@ impl SwatchPane {
     }
 
     pub(crate) fn validation_is_historical(&self, source: &KeptSource) -> bool {
-        self.runner.state().neighborhood.as_ref().is_some_and(|selection| {
-            selection.validation.kept.as_ref() == Some(source)
-                && selection.validation.result.as_ref().and_then(|r| r.as_ref().ok())
-                    .is_some_and(|report| report.historical.is_some())
-        })
+        self.runner
+            .state()
+            .neighborhood
+            .as_ref()
+            .is_some_and(|selection| {
+                selection.validation.kept.as_ref() == Some(source)
+                    && selection
+                        .validation
+                        .result
+                        .as_ref()
+                        .and_then(|r| r.as_ref().ok())
+                        .is_some_and(|report| report.historical.is_some())
+            })
     }
 }
 
@@ -176,6 +224,14 @@ pub struct Report {
     pub diagnostics: Vec<String>,
     pub claims: Option<DetailSection>,
     pub findings: Vec<FindingView>,
+    pub(crate) schema_blocks: std::collections::BTreeMap<u64, SchemaBlock>,
+    pub(crate) schema_files: std::collections::BTreeSet<u64>,
+}
+
+pub(crate) struct SchemaBlock {
+    pub source: KeptSource,
+    pub origin: String,
+    pub block: fleece::EmbeddedJsonLdBlock,
 }
 
 pub struct RevisionChoice {
@@ -186,13 +242,19 @@ pub struct RevisionChoice {
 
 fn revision_label(choice: &RevisionChoice, all: &[RevisionChoice]) -> String {
     let mut label = format!("View saved revision {} · {}", choice.cursor, choice.shapes);
-    let peers: Vec<_> = all.iter().filter(|other| {
-        other.id != choice.id && other.cursor == choice.cursor && other.shapes == choice.shapes
-    }).collect();
+    let peers: Vec<_> = all
+        .iter()
+        .filter(|other| {
+            other.id != choice.id && other.cursor == choice.cursor && other.shapes == choice.shapes
+        })
+        .collect();
     if !peers.is_empty() {
         let id = choice.id.to_string();
         let short = &id[..8];
-        let suffix = if peers.iter().any(|other| other.id.to_string().starts_with(short)) {
+        let suffix = if peers
+            .iter()
+            .any(|other| other.id.to_string().starts_with(short))
+        {
             id.as_str()
         } else {
             short
@@ -216,6 +278,9 @@ pub(super) struct State {
     selected: Option<u64>,
     open_error: Option<String>,
     pub(super) signature: super::signature::State,
+    schema_options: Vec<(KeptSource, String)>,
+    schema_selected: Vec<KeptSource>,
+    show_schema_choices: bool,
 }
 
 impl State {
@@ -232,6 +297,8 @@ impl State {
             self.selected = None;
             self.open_error = None;
             self.signature = super::signature::State::default();
+            self.schema_selected.clear();
+            self.show_schema_choices = false;
         }
         self.member = member;
         self.kept = kept;
@@ -242,6 +309,16 @@ impl State {
         } else {
             self.signature.scripts.clear();
         }
+        self.schema_options = self
+            .kept
+            .as_ref()
+            .map(|current| app.schema_page_choices(current))
+            .unwrap_or_default();
+        self.schema_selected.retain(|selected| {
+            self.schema_options
+                .iter()
+                .any(|(source, _)| source == selected)
+        });
         let structured = page.and_then(|page| page.structured.as_ref());
         self.has_claims = structured
             .is_some_and(|input| !input.blocks.is_empty() || !input.diagnostics.is_empty());
@@ -328,6 +405,46 @@ pub(super) fn keyed_button(label: impl Into<String>, key: Option<String>, intent
     ))
 }
 
+fn schema_toggle(label: String, source: KeptSource) -> SwatchView {
+    Box::new(cambium::on_click(
+        cambium::el::<_, SwatchState, ()>("button", label)
+            .attr("type", "button")
+            .attr("class", "shell-control")
+            .attr("style", "margin: 2px 12px;"),
+        move |state: &mut SwatchState, _: cambium::PointerClick| {
+            if let Some(selection) = &mut state.neighborhood {
+                let selected = &mut selection.validation.schema_selected;
+                if let Some(index) = selected.iter().position(|page| page == &source) {
+                    selected.remove(index);
+                } else {
+                    selected.push(source.clone());
+                }
+            }
+        },
+    ))
+}
+
+fn schema_picker(open: bool) -> SwatchView {
+    Box::new(cambium::on_click(
+        cambium::el::<_, SwatchState, ()>(
+            "button",
+            if open {
+                "Hide schema sources"
+            } else {
+                "Select schema sources…"
+            },
+        )
+        .attr("type", "button")
+        .attr("class", "shell-control")
+        .attr("style", "margin: 2px 12px;"),
+        move |state: &mut SwatchState, _: cambium::PointerClick| {
+            if let Some(selection) = &mut state.neighborhood {
+                selection.validation.show_schema_choices = !open;
+            }
+        },
+    ))
+}
+
 pub(super) fn controls(state: &State) -> Vec<SwatchView> {
     if !state.has_claims && state.kept.is_none() {
         return Vec::new();
@@ -367,8 +484,30 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
         ));
         rows.push(button(
             "Validate with shape pack…",
-            Intent::ValidateWithPack(source.clone()),
+            if state.schema_selected.is_empty() {
+                Intent::ValidateWithPack(source.clone())
+            } else {
+                Intent::ValidateWithSchema(source.clone(), state.schema_selected.clone(), false)
+            },
         ));
+        rows.push(schema_picker(state.show_schema_choices));
+        if state.show_schema_choices {
+            rows.push(button(
+                "Validate with shape pack and RDF files…",
+                Intent::ValidateWithSchema(source.clone(), state.schema_selected.clone(), true),
+            ));
+            for (schema, url) in &state.schema_options {
+                let selected = state.schema_selected.contains(schema);
+                let capture: String = schema.capture_hash.chars().take(8).collect();
+                rows.push(schema_toggle(
+                    format!(
+                        "{} as schema · {url} · {capture}",
+                        if selected { "Remove" } else { "Use" }
+                    ),
+                    schema.clone(),
+                ));
+            }
+        }
         rows.push(button(
             "Reopen validation for this capture",
             Intent::Reopen(source.clone()),
@@ -380,11 +519,18 @@ pub(super) fn controls(state: &State) -> Vec<SwatchView> {
             rows.push(note(format!(
                 "Source journal cursor {} · {}",
                 report.projection.revision().cursor.0,
-                if report.historical.is_some() { "Historical, read-only" } else { "Live" },
+                if report.historical.is_some() {
+                    "Historical, read-only"
+                } else {
+                    "Live"
+                },
             )));
             if report.historical.is_some() {
                 rows.push(note("Revalidated with the shapes saved for this revision."));
-                rows.push(button("Return to live validation", Intent::FollowLive(source.clone())));
+                rows.push(button(
+                    "Return to live validation",
+                    Intent::FollowLive(source.clone()),
+                ));
             }
             for revision in &report.revisions {
                 if report.historical != Some(revision.id) {
@@ -442,12 +588,26 @@ mod tests {
     #[test]
     fn saved_revision_labels_only_add_ids_when_the_labels_collide() {
         let choices = vec![
-            RevisionChoice { id: Uuid::from_u128(1), cursor: 3, shapes: "Turtle first.ttl".into() },
-            RevisionChoice { id: Uuid::from_u128(2), cursor: 3, shapes: "Turtle second.ttl".into() },
+            RevisionChoice {
+                id: Uuid::from_u128(1),
+                cursor: 3,
+                shapes: "Turtle first.ttl".into(),
+            },
+            RevisionChoice {
+                id: Uuid::from_u128(2),
+                cursor: 3,
+                shapes: "Turtle second.ttl".into(),
+            },
         ];
-        assert_eq!(revision_label(&choices[0], &choices), "View saved revision 3 · Turtle first.ttl");
+        assert_eq!(
+            revision_label(&choices[0], &choices),
+            "View saved revision 3 · Turtle first.ttl"
+        );
         let mut duplicates = choices;
         duplicates[1].shapes = duplicates[0].shapes.clone();
-        assert_ne!(revision_label(&duplicates[0], &duplicates), revision_label(&duplicates[1], &duplicates));
+        assert_ne!(
+            revision_label(&duplicates[0], &duplicates),
+            revision_label(&duplicates[1], &duplicates)
+        );
     }
 }

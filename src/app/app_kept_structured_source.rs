@@ -5,6 +5,28 @@ use super::*;
 use crate::saved_sources::{KeptSource, Key};
 
 impl App {
+    pub(crate) fn schema_page_choices(&self, current: &KeptSource) -> Vec<(KeptSource, String)> {
+        let mut choices: Vec<_> = self
+            .source_captures
+            .values()
+            .filter(|attempt| attempt.request.session == current.key.session)
+            .filter_map(|attempt| {
+                let kept = self.kept_structured_target(attempt)?;
+                (kept != *current).then(|| (kept, attempt.request.url.clone()))
+            })
+            .collect();
+        choices.sort_by(|(left, url), (right, other)| {
+            url.cmp(other)
+                .then_with(|| left.request.cmp(&right.request))
+        });
+        choices
+    }
+
+    pub(crate) fn admit_pinned_kept_source(&self, target: &KeptSource) -> Option<&CaptureAttempt> {
+        let attempt = self.source_captures.get(&target.request)?;
+        (self.kept_structured_target(attempt).as_ref() == Some(target)).then_some(attempt)
+    }
+
     pub(crate) fn kept_structured_source(&self, member: uuid::Uuid) -> Option<KeptSource> {
         let graph = self.graph_runtimes.graph_containing_member(member)?;
         let runtime = self.graph_runtimes.get(graph)?;

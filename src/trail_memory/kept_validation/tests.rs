@@ -393,6 +393,7 @@ fn legacy_validation_without_history_reopens_and_registers_its_current_revision(
 mod cross_script;
 #[path = "tests/html_manifest.rs"]
 mod html_manifest;
+mod inference;
 
 fn append_independent_source(
     journal: &Path,

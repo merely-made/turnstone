@@ -29,7 +29,7 @@ impl Key {
 }
 
 /// An exact, acknowledged Keep operation eligible for structured validation.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptSource {
     pub key: Key,
     pub request: uuid::Uuid,
