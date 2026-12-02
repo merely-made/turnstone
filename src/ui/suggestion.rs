@@ -29,6 +29,12 @@ pub enum Suggestion {
         title: Option<String>,
         at_ms: u64,
     },
+    /// Search the web for the typed text through the chosen provider (D19).
+    /// With no target, committing opens Settings and sends nothing.
+    Web {
+        query: String,
+        target: Option<super::web_search::WebTarget>,
+    },
     /// A muted hint row (empty states).
     Hint(&'static str),
     /// A protocol prompt. Dynamic text, but never a committable suggestion.

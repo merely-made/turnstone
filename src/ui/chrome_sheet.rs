@@ -32,6 +32,7 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .omni {{ background-color: var(--tabard-color-bg); border-color: var(--tabard-color-text-dim); }} \
         .omni-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); font-size: {z16:.2}px; }} \
         .omni-input .field-preedit {{ color: var(--tabard-color-secondary); }} \
+        .omni-input .omni-selected {{ color: var(--tabard-color-on-primary); background-color: var(--tabard-color-primary); }} \
         .omni-row {{ color: var(--tabard-color-text); font-size: {z14:.2}px; }} \
         .omni-row-sel {{ color: var(--tabard-color-on-primary); background-color: var(--tabard-color-primary); font-size: {z14:.2}px; }} \
         .omni-keep {{ color: var(--tabard-color-text-dim); border-color: var(--tabard-color-text-dim); font-size: {z11:.2}px; }} \

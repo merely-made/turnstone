@@ -134,7 +134,10 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
     {
         let input = el::<_, ChromeState, ChromeIntent>(
             "div",
-            caret_field_children::<ChromeState, ChromeIntent>(&state.omnibar_input, &[]),
+            caret_field_children::<ChromeState, ChromeIntent>(
+                &state.omnibar_input,
+                &state.omnibar_selection,
+            ),
         )
         .attr("class", "omni-input")
         .attr("data-key", crate::a11y::OMNIBAR_KEY);

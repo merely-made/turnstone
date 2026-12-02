@@ -1,0 +1,40 @@
+# Fresh private stores. The address line follows the pill: it opens holding
+# the pill's address, selected and quiet, and Enter replaces that page in its
+# own node (synthesis plan D23, D26, D27). Typing replaces the selection and
+# the web row leads; no provider is chosen, so nothing is sent (D18, D19).
+# Offline: mere:// fetches nothing.
+settle 12
+key escape
+resize 1180 800
+
+key ctrl+t
+type mere://line/one
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 13
+
+key ctrl+l
+settle 4
+assert omnibar open
+assert omnibar-text mere://line/one
+assert suggestions == 0
+capture line_selected
+
+type otter
+settle 4
+assert omnibar-text otter
+assert suggestions >= 1
+capture line_web_row
+key escape
+assert omnibar closed
+
+key ctrl+l
+type mere://line/two
+key enter
+settle 10
+assert omnibar closed
+assert focused line/two
+assert nodes == 13
+capture line_replaced
+assert snap capture-errors == 0

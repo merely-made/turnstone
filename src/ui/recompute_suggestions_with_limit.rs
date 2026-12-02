@@ -166,6 +166,12 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
+    // A line that opened holding its address stays quiet until edited (D23).
+    if state.all_selected {
+        state.selected = 0;
+        return;
+    }
+
     let text = state.text.trim();
 
     if let Some(rest) = text.strip_prefix('>') {
@@ -198,6 +204,12 @@ pub fn recompute_suggestions_with_limit(
         state.selected = 0;
         return;
     }
+
+    // The web row holds its own seat inside the limit, wherever it lands.
+    let web = state.web.as_ref().map(|lane| (lane.leads, lane.row(text)));
+    let from_page = state.page.is_some() || state.new_tile;
+    let seats = row_limit;
+    let row_limit = seats.saturating_sub(usize::from(web.is_some())).max(1);
 
     // Find: match existing nodes on label / host / url, newest visit first.
     let needle = text.to_lowercase();
@@ -280,11 +292,26 @@ pub fn recompute_suggestions_with_limit(
         state.suggestions.extend(recall_rows);
     }
 
+    state.suggestions.truncate(row_limit);
+    // From a page a typed address leads, whatever plain text does (D18).
+    let go = state
+        .suggestions
+        .iter()
+        .position(|row| matches!(row, Suggestion::Go { .. }));
+    if let (true, Some(at)) = (from_page, go) {
+        let row = state.suggestions.remove(at);
+        state.suggestions.insert(0, row);
+    }
+    match web {
+        Some((true, row)) if go.is_none() => state.suggestions.insert(0, row),
+        Some((_, row)) => state.suggestions.push(row),
+        None => {},
+    }
     if state.suggestions.is_empty() {
         state
             .suggestions
             .push(Suggestion::Hint("no matching nodes; enter an address"));
     }
-    state.suggestions.truncate(row_limit.max(1));
+    state.suggestions.truncate(seats.max(1));
     state.selected = state.selected.min(state.suggestions.len() - 1);
 }

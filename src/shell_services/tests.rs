@@ -84,13 +84,16 @@ fn blueprint_composition_changes_only_projection_choices() {
 }
 
 #[test]
-fn default_providers_and_shortcuts_are_registered_without_a_canvas() {
+fn default_providers_and_chords_are_registered_without_a_canvas() {
     let mut services = ShellServices::default();
     let commands = ShellProviderId::new("turnstone.actions");
     assert!(services.providers().get(&commands).is_some());
     assert_eq!(
-        services.shortcut_scope("K", true),
-        Some(OmnibarScope::Command)
+        services
+            .chrome()
+            .browser_chords
+            .command_for(KeyChord::parse("ctrl+k").unwrap()),
+        Some(BrowserCommand::Commands)
     );
     services.providers_mut().unregister(&commands);
     assert!(services.providers().get(&commands).is_none());

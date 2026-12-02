@@ -79,15 +79,15 @@ fn page_zoom_chords_bind_the_browser_keys_and_are_claimed() {
     assert_eq!(action("1"), None);
     assert_eq!(action("f"), None);
 
-    for value in [
-        "=", "+", "-", "_", "0", "f", "F", "l", "L", "k", "K", "r", "R",
-    ] {
+    for value in ["=", "+", "-", "_", "0", "f", "F"] {
         assert!(
             is_claimed_ctrl_chord(&WinitKey::Character(value.into())),
             "ctrl+{value} is claimed before the page sees it"
         );
     }
     assert!(!is_claimed_ctrl_chord(&WinitKey::Character("1".into())));
+    // The browser chords are configured, and asked through `browser_command`.
+    assert!(!is_claimed_ctrl_chord(&WinitKey::Character("l".into())));
     assert!(!is_claimed_ctrl_chord(&WinitKey::Named(
         WinitNamedKey::PageDown
     )));
@@ -97,8 +97,12 @@ fn page_zoom_chords_bind_the_browser_keys_and_are_claimed() {
 /// falls through to Map's plain keys.
 #[test]
 fn browser_chords_bind_the_conventional_keys() {
-    use BrowserChord::*;
-    let ctrl = |value: &str| BrowserChord::for_key(&WinitKey::Character(value.into()), true, false, false);
+    use crate::shell_services::{BrowserChords, BrowserCommand::*, KeyChord};
+    let chords = BrowserChords::default();
+    let run = |chords: &BrowserChords, key: &WinitKey, ctrl, alt, shift| {
+        browser_chord::key_chord(key, ctrl, alt, shift).and_then(|chord| chords.command_for(chord))
+    };
+    let ctrl = |value: &str| run(&chords, &WinitKey::Character(value.into()), true, false, false);
     for (value, chord) in [
         ("l", Address),
         ("k", Commands),
@@ -116,7 +120,7 @@ fn browser_chords_bind_the_conventional_keys() {
     assert_eq!(ctrl("f"), None, "find keeps its own lane");
     assert_eq!(ctrl("1"), None);
 
-    let named = |key, ctrl, alt, shift| BrowserChord::for_key(&WinitKey::Named(key), ctrl, alt, shift);
+    let named = |key, ctrl, alt, shift| run(&chords, &WinitKey::Named(key), ctrl, alt, shift);
     assert_eq!(named(WinitNamedKey::F5, false, false, false), Some(Reload));
     assert_eq!(named(WinitNamedKey::Tab, true, false, false), Some(NextTile));
     assert_eq!(named(WinitNamedKey::Tab, true, false, true), Some(PreviousTile));
@@ -126,9 +130,17 @@ fn browser_chords_bind_the_conventional_keys() {
     assert_eq!(named(WinitNamedKey::ArrowLeft, false, false, false), None);
 
     let key = WinitKey::Character("t".into());
-    assert_eq!(BrowserChord::for_key(&key, false, false, false), None);
-    assert_eq!(BrowserChord::for_key(&key, true, true, false), None, "AltGr");
-    assert_eq!(BrowserChord::for_key(&key, true, false, true), None, "reopen");
+    assert_eq!(run(&chords, &key, false, false, false), None);
+    assert_eq!(run(&chords, &key, true, true, false), None, "AltGr");
+    assert_eq!(run(&chords, &key, true, false, true), None, "reopen");
+
+    // A rebound command answers to its new chord and no longer to the old (D24).
+    let mut rebound = chords.clone();
+    rebound.set(Trail, KeyChord::parse_list("ctrl+y").unwrap());
+    let h = WinitKey::Character("h".into());
+    let y = WinitKey::Character("y".into());
+    assert_eq!(run(&rebound, &h, true, false, false), None);
+    assert_eq!(run(&rebound, &y, true, false, false), Some(Trail));
     assert_eq!(canvas_shortcut_action(&WinitKey::Character("h".into()), true), None);
     assert_eq!(
         canvas_shortcut_action(&WinitKey::Character("h".into()), false),

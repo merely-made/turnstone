@@ -54,7 +54,7 @@ thread_local! {
 
 #[path = "ui/omnibar_state.rs"]
 mod omnibar_state;
-pub use omnibar_state::OmnibarState;
+pub use omnibar_state::{AddressPage, OmnibarState};
 
 /// The chrome stylesheet: the palette card, its input line, and the
 /// suggestion rows. Accent values quote the node palette (selection amber)
@@ -541,6 +541,8 @@ use min_visible_rows::MIN_VISIBLE_ROWS;
 #[path = "ui/suggestion.rs"]
 mod suggestion;
 pub use suggestion::Suggestion;
+#[path = "ui/web_search.rs"]
+pub mod web_search;
 #[path = "ui/smolweb_input_prompt.rs"]
 mod smolweb_input_prompt;
 pub use smolweb_input_prompt::SmolwebInputPrompt;

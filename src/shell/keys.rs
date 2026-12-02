@@ -49,7 +49,6 @@ mod content_scroll_key;
 use content_scroll_key::content_scroll_key;
 #[path = "keys/browser_chord.rs"]
 mod browser_chord;
-use browser_chord::BrowserChord;
 #[path = "keys/canvas_shortcut_action.rs"]
 mod canvas_shortcut_action;
 #[path = "keys/shell_cambium_key.rs"]

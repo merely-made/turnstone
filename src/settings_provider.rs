@@ -26,6 +26,8 @@ mod owner;
 pub use owner::SharedApplicationSettingsOwner;
 
 mod binding;
+mod chords;
+mod omnibar;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
 mod receiving_tests;
@@ -83,6 +85,15 @@ fn invalid_choice(setting_id: &str, value: &str, options: &[(&str, &str)]) -> Se
         setting_id: setting_id.into(),
         message: format!("expected one of {choices}, got {value:?}"),
     }
+}
+
+/// Whether two settings differ in anything the shell-chrome revision covers.
+fn shell_chrome_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
+    a.ui_zoom != b.ui_zoom
+        || a.shellbar_edge != b.shellbar_edge
+        || a.shellbar_hidden != b.shellbar_hidden
+        || a.key_chords != b.key_chords
+        || omnibar::differs(a, b)
 }
 
 /// Adapts Turnstone's application settings store to the host projection.
@@ -415,6 +426,8 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 value: SettingValue::Number(f64::from(self.settings.cascade_budget)),
             },
         ]);
+        specs.extend(self.omnibar_specs());
+        specs.extend(self.chord_specs());
         Ok(specs)
     }
 
@@ -427,6 +440,14 @@ impl SettingsProvider for ApplicationSettingsProvider {
         Self::check_reference(reference)?;
         let mut candidate = self.current_write_base()?;
 
+        if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
+            .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
+        {
+            result?;
+            self.save_candidate(&candidate)?;
+            self.settings = candidate;
+            return Ok(());
+        }
         match (setting_id, value) {
             ("theme.id", SettingValue::Text(value)) => {
                 if let Some(error) = &self.theme_catalog.error {

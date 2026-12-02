@@ -51,6 +51,13 @@ pub struct ChromeSettings {
     /// setting the app must see change without a restart.
     cascade_budget: u32,
     pub(crate) engine_enablement: crate::engine_enablement::EngineEnableSet,
+    /// The stored Omnibar choices; unset ones take Turnstone's defaults.
+    omnibar_enter_page: Option<pandect::OmnibarEnter>,
+    omnibar_enter_map: Option<pandect::OmnibarEnter>,
+    omnibar_search: Option<String>,
+    omnibar_search_template: Option<String>,
+    /// The browser chords with the stored rebinds laid over the defaults.
+    browser_chords: crate::shell_services::BrowserChords,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -113,6 +120,11 @@ impl ChromeSettings {
             engine_enablement: crate::engine_enablement::EngineEnableSet::from_disabled(
                 &settings.disabled_engines,
             ),
+            omnibar_enter_page: settings.omnibar_enter_page,
+            omnibar_enter_map: settings.omnibar_enter_map,
+            omnibar_search: settings.omnibar_search.clone(),
+            omnibar_search_template: settings.omnibar_search_template.clone(),
+            browser_chords: crate::shell_services::BrowserChords::with_stored(&settings.key_chords),
         }
     }
 
@@ -165,6 +177,12 @@ impl ChromeSettings {
         };
         chrome.appearance.theme_typography = self.typography.clone();
         chrome.appearance.interface_font_properties = self.interface_font_properties.clone();
+        use crate::ui::web_search::{ENTER_FROM_MAP, ENTER_FROM_PAGE};
+        chrome.omnibar.enter_page = self.omnibar_enter_page.unwrap_or(ENTER_FROM_PAGE);
+        chrome.omnibar.enter_map = self.omnibar_enter_map.unwrap_or(ENTER_FROM_MAP);
+        chrome.omnibar.search = self.omnibar_search.clone();
+        chrome.omnibar.search_template = self.omnibar_search_template.clone();
+        chrome.browser_chords = self.browser_chords.clone();
     }
 }
 

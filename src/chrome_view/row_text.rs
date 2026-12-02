@@ -17,6 +17,13 @@ pub(crate) fn row_text(s: &Suggestion) -> String {
             },
             _ => format!("\u{1f552} {url}"),
         },
+        Suggestion::Web {
+            query,
+            target: Some(target),
+        } => format!("\u{2315} search {} for {query}", target.provider),
+        Suggestion::Web { query, target: None } => {
+            format!("\u{2315} search the web for {query}  \u{00b7}  choose a provider in Settings")
+        },
         Suggestion::Act { label, .. } => format!("\u{203a} {label}"),
         Suggestion::Hint(hint) => (*hint).to_string(),
         Suggestion::Prompt(prompt) => prompt.clone(),

@@ -155,50 +155,23 @@ impl App {
                 effects
             },
             Some(Suggestion::Go { url }) => {
-                let target = self.fallback_shell_context();
-                let entry = self.shell.record_omnibar(
-                    ShellInput::Omnibar(self.omnibar.text.clone()),
-                    ShellIntent::Navigate { url: url.clone() },
-                    target,
-                    EntryPrivacy::Ordinary,
-                );
-                self.omnibar = OmnibarState::default();
-                return {
-                    let mut fx = self.open_omnibar_address(url, reading, page);
-                    self.shell.complete(
-                        entry,
-                        ShellOutcome::Completed {
-                            summary: "opened address".into(),
-                        },
-                    );
-                    fx.push(Effect::Redraw);
-                    fx
-                };
+                return self.commit_address(url, reading, page, "opened address");
             },
+            // The recall lane: a page out of browsing memory opens exactly
+            // as a typed address does. Where the row came from is
+            // provenance; the act is still opening an address.
             Some(Suggestion::Recall { url, .. }) => {
-                // The recall lane: a page out of browsing memory opens
-                // exactly as a typed address does. Its transcript intent is
-                // Navigate for the same reason — where the row came from is
-                // provenance, and the act is still opening an address.
-                let target = self.fallback_shell_context();
-                let entry = self.shell.record_omnibar(
-                    ShellInput::Omnibar(self.omnibar.text.clone()),
-                    ShellIntent::Navigate { url: url.clone() },
-                    target,
-                    EntryPrivacy::Ordinary,
-                );
-                self.omnibar = OmnibarState::default();
-                return {
-                    let mut fx = self.open_omnibar_address(url, reading, page);
-                    self.shell.complete(
-                        entry,
-                        ShellOutcome::Completed {
-                            summary: "opened a recalled address".into(),
-                        },
-                    );
-                    fx.push(Effect::Redraw);
-                    fx
-                };
+                return self.commit_address(url, reading, page, "opened a recalled address");
+            },
+            Some(Suggestion::Web {
+                target: Some(target),
+                ..
+            }) => return self.commit_address(target.url, reading, page, "searched the web"),
+            // No provider is chosen: nothing is sent, and Settings opens (D19).
+            Some(Suggestion::Web { target: None, .. }) => {
+                self.update(Action::SummonPane(crate::panes::PaneKindId::new(
+                    crate::panes::kind::SETTINGS,
+                )))
             },
             Some(Suggestion::Act { label, action }) => {
                 self.record_command_use(&label);
@@ -240,6 +213,33 @@ impl App {
         self.shell.close_omnibar();
         effects.push(Effect::Redraw);
         effects
+    }
+
+    /// Open a committed address, recorded as navigation in the transcript.
+    fn commit_address(
+        &mut self,
+        url: String,
+        reading: bool,
+        page: Option<crate::ui::AddressPage>,
+        summary: &str,
+    ) -> Vec<Effect> {
+        let target = self.fallback_shell_context();
+        let entry = self.shell.record_omnibar(
+            ShellInput::Omnibar(self.omnibar.text.clone()),
+            ShellIntent::Navigate { url: url.clone() },
+            target,
+            EntryPrivacy::Ordinary,
+        );
+        self.omnibar = OmnibarState::default();
+        let mut fx = self.open_omnibar_address(url, reading, page);
+        self.shell.complete(
+            entry,
+            ShellOutcome::Completed {
+                summary: summary.into(),
+            },
+        );
+        fx.push(Effect::Redraw);
+        fx
     }
 
     pub(super) fn commit_smolweb_input(

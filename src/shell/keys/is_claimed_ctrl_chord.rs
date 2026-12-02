@@ -3,10 +3,11 @@
 
 use super::*;
 
-/// Whether a key is a chord this module claims before the focused surface sees
-/// it: address/command summons, reload, find, and page zoom.
+/// Whether a key is a fixed chord this module claims before the focused
+/// surface sees it: find and page zoom. The browser chords are configured
+/// and asked separately.
 pub(super) fn is_claimed_ctrl_chord(key: &WinitKey) -> bool {
     matches!(key, WinitKey::Character(value)
-        if ["f", "l", "k", "r"].iter().any(|claimed| value.eq_ignore_ascii_case(claimed))
+        if value.eq_ignore_ascii_case("f")
             || PageZoomChord::for_character(value).is_some())
 }

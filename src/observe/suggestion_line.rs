@@ -12,6 +12,11 @@ pub fn suggestion_line(s: &Suggestion) -> String {
         Suggestion::Node { label, .. } => label.clone(),
         Suggestion::Go { url } => format!("go {url}"),
         Suggestion::Recall { url, .. } => format!("recall {url}"),
+        Suggestion::Web {
+            target: Some(target),
+            ..
+        } => format!("web {}", target.url),
+        Suggestion::Web { query, target: None } => format!("web {query} (no provider)"),
         Suggestion::Act { label, .. } => format!("\u{203a} {label}"),
         Suggestion::Hint(h) => h.to_string(),
         Suggestion::Prompt(prompt) => prompt.clone(),

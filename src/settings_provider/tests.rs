@@ -345,7 +345,15 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 6);
+    assert_eq!(specs.len(), 23);
+    // The four Omnibar rows follow the six application rows (D22), then one
+    // row for each browser chord (D24).
+    assert!(specs[10..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    let omnibar: Vec<&str> = specs[6..10].iter().map(|spec| spec.id.as_str()).collect();
+    assert_eq!(
+        omnibar,
+        ["omnibar.enter.page", "omnibar.enter.map", "omnibar.search", "omnibar.search.template"]
+    );
     // Named rather than merely counted: a row that silently stops being
     // described is the failure this test should catch.
     assert!(

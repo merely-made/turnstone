@@ -76,14 +76,4 @@ impl ShellServices {
     pub fn take_requested_context(&mut self) -> Option<ContextSnapshot> {
         self.requested_context.take()
     }
-
-    pub fn shortcut_scope(&self, key: &str, ctrl: bool) -> Option<OmnibarScope> {
-        let key = key.chars().next()?;
-        self.chrome
-            .omnibar
-            .shortcuts
-            .iter()
-            .find(|shortcut| shortcut.key.eq_ignore_ascii_case(&key) && shortcut.ctrl == ctrl)
-            .map(|shortcut| shortcut.scope)
-    }
 }

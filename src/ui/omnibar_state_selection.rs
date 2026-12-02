@@ -61,14 +61,28 @@ impl OmnibarState {
         })
     }
 
+    /// Remove the selected text ahead of an edit. `false` when none was.
+    fn take_selection(&mut self) -> bool {
+        let selected = std::mem::take(&mut self.all_selected) && !self.text.is_empty();
+        if selected {
+            self.text.clear();
+            self.cursor = 0;
+        }
+        selected
+    }
+
     /// Insert `s` at the caret and advance it.
     pub fn insert_str(&mut self, s: &str) {
+        self.take_selection();
         self.text.insert_str(self.cursor, s);
         self.cursor += s.len();
     }
 
     /// Delete the character before the caret. `false` at the line start.
     pub fn backspace(&mut self) -> bool {
+        if self.take_selection() {
+            return true;
+        }
         match self.text[..self.cursor].char_indices().last() {
             Some((i, _)) => {
                 self.text.remove(i);
@@ -81,6 +95,9 @@ impl OmnibarState {
 
     /// Delete the character after the caret. `false` at the line end.
     pub fn delete_forward(&mut self) -> bool {
+        if self.take_selection() {
+            return true;
+        }
         if self.cursor < self.text.len() {
             self.text.remove(self.cursor);
             true
@@ -92,6 +109,14 @@ impl OmnibarState {
     /// Move the caret, staying on char boundaries.
     pub fn move_caret(&mut self, m: crate::action::CaretMove) {
         use crate::action::CaretMove;
+        // A selected line collapses to the edge the key points at.
+        if std::mem::take(&mut self.all_selected) {
+            self.cursor = match m {
+                CaretMove::Home | CaretMove::Left => 0,
+                CaretMove::End | CaretMove::Right => self.text.len(),
+            };
+            return;
+        }
         self.cursor = match m {
             CaretMove::Home => 0,
             CaretMove::End => self.text.len(),

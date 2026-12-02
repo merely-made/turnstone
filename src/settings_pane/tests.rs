@@ -25,15 +25,16 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 6);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 6);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 9);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 23);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 23);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 26);
     // UI zoom and cascade budget are number controls.
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 1);
     // Six shared built-ins plus the Turnstone default, five mode choices,
-    // and four shellbar edges are controlled choices in the actual pane.
-    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 16);
+    // and four shellbar edges are controlled choices in the actual pane; the
+    // Omnibar adds two Enter choices twice and seven provider choices (D22).
+    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 27);
 }
 
 #[test]
@@ -281,10 +282,20 @@ fn snapshot_projects_every_live_application_axis_to_chrome() {
         ui_zoom: 1.75,
         shellbar_edge: ShellbarEdge::Bottom,
         shellbar_hidden: true,
+        omnibar_enter_page: Some(pandect::OmnibarEnter::Graph),
+        omnibar_search: Some("kagi".into()),
+        key_chords: [("browser.trail".to_string(), "ctrl+y".to_string())].into(),
         ..ApplicationSettings::default()
     };
     let mut chrome = ShellChromeConfig::default();
     ChromeSettings::from(&settings).apply_to(&mut chrome);
+    use crate::shell_services::{BrowserCommand, KeyChord};
+    assert_eq!(chrome.omnibar.enter_page, pandect::OmnibarEnter::Graph);
+    assert_eq!(chrome.omnibar.search.as_deref(), Some("kagi"));
+    assert_eq!(
+        chrome.browser_chords.command_for(KeyChord::parse("ctrl+y").unwrap()),
+        Some(BrowserCommand::Trail)
+    );
 
     assert_eq!(
         chrome.shellbar.placement,

@@ -461,5 +461,7 @@ fn publish_inputs(
             by_component.insert(key.clone(), causes.into_iter().collect());
         }
     }
+    // A flush names every component it evaluated, plus its capture (D28).
+    queue.set_cause_limit(next.components().count().saturating_add(1));
     queue.publish_with_causes(next.clone(), by_component)
 }

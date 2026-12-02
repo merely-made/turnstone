@@ -15,18 +15,10 @@ impl Default for OmnibarConfig {
             // fighting the find lane for the same seats.
             row_limit: 10,
             default_scope: OmnibarScope::Address,
-            shortcuts: vec![
-                OmnibarShortcut {
-                    key: 'l',
-                    ctrl: true,
-                    scope: OmnibarScope::Address,
-                },
-                OmnibarShortcut {
-                    key: 'k',
-                    ctrl: true,
-                    scope: OmnibarScope::Command,
-                },
-            ],
+            enter_page: crate::ui::web_search::ENTER_FROM_PAGE,
+            enter_map: crate::ui::web_search::ENTER_FROM_MAP,
+            search: None,
+            search_template: None,
         }
     }
 }

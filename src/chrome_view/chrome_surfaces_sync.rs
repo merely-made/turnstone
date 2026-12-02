@@ -17,6 +17,14 @@ impl ChromeSurfaces {
         if let Some(preedit) = omnibar.presented_preedit() {
             omnibar_input.set_preedit(preedit);
         }
+        let omnibar_selection = if omnibar.all_selected {
+            vec![cambium::StyleRange {
+                range: 0..omnibar_input.text().len(),
+                class: "omni-selected".into(),
+            }]
+        } else {
+            Vec::new()
+        };
         let chrome = app.shell_chrome_config();
         // Only the `>` lane's command rows carry Keep/Drop.
         let keep_states = (omnibar.open && omnibar.text.trim().starts_with('>'))
@@ -358,6 +366,7 @@ impl ChromeSurfaces {
                 && !omnibar.text.trim_start().starts_with('>')
                 && chrome.projects_shellbar();
             state.omnibar_input = omnibar_input.clone();
+            state.omnibar_selection = omnibar_selection.clone();
             state.rows = rows.clone();
             state.omnibar_placement = chrome.omnibar.placement.clone();
             state.shellbar_placement = chrome.shellbar.placement.clone();

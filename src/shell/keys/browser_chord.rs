@@ -2,75 +2,88 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use crate::shell_services::{BrowserCommand, ChordKey, KeyChord, NamedChordKey};
 
-/// A browser chord, the same from Map, a page and a pane (synthesis plan D12).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum BrowserChord {
-    Address,
-    Commands,
-    Reload,
-    Back,
-    Forward,
-    NewTile,
-    CloseTile,
-    NextTile,
-    PreviousTile,
-    NewWindow,
-    Keep,
-    Trail,
-    Downloads,
-}
+const FUNCTION_KEYS: [WinitNamedKey; 12] = [
+    WinitNamedKey::F1,
+    WinitNamedKey::F2,
+    WinitNamedKey::F3,
+    WinitNamedKey::F4,
+    WinitNamedKey::F5,
+    WinitNamedKey::F6,
+    WinitNamedKey::F7,
+    WinitNamedKey::F8,
+    WinitNamedKey::F9,
+    WinitNamedKey::F10,
+    WinitNamedKey::F11,
+    WinitNamedKey::F12,
+];
 
-impl BrowserChord {
-    pub(super) fn for_key(key: &WinitKey, ctrl: bool, alt: bool, shift: bool) -> Option<Self> {
-        match key {
-            WinitKey::Named(WinitNamedKey::ArrowLeft) if alt => Some(Self::Back),
-            WinitKey::Named(WinitNamedKey::ArrowRight) if alt => Some(Self::Forward),
-            WinitKey::Named(WinitNamedKey::F5) => Some(Self::Reload),
-            WinitKey::Named(WinitNamedKey::Tab) if ctrl && shift => Some(Self::PreviousTile),
-            WinitKey::Named(WinitNamedKey::Tab) if ctrl => Some(Self::NextTile),
-            // Ctrl+Alt is AltGr on Windows, and Ctrl+Shift+T reopens a tile.
-            WinitKey::Character(value) if ctrl && !alt && !shift => {
-                Some(match value.to_ascii_lowercase().as_str() {
-                    "l" => Self::Address,
-                    "k" => Self::Commands,
-                    "r" => Self::Reload,
-                    "t" => Self::NewTile,
-                    "w" => Self::CloseTile,
-                    "n" => Self::NewWindow,
-                    "d" => Self::Keep,
-                    "h" => Self::Trail,
-                    "j" => Self::Downloads,
-                    _ => return None,
-                })
+/// Decode a pressed key and its held modifiers into a platform-neutral chord.
+pub(super) fn key_chord(key: &WinitKey, ctrl: bool, alt: bool, shift: bool) -> Option<KeyChord> {
+    let key = match key {
+        WinitKey::Character(value) => {
+            let mut chars = value.chars();
+            let only = chars.next().filter(|_| chars.next().is_none())?;
+            ChordKey::Char(only.to_ascii_lowercase())
+        },
+        WinitKey::Named(named) => ChordKey::Named(match named {
+            WinitNamedKey::ArrowLeft => NamedChordKey::Left,
+            WinitNamedKey::ArrowRight => NamedChordKey::Right,
+            WinitNamedKey::ArrowUp => NamedChordKey::Up,
+            WinitNamedKey::ArrowDown => NamedChordKey::Down,
+            WinitNamedKey::Tab => NamedChordKey::Tab,
+            WinitNamedKey::Home => NamedChordKey::Home,
+            WinitNamedKey::End => NamedChordKey::End,
+            WinitNamedKey::PageUp => NamedChordKey::PageUp,
+            WinitNamedKey::PageDown => NamedChordKey::PageDown,
+            WinitNamedKey::Insert => NamedChordKey::Insert,
+            WinitNamedKey::Delete => NamedChordKey::Delete,
+            WinitNamedKey::Escape => NamedChordKey::Escape,
+            other => {
+                let at = FUNCTION_KEYS.iter().position(|function| function == other)?;
+                NamedChordKey::F(u8::try_from(at + 1).ok()?)
             },
-            _ => None,
-        }
-    }
+        }),
+        _ => return None,
+    };
+    Some(KeyChord {
+        key,
+        ctrl,
+        alt,
+        shift,
+    })
 }
 
 impl Shell {
-    /// What a chord runs now. `Keep` has nothing to run without a page.
-    pub(super) fn chord_action(&self, chord: BrowserChord) -> Option<Action> {
+    /// The browser command the configured chords give this key now, the same
+    /// from Map, a page and a pane (synthesis plan D12, D24).
+    pub(super) fn browser_command(&self, key: &WinitKey) -> Option<BrowserCommand> {
+        let chord = key_chord(key, self.ctrl, self.alt, self.shift)?;
+        self.app.shell_chrome_config().browser_chords.command_for(chord)
+    }
+
+    /// What a command runs now. `Keep` has nothing to run without a page.
+    pub(super) fn chord_action(&self, command: BrowserCommand) -> Option<Action> {
         use crate::panes::{PaneKindId, kind};
-        Some(match chord {
-            BrowserChord::Address => Action::OmnibarOpen { command: false },
-            BrowserChord::Commands => Action::OmnibarOpen { command: true },
-            BrowserChord::Reload => Action::Reload,
-            BrowserChord::Back => Action::NavBack,
-            BrowserChord::Forward => Action::NavForward,
-            BrowserChord::NewTile => Action::NewTile,
-            BrowserChord::CloseTile => Action::CloseWorkbenchTile,
-            BrowserChord::NextTile => Action::NextTile,
-            BrowserChord::PreviousTile => Action::PreviousTile,
-            BrowserChord::NewWindow => Action::NewWindow,
-            BrowserChord::Keep => {
+        Some(match command {
+            BrowserCommand::Address => Action::OmnibarOpen { command: false },
+            BrowserCommand::Commands => Action::OmnibarOpen { command: true },
+            BrowserCommand::Reload => Action::Reload,
+            BrowserCommand::Back => Action::NavBack,
+            BrowserCommand::Forward => Action::NavForward,
+            BrowserCommand::NewTile => Action::NewTile,
+            BrowserCommand::CloseTile => Action::CloseWorkbenchTile,
+            BrowserCommand::NextTile => Action::NextTile,
+            BrowserCommand::PreviousTile => Action::PreviousTile,
+            BrowserCommand::NewWindow => Action::NewWindow,
+            BrowserCommand::Keep => {
                 let (member, _) = self.app.browser_command_target()?;
                 Action::KeepNode { member }
             },
-            BrowserChord::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
+            BrowserCommand::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
             // Downloads are a section of Overview until they have their own place (D15).
-            BrowserChord::Downloads => Action::SummonPane(PaneKindId::new(kind::GLOSS)),
+            BrowserCommand::Downloads => Action::SummonPane(PaneKindId::new(kind::GLOSS)),
         })
     }
 }

@@ -392,8 +392,9 @@ fn place_contact_refresh_is_local_scoped_and_rechecks_the_request_session() {
     }] if *session == app.session_id && actual == &binding && **actual_card == card));
 }
 
+/// A typed address replaces the page the pill names, in its own node (D27).
 #[test]
-fn toolbar_address_navigation_reads_without_changing_graph_command_semantics() {
+fn toolbar_address_navigation_replaces_the_page_the_pill_names() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/first".into()));
     let first = app.graph_runtimes.focused_member().unwrap();
@@ -407,7 +408,7 @@ fn toolbar_address_navigation_reads_without_changing_graph_command_semantics() {
     app.omnibar.suggestions.clear();
     app.update(Action::OmnibarCommit);
     let target = app.browser_command_target().unwrap();
-    assert_ne!(target.0, first);
+    assert_eq!(target.0, first);
     assert_eq!(target.1, "https://example.test/typed");
     assert!(!app.map_navigation_active());
 }

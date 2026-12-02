@@ -172,6 +172,8 @@ struct ChromeState {
     /// App-owned omnibar truth projected into Cambium's pure caret renderer.
     /// This runner never dispatches edit keys into it.
     omnibar_input: TextInput,
+    /// The whole line is selected (D23), painted as one style range.
+    omnibar_selection: Vec<cambium::StyleRange>,
     rows: Vec<RowView>,
     omnibar_placement: ChromePlacement,
     shellbar_placement: ChromePlacement,

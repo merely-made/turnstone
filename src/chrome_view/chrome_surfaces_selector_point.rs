@@ -41,6 +41,7 @@ impl ChromeSurfaces {
             open: false,
             inline_address: false,
             omnibar_input: TextInput::default(),
+            omnibar_selection: Vec::new(),
             rows: Vec::new(),
             omnibar_placement: ChromePlacement::Overlay,
             shellbar_placement: ChromePlacement::Docked(ChromeEdge::Right),

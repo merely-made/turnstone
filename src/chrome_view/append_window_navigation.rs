@@ -103,7 +103,10 @@ pub(super) fn append_window_navigation(
             Some(Box::new(on_click(
                 el::<_, ChromeState, ChromeIntent>(
                     "div",
-                    caret_field_children::<ChromeState, ChromeIntent>(&state.omnibar_input, &[]),
+                    caret_field_children::<ChromeState, ChromeIntent>(
+                        &state.omnibar_input,
+                        &state.omnibar_selection,
+                    ),
                 )
                 .attr("class", "browser-status omni-input")
                 .attr("role", "combobox")

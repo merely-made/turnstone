@@ -93,7 +93,11 @@ impl FrameScope {
                 0
             });
         let state = Rc::new(RefCell::new(FrameState {
-            producer: Producer::new().map_err(|_| gap()).ok(),
+            // The frame bounds its own inputs, so its records name them all (D28).
+            producer: Producer::new()
+                .map_err(|_| gap())
+                .ok()
+                .inspect(|producer| producer.set_cause_limit(MAX_INPUTS)),
             frame,
             window,
             inputs: Vec::new(),

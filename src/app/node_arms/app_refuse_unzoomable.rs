@@ -249,13 +249,10 @@ impl App {
         &mut self,
         url: String,
         reading: bool,
-        page: Option<FocusTarget>,
+        page: Option<crate::ui::AddressPage>,
     ) -> Vec<Effect> {
         let start = self.events.len();
-        let tile = match page {
-            Some(FocusTarget::Content { node, .. }) => Some(node),
-            _ => None,
-        };
+        let tile = page.map(|page| page.node);
         let mut effects = match tile {
             Some(node) => self.open_address_in_tile(node, url.clone()),
             None => self.update(Action::OpenAddress(url.clone())),
@@ -270,8 +267,8 @@ impl App {
                 .and_then(|canvas| canvas.graph().get_node_by_id(node))
                 .is_some_and(|(_, node)| node.url() == url)
         });
-        if let Some(focus) = page.filter(|_| admitted && replaced) {
-            self.focus = focus;
+        if let Some(page) = page.filter(|_| admitted && replaced) {
+            self.focus = page.focus;
         } else if (reading || tile.is_some()) && admitted {
             let pane = self
                 .focused_graph_pane()

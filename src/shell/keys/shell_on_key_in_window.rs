@@ -170,7 +170,7 @@ impl Shell {
         // The browser chords run from Map, a page and a pane alike (D12).
         if !self.app.omnibar.open
             && !self.app.document_find.open
-            && let Some(chord) = BrowserChord::for_key(key, self.ctrl, self.alt, self.shift)
+            && let Some(chord) = self.browser_command(key)
         {
             if let Some(action) = self.chord_action(chord) {
                 let _ = self.act_command(action);

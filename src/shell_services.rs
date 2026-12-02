@@ -55,22 +55,18 @@ pub enum OmnibarScope {
     Command,
 }
 
-/// A configurable keyboard chord for an omnibar lane.  The platform adapter
-/// performs the key decoding; the configuration stays platform-neutral.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OmnibarShortcut {
-    pub key: char,
-    pub ctrl: bool,
-    pub scope: OmnibarScope,
-}
-
 /// The omnibar's projection and input defaults.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OmnibarConfig {
     pub placement: ChromePlacement,
     pub row_limit: usize,
     pub default_scope: OmnibarScope,
-    pub shortcuts: Vec<OmnibarShortcut>,
+    /// Enter on plain text from a focused page, and from the map (D18).
+    pub enter_page: pandect::OmnibarEnter,
+    pub enter_map: pandect::OmnibarEnter,
+    /// The web-search provider's id and the custom search address (D19).
+    pub search: Option<String>,
+    pub search_template: Option<String>,
 }
 
 /// The at-rest shellbar's projection.  In the current chrome it projects the
@@ -129,6 +125,8 @@ pub struct TranscriptRetention {
 pub struct ShellChromeConfig {
     pub layout: crate::chrome_layout::ChromeLayout,
     pub omnibar: OmnibarConfig,
+    /// The chords each browser command answers to (D24).
+    pub browser_chords: BrowserChords,
     pub shellbar: ShellbarConfig,
     /// Theme and UI scale consumed by the running host presentation.
     pub appearance: AppearanceConfig,
@@ -234,6 +232,9 @@ pub struct ShellServices {
 #[path = "shell_services/tests.rs"]
 mod tests;
 
+#[path = "shell_services/browser_chords.rs"]
+mod browser_chords;
+pub use browser_chords::{BrowserChords, BrowserCommand, ChordKey, KeyChord, NamedChordKey};
 #[path = "shell_services/appearance_config_tabard_mode.rs"]
 mod appearance_config_tabard_mode;
 #[path = "shell_services/impl_default_for_appearance_config.rs"]

@@ -504,7 +504,11 @@ fn guard_for(state: &OwnerState, domain: &str) -> SettingsRevisionGuard {
 fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
     if setting_id.starts_with("theme.") {
         Some(APPEARANCE)
-    } else if setting_id == "ui.zoom" || setting_id.starts_with("chrome.") {
+    } else if setting_id == "ui.zoom"
+        || setting_id.starts_with("chrome.")
+        || setting_id.starts_with("omnibar.")
+        || setting_id.starts_with("chords.")
+    {
         Some(SHELL_CHROME)
     } else if setting_id.starts_with("behaviors.") {
         Some(BEHAVIORS)
@@ -520,12 +524,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
     let cached = state.provider.settings();
     let changed = [
         (APPEARANCE, cached.theme != durable.theme),
-        (
-            SHELL_CHROME,
-            cached.ui_zoom != durable.ui_zoom
-                || cached.shellbar_edge != durable.shellbar_edge
-                || cached.shellbar_hidden != durable.shellbar_hidden,
-        ),
+        (SHELL_CHROME, super::shell_chrome_differs(cached, &durable)),
         (BEHAVIORS, cached.cascade_budget != durable.cascade_budget),
     ];
     let mut updates = Vec::new();
