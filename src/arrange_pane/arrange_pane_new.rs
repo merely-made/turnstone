@@ -21,6 +21,7 @@ impl ArrangePane {
                 refusal: None,
                 saved_seed: false,
                 regions: 0,
+                field_summary: "No fields".to_string(),
             },
             form: PhysicsForm::default(),
             form_note: String::new(),

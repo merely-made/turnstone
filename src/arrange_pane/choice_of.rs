@@ -17,6 +17,27 @@ impl Choice {
             .and_then(|graph| app.graph_runtimes.canvas(graph))
             .unwrap_or(&app.graph_runtimes);
         let readback = Readback::of(canvas);
+        let fields = graphshell_host::field_inspection::field_roster(canvas.graph());
+        let active_fields = fields.iter().filter(|f| f.is_active()).count();
+        let field_summary = if fields.is_empty() {
+            "No fields".to_string()
+        } else {
+            let names: Vec<String> = fields
+                .iter()
+                .take(3)
+                .map(|f| {
+                    f.name
+                        .clone()
+                        .unwrap_or_else(|| format!("Field {}", &f.id.as_uuid().to_string()[..6]))
+                })
+                .collect();
+            let more = if fields.len() > 3 {
+                format!(" +{}", fields.len() - 3)
+            } else {
+                String::new()
+            };
+            format!("{active_fields}/{} active · {}{more}", fields.len(), names.join(", "))
+        };
         Self {
             layout: canvas
                 .layout_strategy()
@@ -29,6 +50,7 @@ impl Choice {
             saved_seed: canvas.has_saved_seed(),
             regions: canvas.strategy_regions().len(),
             refusal: app.physics_refusal().map(ToString::to_string),
+            field_summary,
         }
     }
 }

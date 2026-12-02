@@ -33,10 +33,15 @@ use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
 
 use crate::app::App;
-use crate::roster_view::{RosterGraphSource, RosterGridRow, roster_grid_rows_for_pane};
+use crate::roster_view::{
+    RosterFieldGridRow, RosterGraphSource, RosterGraphletGridRow, RosterGridRow,
+    RosterLinkGridRow, roster_data_for_pane,
+};
 
 #[path = "cambium_pane/projection.rs"]
 mod projection;
+#[path = "cambium_pane/tabs.rs"]
+mod tabs;
 
 const TABLE_TAB: usize = 4;
 const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Graphlets", "Fields", "Table"];
@@ -48,6 +53,9 @@ struct RosterState {
     binding: crate::pane_binding::BindingViewState,
     tabs: TabStrip,
     rows: Vec<RosterGridRow>,
+    links: Vec<RosterLinkGridRow>,
+    graphlets: Vec<RosterGraphletGridRow>,
+    fields: Vec<RosterFieldGridRow>,
     source: Option<RosterGraphSource>,
     projection: projection::RosterProjection,
     viewport_w: f32,
@@ -105,6 +113,9 @@ fn roster_pane(state: &RosterState) -> RosterView {
     );
     let body: RosterView = match state.tabs.selected {
         0 => roster_grid(state),
+        1 => tabs::links_tab(state),
+        2 => tabs::graphlets_tab(state),
+        3 => tabs::fields_tab(state),
         TABLE_TAB => match state.projection.table.as_ref() {
             Some(_) => Box::new(lens(
                 |table: &mut ProjectionTable| projection_table::<RosterAction>(table),
@@ -122,16 +133,7 @@ fn roster_pane(state: &RosterState) -> RosterView {
                 .attr("class", "pane-empty"),
             ),
         },
-        _ => Box::new(
-            el::<_, RosterState, RosterAction>(
-                "div",
-                format!(
-                    "{} has no gatherer yet",
-                    ROSTER_TABS[state.tabs.selected.min(ROSTER_TABS.len() - 1)]
-                ),
-            )
-            .attr("class", "pane-empty"),
-        ),
+        _ => roster_grid(state),
     };
     // The pane paints its own backdrop at the pane's full size. A tab whose body
     // is text-sized (an empty state) covers only a few rows of pixels, and what
@@ -251,6 +253,9 @@ impl RosterGrid {
             binding: Default::default(),
             tabs: TabStrip::new(0).with_label("Roster"),
             rows: Vec::new(),
+            links: Vec::new(),
+            graphlets: Vec::new(),
+            fields: Vec::new(),
             source: None,
             projection: Default::default(),
             viewport_w: 0.0,
@@ -340,11 +345,14 @@ impl RosterGrid {
     /// (and its DOM) through the runner. The size is the whole pane; the grid
     /// virtualizes against what the tab strip leaves it.
     pub fn sync(&mut self, app: &App, pane_id: crate::panes::PaneId, pane_w: f32, pane_h: f32) {
-        let (source, rows) = roster_grid_rows_for_pane(app, pane_id);
+        let data = roster_data_for_pane(app, pane_id);
         self.runner.update(|state| {
             state.binding.sync(app, pane_id);
-            state.source = source;
-            state.rows = rows;
+            state.source = data.source;
+            state.rows = data.rows;
+            state.links = data.links;
+            state.graphlets = data.graphlets;
+            state.fields = data.fields;
             state.viewport_w = pane_w;
             state.viewport_h = pane_h;
             state.sync_projection();

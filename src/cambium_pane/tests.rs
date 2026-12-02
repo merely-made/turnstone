@@ -471,3 +471,59 @@ fn roster_columns_fit_narrow_and_wide_viewports_without_overhang() {
         );
     }
 }
+
+#[test]
+fn links_and_graphlets_tabs_render_live_grid_rows() {
+    let mut app = App::test_stub();
+    app.update(crate::action::Action::OpenAddress(
+        "https://alpha.example".into(),
+    ));
+    let a = app.graph_runtimes.focused_member().unwrap();
+    app.update(crate::action::Action::OpenAddress(
+        "https://beta.example".into(),
+    ));
+    let b = app.graph_runtimes.focused_member().unwrap();
+    let graph_id = app.graph_for_pane(app.default_graph_pane()).unwrap();
+    app.graph_runtimes
+        .canvas_mut(graph_id)
+        .unwrap()
+        .ingest_graph(|graph| {
+            let from = graph.get_node_key_by_id(a).unwrap();
+            let to = graph.get_node_key_by_id(b).unwrap();
+            graph
+                .try_assert_relation_statement(
+                    from,
+                    to,
+                    mere::model::SemanticStatementSpec {
+                        predicate: kernel::workspace::iri(mere::profile::core::ids::REL_CITES)
+                            .into(),
+                        label: None,
+                        graph_scope: mere::model::GraphScope::Default,
+                        provenance_iri: None,
+                        asserted_at_ms: None,
+                        basis: Default::default(),
+                    },
+                )
+                .unwrap();
+            true
+        });
+    let mut g = RosterGrid::new();
+    g.sync(&app, app.default_graph_pane(), 512.0, 600.0);
+    g.scene(512, 600, 1.0);
+    for (tab_idx, label) in [(1, "Links"), (2, "Graphlets")] {
+        g.scene(512, 600, 1.0);
+        let (x, y) = g
+            .resolve(
+                &taproot::Selector::class("tab").containing(label),
+                [0.0, 0.0, 512.0, 600.0],
+            )
+            .unwrap_or_else(|| panic!("missing {label} tab"));
+        g.click(x, y, 512, 600);
+        assert_eq!(g.selected_tab(), (tab_idx, label));
+        let d = g.dom.borrow();
+        assert!(
+            !d.all_with_class(d.document(), "grid").is_empty(),
+            "{label} tab must render a live grid when data exists"
+        );
+    }
+}

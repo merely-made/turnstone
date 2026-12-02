@@ -103,6 +103,7 @@ struct Choice {
     refusal: Option<String>,
     saved_seed: bool,
     regions: usize,
+    field_summary: String,
 }
 
 struct ArrangeState {

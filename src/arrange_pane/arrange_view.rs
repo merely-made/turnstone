@@ -97,6 +97,10 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                 ),
                 section("Overlays"),
                 overlay_rows,
+                section("Fields"),
+                el::<_, ArrangeState, ArrangeIntent>("div", choice.field_summary.clone())
+                    .attr("role", "status")
+                    .attr("aria-label", "Active fields"),
                 section("Sources"),
                 compose::live_choice_with_key(
                     state.form.field(FieldId::PhysicsKind),
