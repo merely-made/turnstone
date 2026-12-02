@@ -289,24 +289,23 @@ fn inspector_reads_published_resident_graph_record_card() {
         })
         .expect("inspector pane should open");
     app.active_pane = Some(resident_pane);
-    app.external_records.publish(
-        &crate::resident_graph::resident_mirror_key("notes"),
-        crate::resident_graph::ExternalRecordSnapshot {
-            kind_label: crate::resident_graph::LABEL,
-            graph_title: "Resident graph: notes".into(),
-            status: "ready".into(),
-            focused_id: Some("urn:example:rec-1".into()),
-            card: Some(chirograph::PortableCardV1 {
-                title: "Field Notes".into(),
-                values: vec![chirograph::CardValueV1 {
-                    label: "Address".into(),
-                    value: "https://example.org/notes".into(),
-                }],
-                badges: Vec::new(),
-                media: Vec::new(),
-            }),
-        },
+    let card = chirograph::PortableCardV1 {
+        title: "Field Notes".into(),
+        values: vec![chirograph::CardValueV1 {
+            label: "Address".into(),
+            value: "https://example.org/notes".into(),
+        }],
+        badges: Vec::new(),
+        media: Vec::new(),
+    };
+    let record = crate::resident_graph::surface_record(
+        crate::resident_graph::LABEL,
+        "Resident graph: notes",
+        &mere_view::ViewStatus::Ready,
+        Some("urn:example:rec-1"),
+        Some(&card),
     );
+    assert!(app.publish_surface_record(resident_pane, Some(record)));
     let sections = inspector_sections_for_pane(&app, inspector_pane);
     assert!(sections.iter().any(|s| {
         s.title == "Resident graph"

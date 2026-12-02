@@ -120,9 +120,6 @@ pub struct App {
     /// Context published by graph, workbench, and member panes. Followers
     /// resolve it in their own space instead of consulting a canvas cursor.
     pub pane_context: ContextIndex,
-    /// Shared record focus mirror published by resident and invited graph panes
-    /// so Turnstone's native Inspector can inspect them directly (synthesis P3).
-    pub(crate) external_records: crate::resident_graph::ExternalRecordMirror,
     /// The summonable omnibar (rung 3): find over graph truth, go through
     /// OpenAddress, `>` for the actions lane.
     pub omnibar: OmnibarState,

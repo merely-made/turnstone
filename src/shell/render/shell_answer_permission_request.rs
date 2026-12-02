@@ -223,7 +223,15 @@ impl Shell {
                 .contributed
                 .resolve(&spec, &self.surface_providers)
             {
-                Ok(pane) => pane.scene(rw, rh, scale),
+                Ok(pane) => {
+                    let scene = pane.scene(rw, rh, scale);
+                    let record = pane.session().published_record();
+                    // Followers painted earlier this frame read the old record.
+                    if self.app.publish_surface_record(pane_id, record) {
+                        self.request_redraw();
+                    }
+                    scene
+                },
                 Err(error) => {
                     crate::ui::pane_scene(&format!("Surface admission failed: {error}"), lw, lh)
                 },

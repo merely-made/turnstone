@@ -294,6 +294,27 @@ impl App {
         )
     }
 
+    /// The record of the surface `pane` follows, when that surface publishes one.
+    pub fn followed_record(&self, pane: PaneId) -> Option<&cambium::SurfaceRecord> {
+        let binding = self
+            .pane_binding_spec(pane)
+            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| spec.context);
+        self.pane_context.resolve_record(pane, &binding)
+    }
+
+    /// Publish what a contributed surface presents. Returns whether it changed.
+    pub fn publish_surface_record(
+        &mut self,
+        pane: PaneId,
+        record: Option<cambium::SurfaceRecord>,
+    ) -> bool {
+        let changed = self.pane_context.publish_record(pane, record);
+        if self.active_pane == Some(pane) {
+            self.pane_context.focus(pane);
+        }
+        changed
+    }
+
     /// Publish a graph pane's own view selection. Only its `PaneId`-local
     /// selection can honestly provide the member field.
     pub fn publish_graph_context(&mut self, pane: PaneId) -> Option<PaneContext> {

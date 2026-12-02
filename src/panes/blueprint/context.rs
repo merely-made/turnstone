@@ -17,6 +17,8 @@ pub struct ContextIndex {
     admission: uuid::Uuid,
     application: PaneContext,
     published: HashMap<PaneId, PaneContext>,
+    /// What a contributed surface presents, for panes that follow it (D1).
+    records: HashMap<PaneId, cambium::SurfaceRecord>,
     space_of: HashMap<PaneId, SpaceId>,
     focus_history: HashMap<SpaceId, Vec<PaneId>>,
 }
@@ -38,6 +40,7 @@ impl ContextIndex {
         let before = self.space_of.len();
         self.space_of.retain(|pane, _| live.contains(pane));
         self.published.retain(|pane, _| live.contains(pane));
+        self.records.retain(|pane, _| live.contains(pane));
         for history in self.focus_history.values_mut() {
             history.retain(|pane| live.contains(pane));
         }
@@ -65,6 +68,41 @@ impl ContextIndex {
             self.invalidate();
         }
         self.published.insert(pane, context);
+    }
+
+    /// Returns whether the pane's record changed.
+    pub fn publish_record(&mut self, pane: PaneId, record: Option<cambium::SurfaceRecord>) -> bool {
+        if self.records.get(&pane) == record.as_ref() {
+            return false;
+        }
+        self.invalidate();
+        match record {
+            Some(record) => self.records.insert(pane, record),
+            None => self.records.remove(&pane),
+        };
+        true
+    }
+
+    /// The record of the pane `requester` follows. In its own space that is
+    /// the last focused publisher, and only if that publisher has a record.
+    pub fn resolve_record(
+        &self,
+        requester: PaneId,
+        binding: &ContextBinding,
+    ) -> Option<&cambium::SurfaceRecord> {
+        let source = match binding {
+            ContextBinding::Own => requester,
+            ContextBinding::Follow(pane) if *pane != requester => *pane,
+            ContextBinding::Follow(_) | ContextBinding::Application => return None,
+            ContextBinding::FocusedInOwnSpace => {
+                let space = self.space_of.get(&requester)?;
+                *self.focus_history.get(space)?.iter().rev().find(|pane| {
+                    **pane != requester
+                        && (self.published.contains_key(pane) || self.records.contains_key(pane))
+                })?
+            },
+        };
+        self.records.get(&source)
     }
 
     pub fn focus(&mut self, pane: PaneId) {
@@ -142,5 +180,40 @@ mod tests {
         let current = index.admission();
         index.invalidate();
         assert_ne!(index.admission(), current);
+    }
+
+    #[test]
+    fn a_follower_reads_the_record_of_the_last_focused_publisher_only() {
+        let (graph, surface, inspector) = (PaneId(1), PaneId(2), PaneId(3));
+        let space = SpaceId::new("primary");
+        let mut index = ContextIndex::default();
+        for pane in [graph, surface, inspector] {
+            index.place(pane, space.clone());
+        }
+        index.publish(graph, PaneContext::default());
+        let record = cambium::SurfaceRecord {
+            id: Some("rec-1".into()),
+            title: "Field notes".into(),
+            sections: Vec::new(),
+        };
+        assert!(index.publish_record(surface, Some(record.clone())));
+        assert!(!index.publish_record(surface, Some(record.clone())));
+        let own_space = ContextBinding::FocusedInOwnSpace;
+
+        index.focus(surface);
+        index.focus(inspector);
+        assert_eq!(index.resolve_record(inspector, &own_space), Some(&record));
+        index.focus(graph);
+        assert_eq!(index.resolve_record(inspector, &own_space), None);
+        assert_eq!(
+            index.resolve_record(inspector, &ContextBinding::Follow(surface)),
+            Some(&record)
+        );
+
+        index.retain_panes(&[graph, inspector].into_iter().collect());
+        assert_eq!(
+            index.resolve_record(inspector, &ContextBinding::Follow(surface)),
+            None
+        );
     }
 }

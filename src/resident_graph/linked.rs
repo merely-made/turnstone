@@ -167,3 +167,17 @@ pub(crate) fn open_fixture_graph(
             .map_err(|_| "The fixture resident did not attach a graph.".to_string())?;
     }
 }
+
+pub(crate) fn resident_route(domain: &str) -> Result<ostiary::app_admission::AppRouteId, String> {
+    if domain.is_empty()
+        || !domain
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+    {
+        return Err(
+            "Enter a resident graph domain using letters, digits, hyphens or underscores.".into(),
+        );
+    }
+    ostiary::app_admission::AppRouteId::new(format!("mere/{domain}"))
+        .map_err(|error| error.to_string())
+}

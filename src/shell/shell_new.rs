@@ -283,12 +283,9 @@ impl Shell {
         let guest_proxy = proxy.clone();
         surface_providers
             .register_provider(
-                crate::graph_coop::guest::Provider::new(
-                    Arc::new(move || {
-                        let _ = guest_proxy.send_event(crate::shell::ShellEvent::ActorWake);
-                    }),
-                    app.external_records.clone(),
-                )
+                crate::graph_coop::guest::Provider::new(Arc::new(move || {
+                    let _ = guest_proxy.send_event(crate::shell::ShellEvent::ActorWake);
+                }))
                 .with_visit(visit),
             )
             .expect("the invited graph provider is unique");
@@ -309,7 +306,6 @@ impl Shell {
                         .send_event(crate::shell::ShellEvent::ResidentAddressAccepted(address));
                 }),
                 app.research.1.clone(),
-                app.external_records.clone(),
             ))
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
