@@ -150,6 +150,56 @@ impl<C: Clone> PaneWorkspace<C> {
         true
     }
 
+    /// Append a new tile into the `TabStack` that currently owns `target_tile`
+    /// and activate it, without introducing another split.
+    pub fn insert_in_stack(
+        &mut self,
+        target_tile: u64,
+        id: u64,
+        title: String,
+        payload: C,
+    ) -> bool {
+        if self.workspace.contains(TileId(id)) {
+            return false;
+        }
+        fn push_into(tree: &mut TileTree, target: TileId, tile: Tile) -> bool {
+            match tree {
+                TileTree::Stack(stack) => {
+                    if stack.tabs.iter().any(|existing| existing.id == target) {
+                        stack.tabs.push(tile);
+                        stack.active = stack.tabs.len() - 1;
+                        true
+                    } else {
+                        false
+                    }
+                },
+                TileTree::Split { children, .. } => {
+                    let mut tile = Some(tile);
+                    for child in children {
+                        if child.tree.find(target).is_some() {
+                            return push_into(&mut child.tree, target, tile.take().unwrap());
+                        }
+                    }
+                    false
+                },
+            }
+        }
+        let mut next = self.clone();
+        if !push_into(
+            next.workspace.tiled_mut(),
+            TileId(target_tile),
+            Self::tile(id, title),
+        ) {
+            return false;
+        }
+        next.panes.insert(id, payload);
+        if next.validate().is_err() {
+            return false;
+        }
+        *self = next;
+        true
+    }
+
     /// Visible bodies, independently of retained inactive-tab custody.
     pub fn active_ids(&self) -> Vec<TileId> {
         let mut out = self.active_tiled_ids();

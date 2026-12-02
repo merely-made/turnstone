@@ -54,3 +54,20 @@ pub fn legacy_pane_content(id: &PaneKindId) -> Option<PaneContent> {
     pane_definition(id.as_str())?.legacy_content()
 }
 
+/// Auxiliary tool kinds that share the bounded right-hand Utility Drawer
+/// instead of repeatedly halving the primary Stage (synthesis plan P2).
+pub const fn is_utility_drawer_kind(id: &str) -> bool {
+    matches!(
+        id.as_bytes(),
+        b"turnstone.gloss"
+            | b"turnstone.resource-neighborhood"
+            | b"turnstone.inspector"
+            | b"turnstone.trail"
+            | b"turnstone.settings"
+            | b"turnstone.arrange"
+            | b"turnstone.transcript"
+            | b"turnstone.device-receipts"
+            | b"turnstone.frozen-projection"
+    )
+}
+

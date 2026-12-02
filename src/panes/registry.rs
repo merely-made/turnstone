@@ -112,6 +112,7 @@ pub struct PaneCapabilities {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlacementPolicy {
     BesideFocused,
+    UtilityDrawer,
     FloatNearFocused,
 }
 
@@ -232,7 +233,11 @@ macro_rules! pane {
             source_shape: $source,
             multiplicity: $many,
             capabilities: $caps,
-            default_placement: PlacementPolicy::BesideFocused,
+            default_placement: if is_utility_drawer_kind($id) {
+                PlacementPolicy::UtilityDrawer
+            } else {
+                PlacementPolicy::BesideFocused
+            },
             config_schema: $config,
             view_schema: $view,
             view_persistence: ViewPersistencePolicy::Blueprint,
@@ -574,7 +579,10 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
     ),
 ];
 
-pub use lookup::{builtin_palette_entries, legacy_pane_content, pane_definition, pane_palette_entries};
+pub use lookup::{
+    builtin_palette_entries, is_utility_drawer_kind, legacy_pane_content, pane_definition,
+    pane_palette_entries,
+};
 
 #[cfg(test)]
 #[path = "registry/tests.rs"]

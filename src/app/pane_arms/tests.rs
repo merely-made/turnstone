@@ -77,3 +77,32 @@ fn floating_pane_moves_through_live_primary_and_lens_projections() {
     assert!(events.iter().any(|event| event == "pane-torn-out roster"));
     assert!(events.iter().any(|event| event == "pane-returned roster"));
 }
+
+#[test]
+fn summoning_multiple_utility_tools_tabs_them_in_one_right_drawer() {
+    let mut app = App::test_stub();
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    let inspector = app.active_pane.unwrap();
+    app.update(Action::SummonPane(PaneKindId::new(kind::TRAIL)));
+    let trail = app.active_pane.unwrap();
+    app.update(Action::SummonPane(PaneKindId::new(kind::ARRANGE)));
+    let arrange = app.active_pane.unwrap();
+
+    let frame = app.frisket.outer_workspace().unwrap();
+    assert_eq!(
+        frame.active_ids().len(),
+        2,
+        "Stage + single right-hand Utility Drawer, never 4 split strips"
+    );
+    assert!(frame.active_ids().contains(&workbench::TileId(arrange.0)));
+    let workbench::TileTree::Split { children, .. } = frame.workspace.tiled() else {
+        panic!("expected Stage + Utility Drawer split");
+    };
+    assert_eq!(children.len(), 2);
+    let workbench::TileTree::Stack(drawer) = &children[1].tree else {
+        panic!("right side should be a single tabbed Utility Drawer stack");
+    };
+    let tab_ids: Vec<_> = drawer.tabs.iter().map(|t| t.id.0).collect();
+    assert_eq!(tab_ids, vec![inspector.0, trail.0, arrange.0]);
+    assert_eq!(drawer.active, 2);
+}

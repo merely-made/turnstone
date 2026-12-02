@@ -79,6 +79,26 @@ impl FrisketLayout {
         )
     }
 
+    pub fn summon_in_stack(&mut self, target_pane: PaneId, leaf: PaneNode) -> bool {
+        let PaneNode::Leaf {
+            pane_id,
+            content,
+            graph_id,
+        } = leaf
+        else {
+            return false;
+        };
+        let Some(frame) = self.workspace_mut() else {
+            return false;
+        };
+        frame.insert_in_stack(
+            target_pane.0,
+            pane_id.0,
+            content.display_label().into_owned(),
+            (content, graph_id),
+        )
+    }
+
     pub fn reparent_leaf(
         &mut self,
         from: &[SplitChoice],

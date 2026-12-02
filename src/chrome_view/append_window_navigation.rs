@@ -192,7 +192,7 @@ pub(super) fn append_window_navigation(
             0.0
         };
         if state.layout.activity_rail {
-            let projections = vec![
+            let mut projections = vec![
                 activity_button(
                     "▤",
                     "Read",
@@ -208,9 +208,26 @@ pub(super) fn append_window_navigation(
                     Some(state.map_active),
                 ),
             ];
+            for (mark, label, id) in [
+                ("⊞", "Roster", crate::panes::kind::ROSTER),
+                ("❖", "Overmap", crate::panes::kind::OVERMAP),
+            ] {
+                let visible = state
+                    .tools
+                    .iter()
+                    .any(|(kind, _, visible)| kind == id && *visible);
+                projections.push(activity_button(
+                    mark,
+                    label,
+                    label,
+                    ChromeIntent::Tool(id.to_string()),
+                    Some(visible),
+                ));
+            }
             let mut tools = Vec::new();
             for (mark, label, id) in [
                 ("ⓘ", "Inspect", crate::panes::kind::INSPECTOR),
+                ("⊟", "Arrange", crate::panes::kind::ARRANGE),
                 ("↶", "Trail", crate::panes::kind::TRAIL),
             ] {
                 let visible = state
@@ -242,13 +259,26 @@ pub(super) fn append_window_navigation(
                 }),
                 Some(state.layout.document_rail),
             ));
-            let utilities = vec![activity_button(
-                "⌖",
-                "Fit",
-                "Fit graph",
-                ChromeIntent::FitGraph,
-                None,
-            )];
+            let settings_visible = state
+                .tools
+                .iter()
+                .any(|(kind, _, visible)| kind == crate::panes::kind::SETTINGS && *visible);
+            let utilities = vec![
+                activity_button(
+                    "⌖",
+                    "Fit",
+                    "Fit graph",
+                    ChromeIntent::FitGraph,
+                    None,
+                ),
+                activity_button(
+                    "⚙",
+                    "Settings",
+                    "Settings",
+                    ChromeIntent::Tool(crate::panes::kind::SETTINGS.to_string()),
+                    Some(settings_visible),
+                ),
+            ];
             children.push(Box::new(el("div", cambium::shell_activity_rail(projections, tools, utilities))
             .attr("class", "turnstone-activity-rail")
             .attr("style", format!("position:absolute;left:0px;top:{rail_top}px;width:{rail_width}px;height:{rail_height}px;--shell-rail-width:{rail_width}px;--shell-activity-size:{}px;--shell-activity-mark-size:{}px;--shell-activity-caption-size:{}px;", 46.0*zoom,18.0*zoom,10.0*zoom))));

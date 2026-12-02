@@ -292,9 +292,11 @@ impl App {
             self.reveal_pane(main);
             return self.summon_pane(kind);
         };
+        let existing_drawer = self.utility_drawer_tile(SpaceRef::Primary, Some(pane));
         let Some(frame) = self.frisket.workspace_mut() else {
             return vec![Effect::Redraw];
         };
+        let mut opened_new_drawer = false;
         let target = if visible {
             let Some(path) = crate::panes::workspace_bridge::path_for(
                 frame.workspace.tiled(),
@@ -311,7 +313,24 @@ impl App {
                 stack: crate::panes::workspace_bridge::path_indices(&path),
                 index,
             }
+        } else if crate::panes::is_utility_drawer_kind(kind.as_str())
+            && let Some(drawer) = existing_drawer
+            && let Some(path) = crate::panes::workspace_bridge::path_for(
+                frame.workspace.tiled(),
+                workbench::TileId(drawer.0),
+            )
+        {
+            let index =
+                match crate::panes::workspace_bridge::tree_at(frame.workspace.tiled(), &path) {
+                    Some(workbench::TileTree::Stack(stack)) => stack.tabs.len(),
+                    _ => 0,
+                };
+            workbench::DropTarget::Stack {
+                stack: crate::panes::workspace_bridge::path_indices(&path),
+                index,
+            }
         } else {
+            opened_new_drawer = crate::panes::is_utility_drawer_kind(kind.as_str());
             workbench::DropTarget::Edge {
                 tile: workbench::TileId(main.0),
                 edge: workbench::Edge::Right,
@@ -325,6 +344,9 @@ impl App {
             .into(),
         );
         self.reveal_pane(if visible { main } else { pane });
+        if opened_new_drawer {
+            self.set_active_pane_divider(0.72);
+        }
         if visible && self.focus == crate::surface::FocusTarget::Pane(pane) {
             self.focus = if matches!(self.pane_content(main), Some(PaneContent::Orrery)) {
                 crate::surface::FocusTarget::Graph(main)
@@ -411,6 +433,10 @@ impl App {
                     .unwrap_or_else(|| self.graph_runtimes.active_graph())
             })
             .unwrap_or_else(GraphId::nil);
+        let drawer_target = (definition.default_placement
+            == crate::panes::PlacementPolicy::UtilityDrawer)
+            .then(|| self.utility_drawer_tile(space, None))
+            .flatten();
         let Some(layout) = self.space_mut(space) else {
             return vec![Effect::Redraw];
         };
@@ -422,11 +448,22 @@ impl App {
             content,
             graph_id,
         };
-        if layout.summon_leaf(&anchor_path, InsertSide::Right, new_leaf) {
+        let placed = if let Some(drawer_pane) = drawer_target {
+            layout.summon_in_stack(drawer_pane, new_leaf)
+        } else {
+            layout.summon_leaf(&anchor_path, InsertSide::Right, new_leaf)
+        };
+        if placed {
             self.next_pane_id += 1;
             self.reveal_pane(id);
-            if kind.as_str() == kind::INSPECTOR {
-                self.set_active_pane_divider(0.70);
+            if drawer_target.is_none()
+                && definition.default_placement == crate::panes::PlacementPolicy::UtilityDrawer
+            {
+                self.set_active_pane_divider(if kind.as_str() == kind::INSPECTOR {
+                    0.70
+                } else {
+                    0.72
+                });
             }
             self.index_pane_spaces();
             self.events
@@ -435,6 +472,43 @@ impl App {
         } else {
             vec![Effect::Redraw]
         }
+    }
+
+    /// Find an existing tiled Utility Drawer pane in `space` (a stack holding
+    /// only utility-drawer tools, never the primary Map/Read stack).
+    fn utility_drawer_tile(&self, space: SpaceRef, exclude: Option<PaneId>) -> Option<PaneId> {
+        fn find_stack(
+            tree: &workbench::TileTree,
+            panes: &std::collections::BTreeMap<u64, (PaneContent, GraphId)>,
+            exclude: Option<PaneId>,
+        ) -> Option<PaneId> {
+            match tree {
+                workbench::TileTree::Stack(stack) => {
+                    let all_drawer = !stack.tabs.is_empty()
+                        && stack.tabs.iter().all(|tile| {
+                            panes
+                                .get(&tile.id.0)
+                                .is_some_and(|(content, _)| {
+                                    crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
+                                })
+                        });
+                    if !all_drawer {
+                        return None;
+                    }
+                    stack
+                        .tabs
+                        .iter()
+                        .map(|tile| PaneId(tile.id.0))
+                        .find(|pane| Some(*pane) != exclude)
+                },
+                workbench::TileTree::Split { children, .. } => children
+                    .iter()
+                    .rev()
+                    .find_map(|child| find_stack(&child.tree, panes, exclude)),
+            }
+        }
+        let frame = self.space(space)?.outer_workspace().ok()?;
+        find_stack(frame.workspace.tiled(), &frame.panes, exclude)
     }
 
     pub(in super::super) fn move_pane_section(
