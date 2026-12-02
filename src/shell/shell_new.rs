@@ -140,6 +140,8 @@ impl Shell {
             storage_limits,
         );
         let trail_handle = Arc::new(trail_handle);
+        let (identity_tx, identity_rx) = std::sync::mpsc::channel();
+        let identity_transport = crate::identity_worker::transport_from_environment();
         let research_proxy = proxy.clone();
         let research_wake: armillary::Wake = Arc::new(move || {
             let _ = research_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -383,6 +385,9 @@ impl Shell {
             bin_rx,
             trail_handle,
             trail_rx,
+            identity_tx,
+            identity_rx,
+            identity_transport,
             research_worker,
             clip_owner,
             pending_clip_actions: HashMap::new(),

@@ -263,6 +263,7 @@ impl Shell {
                                         crate::inspector_pane::InspectorIntent::OpenResearchNote => self.act(Action::OpenResearchNote),
                                         crate::inspector_pane::InspectorIntent::ChooseResearchNote { choice } => self.act(Action::ChooseResearchNote { choice }),
                                         crate::inspector_pane::InspectorIntent::CaptureSourceDocument { target } => self.act(Action::CaptureSourceDocument { target }),
+                                        crate::inspector_pane::InspectorIntent::InspectIdentity { source, keep_documents } => self.act(Action::InspectKeptIdentity { pane: id, source, keep_documents }),
                                         crate::inspector_pane::InspectorIntent::SetViewer {
                                             member,
                                             viewer,

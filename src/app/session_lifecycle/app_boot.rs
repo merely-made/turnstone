@@ -49,8 +49,12 @@ impl App {
             .as_deref()
             .map(|identity| identity::IdentityProvider::master_public_key(identity).to_bytes());
         let gemini_identities = crate::gemini_identity::GeminiIdentityBindings::load(&data_root);
-        let packs = Some(std::sync::Arc::new(crate::command_packs::PackHost::open(&data_root)));
-        let mods = Some(std::sync::Arc::new(crate::mod_projects::ModProjectHost::open(&data_root)));
+        let packs = Some(std::sync::Arc::new(crate::command_packs::PackHost::open(
+            &data_root,
+        )));
+        let mods = Some(std::sync::Arc::new(
+            crate::mod_projects::ModProjectHost::open(&data_root),
+        ));
         let mut app = Self {
             watches: servitor::WatchTable::new(),
             app_watches: servitor::WatchTable::new(),
@@ -86,6 +90,7 @@ impl App {
             content: ContentStates::default(),
             source_captures: Default::default(),
             source_capture_generation: uuid::Uuid::new_v4(),
+            identity_inspections: Default::default(),
             saved_sources: Default::default(),
             research: Default::default(),
             research_search: Default::default(),

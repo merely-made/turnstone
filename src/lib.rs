@@ -22,7 +22,6 @@ pub(crate) fn materialize_snapshot(
 
 pub(crate) type MereSessions<B> = pandect::MereSessions<B, kernel::graph::Graph>;
 
-
 pub mod a11y;
 pub mod action;
 #[cfg(feature = "workshop")]
@@ -32,9 +31,12 @@ mod appearance;
 mod arrange_pane;
 pub mod behaviors;
 mod browse;
+pub mod browsing_trail;
 mod cambium_pane;
 pub mod chrome_layout;
 mod chrome_view;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod command_packs;
 #[cfg(feature = "wasm")]
 mod component;
 mod content;
@@ -46,20 +48,17 @@ pub mod cookie_custody;
 mod custody_binding;
 mod denizen;
 mod engine_enablement;
-pub mod browsing_trail;
 #[doc(hidden)]
 pub mod engine_pack;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod command_packs;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod mod_projects;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod mod_parser;
-#[cfg(not(target_arch = "wasm32"))]
-mod mod_viewer;
 pub mod focus_card;
 mod forme_context;
 mod map_theme;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mod_parser;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mod_projects;
+#[cfg(not(target_arch = "wasm32"))]
+mod mod_viewer;
 pub mod reading_view;
 pub mod scope_navigation;
 
@@ -82,10 +81,13 @@ pub mod frame_timing;
 mod frozen_projection_pane;
 mod gemini_identity;
 mod gemini_trust;
+mod graph_coop;
 mod graph_facets;
 pub mod graph_scenes;
 mod host_journal;
 mod identity;
+pub mod identity_inspection;
+mod identity_worker;
 mod inference_activity;
 mod inference_contract;
 #[cfg(feature = "inference")]
@@ -122,6 +124,8 @@ mod pane;
 pub mod pane_binding;
 /// Turnstone's own pane model (was the `frisket` crate; folded in 2026-07-25).
 pub mod panes;
+mod peer_edition;
+mod personae_surface;
 pub mod place;
 mod place_service;
 pub mod producer_retention;
@@ -142,11 +146,6 @@ pub mod redshank_episode_surface;
 pub mod redshank_host;
 pub mod relationship_navigation;
 pub mod remote_projection;
-mod personae_surface;
-mod graph_coop;
-mod resident_graph;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod woodshed_client;
 pub mod research;
 pub mod research_compare;
 pub(crate) mod research_record_graph;
@@ -156,6 +155,7 @@ mod research_scenario_privacy;
 pub mod research_search;
 pub mod research_storage;
 pub mod resident_admission;
+mod resident_graph;
 pub mod resident_runs;
 #[cfg(test)]
 mod resident_runs_tests;
@@ -163,7 +163,6 @@ pub mod retained_clip;
 mod ring;
 mod roster_view;
 pub mod saved_sources;
-mod peer_edition;
 mod scenario;
 mod scene_state;
 #[cfg(test)]
@@ -207,5 +206,7 @@ mod unavailable_pane;
 pub mod user_agent_decision;
 pub mod web_policy;
 mod window_projection;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod woodshed_client;
 mod workbench_pane;
 mod workbench_tiling;

@@ -25,43 +25,43 @@ use crate::observe::AppEvent;
 use crate::surface::FocusTarget;
 use crate::{browse, session};
 
-mod contributed_pane_arms;
-mod research_clip_arms;
-pub(crate) mod research_search_state;
-pub(crate) mod research_record_owner;
-mod research_record_commit;
-mod research_record_completion;
-mod research_record_index;
-mod research_record_open;
-mod research_record_response_check;
-mod research_record_scope;
-pub(crate) mod research_structured_state;
-mod research_structured_arms;
-mod research_structured_rows;
-#[cfg(test)]
-mod research_structured_tests;
-mod linked_query_arms;
-mod research_search_arms;
-mod research_search_scenario;
-mod research_compare_arms;
-mod research_compare_rows;
-mod research_search_rows;
-mod research_search_values;
-#[cfg(test)]
-mod research_search_tests;
 mod command_pack_arms;
-mod mod_project_arms;
+mod contributed_pane_arms;
 mod document_find_arms;
 mod fold_arms;
 mod journal_origin;
 #[cfg(test)]
 mod journal_origin_tests;
+mod linked_query_arms;
+mod mod_project_arms;
 mod physics_arms;
 #[cfg(test)]
 mod r1_source_keep_tests;
 #[cfg(test)]
 mod r2_saved_source_tests;
+mod research_clip_arms;
+mod research_compare_arms;
+mod research_compare_rows;
 pub(crate) mod research_note_arms;
+mod research_record_commit;
+mod research_record_completion;
+mod research_record_index;
+mod research_record_open;
+pub(crate) mod research_record_owner;
+mod research_record_response_check;
+mod research_record_scope;
+mod research_search_arms;
+mod research_search_rows;
+mod research_search_scenario;
+pub(crate) mod research_search_state;
+#[cfg(test)]
+mod research_search_tests;
+mod research_search_values;
+mod research_structured_arms;
+mod research_structured_rows;
+pub(crate) mod research_structured_state;
+#[cfg(test)]
+mod research_structured_tests;
 #[cfg(test)]
 mod resident_admission_tests;
 mod resident_graph_arms;
@@ -166,6 +166,8 @@ pub struct App {
     /// Correlated capture progress; recovery inventory is never corpus admission.
     pub source_captures: HashMap<uuid::Uuid, crate::source_capture::CaptureAttempt>,
     pub(crate) source_capture_generation: uuid::Uuid,
+    pub(crate) identity_inspections:
+        HashMap<(PaneId, uuid::Uuid), crate::identity_inspection::Report>,
     pub(crate) saved_sources: saved_source_arms::SavedSourcesState,
     pub(crate) research: crate::research::Bridge,
     pub(crate) research_search: research_search_state::State,
@@ -219,7 +221,8 @@ pub struct App {
     /// Prospective graph member under the pointer. Ephemeral presentation
     /// state: a click still goes through the ordinary navigation action.
     pub link_preview: Option<String>,
-    pub(crate) page_media_status: Option<(uuid::Uuid, String, Option<crate::action::PageMediaCommand>)>,
+    pub(crate) page_media_status:
+        Option<(uuid::Uuid, String, Option<crate::action::PageMediaCommand>)>,
     /// The pane tree (rung 5 slice C): frisket's split tree of `PaneContent`
     /// leaves. The Orrery leaf is the graph canvas; summoning a pane splits it.
     /// Persisted to `frame.json` through the session port.
@@ -382,7 +385,6 @@ mod node_arms;
 
 mod command_invocation;
 mod omnibar_arms;
-mod tile_arms;
 mod outer_workspace_arms;
 mod palette;
 mod pane_arms;
@@ -392,6 +394,7 @@ mod session_lifecycle;
 mod session_persistence_tests;
 #[cfg(test)]
 mod surface_control_tests;
+mod tile_arms;
 mod updates;
 mod workspace_stations;
 

@@ -67,7 +67,7 @@ kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.c
 # The session methods and surface readers over it (engine split D256, D267).
 incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["furnace"] }
 # Mere's linked-data engine parses the JSON-LD carried in admitted documents.
-mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity"] }
+mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity", "identity"] }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
 # `canvas` is the graph canvas; the default features (physics-engine,
@@ -81,6 +81,10 @@ cartography = { package = "mere-cartography", git = "https://github.com/merely-m
 # still lives there — per the boundary pass, fetch is app-side material that
 # moves into this repo with the port.
 fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "peer-editions"] }
+# Anonymous host-owned DID/WebID requests use this wire through the Fetch
+# algorithm; ordinary sessions keep netfetcher's standard TLS transport.
+netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+bytes = "1"
 # Pelt's browsing controller and the sans-IO page load (SC, 2026-10-07): each
 # node's document is a PeltContent, and each node's load is a PageLoad.
 pelt-core = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["genet", "image-decode", "cue"] }
@@ -379,11 +383,6 @@ grafting = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "ma
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
 accesskit_consumer = ">=0.39.1"
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
-# Place fixtures select `peer-tests` for Mere's `test-identity` builder
-# (vault lock ruling 97), without adding transport to ordinary test builds.
-# The cookie custody test speaks the jar's own types. Same Genet revision as
-# every other genet.git row here, so it adds no package to the graph.
-netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 # The MCP adapter over a live mere route (engine split D82: its test moved from the resident).
 graphshell-mcp = { path = "crates/graphshell/graphshell-mcp" }
 mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }

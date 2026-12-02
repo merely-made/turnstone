@@ -41,6 +41,10 @@ pub enum InspectorIntent {
     CaptureSourceDocument {
         target: crate::source_capture::SourceCaptureTarget,
     },
+    InspectIdentity {
+        source: crate::saved_sources::KeptSource,
+        keep_documents: bool,
+    },
     SetViewer {
         member: uuid::Uuid,
         viewer: Option<String>,
@@ -62,6 +66,9 @@ struct InspectorState {
     saved_passage: bool,
     note_choice: Option<crate::app::research_note_arms::NoteChoice>,
     source_target: Option<crate::source_capture::SourceCaptureTarget>,
+    identity_source: Option<crate::saved_sources::KeptSource>,
+    identity_keep_documents: bool,
+    identity_report: Option<crate::identity_inspection::Report>,
     source_status: String,
     source_unavailable: String,
     viewport_w: f32,

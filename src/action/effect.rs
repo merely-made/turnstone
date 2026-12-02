@@ -293,7 +293,10 @@ pub enum Effect {
         scale: f32,
     },
     /// Start one host-correlated viewport capture of this live web surface.
-    PageMedia { member: uuid::Uuid, command: PageMediaCommand },
+    PageMedia {
+        member: uuid::Uuid,
+        command: PageMediaCommand,
+    },
     CaptureContent {
         node: uuid::Uuid,
     },
@@ -316,6 +319,8 @@ pub enum Effect {
         source: crate::saved_sources::KeptSource,
         shapes: crate::swatch_pane::validation::Shapes,
     },
+    /// Read an exact kept page and extract its asserted DID/WebID identity pairs.
+    InspectKeptIdentity(crate::identity_inspection::SourceRequest),
     RevealValidationEvidence {
         pane: crate::panes::PaneId,
         target: crate::swatch_pane::validation::EvidenceTarget,

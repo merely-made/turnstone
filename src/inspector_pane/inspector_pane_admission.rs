@@ -37,6 +37,9 @@ impl InspectorPane {
             clip_status: "unconfigured".into(),
             saved_passage: false,
             source_target: None,
+            identity_source: None,
+            identity_keep_documents: false,
+            identity_report: None,
             source_status: "Unavailable: No source member".into(),
             source_unavailable: String::new(),
             viewport_w: 0.0,
@@ -178,6 +181,11 @@ impl InspectorPane {
                         .any(|d| d.address == choice.address && d.status == "local")
             });
         let source_target = member.and_then(|member| app.source_capture_target(member).ok());
+        let identity_source = member.and_then(|member| app.kept_structured_source(member));
+        let identity_report = identity_source
+            .as_ref()
+            .and_then(|source| app.kept_identity_report(pane_id, source))
+            .cloned();
         let source_status = app.source_capture_status(member);
         let source_unavailable = member
             .and_then(|member| app.source_capture_target(member).err())
@@ -189,6 +197,7 @@ impl InspectorPane {
             if state.member != member {
                 state.viewer_expanded = false;
                 state.research_expanded = false;
+                state.identity_keep_documents = false;
             }
             state.member = member;
             state.radio.selected = synced_viewer;
@@ -196,6 +205,8 @@ impl InspectorPane {
             state.viewer_options = viewer_options;
             state.note_choice = note_choice;
             state.source_target = source_target;
+            state.identity_source = identity_source;
+            state.identity_report = identity_report;
             state.source_status = source_status;
             state.source_unavailable = source_unavailable;
             state.sections = sections;

@@ -1,8 +1,8 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-use crate::place::catalogue::CatalogueAction as SiteAction;
 use super::*;
+use crate::place::catalogue::CatalogueAction as SiteAction;
 
 impl App {
     /// Consume one app intent. Never blocks; anything slow leaves as an effect.
@@ -39,7 +39,18 @@ impl App {
     /// woken body sees the world the action left rather than the one it found,
     /// and its own effects join the same return.
     pub fn update(&mut self, action: Action) -> Vec<Effect> {
-        if matches!(&action,Action::OpenAddress(_) | Action::FollowContentLink { .. } | Action::OpenSavedSource(_) | Action::NavBack | Action::NavForward | Action::Reload | Action::Stop) {self.next_place_request=self.next_place_request.wrapping_add(1);}
+        if matches!(
+            &action,
+            Action::OpenAddress(_)
+                | Action::FollowContentLink { .. }
+                | Action::OpenSavedSource(_)
+                | Action::NavBack
+                | Action::NavForward
+                | Action::Reload
+                | Action::Stop
+        ) {
+            self.next_place_request = self.next_place_request.wrapping_add(1);
+        }
         if self.session_load_refused()
             && !matches!(
                 &action,
@@ -61,7 +72,10 @@ impl App {
         {
             return vec![Effect::Redraw];
         }
-        let records_visit = matches!(&action, Action::OpenAddress(_) | Action::FollowContentLink { .. });
+        let records_visit = matches!(
+            &action,
+            Action::OpenAddress(_) | Action::FollowContentLink { .. }
+        );
         if records_visit || matches!(&action, Action::WorkbenchActivate(_)) {
             self.capture_scope_origin();
         }
@@ -86,7 +100,11 @@ impl App {
             Action::OpenThemeWorkshop => vec![Effect::OpenThemeWorkshop],
             Action::OpenAlembicWorkshop => vec![Effect::OpenAlembicWorkshop],
             Action::OpenAddress(url) => self.open_address(url),
-            Action::FollowContentLink { source, url, new_surface } => self.open_address_from_link(source, url, new_surface),
+            Action::FollowContentLink {
+                source,
+                url,
+                new_surface,
+            } => self.open_address_from_link(source, url, new_surface),
             Action::OpenResidentGraphPrompt => {
                 let mut effects = self.open_omnibar(false);
                 effects.extend(self.update(Action::OmnibarInsert(
@@ -143,8 +161,19 @@ impl App {
                     Vec::new()
                 }
             },
-            Action::ValidateKeptSource { pane, source, shapes } => self.validate_kept_source(pane, source, shapes),
-            Action::RevealValidationEvidence { pane, target } => self.reveal_validation_evidence(pane, target),
+            Action::ValidateKeptSource {
+                pane,
+                source,
+                shapes,
+            } => self.validate_kept_source(pane, source, shapes),
+            Action::InspectKeptIdentity {
+                pane,
+                source,
+                keep_documents,
+            } => self.inspect_kept_identity(pane, source, keep_documents),
+            Action::RevealValidationEvidence { pane, target } => {
+                self.reveal_validation_evidence(pane, target)
+            },
             Action::SearchSavedSources => self.search_saved_sources(),
             Action::ResearchSearch(command) => self.research_search_command(command),
             Action::ResearchStructured(command) => self.research_structured_command(command),
@@ -301,12 +330,30 @@ impl App {
                     vec![Effect::Redraw]
                 },
             },
-            Action::Catalogue(SiteAction::BeginAdvertiseSite {subject})=>self.begin_advertise_site(subject,crate::place::catalogue::CatalogueVisibility::Public),
-            Action::Catalogue(SiteAction::BeginProtectedSite {subject})=>self.begin_advertise_site(subject,crate::place::catalogue::CatalogueVisibility::Members),
-            Action::Catalogue(SiteAction::CommitSiteAdvertisement {expected_address,subject,abstract_text,visibility})=>self.commit_site_advertisement(expected_address,subject,abstract_text,visibility),
-            Action::Catalogue(SiteAction::BrowseSites {subject})=>self.browse_sites(subject),
-            Action::Catalogue(SiteAction::OpenDiscoveredSite {digest})=>self.open_catalogue_site(digest),
-            Action::Catalogue(SiteAction::WithdrawSite {collection})=>self.run_place_command(crate::place::worker::PlaceCommand::WithdrawSite {collection}),
+            Action::Catalogue(SiteAction::BeginAdvertiseSite { subject }) => self
+                .begin_advertise_site(
+                    subject,
+                    crate::place::catalogue::CatalogueVisibility::Public,
+                ),
+            Action::Catalogue(SiteAction::BeginProtectedSite { subject }) => self
+                .begin_advertise_site(
+                    subject,
+                    crate::place::catalogue::CatalogueVisibility::Members,
+                ),
+            Action::Catalogue(SiteAction::CommitSiteAdvertisement {
+                expected_address,
+                subject,
+                abstract_text,
+                visibility,
+            }) => {
+                self.commit_site_advertisement(expected_address, subject, abstract_text, visibility)
+            },
+            Action::Catalogue(SiteAction::BrowseSites { subject }) => self.browse_sites(subject),
+            Action::Catalogue(SiteAction::OpenDiscoveredSite { digest }) => {
+                self.open_catalogue_site(digest)
+            },
+            Action::Catalogue(SiteAction::WithdrawSite { collection }) => self
+                .run_place_command(crate::place::worker::PlaceCommand::WithdrawSite { collection }),
             Action::ResyncPlace => self.resync_place(),
             Action::SetPlaceCollection(selection) => self.set_place_collection(selection),
             Action::SearchCapturedPages => self.open_captured_pages(),

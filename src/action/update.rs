@@ -9,6 +9,11 @@ use super::*;
 pub enum Update {
     KeptSignatureChecked(Box<crate::kept_signature::Reply>),
     KeptSourceValidated(Box<crate::swatch_pane::validation::Reply>),
+    KeptIdentityInputsLoaded {
+        request: crate::identity_inspection::SourceRequest,
+        result: Result<crate::identity_inspection::Inputs, String>,
+    },
+    KeptIdentityInspectionFinished(crate::identity_inspection::Report),
     LinkedQuery(Box<crate::linked_queries::Response>),
     NeighborhoodReopened(Box<crate::swatch_pane::NeighborhoodReply>),
     ResearchRecords(crate::research_records::JobResult),

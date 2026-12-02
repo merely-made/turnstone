@@ -105,6 +105,98 @@ impl App {
         (self.kept_structured_source(target.key.node).as_ref() == Some(target)).then_some(attempt)
     }
 
+    pub(crate) fn admits_kept_identity(
+        &self,
+        pane: crate::panes::PaneId,
+        source: &KeptSource,
+    ) -> bool {
+        if self.admit_structured_validation(source).is_none() {
+            return false;
+        }
+        let graph = self
+            .follower_context(pane)
+            .and_then(|context| context.graph)
+            .or_else(|| self.graph_for_pane(pane));
+        let member = crate::inspector_view::inspector_member(self, pane);
+        graph == Some(source.key.graph) && member == Some(source.key.node)
+    }
+
+    pub(crate) fn inspect_kept_identity(
+        &mut self,
+        pane: crate::panes::PaneId,
+        source: KeptSource,
+        keep_documents: bool,
+    ) -> Vec<Effect> {
+        if !self.admits_kept_identity(pane, &source) {
+            return Vec::new();
+        }
+        let Some(attempt) = self.admit_structured_validation(&source) else {
+            return Vec::new();
+        };
+        let Some(stored) = attempt.stored.clone() else {
+            return Vec::new();
+        };
+        let capture = attempt.request.clone();
+        let request = uuid::Uuid::new_v4();
+        let report = crate::identity_inspection::Report {
+            request,
+            generation: self.source_capture_generation,
+            pane,
+            source: source.clone(),
+            graph: format!(
+                "urn:mere:kept-source:{}",
+                eidetic::Hash::of(source.key.annotation_manifest.as_bytes()).to_hex()
+            ),
+            offline: false,
+            summary: "Reading identity claims from this kept capture…".into(),
+            pairs: Vec::new(),
+        };
+        let key = (pane, source.request);
+        self.identity_inspections.insert(key, report);
+        vec![
+            Effect::InspectKeptIdentity(crate::identity_inspection::SourceRequest {
+                request,
+                generation: self.source_capture_generation,
+                pane,
+                source,
+                capture,
+                stored,
+                directory: crate::trail_memory::memory_dir(&self.session_dir()),
+                keep_documents,
+            }),
+            Effect::Redraw,
+        ]
+    }
+
+    pub(crate) fn accept_kept_identity_inspection(
+        &mut self,
+        report: crate::identity_inspection::Report,
+    ) -> Vec<Effect> {
+        if report.generation != self.source_capture_generation
+            || !self.admits_kept_identity(report.pane, &report.source)
+        {
+            return Vec::new();
+        }
+        let key = (report.pane, report.source.request);
+        if !self
+            .identity_inspections
+            .get(&key)
+            .is_some_and(|pending| pending.request == report.request)
+        {
+            return Vec::new();
+        }
+        self.identity_inspections.insert(key, report);
+        vec![Effect::Redraw]
+    }
+
+    pub(crate) fn kept_identity_report(
+        &self,
+        pane: crate::panes::PaneId,
+        source: &KeptSource,
+    ) -> Option<&crate::identity_inspection::Report> {
+        self.identity_inspections.get(&(pane, source.request))
+    }
+
     pub(crate) fn admits_neighborhood_validation(
         &self,
         pane: crate::panes::PaneId,

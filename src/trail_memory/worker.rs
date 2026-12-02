@@ -65,6 +65,12 @@ pub(super) fn run(
                     &limits,
                 ));
             },
+            command @ (
+                TrailCommand::InspectKeptIdentity(_) | TrailCommand::StoreKeptIdentityDocument { .. }
+            ) => super::identity::handle_command(
+                command, &current_dir, current_capture_generation, custody.as_ref(),
+                sealed_store.as_ref(), &limits, &out,
+            ),
             TrailCommand::ReopenNeighborhood(request) => {
                 out.emit(Update::NeighborhoodReopened(Box::new(request.run(
                     &current_dir,

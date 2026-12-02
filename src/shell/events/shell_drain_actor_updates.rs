@@ -29,7 +29,11 @@ impl Shell {
             || self.nomadnet_rx.try_recv().ok(),
         ) {
             let raw = match raw {
-                FetchUpdate::PeerAssets { request, url, assets } => {
+                FetchUpdate::PeerAssets {
+                    request,
+                    url,
+                    assets,
+                } => {
                     if let Some(node) = self.pending_fetches.peer_page_owner(request, &url)
                         && self.app.content.active_fetch(node) == Some(request)
                     {
@@ -138,6 +142,10 @@ impl Shell {
                     }
                     continue;
                 },
+                crate::action::Update::KeptIdentityInputsLoaded { request, result } => {
+                    self.start_identity_inspection(request, result);
+                    continue;
+                },
                 update => update,
             };
             let refresh_workshop_sources = matches!(
@@ -171,6 +179,10 @@ impl Shell {
             if !private_success || self.app.research.is_available() {
                 self.run_effects(effects);
             }
+        }
+        while let Ok(update) = self.identity_rx.try_recv() {
+            let effects = self.app.apply_update(update);
+            self.run_effects(effects);
         }
         while let Ok(update) = self.place_rx.try_recv() {
             // One place answer the app never sees: a prepared dial is a

@@ -9,8 +9,8 @@
 //! confirmation flow. Effect class describes the semantic operation rather
 //! than incidental saving of local view state.
 
-use crate::place::catalogue::CatalogueAction as SiteAction;
 use super::Action;
+use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
 /// Every new Action requires an explicit effect-class decision here.
@@ -40,6 +40,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RetrySourceDocumentCapture { .. }
         | Action::CheckKeptSignature { .. }
         | Action::ValidateKeptSource { .. }
+        | Action::InspectKeptIdentity { .. }
         | Action::RevealValidationEvidence { .. }
         | Action::OpenSavedSource(..)
         | Action::ChoosePermission { .. }
@@ -70,9 +71,9 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::CopyText(..)
         | Action::SendPlaceMessage { .. }
         | Action::ShareFocusedNode
-        | Action::Catalogue(SiteAction::CommitSiteAdvertisement {..})
-        | Action::Catalogue(SiteAction::WithdrawSite {..})
-        | Action::Catalogue(SiteAction::OpenDiscoveredSite {..})
+        | Action::Catalogue(SiteAction::CommitSiteAdvertisement { .. })
+        | Action::Catalogue(SiteAction::WithdrawSite { .. })
+        | Action::Catalogue(SiteAction::OpenDiscoveredSite { .. })
         | Action::ResyncPlace
         | Action::ToggleNodeContent
         | Action::RepeatShellEntry(..)
@@ -173,9 +174,9 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::SetCommandPackLevel { .. }
         | Action::SetPlaceCollection(..)
         | Action::SearchCapturedPages
-        | Action::Catalogue(SiteAction::BeginProtectedSite {..})
-        | Action::Catalogue(SiteAction::BeginAdvertiseSite {..})
-        | Action::Catalogue(SiteAction::BrowseSites {..})
+        | Action::Catalogue(SiteAction::BeginProtectedSite { .. })
+        | Action::Catalogue(SiteAction::BeginAdvertiseSite { .. })
+        | Action::Catalogue(SiteAction::BrowseSites { .. })
         | Action::OmnibarOpen { .. }
         | Action::OmnibarOpenAt { .. }
         | Action::OmnibarClose
