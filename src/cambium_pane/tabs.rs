@@ -1,145 +1,116 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-//! Grid renderers for Roster's Links, Graphlets, and Fields tabs (synthesis P4).
+//! Roster's three-column tabs: Links and Fields.
 
 use cambium::{GridColumn, GridSpec, PointerClick, data_grid, el, on_click};
 use incipit::roster::RosterTab;
 
 use super::{RosterAction, RosterState, RosterView};
 
-fn three_col_spec(viewport_w: f32, cols: [&str; 3], weights: [f32; 3]) -> GridSpec {
-    let widths = if viewport_w.is_finite() && viewport_w > 180.0 {
-        let w0 = (viewport_w * weights[0]).floor().max(64.0);
-        let w1 = (viewport_w * weights[1]).floor().max(56.0);
-        let w2 = (viewport_w - w0 - w1).max(60.0);
-        [w0, w1, w2]
-    } else {
-        [180.0, 120.0, 180.0]
-    };
+const MIN_COLUMN: f32 = 60.0;
+/// The first two columns' shares of the pane width; the third takes the rest.
+const LINK_SHARES: [f32; 2] = [0.36, 0.28];
+const FIELD_SHARES: [f32; 2] = [0.38, 0.32];
+
+/// A cell's text and the address a click on it opens, if any.
+type Cell = (String, Option<String>);
+
+fn spec(viewport_w: f32, titles: [&str; 3], shares: [f32; 2]) -> GridSpec {
+    let width = if viewport_w.is_finite() { viewport_w } else { 0.0 };
+    let first = (width * shares[0]).floor().max(MIN_COLUMN);
+    let second = (width * shares[1]).floor().max(MIN_COLUMN);
+    let third = (width - first - second).max(MIN_COLUMN);
     GridSpec {
-        columns: vec![
-            GridColumn::new(cols[0], widths[0]),
-            GridColumn::new(cols[1], widths[1]),
-            GridColumn::new(cols[2], widths[2]),
-        ],
-        row_height: 26.0,
-        header_height: 28.0,
-        overscan: 4,
+        columns: titles
+            .into_iter()
+            .zip([first, second, third])
+            .map(|(title, width)| GridColumn::new(title, width))
+            .collect(),
+        ..super::roster_spec(viewport_w)
     }
 }
 
-fn empty_tab(message: &str) -> RosterView {
-    Box::new(el::<_, RosterState, RosterAction>("div", message.to_string()).attr("class", "pane-empty"))
-}
-
-pub(super) fn links_tab(state: &RosterState) -> RosterView {
-    if state.links.is_empty() {
-        return empty_tab(RosterTab::Links.empty_label());
-    }
-    let cell_rows = state.links.clone();
-    let class_rows = state.links.clone();
-    data_grid(
-        &three_col_spec(state.viewport_w, ["From", "Relation", "To"], [0.36, 0.28, 0.36]),
-        state.links.len(),
-        (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
-        0.0,
-        move |row, col| {
-            let (text, url) = match cell_rows.get(row) {
-                Some(r) if col == 0 => (r.from_title.clone(), r.to_url.clone()),
-                Some(r) if col == 1 => (r.relation.clone(), r.to_url.clone()),
-                Some(r) => (r.to_title.clone(), r.to_url.clone()),
-                None => (String::new(), String::new()),
-            };
-            Box::new(on_click(
-                el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell"),
-                move |_state: &mut RosterState, _click: PointerClick| {
-                    RosterAction::Navigate(url.clone())
-                },
-            )) as RosterView
-        },
-        |_state: &mut RosterState, _col: usize| {},
-        move |row| {
-            class_rows
-                .get(row)
-                .filter(|r| r.selected)
-                .map(|_| "grid-row-selected".to_string())
-        },
+pub(super) fn empty(message: &str) -> RosterView {
+    Box::new(
+        el::<_, RosterState, RosterAction>("div", message.to_string()).attr("class", "pane-empty"),
     )
 }
 
-pub(super) fn graphlets_tab(state: &RosterState) -> RosterView {
-    if state.graphlets.is_empty() {
-        return empty_tab("No graphlets yet");
+fn three_column(
+    state: &RosterState,
+    empty_label: &str,
+    titles: [&str; 3],
+    shares: [f32; 2],
+    total: usize,
+    cell: impl Fn(usize, usize) -> Option<Cell>,
+    selected: impl Fn(usize) -> bool,
+) -> RosterView {
+    if total == 0 {
+        return empty(empty_label);
     }
-    let cell_rows = state.graphlets.clone();
-    let class_rows = state.graphlets.clone();
     data_grid(
-        &three_col_spec(
-            state.viewport_w,
-            ["Graphlet", "Members", "Scope"],
-            [0.50, 0.22, 0.28],
-        ),
-        state.graphlets.len(),
+        &spec(state.viewport_w, titles, shares),
+        total,
         (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
         0.0,
-        move |row, col| {
-            let (text, url) = match cell_rows.get(row) {
-                Some(r) if col == 0 => (r.label.clone(), r.lead_url.clone()),
-                Some(r) if col == 1 => (r.members.to_string(), r.lead_url.clone()),
-                Some(r) => (r.scope.clone(), r.lead_url.clone()),
-                None => (String::new(), String::new()),
-            };
-            Box::new(on_click(
-                el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell"),
-                move |_state: &mut RosterState, _click: PointerClick| {
-                    RosterAction::Navigate(url.clone())
-                },
-            )) as RosterView
+        |row, col| {
+            let (text, opens) = cell(row, col).unwrap_or_default();
+            let cell = el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell");
+            match opens {
+                Some(url) => Box::new(on_click(
+                    cell,
+                    move |_state: &mut RosterState, _click: PointerClick| {
+                        RosterAction::Navigate(url.clone())
+                    },
+                )) as RosterView,
+                None => Box::new(cell) as RosterView,
+            }
         },
+        // Header clicks are inert, as on the Nodes tab.
         |_state: &mut RosterState, _col: usize| {},
-        move |row| {
-            class_rows
-                .get(row)
-                .filter(|r| r.selected)
-                .map(|_| "grid-row-selected".to_string())
+        |row| selected(row).then(|| "grid-row-selected".to_string()),
+    )
+}
+
+pub(super) fn links_tab(state: &RosterState) -> RosterView {
+    let rows = &state.links;
+    three_column(
+        state,
+        RosterTab::Links.empty_label(),
+        ["From", "Relation", "To"],
+        LINK_SHARES,
+        rows.len(),
+        |row, col| {
+            let link = rows.get(row)?;
+            Some(match col {
+                0 => (link.from_title.clone(), Some(link.from_url.clone())),
+                1 => (link.relation.clone(), Some(link.to_url.clone())),
+                _ => (link.to_title.clone(), Some(link.to_url.clone())),
+            })
         },
+        |row| rows.get(row).is_some_and(|link| link.selected),
     )
 }
 
 pub(super) fn fields_tab(state: &RosterState) -> RosterView {
-    if state.fields.is_empty() {
-        return empty_tab(RosterTab::Fields.empty_label());
-    }
-    let cell_rows = state.fields.clone();
-    let class_rows = state.fields.clone();
-    data_grid(
-        &three_col_spec(state.viewport_w, ["Field", "Rule", "Extent"], [0.38, 0.32, 0.30]),
-        state.fields.len(),
-        (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
-        0.0,
-        move |row, col| {
-            let text = match cell_rows.get(row) {
-                Some(r) if col == 0 => {
-                    if r.hidden {
-                        format!("{} (inactive)", r.name)
-                    } else {
-                        r.name.clone()
-                    }
-                },
-                Some(r) if col == 1 => r.rule.clone(),
-                Some(r) => r.extent.clone(),
-                None => String::new(),
+    let rows = &state.fields;
+    three_column(
+        state,
+        RosterTab::Fields.empty_label(),
+        ["Field", "Rule", "Extent"],
+        FIELD_SHARES,
+        rows.len(),
+        |row, col| {
+            let field = rows.get(row)?;
+            let text = match col {
+                0 if field.hidden => format!("{} (inactive)", field.name),
+                0 => field.name.clone(),
+                1 => field.rule.clone(),
+                _ => field.extent.clone(),
             };
-            Box::new(el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell"))
-                as RosterView
+            Some((text, None))
         },
-        |_state: &mut RosterState, _col: usize| {},
-        move |row| {
-            class_rows
-                .get(row)
-                .filter(|r| r.selected)
-                .map(|_| "grid-row-selected".to_string())
-        },
+        |_| false,
     )
 }

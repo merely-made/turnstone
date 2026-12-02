@@ -3,6 +3,9 @@
 
 use super::*;
 
+/// The Stage's share of the split when the Utility Drawer first opens.
+const DRAWER_STAGE_SHARE: f32 = 0.70;
+
 impl App {
     /// Named navigation must reveal its destination, including from a maximized
     /// reader. Focus still belongs to the destination's graph or pane surface.
@@ -345,7 +348,7 @@ impl App {
         );
         self.reveal_pane(if visible { main } else { pane });
         if opened_new_drawer {
-            self.set_active_pane_divider(0.72);
+            self.set_active_pane_divider(DRAWER_STAGE_SHARE);
         }
         if visible && self.focus == crate::surface::FocusTarget::Pane(pane) {
             self.focus = if matches!(self.pane_content(main), Some(PaneContent::Orrery)) {
@@ -459,11 +462,7 @@ impl App {
             if drawer_target.is_none()
                 && definition.default_placement == crate::panes::PlacementPolicy::UtilityDrawer
             {
-                self.set_active_pane_divider(if kind.as_str() == kind::INSPECTOR {
-                    0.70
-                } else {
-                    0.72
-                });
+                self.set_active_pane_divider(DRAWER_STAGE_SHARE);
             }
             self.index_pane_spaces();
             self.events

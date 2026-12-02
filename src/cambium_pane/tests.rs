@@ -473,7 +473,7 @@ fn roster_columns_fit_narrow_and_wide_viewports_without_overhang() {
 }
 
 #[test]
-fn links_and_graphlets_tabs_render_live_grid_rows() {
+fn links_tab_renders_rows_and_graphlets_waits_for_subgraphs() {
     let mut app = App::test_stub();
     app.update(crate::action::Action::OpenAddress(
         "https://alpha.example".into(),
@@ -510,7 +510,7 @@ fn links_and_graphlets_tabs_render_live_grid_rows() {
     let mut g = RosterGrid::new();
     g.sync(&app, app.default_graph_pane(), 512.0, 600.0);
     g.scene(512, 600, 1.0);
-    for (tab_idx, label) in [(1, "Links"), (2, "Graphlets")] {
+    for (tab_idx, label, grids) in [(1, "Links", 1), (2, "Graphlets", 0)] {
         g.scene(512, 600, 1.0);
         let (x, y) = g
             .resolve(
@@ -521,9 +521,10 @@ fn links_and_graphlets_tabs_render_live_grid_rows() {
         g.click(x, y, 512, 600);
         assert_eq!(g.selected_tab(), (tab_idx, label));
         let d = g.dom.borrow();
-        assert!(
-            !d.all_with_class(d.document(), "grid").is_empty(),
-            "{label} tab must render a live grid when data exists"
+        assert_eq!(
+            d.all_with_class(d.document(), "grid").len(),
+            grids,
+            "{label}: Links is a live grid; Graphlets has no subgraph source yet"
         );
     }
 }

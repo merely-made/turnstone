@@ -3,6 +3,14 @@
 
 use super::*;
 
+/// Whether the tool pane of kind `id` is showing in this window.
+fn tool_visible(state: &ChromeState, id: &str) -> bool {
+    state
+        .tools
+        .iter()
+        .any(|(kind, _, visible)| kind == id && *visible)
+}
+
 pub(super) fn append_window_navigation(
     state: &ChromeState,
     win: &WindowChrome,
@@ -156,10 +164,7 @@ pub(super) fn append_window_navigation(
                 (crate::panes::kind::INSPECTOR, "Inspect"),
                 (crate::panes::kind::TRAIL, "Trail"),
             ] {
-                let visible = state
-                    .tools
-                    .iter()
-                    .any(|(kind, _, visible)| kind == id && *visible);
+                let visible = tool_visible(state, id);
                 controls.push(selected_button(label, ChromeIntent::Tool(id.to_string()), visible));
             }
         }
@@ -212,10 +217,7 @@ pub(super) fn append_window_navigation(
                 ("⊞", "Roster", crate::panes::kind::ROSTER),
                 ("❖", "Overmap", crate::panes::kind::OVERMAP),
             ] {
-                let visible = state
-                    .tools
-                    .iter()
-                    .any(|(kind, _, visible)| kind == id && *visible);
+                let visible = tool_visible(state, id);
                 projections.push(activity_button(
                     mark,
                     label,
@@ -230,10 +232,7 @@ pub(super) fn append_window_navigation(
                 ("⊟", "Arrange", crate::panes::kind::ARRANGE),
                 ("↶", "Trail", crate::panes::kind::TRAIL),
             ] {
-                let visible = state
-                    .tools
-                    .iter()
-                    .any(|(kind, _, visible)| kind == id && *visible);
+                let visible = tool_visible(state, id);
                 tools.push(activity_button(
                     mark,
                     label,
@@ -259,10 +258,7 @@ pub(super) fn append_window_navigation(
                 }),
                 Some(state.layout.document_rail),
             ));
-            let settings_visible = state
-                .tools
-                .iter()
-                .any(|(kind, _, visible)| kind == crate::panes::kind::SETTINGS && *visible);
+            let settings_visible = tool_visible(state, crate::panes::kind::SETTINGS);
             let utilities = vec![
                 activity_button(
                     "⌖",

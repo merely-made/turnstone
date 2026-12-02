@@ -1,11 +1,31 @@
 # Turnstone and Graphshell synthesis and UI consolidation
 
 **Date:** 2026-12-01
-**Status (2026-12-01):** In progress. Plan approved 2026-12-01; P0 and P1 landed, P2–P6 open.
+**Status (2026-12-01):** In progress. P1 landed. P0 and P2–P6 are open: each has a first slice in the tree and unmet done-conditions (see Progress, audit entry).
 
 **Scope:** Reconciling the two parallel Cambium graph-browser implementations in this repository—native Turnstone (`../src/`) and the relocated Mere reference host (`../ports/graphshell/src/` and `../ports/graphshell/src/web_tree.rs`)—into one domain layer, one shell and pane architecture, and one calm visual grammar, while preserving the read-only WebGL2 site viewer (`T7`) and `Turnstone Companion` browser extension (`H5r`) tracked in [the Graphshell host plan](2026-10-28_graphshell_host_plan.md).
 
 Receipts from this plan's runs go to `archive_docs/receipts/2026-12-01_graphshell_synthesis_plan_receipts.md`, never into this plan ([DOC_POLICY](DOC_POLICY.md) §8).
+
+## Decisions
+
+### graphshell_synthesis D1: resident records publish through `ContextIndex` (2026-12-01)
+
+Mark, 2026-12-01, asked whether P3's side-channel (`ExternalRecordMirror`, keyed by `"invited"` or `resident:<domain>`) should stay: "Extend ContextIndex". A resident or invited pane's focused record is published per pane like every other pane's context, and the mirror is deleted. How a provider's session hands the record to the app is open (Open questions).
+
+Links: area panes · plans P3 · summary external records publish through ContextIndex, not a second channel
+
+### graphshell_synthesis D2: Graphlets shows real subgraphs (2026-12-01)
+
+Mark, 2026-12-01, asked what Roster's Graphlets tab shows: "Real subgraphs". The connected-components rows are removed; the tab reads `incipit::roster::build_subgraph_rows` once Turnstone has a subgraph source, and is empty until then.
+
+Links: area roster · plans P4 · summary Graphlets lists subgraphs, never computed components
+
+### graphshell_synthesis D3: the Utility Drawer holds the plan's tools only (2026-12-01)
+
+Mark, 2026-12-01, asked whether the nine kinds P2 placed in the drawer stay: "Plan's five only". `Inspect`, `Arrange`, `Trail` and `Resource neighborhood` open in the drawer, with `Relationships` when it is a pane kind; `Settings`, `Gloss`, `Transcript`, `Device receipts` and `Frozen projection` open beside the focused pane. Placement is a property of the pane's registry entry.
+
+Links: area panes · plans P2 · summary drawer membership is Inspect, Arrange, Trail, Relationships, Resource neighborhood
 
 ## Structural diagnosis
 
@@ -113,6 +133,9 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 
 - **Crate boundary for P0 (`graphshell/host`):** When lifting pure `&Graph` / `GraphDelta` operations (`product`, `field_inspection`, `link_inspection`, `query_views`, `block_pane`) into `graphshell/host/`, should they fold into existing host crates (`incipit`, `incipit-session`, `cambium`, `mere-view`) or land in dedicated crates (`graphshell-ops` and `cambium/block-pane`)?
 - **Scenario alias continuity for P2 vocabulary:** Ten `.scn` scenarios invoke `act Open Gloss pane`, and `a_rerooted_profile_refuses_automatic_certificate_reissue_cases.rs` asserts default `Gloss` composition sections `["downloads"]`. Keep `Open Gloss pane` as an action alias when surfacing `Overview` in primary chrome, or update the `.scn` scripts in the same cut?
+- **Where a provider's record reaches the app (D1):** a contributed session is an erased `cambium::RetainedSurfaceSession` owned by the shell, and its effects are only `Redraw` and `FocusExit`. Either Cambium's surface contract gains an additive method, or Turnstone's own `SurfaceProvider::admit` returns an outbox beside the session that the shell drains into `ContextIndex`.
+- **Subgraph source (D2):** `SubgraphRef` lives on `incipit::forme::GraphTree`, and Turnstone's `FormeRuntime` holds a `Workbench`, not a `GraphTree`. Nothing in `graphshell/host` or `ports/graphshell` creates a subgraph or calls `build_subgraph_rows`.
+- **P0 crate boundary, decided without a ruling:** the lifts landed in `sheet-leaf::surface_theme`, `incipit::relations` and `graphshell-host`. The first open question above still stands for the remaining lifts and for ratifying these.
 
 ## Findings
 
@@ -121,6 +144,8 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-01: In [src/chrome_view/navigation_menu.rs](../src/chrome_view/navigation_menu.rs), `menu_space` subtracted both `title_height` and `navigation_height` even when `!state.layout.toolbar_bottom` (merged top bar), undercounting vertical space on narrow windows while ignoring bottom status-bar height and mixed row heights in `ChromeMenu::Connections`.
 - 2026-12-01: In [src/chrome_view/window_chrome_view.rs](../src/chrome_view/window_chrome_view.rs), `Omnibar` clamped `CARD_W` (`680px`) to `win.w - 16.0` only in research mode, and `DecisionCard` hardcoded `width: 620px`, causing right-edge clipping on windows narrower than `700px`.
 - 2026-12-01: [src/ui/cambium_sheet.rs](../src/ui/cambium_sheet.rs) left `.grid-header`, `.grid-row-odd`, `.tablist`, `.tab`, `.detail-key`, `.detail-value`, `.wb-body`, and `.graph-canvas-swatch` bound only to the dark-mode constants in `CAMBIUM_SHEET`, and [src/arrange_pane/arrange_pane_new.rs](../src/arrange_pane/arrange_pane_new.rs) bypassed `cambium_shell_sheet()`. Binding every rule to canonical `--tabard-color-*` properties (without fallback palettes, preserving `src/ui/tests.rs`) brings `Roster`, `Inspector`, `Arrange`, and `Settings` onto the same live light/dark cascade.
+- 2026-12-01: a contributed surface composes the static `CAMBIUM_SHEET` and its provider's sheet ([contributed_surface_pane_new.rs](../src/contributed_surface/contributed_surface_pane_new.rs)); `themed_sheet` is not in it, so no `--tabard-color-*` property is defined there and a provider rule needs its fallback colour. P3 removed the resident sheet's fallbacks; they are back. Read from the code, not seen in a headed run.
+- 2026-12-01: `PublishedContext` on a registry entry has no reader outside tests. Declaring `MEMBER` on the resident and invited kinds changed nothing at runtime.
 
 ## Progress
 
@@ -131,3 +156,5 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-01: P3 landed (`16991516`). Upgraded `turnstone.resident-graph` and `turnstone.invited-graph` to `MEMBER` context publishers (`GRAPH | MEMBER`), added `ExternalRecordMirror` publishing live `PortableCardV1` focus/status from `ResidentGraphProvider` and `graph_coop::guest::Provider` into Turnstone's native `InspectorPane`, and migrated `resident_graph` CSS to canonical `--tabard-color-*` tokens (`1565` lib tests green).
 - 2026-12-01: P4 landed (`9975bec9`). Populated `Roster`'s `Links`, `Graphlets`, and `Fields` tabs using `incipit::roster::{build_link_rows, build_field_rows}` and `graphshell_host::field_inspection::field_roster` with viewport-proportional 3-column grids (`src/cambium_pane/tabs.rs`), replacing `"has no gatherer yet"` stubs; surfaced live active fields summary in `ArrangePane` (`1566` lib tests green).
 - 2026-12-01: P5/P6 landed (core cut). Added progressive disclosure in `InspectorPane` collapsing secondary `: none` rows behind a `"Show N empty fields"` toggle (`aria-expanded`) while keeping empty-state `"Focused node"` / `"Content state"` rows visible; retired `ports/graphshell`'s redundant native `graphshell-alembic` binary, `alembic_workshop` module, `alembic_workshop_process` test, and two `line-ceiling.toml` exemptions (Turnstone's native `src/alembic_workshop.rs` is the sole desktop owner). Follow-on items remain tracked above: density-adaptive `Map` canvas labels, Djot `block_pane` lift to `graphshell/host`, `BrowsingTrace/v1` import-only cutoff (`H-A`), and remaining `web_tree` trim.
+- 2026-12-01, audit: P0 and P2–P6 above are first slices, not landed phases. Unmet: P0 the `block_editing`, `block_pane`, `product`, `query_views` and `promoted_links` lifts; P2 the 320px dock, the overlay below 900px, Omnibar de-modalization, anchored sheets and the three-zone bar; P3 everything but a read-only record card (MereView's toolbar and 104px slab are still mounted); P4 Graphlets, Query, sorting and all of Arrange but a fields readout; P5 all but the empty-fields toggle; P6 all but the alembic retirement.
+- 2026-12-01, audit fixes: drawer placement moved onto four registry entries (D3) with one first-open share; Graphlets' component rows removed (D2); Links' `From` cell opens the source; the three tab grids share one function; the resident sheet's colour fallbacks restored.

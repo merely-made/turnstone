@@ -233,11 +233,7 @@ macro_rules! pane {
             source_shape: $source,
             multiplicity: $many,
             capabilities: $caps,
-            default_placement: if is_utility_drawer_kind($id) {
-                PlacementPolicy::UtilityDrawer
-            } else {
-                PlacementPolicy::BesideFocused
-            },
+            default_placement: PlacementPolicy::BesideFocused,
             config_schema: $config,
             view_schema: $view,
             view_persistence: ViewPersistencePolicy::Blueprint,
@@ -309,7 +305,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             sections: vec!["downloads".into()]
         }))
     ),
-    pane!(
+    drawer(pane!(
         kind::RESOURCE_NEIGHBORHOOD,
         "Resource neighborhood",
         PaneSourceShape::contextual(&[FixedSourceKind::Graph], GRAPH_CONTEXT),
@@ -323,7 +319,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Explore resource neighborhood")
         }),
         Some(|| PaneContent::Registered(PaneKindId::new(kind::RESOURCE_NEIGHBORHOOD)))
-    ),
+    )),
     pane!(
         kind::ROSTER,
         "Roster",
@@ -339,7 +335,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         }),
         Some(|| PaneContent::Roster)
     ),
-    pane!(
+    drawer(pane!(
         kind::INSPECTOR,
         "Inspect",
         PaneSourceShape::contextual(&[FixedSourceKind::Member], MEMBER_CONTEXT),
@@ -353,8 +349,8 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Inspector pane")
         }),
         Some(|| PaneContent::Inspector)
-    ),
-    pane!(
+    )),
+    drawer(pane!(
         kind::TRAIL,
         "Trail",
         PaneSourceShape::contextual(
@@ -371,7 +367,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Trail pane")
         }),
         Some(|| PaneContent::Trail)
-    ),
+    )),
     pane!(
         kind::ALEMBIC,
         "Alembic",
@@ -547,7 +543,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         }),
         Some(|| PaneContent::Registered(PaneKindId::new(kind::SETTINGS)))
     ),
-    pane!(
+    drawer(pane!(
         kind::ARRANGE,
         "Arrange",
         PaneSourceShape::fixed(&[FixedSourceKind::Graph]),
@@ -561,7 +557,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Arrange pane")
         }),
         Some(|| PaneContent::Registered(PaneKindId::new(kind::ARRANGE)))
-    ),
+    )),
     pane!(
         kind::TRANSCRIPT,
         "Transcript",
@@ -579,6 +575,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
     ),
 ];
 
+use lookup::drawer;
 pub use lookup::{
     builtin_palette_entries, is_utility_drawer_kind, legacy_pane_content, pane_definition,
     pane_palette_entries,

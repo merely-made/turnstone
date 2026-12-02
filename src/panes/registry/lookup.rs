@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use super::{
     BUILTIN_PANES, DefinitionRef, PaneContent, PaneDefinition, PaneKindId, PanePaletteEntry,
-    runtime,
+    PlacementPolicy, runtime,
 };
 
 /// The definition of kind `id`: a built-in, else a runtime kind (D60).
@@ -54,20 +54,14 @@ pub fn legacy_pane_content(id: &PaneKindId) -> Option<PaneContent> {
     pane_definition(id.as_str())?.legacy_content()
 }
 
-/// Auxiliary tool kinds that share the bounded right-hand Utility Drawer
-/// instead of repeatedly halving the primary Stage (synthesis plan P2).
-pub const fn is_utility_drawer_kind(id: &str) -> bool {
-    matches!(
-        id.as_bytes(),
-        b"turnstone.gloss"
-            | b"turnstone.resource-neighborhood"
-            | b"turnstone.inspector"
-            | b"turnstone.trail"
-            | b"turnstone.settings"
-            | b"turnstone.arrange"
-            | b"turnstone.transcript"
-            | b"turnstone.device-receipts"
-            | b"turnstone.frozen-projection"
-    )
+/// Place a built-in in the right-hand Utility Drawer (synthesis plan D3).
+pub(super) const fn drawer(mut pane: PaneDefinition) -> PaneDefinition {
+    pane.default_placement = PlacementPolicy::UtilityDrawer;
+    pane
 }
 
+/// Whether kind `id` opens as a tab in the Utility Drawer.
+pub fn is_utility_drawer_kind(id: &str) -> bool {
+    pane_definition(id)
+        .is_some_and(|pane| pane.default_placement == PlacementPolicy::UtilityDrawer)
+}

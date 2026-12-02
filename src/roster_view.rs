@@ -14,10 +14,8 @@
 //! header, then its nodes) into what the pane renders and a click navigates to.
 //! Unlike Trail's neutral `Row`, `RosterRow` carries the url, so no re-attaching.
 //!
-//! Slice D renders the Nodes tab (the manifest's default). The Links, Graphlets,
-//! and Fields tabs `incipit::roster` also models are a follow-on.
-
-use std::collections::{HashMap, HashSet, VecDeque};
+//! Nodes, Links and Fields are gathered here. Graphlets waits on a subgraph
+//! source: Turnstone holds no forme tree yet (synthesis plan D2).
 
 use incipit::roster::{
     FieldRowInput, LinkRowInput, NodeRowInput, build_field_rows, build_link_rows, build_node_rows,
@@ -124,18 +122,10 @@ pub fn roster_grid_rows(app: &App) -> Vec<RosterGridRow> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RosterLinkGridRow {
     pub from_title: String,
+    pub from_url: String,
     pub relation: String,
     pub to_title: String,
     pub to_url: String,
-    pub selected: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RosterGraphletGridRow {
-    pub label: String,
-    pub members: usize,
-    pub scope: String,
-    pub lead_url: String,
     pub selected: bool,
 }
 
@@ -145,7 +135,6 @@ pub struct RosterFieldGridRow {
     pub rule: String,
     pub extent: String,
     pub hidden: bool,
-    pub selected: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -153,12 +142,12 @@ pub(crate) struct RosterPaneData {
     pub(crate) source: Option<RosterGraphSource>,
     pub(crate) rows: Vec<RosterGridRow>,
     pub(crate) links: Vec<RosterLinkGridRow>,
-    pub(crate) graphlets: Vec<RosterGraphletGridRow>,
     pub(crate) fields: Vec<RosterFieldGridRow>,
 }
 
-/// Gather all Roster tab datasets (`Nodes`, `Links`, `Graphlets`, `Fields`) from
-/// an explicit published graph/member context (synthesis plan P4).
+/// Gather the Roster tabs' rows from an explicit published graph/member
+/// context. A follower pane supplies its own source through
+/// `App::follower_context`; this never reads the graph pool's active cursor.
 pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> RosterPaneData {
     let context = app.follower_context(pane);
     let graph_id = context.and_then(|context| context.graph).or_else(|| {
@@ -174,6 +163,8 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
     });
     let source = graph.map(|(id, canvas)| RosterGraphSource {
         id,
+        // Anonymous node captions can depend on relations; named nodes can
+        // change their title or address without a structural graph change.
         revision: canvas.graph().revision(),
         content_revision: canvas.graph().content_revision(),
     });
@@ -182,20 +173,8 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
         source,
         rows: roster_grid_rows_for_context(app, canvas, focused),
         links: roster_links_for_context(canvas, focused),
-        graphlets: roster_graphlets_for_context(canvas, focused),
         fields: roster_fields_for_context(canvas),
     }
-}
-
-/// Gather rows from an explicit published graph/member context. A follower
-/// pane supplies its own source through `App::follower_context`; this helper
-/// never reads the graph pool's active compatibility cursor.
-pub(crate) fn roster_grid_rows_for_pane(
-    app: &App,
-    pane: crate::panes::PaneId,
-) -> (Option<RosterGraphSource>, Vec<RosterGridRow>) {
-    let data = roster_data_for_pane(app, pane);
-    (data.source, data.rows)
 }
 
 fn roster_grid_rows_for_context(
@@ -273,80 +252,13 @@ fn roster_links_for_context(
         .into_iter()
         .map(|row| RosterLinkGridRow {
             from_title: row.source_title,
+            from_url: row.source_url,
             relation: row.kind_label,
             to_title: row.target_title,
             to_url: row.target_url,
             selected: row.selected,
         })
         .collect()
-}
-
-fn roster_graphlets_for_context(
-    canvas: Option<&cartography::canvas::Canvas>,
-    focused: Option<uuid::Uuid>,
-) -> Vec<RosterGraphletGridRow> {
-    let Some(canvas) = canvas else {
-        return Vec::new();
-    };
-    let graph = canvas.graph();
-    let mut adjacency: HashMap<kernel::graph::NodeKey, Vec<kernel::graph::NodeKey>> =
-        HashMap::new();
-    let mut keys: Vec<kernel::graph::NodeKey> = Vec::new();
-    for (key, _) in graph.nodes() {
-        keys.push(key);
-        adjacency.entry(key).or_default();
-        for (to_key, _, _) in graph.projected_outgoing_relations(key) {
-            if to_key == key {
-                continue;
-            }
-            adjacency.entry(key).or_default().push(to_key);
-            adjacency.entry(to_key).or_default().push(key);
-        }
-    }
-    keys.sort_by_key(|key| graph.get_node(*key).map(|n| n.id));
-    let mut visited = HashSet::new();
-    let mut out = Vec::new();
-    for start in keys {
-        if !visited.insert(start) {
-            continue;
-        }
-        let mut queue = VecDeque::from([start]);
-        let mut component = Vec::new();
-        while let Some(key) = queue.pop_front() {
-            component.push(key);
-            if let Some(neighbors) = adjacency.get(&key) {
-                for &next in neighbors {
-                    if visited.insert(next) {
-                        queue.push_back(next);
-                    }
-                }
-            }
-        }
-        if component.len() < 2 {
-            continue;
-        }
-        component.sort_by_key(|key| graph.node_display_label(*key).to_lowercase());
-        let lead_key = component[0];
-        let lead_label = graph.node_display_label(lead_key);
-        let lead_url = graph
-            .get_node(lead_key)
-            .map(|n| n.url().to_string())
-            .unwrap_or_default();
-        let selected = focused.is_some_and(|id| {
-            component
-                .iter()
-                .any(|key| graph.get_node(*key).is_some_and(|n| n.id == id))
-        });
-        out.push(RosterGraphletGridRow {
-            label: format!("{lead_label} cluster"),
-            members: component.len(),
-            scope: "Connected".into(),
-            lead_url,
-            selected,
-        });
-    }
-    out.sort_by(|a, b| b.members.cmp(&a.members).then_with(|| a.label.cmp(&b.label)));
-    out
 }
 
 fn roster_fields_for_context(
@@ -374,7 +286,6 @@ fn roster_fields_for_context(
             rule: row.rule_label,
             extent: row.extent_label,
             hidden: row.hidden,
-            selected: row.selected,
         })
         .collect()
 }

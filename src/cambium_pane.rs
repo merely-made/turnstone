@@ -34,8 +34,7 @@ use layout_dom_api::LayoutDom;
 
 use crate::app::App;
 use crate::roster_view::{
-    RosterFieldGridRow, RosterGraphSource, RosterGraphletGridRow, RosterGridRow,
-    RosterLinkGridRow, roster_data_for_pane,
+    RosterFieldGridRow, RosterGraphSource, RosterGridRow, RosterLinkGridRow, roster_data_for_pane,
 };
 
 #[path = "cambium_pane/projection.rs"]
@@ -54,7 +53,6 @@ struct RosterState {
     tabs: TabStrip,
     rows: Vec<RosterGridRow>,
     links: Vec<RosterLinkGridRow>,
-    graphlets: Vec<RosterGraphletGridRow>,
     fields: Vec<RosterFieldGridRow>,
     source: Option<RosterGraphSource>,
     projection: projection::RosterProjection,
@@ -114,7 +112,7 @@ fn roster_pane(state: &RosterState) -> RosterView {
     let body: RosterView = match state.tabs.selected {
         0 => roster_grid(state),
         1 => tabs::links_tab(state),
-        2 => tabs::graphlets_tab(state),
+        2 => tabs::empty(incipit::roster::RosterTab::Subgraphs.empty_label()),
         3 => tabs::fields_tab(state),
         TABLE_TAB => match state.projection.table.as_ref() {
             Some(_) => Box::new(lens(
@@ -254,7 +252,6 @@ impl RosterGrid {
             tabs: TabStrip::new(0).with_label("Roster"),
             rows: Vec::new(),
             links: Vec::new(),
-            graphlets: Vec::new(),
             fields: Vec::new(),
             source: None,
             projection: Default::default(),
@@ -351,7 +348,6 @@ impl RosterGrid {
             state.source = data.source;
             state.rows = data.rows;
             state.links = data.links;
-            state.graphlets = data.graphlets;
             state.fields = data.fields;
             state.viewport_w = pane_w;
             state.viewport_h = pane_h;
