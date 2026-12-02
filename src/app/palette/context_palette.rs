@@ -1,0 +1,224 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+//! The pointer palette: the command set as a small card where a right-click
+//! landed, a link's rows leading it (synthesis D21, D30, D31).
+
+use super::*;
+use crate::surface::FocusTarget;
+use uuid::Uuid;
+
+const OPEN_LINK: &str = "Open link in a new tile";
+const COPY_LINK: &str = "Copy link address";
+const KEEP_LINK: &str = "Keep link on Map";
+
+impl App {
+    /// Open the pointer palette at `at`. `page` is the page under the
+    /// pointer; the link hovered on it, if any, leads the rows.
+    pub(in super::super) fn open_context_palette(
+        &mut self,
+        at: (f32, f32),
+        page: Option<Uuid>,
+    ) -> Vec<Effect> {
+        let focus = match self.focus {
+            FocusTarget::Chrome => self.focus_after_omnibar(),
+            focus => focus,
+        };
+        let link = page.zip(self.link_preview.clone());
+        let effects = self.open_omnibar(true);
+        // A refused session load keeps the centred card, its one way out.
+        if !self.session_load_refused() {
+            self.omnibar.text.clear();
+            self.omnibar.cursor = 0;
+            self.omnibar.context = Some(crate::ui::ContextPalette { at, focus, link });
+            self.recompute_omnibar_suggestions();
+        }
+        effects
+    }
+
+    /// The focus a closing omnibar gives back: where the pointer palette
+    /// opened from, or Map.
+    pub(in super::super) fn focus_after_omnibar(&self) -> FocusTarget {
+        self.omnibar.context.as_ref().map_or_else(
+            || FocusTarget::Graph(self.default_graph_pane()),
+            |context| context.focus,
+        )
+    }
+
+    /// The command lane's rows for `query`. In the pointer palette a link's
+    /// rows lead, inside the same row count.
+    pub(in super::super) fn command_rows(
+        &mut self,
+        query: &str,
+        rows: usize,
+    ) -> Vec<(String, Action)> {
+        let menu = &mut self.omnibar.menu;
+        menu.context = Some(CONTEXT_COMMANDS.to_string());
+        menu.set_query(query);
+        let link = self
+            .omnibar
+            .context
+            .as_ref()
+            .and_then(|context| context.link.clone());
+        let mut lane = link.map_or_else(Vec::new, |(source, url)| {
+            vec![
+                (
+                    OPEN_LINK.to_string(),
+                    Action::FollowContentLink {
+                        source,
+                        url: url.clone(),
+                        new_surface: true,
+                    },
+                ),
+                (COPY_LINK.to_string(), Action::CopyText(url.clone())),
+                (KEEP_LINK.to_string(), Action::KeepLink { source, url }),
+            ]
+        });
+        lane.extend(self.command_lane(&self.omnibar.menu, rows.saturating_sub(lane.len())));
+        lane
+    }
+
+    /// Add a link's page to Map as a kept node off `source`. Nothing opens
+    /// and nothing is fetched until the node is opened (D30). A page Map
+    /// already holds is kept where it is.
+    pub(in super::super) fn keep_link(&mut self, source: Uuid, url: String) -> Vec<Effect> {
+        let Some(graph) = self.pane_or_unique_member_graph(source) else {
+            return vec![Effect::Redraw];
+        };
+        let node = self
+            .graph_pane_for_navigation(graph)
+            .and_then(|pane| {
+                self.with_graph_pane(pane, |canvas| {
+                    if let Some((_, node)) = canvas.graph().get_node_by_url(&url) {
+                        return Some(node.id);
+                    }
+                    let selected = canvas
+                        .focused_key()
+                        .and_then(|key| canvas.graph().get_node(key))
+                        .map(|node| node.id);
+                    let minted = canvas.follow_link(source, &url, true);
+                    // Minting selects the new node; Map's selection stays put.
+                    match selected {
+                        Some(member) => {
+                            canvas.select_member(member);
+                        },
+                        None => canvas.clear_selection(),
+                    }
+                    minted
+                })
+            })
+            .flatten();
+        let Some(node) = node else {
+            return vec![Effect::Redraw];
+        };
+        let mut effects = self.keep_node(node);
+        effects.extend(self.graph_snapshot_save_effect(graph));
+        effects
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(app: &App) -> Vec<String> {
+        app.omnibar
+            .suggestions
+            .iter()
+            .filter_map(|row| match row {
+                crate::ui::Suggestion::Act { label, .. } => Some(label.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn page(app: &mut App, url: &str) -> (Uuid, FocusTarget) {
+        app.update(Action::OpenAddress(url.into()));
+        let member = app.graph_runtimes.focused_member().unwrap();
+        let focus = FocusTarget::Content {
+            node: member,
+            appearance: crate::surface::SurfaceId::content(member),
+        };
+        app.focus = focus;
+        (member, focus)
+    }
+
+    #[test]
+    fn a_right_click_opens_the_command_set_at_the_pointer() {
+        let mut app = App::test_stub();
+        let (member, focus) = page(&mut app, "https://first.test/");
+        app.update(Action::OmnibarOpenAt {
+            at: (40.0, 50.0),
+            page: Some(member),
+        });
+        let context = app.omnibar.context.clone().unwrap();
+        assert_eq!((context.at, context.focus, context.link), ((40.0, 50.0), focus, None));
+        assert_eq!(app.omnibar.command_query(), Some(""), "the field is the search");
+        let rows = labels(&app);
+        let limit = app.shell_chrome_config().omnibar.context_rows;
+        assert!(rows.len() <= limit && rows.last().map(String::as_str) == Some(ALL_COMMANDS_ROW));
+
+        app.update(Action::OmnibarInsert("relo".into()));
+        let found = labels(&app);
+        assert!(!found.is_empty() && found.iter().all(|label| label.to_lowercase().contains("relo")));
+        app.update(Action::OmnibarClose);
+        assert_eq!(app.focus, focus, "closing gives the page its focus back");
+
+        // Ctrl+K keeps the centred `>` lane.
+        app.update(Action::OmnibarOpen { command: true });
+        assert!(app.omnibar.context.is_none() && app.omnibar.text == ">");
+    }
+
+    /// Each prefix of a file address is typed without a panic: a bare drive
+    /// is no absolute path.
+    #[test]
+    fn a_file_address_is_typed_and_committed_one_character_at_a_time() {
+        let mut app = App::test_stub();
+        app.update(Action::OmnibarOpen { command: false });
+        for character in "file:///C:".chars() {
+            app.update(Action::OmnibarChar(character));
+        }
+        app.update(Action::OmnibarCommit);
+        assert!(!app.omnibar.open);
+    }
+
+    #[test]
+    fn a_links_rows_lead_and_keep_adds_a_kept_node_without_opening_it() {
+        let mut app = App::test_stub();
+        let (member, focus) = page(&mut app, "https://first.test/");
+        let link = "https://first.test/next".to_string();
+        let open = |app: &mut App| {
+            app.set_link_preview(Some(link.clone()));
+            app.update(Action::OmnibarOpenAt {
+                at: (40.0, 50.0),
+                page: Some(member),
+            });
+        };
+        open(&mut app);
+        assert_eq!(labels(&app)[..3], [OPEN_LINK, COPY_LINK, KEEP_LINK]);
+        assert!(labels(&app).len() <= app.shell_chrome_config().omnibar.context_rows);
+
+        let effects = app.update(Action::OmnibarCommitRow(1));
+        assert!(effects.contains(&Effect::CopyText(link.clone())));
+        assert_eq!(app.focus, focus);
+
+        let count = app.graph_runtimes.graph().node_count();
+        open(&mut app);
+        let effects = app.update(Action::OmnibarCommitRow(2));
+        let graph = app.graph_runtimes.graph();
+        assert_eq!(graph.node_count(), count + 1);
+        let kept = graph.get_node_by_url(&link).unwrap().1.id;
+        assert!(app.node_is_kept(kept) && !app.node_is_kept(member));
+        assert_eq!(app.graph_runtimes.focused_member(), Some(member), "selection stays");
+        assert_eq!(app.focus, focus, "and so does the page's focus");
+        assert!(!effects.iter().any(|effect| matches!(
+            effect,
+            Effect::FetchPage { .. } | Effect::SpawnContent { .. }
+        )));
+
+        // Keeping the same link again adds nothing.
+        open(&mut app);
+        app.update(Action::OmnibarCommitRow(2));
+        assert_eq!(app.graph_runtimes.graph().node_count(), count + 1);
+    }
+}

@@ -58,6 +58,14 @@ pub(crate) fn local_recording(address: &str) -> Option<PathBuf> {
     {
         return None;
     }
+    // A bare drive (`file:///C:`, an address half typed) is no absolute
+    // path, and `to_file_path` asserts on it in debug builds.
+    let mut parts = url.path_segments()?;
+    if parts.next().is_some_and(|drive| drive.len() == 2 && drive.ends_with(':'))
+        && parts.next().is_none()
+    {
+        return None;
+    }
     let path = url.to_file_path().ok()?;
     (path.is_absolute() && crate::woodshed_client::is_recording_path(&path)).then_some(path)
 }

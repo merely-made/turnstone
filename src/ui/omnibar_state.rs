@@ -11,6 +11,17 @@ pub struct AddressPage {
     pub focus: crate::surface::FocusTarget,
 }
 
+/// The small palette a right-click opens at the pointer (D21).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContextPalette {
+    /// Where it opened, in window pixels.
+    pub at: (f32, f32),
+    /// The focus it opened from, which closing gives back.
+    pub focus: crate::surface::FocusTarget,
+    /// The link under the pointer: the page it is on, and its address.
+    pub link: Option<(uuid::Uuid, String)>,
+}
+
 /// The omnibar's state, owned by [`crate::app::App`].
 #[derive(Clone, Default, PartialEq)]
 pub struct OmnibarState {
@@ -44,4 +55,20 @@ pub struct OmnibarState {
     /// Plain-text Enter for the focus the address line opened from (D18).
     /// `None` on a line that is not the address line, which offers no web row.
     pub web: Option<super::web_search::WebLane>,
+    /// Set while the line is the pointer palette, whose whole text is the
+    /// command query.
+    pub context: Option<ContextPalette>,
+}
+
+impl OmnibarState {
+    /// The command lane's query: the whole line in the pointer palette, the
+    /// text after `>` anywhere else.
+    pub fn command_query(&self) -> Option<&str> {
+        let text = self.text.trim();
+        if self.context.is_some() {
+            Some(text)
+        } else {
+            text.strip_prefix('>')
+        }
+    }
 }

@@ -34,6 +34,7 @@ pub(super) fn project_chrome(app: &App) -> UxTree {
                 crate::ui::MicronFormStage::Action => "Micron submit action",
                 crate::ui::MicronFormStage::Confirm => "Micron submission confirmation",
             },
+            _ if app.omnibar.context.is_some() => "Search commands",
             _ => "omnibar",
         };
         n.set_label(label);

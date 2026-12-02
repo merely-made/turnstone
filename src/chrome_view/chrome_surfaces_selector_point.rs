@@ -40,6 +40,7 @@ impl ChromeSurfaces {
             }],
             open: false,
             inline_address: false,
+            pointer_card: None,
             omnibar_input: TextInput::default(),
             omnibar_selection: Vec::new(),
             rows: Vec::new(),

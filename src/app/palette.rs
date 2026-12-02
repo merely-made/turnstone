@@ -76,6 +76,8 @@ mod collection_id_suffix;
 mod command_catalog_id_of;
 #[path = "palette/command_keep_states_of.rs"]
 mod command_keep_states_of;
+#[path = "palette/context_palette.rs"]
+mod context_palette;
 use collection_id_suffix::collection_id_suffix;
 #[path = "palette/collection_id_hex.rs"]
 mod collection_id_hex;

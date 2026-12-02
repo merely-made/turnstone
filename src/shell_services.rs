@@ -67,6 +67,9 @@ pub struct OmnibarConfig {
     /// The web-search provider's id and the custom search address (D19).
     pub search: Option<String>,
     pub search_template: Option<String>,
+    /// The pointer palette's width in layout pixels and its most rows (D21).
+    pub context_width: u32,
+    pub context_rows: usize,
 }
 
 /// The at-rest shellbar's projection.  In the current chrome it projects the

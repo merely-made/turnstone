@@ -170,6 +170,14 @@ impl Shell {
             .and_then(pelt_core::PeltContent::document)
             .map(|controller| controller.links())
         {
+            // Link boxes are in the page's layout pixels; the pointer is in
+            // the window's.
+            let scale = self
+                .content_sessions
+                .pool
+                .placement(&appearance)
+                .map_or(1.0, |placement| placement.scale_factor);
+            let (local_x, local_y) = (local_x / scale, local_y / scale);
             let target = links.into_iter().find_map(|link| {
                 let [left, top, width, height] = link.rect;
                 (local_x >= left

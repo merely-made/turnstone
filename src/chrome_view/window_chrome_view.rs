@@ -125,12 +125,11 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         .rows
         .iter()
         .any(|row| row.class.contains("omni-row-research"));
-    let card_width = CARD_W.min((win.w - 16.0).max(0.0));
     if win.primary
         && state.open
         && (!state.inline_address || !state.rows.is_empty())
-        && let Some((left, top)) =
-            chrome_position(&state.omnibar_placement, win.w, win.h, card_width)
+        && let Some((left, top, card_width)) =
+            omnibar_card_frame(state.pointer_card, &state.omnibar_placement, win.w, win.h)
     {
         let input = el::<_, ChromeState, ChromeIntent>(
             "div",

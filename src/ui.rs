@@ -54,7 +54,7 @@ thread_local! {
 
 #[path = "ui/omnibar_state.rs"]
 mod omnibar_state;
-pub use omnibar_state::{AddressPage, OmnibarState};
+pub use omnibar_state::{AddressPage, ContextPalette, OmnibarState};
 
 /// The chrome stylesheet: the palette card, its input line, and the
 /// suggestion rows. Accent values quote the node palette (selection amber)

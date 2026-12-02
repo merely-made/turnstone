@@ -25,3 +25,48 @@ pub(crate) fn chrome_position(
         ChromePlacement::Pane(_) | ChromePlacement::Hidden => None,
     }
 }
+
+/// The pointer palette's card, in layout pixels (D21).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PointerCard {
+    pub at: (f32, f32),
+    pub width: f32,
+    pub height: f32,
+}
+
+impl PointerCard {
+    pub(crate) fn of(
+        omnibar: &OmnibarState,
+        chrome: &crate::shell_services::ShellChromeConfig,
+    ) -> Option<Self> {
+        let context = omnibar.context.as_ref()?;
+        let scale = chrome.layout_scale(0);
+        let (row, card) = crate::ui::ordinary_chrome_row_metrics(chrome.appearance.ui_zoom);
+        Some(Self {
+            at: (context.at.0 / scale, context.at.1 / scale),
+            width: chrome.omnibar.context_width as f32 * chrome.appearance.zoom(),
+            height: omnibar.suggestions.len() as f32 * row + card,
+        })
+    }
+}
+
+/// The omnibar card's left, top and width. The pointer palette opens at its
+/// pointer, pulled inside the window; the line's card sits where its
+/// placement puts it.
+pub(crate) fn omnibar_card_frame(
+    pointer: Option<PointerCard>,
+    placement: &ChromePlacement,
+    width: f32,
+    height: f32,
+) -> Option<(f32, f32, f32)> {
+    let fit = CARD_W.min((width - 16.0).max(0.0));
+    let Some(card) = pointer else {
+        return chrome_position(placement, width, height, fit).map(|(left, top)| (left, top, fit));
+    };
+    let card_width = card.width.min(fit);
+    Some((
+        card.at.0.min(width - card_width - 8.0).max(8.0),
+        card.at.1.min(height - card.height - 8.0).max(8.0),
+        card_width,
+    ))
+}

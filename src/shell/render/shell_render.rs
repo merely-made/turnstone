@@ -103,11 +103,14 @@ impl Shell {
             && self.app.shell_chrome_config().projects_omnibar()
             && let Some(window) = self.window.as_ref()
             && let scale = self.app.shell_chrome_config().layout_scale(0)
-            && let Some((left, top)) = crate::chrome_view::chrome_position(
+            && let Some((left, top, _)) = crate::chrome_view::omnibar_card_frame(
+                crate::chrome_view::PointerCard::of(
+                    &self.app.omnibar,
+                    self.app.shell_chrome_config(),
+                ),
                 &self.app.shell_chrome_config().omnibar.placement,
                 w as f32 / scale,
                 h as f32 / scale,
-                crate::ui::CARD_W,
             )
         {
             // The omnibar card is laid out in layout pixels.

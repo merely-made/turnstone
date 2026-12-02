@@ -19,6 +19,8 @@ impl Default for OmnibarConfig {
             enter_map: crate::ui::web_search::ENTER_FROM_MAP,
             search: None,
             search_template: None,
+            context_width: 320,
+            context_rows: 9,
         }
     }
 }

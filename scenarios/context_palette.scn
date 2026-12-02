@@ -1,0 +1,58 @@
+# Fresh private stores. A right-click opens the command set as a small palette
+# at the pointer: a search field, then the commands for where it opened, the
+# kept ones and recent ones (synthesis plan D21). On a link its rows lead, and
+# Keep adds the link's page to Map as a kept node without opening it (D30).
+# Map's right-click opens the same palette (D31). The page is a local Micron
+# file: set CONTEXT_PALETTE_FIXTURE to the file:// address of
+# scenarios/fixtures/context_palette.
+settle 12
+key escape
+resize 1180 800
+open ${CONTEXT_PALETTE_FIXTURE}/links.mu
+settle 60
+act Toggle live content
+settle 30
+assert content-live
+assert nodes == 13
+
+# On the page, away from a link: the commands alone, searched by typing.
+right-click-at 1400 900
+settle 4
+assert omnibar open
+assert a11y Search commands
+capture palette_on_page
+type relo
+settle 4
+assert omnibar-text relo
+assert suggestions >= 1
+capture palette_search
+key escape
+assert omnibar closed
+
+# On a link its three rows lead; Keep is the third.
+move-at 1147 291
+settle 5
+assert link-preview /page/next
+right-click-at 1147 291
+settle 4
+assert a11y Open link in a new tile
+assert a11y Copy link address
+assert a11y Keep link on Map
+capture palette_on_link
+key down
+key down
+key enter
+settle 10
+assert omnibar closed
+assert nodes == 14
+assert content-live
+capture link_kept
+
+# Map opens the same palette at the pointer.
+right-click-at 300 1100
+settle 4
+assert omnibar open
+assert a11y Search commands
+capture palette_on_map
+key escape
+assert snap capture-errors == 0

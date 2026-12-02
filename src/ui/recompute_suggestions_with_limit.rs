@@ -172,14 +172,14 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
+    let command = state.command_query().map(|query| query.trim().to_lowercase());
     let text = state.text.trim();
 
-    if let Some(rest) = text.strip_prefix('>') {
+    if let Some(needle) = command {
         // The actions lane FILTERS the catalog it is given, in the order it is
         // given. The composition (contextual rows leading the static registry)
         // belongs to `App::available_actions`, so the lane, the snapshot, and
         // the automation runner all offer and resolve the same list.
-        let needle = rest.trim().to_lowercase();
         state.suggestions.extend(
             actions
                 .iter()
