@@ -95,6 +95,7 @@ impl App {
             .scope
             .editing_location
             .then(|| self.scope_place().graph);
+        let page = self.omnibar.page;
         let reading = std::mem::take(&mut self.reading.scope.editing_location)
             || self.omnibar.new_tile
             || self
@@ -163,7 +164,7 @@ impl App {
                 );
                 self.omnibar = OmnibarState::default();
                 return {
-                    let mut fx = self.open_omnibar_address(url, reading);
+                    let mut fx = self.open_omnibar_address(url, reading, page);
                     self.shell.complete(
                         entry,
                         ShellOutcome::Completed {
@@ -188,7 +189,7 @@ impl App {
                 );
                 self.omnibar = OmnibarState::default();
                 return {
-                    let mut fx = self.open_omnibar_address(url, reading);
+                    let mut fx = self.open_omnibar_address(url, reading, page);
                     self.shell.complete(
                         entry,
                         ShellOutcome::Completed {

@@ -7,8 +7,24 @@ use uuid::Uuid;
 
 use super::App;
 use crate::action::{Action, Effect};
+use crate::surface::FocusTarget;
 
 impl App {
+    /// Open the Omnibar, remembering a focused page so its address is edited
+    /// in place. Reopening an open line keeps the page it started from.
+    pub(super) fn open_address_line(&mut self, command: bool) -> Vec<Effect> {
+        let page = match self.focus {
+            FocusTarget::Content { .. } => Some(self.focus),
+            FocusTarget::Chrome => self.omnibar.page,
+            _ => None,
+        };
+        let effects = self.open_omnibar(command);
+        if !command {
+            self.omnibar.page = page;
+        }
+        effects
+    }
+
     /// Open the Omnibar for an address that gets its own tile.
     pub(super) fn open_new_tile(&mut self) -> Vec<Effect> {
         let effects = self.open_omnibar(false);
@@ -72,5 +88,36 @@ mod tests {
         app.update(Action::OmnibarClose);
         app.update(Action::OmnibarOpen { command: false });
         assert!(!app.omnibar.new_tile, "a plain open does not inherit Ctrl+T");
+    }
+
+    #[test]
+    fn a_typed_address_replaces_the_focused_page_in_its_own_node() {
+        let mut app = App::test_stub();
+        app.update(Action::OpenAddress("https://first.test/".into()));
+        let member = app.graph_runtimes.focused_member().unwrap();
+        let count = app.graph_runtimes.graph().node_count();
+        let focus = FocusTarget::Content {
+            node: member,
+            appearance: crate::surface::SurfaceId::content(member),
+        };
+        app.focus = focus;
+        app.update(Action::OmnibarOpen { command: false });
+        assert_eq!(app.omnibar.page, Some(focus));
+        app.update(Action::OmnibarInsert("https://second.test/".into()));
+        let effects = app.update(Action::OmnibarCommit);
+
+        let graph = app.graph_runtimes.graph();
+        assert_eq!(graph.node_count(), count, "no node is added");
+        assert_eq!(graph.get_node_by_id(member).unwrap().1.url(), "https://second.test/");
+        assert!(effects.iter().any(|effect| matches!(effect,
+            Effect::FetchPage { node, url, .. } if *node == member && url == "https://second.test/")));
+        assert_eq!(app.focus, focus, "focus returns to the page");
+        assert!(app.focused_can_back(), "Back returns to the page left behind");
+
+        app.focus = FocusTarget::Graph(app.default_graph_pane());
+        app.update(Action::OmnibarOpen { command: false });
+        app.update(Action::OmnibarInsert("https://third.test/".into()));
+        app.update(Action::OmnibarCommit);
+        assert_eq!(app.graph_runtimes.graph().node_count(), count + 1, "from Map it adds a node");
     }
 }

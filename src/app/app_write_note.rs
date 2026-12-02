@@ -374,7 +374,7 @@ impl App {
                 hull,
             } => self.set_node_sprite(member, data_uri, hull),
             Action::ToggleNodeContent => self.toggle_node_content(),
-            Action::OmnibarOpen { command } => self.open_omnibar(command),
+            Action::OmnibarOpen { command } => self.open_address_line(command),
             Action::OmnibarClose => self.close_omnibar(),
             Action::OmnibarChar(c) => self.omnibar_char(c),
             Action::OmnibarInsert(s) => self.omnibar_insert(s),

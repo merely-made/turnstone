@@ -80,13 +80,10 @@ impl App {
         };
         let (node, url) = target;
         self.events.push(AppEvent::Reloaded(url.clone()));
-        self.saved_readers.remove(&node);
-        self.link_preview = None;
-        let mut find_effects = self.invalidate_document_find_for(node);
+        let mut find_effects = self.forget_page(node);
         find_effects.extend(self.invalidate_micron_submission());
 
         if self.node_uses_web_surface(node) {
-            self.content.take_surface_traversal(node);
             self.content.note_surface_started(node);
             find_effects.push(Effect::ControlContent {
                 node,
@@ -101,11 +98,25 @@ impl App {
         if crate::browse::is_fetchable(&url) {
             effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
         }
-        // A live, in-flight, or failed session restarts fresh. A failure has
-        // no shell handle, but it is still a requested content surface: leave
-        // it in Requested so the successful replacement body spawns instead
-        // of merely replacing the cache behind its error tile.
-        if matches!(
+        effects.extend(self.respawn_content(node, url));
+        effects.push(Effect::Redraw);
+        effects
+    }
+
+    /// Drop what was read from `node`'s page before its address loads again.
+    pub(in super::super) fn forget_page(&mut self, node: Uuid) -> Vec<Effect> {
+        self.saved_readers.remove(&node);
+        self.link_preview = None;
+        self.content.take_surface_traversal(node);
+        self.invalidate_document_find_for(node)
+    }
+
+    /// A live, in-flight, or failed session restarts fresh. A failure has no
+    /// shell handle, but it is still a requested content surface: leave it in
+    /// Requested so the successful replacement body spawns instead of merely
+    /// replacing the cache behind its error tile.
+    pub(in super::super) fn respawn_content(&mut self, node: Uuid, url: String) -> Vec<Effect> {
+        if !matches!(
             self.content.get(node),
             Some(
                 crate::content::NodeContent::Live
@@ -113,16 +124,14 @@ impl App {
                     | crate::content::NodeContent::Failed(_)
             )
         ) {
-            self.content.note_requested(node);
-            self.events.push(AppEvent::ContentState {
-                node,
-                state: "requested".to_string(),
-            });
-            effects.push(Effect::CloseContent { node });
-            effects.push(Effect::SpawnContent { node, url });
+            return Vec::new();
         }
-        effects.push(Effect::Redraw);
-        effects
+        self.content.note_requested(node);
+        self.events.push(AppEvent::ContentState {
+            node,
+            state: "requested".to_string(),
+        });
+        vec![Effect::CloseContent { node }, Effect::SpawnContent { node, url }]
     }
 
     pub(in super::super) fn stop_focused(&mut self) -> Vec<Effect> {
@@ -235,13 +244,35 @@ impl App {
 
     /// Address-field navigation follows the current main view. Other graph
     /// commands keep their independent selection and never retarget a reader.
-    pub(super) fn open_omnibar_address(&mut self, url: String, reading: bool) -> Vec<Effect> {
+    /// From a focused `page`, the address replaces that page in its own node.
+    pub(super) fn open_omnibar_address(
+        &mut self,
+        url: String,
+        reading: bool,
+        page: Option<FocusTarget>,
+    ) -> Vec<Effect> {
         let start = self.events.len();
-        let mut effects = self.update(Action::OpenAddress(url.clone()));
+        let tile = match page {
+            Some(FocusTarget::Content { node, .. }) => Some(node),
+            _ => None,
+        };
+        let mut effects = match tile {
+            Some(node) => self.open_address_in_tile(node, url.clone()),
+            None => self.update(Action::OpenAddress(url.clone())),
+        };
         let admitted = self.events[start..]
             .iter()
             .any(|event| matches!(event, AppEvent::AddressOpened(address) if address == &url));
-        if reading && admitted {
+        let replaced = tile.is_some_and(|node| {
+            self.graph_runtimes
+                .graph_containing_member(node)
+                .and_then(|graph| self.graph_runtimes.canvas(graph))
+                .and_then(|canvas| canvas.graph().get_node_by_id(node))
+                .is_some_and(|(_, node)| node.url() == url)
+        });
+        if let Some(focus) = page.filter(|_| admitted && replaced) {
+            self.focus = focus;
+        } else if (reading || tile.is_some()) && admitted {
             let pane = self
                 .focused_graph_pane()
                 .unwrap_or_else(|| self.default_graph_pane());

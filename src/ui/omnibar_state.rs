@@ -27,4 +27,7 @@ pub struct OmnibarState {
     pub menu: cambium::MenuSession,
     /// A committed address opens its own tile, whatever holds focus (`Ctrl+T`).
     pub new_tile: bool,
+    /// The page that held focus when the address line opened. A committed
+    /// address replaces that page in its own node (`Ctrl+L`).
+    pub page: Option<crate::surface::FocusTarget>,
 }

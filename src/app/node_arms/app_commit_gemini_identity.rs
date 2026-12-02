@@ -3,6 +3,17 @@
 
 use super::*;
 
+/// How an opened address joins the graph.
+#[derive(Clone, Copy)]
+enum Landing {
+    /// Select the node holding the address, or add one off the selection.
+    Visit,
+    /// A link followed from `source`.
+    Link { source: Uuid, new_surface: bool },
+    /// A typed address replacing `member`'s page: same node, longer history.
+    Replace { member: Uuid },
+}
+
 impl App {
     pub(super) fn commit_gemini_identity(
         &mut self,
@@ -140,7 +151,7 @@ impl App {
     }
 
     pub(in super::super) fn open_address(&mut self, url: String) -> Vec<Effect> {
-        self.open_address_inner(url, None)
+        self.open_address_inner(url, Landing::Visit, None)
     }
 
     pub(in super::super) fn open_address_from_link(
@@ -149,13 +160,22 @@ impl App {
         url: String,
         new_surface: bool,
     ) -> Vec<Effect> {
-        let Some(graph) = self.pane_or_unique_member_graph(source) else {
+        self.open_address_beside(source, url, Landing::Link { source, new_surface })
+    }
+
+    /// A typed address replaces the page `member` shows (synthesis plan D13).
+    pub(in super::super) fn open_address_in_tile(&mut self, member: Uuid, url: String) -> Vec<Effect> {
+        self.open_address_beside(member, url, Landing::Replace { member })
+    }
+
+    fn open_address_beside(&mut self, member: Uuid, url: String, landing: Landing) -> Vec<Effect> {
+        let Some(graph) = self.pane_or_unique_member_graph(member) else {
             return vec![Effect::Redraw];
         };
         let Some(pane) = self.graph_pane_for_navigation(graph) else {
             return vec![Effect::Redraw];
         };
-        let mut effects = self.open_address_inner(url, Some((source, new_surface, pane)));
+        let mut effects = self.open_address_inner(url, landing, Some(pane));
         if let Some(save) = self.graph_snapshot_save_effect(graph) {
             effects.push(save);
         }
@@ -165,7 +185,8 @@ impl App {
     fn open_address_inner(
         &mut self,
         url: String,
-        source: Option<(Uuid, bool, crate::panes::PaneId)>,
+        landing: Landing,
+        pane: Option<crate::panes::PaneId>,
     ) -> Vec<Effect> {
         let url = crate::shell::practice_audio::normalize_recording_path(&url).unwrap_or(url);
         let local_recording = crate::shell::practice_audio::local_recording(&url).is_some();
@@ -197,7 +218,7 @@ impl App {
         // canvas cursor selected the node only until the next render installed
         // that pane's saved selection, at which point an address opened from
         // the omnibar became unfocused and could not spawn or retarget content.
-        let pane = source.map(|(_, _, pane)| pane).unwrap_or_else(|| {
+        let pane = pane.unwrap_or_else(|| {
             self.focused_graph_pane()
                 .unwrap_or_else(|| self.default_graph_pane())
         });
@@ -216,10 +237,35 @@ impl App {
             self.reveal_pane(pane);
             self.focus = FocusTarget::Graph(pane);
         }
+        let clip_read = matches!(
+            crate::retained_clip::request(&url),
+            Ok(Some(crate::retained_clip::ClipRequest::Read(_)))
+        );
+        let titan = url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan");
+        // Addresses with their own opening rules keep them: only an ordinary
+        // page is replaced where it stands.
+        let landing = match landing {
+            Landing::Replace { .. }
+                if saved.is_some()
+                    || local_recording
+                    || clip_read
+                    || titan
+                    || crate::knot_authoring::parse_place_held_address(&url).is_some() =>
+            {
+                Landing::Visit
+            },
+            other => other,
+        };
+        let replaced = matches!(landing, Landing::Replace { .. });
         let Some(node) = self
-            .with_graph_pane(pane, |canvas| match source {
-                Some((source, new_surface, _)) => canvas.follow_link(source, &url, new_surface),
-                None => {
+            .with_graph_pane(pane, |canvas| match landing {
+                Landing::Link { source, new_surface } => {
+                    canvas.follow_link(source, &url, new_surface)
+                },
+                Landing::Replace { member } => {
+                    canvas.navigate_member(member, &url).then_some(member)
+                },
+                Landing::Visit => {
                     let key = canvas.visit(&url);
                     canvas.graph().get_node(key).map(|node| node.id)
                 },
@@ -248,10 +294,7 @@ impl App {
             effects.push(Effect::SaveSession);
             return effects;
         }
-        if matches!(
-            crate::retained_clip::request(&url),
-            Ok(Some(crate::retained_clip::ClipRequest::Read(_)))
-        ) {
+        if clip_read {
             self.content.note_requested(node);
             effects.push(Effect::CloseContent { node });
             effects.push(Effect::SpawnContent { node, url });
@@ -275,10 +318,20 @@ impl App {
                 return effects;
             }
         }
-        if url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan") {
+        if replaced {
+            effects.extend(self.forget_page(node));
+            self.content.forget_fetched(node);
+        }
+        if titan {
             effects.extend(self.begin_smolweb_submission(Some(node), url));
-        } else if crate::browse::is_fetchable(&url) {
-            effects.push(self.fetch_page_effect(node, url.clone(), url));
+        } else {
+            if crate::browse::is_fetchable(&url) {
+                effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+            }
+            if replaced {
+                effects.extend(self.respawn_content(node, url));
+                effects.push(Effect::SaveSession);
+            }
         }
         effects
     }
