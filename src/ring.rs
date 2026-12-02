@@ -163,6 +163,7 @@ pub fn ring_of(action: &Action) -> Ring {
         // dispatch (an omnibar commit can do anything a suggestion offers).
         SetNodeSprite { .. }
         | KeepNode { .. }
+        | KeepLink { .. }
         | SetViewerOverride { .. }
         | ResetToSeed
         | SetSeed
@@ -216,6 +217,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | PageZoomOut { .. }
         | PageZoomReset { .. }
         | OmnibarOpen { .. }
+        | OmnibarOpenAt { .. }
         | OmnibarClose
         | OmnibarChar(_)
         | OmnibarInsert(_)
@@ -369,6 +371,7 @@ pub fn ring_of(action: &Action) -> Ring {
         // The whole ticket on the system clipboard is an exfiltration route
         // out of the process. It stays beside the other place gestures.
         | CopyLocalRendezvous
+        | CopyText(_)
         // The person's own command menu. Dispatch is preselected for every
         // participant, so a participant could otherwise rewrite what the
         // palette keeps for them.
@@ -420,6 +423,7 @@ pub fn emit_allowed(
             Action::RejoinPlace => "rejoining a left place",
             Action::ShowPlaceStatus => "inspecting place status",
             Action::CopyLocalRendezvous => "copying the local rendezvous",
+            Action::CopyText(_) => "copying to the clipboard",
             Action::SubscribeFocusedFeed { .. }
             | Action::UnsubscribeFocusedFeed
             | Action::RefreshFeeds

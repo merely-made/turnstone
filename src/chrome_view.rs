@@ -176,6 +176,8 @@ struct ChromeState {
     omnibar_selection: Vec<cambium::StyleRange>,
     rows: Vec<RowView>,
     omnibar_placement: ChromePlacement,
+    /// Set while the card is the pointer palette.
+    pointer_card: Option<PointerCard>,
     shellbar_placement: ChromePlacement,
     shellbar_visible: bool,
     zoom: f32,
@@ -301,7 +303,7 @@ mod workspace_area_for_window;
 pub(crate) use workspace_area_for_window::workspace_area_for_window;
 #[path = "chrome_view/chrome_position.rs"]
 mod chrome_position;
-pub(crate) use chrome_position::chrome_position;
+pub(crate) use chrome_position::{PointerCard, chrome_position, omnibar_card_frame};
 #[path = "chrome_view/chrome_logic.rs"]
 mod chrome_logic;
 use chrome_logic::chrome_logic;

@@ -131,6 +131,14 @@ pub enum Action {
     KeepNode {
         member: uuid::Uuid,
     },
+    /// Add a link's page to Map as a kept node off `source`, opening nothing
+    /// (D30).
+    KeepLink {
+        source: uuid::Uuid,
+        url: String,
+    },
+    /// Put text on the system clipboard.
+    CopyText(String),
     /// Keep the focused node as a feed source and refresh it on this cadence.
     /// The first refresh is immediate; later refreshes use the host clock.
     SubscribeFocusedFeed {
@@ -372,6 +380,13 @@ pub enum Action {
     /// Summon the omnibar (`command` pre-seeds the `>` actions lane).
     OmnibarOpen {
         command: bool,
+    },
+    /// Open the command set as a small palette at a pointer position in
+    /// window pixels. `page` is the page under the pointer, whose hovered
+    /// link leads the rows (D21).
+    OmnibarOpenAt {
+        at: (f32, f32),
+        page: Option<uuid::Uuid>,
     },
     /// Dismiss the omnibar without committing.
     OmnibarClose,

@@ -67,7 +67,7 @@ impl Shell {
         // SE26); the menu opens on the release the canvas reports as a click,
         // in `deliver_release`. Elsewhere the menu opens on the press, as
         // before.
-        if dispatch_primary_context_press(self, button, hit) {
+        if dispatch_primary_context_press(self, button, hit, (x, y)) {
             return;
         }
         if button == MouseButton::Left

@@ -26,8 +26,9 @@ impl ChromeSurfaces {
             Vec::new()
         };
         let chrome = app.shell_chrome_config();
+        let pointer_card = PointerCard::of(omnibar, chrome);
         // Only the `>` lane's command rows carry Keep/Drop.
-        let keep_states = (omnibar.open && omnibar.text.trim().starts_with('>'))
+        let keep_states = (omnibar.open && omnibar.command_query().is_some())
             .then(|| app.command_keep_states());
         let rows: Vec<RowView> = omnibar
             .suggestions
@@ -363,12 +364,13 @@ impl ChromeSurfaces {
             state.open = open;
             state.inline_address = open
                 && matches!(omnibar.mode, crate::ui::OmnibarMode::Address)
-                && !omnibar.text.trim_start().starts_with('>')
+                && omnibar.command_query().is_none()
                 && chrome.projects_shellbar();
             state.omnibar_input = omnibar_input.clone();
             state.omnibar_selection = omnibar_selection.clone();
             state.rows = rows.clone();
             state.omnibar_placement = chrome.omnibar.placement.clone();
+            state.pointer_card = pointer_card;
             state.shellbar_placement = chrome.shellbar.placement.clone();
             state.shellbar_visible = chrome.projects_shellbar();
             state.zoom = chrome.appearance.zoom();

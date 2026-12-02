@@ -19,6 +19,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         Action::ContentNavigationCommitted { .. }
         | Action::ContentTitleChanged { .. }
         | Action::KeepNode { .. }
+        | Action::KeepLink { .. }
         | Action::EditRelationship(..)
         | Action::SetNodeSprite { .. }
         | Action::ResearchNoteCreated { .. }
@@ -66,6 +67,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ReconnectPlace
         | Action::RejoinPlace
         | Action::CopyLocalRendezvous
+        | Action::CopyText(..)
         | Action::SendPlaceMessage { .. }
         | Action::ShareFocusedNode
         | Action::Catalogue(SiteAction::CommitSiteAdvertisement {..})
@@ -175,6 +177,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::Catalogue(SiteAction::BeginAdvertiseSite {..})
         | Action::Catalogue(SiteAction::BrowseSites {..})
         | Action::OmnibarOpen { .. }
+        | Action::OmnibarOpenAt { .. }
         | Action::OmnibarClose
         | Action::OmnibarChar(..)
         | Action::OmnibarInsert(..)

@@ -118,7 +118,10 @@ impl Shell {
                 if let Some(member) = request.node {
                     self.app.graph_pane_select_member(pane, member);
                 }
-                self.act(Action::OmnibarOpen { command: true });
+                self.act(Action::OmnibarOpenAt {
+                    at: (x, y),
+                    page: None,
+                });
             }
         }
     }

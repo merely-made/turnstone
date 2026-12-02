@@ -533,7 +533,8 @@ fn review_native_interception_context_swallow_retires_before_action() {
     assert!(super::super::super::input::dispatch_primary_context_press(
         &mut f,
         winit::event::MouseButton::Right,
-        hit
+        hit,
+        (pos.x as f32, pos.y as f32)
     ));
     assert!(f.content.app.omnibar.open);
     assert_interception_retired(&mut f, &lifetime, winit::event::MouseButton::Right);

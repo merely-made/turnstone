@@ -46,6 +46,7 @@ impl App {
                 Action::NewSession
                     | Action::SwitchSession(_)
                     | Action::OmnibarOpen { .. }
+                    | Action::OmnibarOpenAt { .. }
                     | Action::OmnibarClose
                     | Action::OmnibarChar(_)
                     | Action::OmnibarInsert(_)
@@ -163,6 +164,8 @@ impl App {
             Action::Reload => self.reload_focused(),
             Action::Stop => self.stop_focused(),
             Action::KeepNode { member } => self.keep_node(member),
+            Action::KeepLink { source, url } => self.keep_link(source, url),
+            Action::CopyText(text) => vec![Effect::CopyText(text), Effect::Redraw],
             Action::SubscribeFocusedFeed { period } => self.subscribe_focused_feed(period),
             Action::UnsubscribeFocusedFeed => self.unsubscribe_focused_feed(),
             Action::RefreshFeeds => self.refresh_feeds(),
@@ -382,6 +385,7 @@ impl App {
             } => self.set_node_sprite(member, data_uri, hull),
             Action::ToggleNodeContent => self.toggle_node_content(),
             Action::OmnibarOpen { command } => self.open_address_line(command),
+            Action::OmnibarOpenAt { at, page } => self.open_context_palette(at, page),
             Action::OmnibarClose => self.close_omnibar(),
             Action::OmnibarChar(c) => self.omnibar_char(c),
             Action::OmnibarInsert(s) => self.omnibar_insert(s),

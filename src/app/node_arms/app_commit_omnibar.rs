@@ -102,10 +102,11 @@ impl App {
                 .active_pane
                 .is_some_and(|pane| self.pane_content(pane) == Some(&PaneContent::Workbench));
         // Commit always ends with the omnibar closed, so chrome hands
-        // focus back to the canvas. (A committed OpenAddress may later
-        // spawn content; routing focus onto it is slice B.)
+        // focus back to Map, or to where the pointer palette opened from.
+        // (A committed OpenAddress may later spawn content; routing focus
+        // onto it is slice B.)
         if self.focus == FocusTarget::Chrome {
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.focus = self.focus_after_omnibar();
         }
         let committed = self.omnibar.selection().cloned().or_else(|| {
             normalize_address(self.omnibar.text.trim()).map(|url| Suggestion::Go { url })

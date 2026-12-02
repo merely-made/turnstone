@@ -68,6 +68,8 @@ impl App {
             self.viewport.1 / chrome.layout_scale(0),
             chrome.appearance.ui_zoom,
         );
+        let context_rows = self.omnibar.context.as_ref().map(|_| chrome.omnibar.context_rows);
+        let row_limit = context_rows.map_or(row_limit, |rows| row_limit.min(rows));
         if let OmnibarMode::CatalogueSites {subject}=self.omnibar.mode {
             self.recompute_catalogue_suggestions(subject,row_limit);return;
         }
@@ -118,14 +120,8 @@ impl App {
         // the context's commands, then the kept ones, then recent ones, or
         // every command once expanded. The other lanes take the catalog as
         // composed.
-        let actions = match self.omnibar.text.trim().strip_prefix('>') {
-            Some(query) => {
-                let query = query.to_string();
-                let menu = &mut self.omnibar.menu;
-                menu.context = Some(super::palette::CONTEXT_COMMANDS.to_string());
-                menu.set_query(&query);
-                self.command_lane(&self.omnibar.menu, row_limit)
-            },
+        let actions = match self.omnibar.command_query().map(str::to_string) {
+            Some(query) => self.command_rows(&query, row_limit),
             None => self.available_actions(),
         };
         recompute_suggestions_with_limit(
@@ -167,7 +163,7 @@ impl App {
                 fitted_limit,
             );
         }
-        if self.reading.scope.editing_location && !self.omnibar.text.trim().starts_with('>') {
+        if self.reading.scope.editing_location && self.omnibar.command_query().is_none() {
             let query = self.omnibar.text.trim().to_lowercase();
             if !query.is_empty() {
                 let scopes: Vec<_> = self
@@ -294,7 +290,7 @@ impl App {
         let text = self.omnibar.text.trim().to_string();
         let eligible = self.omnibar.open
             && matches!(&self.omnibar.mode, OmnibarMode::Address)
-            && !text.starts_with('>')
+            && self.omnibar.command_query().is_none()
             && text.chars().count() >= MIN_RECALL_CHARS;
         if !eligible {
             // A line narrowed back to nothing stops offering pages it is no
@@ -381,17 +377,17 @@ impl App {
     pub(super) fn close_omnibar(&mut self) -> Vec<Effect> {
         self.reading.scope.editing_location = false;
         let mut effects = self.cancel_smolweb_conversation();
+        let focus = self.focus_after_omnibar();
         self.omnibar = OmnibarState::default();
         // Drop the recall cache with the line it answered; a reopened omnibar
         // must not flash the last search's pages before its own answer lands.
         self.recall.clear();
         self.recall_query.clear();
         self.shell.close_omnibar();
-        // Chrome relinquishes focus back to the canvas. Content focus
-        // is slice B (content takes input); slice A only distinguishes
-        // canvas from chrome.
+        // Chrome relinquishes focus to Map, or to where the pointer palette
+        // opened from.
         if self.focus == FocusTarget::Chrome {
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.focus = focus;
         }
         self.events.push(AppEvent::OmnibarClosed);
         effects.push(Effect::Redraw);
@@ -501,8 +497,7 @@ impl App {
 
     /// Whether the line is in the `>` command lane.
     fn omnibar_in_command_lane(&self) -> bool {
-        matches!(self.omnibar.mode, OmnibarMode::Address)
-            && self.omnibar.text.trim().starts_with('>')
+        matches!(self.omnibar.mode, OmnibarMode::Address) && self.omnibar.command_query().is_some()
     }
 
     /// "All commands…": the bare `>` lane shows the whole catalog until the
