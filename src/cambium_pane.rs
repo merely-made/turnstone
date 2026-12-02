@@ -43,7 +43,7 @@ mod projection;
 mod tabs;
 
 const TABLE_TAB: usize = 4;
-const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Graphlets", "Fields", "Table"];
+const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Subgraphs", "Fields", "Table"];
 
 /// The Roster pane's state: the tab strip, the flat node rows, and the pane
 /// size — the height the grid virtualizes against, and both dimensions for the

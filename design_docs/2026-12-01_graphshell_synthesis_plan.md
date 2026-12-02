@@ -27,6 +27,24 @@ Mark, 2026-12-01, asked whether the nine kinds P2 placed in the drawer stay: "Pl
 
 Links: area panes · plans P2 · summary drawer membership is Inspect, Arrange, Trail, Relationships, Resource neighborhood
 
+### graphshell_synthesis D4: sessions publish records through Cambium's surface contract (2026-12-01)
+
+Mark, 2026-12-01, asked where a provider's session hands its record to the app, a Turnstone-side outbox or Cambium's contract: "Cambium contract method". `cambium::RetainedSurfaceSession` gains an additive provided method and Cambium a host-neutral record type, so every host's sessions can publish context; Turnstone's shell reads it into `ContextIndex` per pane (D1).
+
+Links: area panes · amends graphshell_synthesis D1 · plans P3 · summary a session's published record is part of Cambium's surface contract
+
+### graphshell_synthesis D5: the tab is Subgraphs; folds first, then forme-tree subgraphs (2026-12-01)
+
+Mark, 2026-12-01, asked which source feeds the tab, folds by membership relation or incipit's `SubgraphRef`: "I do wonder if graphlets weren't obviated… but i'm down with both, 3". They were: Mere's `TERMINOLOGY.md` retired *graphlet* for *subgraph* on 2026-09-05, so the tab is named `Subgraphs`. It lists folds (the grouping in `ports/graphshell/src/web_tree/grouping.rs`, lifted to `graphshell/host`) as its first section, and `SubgraphRef` rows through `build_subgraph_rows` as a second once Turnstone holds a `GraphTree`.
+
+Links: area roster · amends graphshell_synthesis D2 · applies mere TERMINOLOGY graphlet retirement · plans P4 · summary Subgraphs lists folds, then forme-tree subgraphs
+
+### graphshell_synthesis D6: lifts go into the existing host crates (2026-12-01)
+
+Mark, 2026-12-01, asked to ratify where P0's lifts landed and place the remaining five: "Ratify, same for the rest". Pure graph operations go in `incipit` or `graphshell-host`, Cambium views beside `cambium`; there is no `graphshell-ops` crate.
+
+Links: area stack · plans P0 · summary lifted modules fold into existing host crates
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -131,11 +149,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 
 ## Open questions
 
-- **Crate boundary for P0 (`graphshell/host`):** When lifting pure `&Graph` / `GraphDelta` operations (`product`, `field_inspection`, `link_inspection`, `query_views`, `block_pane`) into `graphshell/host/`, should they fold into existing host crates (`incipit`, `incipit-session`, `cambium`, `mere-view`) or land in dedicated crates (`graphshell-ops` and `cambium/block-pane`)?
 - **Scenario alias continuity for P2 vocabulary:** Ten `.scn` scenarios invoke `act Open Gloss pane`, and `a_rerooted_profile_refuses_automatic_certificate_reissue_cases.rs` asserts default `Gloss` composition sections `["downloads"]`. Keep `Open Gloss pane` as an action alias when surfacing `Overview` in primary chrome, or update the `.scn` scripts in the same cut?
-- **Where a provider's record reaches the app (D1):** a contributed session is an erased `cambium::RetainedSurfaceSession` owned by the shell, and its effects are only `Redraw` and `FocusExit`. Either Cambium's surface contract gains an additive method, or Turnstone's own `SurfaceProvider::admit` returns an outbox beside the session that the shell drains into `ContextIndex`.
-- **Subgraph source (D2):** `SubgraphRef` lives on `incipit::forme::GraphTree`, and Turnstone's `FormeRuntime` holds a `Workbench`, not a `GraphTree`. Nothing in `graphshell/host` or `ports/graphshell` creates a subgraph or calls `build_subgraph_rows`.
-- **P0 crate boundary, decided without a ruling:** the lifts landed in `sheet-leaf::surface_theme`, `incipit::relations` and `graphshell-host`. The first open question above still stands for the remaining lifts and for ratifying these.
 
 ## Findings
 
@@ -146,6 +160,8 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-01: [src/ui/cambium_sheet.rs](../src/ui/cambium_sheet.rs) left `.grid-header`, `.grid-row-odd`, `.tablist`, `.tab`, `.detail-key`, `.detail-value`, `.wb-body`, and `.graph-canvas-swatch` bound only to the dark-mode constants in `CAMBIUM_SHEET`, and [src/arrange_pane/arrange_pane_new.rs](../src/arrange_pane/arrange_pane_new.rs) bypassed `cambium_shell_sheet()`. Binding every rule to canonical `--tabard-color-*` properties (without fallback palettes, preserving `src/ui/tests.rs`) brings `Roster`, `Inspector`, `Arrange`, and `Settings` onto the same live light/dark cascade.
 - 2026-12-01: a contributed surface composes the static `CAMBIUM_SHEET` and its provider's sheet ([contributed_surface_pane_new.rs](../src/contributed_surface/contributed_surface_pane_new.rs)); `themed_sheet` is not in it, so no `--tabard-color-*` property is defined there and a provider rule needs its fallback colour. P3 removed the resident sheet's fallbacks; they are back. Read from the code, not seen in a headed run.
 - 2026-12-01: `PublishedContext` on a registry entry has no reader outside tests. Declaring `MEMBER` on the resident and invited kinds changed nothing at runtime.
+- 2026-12-01: a contributed session is an erased `cambium::RetainedSurfaceSession` owned by the shell (`ContributedSurfaceSessions`, keyed by pane), and its effects are only `Redraw` and `FocusExit`: nothing carries a record from a session to the app (D4).
+- 2026-12-01: `SubgraphRef` lives on `incipit::forme::GraphTree`; Turnstone's `FormeRuntime` holds a `Workbench`, and nothing in `graphshell/host` or `ports/graphshell` creates a subgraph or calls `build_subgraph_rows`. The port's folds group by a named membership relation kind over a `GroupedHostDataset` and are web-bound (D5).
 
 ## Progress
 

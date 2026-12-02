@@ -14,8 +14,8 @@
 //! header, then its nodes) into what the pane renders and a click navigates to.
 //! Unlike Trail's neutral `Row`, `RosterRow` carries the url, so no re-attaching.
 //!
-//! Nodes, Links and Fields are gathered here. Graphlets waits on a subgraph
-//! source: Turnstone holds no forme tree yet (synthesis plan D2).
+//! Nodes, Links and Fields are gathered here. Subgraphs waits on its sources
+//! (synthesis plan D5): folds first, then forme-tree subgraphs.
 
 use incipit::roster::{
     FieldRowInput, LinkRowInput, NodeRowInput, build_field_rows, build_link_rows, build_node_rows,
