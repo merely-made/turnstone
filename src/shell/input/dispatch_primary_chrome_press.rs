@@ -31,6 +31,10 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::Tool(kind) => {
             Action::ToggleToolPane(crate::panes::PaneKindId::new(kind))
         },
+        // Downloads are a section of Overview, as `Ctrl+J` (D15).
+        crate::chrome_view::ChromeIntent::Downloads => Action::SummonPane(
+            crate::panes::PaneKindId::new(crate::panes::kind::GLOSS),
+        ),
         crate::chrome_view::ChromeIntent::ResourceNeighborhood => Action::SummonPane(
             crate::panes::PaneKindId::new(crate::panes::kind::RESOURCE_NEIGHBORHOOD),
         ),

@@ -84,37 +84,39 @@ pub(super) fn append_window_navigation(
                     .map(|t| ChromeIntent::FocusCard(crate::focus_card::Command::Peek(t))),
             ));
         }
-        if !compact {
-            controls.push(browser_control(
-                if state.fetching { "Stop" } else { "Reload" },
-                if state.fetching { "Stop" } else { "Reload" },
-                state.focused_node.map(|_| {
-                    if state.fetching {
-                        ChromeIntent::Stop
-                    } else {
-                        ChromeIntent::Reload
-                    }
-                }),
-            ));
-        }
+        controls.push(browser_control(
+            if state.fetching { "Stop" } else { "Reload" },
+            if state.fetching { "Stop" } else { "Reload" },
+            state.focused_node.map(|_| {
+                if state.fetching {
+                    ChromeIntent::Stop
+                } else {
+                    ChromeIntent::Reload
+                }
+            }),
+        ));
         let leading_controls = std::mem::take(&mut controls);
-        if state.inline_address {
-            controls.push(Box::new(on_click(
+        // The location slot edits the address while the Omnibar is open and
+        // shows the page's address otherwise (D10). With no page it falls back
+        // to the scope trail, whole on a wide bar and current-only below.
+        let field: Option<ChromeView> = if state.inline_address {
+            Some(Box::new(on_click(
                 el::<_, ChromeState, ChromeIntent>(
                     "div",
                     caret_field_children::<ChromeState, ChromeIntent>(&state.omnibar_input, &[]),
                 )
                 .attr("class", "browser-status omni-input")
                 .attr("role", "combobox")
-                .attr("aria-label", "Address or search document graph")
+                .attr("aria-label", "Address or search this map")
                 .attr("aria-expanded", "true"),
                 |_: &mut ChromeState, _: PointerClick| ChromeIntent::MenuChanged,
-            )));
-        }
-        let field = controls.pop();
-        // A regular-width native toolbar also carries Keep/Documents/Related.
-        // Reserve its location slot for the current destination; the complete
-        // ancestry returns with the wider toolbar and stays reachable via Up.
+            )))
+        } else {
+            state
+                .address
+                .as_deref()
+                .map(|address| address_pill(address, state.trust))
+        };
         let crumbs = state
             .scope_crumbs
             .iter()
@@ -133,7 +135,7 @@ pub(super) fn append_window_navigation(
             };
             controls.push(browser_control(label, accessible, Some(ChromeIntent::PageMedia(member, command))));
         }
-        if !compact {
+        if !tiny {
             controls.push(browser_control(
                 if state.focused_kept { "Kept" } else { "Keep" },
                 "Keep page",
@@ -141,6 +143,13 @@ pub(super) fn append_window_navigation(
                     .focused_node
                     .filter(|_| !state.focused_kept)
                     .map(ChromeIntent::KeepNode),
+            ));
+        }
+        if state.downloading > 0 {
+            controls.push(browser_control(
+                format!("\u{2193} {}", state.downloading),
+                "Downloads in progress",
+                Some(ChromeIntent::Downloads),
             ));
         }
         if !compact {
@@ -155,7 +164,7 @@ pub(super) fn append_window_navigation(
             controls.push(menu_button(
                 state,
                 format!("Related {}", state.connections.len()),
-                "Document connections",
+                "Page connections",
                 ChromeMenu::Connections,
             ));
         }
@@ -175,7 +184,7 @@ pub(super) fn append_window_navigation(
             ChromeMenu::Panes,
         ));
         let left_padding = leading + if merged && !tiny { 38.0 * zoom } else { 6.0 };
-        children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div", cambium::shell_toolbar("Document graph navigation", leading_controls, location, controls))
+        children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div", cambium::shell_toolbar("Map navigation", leading_controls, location, controls))
             .attr("class", if state.fetching { "browser-strip browser-loading" } else { "browser-strip" })
             .attr("style", format!("transform:translate({left_padding}px,{navigation_top}px);width:{}px;height:{height}px;padding-left:0px;--app-region:{};",(win.w-left_padding-trailing).max(0.0), if merged { "drag" } else { "no-drag" }))));
 
@@ -244,7 +253,7 @@ pub(super) fn append_window_navigation(
             tools.push(activity_button(
                 "⌕",
                 "Search",
-                "Search document graph",
+                "Search this map",
                 ChromeIntent::Address,
                 None,
             ));
@@ -283,7 +292,7 @@ pub(super) fn append_window_navigation(
             let groups = if state.reading_stacks.is_empty() {
                 vec![(
                     "Tiles".into(),
-                    vec![browser_button("No arranged documents", None)],
+                    vec![browser_button("No tiles", None)],
                 )]
             } else {
                 state
@@ -414,28 +423,6 @@ pub(super) fn append_window_navigation(
             children.push(Box::new(on_click(el::<_,ChromeState,ChromeIntent>("div",cards)
                 .attr("class","focus-card-deck chrome-focus-cards")
                 .attr("style",format!("position:absolute;transform:translate({}px,{}px);width:{width}px;max-height:{}px;overflow-y:auto;",(win.w-width-12.0).max(0.0),title_height+12.0,(win.h-title_height-status_height-24.0).max(0.0))), |_: &mut ChromeState,_|ChromeIntent::MenuChanged)));
-        }
-        if let Some(target) = &state.link_preview {
-            children.push(Box::new(
-                el::<_, ChromeState, ChromeIntent>("div", target.clone())
-                    .attr("class", "link-preview")
-                    .attr(
-                        "style",
-                        format!(
-                            "transform: translate(12px, {}px); max-width: {}px;",
-                            (win.h
-                                - status_height
-                                - if state.layout.toolbar_bottom {
-                                    navigation_height
-                                } else {
-                                    0.0
-                                }
-                                - 38.0)
-                                .max(8.0),
-                            (win.w - 24.0).max(120.0)
-                        ),
-                    ),
-            ));
         }
     }
 }

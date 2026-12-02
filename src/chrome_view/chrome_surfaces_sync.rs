@@ -140,7 +140,7 @@ impl ChromeSurfaces {
                                                 |(key, _)| canvas.graph().node_display_label(key),
                                             )
                                         })
-                                        .unwrap_or_else(|| "Unavailable document".into());
+                                        .unwrap_or_else(|| "Unavailable page".into());
                                 (*member, title, slot.active == i)
                             })
                             .collect::<Vec<_>>()
@@ -198,11 +198,14 @@ impl ChromeSurfaces {
             },
             Some(crate::content::PageFetchPhase::Settled { .. }) | None => None,
         });
-        let focused_url =
-            browser_target.map(|(member, url)| match app.mod_parse_note(member, &url) {
-                Some(note) => format!("{url}  \u{2014}  {note}"),
-                None => url,
-            });
+        let page_note = browser_target
+            .as_ref()
+            .and_then(|(member, url)| app.mod_parse_note(*member, url));
+        let address = browser_target.map(|(_, url)| url);
+        let trust = address
+            .as_deref()
+            .and_then(crate::browse::TrustMark::for_address);
+        let downloading = crate::sections::active_downloads(app);
         let link_preview = app
             .page_media_status
             .as_ref()
@@ -385,7 +388,10 @@ impl ChromeSurfaces {
             state.focused_kept = focused_kept;
             state.fetching = fetching;
             state.fetch_status = fetch_status.clone();
-            state.focused_url = focused_url.clone();
+            state.address = address.clone();
+            state.trust = trust;
+            state.page_note = page_note.clone();
+            state.downloading = downloading;
             state.link_preview = link_preview.clone();
             state.find = find.clone();
             state.decision = decision.clone();

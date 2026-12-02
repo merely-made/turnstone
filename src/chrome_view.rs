@@ -67,6 +67,7 @@ pub enum ChromeIntent {
     WorkspaceMap(bool),
     Tool(String),
     ResourceNeighborhood,
+    Downloads,
     ReadMember(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),
     RevealRelationship(crate::relationship_navigation::RelationshipTarget),
@@ -185,7 +186,13 @@ struct ChromeState {
     page_media_action: Option<crate::action::PageMediaCommand>,
     fetching: bool,
     fetch_status: Option<String>,
-    focused_url: Option<String>,
+    /// The current page's address, shown in the centre pill (D10).
+    address: Option<String>,
+    trust: Option<crate::browse::TrustMark>,
+    /// A parse note on the current page, for the status row.
+    page_note: Option<String>,
+    /// Downloads still being stored.
+    downloading: usize,
     link_preview: Option<String>,
     find: cambium::ReadFind,
     decision: Option<DecisionCard>,
@@ -266,6 +273,9 @@ use browser_button::browser_button;
 #[path = "chrome_view/browser_control.rs"]
 mod browser_control;
 use browser_control::browser_control;
+#[path = "chrome_view/address_pill.rs"]
+mod address_pill;
+use address_pill::address_pill;
 #[path = "chrome_view/selected_button.rs"]
 mod selected_button;
 use selected_button::selected_button;

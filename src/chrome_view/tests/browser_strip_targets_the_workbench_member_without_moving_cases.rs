@@ -13,8 +13,7 @@ fn browser_strip_targets_the_workbench_member_without_moving_graph_selection() {
     let b = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::OpenInWorkbench);
     app.update(Action::WorkbenchActivate(a));
-    // Settle the fixture fetches so the strip displays the page URL,
-    // rather than the higher-priority in-flight fetch status.
+    // Settle the fixture fetches so the status row rests empty.
     for member in [a, b] {
         let request = app.content.active_fetch(member).unwrap();
         assert!(app.content.settle_fetch(member, request));
@@ -25,10 +24,63 @@ fn browser_strip_targets_the_workbench_member_without_moving_graph_selection() {
     assert!(intents.contains(&ChromeIntent::KeepNode(a)));
     assert!(!intents.contains(&ChromeIntent::KeepNode(b)));
     let dom = chrome.dom.borrow();
+    // The address sits in the pill; https carries no trust mark (D10, D20).
+    let pill = dom.all_with_class(dom.document(), "address-pill");
+    assert_eq!(pill.len(), 1);
+    assert!(dom.outer_html(pill[0]).contains("https://example.test/a"));
+    assert!(dom.all_with_class(dom.document(), "address-trust").is_empty());
     let status = dom.all_with_class(dom.document(), "whereami");
     assert_eq!(status.len(), 1);
-    assert!(dom.outer_html(status[0]).contains("https://example.test/a"));
+    assert!(!dom.outer_html(status[0]).contains("example.test"));
     assert_eq!(app.graph_runtimes.focused_member(), Some(b));
+}
+
+#[test]
+fn the_pill_marks_an_unencrypted_address_and_opens_the_address_line() {
+    let mut app = crate::app::App::test_stub();
+    app.update(Action::OpenAddress("http://example.test/plain".into()));
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 1024.0, 600.0)]);
+    {
+        let dom = chrome.dom.borrow();
+        let marks = dom.all_with_class(dom.document(), "address-trust-warn");
+        assert_eq!(marks.len(), 1);
+        assert!(dom.outer_html(marks[0]).contains("Not encrypted"));
+    }
+    let (x, y) = {
+        let dom = chrome.dom.borrow();
+        let root = chrome.runner.window_root(chrome.projections[0]).unwrap();
+        let pill = dom.all_with_class(root, "address-pill")[0];
+        let (x, y, w, h) = crate::ui::subtree_node_rect(
+            &dom,
+            root,
+            pill,
+            &crate::ui::chrome_sheet(&chrome.appearance),
+            1024,
+            600,
+        )
+        .unwrap();
+        (x + w / 2.0, y + h / 2.0)
+    };
+    assert_eq!(chrome.click(0, x, y, 1024, 600), vec![ChromeIntent::Address]);
+}
+
+#[test]
+fn a_narrow_bar_keeps_reload_and_the_pill() {
+    let mut app = crate::app::App::test_stub();
+    app.update(Action::OpenAddress("mere://narrow".into()));
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 420.0, 600.0)]);
+    let dom = chrome.dom.borrow();
+    let controls = dom
+        .all_with_class(dom.document(), "shell-control")
+        .into_iter()
+        .map(|node| dom.outer_html(node))
+        .collect::<Vec<_>>();
+    assert!(controls.iter().any(|html| html.contains("aria-label=\"Reload\"")));
+    let pill = dom.all_with_class(dom.document(), "address-pill");
+    assert_eq!(pill.len(), 1);
+    assert!(dom.outer_html(pill[0]).contains("Local"));
 }
 
 #[test]

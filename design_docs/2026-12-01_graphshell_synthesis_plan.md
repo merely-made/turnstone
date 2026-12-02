@@ -111,6 +111,54 @@ Mark, 2026-12-02, asked which tile `Ctrl+W` closes when the tab in view differs 
 
 Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary Close tile closes the tab in view, not Map's selection
 
+### graphshell_synthesis D18: Enter on plain text is one setting per focus (2026-12-02)
+
+Mark, 2026-12-02, asked how D11's default Enter action is stored, where Turnstone has an application settings store and plain text only filtered graph nodes: "One setting per focus". Two application settings, `omnibar.enter.page` (Enter from a focused page) and `omnibar.enter.map` (Enter from Map or a pane), each `graph` or `web`. Turnstone ships `web` from a page and `graph` from Map; another host ships its own. The leading suggestion row follows the setting, so what Enter does is the top row. A typed address leads from a page whatever the setting (Claude's reading, not ruled).
+
+Links: area chrome · refines graphshell_synthesis D11 · plans P2 · summary omnibar.enter.page and omnibar.enter.map choose graph or web for plain text
+
+### graphshell_synthesis D19: web search is a preset or a custom template, none by default (2026-12-02)
+
+Mark, 2026-12-02, asked how the web-search provider is chosen, where nothing is sent until one is: "Presets plus custom template". `omnibar.search` chooses None (the default), DuckDuckGo, Brave, Kagi, Startpage, Wikipedia or Custom; Custom reads a URL template with `%s` from `omnibar.search.template`. The preset list is one data table. With None the web row opens Settings and sends nothing.
+
+Links: area chrome · refines graphshell_synthesis D11 · plans P2 · summary omnibar.search picks a preset or a custom %s template; nothing is sent until chosen
+
+### graphshell_synthesis D20: the pill warns on an unencrypted address only (2026-12-02)
+
+Mark, 2026-12-02, asked what the trust mark says while Turnstone holds no certificate facts from its engines, only the scheme and Gemini's pinned-certificate state: "Warn on unencrypted only". `http` and other plaintext schemes show `Not encrypted` beside the address, `https` shows nothing, Gemini shows its pinned state, and local and `mere` addresses show `Local`. A mark for a verified certificate waits on engine certificate facts.
+
+Links: area chrome · refines graphshell_synthesis D10 · plans P2 · summary the pill marks plaintext, Gemini pin state and local addresses, and stays silent for https
+
+### graphshell_synthesis D21: a right-click opens a small context palette at the pointer (2026-12-02)
+
+Mark, 2026-12-02, asked how a right-click on a link offers its commands, and was offered link rows leading the centred palette or a small menu at the pointer: "We’ve already done 2 before, might be something to resurrect. The idea was you could right click and get a small command palette with a search bar, which you could add/remove commands to/from. I still like that context palette idea". A right-click outside Map opens the command set as a small palette at the pointer: a search field, the commands for where it opened, then the kept ones, then recent ones, each keepable and droppable. On a link its rows lead: open in a new tile, copy address, keep. The earlier form is the web port's product menu ([commands.rs](../ports/graphshell/src/web_tree/product/commands.rs)); native Turnstone holds the same `CommandSet`, `CommandChoices` and `MenuSession` behind the centred `>` lane.
+
+Links: area chrome · plans P2 · summary right-click opens a searchable, keepable context palette at the pointer, link rows first on a link
+
+### graphshell_synthesis D22: the Omnibar settings live in pandect (2026-12-02)
+
+Mark, 2026-12-02, asked where the four Omnibar settings of D18 and D19 are stored, where Turnstone's settings are the typed `ApplicationSettings` in Mere's `pandect` and the alternative was a Turnstone-owned file: "In pandect, in Mere". Four optional fields on `ApplicationSettings`; unset means the host's shipped default, so Turnstone ships `web` from a page and `graph` from Map and another host ships its own. Turnstone's Settings page describes and applies them. This rules one edit and push in Mere.
+
+Links: area chrome · refines graphshell_synthesis D18 · refines graphshell_synthesis D19 · plans P2 · summary the four Omnibar settings are optional ApplicationSettings fields in pandect
+
+### graphshell_synthesis D23: the address line opens holding the address, selected (2026-12-02)
+
+Mark, 2026-12-02, asked what the address line holds when it opens from a page, where it opened empty and hid the pill's address: "The address, selected". The Omnibar gains a whole-text selection: typing or Backspace replaces it, an arrow key drops into it for editing, and suggestions stay closed until the text changes.
+
+Links: area chrome · refines graphshell_synthesis D10 · refines graphshell_synthesis D13 · plans P2 · summary Ctrl+L and the pill open the line with the page's address selected
+
+### graphshell_synthesis D24: the browser chords are rebindable (2026-12-02)
+
+Mark, 2026-12-02, asked whether the 13 browser chords stay a fixed table, where `OmnibarConfig.shortcuts` already models rebindable chords for `Ctrl+L` and `Ctrl+K`: "Rebindable, same defaults". The table becomes the default value of a chord config beside the Omnibar shortcuts; a person can rebind or unbind each chord, the shell reads the config, and the Settings page lists them.
+
+Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary the D12 chords are a config with the built table as its default
+
+### graphshell_synthesis D25: six more labels leave document (2026-12-02)
+
+Mark, 2026-12-02, asked whether the six labels outside D16's table change: "Apply that table". `Document connections` becomes `Page connections`, `Document graph navigation` becomes `Map navigation`, `No arranged documents` becomes `No tiles`, `Search document graph` becomes `Search this map`, `Address or search document graph` becomes `Address or search this map`, and `Unavailable document` becomes `Unavailable page`, across `src`, `tests` and `scenarios` with no aliases.
+
+Links: area chrome · refines graphshell_synthesis D16 · plans P2 · summary six remaining document labels become page, tile and map wording
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -306,3 +354,4 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-02: D13–D16 recorded. The D12 chords run from one table ([browser_chord.rs](../src/shell/keys/browser_chord.rs)) ahead of page and pane key delivery, so Map, a page and a pane share them; the page-focus copy is gone. `New tile`, `Next tile` and `Previous tile` are actions with palette rows (D14). D16's renames are applied across `src`, `tests` and `scenarios` with no aliases. Owed from this slice: `Ctrl+J` summons Overview without bringing Downloads into view (D15), since Overview has no section scroll.
 - 2026-12-02: D13's mechanism ruled and built. The Omnibar remembers the page that held focus when it opened; a committed address replaces that page in its own node and focus returns to it. Reload's two halves (`forget_page`, `respawn_content`) are shared with it. Verified by a reducer test, not a headed run.
 - 2026-12-02: headed chord run. [browser_chords.scn](../scenarios/browser_chords.scn) drives `Ctrl+L`, `T`, `Tab`, `Shift+Tab`, `W`, `Shift+T`, `H` and `J` through the real key seam and passes (`Code/testing/turnstone/browser_chords/`); the scenario `key` verb learned `ctrl+<letter>`, `ctrl+tab`, `ctrl+shift+tab` and `f5`. Two faults it found are fixed: the chords ran ahead of a focused frame header's keys, so `Ctrl+W` there closed a tile instead of the frame (`frame_controls_keyboard.scn` passes again), and `Next tile` read Map's selection for the active tile, as `Close tile` did (D17). Not covered headed: `Ctrl+L` on a focused page (the offline tiles have no page to focus), `Ctrl+N`, `Ctrl+D`, `F5`. `frame_controls_accessibility.scn` and `frame_controls_reopen.scn` fail at a frame accessibility action and at `Ctrl+F6` on a one-pane window; neither step reaches the chord table, and no run from before this work was taken to compare.
+- 2026-12-02: D18 to D25 recorded. The address pill is built (D10, D20): the location slot shows the current page's address with its trust mark ([address_pill.rs](../src/chrome_view/address_pill.rs), [trust_mark.rs](../src/browse/trust_mark.rs)) and falls back to the scope trail only when no page is current; the status row carries a hovered link's target, then load status, then a parse note, and the floating link preview is gone. `Reload` shows at every width and `Keep` above the tiny bar. A bar control counts downloads still storing and summons Overview. [address_pill.scn](../scenarios/address_pill.scn) passes headed at 1180 and 460 wide (`Code/testing/turnstone/browser_chords/address_pill/`). Claude's readings, not ruled: Gemini and Titan read `Pinned certificate` from the scheme alone, since the pin store sits with the shell and a fetched capsule is pinned by construction; `scroll` carries no mark; a window without the navigation bar keeps its address in the status row. At 460 wide `Not encrypted` leaves room for about four characters of the address. The page title has left the bar and shows on the tile's tab until tile identity bars exist (P4).

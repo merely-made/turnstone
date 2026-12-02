@@ -140,6 +140,22 @@ pub fn resolve(ids: &[String]) -> Vec<SectionProvider> {
     ids.iter().filter_map(|id| by_id(id).copied()).collect()
 }
 
+/// Downloads still being stored, for the navigation bar's indicator.
+pub(crate) fn active_downloads(app: &App) -> usize {
+    let facet = portolan::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
+    let facets = app.graph_runtimes.facets();
+    app.graph_runtimes
+        .graph()
+        .nodes()
+        .filter(|(_, node)| {
+            facets
+                .get(&node.id, &facet)
+                .and_then(|record| record.get("status")?.as_str().map(|status| status == "storing"))
+                .unwrap_or(false)
+        })
+        .count()
+}
+
 /// Durable download custody from graph facets, formerly Steward's projection.
 /// Rows remain read-only; custody and completion stay on the product spine.
 fn gather_downloads(app: &App) -> Vec<SectionRow> {

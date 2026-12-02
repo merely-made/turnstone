@@ -296,7 +296,7 @@ pub(super) fn append_navigation_menu(
                 ));
                 rows.push(menu_button(
                     state,
-                    "Document connections…".into(),
+                    "Page connections…".into(),
                     "Browse document connections",
                     ChromeMenu::Connections,
                 ));
@@ -511,7 +511,7 @@ pub(super) fn append_navigation_menu(
         let popup = cambium::shell_popup(
             match menu {
                 ChromeMenu::Panes => "Panes and layout",
-                ChromeMenu::Connections => "Document connections",
+                ChromeMenu::Connections => "Page connections",
                 ChromeMenu::Documents => "Pages in this map",
             },
             rows,

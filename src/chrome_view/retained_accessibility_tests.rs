@@ -64,7 +64,7 @@ fn retained_relationship_controls_use_exact_members_and_reject_retired_targets()
     app.graph_pane_select_member(pane, source);
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 700.0)]);
-    activate(&mut chrome, "Document connections");
+    activate(&mut chrome, "Page connections");
     activate(&mut chrome, "Add relation");
     activate(&mut chrome, "Frame member");
     let stale = chrome

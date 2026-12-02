@@ -32,7 +32,7 @@ fn relationship_menu_keeps_direction_and_pages_past_twelve_neighbors() {
     app.graph_pane_select_member(pane, source);
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 700.0)]);
-    let (x, y) = toolbar_point(&chrome, "Document connections", 1024, 700);
+    let (x, y) = toolbar_point(&chrome, "Page connections", 1024, 700);
     chrome.click(0, x, y, 1024, 700);
     for _ in 0..2 {
         let (x, y) = toolbar_point(&chrome, "More relationships", 1024, 700);

@@ -3,6 +3,22 @@
 
 use super::*;
 
+/// The status row: a hovered link's target, then load status, then a note
+/// on the page (D10). A window without the navigation bar names its address.
+fn status_text(state: &ChromeState, primary: bool) -> String {
+    let resting = if primary {
+        state.page_note.clone()
+    } else {
+        state.address.clone()
+    };
+    state
+        .link_preview
+        .clone()
+        .or_else(|| state.fetch_status.clone())
+        .or(resting)
+        .unwrap_or_default()
+}
+
 pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView {
     let Some(win) = state.windows.get(slot).cloned() else {
         return Box::new(el::<_, ChromeState, ChromeIntent>("div", ()));
@@ -98,7 +114,7 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
             _ => "left",
         };
         children.push(Box::new(
-            el::<_, ChromeState, ChromeIntent>("div", state.focused_url.clone().or_else(||state.fetch_status.clone()).unwrap_or_default())
+            el::<_, ChromeState, ChromeIntent>("div", status_text(state, win.primary))
                 .attr("class", "whereami")
                 .attr("role", "status")
                 .attr("style", format!("transform: translate(0px, {top}px); width: {}px; height: {status_height}px; text-align: {align};", win.w)),

@@ -1,0 +1,24 @@
+# Fresh private stores. The centre pill names the current page's address and
+# its trust mark, and Reload stays at every width (synthesis plan D10, D20).
+# Offline: mere:// fetches nothing and the http address is never reached.
+settle 12
+key escape
+resize 1180 800
+
+key ctrl+l
+type mere://pill/local
+key enter
+settle 10
+assert omnibar closed
+capture pill_local
+
+key ctrl+l
+type http://pill.invalid/plain
+key enter
+settle 10
+capture pill_not_encrypted
+
+resize 460 800
+settle 6
+capture pill_narrow
+assert snap capture-errors == 0

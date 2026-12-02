@@ -50,7 +50,7 @@ impl ChromeSurfaces {
             .into_iter()
             .filter_map(|(id, mut node)| {
                 let source = *map.get(&id)?;
-                let toolbar = matches!(node.label(), Some("Panes" | "Document connections"));
+                let toolbar = matches!(node.label(), Some("Panes" | "Page connections"));
                 if !(toolbar || menu_nodes.contains(&source))
                     || node.role() != accesskit::Role::Button
                     || node.bounds().is_none()

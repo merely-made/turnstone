@@ -120,10 +120,6 @@ pub(crate) const CHROME_SHEET: &str = "\
                       border: 1px solid rgb(52, 62, 86); border-radius: 6px; \
                       white-space: nowrap; overflow: hidden; } \
     .decision-input-active { border-color: rgb(232, 150, 40); } \
-    .link-preview { position: absolute; color: rgb(238, 242, 250); \
-                    background-color: rgb(20, 25, 38); border: 1px solid rgb(206, 84, 47); \
-                    border-radius: 7px; padding: 5px 9px; font-size: 12px; \
-                    white-space: nowrap; overflow: hidden; } \
     .pane { position: absolute; background-color: rgb(22, 27, 40); } \
     .pane-label { position: absolute; color: rgb(190, 198, 214); \
                   font-size: 14px; padding: 10px 14px; white-space: nowrap; }";

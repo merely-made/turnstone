@@ -234,7 +234,7 @@ fn hidden_browser_chrome_keeps_only_the_title_row() {
 }
 
 #[test]
-fn admitted_document_title_reaches_tabs_and_the_active_context() {
+fn admitted_document_title_reaches_tabs_and_the_pill_keeps_the_address() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress(format!(
         "mere://clip/{}",
@@ -273,8 +273,10 @@ fn admitted_document_title_reaches_tabs_and_the_active_context() {
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let dom = chrome.dom.borrow();
+    // The location slot names the address; the title stays on the tile (D10).
     let context = dom.all_with_class(dom.document(), "cambium-scope-location")[0];
-    assert!(dom.outer_html(context).contains("Knot selection"));
+    assert!(dom.outer_html(context).contains("mere://clip/"));
+    assert!(!dom.outer_html(context).contains("Knot selection"));
 }
 
 #[test]
@@ -310,7 +312,9 @@ fn active_fetch_switches_reload_to_stop_and_projects_link_preview() {
             dom.all_with_class(dom.document(), "browser-loading").len(),
             1
         );
-        assert_eq!(dom.all_with_class(dom.document(), "link-preview").len(), 1);
+        // The hovered link's target reads in the status row (D10).
+        let status = dom.all_with_class(dom.document(), "whereami");
+        assert!(dom.outer_html(status[0]).contains("gemini://capsule.test/prospective"));
     }
     assert_eq!(
         browser_button_intents(&mut chrome),

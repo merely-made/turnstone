@@ -260,7 +260,7 @@ fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_width
         app.set_shell_chrome_config(config);
         let mut chrome = ChromeSurfaces::new();
         chrome.sync(&app, &[(0, width as f32, 600.0)]);
-        let point = toolbar_point(&chrome, "Edit location:", width, 600);
+        let point = toolbar_point(&chrome, "Address:", width, 600);
         assert!(point.0 >= 156.0 && point.0 < width as f32);
         assert!(point.1 <= 56.0);
         assert_eq!(

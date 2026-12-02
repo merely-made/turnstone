@@ -37,11 +37,11 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .omni-keep {{ color: var(--tabard-color-text-dim); border-color: var(--tabard-color-text-dim); font-size: {z11:.2}px; }} \
         .omni-row-muted {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }} \
         .whereami {{ color: var(--tabard-color-text-dim); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .browser-strip, .link-preview, .document-find, .decision-card {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
+        .browser-strip, .document-find, .decision-card {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
         .browser-loading {{ border-bottom-color: var(--tabard-color-primary); }} \
         .browser-button {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
         .browser-button-disabled {{ color: var(--tabard-color-text-disabled); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-surface-2); font-size: {z12:.2}px; }} \
-        .browser-status, .link-preview, .document-find .read-result, .decision-status {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
+        .browser-status, .document-find .read-result, .decision-status {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
         .decision-error {{ color: var(--tabard-color-danger); font-size: {z12:.2}px; }} \
         .document-find .read-query, .decision-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
         .decision-prompt {{ color: var(--tabard-color-text-header); font-size: {z14:.2}px; }} \
@@ -56,6 +56,10 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .shell-control, .browser-status {{ color:inherit; font-size:{interface:.2}px; }}
         .shell-control[aria-pressed=true] {{ background-color:var(--tabard-color-surface-2); color:var(--tabard-color-text-header); }}
         .browser-status {{ --app-region:no-drag; text-align:left; flex:1 1 0; min-width:0; border:1px solid var(--tabard-color-text-dim); border-radius:5px; background-color:var(--tabard-color-bg); color:var(--tabard-color-text); padding:4px 7px; overflow:hidden; white-space:nowrap; }}
+        .address-pill {{ display:flex; align-items:center; gap:8px; }}
+        .address-trust {{ flex:none; color:var(--tabard-color-text-dim); }}
+        .address-trust-warn {{ color:var(--tabard-color-danger); }}
+        .address-text {{ flex:1 1 0; min-width:0; overflow:hidden; white-space:nowrap; }}
         .chrome-menu-dismiss {{ --app-region:no-drag; background:transparent; }}
         .chrome-menu {{ --app-region:no-drag; display:flex; flex-direction:column; box-sizing:border-box; padding:8px; gap:0; background-color:var(--tabard-color-surface); color:var(--tabard-color-text); border:1px solid var(--tabard-color-text-dim); border-radius:6px; }}
         .chrome-menu-entry {{ width:100%; }}
