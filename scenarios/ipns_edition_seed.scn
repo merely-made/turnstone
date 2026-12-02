@@ -2,7 +2,7 @@ settle 8
 key escape
 open ${PEER_NAME}
 wait 90
-act Open node in Workbench
+act Open in tile
 settle 15
 assert content-live
 assert snap browser-current-engine == genet.livery

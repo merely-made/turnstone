@@ -3,24 +3,14 @@
 
 use super::*;
 
-/// The canvas command bindings used after focus-specific key routing.
-pub(super) fn canvas_shortcut_action(key: &WinitKey, ctrl: bool, alt: bool) -> Option<Action> {
+/// Map's own plain-key bindings, read after the browser chords.
+pub(super) fn canvas_shortcut_action(key: &WinitKey, ctrl: bool) -> Option<Action> {
     match key {
         WinitKey::Character(text) if text.as_str() == " " => Some(Action::ReseedLayout),
         // Delete forgets the focused node (recoverable from the Trail's
         // Removed section).
         WinitKey::Named(WinitNamedKey::Delete) => Some(Action::DeleteFocusedNode),
-        // The browser nav chords (the r3-owed row).
-        WinitKey::Named(WinitNamedKey::ArrowLeft) if alt => Some(Action::NavBack),
-        WinitKey::Named(WinitNamedKey::ArrowRight) if alt => Some(Action::NavForward),
-        WinitKey::Character(s) if ctrl => match s.as_str() {
-            // The summon chords: Ctrl+L address flavor, Ctrl+K command
-            // flavor (pre-seeded `>`).
-            "l" => Some(Action::OmnibarOpen { command: false }),
-            "k" => Some(Action::OmnibarOpen { command: true }),
-            "r" => Some(Action::Reload),
-            _ => None,
-        },
+        WinitKey::Character(_) if ctrl => None,
         WinitKey::Character(s) => match s.as_str() {
             // Plain-key summons beside the Ctrl chords: `/` (the
             // quick-switcher convention) and `>` straight into the

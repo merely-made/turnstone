@@ -7,20 +7,20 @@ assert snap peer-services == 0
 import-clip ${CLIP_PACKAGE_KNOT}
 settle 30
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 20
 assert pane workbench
 capture 01_knot_selection
 import-clip ${CLIP_PACKAGE_NOTE}
 settle 30
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 20
 capture 02_text_note
 import-clip ${CLIP_PACKAGE_VOICE}
 settle 30
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 20
 capture 03_voice_ready
 open ${CLIP_VOICE}/play

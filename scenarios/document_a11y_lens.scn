@@ -3,7 +3,7 @@ settle 30
 key escape
 open gemini://127.0.0.1:${TURNSTONE_A11Y_GEMINI_PORT}/capsule.gmi
 settle 60
-act Open node in Workbench
+act Open in tile
 settle 30
 assert surface content
 assert a11y link: First Gemini >> link: Second Gemini
@@ -16,7 +16,7 @@ assert no-surface content
 assert a11y Lens 1 | Turnstone >> link: First Gemini >> link: Second Gemini
 capture a11y_primary_after_tearout
 capture-lens a11y_lens_document
-act Close workbench tile
+act Close tile
 settle 12
 key-window 0 primary+shift+t
 settle 30

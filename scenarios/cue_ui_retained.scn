@@ -4,7 +4,7 @@ settle 15
 key escape
 open ${SERVO_FIXTURE_BASE}/document_a11y/article.html
 wait 240
-act Open node in Workbench
+act Open in tile
 wait 240
 assert content-live
 assert surface content
@@ -20,7 +20,7 @@ wait 240
 assert row Viewer: genet.reader
 act Close pane
 settle 15
-act Open node in Workbench
+act Open in tile
 settle 30
 assert reader-appearances >= 1
 assert reader-sources == 1

@@ -6,7 +6,7 @@ settle 30
 key escape
 open ${TRAIL_FIXTURE_BASE}/a.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 assert content-live
 act Maximize pane
@@ -16,19 +16,19 @@ wait-file 30 ${TRAIL_CONTINUE_FILE}
 click-at ${TRAIL_LINK_X} ${TRAIL_LINK_Y}
 settle 60
 assert focused /b.html
-act Open node in Workbench
+act Open in tile
 settle 60
 capture first_follow
 open ${TRAIL_FIXTURE_BASE}/a.html
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 40
 assert focused /a.html
 capture source_before_second
 ctrl-click-at ${TRAIL_LINK_X} ${TRAIL_LINK_Y}
 settle 60
 assert focused /b.html
-act Open node in Workbench
+act Open in tile
 settle 60
 capture second_follow
 act Save session

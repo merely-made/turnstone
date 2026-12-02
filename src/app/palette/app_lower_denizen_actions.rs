@@ -286,7 +286,7 @@ impl App {
         if let Some(member) = self.graph_runtimes.focused_member()
             && !self.node_is_kept(member)
         {
-            rows.push(("Keep node".to_string(), Action::KeepNode { member }));
+            rows.push(("Keep page".to_string(), Action::KeepNode { member }));
         }
         if self.browser_command_target().is_some_and(|(member, _)| {
             matches!(
@@ -294,7 +294,7 @@ impl App {
                 Some(crate::content::NodeContent::Live)
             ) && self.content.offers(member, inker::webcue::Feature::Find)
         }) {
-            rows.push(("Find in document".to_string(), Action::OpenDocumentFind));
+            rows.push(("Find in page".to_string(), Action::OpenDocumentFind));
         }
         // Page zoom is a document scale, so only a live engine that reports the
         // control offers it. An engine without it simply has no rows.

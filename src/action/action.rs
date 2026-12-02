@@ -594,6 +594,11 @@ pub enum Action {
     /// emptied). A no-op when the focused node has no tile.
     CloseWorkbenchTile,
     ReopenClosedReading,
+    /// Open the Omnibar for an address that gets its own tile.
+    NewTile,
+    /// Activate the next or previous open tile in layout order, wrapping.
+    NextTile,
+    PreviousTile,
     /// Stack `dragged` into the cell holding `target` — the tab-drag gesture's
     /// lowering (platen's `move_to_slot_of`).
     WorkbenchStackOnto {

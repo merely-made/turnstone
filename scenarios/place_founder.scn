@@ -102,7 +102,7 @@ act Toggle live content
 settle 30
 assert content-ready
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 30
 assert pane workbench
 assert surface content
@@ -149,7 +149,7 @@ assert content-live
 # an address alone does not make it an addressable, click-routable content
 # surface (run 17 found this the hard way — `insert` failed with "no focused
 # text editor" even though `assert content-live` had already passed).
-act Open node in Workbench
+act Open in tile
 settle 20
 assert pane workbench
 assert surface content

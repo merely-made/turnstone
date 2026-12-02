@@ -10,7 +10,7 @@ key escape
 
 open https://example.com/
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 40
 assert pane workbench
 assert wb-cells == 1

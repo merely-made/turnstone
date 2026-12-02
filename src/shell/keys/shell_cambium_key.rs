@@ -110,13 +110,9 @@ impl Shell {
             || self.app.document_find.open
             || self.is_reopen_reading_chord(key)
             || (self.ctrl && is_claimed_ctrl_chord(key))
+            || BrowserChord::for_key(key, self.ctrl, self.alt, self.shift).is_some()
             || (self.meta
                 && matches!(key, WinitKey::Character(value) if value.eq_ignore_ascii_case("f")))
-            || (self.alt
-                && matches!(
-                    key,
-                    WinitKey::Named(WinitNamedKey::ArrowLeft | WinitNamedKey::ArrowRight)
-                ))
         {
             return false;
         }

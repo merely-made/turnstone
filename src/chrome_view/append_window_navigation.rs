@@ -136,7 +136,7 @@ pub(super) fn append_window_navigation(
         if !compact {
             controls.push(browser_control(
                 if state.focused_kept { "Kept" } else { "Keep" },
-                "Keep document",
+                "Keep page",
                 state
                     .focused_node
                     .filter(|_| !state.focused_kept)
@@ -146,8 +146,8 @@ pub(super) fn append_window_navigation(
         if !compact {
             controls.push(menu_button(
                 state,
-                format!("Documents {}", state.documents.len()),
-                "Documents in this map",
+                format!("Pages {}", state.documents.len()),
+                "Pages in this map",
                 ChromeMenu::Documents,
             ));
         }
@@ -251,7 +251,7 @@ pub(super) fn append_window_navigation(
             tools.push(activity_button(
                 "▥",
                 "Tabs",
-                "Reading tabs",
+                "Tabs",
                 ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
                     document_rail: !state.layout.document_rail,
                     ..state.layout
@@ -282,7 +282,7 @@ pub(super) fn append_window_navigation(
         if state.layout.document_rail {
             let groups = if state.reading_stacks.is_empty() {
                 vec![(
-                    "Reading tiles".into(),
+                    "Tiles".into(),
                     vec![browser_button("No arranged documents", None)],
                 )]
             } else {

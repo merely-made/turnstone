@@ -23,7 +23,7 @@ assert event viewer-changed
 assert row Viewer: weld.chromium
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 60
 assert wb-cells == 1
 assert content-live

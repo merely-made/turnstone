@@ -5,14 +5,14 @@ assert snap network-offline == true
 assert snap peer-services == 0
 import-clip ${CLIP_ONWARD_KNOT}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_KNOT}
 capture 03_second_mere_knot
 import-clip ${CLIP_ONWARD_VOICE}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_VOICE}

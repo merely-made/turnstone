@@ -151,6 +151,9 @@ pub fn ring_of(action: &Action) -> Ring {
         | WorkbenchActivate(_)
         | CloseWorkbenchTile
         | ReopenClosedReading
+        | NewTile
+        | NextTile
+        | PreviousTile
         | WorkbenchStackOnto { .. }
         | WorkbenchSplitBeside { .. }
         | WorkbenchSplitOut { .. }
@@ -533,6 +536,9 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "workbench-activate" => Action::WorkbenchActivate(member(payload)?),
         "close-workbench-tile" => Action::CloseWorkbenchTile,
         "reopen-closed-reading" => Action::ReopenClosedReading,
+        "new-tile" => Action::NewTile,
+        "next-tile" => Action::NextTile,
+        "previous-tile" => Action::PreviousTile,
         // dispatch
         "reseed-layout" => Action::ReseedLayout,
         "fit-view" => Action::FitView,

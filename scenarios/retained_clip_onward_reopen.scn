@@ -5,14 +5,14 @@ assert snap network-offline == true
 assert snap peer-services == 0
 open ${CLIP_KNOT}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_KNOT}
 capture 06_second_mere_knot_reopened
 open ${CLIP_VOICE}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_VOICE}

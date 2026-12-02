@@ -11,7 +11,7 @@ fn keep_action_is_target_bound_idempotent_and_observable() {
     let keep_first = app
         .available_actions()
         .into_iter()
-        .find(|(label, _)| label == "Keep node")
+        .find(|(label, _)| label == "Keep page")
         .map(|(_, action)| action)
         .expect("an unkept focused node offers Keep");
 
@@ -40,7 +40,7 @@ fn keep_action_is_target_bound_idempotent_and_observable() {
     assert!(
         !app.available_actions()
             .iter()
-            .any(|(label, _)| label == "Keep node"),
+            .any(|(label, _)| label == "Keep page"),
         "the contextual palette row leaves once its action is complete"
     );
 }

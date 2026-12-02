@@ -3,7 +3,7 @@
 settle 30
 key escape
 reveal-graph-member ${TRAIL_FIRST_SURFACE}
-act Open node in Workbench
+act Open in tile
 settle 30
 act id:nav:back
 settle 40
@@ -14,7 +14,7 @@ settle 40
 assert focused /b.html
 capture first_forward
 reveal-graph-member ${TRAIL_SECOND_SURFACE}
-act Open node in Workbench
+act Open in tile
 settle 30
 act id:nav:back
 settle 40

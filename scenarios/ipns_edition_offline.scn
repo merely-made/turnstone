@@ -13,7 +13,7 @@ wait-saved-reader 240
 act Reopen kept edition
 wait-saved-reader 240
 assert snap browser-current-engine == genet.livery
-act Open node in Workbench
+act Open in tile
 act Maximize pane
 settle 15
 assert content-live

@@ -104,7 +104,7 @@ fn browser_button_intents(chrome: &mut ChromeSurfaces) -> Vec<ChromeIntent> {
                     "Forward",
                     "Reload",
                     "Stop",
-                    "Keep document",
+                    "Keep page",
                     "Mark in on playing media",
                     "Mark out on playing media",
                     "Send marked audio to Woodshed",

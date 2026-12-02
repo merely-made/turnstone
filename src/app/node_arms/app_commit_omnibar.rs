@@ -96,6 +96,7 @@ impl App {
             .editing_location
             .then(|| self.scope_place().graph);
         let reading = std::mem::take(&mut self.reading.scope.editing_location)
+            || self.omnibar.new_tile
             || self
                 .active_pane
                 .is_some_and(|pane| self.pane_content(pane) == Some(&PaneContent::Workbench));

@@ -144,7 +144,7 @@ fn graph_navigation_lists_unarranged_members_and_opens_their_existing_identity()
             .iter()
             .any(|(id, _, arranged)| *id == other && !arranged)
     );
-    let (x, y) = toolbar_point(&chrome, "Documents in this map", 1024, 600);
+    let (x, y) = toolbar_point(&chrome, "Pages in this map", 1024, 600);
     chrome.click(0, x, y, 1024, 600);
     let label = chrome
         .runner
@@ -184,7 +184,7 @@ fn graph_navigation_can_reach_members_beyond_the_first_menu_page() {
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let last = chrome.runner.state().documents.last().unwrap().clone();
-    let (x, y) = toolbar_point(&chrome, "Documents in this map", 1024, 600);
+    let (x, y) = toolbar_point(&chrome, "Pages in this map", 1024, 600);
     chrome.click(0, x, y, 1024, 600);
     for _ in 0..2 {
         let (x, y) = toolbar_point(&chrome, "More documents", 1024, 600);

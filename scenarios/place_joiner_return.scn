@@ -56,7 +56,7 @@ act Toggle live content
 settle 30
 assert content-ready
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 30
 assert pane workbench
 assert surface content
@@ -87,7 +87,7 @@ assert content-live
 # Present it in the Workbench, same as the shared HTML page above and as the
 # founder's own leg: `insert` needs an addressable content surface, which
 # opening/toggling alone does not provide (run 17).
-act Open node in Workbench
+act Open in tile
 settle 20
 assert pane workbench
 assert surface content

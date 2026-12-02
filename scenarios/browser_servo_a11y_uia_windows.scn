@@ -6,7 +6,7 @@ settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/a11y.html?page=A
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -15,7 +15,7 @@ settle 160
 assert row Viewer: graft.servo
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 60
 assert snap host-servo-views == 1
 assert snap host-foreign-a11y-surfaces == 1
@@ -23,7 +23,7 @@ assert snap host-foreign-a11y-text ~ DOM-only A initial
 
 open ${SERVO_FIXTURE_BASE}/a11y.html?page=B
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -32,7 +32,7 @@ settle 160
 assert row Viewer: graft.servo
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 act Maximize pane
 settle 60
 assert wb-cells == 2

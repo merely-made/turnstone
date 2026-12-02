@@ -5,7 +5,7 @@ assert snap network-offline == true
 assert snap peer-services == 0
 open mere://clip/0000000000000000000000000000000000000000000000000000000000000000
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert snap browser-current-content == failed
 assert snap offline-acquisition-attempts == 0

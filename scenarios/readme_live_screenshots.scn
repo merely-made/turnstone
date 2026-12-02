@@ -25,17 +25,17 @@ settle 90
 act id:view:fit
 settle 30
 capture 03_page_is_a_node
-act Open node in Workbench
+act Open in tile
 settle 40
 capture 04_workbench
 open gemini://geminiprotocol.net/
 settle 60
-act Open node in Workbench
+act Open in tile
 settle 60
 capture 05_beside_gemini
 open gopher://gopher.floodgap.com/
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 60
 assert wb-cells == 3
 capture 06_three_protocols

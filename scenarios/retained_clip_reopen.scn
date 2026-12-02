@@ -6,7 +6,7 @@ assert snap peer-services == 0
 open ${CLIP_KNOT}
 settle 15
 settle 20
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_KNOT}
@@ -14,7 +14,7 @@ capture 05_knot_reopened
 open ${CLIP_NOTE}
 settle 15
 settle 20
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_NOTE}
@@ -22,7 +22,7 @@ capture 06_note_reopened
 open ${CLIP_VOICE}
 settle 15
 settle 20
-act Open node in Workbench
+act Open in tile
 settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_VOICE}

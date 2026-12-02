@@ -220,7 +220,7 @@ mod tests {
         app.update(Action::WorkbenchActivate(a));
         assert_eq!(app.graph_runtimes.focused_member(), Some(b));
         let actions = app.available_actions();
-        assert!(actions.iter().any(|(label, _)| label == "Find in document"));
+        assert!(actions.iter().any(|(label, _)| label == "Find in page"));
         assert!(
             actions
                 .iter()
@@ -241,7 +241,7 @@ mod tests {
         assert!(
             !app.available_actions()
                 .iter()
-                .any(|(label, _)| label == "Find in document")
+                .any(|(label, _)| label == "Find in page")
         );
         assert!(
             !app.available_actions()
@@ -276,7 +276,7 @@ mod tests {
         assert!(
             !app.available_actions()
                 .iter()
-                .any(|(label, _)| label == "Find in document")
+                .any(|(label, _)| label == "Find in page")
         );
         let effects = app.update(Action::OpenDocumentFind);
         assert!(!app.document_find.open);
@@ -378,7 +378,7 @@ mod tests {
         assert!(
             lines
                 .iter()
-                .any(|line| line == "searchinput: Find in document = needle")
+                .any(|line| line == "searchinput: Find in page = needle")
         );
         assert!(
             lines

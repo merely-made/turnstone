@@ -10,13 +10,13 @@ key escape
 # tile's content spawned and composited at its cell body.
 open https://example.com/
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 30
 assert pane workbench
 assert wb-cells == 1
 open https://www.iana.org/
 settle 40
-act Open node in Workbench
+act Open in tile
 settle 40
 assert wb-cells == 2
 assert wb-cell Example Domain

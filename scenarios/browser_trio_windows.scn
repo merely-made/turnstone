@@ -8,7 +8,7 @@ settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/page-a.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -19,7 +19,7 @@ assert snap browser-current-engine == graft.servo
 assert snap browser-current-content == live
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert wb-cells == 1
 assert snap host-surface-producers == 1
@@ -27,7 +27,7 @@ assert snap host-servo-views == 1
 
 open ${SERVO_FIXTURE_BASE}/page-b.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -38,7 +38,7 @@ assert snap browser-current-engine == graft.servo
 assert snap browser-current-content == live
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert wb-cells == 2
 assert snap host-surface-producers == 2
@@ -47,7 +47,7 @@ assert snap host-servo-profile == ${TURNSTONE_SERVO_PROFILE}
 
 open ${SCRY_FIXTURE_BASE}/page-a.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -58,7 +58,7 @@ assert snap browser-current-engine == scrying.web
 assert snap browser-current-content == live
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert wb-cells == 3
 assert snap host-surface-producers == 3
@@ -68,7 +68,7 @@ assert snap host-scry-imported-pages == 1
 
 open ${SCRY_FIXTURE_BASE}/page-b.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -79,7 +79,7 @@ assert snap browser-current-engine == weld.chromium
 assert snap browser-current-content == live
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert wb-cells == 4
 assert wb-cell Servo A

@@ -13,7 +13,7 @@ pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::
     let mut actions = vec![
         (
             "turnstone/chrome/read".into(),
-            "Read document".into(),
+            "Read page".into(),
             Action::SetWorkspaceMap(false),
         ),
         (

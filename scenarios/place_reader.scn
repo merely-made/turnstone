@@ -48,7 +48,7 @@ act Toggle live content
 settle 30
 assert content-ready
 assert content-live
-act Open node in Workbench
+act Open in tile
 settle 30
 assert pane workbench
 assert surface content

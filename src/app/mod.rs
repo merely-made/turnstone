@@ -382,6 +382,7 @@ mod node_arms;
 
 mod command_invocation;
 mod omnibar_arms;
+mod tile_arms;
 mod outer_workspace_arms;
 mod palette;
 mod pane_arms;

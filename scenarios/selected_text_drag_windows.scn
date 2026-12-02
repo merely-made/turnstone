@@ -6,7 +6,7 @@ key escape
 open ${WELD_DRAG_SOURCE}
 settle 80
 assert focused ${WELD_DRAG_SOURCE}
-act Open node in Workbench
+act Open in tile
 settle 80
 assert wb-cells == 1
 act Open Inspector pane
@@ -15,7 +15,7 @@ assert row URL: ${WELD_DRAG_SOURCE}
 assert row Viewer: weld.chromium
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert content-live
 assert snap host-surface-producers == 1

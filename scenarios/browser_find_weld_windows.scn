@@ -24,7 +24,7 @@ settle 20
 assert snap document-find-query == documentation
 assert snap document-find-count == 1
 assert snap document-find-current == 1
-assert node role:searchinput Find in document = documentation
+assert node role:searchinput Find in page = documentation
 assert node role:status 1 of 1
 key enter
 settle 10

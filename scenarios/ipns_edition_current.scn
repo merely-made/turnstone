@@ -11,7 +11,7 @@ choose-suggestion Linnet edition A
 wait-saved-reader 240
 act Open current version
 wait 90
-act Open node in Workbench
+act Open in tile
 settle 16
 assert content-live
 assert snap browser-current-engine == genet.livery

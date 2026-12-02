@@ -27,7 +27,7 @@ pub(crate) const DEFAULT_KEPT_COMMANDS: [&str; 8] = [
     cambium::catalogue::ids::NAV_RELOAD,
     cambium::catalogue::ids::NAV_STOP,
     "Toggle live content",
-    "Open node in Workbench",
+    "Open in tile",
     cambium::catalogue::ids::VIEW_FIT,
     cambium::catalogue::ids::SESSION_SAVE,
 ];

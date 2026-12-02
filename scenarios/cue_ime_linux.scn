@@ -29,7 +29,7 @@ settle 10
 
 open ${SERVO_FIXTURE_BASE}/document_a11y/ime.html
 wait 240
-act Open node in Workbench
+act Open in tile
 wait 240
 assert content-live
 assert snap browser-current-engine ~ genet

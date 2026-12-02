@@ -287,7 +287,7 @@ pub(super) fn append_navigation_menu(
         match menu {
             ChromeMenu::Panes => {
                 rows.push(browser_button(
-                    "Read document",
+                    "Read page",
                     Some(ChromeIntent::WorkspaceMap(false)),
                 ));
                 rows.push(browser_button(
@@ -321,7 +321,7 @@ pub(super) fn append_navigation_menu(
                     state.layout.activity_rail,
                 ));
                 rows.push(selected_button(
-                    "Reading tabs",
+                    "Tabs",
                     ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
                         document_rail: !state.layout.document_rail,
                         ..state.layout
@@ -355,8 +355,8 @@ pub(super) fn append_navigation_menu(
                 ));
                 rows.push(menu_button(
                     state,
-                    "Documents in this map…".into(),
-                    "Documents in this map",
+                    "Pages in this map…".into(),
+                    "Pages in this map",
                     ChromeMenu::Documents,
                 ));
                 rows.push(browser_button(
@@ -398,7 +398,7 @@ pub(super) fn append_navigation_menu(
             },
             ChromeMenu::Connections => {
                 rows.push(browser_button(
-                    "Reveal this document in Map",
+                    "Reveal this page in Map",
                     state.focused_node.map(ChromeIntent::RevealMember),
                 ));
                 rows.push(browser_button(
@@ -441,7 +441,7 @@ pub(super) fn append_navigation_menu(
             },
             ChromeMenu::Documents => {
                 rows.push(browser_button(
-                    "Reveal current document in Map",
+                    "Reveal current page in Map",
                     state.focused_node.map(ChromeIntent::RevealMember),
                 ));
                 rows.extend(cambium::shell_paged_list(
@@ -512,7 +512,7 @@ pub(super) fn append_navigation_menu(
             match menu {
                 ChromeMenu::Panes => "Panes and layout",
                 ChromeMenu::Connections => "Document connections",
-                ChromeMenu::Documents => "Documents in this map",
+                ChromeMenu::Documents => "Pages in this map",
             },
             rows,
         );

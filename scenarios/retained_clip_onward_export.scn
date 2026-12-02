@@ -5,7 +5,7 @@ assert snap network-offline == true
 assert snap peer-services == 0
 open ${CLIP_KNOT}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 assert snap actions ~ Export retained clip
 export-clip ${CLIP_ONWARD_KNOT}
@@ -14,7 +14,7 @@ assert event clip-package-exported
 capture 01_knot_exported
 open ${CLIP_VOICE}
 settle 30
-act Open node in Workbench
+act Open in tile
 settle 20
 export-clip ${CLIP_ONWARD_VOICE}
 wait-file 30 ${CLIP_ONWARD_VOICE}

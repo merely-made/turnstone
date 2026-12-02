@@ -6,9 +6,9 @@ key escape
 open mere://keep-receipt
 settle 10
 assert snap kept == false
-assert snap actions ~ Keep node
+assert snap actions ~ Keep page
 
-act Keep node
+act Keep page
 settle 10
 assert event node-kept
 assert snap kept == true

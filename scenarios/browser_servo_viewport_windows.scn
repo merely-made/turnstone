@@ -3,7 +3,7 @@ settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/viewport.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10

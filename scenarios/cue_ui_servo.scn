@@ -3,7 +3,7 @@ settle 15
 key escape
 open ${SERVO_FIXTURE_BASE}/browser_servo/page-a.html
 wait 240
-act Open node in Workbench
+act Open in tile
 wait 240
 act Open Inspector pane
 settle 15
@@ -26,7 +26,7 @@ record-idle 01_servo_inspector
 capture 01_servo_inspector
 act Close pane
 settle 20
-act Open node in Workbench
+act Open in tile
 settle 20
 assert wb-cells == 1
 record-idle 02_servo_primary

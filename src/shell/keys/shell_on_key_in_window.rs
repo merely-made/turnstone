@@ -163,6 +163,16 @@ impl Shell {
             }
             return;
         }
+        // The browser chords run from Map, a page and a pane alike (D12).
+        if !self.app.omnibar.open
+            && !self.app.document_find.open
+            && let Some(chord) = BrowserChord::for_key(key, self.ctrl, self.alt, self.shift)
+        {
+            if let Some(action) = self.chord_action(chord) {
+                let _ = self.act_command(action);
+            }
+            return;
+        }
         if self.deliver_frame_key(slot, size, key) {
             return;
         }
@@ -237,25 +247,13 @@ impl Shell {
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Pane(_)) {
             None
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Content { .. }) {
-            // A page holds focus. Its scroll keys and Escape were already
-            // consumed above; only the durable node/nav chords still apply
-            // here. The canvas VIEW hotkeys (reseed, isometric, orbit) are
-            // deliberately suspended: you are in the page, so a stray `space`
-            // or `i` must not reshape the graph behind it.
-            match key {
-                WinitKey::Named(WinitNamedKey::Delete) => Some(Action::DeleteFocusedNode),
-                WinitKey::Named(WinitNamedKey::ArrowLeft) if self.alt => Some(Action::NavBack),
-                WinitKey::Named(WinitNamedKey::ArrowRight) if self.alt => Some(Action::NavForward),
-                WinitKey::Character(s) if self.ctrl => match s.as_str() {
-                    "l" => Some(Action::OmnibarOpen { command: false }),
-                    "k" => Some(Action::OmnibarOpen { command: true }),
-                    "r" => Some(Action::Reload),
-                    _ => None,
-                },
-                _ => None,
-            }
+            // A page holds focus. Its scroll keys and Escape were consumed
+            // above, and Map's view hotkeys stay suspended so a stray `space`
+            // or `i` cannot reshape the graph behind it.
+            matches!(key, WinitKey::Named(WinitNamedKey::Delete))
+                .then_some(Action::DeleteFocusedNode)
         } else {
-            canvas_shortcut_action(key, self.ctrl, self.alt)
+            canvas_shortcut_action(key, self.ctrl)
         };
         if let Some(action) = action {
             // Editable omnibar input keeps its direct typed path. Building a

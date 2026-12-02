@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn hest_keyboard_command_reaches_the_reducer_and_reports_model_completion() {
     let mut app = crate::app::App::test_stub();
-    let action = canvas_shortcut_action(&WinitKey::Character("i".into()), false, false).unwrap();
+    let action = canvas_shortcut_action(&WinitKey::Character("i".into()), false).unwrap();
     let invocation = app.command_invocation(&action).unwrap();
     assert_eq!(invocation.id, "Toggle isometric view");
     let before = app.graph_runtimes.is_isometric();
@@ -91,4 +91,47 @@ fn page_zoom_chords_bind_the_browser_keys_and_are_claimed() {
     assert!(!is_claimed_ctrl_chord(&WinitKey::Named(
         WinitNamedKey::PageDown
     )));
+}
+
+/// One table serves Map, a page and a pane (D12), and a held Ctrl never
+/// falls through to Map's plain keys.
+#[test]
+fn browser_chords_bind_the_conventional_keys() {
+    use BrowserChord::*;
+    let ctrl = |value: &str| BrowserChord::for_key(&WinitKey::Character(value.into()), true, false, false);
+    for (value, chord) in [
+        ("l", Address),
+        ("k", Commands),
+        ("r", Reload),
+        ("t", NewTile),
+        ("w", CloseTile),
+        ("n", NewWindow),
+        ("d", Keep),
+        ("h", Trail),
+        ("j", Downloads),
+        ("T", NewTile),
+    ] {
+        assert_eq!(ctrl(value), Some(chord), "ctrl+{value}");
+    }
+    assert_eq!(ctrl("f"), None, "find keeps its own lane");
+    assert_eq!(ctrl("1"), None);
+
+    let named = |key, ctrl, alt, shift| BrowserChord::for_key(&WinitKey::Named(key), ctrl, alt, shift);
+    assert_eq!(named(WinitNamedKey::F5, false, false, false), Some(Reload));
+    assert_eq!(named(WinitNamedKey::Tab, true, false, false), Some(NextTile));
+    assert_eq!(named(WinitNamedKey::Tab, true, false, true), Some(PreviousTile));
+    assert_eq!(named(WinitNamedKey::Tab, false, false, false), None);
+    assert_eq!(named(WinitNamedKey::ArrowLeft, false, true, false), Some(Back));
+    assert_eq!(named(WinitNamedKey::ArrowRight, false, true, false), Some(Forward));
+    assert_eq!(named(WinitNamedKey::ArrowLeft, false, false, false), None);
+
+    let key = WinitKey::Character("t".into());
+    assert_eq!(BrowserChord::for_key(&key, false, false, false), None);
+    assert_eq!(BrowserChord::for_key(&key, true, true, false), None, "AltGr");
+    assert_eq!(BrowserChord::for_key(&key, true, false, true), None, "reopen");
+    assert_eq!(canvas_shortcut_action(&WinitKey::Character("h".into()), true), None);
+    assert_eq!(
+        canvas_shortcut_action(&WinitKey::Character("h".into()), false),
+        Some(Action::ToggleHeightByDegree)
+    );
 }

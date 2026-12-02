@@ -21,7 +21,7 @@ settle 80
 assert focused /page-a.html
 # Publish the Workbench's active member before the follower Inspector opens.
 # Its target can differ from the shell address and process-wide graph cursor.
-act Open node in Workbench
+act Open in tile
 settle 80
 assert wb-cells == 1
 act Open Inspector pane
@@ -37,7 +37,7 @@ act Close pane
 settle 10
 # Closing Inspector clears active_pane. Re-activate the existing live tile so
 # later maximize/divider actions have a Workbench owner.
-act Open node in Workbench
+act Open in tile
 settle 10
 assert content-live
 assert wb-cells == 1
@@ -49,7 +49,7 @@ assert snap host-scry-imported-pages == 1
 open ${SCRY_FIXTURE_BASE}/page-b.html
 settle 80
 assert focused /page-b.html
-act Open node in Workbench
+act Open in tile
 settle 80
 assert wb-cells == 2
 act Open Inspector pane
@@ -65,7 +65,7 @@ assert row Viewer: scrying.web
 assert snap focused ~ Scry B | text= | clicks=0 | stored=
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 assert content-live
 assert wb-cells == 2

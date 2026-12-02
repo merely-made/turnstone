@@ -5,7 +5,7 @@ settle 30
 key escape
 open http://127.0.0.1:43107/permission
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
@@ -13,7 +13,7 @@ click surface:inspector .radio @data-engine-id=weld.chromium
 settle 160
 act Close pane
 settle 10
-act Open node in Workbench
+act Open in tile
 settle 10
 act Maximize pane
 settle 40

@@ -3,7 +3,7 @@ settle 30
 key escape
 open ${TRAIL_FIXTURE_BASE}/a.html
 settle 80
-act Open node in Workbench
+act Open in tile
 settle 80
 assert content-live
 act Maximize pane

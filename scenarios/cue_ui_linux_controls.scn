@@ -4,7 +4,7 @@ settle 15
 key escape
 open ${SERVO_FIXTURE_BASE}/document_a11y/article.html
 wait 240
-act Open node in Workbench
+act Open in tile
 wait 240
 assert content-live
 assert snap host-cue-frames >= 1
@@ -60,7 +60,7 @@ record-idle 04_live_taxonomy
 capture 04_live_taxonomy
 act Close pane
 settle 15
-act Open node in Workbench
+act Open in tile
 settle 15
 act Toggle live content
 settle 15

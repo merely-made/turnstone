@@ -49,7 +49,7 @@ fn keep_button_targets_the_member_then_projects_kept_state() {
             .into_iter()
             .filter(|&node| {
                 dom.attribute(node, &"".into(), &"aria-label".into())
-                    .is_some_and(|value| value.to_string() == "Keep document")
+                    .is_some_and(|value| value.to_string() == "Keep page")
                     && dom
                         .attribute(node, &"".into(), &"aria-disabled".into())
                         .is_some_and(|value| value.to_string() == "true")
