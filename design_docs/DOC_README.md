@@ -102,6 +102,7 @@ set.
 
 ## Current implementation plans and product direction
 
+- [HTML link actions, graph history, and record forms](2026-12-02_browser_graph_actions_plan.md) covers Genet page links, historical graph selection, native Inspect submissions, and their combined desktop verification.
 - [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks, and native offline reopening.
 
 - [Turnstone and Graphshell synthesis and UI consolidation](2026-12-01_graphshell_synthesis_plan.md): in progress. Deduplicating `src/` and `ports/graphshell/src/` onto shared `graphshell/host` primitives and one five-surface Turnstone UI (Stage, bounded Utility Drawer, Activity Rail, 3-zone Chrome Bar, Surface-Anchored Sheets); P1 landed 2026-12-01, P0 and P2–P6 in progress with first slices landed and remaining work and design questions enumerated.
