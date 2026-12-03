@@ -4,6 +4,9 @@
 use super::*;
 
 impl InspectorPane {
+    pub(crate) fn record_action_status(&mut self, status: String) {
+        self.runner.update(|state| state.action_status = status);
+    }
     pub(crate) fn admission(&self) -> uuid::Uuid {
         self.admission
     }
@@ -18,6 +21,11 @@ impl InspectorPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = InspectorState {
+            actions: None,
+            action_draft: None,
+            action_inputs: Vec::new(),
+            action_choices: Vec::new(),
+            action_status: String::new(),
             binding: Default::default(),
             sections: Vec::new(),
             member: None,
@@ -155,6 +163,9 @@ impl InspectorPane {
         clip_status: &str,
     ) {
         let sections = inspector_sections_for_pane(app, pane_id);
+        let actions = app
+            .followed_actions(pane_id)
+            .map(|(source, admission, actions)| (source, admission, actions.clone()));
         let member = inspector_member(app, pane_id);
         let saved_viewer = member
             .and_then(|member| app.browser.get(member))
@@ -193,6 +204,27 @@ impl InspectorPane {
             .map(|reason| format!("; Save source unavailable: {reason}"))
             .unwrap_or_default();
         self.runner.update(|state| {
+            let same_offer = match (&state.actions, &actions) {
+                (Some((old_source, old_admission, old)), Some((source, admission, new))) => {
+                    old_source == source
+                        && old_admission == admission
+                        && old.target == new.target
+                        && old.offers == new.offers
+                },
+                (None, None) => true,
+                _ => false,
+            };
+            if !same_offer {
+                state.action_draft = None;
+                state.action_inputs.clear();
+                state.action_choices.clear();
+            }
+            if state.actions != actions {
+                if let Some((_, _, snapshot)) = &actions {
+                    state.action_status = snapshot.status.clone();
+                }
+            }
+            state.actions = actions;
             state.binding.sync(app, pane_id);
             if state.member != member {
                 state.viewer_expanded = false;

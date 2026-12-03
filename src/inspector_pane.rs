@@ -19,7 +19,8 @@ use std::rc::Rc;
 
 use cambium::{
     AnyView, DetailRow, DetailSection, DomHandle, GenetCtx, GenetElement, PointerClick, RadioGroup,
-    RadioOption, button, detail_panel, el, lens, map_message_result, radio_options,
+    RadioOption, TextInput, button, detail_panel, el, lens, map_message_result, radio_options,
+    text_field_typed,
 };
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
@@ -29,6 +30,11 @@ use crate::inspector_view::{InspectorSection, inspector_member, inspector_sectio
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InspectorIntent {
+    RecordAction {
+        source: crate::panes::PaneId,
+        admission: uuid::Uuid,
+        submission: cambium::SurfaceActionSubmission,
+    },
     Binding(crate::pane_binding::BindingIntent),
     ClipToKnot {
         offer: uuid::Uuid,
@@ -52,6 +58,16 @@ pub enum InspectorIntent {
 }
 
 struct InspectorState {
+    actions: Option<(crate::panes::PaneId, uuid::Uuid, cambium::SurfaceActions)>,
+    action_draft: Option<(
+        crate::panes::PaneId,
+        uuid::Uuid,
+        String,
+        cambium::SurfaceActionOffer,
+    )>,
+    action_inputs: Vec<TextInput>,
+    action_choices: Vec<Option<String>>,
+    action_status: String,
     binding: crate::pane_binding::BindingViewState,
     sections: Vec<InspectorSection>,
     member: Option<uuid::Uuid>,

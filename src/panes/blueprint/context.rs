@@ -4,6 +4,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use super::{
@@ -19,6 +20,8 @@ pub struct ContextIndex {
     published: HashMap<PaneId, PaneContext>,
     /// What a contributed surface presents, for panes that follow it (D1).
     records: HashMap<PaneId, cambium::SurfaceRecord>,
+    actions: HashMap<PaneId, cambium::SurfaceActions>,
+    action_followers: RefCell<HashMap<PaneId, (ContextBinding, Option<PaneId>, uuid::Uuid)>>,
     space_of: HashMap<PaneId, SpaceId>,
     focus_history: HashMap<SpaceId, Vec<PaneId>>,
 }
@@ -37,15 +40,23 @@ impl ContextIndex {
     /// Remove closed publishers so an explicit follower cannot resolve a stale
     /// context and a focused follower cannot resurrect a closed pane.
     pub(crate) fn retain_panes(&mut self, live: &std::collections::HashSet<PaneId>) {
-        let before = self.space_of.len();
+        let changed = self.space_of.keys().any(|pane| !live.contains(pane))
+            || self.published.keys().any(|pane| !live.contains(pane))
+            || self.records.keys().any(|pane| !live.contains(pane))
+            || self.actions.keys().any(|pane| !live.contains(pane));
         self.space_of.retain(|pane, _| live.contains(pane));
         self.published.retain(|pane, _| live.contains(pane));
         self.records.retain(|pane, _| live.contains(pane));
+        self.actions.retain(|pane, _| live.contains(pane));
+        self.action_followers
+            .get_mut()
+            .retain(|pane, _| live.contains(pane));
         for history in self.focus_history.values_mut() {
             history.retain(|pane| live.contains(pane));
         }
-        if self.space_of.len() != before {
+        if changed {
             self.invalidate();
+            self.refresh_action_followers();
         }
     }
 
@@ -57,17 +68,20 @@ impl ContextIndex {
     }
 
     pub fn place(&mut self, pane: PaneId, space: SpaceId) {
-        if self.space_of.get(&pane) != Some(&space) {
+        let changed = self.space_of.get(&pane) != Some(&space);
+        if changed {
             self.invalidate();
+            self.space_of.insert(pane, space);
+            self.refresh_action_followers();
         }
-        self.space_of.insert(pane, space);
     }
 
     pub fn publish(&mut self, pane: PaneId, context: PaneContext) {
         if self.published.get(&pane) != Some(&context) {
             self.invalidate();
+            self.published.insert(pane, context);
+            self.refresh_action_followers();
         }
-        self.published.insert(pane, context);
     }
 
     /// Returns whether the pane's record changed.
@@ -80,6 +94,7 @@ impl ContextIndex {
             Some(record) => self.records.insert(pane, record),
             None => self.records.remove(&pane),
         };
+        self.refresh_action_followers();
         true
     }
 
@@ -90,31 +105,99 @@ impl ContextIndex {
         requester: PaneId,
         binding: &ContextBinding,
     ) -> Option<&cambium::SurfaceRecord> {
-        let source = match binding {
-            ContextBinding::Own => requester,
-            ContextBinding::Follow(pane) if *pane != requester => *pane,
-            ContextBinding::Follow(_) | ContextBinding::Application => return None,
-            ContextBinding::FocusedInOwnSpace => {
-                let space = self.space_of.get(&requester)?;
-                *self.focus_history.get(space)?.iter().rev().find(|pane| {
-                    **pane != requester
-                        && (self.published.contains_key(pane) || self.records.contains_key(pane))
-                })?
-            },
-        };
+        let source = self.resolve_record_source(requester, binding)?;
         self.records.get(&source)
+    }
+
+    pub fn resolve_record_source(
+        &self,
+        requester: PaneId,
+        binding: &ContextBinding,
+    ) -> Option<PaneId> {
+        record_source(
+            requester,
+            binding,
+            &self.space_of,
+            &self.published,
+            &self.records,
+            &self.focus_history,
+        )
+    }
+
+    pub fn publish_actions(
+        &mut self,
+        pane: PaneId,
+        actions: Option<cambium::SurfaceActions>,
+    ) -> bool {
+        if self.actions.get(&pane) == actions.as_ref() {
+            return false;
+        }
+        match actions {
+            Some(actions) => {
+                self.actions.insert(pane, actions);
+            },
+            None => {
+                self.actions.remove(&pane);
+            },
+        }
+        true
+    }
+
+    pub fn resolve_actions(
+        &self,
+        requester: PaneId,
+        binding: &ContextBinding,
+    ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceActions)> {
+        let source = self.resolve_record_source(requester, binding)?;
+        let mut followers = self.action_followers.borrow_mut();
+        let entry = followers
+            .entry(requester)
+            .or_insert_with(|| (binding.clone(), Some(source), uuid::Uuid::new_v4()));
+        if entry.0 != *binding || entry.1 != Some(source) {
+            *entry = (binding.clone(), Some(source), uuid::Uuid::new_v4());
+        }
+        Some((source, entry.2, self.actions.get(&source)?))
+    }
+
+    pub(crate) fn invalidate_action_follower(&mut self, pane: PaneId) {
+        if let Some(entry) = self.action_followers.get_mut().get_mut(&pane) {
+            entry.2 = uuid::Uuid::new_v4();
+        }
+    }
+
+    fn refresh_action_followers(&self) {
+        let Self {
+            action_followers,
+            space_of,
+            published,
+            records,
+            focus_history,
+            ..
+        } = self;
+        let mut followers = action_followers.borrow_mut();
+        for (pane, (binding, source, generation)) in followers.iter_mut() {
+            let resolved =
+                record_source(*pane, binding, space_of, published, records, focus_history);
+            if *source != resolved {
+                *source = resolved;
+                *generation = uuid::Uuid::new_v4();
+            }
+        }
     }
 
     pub fn focus(&mut self, pane: PaneId) {
         let Some(space) = self.space_of.get(&pane).cloned() else {
             return;
         };
-        if self.focus_history.get(&space).and_then(|h| h.last()) != Some(&pane) {
-            self.invalidate();
+        let changed = self.focus_history.get(&space).and_then(|h| h.last()) != Some(&pane);
+        if !changed {
+            return;
         }
+        self.invalidate();
         let history = self.focus_history.entry(space).or_default();
         history.retain(|candidate| *candidate != pane);
         history.push(pane);
+        self.refresh_action_followers();
     }
 
     pub fn resolve_source(&self, pane: &PaneSpec) -> Option<SourceRef> {
@@ -153,6 +236,28 @@ impl ContextIndex {
         }?;
         candidate.supplies(selector).then_some(candidate)
     }
+}
+
+fn record_source(
+    requester: PaneId,
+    binding: &ContextBinding,
+    space_of: &HashMap<PaneId, SpaceId>,
+    published: &HashMap<PaneId, PaneContext>,
+    records: &HashMap<PaneId, cambium::SurfaceRecord>,
+    focus_history: &HashMap<SpaceId, Vec<PaneId>>,
+) -> Option<PaneId> {
+    let source = match binding {
+        ContextBinding::Own => requester,
+        ContextBinding::Follow(pane) if *pane != requester => *pane,
+        ContextBinding::Follow(_) | ContextBinding::Application => return None,
+        ContextBinding::FocusedInOwnSpace => {
+            let space = space_of.get(&requester)?;
+            *focus_history.get(space)?.iter().rev().find(|pane| {
+                **pane != requester && (published.contains_key(pane) || records.contains_key(pane))
+            })?
+        },
+    };
+    records.contains_key(&source).then_some(source)
 }
 
 #[cfg(test)]
@@ -198,13 +303,63 @@ mod tests {
         };
         assert!(index.publish_record(surface, Some(record.clone())));
         assert!(!index.publish_record(surface, Some(record.clone())));
+        let actions = cambium::SurfaceActions {
+            target: "surface-generation".into(),
+            offers: vec![],
+            status: String::new(),
+        };
+        assert!(index.publish_actions(surface, Some(actions.clone())));
+        let admission = index.admission();
+        assert!(!index.publish_actions(surface, Some(actions.clone())));
+        assert_eq!(index.admission(), admission);
+        let mut status_update = actions.clone();
+        status_update.status = "Connected".into();
+        assert!(index.publish_actions(surface, Some(status_update)));
+        assert_eq!(index.admission(), admission);
+        let mut other = actions.clone();
+        other.target = "other-generation".into();
+        index.publish_actions(surface, Some(other));
+        index.publish_actions(surface, Some(actions.clone()));
+        assert_eq!(index.admission(), admission);
         let own_space = ContextBinding::FocusedInOwnSpace;
 
         index.focus(surface);
         index.focus(inspector);
         assert_eq!(index.resolve_record(inspector, &own_space), Some(&record));
+        let (source, follower_admission, offered) =
+            index.resolve_actions(inspector, &own_space).unwrap();
+        assert_eq!((source, offered), (surface, &actions));
+        let mut harmless = actions.clone();
+        harmless.status = "Still connected".into();
+        index.publish_actions(surface, Some(harmless));
+        assert_eq!(
+            index.resolve_actions(inspector, &own_space).unwrap().1,
+            follower_admission
+        );
+        index.focus(inspector);
+        assert_eq!(
+            index.resolve_actions(inspector, &own_space).unwrap().1,
+            follower_admission
+        );
+        let other = PaneId(9);
+        index.place(other, SpaceId::new("other"));
+        index.publish(other, PaneContext::default());
+        index.focus(other);
+        assert_eq!(
+            index.resolve_actions(inspector, &own_space).unwrap().1,
+            follower_admission
+        );
         index.focus(graph);
         assert_eq!(index.resolve_record(inspector, &own_space), None);
+        assert_eq!(index.resolve_actions(inspector, &own_space), None);
+        index.focus(surface);
+        let returned_admission = index.resolve_actions(inspector, &own_space).unwrap().1;
+        assert_ne!(returned_admission, follower_admission);
+        index.invalidate_action_follower(inspector);
+        assert_ne!(
+            index.resolve_actions(inspector, &own_space).unwrap().1,
+            returned_admission
+        );
         assert_eq!(
             index.resolve_record(inspector, &ContextBinding::Follow(surface)),
             Some(&record)
@@ -213,6 +368,10 @@ mod tests {
         index.retain_panes(&[graph, inspector].into_iter().collect());
         assert_eq!(
             index.resolve_record(inspector, &ContextBinding::Follow(surface)),
+            None
+        );
+        assert_eq!(
+            index.resolve_actions(inspector, &ContextBinding::Follow(surface)),
             None
         );
     }

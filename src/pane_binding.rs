@@ -343,6 +343,7 @@ impl App {
             return refuse();
         };
         frame.descriptors.insert(intent.pane.0, value);
+        self.pane_context.invalidate_action_follower(intent.pane);
         self.pane_context.invalidate();
         vec![Effect::SaveSession, Effect::Redraw]
     }
@@ -505,9 +506,7 @@ mod tests {
     fn a_removed_pinned_member_does_not_fall_back_to_the_legacy_canvas_focus() {
         let (mut app, map, inspector, _) = setup();
         choose(&mut app, inspector, "Pin this document");
-        app.with_graph_pane(map, |canvas| {
-            canvas.set_graph(kernel::graph::Graph::new())
-        });
+        app.with_graph_pane(map, |canvas| canvas.set_graph(kernel::graph::Graph::new()));
         app.active_pane = Some(map);
         app.update(Action::OpenAddress(
             "https://example.test/replacement".into(),

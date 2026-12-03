@@ -299,16 +299,8 @@ impl Shell {
                 },
             )))
             .expect("the Personae provider is unique");
-        let resident_address_proxy = proxy.clone();
         surface_providers
-            .register_provider(crate::resident_graph::ResidentGraphProvider::new(
-                actor_wake.clone(),
-                Arc::new(move |address| {
-                    let _ = resident_address_proxy
-                        .send_event(crate::shell::ShellEvent::ResidentAddressAccepted(address));
-                }),
-                app.research.1.clone(),
-            ))
+            .register_provider(proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()))
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
         builtin_surfaces::register(&mut surface_providers, &structured_source);

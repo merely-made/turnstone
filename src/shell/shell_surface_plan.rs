@@ -4,6 +4,37 @@
 use super::*;
 
 impl Shell {
+    pub(super) fn submit_inspector_record_action(
+        &mut self,
+        pane: crate::panes::PaneId,
+        source: crate::panes::PaneId,
+        admission: uuid::Uuid,
+        submission: cambium::SurfaceActionSubmission,
+    ) {
+        let current = self.app.followed_actions(pane).is_some_and(
+            |(current_source, current_admission, actions)| {
+                current_source == source
+                    && current_admission == admission
+                    && actions.target == submission.target
+            },
+        );
+        let result = if current {
+            self.renderers
+                .contributed
+                .get_mut(source)
+                .ok_or_else(|| "The graph pane closed.".to_string())
+                .and_then(|pane| pane.session_mut().submit_action(submission))
+        } else {
+            Err("The record changed. Reopen the action.".into())
+        };
+        if let Some(pane) = self.renderers.inspector.get_mut(&pane) {
+            pane.record_action_status(match result {
+                Ok(()) => "Requesting action from owner…".into(),
+                Err(reason) => reason,
+            });
+        }
+        self.request_redraw();
+    }
     /// The current surface plan, from app truth plus the window size. The one
     /// place render and input agree on which surfaces exist and where, so a
     /// pointer always hits exactly what the last frame drew. The base layer is
@@ -230,6 +261,12 @@ impl Shell {
                     .unwrap_or_default();
                 for intent in intents {
                     match intent {
+                        crate::inspector_pane::InspectorIntent::RecordAction {
+                            source,
+                            admission,
+                            submission,
+                        } => self
+                            .submit_inspector_record_action(pane_id, source, admission, submission),
                         crate::inspector_pane::InspectorIntent::ClipToKnot { offer } => {
                             self.clip_document_to_knot(offer)
                         },

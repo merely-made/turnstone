@@ -126,7 +126,11 @@ impl App {
     /// Record the actual receiving viewport without replacing that geometry
     /// with a projection measured from fresh, transient selection/footprints.
     /// Subsequent viewport, graph or footprint changes use the normal gate.
-    pub(super) fn prime_restored_layout(canvas: &mut cartography::canvas::Canvas, w: u32, h: u32) -> bool {
+    pub(super) fn prime_restored_layout(
+        canvas: &mut cartography::canvas::Canvas,
+        w: u32,
+        h: u32,
+    ) -> bool {
         let Some(id) = canvas.layout_strategy().map(str::to_owned) else {
             return false;
         };
@@ -298,8 +302,30 @@ impl App {
     pub fn followed_record(&self, pane: PaneId) -> Option<&cambium::SurfaceRecord> {
         let binding = self
             .pane_binding_spec(pane)
-            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| spec.context);
+            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| {
+                spec.context
+            });
         self.pane_context.resolve_record(pane, &binding)
+    }
+
+    pub fn followed_actions(
+        &self,
+        pane: PaneId,
+    ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceActions)> {
+        let binding = self
+            .pane_binding_spec(pane)
+            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| {
+                spec.context
+            });
+        self.pane_context.resolve_actions(pane, &binding)
+    }
+
+    pub fn publish_surface_actions(
+        &mut self,
+        pane: PaneId,
+        actions: Option<cambium::SurfaceActions>,
+    ) -> bool {
+        self.pane_context.publish_actions(pane, actions)
     }
 
     /// Publish what a contributed surface presents. Returns whether it changed.

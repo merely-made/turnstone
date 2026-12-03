@@ -3,9 +3,11 @@
 
 //! Native Turnstone pane for an admitted resident mere.
 
+use std::sync::Arc;
+
 use cambium::{
     DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, TextInput, button, el,
+    SurfaceViewport, TextInput,
 };
 use chirograph::PortableCardV1;
 use genet_scripted_dom::NodeId;
@@ -18,23 +20,28 @@ use mere_view::{
     NodeState, StatusNote, ViewStatus,
 };
 use ostiary::app_admission::AppRouteId;
-use serde::Deserialize;
 use sprigging::{ColorF, LeafRegistry};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
-use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSchemaId};
+use crate::panes::{PaneKindId, PaneSource, SourceRef, SourceSchemaId};
 
 mod actions;
 mod coop;
+mod history;
 mod kept;
 mod linked;
 mod record;
+mod source;
+mod view;
+mod viewport;
 mod worker;
 #[cfg(test)]
 pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
 pub(crate) use linked::{LinkedRoutes, Share};
 pub(crate) use record::surface_record;
+use source::ResidentSource;
+pub(crate) use source::{source, source_at};
 
 pub(crate) const ADDRESS_PREFIX: &str = "mere://resident/";
 pub(crate) const PANE_KIND: &str = "turnstone.resident-graph";
@@ -42,35 +49,24 @@ pub(crate) const LABEL: &str = "Resident graph";
 pub(crate) const SOURCE_SCHEMA: &str = "turnstone.resident-mere.v1";
 const GRAPH_LEAF: u64 = 0x6d65_7265;
 pub(crate) const CSS: &str = "
-.resident-graph-toolbar { height: 32px; }
+.resident-graph-toolbar { height: 32px; display: flex; flex-shrink: 0; align-items: center; gap: 4px; overflow-x: auto; }
+.resident-graph-toolbar button { flex-shrink: 0; white-space: nowrap; }
 .resident-graph { display: flex; flex-direction: column; color: var(--tabard-color-text, rgb(220, 226, 238)); }
 .resident-graph .mere-view-bar { padding-inline: 8px; }
 .resident-graph button:not(.graph-canvas-swatch-node) { color: inherit; background: var(--tabard-color-surface, rgb(28, 34, 50)); border: 1px solid var(--tabard-color-text-dim, rgb(120, 130, 150)); border-radius: 4px; padding: 3px 6px; }
 .resident-graph button[aria-pressed=true]:not(.graph-canvas-swatch-node) { background: var(--tabard-color-surface-2, rgb(45, 58, 81)); border-color: var(--tabard-color-primary, rgb(116, 166, 223)); }
-.resident-graph .mere-view-main > [role=status] { padding-inline: 8px; }
+.resident-graph .mere-view-main > [role=status] { padding-inline: 8px; overflow-wrap: anywhere; }
 .resident-graph-detail { box-sizing: border-box; padding: 6px 8px; height: 104px; overflow: auto; }
+.resident-graph-detail[data-compact=true] { height: 48px; }
 .resident-graph-detail h3, .resident-graph-detail p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .resident-graph .mere-view-session, .resident-graph .mere-view-archive { padding: 4px; }
 .resident-graph .mere-view-notice { color: inherit; }
 ";
-const TOOLBAR_HEIGHT: u32 = 32;
 const DETAIL_HEIGHT: u32 = 104;
+const COMPACT_DETAIL_HEIGHT: u32 = 48;
 const RECONNECT: &str = "reconnect";
 
-#[derive(Deserialize)]
-struct ResidentSource {
-    domain: String,
-}
-
-pub(crate) fn source(domain: &str) -> PaneSource {
-    PaneSource::Fixed(SourceRef::External {
-        schema: SourceSchemaId::new(SOURCE_SCHEMA),
-        payload: SerializedSource {
-            version: 1,
-            payload: serde_json::json!({ "domain": domain }),
-        },
-    })
-}
+type SaveRevision = Arc<dyn Fn(PaneSource) + Send + Sync>;
 
 pub(crate) struct ResidentGraphProvider {
     linked_routes: LinkedRoutes,
@@ -80,12 +76,14 @@ pub(crate) struct ResidentGraphProvider {
     stylesheet: String,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
+    save_revision: SaveRevision,
 }
 
 impl ResidentGraphProvider {
     pub(crate) fn new(
         wake: armillary::Wake,
         open_address: actions::OpenAddress,
+        save_revision: SaveRevision,
         linked_routes: LinkedRoutes,
     ) -> Self {
         Self {
@@ -99,16 +97,18 @@ impl ResidentGraphProvider {
                 accepted_source: SurfaceSourceShape::One(SourceKindId::from(SOURCE_SCHEMA)),
             },
             stylesheet: format!(
-                "{} {} {CSS} {} {} {} {}",
+                "{} {} {CSS} {} {} {} {} {}",
                 cambium::GRAPH_CANVAS_SWATCH_CSS,
                 mere_view::MERE_VIEW_CSS,
                 graphshell_host::goal_surface::CSS,
                 kept::CSS,
                 actions::CSS,
                 crate::graph_coop::controls::CSS,
+                history::CSS,
             ),
             wake,
             open_address,
+            save_revision,
         }
     }
 }
@@ -153,8 +153,11 @@ impl SurfaceProvider for ResidentGraphProvider {
         let mut state = State {
             linked_routes: self.linked_routes.clone(),
             route,
+            domain: source.domain.clone(),
+            saved_revision: source.revision,
             wake: self.wake.clone(),
             open_address: self.open_address.clone(),
+            save_revision: self.save_revision.clone(),
             connection: None,
             model: MereViewModel {
                 title: format!("Resident graph: {}", source.domain),
@@ -165,15 +168,18 @@ impl SurfaceProvider for ResidentGraphProvider {
             record: None,
             requested: 0,
             completed: 0,
+            history: history::HistoryState::default(),
             kept: kept::Panel::default(),
             actions: actions::Panel::default(),
+            action_generation: uuid::Uuid::new_v4(),
+            offer_generation: uuid::Uuid::new_v4(),
             coop: coop::OwnerPanel::new(source.domain),
             size: (1, 1),
         };
         state.connect();
         Ok(Box::new(GraphSession {
             descriptor: self.descriptor.clone(),
-            runner: GenetAppRunner::new(dom, view as fn(&State) -> GraphView, state),
+            runner: GenetAppRunner::new(dom, view::view as fn(&State) -> GraphView, state),
             leaves: LeafRegistry::new(),
             leaf_dirty: true,
         }))
@@ -183,8 +189,11 @@ impl SurfaceProvider for ResidentGraphProvider {
 struct State {
     linked_routes: LinkedRoutes,
     route: Result<AppRouteId, String>,
+    domain: String,
+    saved_revision: Option<scenotime::EngineRevision>,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
+    save_revision: SaveRevision,
     connection: Option<worker::Connection>,
     model: MereViewModel,
     view: MereViewState,
@@ -192,24 +201,30 @@ struct State {
     record: Option<PortableCardV1>,
     requested: u64,
     completed: u64,
+    history: history::HistoryState,
     kept: kept::Panel,
     actions: actions::Panel,
+    action_generation: uuid::Uuid,
+    offer_generation: uuid::Uuid,
     coop: coop::OwnerPanel,
     size: (u32, u32),
 }
 
 impl State {
     fn connect(&mut self) {
-        let result = self
-            .route
-            .clone()
-            .and_then(|route| worker::Connection::start(route, self.wake.clone()));
+        self.action_generation = uuid::Uuid::new_v4();
+        let result = self.route.clone().and_then(|route| {
+            worker::Connection::start(route, self.wake.clone(), self.saved_revision.clone())
+        });
         match result {
             Ok(connection) => {
-                if let Ok(route) = &self.route {
+                if self.saved_revision.is_none()
+                    && let Ok(route) = &self.route
+                {
                     self.linked_routes.register(route, &connection);
                 }
                 self.connection = Some(connection);
+                self.history.reset();
                 self.model.status = ViewStatus::Building(StatusNote {
                     message: "Opening this resident graph…".into(),
                     action: None,
@@ -223,7 +238,9 @@ impl State {
     }
 
     fn fail(&mut self, reason: String) {
+        self.action_generation = uuid::Uuid::new_v4();
         self.connection = None;
+        self.history.reset();
         self.coop.close();
         self.kept = kept::Panel::default();
         self.actions = actions::Panel::default();
@@ -286,13 +303,30 @@ impl State {
             worker::Update::Opening => {},
             worker::Update::Failed(reason) => self.fail(reason),
             worker::Update::Read(read) => {
+                self.offer_generation = read.offer_generation;
+                if self.focused != read.focused
+                    || self.record != read.record
+                    || self.actions.offers != read.offers
+                {
+                    self.action_generation = uuid::Uuid::new_v4();
+                }
                 let attached = coop::attached(&read.model);
-                let scope_changed = coop::attached(&self.model) != attached;
+                let history_generation = self.history.context_generation();
+                self.history.accept(read.history);
+                let context_changed = self.history.context_generation() != history_generation;
+                if context_changed
+                    && !self.history.is_pinned()
+                    && let (Ok(route), Some(connection)) = (&self.route, &self.connection)
+                {
+                    self.linked_routes.register(route, connection);
+                }
+                let scope_changed = coop::attached(&self.model) != attached || context_changed;
                 if self.model.graph != read.model.graph || scope_changed {
                     self.coop.refresh(attached);
                 }
                 if scope_changed {
                     self.kept.reset_scope();
+                    self.actions = actions::Panel::default();
                 }
                 self.model = read.model;
                 if self.focused != read.focused {
@@ -336,96 +370,6 @@ impl State {
 type GraphView = MereViewElement<State, ()>;
 type Runner = GenetAppRunner<State, fn(&State) -> GraphView, GraphView, ()>;
 
-fn view(state: &State) -> GraphView {
-    let toolbar = matches!(state.model.status, ViewStatus::Ready).then(|| {
-        let buttons: Vec<GraphView> = if state.kept.open || state.actions.open {
-            vec![Box::new(button(
-                "Back to resident graph",
-                |state: &mut State, _| {
-                    if state.kept.open {
-                        state.toggle_kept();
-                    } else if state.requested == state.completed {
-                        let offers = state.actions.offers.take();
-                        state.actions = actions::Panel::default();
-                        state.actions.offers = offers;
-                    }
-                },
-            ))]
-        } else {
-            let mut buttons: Vec<GraphView> =
-                vec![Box::new(button("Kept pages", |state: &mut State, _| {
-                    state.toggle_kept()
-                }))];
-            buttons.push(coop::toggle_button(state));
-            if state.actions.has_offers() {
-                buttons.push(Box::new(button(
-                    "Record actions",
-                    |state: &mut State, _| {
-                        state.actions.open = true;
-                    },
-                )));
-            }
-            buttons
-        };
-        el("nav", buttons).attr("class", "resident-graph-toolbar")
-    });
-    let observation = coop::observation(state);
-    if state.kept.open || state.actions.open {
-        let part = if state.kept.open {
-            kept::view(state)
-        } else {
-            actions::view(state)
-        };
-        return Box::new(
-            el("div", (toolbar, part))
-                .attr("class", "resident-graph")
-                .attr("data-coop-observation", observation),
-        );
-    }
-    let graph = mere_view::mere_view(
-        state.mere_view(),
-        |state: &mut State, event| {
-            state
-                .view
-                .apply_and_lay_out(event, &state.model, state.size.0, state.size.1)
-        },
-        State::request,
-    );
-    let title = state
-        .record
-        .as_ref()
-        .map_or("Select a record to see its details.", |card| {
-            card.title.as_str()
-        });
-    let fields: Vec<GraphView> = state
-        .record
-        .iter()
-        .flat_map(|card| &card.values)
-        .map(|field| {
-            Box::new(el::<_, State, ()>(
-                "p",
-                format!("{}: {}", field.label, field.value),
-            )) as GraphView
-        })
-        .collect();
-    let details: GraphView = if matches!(state.model.status, ViewStatus::Ready) {
-        Box::new(
-            el::<_, State, ()>("section", (el("h3", title.to_owned()), el("div", fields)))
-                .attr("class", "resident-graph-detail")
-                .attr("aria-label", "Record details")
-                .attr("role", "region"),
-        )
-    } else {
-        Box::new(el::<_, State, ()>("div", ()).attr("style", "display:none"))
-    };
-    let coop = state.coop.is_open().then(|| coop::view(state));
-    Box::new(
-        el::<_, State, ()>("div", (toolbar, graph, details, coop))
-            .attr("class", "resident-graph")
-            .attr("data-coop-observation", observation),
-    )
-}
-
 struct GraphSession {
     descriptor: SurfaceDescriptor,
     runner: Runner,
@@ -465,6 +409,18 @@ impl RetainedSurfaceSession for GraphSession {
             state.record.as_ref(),
         ))
     }
+    fn published_actions(&self) -> Option<cambium::SurfaceActions> {
+        self.runner.state().published_actions()
+    }
+    fn submit_action(
+        &mut self,
+        submission: cambium::SurfaceActionSubmission,
+    ) -> Result<(), String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner
+            .update(|state| result = state.submit_record_action(submission));
+        result
+    }
     fn dom(&self) -> DomHandle {
         self.runner.dom()
     }
@@ -502,33 +458,7 @@ impl RetainedSurfaceSession for GraphSession {
         true
     }
     fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
-        let state = self.runner.state();
-        let controls = if state.coop.is_open() { 140 } else { 0 };
-        let size = (
-            viewport.width.max(1.0) as u32,
-            (viewport.height as u32)
-                .saturating_sub(DETAIL_HEIGHT + TOOLBAR_HEIGHT + controls)
-                .max(1),
-        );
-        let changed = state
-            .connection
-            .as_ref()
-            .is_some_and(|connection| !matches!(connection.updates.has_changed(), Ok(false)));
-        let coop_changed = state.coop.take_dirty();
-        if !changed && !coop_changed && state.size == size {
-            return Vec::new();
-        }
-        self.runner.update(|state| {
-            if changed && let Some(connection) = &mut state.connection {
-                let update = connection.updates.borrow_and_update().clone();
-                state.update_model(update);
-            }
-            state.coop.sync();
-            state.size = size;
-            state.view.lay_out(&state.model, size.0, size.1);
-        });
-        self.leaf_dirty = true;
-        self.effects()
+        self.sync_graph_viewport(viewport)
     }
     fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
         match event {

@@ -60,8 +60,52 @@ pub(crate) struct Panel {
     pub update: Update,
     pub guest: bool,
     pub inputs: Vec<TextInput>,
+    pub action_generation: uuid::Uuid,
+}
+fn rotate_if_changed<T: PartialEq>(generation: &mut uuid::Uuid, before: &T, after: &T) {
+    if before != after {
+        *generation = uuid::Uuid::new_v4();
+    }
+}
+
+#[cfg(test)]
+mod action_generation_tests {
+    use super::rotate_if_changed;
+
+    #[test]
+    fn unchanged_data_keeps_drafts_but_aba_invalidates_them() {
+        let mut generation = uuid::Uuid::new_v4();
+        let original = generation;
+        rotate_if_changed(&mut generation, &"a", &"a");
+        assert_eq!(generation, original);
+        rotate_if_changed(&mut generation, &"a", &"b");
+        rotate_if_changed(&mut generation, &"b", &"a");
+        assert_ne!(generation, original);
+    }
 }
 impl Panel {
+    #[cfg(test)]
+    pub(super) fn test_guest(data: Data) -> (Self, mpsc::Receiver<(u64, Command)>) {
+        let (tx, rx) = mpsc::channel();
+        let (_answers, updates) = mpsc::channel();
+        (
+            Self {
+                tx,
+                rx: updates,
+                pending: 0,
+                update: Update {
+                    acknowledged: 0,
+                    data: Some(data),
+                    status: "Connected".into(),
+                    connection: Vec::new(),
+                },
+                guest: true,
+                inputs: (0..4).map(|_| TextInput::new("")).collect(),
+                action_generation: uuid::Uuid::new_v4(),
+            },
+            rx,
+        )
+    }
     pub fn new(domain: String, visit: Option<(PathBuf, PathBuf)>, wake: armillary::Wake) -> Self {
         let guest = visit.is_some();
         let (tx, rx) = mpsc::channel();
@@ -100,20 +144,26 @@ impl Panel {
                 .into(),
             },
             inputs: (0..4).map(|_| TextInput::new("")).collect(),
+            action_generation: uuid::Uuid::new_v4(),
         }
     }
-    pub fn send(&mut self, command: Command) {
+    pub fn send(&mut self, command: Command) -> bool {
+        if matches!(&command, Command::Reconnect) {
+            self.action_generation = uuid::Uuid::new_v4();
+        }
         self.pending = self
             .pending
             .checked_add(1)
             .expect("request sequence exhausted");
-        self.update.status = if self.tx.send((self.pending, command)).is_ok() {
+        let sent = self.tx.send((self.pending, command)).is_ok();
+        self.update.status = if sent {
             "Working…"
         } else {
             self.update.acknowledged = self.pending;
             "Co-op worker stopped"
         }
         .into();
+        sent
     }
     pub fn busy(&self) -> bool {
         self.update.acknowledged < self.pending
@@ -122,6 +172,7 @@ impl Panel {
     pub fn drain(&mut self) -> bool {
         let mut changed = false;
         while let Ok(update) = self.rx.try_recv() {
+            rotate_if_changed(&mut self.action_generation, &self.update.data, &update.data);
             let pending = update.acknowledged < self.pending;
             self.update = update;
             if pending && self.update.data.is_some() {

@@ -20,6 +20,39 @@ mod tests {
     use crate::action::Action;
 
     #[test]
+    fn saving_a_resident_revision_keeps_its_exact_source_in_the_workspace() {
+        use crate::action::Effect;
+        use crate::panes::{PaneKindId, PaneSpec};
+
+        let mut app = App::test_stub();
+        app.open_resident_graph("notes");
+        let live_pane = app.active_pane.unwrap();
+        let revision = scenotime::EngineRevision {
+            session: uuid::Uuid::from_u128(9).to_string(),
+            cursor: 12,
+            digest: "graph-digest".into(),
+        };
+        let source = crate::resident_graph::source_at("notes", Some(revision));
+        let save = Action::SummonContributedPane {
+            kind: PaneKindId::new(crate::resident_graph::PANE_KIND),
+            source: source.clone(),
+        };
+        assert!(app.update(save.clone()).contains(&Effect::SaveSession));
+        let saved_pane = app.active_pane.unwrap();
+        assert_ne!(saved_pane, live_pane);
+        let frame = app
+            .space(app.space_of(saved_pane).unwrap())
+            .unwrap()
+            .outer_workspace()
+            .unwrap();
+        let spec: PaneSpec =
+            serde_json::from_value(frame.descriptors[&saved_pane.0].clone()).unwrap();
+        assert_eq!(spec.source, source);
+        app.update(save);
+        assert_eq!(app.active_pane, Some(saved_pane));
+    }
+
+    #[test]
     fn reopening_a_resident_graph_reuses_the_pane_for_that_domain() {
         let mut app = App::test_stub();
         let open = |app: &mut App, domain: &str| {
