@@ -433,45 +433,32 @@ fn typed_writes_update_the_owner_and_persist() {
 }
 
 #[test]
-fn legacy_mode_without_id_survives_load_and_an_unrelated_write() {
-    let root = scratch_root("legacy-mode");
+fn a_theme_mode_without_an_id_is_refused_by_name_and_never_rewritten() {
+    let root = scratch_root("old-mode");
     let path = application_settings_path(&root);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-    std::fs::write(
-        &path,
-        r#"{"theme_id":null,"theme_mode":"light","ui_zoom":1.25}"#,
-    )
-    .unwrap();
-    let mut provider = ApplicationSettingsProvider::load(&root).unwrap();
-    assert_eq!(
-        provider.settings().theme,
-        Some(crate::appearance::stored_of(&ThemeChoice::new(
-            "",
-            Some(Mode::Light)
-        )))
+    let old = r#"{"theme_id":null,"theme_mode":"light","ui_zoom":1.25}"#;
+    std::fs::write(&path, old).unwrap();
+    let error = ApplicationSettingsProvider::load(&root)
+        .err()
+        .expect("an old settings file is refused")
+        .to_string();
+    assert!(error.contains(&path.display().to_string()), "{error}");
+    assert!(error.contains("theme mode without a theme id"), "{error}");
+    let mut provider = ApplicationSettingsProvider::from_failed_load(&root, error);
+    assert!(
+        provider
+            .apply(
+                &SettingsRef(APPLICATION_REFERENCE.into()),
+                "ui.zoom",
+                SettingValue::Number(1.5),
+            )
+            .is_err()
     );
-    let snapshot = crate::settings_pane::ChromeSettings::from(provider.settings());
-    assert_eq!(snapshot.theme_id(), None);
-    assert_eq!(snapshot.theme_mode(), Some("light"));
-    let specs = provider
-        .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
-        .unwrap();
-    assert_eq!(specs[0].value, SettingValue::Text(String::new()));
-    assert_eq!(specs[1].value, SettingValue::Text("light".into()));
-    provider
-        .apply(
-            &SettingsRef(APPLICATION_REFERENCE.into()),
-            "ui.zoom",
-            SettingValue::Number(1.5),
-        )
-        .unwrap();
-    let restored = ApplicationSettingsProvider::load(&root).unwrap();
-    assert_eq!(restored.settings().theme, provider.settings().theme);
-    assert_eq!(restored.settings().ui_zoom, 1.5);
-    let encoded: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    assert_eq!(encoded["theme_id"], "");
-    assert_eq!(encoded["theme_mode"], "light");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
+    // A file that names neither is current and loads.
+    std::fs::write(&path, r#"{"theme_id":null,"theme_mode":null,"ui_zoom":1.25}"#).unwrap();
+    assert!(ApplicationSettingsProvider::load(&root).is_ok());
     let _ = std::fs::remove_dir_all(root);
 }
 
