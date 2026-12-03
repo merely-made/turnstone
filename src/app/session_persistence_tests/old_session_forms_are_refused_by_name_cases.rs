@@ -152,10 +152,14 @@ fn a_saved_genet_web_viewer_is_kept_as_saved() {
 }
 
 #[test]
-fn old_graph_columns_are_refused() {
+fn node_metadata_columns_are_refused() {
     let saved = Saved::new();
     let graph = saved.edit_graph(|wire| wire["nodes"][0]["is_pinned"] = true.into());
     saved.assert_refused(&graph, "node metadata columns");
+}
+
+#[test]
+fn images_inside_the_graph_are_refused() {
     let saved = Saved::new();
     let graph = saved.edit_graph(|wire| {
         let png = session::encode_rgba_png(&[1, 2, 3, 255], 1, 1).unwrap();
@@ -166,12 +170,16 @@ fn old_graph_columns_are_refused() {
 }
 
 #[test]
-fn browser_state_outside_the_facets_is_refused() {
+fn browser_state_inside_the_graph_is_refused() {
     let saved = Saved::new();
     let graph = saved.edit_graph(|wire| {
         wire["nodes"][0]["session_state"]["scroll_x"] = 20.0.into();
     });
     saved.assert_refused(&graph, "browser state inside the graph");
+}
+
+#[test]
+fn browser_state_outside_the_facets_is_refused() {
     let saved = Saved::new();
     let old = saved.dir.join("browser_nodes.json");
     let state = serde_json::json!({"nodes": {(saved.node.to_string()): {"scroll": [0.0, 5.0]}}});
@@ -218,4 +226,31 @@ fn a_participant_binding_that_names_its_own_world_is_refused() {
             .unwrap();
     });
     saved.assert_refused(&facets, "a participant binding that names its own world");
+}
+
+#[test]
+fn a_session_without_a_graph_id_is_refused() {
+    let saved = Saved::new();
+    let manifest = saved.dir.join(session::manifest_store::MANIFEST_FILE);
+    let mut wire: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+    wire["root_graph_id"] = serde_json::json!(Uuid::nil());
+    std::fs::write(&manifest, wire.to_string()).unwrap();
+    saved.assert_refused(&manifest, "a session without a graph id");
+}
+
+#[test]
+fn facets_keyed_by_a_nil_graph_id_are_refused() {
+    let saved = Saved::new();
+    let facets = saved.edit_facets(|facets| {
+        facets
+            .set(
+                Uuid::nil(),
+                portolan::FacetId::new("scene.damping"),
+                serde_json::json!(0.5),
+                &portolan::AcceptAll,
+            )
+            .unwrap();
+    });
+    saved.assert_refused(&facets, "facets keyed by a nil graph id");
 }

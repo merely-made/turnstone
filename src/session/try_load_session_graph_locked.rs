@@ -13,6 +13,16 @@ pub(crate) fn try_load_session_graph_locked(
     let canonical = pandect::load_node_facets(data_root)
         .map_err(|error| format!("canonical facets could not be read: {error}"))?;
     crate::session::browser_node_state::refuse_old_file(data_root, canonical.as_ref())?;
+    let nil = uuid::Uuid::nil();
+    if canonical
+        .as_ref()
+        .is_some_and(|facets| facets.facets_of(&nil).is_some())
+    {
+        return Err(crate::old_form::refusal(
+            &pandect::node_facets_path(data_root),
+            "facets keyed by a nil graph id",
+        ));
+    }
     let graph_file = data_root.join(session_graph_store::GRAPH_FILE);
     crate::session_persistence::require_complete_file(&graph_file)
         .map_err(|error| format!("session graph replacement is incomplete: {error}"))?;

@@ -28,9 +28,6 @@ impl App {
 
         kernel::graph::set_captured_delta_hook(None);
         let mut sessions = session::load_manifests(&data_root);
-        // Pre-overmap manifests minted nil root_graph_ids; the container id
-        // must be real (scene.* facet key + overmap identity), so heal at boot.
-        session::heal_nil_graph_ids(&mut sessions);
         let flat_refusal = session::flat_layout_refusal(&data_root);
         let (session_id, minted) = match session::pick_session(&data_root, &sessions) {
             Some(id) => (id, false),
@@ -235,8 +232,7 @@ impl App {
         let id = crate::panes::SessionId::new();
         // A REAL GraphId from birth: the root graph is the session's container
         // node (the one-node model), so its id keys the scene.* facets and is
-        // the session's identity in the overmap. (Pre-overmap sessions minted
-        // nil; `session::heal_nil_graph_ids` repairs those at boot.)
+        // the session's identity in the overmap. A nil id is refused on adopt.
         let mut manifest = pandect::GraphSessionManifest::new(id, GraphId::new());
         manifest.storage_path = Some(session::session_dir(data_root, id));
         sessions.insert(manifest);

@@ -41,6 +41,15 @@ impl App {
             self.graph_runtimes
                 .activate_or_insert(graph, Some(id), Canvas::new());
             self.graph_runtimes.suspend_recording(graph);
+            if self.container_id() == Some(uuid::Uuid::nil()) {
+                let error = crate::old_form::refusal(
+                    &sdir.join(session::manifest_store::MANIFEST_FILE),
+                    "a session without a graph id",
+                );
+                tracing::warn!(%error, "refusing session adoption; disk state remains protected");
+                self.refuse_session_adoption(graph, sdir, error);
+                return vec![Effect::CancelResearchSearch, Effect::Redraw];
+            }
             let writer = match crate::session_persistence::SessionWriteLease::acquire(&sdir) {
                 Ok(writer) => writer,
                 Err(error) => {
@@ -224,20 +233,6 @@ impl App {
         // Canonical facets were read fallibly and overlaid during graph adoption.
         // Current member-keyed sidecar state wins over cached feed projections.
         self.reconcile_feed_tags();
-        // A profile saved before the nil-GraphId heal keyed its scene.* facets
-        // by the nil uuid; move them onto the healed container id once.
-        if let Some(container) = self.container_id() {
-            let nil = uuid::Uuid::nil();
-            if container != nil && self.graph_runtimes.facets().facets_of(&nil).is_some() {
-                let donor = self.graph_runtimes.facets().clone();
-                if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
-                    pandect::copy_node_facets(&donor, facets, &[(nil, container)]);
-                    facets.remove_node(&nil);
-                }) {
-                    tracing::warn!(%error, "nil-container scene facets could not be migrated");
-                }
-            }
-        }
         let mut present: std::collections::BTreeSet<uuid::Uuid> = self
             .graph_runtimes
             .graph()
@@ -325,6 +320,7 @@ impl App {
             .sessions
             .iter()
             .map(|(_, manifest)| manifest.root_graph_id)
+            .filter(|graph| *graph != GraphId::nil())
             .collect();
         self.frisket.retag_graph_bound_invalid(&valid_graphs, graph);
         for lens in self.lenses.iter_mut().flatten() {
