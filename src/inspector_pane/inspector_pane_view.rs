@@ -41,7 +41,15 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                             map_message_result(
                                 lens(
                                     move |input: &mut TextInput| {
-                                        text_field_typed(input).attr("aria-label", label.clone())
+                                        text_field_typed(input)
+                                            .attr("aria-label", label.clone())
+                                            .attr(
+                                                "style",
+                                                format!(
+                                                    "{}display:block;box-sizing:border-box;width:100%;min-height:28px;padding:4px;border:1px solid #6d7783;background:var(--tabard-color-surface, #22262c);",
+                                                    cambium::SINGLE_LINE_FIELD_STYLE
+                                                ),
+                                            )
                                     },
                                     move |state: &mut InspectorState| {
                                         &mut state.action_inputs[index]
