@@ -220,9 +220,6 @@ pub use save_workbench::save_workbench;
 #[path = "session/heal_nil_graph_ids.rs"]
 mod heal_nil_graph_ids;
 pub use heal_nil_graph_ids::heal_nil_graph_ids;
-#[path = "session/load_legacy_browser_nodes.rs"]
-mod load_legacy_browser_nodes;
-pub use load_legacy_browser_nodes::load_legacy_browser_nodes;
 #[path = "session/load_workbench.rs"]
 mod load_workbench;
 pub use load_workbench::load_workbench;

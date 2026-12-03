@@ -164,3 +164,24 @@ fn old_graph_columns_are_refused() {
     saved.assert_refused(&graph, "images inside the graph");
     assert!(!saved.dir.join("images").exists());
 }
+
+#[test]
+fn browser_state_outside_the_facets_is_refused() {
+    let saved = Saved::new();
+    let graph = saved.edit_graph(|wire| {
+        wire["nodes"][0]["session_state"]["scroll_x"] = 20.0.into();
+    });
+    saved.assert_refused(&graph, "browser state inside the graph");
+    let saved = Saved::new();
+    let old = saved.dir.join("browser_nodes.json");
+    let state = serde_json::json!({"nodes": {(saved.node.to_string()): {"scroll": [0.0, 5.0]}}});
+    std::fs::write(&old, state.to_string()).unwrap();
+    saved.assert_refused(&old, "browser state outside facets.json");
+    // An old build kept the file beside the facets that took its state.
+    saved.edit_facets(|facets| {
+        let mut states = crate::session::browser_node_state::BrowserNodeStates::new();
+        states.entry(saved.node).scroll = Some((0.0, 5.0));
+        crate::session::web_facets::write_web_states(facets, &states);
+    });
+    saved.assert_opens();
+}

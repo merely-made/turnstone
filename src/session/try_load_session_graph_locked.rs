@@ -12,6 +12,7 @@ pub(crate) fn try_load_session_graph_locked(
         .map_err(|error| format!("canonical facets could not be inspected: {error}"))?;
     let canonical = pandect::load_node_facets(data_root)
         .map_err(|error| format!("canonical facets could not be read: {error}"))?;
+    crate::session::browser_node_state::refuse_old_file(data_root, canonical.as_ref())?;
     let graph_file = data_root.join(session_graph_store::GRAPH_FILE);
     crate::session_persistence::require_complete_file(&graph_file)
         .map_err(|error| format!("session graph replacement is incomplete: {error}"))?;
@@ -22,7 +23,13 @@ pub(crate) fn try_load_session_graph_locked(
     };
     let placement = input.placement;
     let snapshot = &mut input.snapshot;
+    let browser_state = snapshot.nodes.iter().filter(|node| {
+        node.session_state
+            .as_ref()
+            .is_some_and(|s| s.scroll_x.is_some() || s.scroll_y.is_some() || s.form_draft.is_some())
+    });
     for (count, form) in [
+        (browser_state.count(), "browser state inside the graph"),
         (snapshot.legacy_node_facet_count(), "node metadata columns"),
         (snapshot.legacy_image_count(), "images inside the graph"),
     ] {

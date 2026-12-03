@@ -14,12 +14,8 @@
 //! defaults each field); a browser engine id must never become a graph-library
 //! fact.
 //!
-//! This is the `web.*` convergence rung: the bespoke
-//! [`browser_node_state`](crate::session::browser_node_state) sidecar
-//! (`browser_nodes.json`) stops being written; the host reads it once as
-//! legacy fallback (absorbing it into facets) and saves facets only. The
-//! in-memory types ([`BrowserNodeState`] / [`BrowserNodeStates`]) stay the
-//! host's working set — this module is the persistence boundary between that
+//! The in-memory types ([`BrowserNodeState`] / [`BrowserNodeStates`]) are the
+//! host's working set; this module is the persistence boundary between that
 //! map and the facet store.
 //!
 //! Each field is its own facet (independently addressable — a modder can read

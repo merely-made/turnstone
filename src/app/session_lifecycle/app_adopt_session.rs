@@ -424,16 +424,10 @@ impl App {
             self.graph_views.install(pane, canvas);
             self.publish_graph_context(pane);
         }
-        // Browser state + content-state restore: read from the web.* facets
-        // (the converged home); a pre-convergence profile's browser_nodes.json
-        // seeds nodes the facets don't know (one-time legacy absorb — the next
-        // save writes facets only, and the stale file is left inert). Every
+        // Browser state + content-state restore, from the web.* facets. Every
         // node whose content was ON respawns through the ordinary port, so
         // `Live` here is spawned truth, never a painted memory.
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
-        for (id, legacy) in session::load_legacy_browser_nodes(&sdir).nodes {
-            self.browser.nodes.entry(id).or_insert(legacy);
-        }
         // The bin mirror empties until the reopened session store answers
         // (the shell re-points the bin actor on switch; BinListed refills).
         self.removed.clear();
