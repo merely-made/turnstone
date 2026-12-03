@@ -57,15 +57,11 @@ pub struct ReadVisit {
     pub member: Uuid,
 }
 #[derive(Serialize, Deserialize)]
-#[serde(untagged)]
-enum SavedReading {
-    Current {
-        choices: Vec<Choice>,
-        trails: Vec<(PaneId, tabard::ReadingTrail<ReadVisit>)>,
-        #[serde(default)]
-        scope: crate::scope_navigation::ScopeState,
-    },
-    Legacy(Vec<Choice>),
+struct SavedReading {
+    choices: Vec<Choice>,
+    trails: Vec<(PaneId, tabard::ReadingTrail<ReadVisit>)>,
+    #[serde(default)]
+    scope: crate::scope_navigation::ScopeState,
 }
 #[derive(Serialize, Deserialize)]
 struct Choice {
@@ -149,7 +145,8 @@ impl ReadingState {
     }
     pub fn load(root: &Path) -> Self {
         let result = (|| -> Result<Self, String> {
-            let bytes = match std::fs::read(root.join("reading-projections.json")) {
+            let path = root.join("reading-projections.json");
+            let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
                 Err(e) => return Err(e.to_string()),
@@ -157,15 +154,14 @@ impl ReadingState {
             if bytes.len() > 2 * 1024 * 1024 {
                 return Err("Reading state exceeds size limit".into());
             }
-            let (choices, trails, scope) =
-                match serde_json::from_slice::<SavedReading>(&bytes).map_err(|e| e.to_string())? {
-                    SavedReading::Current {
-                        choices,
-                        trails,
-                        scope,
-                    } => (choices, trails, scope),
-                    SavedReading::Legacy(choices) => (choices, Vec::new(), Default::default()),
-                };
+            if bytes.trim_ascii_start().starts_with(b"[") {
+                return Err(crate::old_form::refusal(&path, "a bare list of choices"));
+            }
+            let SavedReading {
+                choices,
+                trails,
+                scope,
+            } = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
             if choices.len() > 1024 || trails.len() > 128 {
                 return Err("Too many reading projections".into());
             }
@@ -222,7 +218,7 @@ impl ReadingState {
                 anchor: self.anchors.get(&target).cloned(),
             })
             .collect();
-        let saved = SavedReading::Current {
+        let saved = SavedReading {
             choices,
             trails: self
                 .trails
@@ -430,24 +426,13 @@ mod tests {
         assert_ne!(a.appearance(0), b.appearance(0));
     }
     #[test]
-    fn anchored_trails_roundtrip_per_pane_and_legacy_preferences_load() {
+    fn anchored_trails_roundtrip_per_pane() {
         let root = tempfile::tempdir().unwrap();
         let target = ReadTarget {
             pane: PaneId(7),
             member: Uuid::from_u128(1),
         };
-        std::fs::write(
-            root.path().join("reading-projections.json"),
-            serde_json::to_vec(&vec![Choice {
-                target,
-                preferences: Default::default(),
-                anchor: None,
-            }])
-            .unwrap(),
-        )
-        .unwrap();
-        let mut state = ReadingState::load(root.path());
-        assert!(state.load_error.is_none());
+        let mut state = ReadingState::default();
         let anchor = tabard::ReadingAnchor {
             source: "https://example.test/a".into(),
             revision: 42,
@@ -539,6 +524,22 @@ mod tests {
             app.reading.trails[&pane], trail,
             "a stale graph owner cannot move the cursor"
         );
+    }
+
+    #[test]
+    fn a_bare_list_of_choices_is_refused_by_name_and_never_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("reading-projections.json");
+        std::fs::write(&path, b"[]").unwrap();
+        let state = ReadingState::load(dir.path());
+        let error = state
+            .load_error
+            .clone()
+            .expect("an old reading file is refused");
+        assert!(error.contains(&path.display().to_string()), "{error}");
+        assert!(error.contains("a bare list of choices"), "{error}");
+        assert!(state.save(dir.path()).is_err());
+        assert_eq!(std::fs::read(path).unwrap(), b"[]");
     }
 
     #[test]
