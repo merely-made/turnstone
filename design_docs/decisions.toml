@@ -3,6 +3,13 @@
 # (`responsa lookup`). DOC_POLICY, "Decisions and doctrine".
 schema = 1
 
+[decisions."browser-graph-actions D1"]
+title = "Reopen a saved graph revision in its workspace pane (Mark, 2026-12-02)"
+source = "design_docs/2026-12-02_browser_graph_actions_plan.md"
+area = "panes"
+summary = "the workspace restores the exact saved graph revision in its pane"
+plans = ["graphshell-synthesis"]
+
 [decisions."coop-harness D1"]
 title = "The harness carries out engine-split D129 and D130 (Mark, 2026-11-11)"
 source = "design_docs/2026-11-11_coop_harness_plan.md"

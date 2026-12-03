@@ -2,6 +2,11 @@
 
 **Status (2026-12-02)** In progress. The [synthesis plan](2026-12-01_graphshell_synthesis_plan.md) governs keeping a link (D30) and the renderer and action owner for Inspect (D32).
 
+## Decisions
+
+- **D1. Reopen a saved graph revision in its workspace pane (Mark, 2026-12-02).** Mark chose “Restore a saved pane in this workspace.” Save the selected graph domain, session, cursor and digest with the pane. On restore, the workspace uses its existing access to request that exact revision. Show a refusal in the pane if the source cannot supply it or its digest differs. Existing live panes reopen on the live graph.
+  Links: area panes · plans graphshell-synthesis P3 · summary the workspace restores the exact saved graph revision in its pane
+
 ## Phases and done-conditions
 
 ### Open, copy, and keep an HTML link
@@ -29,3 +34,4 @@ On one build, exercise the HTML pointer actions, open a record form, switch grap
 ## Progress
 
 - 2026-12-02. The three feature lanes began. Combined native verification follows their integration.
+- 2026-12-02. The Windows HTML scenario passed at 2× after scrolling. Copy returned the target URL. Keep recorded the source-to-target hyperlink with zero target requests. Open made one target request in a new tile. Adjacent text and the old link position after navigation opened the ordinary menu. The existing Micron scenario also passed.
