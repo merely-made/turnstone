@@ -98,6 +98,15 @@ impl Saved {
         );
     }
 
+    /// Edit the saved graph as written, for columns only an old build wrote.
+    fn edit_graph(&self, edit: impl FnOnce(&mut serde_json::Value)) -> PathBuf {
+        let path = self.dir.join(pandect::session_graph_store::GRAPH_FILE);
+        let mut wire = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        edit(&mut wire);
+        std::fs::write(&path, serde_json::to_vec(&wire).unwrap()).unwrap();
+        path
+    }
+
     fn edit_facets(&self, edit: impl FnOnce(&mut pandect::NodeFacetStore)) -> PathBuf {
         let mut facets = pandect::load_node_facets(&self.dir).unwrap().unwrap();
         edit(&mut facets);
@@ -140,4 +149,18 @@ fn a_saved_genet_web_viewer_is_kept_as_saved() {
         .expect("no engine answers to it")
         .to_string();
     assert!(error.contains(engine), "{error}");
+}
+
+#[test]
+fn old_graph_columns_are_refused() {
+    let saved = Saved::new();
+    let graph = saved.edit_graph(|wire| wire["nodes"][0]["is_pinned"] = true.into());
+    saved.assert_refused(&graph, "node metadata columns");
+    let saved = Saved::new();
+    let graph = saved.edit_graph(|wire| {
+        let png = session::encode_rgba_png(&[1, 2, 3, 255], 1, 1).unwrap();
+        wire["nodes"][0]["thumbnail_png"] = serde_json::json!(png);
+    });
+    saved.assert_refused(&graph, "images inside the graph");
+    assert!(!saved.dir.join("images").exists());
 }

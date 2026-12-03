@@ -22,40 +22,34 @@ pub(crate) fn try_load_session_graph_locked(
     };
     let placement = input.placement;
     let snapshot = &mut input.snapshot;
-    // Validate the untouched source before stripping old controls or depositing blobs.
+    for (count, form) in [
+        (snapshot.legacy_node_facet_count(), "node metadata columns"),
+        (snapshot.legacy_image_count(), "images inside the graph"),
+    ] {
+        if count > 0 {
+            return Err(crate::old_form::refusal(&graph_file, form));
+        }
+    }
+    // Validate the untouched source before stripping old controls.
     crate::materialize_snapshot(snapshot, placement)?;
-    let legacy_node_facets = snapshot.legacy_node_facet_count();
     let legacy_controls = crate::surface_controls::extract_legacy(snapshot);
     let controls_migrated = !legacy_controls.is_empty();
-    let migrated = externalize_legacy_images(snapshot, data_root)
-        .map_err(|error| format!("session imagery could not be migrated: {error}"))?;
     let mut graph = crate::materialize_snapshot(snapshot, placement)?;
     match canonical {
-        Some(canonical) if legacy_node_facets == 0 => {
-            // A modern sidecar is the complete authority, including absent
-            // facets. Reconstruction defaults must not invent a new revision.
-            // Explicit old control labels still migrate; canonical false wins.
+        Some(canonical) => {
+            // The sidecar is the complete authority, including absent facets.
             let mut facets = legacy_controls;
             facets.overlay(canonical);
             graph.install_facets(facets).map_err(|error| {
                 format!("canonical graph facets could not be restored: {error}")
             })?;
         },
-        canonical => {
-            // Genuine legacy columns and missing-sidecar inputs retain their
-            // imported metadata until the existing migration persists it.
-            graph.overlay_facets(legacy_controls).map_err(|error| {
-                format!("legacy surface controls could not be restored: {error}")
-            })?;
-            if let Some(canonical) = canonical {
-                graph.overlay_facets(canonical).map_err(|error| {
-                    format!("canonical graph facets could not be restored: {error}")
-                })?;
-            }
-        },
+        None => graph
+            .overlay_facets(legacy_controls)
+            .map_err(|error| format!("legacy surface controls could not be restored: {error}"))?,
     }
     let before_migration = graph.clone();
-    if legacy_node_facets > 0 || controls_migrated || migrated > 0 {
+    if controls_migrated {
         // Evidence first, and propagate failure so the display runtime cannot
         // overwrite the source later through an automatic ordinary save.
         pandect::save_node_facets(data_root, graph.facets())

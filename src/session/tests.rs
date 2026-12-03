@@ -6,7 +6,7 @@ use pandect::GraphSessionManifest;
 use sceno::{Arrangement, Spiral};
 
 // Future-supplier controls: these require the coordinated immutable
-// resource supplier. They cover only load and migration re-save placement.
+// resource supplier. They cover only load placement.
 fn recorded_session_fixture() -> Graph {
     use kernel::graph::apply::add_node;
     let mut graph = Graph::new();
@@ -94,57 +94,26 @@ fn session_profile_migration_write_failure_preserves_raw_control_evidence() {
 }
 
 #[test]
-fn session_profile_recorded_load_and_migration_preserve_held_relations() {
-    use kernel::types::ImageRole;
+fn session_profile_recorded_load_preserves_held_relations() {
     use pandect::graph_placement::PlacementProfile;
-    for image_migration in [false, true] {
-        let root = tempfile::tempdir().unwrap();
-        let path = root.path().join(session_graph_store::GRAPH_FILE);
-        let graph = recorded_session_fixture();
-        crate::session_graph_file::save_profiled(
-            &path,
-            &graph,
-            Some(PlacementProfile::RecordedStrataV1),
-        )
-        .unwrap();
-        let mut input = crate::session_graph_file::load_profiled_snapshot(&path)
-            .unwrap()
-            .unwrap();
-        let migrated_member = input.snapshot.nodes[0].node_id.clone();
-        let bytes = if image_migration {
-            with_inline_thumbnail(serde_json::to_value(&input).unwrap())
-        } else {
-            input.snapshot.nodes[0].is_pinned = true;
-            serde_json::to_vec_pretty(&input).unwrap()
-        };
-        std::fs::write(&path, bytes).unwrap();
-        let restored = load_session_graph(root.path()).expect("qualified recorded input");
-        let restored_snapshot = restored.to_snapshot();
-        assert!(restored_snapshot.edges.is_empty());
-        assert!(restored_snapshot.resource_edges.is_empty());
-        let saved = crate::session_graph_file::load_profiled_snapshot(&path)
-            .unwrap()
-            .unwrap();
-        assert_eq!(saved.placement, Some(PlacementProfile::RecordedStrataV1));
-        assert_eq!(saved.snapshot.legacy_image_count(), 0);
-        assert_eq!(saved.snapshot.legacy_node_facet_count(), 0);
-        if image_migration {
-            let migrated = saved
-                .snapshot
-                .nodes
-                .iter()
-                .find(|node| node.node_id == migrated_member)
-                .unwrap();
-            let image = migrated
-                .images
-                .get(&ImageRole::Preview)
-                .expect("the migrated member retains its preview reference");
-            assert!(load_image_blob(root.path(), &image.hex()).is_some());
-        }
-        let reopened = load_session_graph(root.path()).unwrap().to_snapshot();
-        assert_eq!(reopened.edges, saved.snapshot.edges);
-        assert_eq!(reopened.resource_edges, saved.snapshot.resource_edges);
-    }
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join(session_graph_store::GRAPH_FILE);
+    crate::session_graph_file::save_profiled(
+        &path,
+        &recorded_session_fixture(),
+        Some(PlacementProfile::RecordedStrataV1),
+    )
+    .unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    let restored = load_session_graph(root.path()).expect("qualified recorded input");
+    let restored = restored.to_snapshot();
+    assert!(restored.edges.is_empty());
+    assert!(restored.resource_edges.is_empty());
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        bytes,
+        "a load writes nothing"
+    );
 }
 
 #[test]
@@ -158,19 +127,11 @@ fn session_profile_invalid_resource_and_declared_legacy_refuse_without_rewrite()
         surface_id: "not-a-uuid".into(),
         resource_id: uuid::Uuid::new_v4().to_string(),
     });
-    std::fs::write(
-        &path,
-        with_inline_thumbnail(serde_json::to_value(&invalid).unwrap()),
-    )
-    .unwrap();
+    std::fs::write(&path, serde_json::to_vec_pretty(&invalid).unwrap()).unwrap();
     let original = std::fs::read(&path).unwrap();
     assert!(
         load_session_graph(root.path()).is_none(),
         "invalid explicit resource data is fallible"
-    );
-    assert!(
-        !root.path().join("images").exists(),
-        "refused input deposits no migration blobs"
     );
     assert_eq!(std::fs::read(&path).unwrap(), original);
     crate::session_graph_file::save_profiled(
@@ -185,21 +146,6 @@ fn session_profile_invalid_resource_and_declared_legacy_refuse_without_rewrite()
         "declared legacy needs qualified replay"
     );
     assert_eq!(std::fs::read(&path).unwrap(), original);
-}
-
-#[test]
-fn session_profile_absent_migration_does_not_mint_qualification() {
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path().join(session_graph_store::GRAPH_FILE);
-    let mut snapshot = recorded_session_fixture().to_snapshot();
-    snapshot.nodes[0].is_pinned = true;
-    std::fs::write(&path, serde_json::to_vec_pretty(&snapshot).unwrap()).unwrap();
-    assert!(load_session_graph(root.path()).is_some());
-    let saved = crate::session_graph_file::load_profiled_snapshot(&path)
-        .unwrap()
-        .unwrap();
-    assert_eq!(saved.placement, None);
-    assert_eq!(saved.snapshot.legacy_node_facet_count(), 0);
 }
 
 #[test]
@@ -451,59 +397,6 @@ fn unsupported_place_binding_stays_a_visible_error() {
     assert!(
         place_binding_path(&root).exists(),
         "a failed load does not erase the evidence"
-    );
-}
-
-#[test]
-fn legacy_node_columns_migrate_on_load_and_existing_facets_win() {
-    let root = temp_root("node-facet-migration");
-    let mut canvas = cartography::canvas::Canvas::new();
-    let key = canvas.visit("https://legacy.example/");
-    let node_id = canvas.graph().get_node(key).unwrap().id;
-    save_session_graph(&root, canvas.graph());
-
-    let graph_file = root.join(session_graph_store::GRAPH_FILE);
-    let mut snapshot = crate::session_graph_file::load_snapshot(&graph_file)
-        .unwrap()
-        .unwrap();
-    snapshot.nodes[0].is_pinned = true;
-    std::fs::write(
-        &graph_file,
-        serde_json::to_string_pretty(&snapshot).unwrap(),
-    )
-    .unwrap();
-
-    let mut facets = pandect::NodeFacetStore::new();
-    facets
-        .set(
-            node_id,
-            portolan::FacetId::new(kernel::graph::node_facets::ARRANGEMENT_PIN),
-            serde_json::json!(false),
-            &portolan::AcceptAll,
-        )
-        .unwrap();
-    save_node_facets(&root, &facets);
-
-    let restored = load_session_graph(&root).expect("legacy graph");
-    let restored_key = restored.get_node_key_by_id(node_id).unwrap();
-    assert_eq!(
-        restored.node_is_pinned(restored_key),
-        Some(false),
-        "the canonical sidecar overlays the imported legacy value"
-    );
-
-    let canonical = crate::session_graph_file::load_snapshot(&graph_file)
-        .unwrap()
-        .unwrap();
-    assert!(!canonical.nodes[0].is_pinned);
-    assert_eq!(canonical.legacy_node_facet_count(), 0);
-    let persisted = load_node_facets(&root).unwrap();
-    assert_eq!(
-        persisted.get(
-            &node_id,
-            &portolan::FacetId::new(kernel::graph::node_facets::ARRANGEMENT_PIN,),
-        ),
-        Some(&serde_json::json!(false))
     );
 }
 

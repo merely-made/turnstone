@@ -173,9 +173,6 @@ pub(crate) use try_load_session_graph_locked::try_load_session_graph_locked;
 #[path = "session/load_session_graph.rs"]
 mod load_session_graph;
 pub use load_session_graph::load_session_graph;
-#[path = "session/externalize_legacy_images.rs"]
-mod externalize_legacy_images;
-use externalize_legacy_images::externalize_legacy_images;
 #[path = "session/encode_rgba_png.rs"]
 mod encode_rgba_png;
 pub(crate) use encode_rgba_png::encode_rgba_png;
