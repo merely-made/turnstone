@@ -254,3 +254,41 @@ fn facets_keyed_by_a_nil_graph_id_are_refused() {
     });
     saved.assert_refused(&facets, "facets keyed by a nil graph id");
 }
+
+#[test]
+fn pane_files_before_the_workspace_file_are_refused() {
+    for (current, old, text) in [
+        ("workspace.json", "frame.json", "{}"),
+        ("window-workspaces.json", "windows.json", "[]"),
+    ] {
+        let saved = Saved::new();
+        let _ = std::fs::remove_file(saved.dir.join(current));
+        let old = saved.dir.join(old);
+        std::fs::write(&old, text).unwrap();
+        saved.assert_refused(&old, "panes before the workspace file");
+    }
+}
+
+/// An old build left these beside the files that took their place.
+#[test]
+fn old_pane_files_beside_current_ones_are_spent() {
+    let saved = Saved::new();
+    let app = saved.reopen();
+    session::save_frisket_layout(&saved.dir, &app.frisket);
+    session::save_lens_spaces(&saved.dir, &app.lenses);
+    drop(app);
+    for name in ["frame.json", "windows.json"] {
+        std::fs::write(saved.dir.join(name), "{}").unwrap();
+    }
+    saved.assert_opens();
+}
+
+#[test]
+fn a_version_1_pane_workspace_is_refused() {
+    for name in ["workspace.json", "window-workspaces.json"] {
+        let saved = Saved::new();
+        let path = saved.dir.join(name);
+        std::fs::write(&path, r#"{"version":1,"layout":[]}"#).unwrap();
+        saved.assert_refused(&path, "a pane workspace before version 2");
+    }
+}

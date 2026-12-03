@@ -4,9 +4,8 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Versioned shared-Workspace sidecars beside graph.json. Legacy frame.json
-//! and windows.json are read once, validated and retained as recovery copies.
-//! A present invalid current file refuses; it never revives an older layout.
+//! Versioned shared-Workspace sidecars beside graph.json. The frame.json and
+//! windows.json before them are refused by name when nothing replaced them.
 
 #[cfg(test)]
 use std::fs;
@@ -15,14 +14,20 @@ use std::path::{Path, PathBuf};
 
 use crate::panes::FrisketLayout;
 
-/// Current primary layout. The old public constant name remains for callers
-/// that enumerate session sidecars; its value names the versioned format.
+/// The primary layout.
 pub const FRAME_FILE: &str = "workspace.json";
-pub const LEGACY_FRAME_FILE: &str = "frame.json";
+const OLD_FRAME_FILE: &str = "frame.json";
 pub const WINDOWS_FILE: &str = "window-workspaces.json";
-pub const LEGACY_WINDOWS_FILE: &str = "windows.json";
+const OLD_WINDOWS_FILE: &str = "windows.json";
 
-use super::workspace_store::{invalid, load, write};
+use super::workspace_store::{invalid, load, refuse_old_form, write};
+
+/// Panes saved in a form this build does not read. Opening without them would
+/// start on the default panes, and the next save would lose the old ones.
+pub fn refuse_old_panes(session_dir: &Path) -> Result<(), String> {
+    refuse_old_form(session_dir, FRAME_FILE, OLD_FRAME_FILE)?;
+    refuse_old_form(session_dir, WINDOWS_FILE, OLD_WINDOWS_FILE)
+}
 fn canonical(layout: &FrisketLayout) -> io::Result<FrisketLayout> {
     let mut layout = layout.clone();
     layout.adopt_workspace().map_err(invalid)?;
@@ -36,12 +41,9 @@ pub fn save_frisket_layout(session_dir: &Path, layout: &FrisketLayout) -> io::Re
     write(&frame_layout_path(session_dir), canonical(layout)?)
 }
 pub fn load_frisket_layout(session_dir: &Path) -> io::Result<Option<FrisketLayout>> {
-    load(
-        session_dir,
-        FRAME_FILE,
-        LEGACY_FRAME_FILE,
-        |layout: FrisketLayout| canonical(&layout),
-    )
+    load(session_dir, FRAME_FILE, |layout: FrisketLayout| {
+        canonical(&layout)
+    })
 }
 pub fn save_lens_spaces(session_dir: &Path, lenses: &[Option<FrisketLayout>]) -> io::Result<()> {
     let canonical: Vec<_> = lenses
@@ -54,7 +56,6 @@ pub fn load_lens_spaces(session_dir: &Path) -> io::Result<Option<Vec<Option<Fris
     load(
         session_dir,
         WINDOWS_FILE,
-        LEGACY_WINDOWS_FILE,
         |lenses: Vec<Option<FrisketLayout>>| {
             lenses
                 .iter()
@@ -136,50 +137,10 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
     #[test]
-    fn retired_panes_restore_their_content_and_arrangement_in_frame_and_lenses() {
-        let dir = temp_session_dir("retired-pane-content");
-        // A real legacy tree has pane tags, without Workspace tab titles.
-        // Replacing every matching string in today's saved layout also changes
-        // a retained title, which migration correctly preserves as user text.
-        let old = serde_json::json!({
-            "id": "content", "label": "content",
-            "root": { "Split": {
-                "axis": "Horizontal", "ratio": 0.66,
-                "first": { "Leaf": {
-                    "pane_id": 0, "content": "Apparatus",
-                    "graph_id": "00000000-0000-0000-0000-000000000001"
-                } },
-                "second": { "Leaf": {
-                    "pane_id": 1, "content": "Steward",
-                    "graph_id": "00000000-0000-0000-0000-000000000001"
-                } }
-            } }
-        })
-        .to_string();
-        fs::write(dir.join(LEGACY_FRAME_FILE), &old).unwrap();
-        fs::write(dir.join(LEGACY_WINDOWS_FILE), format!("[{old},null]")).unwrap();
-        let restored = load_frisket_layout(&dir).unwrap().unwrap();
-        let panes: Vec<_> = restored.iter_leaves().collect();
-        assert_eq!(panes[0].0, PaneId(0));
-        assert_eq!(panes[0].1, &PaneContent::Inspector);
-        assert_eq!(panes[1].0, PaneId(1));
-        assert_eq!(
-            panes[1].1.composition().unwrap().sections,
-            vec!["downloads"]
-        );
-        assert_eq!(panes[0].2, GraphId::from_uuid(uuid::Uuid::from_u128(1)));
-        assert_eq!(restored.split_at(&[]).unwrap().1, 0.66);
-        let lenses = load_lens_spaces(&dir).unwrap().unwrap();
-        assert_eq!(lenses, vec![Some(restored.clone()), None]);
-        save_frisket_layout(&dir, &restored).unwrap();
-        save_lens_spaces(&dir, &lenses).unwrap();
-        for filename in [FRAME_FILE, WINDOWS_FILE] {
-            let saved = fs::read_to_string(dir.join(filename)).unwrap();
-            assert!(!saved.contains("Apparatus") && !saved.contains("Steward"));
-            assert!(saved.contains("Inspector") && saved.contains("downloads"));
-        }
-        assert_eq!(load_frisket_layout(&dir).unwrap(), Some(restored));
-        fs::remove_dir_all(dir).unwrap();
+    fn steward_panes_still_restore_as_downloads() {
+        let content: PaneContent = serde_json::from_str("\"Steward\"").unwrap();
+        assert_eq!(content.composition().unwrap().sections, vec!["downloads"]);
+        assert!(serde_json::from_str::<PaneContent>("\"Apparatus\"").is_err());
     }
     #[test]
     fn configured_gloss_section_order_survives_frame_and_lens_save() {

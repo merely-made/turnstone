@@ -16,7 +16,6 @@ enum SavedContent {
     Orrery,
     Gloss(PaneComposition),
     Roster,
-    #[serde(alias = "Apparatus")]
     Inspector,
     Trail,
     Steward,
