@@ -410,9 +410,6 @@ pub use page_zoom_display::page_zoom_display;
 #[path = "canonical_viewer_override.rs"]
 mod canonical_viewer_override;
 use canonical_viewer_override::canonical_viewer_override;
-#[path = "migrate_retired_viewer_overrides.rs"]
-mod migrate_retired_viewer_overrides;
-use migrate_retired_viewer_overrides::migrate_retired_viewer_overrides;
 #[path = "focused_caption.rs"]
 mod focused_caption;
 pub use focused_caption::focused_caption;

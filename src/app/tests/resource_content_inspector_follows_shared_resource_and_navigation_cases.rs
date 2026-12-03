@@ -272,22 +272,6 @@ fn stale_or_failed_source_capture_completion_never_attaches_a_reference() {
 }
 
 #[test]
-fn retired_static_viewer_pins_migrate_to_livery() {
-    let node = uuid::Uuid::new_v4();
-    let mut states = crate::session::browser_node_state::BrowserNodeStates::new();
-    states.entry(node).viewer_override = Some(inker::routing::ENGINE_GENET_WEB.to_string());
-
-    assert!(migrate_retired_viewer_overrides(&mut states));
-    assert_eq!(
-        states
-            .get(node)
-            .and_then(|state| state.viewer_override.as_deref()),
-        Some(inker::routing::ENGINE_GENET_LIVERY)
-    );
-    assert!(!migrate_retired_viewer_overrides(&mut states));
-}
-
-#[test]
 fn binary_page_response_becomes_durable_download_custody() {
     let mut app = App::test_stub();
     let url = "gemini://capsule.test/archive.bin";

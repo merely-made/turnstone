@@ -1,0 +1,143 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+use super::*;
+use crate::observe::AppEvent;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use uuid::Uuid;
+
+/// A session this build saved, with one page in it and no app holding it.
+struct Saved {
+    root: tempfile::TempDir,
+    id: crate::panes::SessionId,
+    dir: PathBuf,
+    node: Uuid,
+}
+
+fn opened(effects: &[Effect]) -> crate::panes::SessionId {
+    effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::SwitchSession { id } => Some(*id),
+            _ => None,
+        })
+        .unwrap()
+}
+
+impl Saved {
+    fn new() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = App::test_stub_at(root.path().to_path_buf());
+        app.sessions = session::load_manifests(root.path());
+        let id = opened(&app.update(Action::NewSession));
+        app.adopt_session(id);
+        let key = app.graph_runtimes.visit("https://old-form.test/page");
+        let node = app.graph_runtimes.graph().get_node(key).unwrap().id;
+        app.persist_session_graph().unwrap();
+        let dir = app.session_dir();
+        Self {
+            root,
+            id,
+            dir,
+            node,
+        }
+    }
+
+    /// A later run over the same root.
+    fn reopen(&self) -> App {
+        let mut app = App::test_stub_at(self.root.path().to_path_buf());
+        app.sessions = session::load_manifests(self.root.path());
+        app.take_events();
+        app.adopt_session(self.id);
+        app
+    }
+
+    fn files(&self) -> BTreeMap<PathBuf, Vec<u8>> {
+        std::fs::read_dir(&self.dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.is_file() && path.extension().is_none_or(|e| e != "lock"))
+            .map(|path| (path.clone(), std::fs::read(&path).unwrap()))
+            .collect()
+    }
+
+    /// The session is refused by `file`'s name, nothing in its folder moves,
+    /// and a new session still starts beside it.
+    fn assert_refused(&self, file: &Path, form: &str) {
+        let before = self.files();
+        let mut app = self.reopen();
+        assert!(app.session_load_refused(), "{form}: the session is refused");
+        let error = app
+            .take_events()
+            .into_iter()
+            .find_map(|event| match event {
+                AppEvent::SessionLoadRefused { error } => Some(error),
+                _ => None,
+            })
+            .expect("the refusal is an event");
+        assert!(error.contains(&file.display().to_string()), "{error}");
+        assert!(error.contains(form), "{error}");
+        assert!(app.persist_session_graph().is_err());
+        assert_eq!(self.files(), before, "{form}: refused, not rewritten");
+        let fresh = opened(&app.update(Action::NewSession));
+        app.adopt_session(fresh);
+        assert!(!app.session_load_refused(), "a new session starts");
+        app.persist_session_graph().unwrap();
+        assert_eq!(self.files(), before, "{form}: the old session stays");
+    }
+
+    fn assert_opens(&self) {
+        let app = self.reopen();
+        assert!(!app.session_load_refused());
+        assert!(
+            app.graph_runtimes
+                .graph()
+                .get_node_by_id(self.node)
+                .is_some()
+        );
+    }
+
+    fn edit_facets(&self, edit: impl FnOnce(&mut pandect::NodeFacetStore)) -> PathBuf {
+        let mut facets = pandect::load_node_facets(&self.dir).unwrap().unwrap();
+        edit(&mut facets);
+        pandect::save_node_facets(&self.dir, &facets).unwrap();
+        pandect::node_facets_path(&self.dir).to_path_buf()
+    }
+}
+
+#[test]
+fn a_session_this_build_saved_opens() {
+    Saved::new().assert_opens();
+}
+
+/// The engine is gone, so the page fails by name; the choice is not changed.
+#[test]
+fn a_saved_genet_web_viewer_is_kept_as_saved() {
+    let engine = inker::routing::ENGINE_GENET_WEB;
+    let saved = Saved::new();
+    saved.edit_facets(|facets| {
+        let mut states = crate::session::browser_node_state::BrowserNodeStates::new();
+        states.entry(saved.node).viewer_override = Some(engine.into());
+        crate::session::web_facets::write_web_states(facets, &states);
+    });
+    let app = saved.reopen();
+    assert!(!app.session_load_refused());
+    assert_eq!(
+        app.browser
+            .get(saved.node)
+            .unwrap()
+            .viewer_override
+            .as_deref(),
+        Some(engine)
+    );
+    let error = crate::shell::standard_content_engines()
+        .spawn(
+            engine,
+            &inker::SessionSpawnRequest::new("https://old-form.test/page"),
+        )
+        .err()
+        .expect("no engine answers to it")
+        .to_string();
+    assert!(error.contains(engine), "{error}");
+}
