@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use pandect::GraphSessionManifest;
 use sceno::{Arrangement, Spiral};
 
 // Future-supplier controls: these require the coordinated immutable
@@ -249,33 +250,20 @@ fn temp_root(label: &str) -> PathBuf {
     dir
 }
 
-/// The flat single-session layout migrates into `sessions/<id>/` exactly
-/// once: the sidecars MOVE (the flat graph is gone), the manifest is
-/// written, and `pick_session` finds the minted session. A second boot
-/// with a populated store migrates nothing.
+/// A session at the root is refused by name, stays where it is, and leaves
+/// the manifest set empty, so boot mints a new session.
 #[test]
-fn flat_layout_migrates_into_sessions_once() {
-    let root = temp_root("migrate");
-    std::fs::write(root.join(session_graph_store::GRAPH_FILE), b"{}").unwrap();
-    std::fs::write(root.join(frisket_store::FRAME_FILE), b"{}").unwrap();
-
-    let mut store = load_manifests(&root);
-    let id = migrate_flat_layout(&root, &mut store).expect("the flat layout migrates");
-    let dir = session_dir(&root, id);
-    assert!(dir.join(session_graph_store::GRAPH_FILE).exists());
-    assert!(dir.join(frisket_store::FRAME_FILE).exists());
-    assert!(dir.join("manifest.json").exists());
-    assert!(
-        !root.join(session_graph_store::GRAPH_FILE).exists(),
-        "the flat graph MOVED, not copied"
-    );
-    assert_eq!(store.len(), 1);
-    assert_eq!(pick_session(&root, &store), Some(id));
-
-    // Reload from disk (a second boot): nothing migrates again.
-    let mut store2 = load_manifests(&root);
-    assert_eq!(store2.len(), 1);
-    assert_eq!(migrate_flat_layout(&root, &mut store2), None);
+fn a_flat_session_is_refused_by_name_and_left_alone() {
+    let root = temp_root("flat");
+    assert_eq!(flat_layout_refusal(&root), None);
+    let graph = root.join(session_graph_store::GRAPH_FILE);
+    std::fs::write(&graph, b"{}").unwrap();
+    let store = load_manifests(&root);
+    let error = flat_layout_refusal(&root).expect("the old layout is refused");
+    assert!(error.contains(&graph.display().to_string()), "{error}");
+    assert!(error.contains("a session outside sessions/"), "{error}");
+    assert_eq!(pick_session(&root, &store), None);
+    assert_eq!(std::fs::read(&graph).unwrap(), b"{}");
 }
 
 /// The current-session marker round-trips, and a stale marker (a session

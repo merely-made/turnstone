@@ -102,7 +102,7 @@ impl Saved {
         let mut facets = pandect::load_node_facets(&self.dir).unwrap().unwrap();
         edit(&mut facets);
         pandect::save_node_facets(&self.dir, &facets).unwrap();
-        pandect::node_facets_path(&self.dir).to_path_buf()
+        pandect::node_facets_path(&self.dir)
     }
 }
 

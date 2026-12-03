@@ -5,11 +5,10 @@ use super::*;
 
 impl App {
     /// Boot the app state (rung 6's second half: multi-session): load the
-    /// manifest set, migrate the flat single-session layout if this profile
-    /// predates `sessions/`, pick the session to open (recorded current,
-    /// else most recent, else mint one), adopt it wholesale, then layer the
-    /// launch address or the first-run sample graph on top. Returns the
-    /// state plus the boot effects.
+    /// manifest set, pick the session to open (recorded current, else most
+    /// recent, else mint one), adopt it wholesale, then layer the launch
+    /// address or the first-run sample graph on top. Returns the state plus
+    /// the boot effects.
     pub fn boot(address: Option<&str>) -> (Self, Vec<Effect>) {
         let data_root = session::default_turnstone_root();
         let _ = std::fs::create_dir_all(&data_root);
@@ -32,9 +31,8 @@ impl App {
         // Pre-overmap manifests minted nil root_graph_ids; the container id
         // must be real (scene.* facet key + overmap identity), so heal at boot.
         session::heal_nil_graph_ids(&mut sessions);
-        let migrated = session::migrate_flat_layout(&data_root, &mut sessions);
-        let picked = migrated.or_else(|| session::pick_session(&data_root, &sessions));
-        let (session_id, minted) = match picked {
+        let flat_refusal = session::flat_layout_refusal(&data_root);
+        let (session_id, minted) = match session::pick_session(&data_root, &sessions) {
             Some(id) => (id, false),
             None => (Self::mint_session(&data_root, &mut sessions), true),
         };
@@ -157,6 +155,10 @@ impl App {
         };
         if app.identity.is_none() {
             app.events.push(AppEvent::ProfileIdentityPending);
+        }
+        if let Some(error) = flat_refusal {
+            tracing::warn!(%error, "session at the data root refused");
+            app.events.push(AppEvent::SessionLoadRefused { error });
         }
         let mut effects = app.adopt_session(session_id);
         if !app.session_load_refused()

@@ -6,10 +6,9 @@
 
 //! The persistence port: where turnstone's data lives and how sessions
 //! save/load. Multi-session since rung 6's second half: each session owns
-//! `sessions/<id>/` (graph.json, frame.json, workbench.json,
-//! browser_nodes.json, windows.json, manifest.json); the manifest set is
-//! pandect's `ManifestStore`, and the flat single-session layout
-//! this port started on migrates in on first boot.
+//! `sessions/<id>/` (graph.json, facets.json, workspace.json, workbench.json,
+//! window-workspaces.json, manifest.json); the manifest set is `ManifestStore`.
+//! A file in a form this build no longer reads is refused by name.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +19,7 @@ use image::ImageEncoder;
 // out of pandect with the pane model).
 use crate::panes::store as frisket_store;
 use kernel::graph::Graph;
-use pandect::{GraphSessionManifest, session_graph_store};
+use pandect::session_graph_store;
 use crate::session::manifest_store::{ManifestStore};
 use sceno::Score;
 
@@ -28,8 +27,6 @@ use sceno::Score;
 /// session a restart reopens. Best-effort, like every sidecar.
 const CURRENT_SESSION_FILE: &str = "current_session";
 
-/// The sidecar files a session owns (the flat layout's file set, and each
-/// session directory's).
 const PROJECTION_SCORE_FILE: &str = "projection-score.json";
 const VIEW_INTENT_FILE: &str = "view-intent.json";
 pub const PLACE_FILE: &str = "place.json";
@@ -40,20 +37,6 @@ pub const PLACE_COLLECTION_FILE: &str = "place-collection.json";
 /// carry onto the wire. Its presence, not the binding's absence, is what
 /// `Left` reads on.
 pub const PLACE_LEFT_FILE: &str = "place-left.json";
-
-const SESSION_FILES: [&str; 11] = [
-    session_graph_store::GRAPH_FILE,
-    frisket_store::FRAME_FILE,
-    frisket_store::LEGACY_FRAME_FILE,
-    WORKBENCH_FILE,
-    crate::session::browser_node_state::BROWSER_NODES_FILE,
-    frisket_store::WINDOWS_FILE,
-    frisket_store::LEGACY_WINDOWS_FILE,
-    PROJECTION_SCORE_FILE,
-    VIEW_INTENT_FILE,
-    PLACE_FILE,
-    PLACE_COLLECTION_FILE,
-];
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -178,9 +161,9 @@ pub use load_projection_score::load_projection_score;
 #[path = "session/view_intent_path.rs"]
 mod view_intent_path;
 pub use view_intent_path::view_intent_path;
-#[path = "session/migrate_flat_layout.rs"]
-mod migrate_flat_layout;
-pub use migrate_flat_layout::migrate_flat_layout;
+#[path = "session/flat_layout_refusal.rs"]
+mod flat_layout_refusal;
+pub use flat_layout_refusal::flat_layout_refusal;
 #[path = "session/try_load_session_graph.rs"]
 mod try_load_session_graph;
 pub(crate) use try_load_session_graph::try_load_session_graph;
