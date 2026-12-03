@@ -345,3 +345,71 @@ fn an_arrangement_outside_a_saved_scene_is_refused() {
     });
     saved.assert_refused(&facets, form);
 }
+
+/// The reading file refuses on its own: the session opens, and nothing saves over it.
+#[test]
+fn a_scope_bookmark_that_is_only_its_anchor_is_refused() {
+    use crate::scope_navigation::{ScopeBookmark, ScopeLevel, ScopePlace};
+    fn bare(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Object(fields) => {
+                if let Some(anchor) = fields.get_mut("anchor")
+                    && anchor.get("reading").is_some()
+                {
+                    *anchor = anchor["reading"].take();
+                }
+                fields.values_mut().for_each(bare);
+            },
+            serde_json::Value::Array(items) => items.iter_mut().for_each(bare),
+            _ => {},
+        }
+    }
+    let saved = Saved::new();
+    let mut reading = crate::reading_view::ReadingState::default();
+    let anchor = tabard::ReadingAnchor {
+        source: "https://old-form.test/page".into(),
+        revision: 1,
+        text: 3,
+        offset: 0,
+        exact: "A retained passage".into(),
+        prefix: String::new(),
+        suffix: String::new(),
+        line_offset: 0.0,
+        fallback_y: 300.0,
+    };
+    reading
+        .scope
+        .navigation
+        .visit(cambium::scope_navigation::ScopeVisit {
+            place: ScopePlace {
+                level: ScopeLevel::Document,
+                graph: crate::panes::GraphId::from_uuid(Uuid::from_u128(7)),
+                root: Some(saved.node),
+                focus: Some(saved.node),
+                contexts: None,
+            },
+            camera: None,
+            anchor: Some(ScopeBookmark {
+                reading: Some(anchor),
+                ..Default::default()
+            }),
+        });
+    reading.save(&saved.dir).unwrap();
+    // The bookmark as this build writes it opens.
+    assert_eq!(saved.reopen().reading.load_error, None);
+    let path = saved.dir.join("reading-projections.json");
+    let mut wire = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    bare(&mut wire);
+    std::fs::write(&path, serde_json::to_vec(&wire).unwrap()).unwrap();
+    let before = saved.files();
+    let app = saved.reopen();
+    assert!(!app.session_load_refused());
+    let error = app.reading.load_error.clone().expect("refused");
+    assert!(error.contains(&path.display().to_string()), "{error}");
+    assert!(
+        error.contains("a scope bookmark that is only its anchor"),
+        "{error}"
+    );
+    assert!(app.reading.save(&app.session_dir()).is_err());
+    assert_eq!(saved.files()[&path], before[&path], "left as it is");
+}

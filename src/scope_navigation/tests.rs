@@ -409,7 +409,7 @@ fn a_cold_current_visit_uses_the_latest_saved_reading_position() {
 }
 
 #[test]
-fn legacy_scope_anchors_load_and_malformed_bookmarks_are_not_silently_dropped() {
+fn bare_anchors_and_malformed_bookmarks_are_not_silently_dropped() {
     let anchor = tabard::ReadingAnchor {
         source: "https://scope.test/a".into(),
         revision: 42,
@@ -421,11 +421,18 @@ fn legacy_scope_anchors_load_and_malformed_bookmarks_are_not_silently_dropped() 
         line_offset: 0.0,
         fallback_y: 300.0,
     };
-    let legacy = serde_json::to_value(&anchor).unwrap();
-    let bookmark: ScopeBookmark = serde_json::from_value(legacy.clone()).unwrap();
-    assert_eq!(bookmark.reading, Some(anchor));
-    let mut invalid = legacy;
-    invalid["text"] = serde_json::json!({"invalid":"number"});
+    let bare = serde_json::to_value(&anchor).unwrap();
+    assert!(serde_json::from_value::<ScopeBookmark>(bare).is_err());
+    let bookmark = ScopeBookmark {
+        reading: Some(anchor),
+        ..Default::default()
+    };
+    let mut invalid = serde_json::to_value(&bookmark).unwrap();
+    assert_eq!(
+        serde_json::from_value::<ScopeBookmark>(invalid.clone()).unwrap(),
+        bookmark
+    );
+    invalid["reading"]["text"] = serde_json::json!({"invalid":"number"});
     assert!(serde_json::from_value::<ScopeBookmark>(invalid).is_err());
 }
 

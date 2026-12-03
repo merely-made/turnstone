@@ -70,6 +70,22 @@ struct Choice {
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
 }
+/// Whether a saved visit's `anchor` is the reading anchor itself, not a bookmark.
+fn bare_anchor(saved: &serde_json::Value) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(fields) => {
+                fields
+                    .get("anchor")
+                    .is_some_and(|anchor| anchor.get("source").is_some())
+                    || fields.values().any(visit)
+            },
+            serde_json::Value::Array(items) => items.iter().any(visit),
+            _ => false,
+        }
+    }
+    saved.get("scope").is_some_and(visit)
+}
 impl App {
     pub(crate) fn reopen_closed_reading(&mut self) -> Vec<Effect> {
         while let Some(closed) = self.reading.closed.pop_back() {
@@ -161,7 +177,13 @@ impl ReadingState {
                 choices,
                 trails,
                 scope,
-            } = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            } = serde_json::from_slice(&bytes).map_err(|e| {
+                if serde_json::from_slice(&bytes).is_ok_and(|saved| bare_anchor(&saved)) {
+                    crate::old_form::refusal(&path, "a scope bookmark that is only its anchor")
+                } else {
+                    e.to_string()
+                }
+            })?;
             if choices.len() > 1024 || trails.len() > 128 {
                 return Err("Too many reading projections".into());
             }
