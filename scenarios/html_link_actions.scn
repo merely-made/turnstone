@@ -1,0 +1,72 @@
+# Run at 2x Windows display scale with a fresh TURNSTONE_ROOT. Serve
+# scenarios/fixtures/html_link_actions over HTTP and set HTML_LINK_FIXTURE
+# to its base URL. Keep alone must make no request for target.html.
+settle 12
+key escape
+resize 1180 800
+open ${HTML_LINK_FIXTURE}/index.html
+settle 60
+act Toggle live content
+settle 30
+assert content-live
+assert nodes == 13
+
+move-at 1100 167
+settle 4
+assert link-preview /before.html
+scroll 1300 600 650
+settle 18
+assert link-preview none
+
+# Keep a new link without moving the mouse onto it first.
+right-click-at 1100 891
+settle 4
+assert a11y Open link in a new tile
+assert a11y Copy link address
+assert a11y Keep link on Map
+capture html_link_actions
+key down
+key down
+key enter
+settle 10
+assert nodes == 14
+assert content-live
+assert focused /index.html
+capture html_link_kept
+
+# Adjacent text opens the ordinary palette even when status reports a link.
+move-at 1100 891
+settle 4
+assert link-preview /target.html
+right-click-at 1460 891
+type zzunmatched
+assert suggestions == 1
+assert snap suggestions == no matching action
+key escape
+
+# Exercise Copy via the second row before opening the destination.
+right-click-at 1100 891
+settle 4
+key down
+key enter
+assert omnibar closed
+assert nodes == 14
+
+# Opening the same link explicitly follows it into a new tile.
+right-click-at 1100 891
+key enter
+settle 40
+assert nodes == 15
+assert focused /target.html
+assert link-preview none
+act Toggle live content
+settle 30
+assert content-live
+
+# The destination is displayed under the same pointer coordinate.
+right-click-at 1100 891
+type zzunmatched
+assert suggestions == 1
+assert snap suggestions == no matching action
+key escape
+assert snap capture-errors == 0

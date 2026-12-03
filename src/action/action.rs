@@ -407,11 +407,10 @@ pub enum Action {
         command: bool,
     },
     /// Open the command set as a small palette at a pointer position in
-    /// window pixels. `page` is the page under the pointer, whose hovered
-    /// link leads the rows (D21).
+    /// window pixels. A link hit carries its source page and resolved address.
     OmnibarOpenAt {
         at: (f32, f32),
-        page: Option<uuid::Uuid>,
+        link: Option<(uuid::Uuid, String)>,
     },
     /// Dismiss the omnibar without committing.
     OmnibarClose,

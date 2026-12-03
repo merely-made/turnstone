@@ -16,10 +16,10 @@ pub(in super::super) fn dispatch_primary_context_press(
         return false;
     }
     // The pointer palette (D21): a page under the pointer offers its link.
-    let page = hit.and_then(|hit| match hit.kind {
-        SurfaceKind::Content(node) => Some(node),
+    let link = hit.and_then(|hit| match hit.kind {
+        SurfaceKind::Content(node) => host.pointer_context_link(hit).map(|url| (node, url)),
         _ => None,
     });
-    dispatch_primary_action_press(host, Action::OmnibarOpenAt { at, page });
+    dispatch_primary_action_press(host, Action::OmnibarOpenAt { at, link });
     true
 }

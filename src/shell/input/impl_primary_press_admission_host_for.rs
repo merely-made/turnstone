@@ -18,6 +18,13 @@ impl PrimaryPressAdmissionHost for Shell {
     fn pointer_press_action(&mut self, action: Action) {
         self.act(action);
     }
+    fn pointer_context_link(&mut self, hit: crate::surface::HitResult) -> Option<String> {
+        let crate::surface::SurfaceKind::Content(node) = hit.kind else {
+            return None;
+        };
+        self.document_link_at(node, hit.id, hit.local).flatten()
+    }
+
     fn pointer_omnibar_open(&self) -> bool {
         self.app.omnibar.open
     }

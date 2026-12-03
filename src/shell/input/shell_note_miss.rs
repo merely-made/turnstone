@@ -97,6 +97,7 @@ impl Shell {
         if let Some(hit) = crate::surface::hit_test(&plan, self.app.focus, x, y)
             && let crate::surface::SurfaceKind::Content(node) = hit.kind
         {
+            self.reset_surface_cursor();
             self.content_wheel(0, hit.id, node, hit.local, (dx, dy));
             return;
         }

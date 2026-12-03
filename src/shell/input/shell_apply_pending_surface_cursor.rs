@@ -37,10 +37,7 @@ impl Shell {
 
     pub(in super::super) fn reset_surface_cursor(&mut self) {
         let preview_changed = self.app.set_link_preview(None);
-        if self.hovered_surface.take().is_none() {
-            if preview_changed {
-                self.request_redraw();
-            }
+        if self.hovered_surface.take().is_none() && !preview_changed {
             return;
         }
         if let Some(window) = self.window.as_ref() {
@@ -120,7 +117,7 @@ impl Shell {
                 }
                 self.act(Action::OmnibarOpenAt {
                     at: (x, y),
-                    page: None,
+                    link: None,
                 });
             }
         }

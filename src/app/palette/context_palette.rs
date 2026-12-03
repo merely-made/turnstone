@@ -13,18 +13,16 @@ const COPY_LINK: &str = "Copy link address";
 const KEEP_LINK: &str = "Keep link on Map";
 
 impl App {
-    /// Open the pointer palette at `at`. `page` is the page under the
-    /// pointer; the link hovered on it, if any, leads the rows.
+    /// Open the pointer palette at `at` with the current link hit, if any.
     pub(in super::super) fn open_context_palette(
         &mut self,
         at: (f32, f32),
-        page: Option<Uuid>,
+        link: Option<(Uuid, String)>,
     ) -> Vec<Effect> {
         let focus = match self.focus {
             FocusTarget::Chrome => self.focus_after_omnibar(),
             focus => focus,
         };
-        let link = page.zip(self.link_preview.clone());
         let effects = self.open_omnibar(true);
         // A refused session load keeps the centred card, its one way out.
         if !self.session_load_refused() {
@@ -146,10 +144,11 @@ mod tests {
     #[test]
     fn a_right_click_opens_the_command_set_at_the_pointer() {
         let mut app = App::test_stub();
-        let (member, focus) = page(&mut app, "https://first.test/");
+        let (_, focus) = page(&mut app, "https://first.test/");
+        app.set_link_preview(Some("https://stale.test/".into()));
         app.update(Action::OmnibarOpenAt {
             at: (40.0, 50.0),
-            page: Some(member),
+            link: None,
         });
         let context = app.omnibar.context.clone().unwrap();
         assert_eq!((context.at, context.focus, context.link), ((40.0, 50.0), focus, None));
@@ -188,10 +187,9 @@ mod tests {
         let (member, focus) = page(&mut app, "https://first.test/");
         let link = "https://first.test/next".to_string();
         let open = |app: &mut App| {
-            app.set_link_preview(Some(link.clone()));
             app.update(Action::OmnibarOpenAt {
                 at: (40.0, 50.0),
-                page: Some(member),
+                link: Some((member, link.clone())),
             });
         };
         open(&mut app);
@@ -208,6 +206,16 @@ mod tests {
         let graph = app.graph_runtimes.graph();
         assert_eq!(graph.node_count(), count + 1);
         let kept = graph.get_node_by_url(&link).unwrap().1.id;
+        let source_key = graph.get_node_key_by_id(member).unwrap();
+        let kept_key = graph.get_node_key_by_id(kept).unwrap();
+        let hyperlink = mere::model::RelationSelector::predicate(mere::profile::core::iri(
+            mere::profile::core::ids::REL_HYPERLINK,
+        ));
+        assert!(
+            graph
+                .projected_relations_between(source_key, kept_key)
+                .any(|(_, relation)| relation.has_relation(&hyperlink))
+        );
         assert!(app.node_is_kept(kept) && !app.node_is_kept(member));
         assert_eq!(app.graph_runtimes.focused_member(), Some(member), "selection stays");
         assert_eq!(app.focus, focus, "and so does the page's focus");

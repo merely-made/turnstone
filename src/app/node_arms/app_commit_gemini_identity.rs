@@ -275,6 +275,7 @@ impl App {
             effects.push(Effect::Redraw);
             return effects;
         };
+        self.link_preview = None;
         self.history.visit(url.clone());
         effects.push(Effect::Redraw);
         if local_recording {
