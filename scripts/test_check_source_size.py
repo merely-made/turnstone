@@ -25,7 +25,7 @@ class SourceSizeTests(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("// line\n" * 601)
-            self.assertEqual({str(p) for p, _ in violations(root)},
+            self.assertEqual({p.as_posix() for p, _ in violations(root)},
                              {"tests/control.rs", "examples/control.rs", "build.rs", "sandbox_bootstrap_win/src/lib.rs"})
 
 

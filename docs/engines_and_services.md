@@ -1,13 +1,14 @@
 # Engines and services
 
-Moved from `README.md` on 2026-11-30. The text is unchanged apart from link paths.
-
 ## Services
 
 `cargo run --release --features audio,authoring` composes those two services;
-`full-services` admits the service set above. It does not enable the optional
-foreign browser engines, NomadNet, Piccolo, or Wasmtime. Identity unlock,
-session configuration and unused-service teardown do not start the audio or
+`full-services` admits all eight services. Foreign browser engines, NomadNet,
+Piccolo control scripts and the Wasm participant host each require their own feature.
+The default desktop mod and command-pack hosts use Wasmtime. Invited graphs use
+`graphshell-host/coop`, which enables `custody-client`, `native` and
+`webrtc-join`. Turnstone's Places and private sharing workers require `peers`.
+Identity unlock, session configuration and unused-service teardown do not start the audio or
 peer workers. Pure document, retention, custody and saved-pane contracts stay
 available in the default build. Knot's blob evidence store currently uses its
 supplier's `peers` feature; `authoring` admits that assembly without installing

@@ -201,6 +201,16 @@ Mark answered “proceed!” to the recommendation to keep MereView as the rende
 
   Links: area panes · plans graphshell-synthesis P3 · summary MereView renders the graph and Inspect routes record submissions to its owner
 
+- **D33. Desktop mods and invited graphs stay in the default build (Mark, 2026-12-03).**
+
+Mark ruled “Keep both features in the default build and check their actual dependency paths”.
+Desktop mod and command-pack hosts supply Wasmtime. Invited graphs acquire peer transport through
+`graphshell-host/coop`. The local composition check follows Cargo's resolved paths, including other
+callers of a shared crate. The Wasm participant host and the Places service retain their explicit
+feature selections. This refines D32 for the invited graph's host dependencies.
+
+  Links: area panes · draws on graphshell-synthesis D32 · plans graphshell-synthesis P3 · summary Desktop mods and invited graphs keep their default dependency paths
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:

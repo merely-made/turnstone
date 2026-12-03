@@ -419,8 +419,8 @@ audio = ["redshank-playback/native"]
 # with a typed refusal; address parsing and the Micron projection stay built.
 nomadnet = ["dep:retinue"]
 # The wasm participant lane (participant gate B3): an `app-core` component acts
-# through the action envelope, ring-gated per emission. Opt-in like piccolo
-# so an ordinary browser build carries no wasm runtime.
+# through the action envelope, ring-gated per emission. Desktop mod hosts
+# also use Wasmtime, independently of this participant feature.
 wasm = ["dep:app-host", "dep:wasmtime"]
 # Piccolo drives Turnstone's capability-scoped control scripts. It is kept
 # opt-in so the browser host's ordinary build carries no scripting runtime.

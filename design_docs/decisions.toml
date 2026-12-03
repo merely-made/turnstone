@@ -39,3 +39,11 @@ source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
 area = "panes"
 summary = "MereView renders the graph and Inspect routes record submissions to its owner"
 plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D33"]
+title = "Desktop mods and invited graphs stay in the default build (Mark, 2026-12-03)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Desktop mods and invited graphs keep their default dependency paths"
+draws_on = ["graphshell-synthesis D32"]
+plans = ["graphshell-synthesis"]
