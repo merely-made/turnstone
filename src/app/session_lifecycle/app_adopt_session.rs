@@ -302,24 +302,6 @@ impl App {
             self.time_watches,
             self.deadbands,
         ) = crate::denizen::load_watches(&self.session_dir());
-        // One-time heal for bindings written before the containment ruling:
-        // move the world pointer onto the node (journaled through the spine)
-        // and rewrite the facet without it.
-        for (member, log_id) in std::mem::take(&mut self.denizens.legacy_heals) {
-            let _ = self
-                .graph_runtimes
-                .set_node_nested_for(member, Some(kernel::graph::LogId::new(log_id)));
-            if let Some(binding) =
-                crate::denizen::denizen_facets::read_denizen_binding(self.graph_runtimes.facets(), member)
-            {
-                if let Err(error) = self
-                    .graph_runtimes
-                    .edit_facets(|facets| crate::denizen::denizen_facets::write_denizen_binding(facets, member, &binding))
-                {
-                    tracing::warn!(%error, %member, "participant binding could not be migrated");
-                }
-            }
-        }
         // Session-scoped view state resets.
         self.omnibar = OmnibarState::default();
         self.document_find = crate::document_find::DocumentFindState::default();

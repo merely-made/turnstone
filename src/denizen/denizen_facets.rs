@@ -41,10 +41,8 @@ use pandect::{AcceptAll, FacetId, NodeFacetStore};
 
 /// Facet id of a node's participant binding. Payload:
 /// `{"subject": hex, "kind": kebab-case}` — one coherent record, the
-/// `arrangement.material` precedent, not fragment facets. (Bindings written
-/// before the containment ruling also carried `"nested_log"`; it reads as
-/// [`DenizenBinding::legacy_nested_log`] for the one-time heal into
-/// `Node.nested` and is never written again.)
+/// `arrangement.material` precedent, not fragment facets. A binding that names
+/// its world itself (`"nested_log"`) is refused ([`names_its_own_world`]).
 pub const DENIZEN_BINDING: &str = "denizen.binding";
 
 /// What kind of participant a node hosts. Descriptive metadata, never a second
@@ -78,11 +76,6 @@ pub struct DenizenBinding {
     /// The participant's keyholder identity: lowercase hex of the 32-byte public
     /// key (matches `servitor::Subject::to_hex`). Hand-inspectable in the JSON.
     pub subject: String,
-    /// LEGACY: the nested-graph log id a pre-containment-ruling binding
-    /// carried. Read-only — loads so a host can heal it into `Node.nested`
-    /// on adopt; [`write_denizen_binding`] never writes it back.
-    #[serde(default, rename = "nested_log", skip_serializing)]
-    pub legacy_nested_log: String,
     /// What kind of participant this is.
     #[serde(default)]
     pub kind: DenizenKind,
@@ -93,7 +86,6 @@ impl DenizenBinding {
     pub fn new(subject: impl Into<String>, kind: DenizenKind) -> Self {
         Self {
             subject: subject.into(),
-            legacy_nested_log: String::new(),
             kind,
         }
     }
@@ -151,6 +143,21 @@ pub fn read_denizen_bindings(store: &NodeFacetStore) -> Vec<(Uuid, DenizenBindin
 /// Whether `node` carries a (well-formed) participant binding.
 pub fn is_denizen(store: &NodeFacetStore, node: Uuid) -> bool {
     read_denizen_binding(store, node).is_some()
+}
+
+/// Whether a binding names a world that its node does not bear: the form
+/// before `Node.nested`.
+pub fn names_its_own_world(graph: &kernel::graph::Graph) -> bool {
+    let facet = FacetId::new(DENIZEN_BINDING);
+    graph.facets().iter().any(|(id, facets)| {
+        facets
+            .get(&facet)
+            .and_then(|binding| binding.get("nested_log")?.as_str())
+            .is_some_and(|log| !log.is_empty())
+            && graph
+                .get_node_by_id(*id)
+                .is_none_or(|(_, node)| node.nested.is_none())
+    })
 }
 
 fn parse_binding(value: &serde_json::Value) -> Option<DenizenBinding> {
@@ -239,49 +246,13 @@ mod tests {
             .set(
                 id,
                 FacetId::new(DENIZEN_BINDING),
-                serde_json::json!({"subject": "aa", "nested_log": "x", "kind": "oracle"}),
+                serde_json::json!({"subject": "aa", "kind": "oracle"}),
                 &AcceptAll,
             )
             .unwrap();
         assert_eq!(
             read_denizen_binding(&store, id).unwrap().kind,
             DenizenKind::Unknown
-        );
-    }
-
-    #[test]
-    fn a_legacy_binding_reads_its_nested_log_but_never_writes_it_back() {
-        // A binding written before the containment ruling carried the world's
-        // log id; it loads for the one-time heal into `Node.nested`, and a
-        // rewrite drops it (structure lives on the node now).
-        let mut store = NodeFacetStore::new();
-        let id = Uuid::from_u128(0xa);
-        store
-            .set(
-                id,
-                FacetId::new(DENIZEN_BINDING),
-                serde_json::json!({
-                    "subject": "aa".repeat(32),
-                    "nested_log": "servitor.trail-keeper",
-                    "kind": "servitor",
-                }),
-                &AcceptAll,
-            )
-            .unwrap();
-        let legacy = read_denizen_binding(&store, id).unwrap();
-        assert_eq!(legacy.legacy_nested_log, "servitor.trail-keeper");
-
-        write_denizen_binding(&mut store, id, &legacy);
-        let rewritten = store
-            .get(&id, &FacetId::new(DENIZEN_BINDING))
-            .expect("still bound");
-        assert!(
-            rewritten.get("nested_log").is_none(),
-            "the legacy field is gone"
-        );
-        assert_eq!(
-            read_denizen_binding(&store, id).unwrap().subject,
-            "aa".repeat(32)
         );
     }
 

@@ -51,5 +51,11 @@ pub(crate) fn try_load_session_graph_locked(
             .install_facets(canonical)
             .map_err(|error| format!("canonical graph facets could not be restored: {error}"))?;
     }
+    if crate::denizen::denizen_facets::names_its_own_world(&graph) {
+        return Err(crate::old_form::refusal(
+            &pandect::node_facets_path(data_root),
+            "a participant binding that names its own world",
+        ));
+    }
     Ok(Some(LoadedSessionGraph { graph, placement }))
 }

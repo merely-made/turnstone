@@ -203,3 +203,19 @@ fn a_tag_named_keep_is_not_the_old_form() {
     drop(app);
     saved.assert_opens();
 }
+
+#[test]
+fn a_participant_binding_that_names_its_own_world_is_refused() {
+    let saved = Saved::new();
+    let facets = saved.edit_facets(|facets| {
+        facets
+            .set(
+                saved.node,
+                portolan::FacetId::new(crate::denizen::denizen_facets::DENIZEN_BINDING),
+                serde_json::json!({"subject": "aa".repeat(32), "nested_log": "trail-keeper"}),
+                &portolan::AcceptAll,
+            )
+            .unwrap();
+    });
+    saved.assert_refused(&facets, "a participant binding that names its own world");
+}

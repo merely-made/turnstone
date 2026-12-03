@@ -445,12 +445,11 @@ fn fork_carries_denizen_worlds_as_real_copies() {
         crate::denizen::nested_log_path(&app.session_dir(), &world_id).is_file(),
         "the donor keeps its own"
     );
-    // The fork rebuilds a full resident from its OWN dir, no legacy heal.
+    // The fork rebuilds a full resident from its OWN dir.
     let fork_facets = session::load_node_facets(&fork_dir).expect("fork facets persisted");
     let rebuilt =
         crate::denizen::rebuild(&fork_facets, &fork_graph, &fork_dir, app.personae_root());
     assert_eq!(rebuilt.residents.len(), 1, "the fork's denizen resides");
-    assert!(rebuilt.legacy_heals.is_empty());
     let fork_member = rebuilt.residents.keys().next().copied().unwrap();
     assert_eq!(
         rebuilt.admissions.get(fork_member).unwrap().binding.id,

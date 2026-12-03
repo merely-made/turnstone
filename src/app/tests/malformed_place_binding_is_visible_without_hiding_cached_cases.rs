@@ -225,10 +225,6 @@ fn denizen_installs_after_visible_review() {
         .expect("the binding facet is durable truth");
     assert_eq!(binding.subject, resident.subject.to_hex());
     assert_eq!(binding.kind, crate::denizen::denizen_facets::DenizenKind::Scenario);
-    assert!(
-        binding.legacy_nested_log.is_empty(),
-        "the facet is pure agency"
-    );
     let borne = app
         .graph_runtimes
         .graph()
@@ -261,10 +257,6 @@ fn denizen_installs_after_visible_review() {
         app.personae_root(),
     );
     assert_eq!(rebuilt.residents.len(), 1);
-    assert!(
-        rebuilt.legacy_heals.is_empty(),
-        "a fresh install needs no heal"
-    );
     assert!(
         servitor::AuthorityProvider::covers(
             &rebuilt.authority,
