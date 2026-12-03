@@ -37,7 +37,11 @@ pub(super) struct Command {
 }
 
 impl Command {
-    pub(super) fn current_for(&self, history_generation: u64, offer_generation: uuid::Uuid) -> bool {
+    pub(super) fn current_for(
+        &self,
+        history_generation: u64,
+        offer_generation: uuid::Uuid,
+    ) -> bool {
         generation_matches(
             self.history_generation,
             history_generation,
@@ -64,7 +68,12 @@ mod generation_tests {
         // An A -> B -> A offer sequence has a fresh generation even though
         // the visible offer tuple has returned to A.
         let offer_a_again = Uuid::new_v4();
-        assert!(!generation_matches(history, history, offer_a, offer_a_again));
+        assert!(!generation_matches(
+            history,
+            history,
+            offer_a,
+            offer_a_again
+        ));
     }
 }
 
@@ -147,7 +156,7 @@ fn compose(card: &PortableCardV1, draft: &ActionDraft) -> Result<Invocation, Str
             .iter()
             .find(|value| value.label == "Address")
             .ok_or("The owner no longer discloses the record's address.")?;
-        serde_json::to_vec(&OpenAddressV1 {
+        chirograph::wire::encode(&OpenAddressV1 {
             address: address.value.clone(),
             handler: handler.into(),
         })
@@ -438,6 +447,34 @@ mod tests {
     };
     use sceno::InstanceId;
     use scenotime::{Revision, SceneEpoch};
+
+    #[test]
+    fn open_address_composes_through_the_real_intent_decoder() {
+        let action = graphshell_host::handlers::web_browser_handler().advertised_action();
+        let card = PortableCardV1 {
+            title: "Record".into(),
+            values: vec![chirograph::CardValueV1 {
+                label: "Address".into(),
+                value: "https://shared.invalid/existing".into(),
+            }],
+            badges: Vec::new(),
+            media: Vec::new(),
+        };
+        let invocation = compose(&card, &ActionDraft::new(action.clone())).unwrap();
+        let expected = IntentInvocation::from_command(
+            &invocation,
+            &action,
+            ProjectionSession("graph".into()),
+            InstanceId(17),
+            SceneEpoch(3),
+            Revision(6),
+        )
+        .unwrap();
+        assert_eq!(
+            web_address(&expected).unwrap().as_deref(),
+            Some("https://shared.invalid/existing")
+        );
+    }
 
     #[test]
     fn record_form_keeps_its_owner_values_and_observed_revision() {

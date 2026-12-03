@@ -308,6 +308,15 @@ impl App {
         self.pane_context.resolve_record(pane, &binding)
     }
 
+    pub fn followed_record_source(&self, pane: PaneId) -> Option<PaneId> {
+        let binding = self
+            .pane_binding_spec(pane)
+            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| {
+                spec.context
+            });
+        self.pane_context.resolve_record_source(pane, &binding)
+    }
+
     pub fn followed_actions(
         &self,
         pane: PaneId,

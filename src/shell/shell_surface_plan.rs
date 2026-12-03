@@ -35,6 +35,33 @@ impl Shell {
         }
         self.request_redraw();
     }
+    pub(super) fn refresh_followed_surface_actions(&mut self) {
+        let inspectors: Vec<_> = self.renderers.inspector.keys().copied().collect();
+        let sources: std::collections::HashSet<_> = inspectors
+            .into_iter()
+            .filter_map(|inspector| self.app.followed_record_source(inspector))
+            .collect();
+        let mut changed = false;
+        for source in sources {
+            let refreshed = self.renderers.contributed.get_mut(source).map(|pane| {
+                let redraw = pane.refresh_viewport();
+                (
+                    pane.session().published_record(),
+                    pane.session().published_actions(),
+                    redraw,
+                )
+            });
+            if let Some((record, actions, redraw)) = refreshed {
+                changed |= self.app.publish_surface_record(source, record);
+                changed |= self.app.publish_surface_actions(source, actions);
+                changed |= redraw;
+            }
+        }
+        if changed {
+            self.request_redraw();
+        }
+    }
+
     /// The current surface plan, from app truth plus the window size. The one
     /// place render and input agree on which surfaces exist and where, so a
     /// pointer always hits exactly what the last frame drew. The base layer is
