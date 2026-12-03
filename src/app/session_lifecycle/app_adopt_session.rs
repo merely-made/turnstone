@@ -59,7 +59,14 @@ impl App {
                     return vec![Effect::CancelResearchSearch, Effect::Redraw];
                 },
             };
-            match session::try_load_session_graph_locked(&sdir) {
+            let container = self.container_id();
+            let loaded = session::try_load_session_graph_locked(&sdir).and_then(|input| {
+                if let Some(input) = &input {
+                    crate::scene_state::refuse_old_facets(&sdir, input.graph.facets(), container)?;
+                }
+                Ok(input)
+            });
+            match loaded {
                 Ok(input) => {
                     let (graph, placement) =
                         input
@@ -268,9 +275,6 @@ impl App {
             container,
             &mut opened_view,
         );
-        for result in restored.refusals {
-            self.record_physics_result(result);
-        }
         let has_saved_positions = restored.positions;
         let physics_paused = restored.paused;
         {

@@ -292,3 +292,56 @@ fn a_version_1_pane_workspace_is_refused() {
         saved.assert_refused(&path, "a pane workspace before version 2");
     }
 }
+
+#[test]
+fn a_flat_view_intent_is_refused() {
+    let saved = Saved::new();
+    let view = session::view_intent_path(&saved.dir);
+    std::fs::write(
+        &view,
+        r#"{"layout_strategy":"grid.default","physics_paused":true}"#,
+    )
+    .unwrap();
+    saved.assert_refused(&view, "a flat view intent");
+}
+
+#[test]
+fn folds_outside_the_view_intent_are_refused() {
+    let saved = Saved::new();
+    let folds = saved.dir.join("folds.json");
+    std::fs::write(&folds, r#"{"version":1,"records":[]}"#).unwrap();
+    saved.assert_refused(&folds, "folds outside the view intent");
+}
+
+#[test]
+fn an_arrangement_outside_a_saved_scene_is_refused() {
+    let saved = Saved::new();
+    let container = saved.reopen().container_id().unwrap();
+    let form = "an arrangement outside a saved scene";
+    let place = |facets: &mut pandect::NodeFacetStore| {
+        cartography::arrangement_facets::write_arrangement_positions(
+            facets,
+            [(saved.node, (4.0, 5.0))],
+        );
+    };
+    // Beside a saved scene the old facets are spent.
+    saved.edit_facets(place);
+    saved.assert_opens();
+    let facets = saved.edit_facets(|facets| {
+        facets.remove_node(&container);
+        place(facets);
+    });
+    saved.assert_refused(&facets, form);
+    let facets = saved.edit_facets(|facets| {
+        *facets = pandect::NodeFacetStore::new();
+        cartography::scene_facets::write_scene_facets(
+            facets,
+            container,
+            &cartography::scene_facets::SceneFacets {
+                physics_damping: 5.5,
+                ..Default::default()
+            },
+        );
+    });
+    saved.assert_refused(&facets, form);
+}

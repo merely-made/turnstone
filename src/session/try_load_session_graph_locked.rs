@@ -13,6 +13,7 @@ pub(crate) fn try_load_session_graph_locked(
     let canonical = pandect::load_node_facets(data_root)
         .map_err(|error| format!("canonical facets could not be read: {error}"))?;
     frisket_store::refuse_old_panes(data_root)?;
+    crate::scene_state::refuse_old_files(data_root)?;
     crate::session::browser_node_state::refuse_old_file(data_root, canonical.as_ref())?;
     let nil = uuid::Uuid::nil();
     if canonical
