@@ -185,3 +185,21 @@ fn browser_state_outside_the_facets_is_refused() {
     });
     saved.assert_opens();
 }
+
+#[test]
+fn controls_saved_as_node_tags_are_refused() {
+    let saved = Saved::new();
+    let graph = saved.edit_graph(|wire| wire["nodes"][0]["tags"] = serde_json::json!(["keep"]));
+    saved.assert_refused(&graph, "keep, feed, feed-entry or unread as a node tag");
+}
+
+/// The same word as a person's tag lands on the page, not in the old column.
+#[test]
+fn a_tag_named_keep_is_not_the_old_form() {
+    let saved = Saved::new();
+    let mut app = saved.reopen();
+    assert!(app.graph_runtimes.tag_node(saved.node, "keep"));
+    app.persist_session_graph().unwrap();
+    drop(app);
+    saved.assert_opens();
+}

@@ -234,7 +234,7 @@ pub struct App {
     /// `None` means the canvas (the Orrery leaf).
     pub active_pane: Option<PaneId>,
     /// The browser-state sidecar (rung 6): per-node browser handling (viewer
-    /// override, compat mode, content-on), persisted at `browser_nodes.json`.
+    /// override, compat mode, content-on), persisted as `web.*` facets.
     /// The graph stays correct without it (the sidecar's charter).
     pub browser: crate::session::browser_node_state::BrowserNodeStates,
     /// Latest typed refusal for one graph's physics controls, not persisted.

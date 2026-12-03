@@ -143,57 +143,6 @@ fn canonical_facet_roundtrip_preserves_destination_revision_and_absent_defaults(
 }
 
 #[test]
-fn canonical_false_control_survives_legacy_label_migration_without_default_facets() {
-    let root = tempfile::tempdir().unwrap();
-    let mut graph = Graph::new();
-    let member = uuid::Uuid::new_v4();
-    add_node(
-        &mut graph,
-        Some(member),
-        "https://owner-controls.test/page".into(),
-        Default::default(),
-    );
-    let mut snapshot = graph.to_snapshot();
-    snapshot.nodes[0].tags = vec!["keep".into()];
-    let path = root.path().join(pandect::session_graph_store::GRAPH_FILE);
-    std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
-    let mut canonical = kernel::graph::NodeFacetStore::new();
-    crate::surface_controls::set_facets(
-        &mut canonical,
-        member,
-        crate::surface_controls::Control::Keep,
-        false,
-    );
-    pandect::save_node_facets(root.path(), &canonical).unwrap();
-    let loaded = session::try_load_session_graph(root.path())
-        .unwrap()
-        .unwrap();
-    assert!(!crate::surface_controls::read(
-        &loaded.graph,
-        member,
-        crate::surface_controls::Control::Keep
-    ));
-    assert!(
-        loaded
-            .graph
-            .facets()
-            .get(
-                &member,
-                &portolan::FacetId::new(kernel::graph::node_facets::VISIT_HISTORY)
-            )
-            .is_none(),
-        "migration cannot invent a visit absent from the authoritative sidecar"
-    );
-    let reloaded = session::try_load_session_graph(root.path())
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        athanor::workshop_destination::graph_revision(&loaded.graph).unwrap(),
-        athanor::workshop_destination::graph_revision(&reloaded.graph).unwrap()
-    );
-}
-
-#[test]
 fn writer_lease_survives_same_session_readoption_and_switch_back() {
     let root = tempfile::tempdir().unwrap();
     let mut app = App::test_stub_at(root.path().to_path_buf());

@@ -61,39 +61,6 @@ fn session_profile_corrupt_facets_preserve_graph_labels_and_deposit_no_images() 
 }
 
 #[test]
-fn session_profile_migration_write_failure_preserves_raw_control_evidence() {
-    let root = tempfile::tempdir().unwrap();
-    let path = root.path().join(session_graph_store::GRAPH_FILE);
-    let mut snapshot = recorded_session_fixture().to_snapshot();
-    snapshot.nodes[0].tags = vec!["keep".into(), "Paper".into()];
-    let bytes = serde_json::to_vec_pretty(&snapshot).unwrap();
-    std::fs::write(&path, &bytes).unwrap();
-    let blocked_tmp = pandect::node_facets_path(root.path()).with_extension("json.tmp");
-    std::fs::create_dir(&blocked_tmp).unwrap();
-    assert!(try_load_session_graph(root.path()).is_err());
-    assert_eq!(std::fs::read(&path).unwrap(), bytes);
-    std::fs::remove_dir(blocked_tmp).unwrap();
-    let input = try_load_session_graph(root.path()).unwrap().unwrap();
-    let first = uuid::Uuid::parse_str(&snapshot.nodes[0].node_id).unwrap();
-    assert!(crate::surface_controls::read(
-        &input.graph,
-        first,
-        crate::surface_controls::Control::Keep
-    ));
-    let saved = crate::session_graph_file::load_profiled_snapshot(&path)
-        .unwrap()
-        .unwrap();
-    assert_eq!(saved.placement, None);
-    assert!(
-        saved
-            .snapshot
-            .nodes
-            .iter()
-            .all(|node| !node.tags.iter().any(|tag| tag == "keep"))
-    );
-}
-
-#[test]
 fn session_profile_recorded_load_preserves_held_relations() {
     use pandect::graph_placement::PlacementProfile;
     let root = tempfile::tempdir().unwrap();
