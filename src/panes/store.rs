@@ -137,10 +137,16 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
     #[test]
-    fn steward_panes_still_restore_as_downloads() {
-        let content: PaneContent = serde_json::from_str("\"Steward\"").unwrap();
-        assert_eq!(content.composition().unwrap().sections, vec!["downloads"]);
-        assert!(serde_json::from_str::<PaneContent>("\"Apparatus\"").is_err());
+    fn panes_retired_before_version_2_are_not_read() {
+        for tag in ["Steward", "Apparatus"] {
+            assert!(serde_json::from_value::<PaneContent>(tag.into()).is_err());
+        }
+        // A kind no build registers stays itself; it is not turned into another pane.
+        for kind in ["turnstone.steward", "turnstone.apparatus"] {
+            let saved = serde_json::json!({ "Registered": kind });
+            let content: PaneContent = serde_json::from_value(saved).unwrap();
+            assert_eq!(content.kind_id().as_str(), kind);
+        }
     }
     #[test]
     fn configured_gloss_section_order_survives_frame_and_lens_save() {

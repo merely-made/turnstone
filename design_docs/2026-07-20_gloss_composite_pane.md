@@ -38,6 +38,8 @@ runtime variants, registration, commands and renderer caches. Real saved
 with Downloads, Apparatus becomes Inspector. Pane ids, graph bindings, splits,
 ratios and closed lens slots are retained; the next save emits current names.
 `src/panes/saved_content.rs` contains only this read-boundary conversion.
+Removed 2026-12-03 (D70, D78): every version 2 pane file was written after the
+retirement, so none holds the old names.
 
 **Qualified, 2026-09-29:** the [September 29 qualification receipt](archive_docs/receipts/2026-09-29_shared_diagnostics_gloss_inspector_receipts.md)
 records the locked, offline workspace gate (612 passed, 9 ignored), five exact
