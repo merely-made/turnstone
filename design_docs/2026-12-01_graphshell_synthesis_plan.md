@@ -195,11 +195,11 @@ Mark, 2026-12-02, asked whether Map's right-click, which opened the centred comm
 
 Links: area chrome · refines graphshell_synthesis D21 · plans P2 · summary Map's right-click opens the pointer palette on release
 
-### graphshell_synthesis D32: MereView renders the graph and Inspect submits through its surface (2026-12-02)
+- **D32. MereView renders the graph and Inspect submits through its surface (Mark, 2026-12-02).**
 
 Mark answered “proceed!” to the recommendation to keep MereView as the renderer for this round and expose record actions through Cambium's surface contract. The native Inspector follows the resident or invited record, presents the owner's advertised form, and submits against the identity and revision for which it was opened. The resident or invited graph owner applies its existing validation and permissions. Outcome: refines D4 for record actions.
 
-Links: area panes · refines graphshell_synthesis D4 · plans P3 · summary MereView renders the graph and Inspect routes record submissions to its owner
+  Links: area panes · plans graphshell-synthesis P3 · summary MereView renders the graph and Inspect routes record submissions to its owner
 
 ## Structural diagnosis
 

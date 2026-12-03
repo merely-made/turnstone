@@ -25,3 +25,10 @@ area = "testing"
 summary = "The Linux worker selects and records the one GPU's Vulkan driver rather than requiring Radeon."
 draws_on = ["coop-harness D1"]
 plans = ["coop-harness"]
+
+[decisions."graphshell-synthesis D32"]
+title = "MereView renders the graph and Inspect submits through its surface (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "MereView renders the graph and Inspect routes record submissions to its owner"
+plans = ["graphshell-synthesis"]
