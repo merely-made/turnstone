@@ -27,7 +27,6 @@ mod layout;
 mod legacy_bridge;
 mod projection;
 mod registry;
-mod saved_content;
 mod workspace;
 pub(crate) mod workspace_blueprint;
 pub(crate) mod workspace_bridge;
@@ -119,7 +118,7 @@ pub struct PaneComposition {
 /// What a leaf pane shows. Extension point: `Custom` carries a
 /// host-defined content kind for content not yet promoted to a
 /// dedicated mere-domain module.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PaneContent {
     Workbench,
     Orrery,

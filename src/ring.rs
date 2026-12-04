@@ -84,14 +84,6 @@ impl Ring {
         Some(Cap::Power(name.to_string()))
     }
 
-    /// The ring a pre-capability-model grant path named (`app/navigate`).
-    /// Install wrote scope-shaped paths before 2026-07-23; the adopt path uses
-    /// this to heal an existing session's projections into powers.
-    pub fn from_legacy_path(path: &str) -> Option<Ring> {
-        let name = path.strip_prefix("app/")?;
-        GRANTABLE_RINGS.into_iter().find(|ring| ring.name() == name)
-    }
-
     /// The ring's display name (denials name the ring, attributably).
     pub fn name(self) -> &'static str {
         match self {

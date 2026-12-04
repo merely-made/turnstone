@@ -17,7 +17,7 @@
 //! promotion gate (a stored chartulary overmap) stays consumer-pulled.
 //!
 //! Node identity IS the container id (`root_graph_id` — the same uuid the
-//! session's `scene.*` facets key on; nil ids are healed at boot). Each node's
+//! session's `scene.*` facets key on; a session with a nil id does not open). Each node's
 //! url is `mere://session/<session-id>` — the DOM-carried targeting key the
 //! probe/automation doctrine wants — and its title is the session's display
 //! label. Lineage renders as a provenance edge, child `CopiedFrom` parent,
@@ -66,8 +66,8 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
 
     for (id, manifest) in sessions.iter() {
         let container = *manifest.root_graph_id.as_uuid();
-        // Post-heal every container id is real and unique; a duplicate (a
-        // hand-edited profile) collapses onto the first-seen node rather than
+        // Every session that opens has a real, unique container id; a
+        // duplicate (a hand-edited or old profile) collapses onto the first-seen node rather than
         // corrupting the graph.
         if let Some(&key) = container_key.get(&container) {
             key_of.insert(id, key);
@@ -292,7 +292,7 @@ mod tests {
 
     #[test]
     fn duplicate_container_ids_collapse_rather_than_corrupt() {
-        // A hand-edited (or unhealed) profile: two sessions, one container id.
+        // A hand-edited (or old) profile: two sessions, one container id.
         let shared = GraphId::from_uuid(uuid::Uuid::from_u128(0xcc));
         let a = GraphSessionManifest::new(SessionId::new(), shared);
         let b = GraphSessionManifest::new(SessionId::new(), shared);

@@ -28,9 +28,9 @@ use identity::delegation::Issue;
 use insigne::delegation::{DelegationCertificate, DelegationParent, SignedDelegationCertificate};
 use notochord::{HandshakeLimits, NetworkId, TrafficClass};
 use stickleback::GroupKeyExt;
-use murm_sync::{GroupKeySync, JoinedSpace};
-use transport::p2panda_transport::MdnsDiscoveryMode;
-use transport::{P2pandaStream, P2pandaTransport, PeerID, Transport, sync_overlay_topic};
+use murm_sync::overlay::MdnsDiscoveryMode;
+use murm_sync::{GroupKeySync, IrohOverlay, JoinedSpace, sync_overlay_topic};
+use transport::{IrohStream, IrohTransport, PeerID, Transport};
 
 use crate::place::PlaceBindingV1;
 use crate::place::projection_host::{
@@ -70,7 +70,7 @@ pub(crate) struct LiveLanes {
     projection: Option<ProjectionServing>,
     /// Shared because the projection accept loop outlives any one call and
     /// `accept_one` borrows its transport; `drop` aborts that loop first.
-    _transport: Arc<P2pandaTransport>,
+    _transport: Arc<IrohOverlay>,
     /// Taken in `drop` so the runtime can be shut down with a timeout: every
     /// task holding a store clone must be gone before the caller reopens.
     _runtime: Option<tokio::runtime::Runtime>,
@@ -102,8 +102,8 @@ mod tests;
 /// never the master: the transport peer id is session machinery, and the
 /// worker's projections must stay exactly as valid if it changes.
 /// The carrier a visitor mounts a holder's document over: mere's network
-/// carrier on this place's own p2panda stream.
-pub(crate) type PlaceProjectionCarrier = NetworkCarrier<P2pandaStream>;
+/// carrier on this place's own iroh stream.
+pub(crate) type PlaceProjectionCarrier = NetworkCarrier<IrohStream>;
 
 /// A dial that has been prepared but not yet opened.
 ///
@@ -121,7 +121,7 @@ pub(crate) type PlaceProjectionCarrier = NetworkCarrier<P2pandaStream>;
 /// the visited surface reports unavailable, which is the same thing a lost
 /// holder looks like and the correct thing to show either way.
 pub(crate) struct HolderDial {
-    transport: Arc<P2pandaTransport>,
+    transport: Arc<IrohOverlay>,
     handle: tokio::runtime::Handle,
     hello: notochord::SessionHello,
     ticket: String,

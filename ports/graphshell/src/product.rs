@@ -146,6 +146,9 @@ pub enum ProductError {
     InvalidFacetJson(String),
     EmptySelection,
     InvalidCodicil(String),
+    /// An imported codicil in a form this build no longer reads, by name
+    /// (graphshell long-runs D85). Nothing is imported.
+    OldForm(&'static str),
     InvalidContentReference(String),
     /// A saved scene that reads but does not open: its dynamics spec is
     /// refused (dynamics grammar plan, F97).
@@ -162,6 +165,10 @@ impl std::fmt::Display for ProductError {
             Self::InvalidFacetJson(error) => write!(formatter, "invalid facet JSON: {error}"),
             Self::EmptySelection => write!(formatter, "the transfer scope contains no objects"),
             Self::InvalidCodicil(error) => write!(formatter, "invalid graph codicil: {error}"),
+            Self::OldForm(form) => write!(
+                formatter,
+                "the imported codicil is in an old form this build does not read ({form}); it is left as it is"
+            ),
             Self::InvalidContentReference(error) => {
                 write!(formatter, "invalid portable content reference: {error}")
             },
@@ -647,25 +654,26 @@ fn codicil_graph(snapshot: GraphSnapshot, facets: NodeFacetStore) -> Result<Grap
     Ok(profiled_codicil_graph(snapshot, facets, None)?)
 }
 
+/// The old form an asserter-less claim is refused as (graphshell long-runs D85).
+const NO_ASSERTER: &str = "an assertion with no asserter";
+
 pub(crate) fn product_import_edits(
     live: &Graph,
-    mut snapshot: GraphSnapshot,
+    snapshot: GraphSnapshot,
     facets: NodeFacetStore,
     placement: Option<PlacementProfile>,
 ) -> Result<Vec<CapturedDelta>, ProductError> {
     let current = live.to_snapshot();
-    // C1's missing-source marker is canonical even before raw-handle validation.
-    for edge in snapshot
+    // An assertion with no asserter is an old form: refused, never stamped.
+    if snapshot
         .edges
-        .iter_mut()
-        .map(|surface| &mut surface.edge)
-        .chain(&mut snapshot.resource_edges)
+        .iter()
+        .map(|surface| &surface.edge)
+        .chain(&snapshot.resource_edges)
+        .flat_map(|edge| edge.retained_assertions())
+        .any(|statement| statement.provenance_iri.is_none())
     {
-        for statement in edge.retained_assertions_mut() {
-            statement
-                .provenance_iri
-                .get_or_insert_with(|| mere::model::edge_data::UNKNOWN_LEGACY_ASSERTER_IRI.into());
-        }
+        return Err(ProductError::OldForm(NO_ASSERTER));
     }
     // Validate raw handles before legacy surface materialization can coalesce them.
     incipit_session::snapshot_merge::try_merge_snapshots(&current, &snapshot)
@@ -726,7 +734,10 @@ pub(crate) fn product_import_edits(
 
     // Prove the whole import on a detached graph before changing the live session.
     let mut scratch = live.clone();
-    if edits.iter().any(|edit| edit.replay().into_write().is_err()) {
+    if edits
+        .iter()
+        .any(|edit| edit.replay_as(live.write_author()).into_write().is_err())
+    {
         return Err(ProductError::InvalidCodicil(
             "an import edit cannot be replayed".into(),
         ));
@@ -2501,6 +2512,8 @@ mod tests {
             assert_eq!(host.graph_session().changes().len(), changes);
         }
 
+        // An assertion with no asserter is an old form: the import is refused by
+        // name and nothing lands (graphshell long-runs D85).
         let mut legacy = codicil.clone();
         legacy.graph.edges[0].retained_assertions_mut()[0].provenance_iri = None;
         let mut legacy_host = MereHost::empty(
@@ -2513,51 +2526,28 @@ mod tests {
                 at_ms: 100,
             },
         );
-        let legacy_bytes = serde_json::to_vec(&legacy).unwrap();
-        legacy_host.import_product_codicil(&legacy_bytes).unwrap();
-        let normalized = legacy_host.graph().to_snapshot();
-        let legacy_claim = normalized
-            .edges
-            .iter()
-            .flat_map(|edge| edge.retained_assertions())
-            .find(|claim| claim.statement_id == "surface-alice")
-            .unwrap();
-        assert_eq!(
-            legacy_claim.provenance_iri.as_deref(),
-            Some(mere::model::edge_data::UNKNOWN_LEGACY_ASSERTER_IRI)
-        );
-        assert_eq!(legacy_claim.asserted_at_ms, Some(23));
-        let known_claim = normalized
-            .edges
-            .iter()
-            .flat_map(|edge| edge.retained_assertions())
-            .find(|claim| claim.statement_id == "surface-bob")
-            .unwrap();
-        assert_eq!(
-            known_claim.provenance_iri.as_deref(),
-            Some("https://tagger.test/")
-        );
-        let legacy_journal = legacy_host.graph_session().journal().entries().len();
-        legacy_host.import_product_codicil(&legacy_bytes).unwrap();
-        assert_eq!(
-            legacy_host.graph_session().journal().entries().len(),
-            legacy_journal,
-            "missing-source legacy reimport equals its normalized marker"
-        );
-        legacy.graph.edges[0].retained_assertions_mut()[0].label =
-            Some("different legacy claim".into());
-        legacy.graph.edges[0].retained_assertions_mut()[0]
-            .basis
-            .note = Some("different legacy claim".into());
+        let before = legacy_host.graph().node_count();
+        let journal = legacy_host.graph_session().journal().entries().len();
+        let refused = legacy_host
+            .import_product_codicil(&serde_json::to_vec(&legacy).unwrap())
+            .unwrap_err();
         assert!(
-            legacy_host
-                .import_product_codicil(&serde_json::to_vec(&legacy).unwrap())
-                .is_err()
+            refused.to_string().contains(
+                "the imported codicil is in an old form this build does not read \
+                 (an assertion with no asserter); it is left as it is"
+            ),
+            "{refused}"
         );
+        assert_eq!(legacy_host.graph().node_count(), before);
         assert_eq!(
             legacy_host.graph_session().journal().entries().len(),
-            legacy_journal
+            journal
         );
+        // Control: the same codicil with its asserter imports.
+        legacy_host
+            .import_product_codicil(&serde_json::to_vec(&codicil).unwrap())
+            .unwrap();
+        assert!(legacy_host.graph().node_count() > before);
     }
 
     /// A scene saved before the physics catalog carries no law, overlays or kind

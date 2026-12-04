@@ -10,29 +10,24 @@
 //! graph's container node in `facets.json`; the rest of the view (folds, the
 //! command menu) is an `incipit::view::ViewIntent` in `view-intent.json`. A session
 //! saved before this (`arrangement.*` and `scene.*` facets, a flat
-//! `view-intent.json`, `folds.json`) is read once, carried into the same shapes
-//! and rewritten by the next save.
+//! `view-intent.json`, `folds.json`) is refused by name.
 
 use std::io;
 use std::path::Path;
 
 use cartography::canvas::physics_controls::FREE_ARRANGEMENT;
 use cartography::canvas::saved_scene::{self, SceneReadError};
-use cartography::canvas::{
-    Canvas, PhysicsDepthSource, PhysicsKindSource, PhysicsLaw, PhysicsMassSource, PhysicsOverlay,
-};
+use cartography::canvas::Canvas;
 use incipit::view::ViewIntent;
 use pandect::{NodeFacetStore, SavedSceneV3};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::app::GraphRuntimePool;
 use crate::panes::GraphId;
 
-/// The fold sidecar this replaced; read once, then removed by the save that
-/// holds its records.
-const LEGACY_FOLDS_FILE: &str = "folds.json";
+/// The fold sidecar the view intent replaced.
+const OLD_FOLDS_FILE: &str = "folds.json";
 const WORKING_SCENE: &str = "Turnstone working scene";
 
 pub(crate) fn scope(graph: GraphId) -> String {
@@ -51,8 +46,6 @@ pub(crate) struct ViewState {
     /// Fold records the canvas did not take (another scope, a newer version,
     /// a member since gone), kept as written.
     retained: Vec<Value>,
-    /// `folds.json` held records now in the view intent.
-    folds_file_migrated: bool,
 }
 
 impl ViewState {
@@ -62,22 +55,8 @@ impl ViewState {
     }
 }
 
-/// The flat view intent this host wrote before the saved scene: read to be
-/// carried into one.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct LegacyIntent {
-    layout_strategy: Option<String>,
-    physics_law: Option<String>,
-    physics_paused: Option<bool>,
-    physics_overlays: Vec<String>,
-    physics_kind_source: Option<String>,
-    physics_mass_source: Option<String>,
-    physics_depth_source: Option<String>,
-    command_menu: cambium::CommandChoices,
-}
-
-const LEGACY_KEYS: [&str; 8] = [
+/// Top-level keys only the flat view intent had.
+const OLD_KEYS: [&str; 8] = [
     "layout_strategy",
     "physics_law",
     "physics_paused",
@@ -88,73 +67,83 @@ const LEGACY_KEYS: [&str; 8] = [
     "command_menu",
 ];
 
+/// Refuses the view files in the forms before the view intent.
+pub(crate) fn refuse_old_files(dir: &Path) -> Result<(), String> {
+    let path = crate::session::view_intent_path(dir);
+    // An unreadable view intent is `open_view`'s to preserve.
+    if let Ok(Some(object)) = read_object(&path)
+        && OLD_KEYS.iter().any(|key| object.contains_key(*key))
+    {
+        return Err(crate::old_form::refusal(&path, "a flat view intent"));
+    }
+    let folds = dir.join(OLD_FOLDS_FILE);
+    if folds.symlink_metadata().is_ok() {
+        return Err(crate::old_form::refusal(
+            &folds,
+            "folds outside the view intent",
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses arrangement or scene facets that no saved scene replaced.
+pub(crate) fn refuse_old_facets(
+    dir: &Path,
+    facets: &NodeFacetStore,
+    container: Option<Uuid>,
+) -> Result<(), String> {
+    let saved = container
+        .is_some_and(|id| cartography::saved_scene::stored_scene(facets, id).is_some());
+    let old = container.is_some_and(|id| cartography::scene_facets::has_scene_facets(facets, id))
+        || !cartography::arrangement_facets::read_arrangement_geometry(facets, container)
+            .is_empty();
+    if old && !saved {
+        return Err(crate::old_form::refusal(
+            &pandect::node_facets_path(dir),
+            "an arrangement outside a saved scene",
+        ));
+    }
+    Ok(())
+}
+
 /// What opening a session's view found.
 pub(crate) struct OpenedView {
     pub(crate) state: ViewState,
     pub(crate) commands: cambium::CommandChoices,
-    legacy: Option<LegacyIntent>,
 }
 
-/// Read the view-intent file (and a leftover `folds.json`), restoring the
-/// canvas's folds. A missing or malformed file never prevents the session
-/// from opening.
+/// Read the view-intent file, restoring the canvas's folds. A missing or
+/// malformed file never prevents the session from opening.
 pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> OpenedView {
     canvas.restore_folds(vec![]);
     let mut opened = OpenedView {
         state: ViewState::default(),
         commands: Default::default(),
-        legacy: None,
     };
     let path = crate::session::view_intent_path(dir);
     let mut raw_folds: Vec<Value> = Vec::new();
     match read_object(&path) {
         Ok(None) => {},
         Ok(Some(mut object)) => {
-            if LEGACY_KEYS.iter().any(|key| object.contains_key(*key)) {
-                match serde_json::from_value::<LegacyIntent>(Value::Object(object)) {
-                    Ok(legacy) => {
-                        opened.commands = legacy.command_menu.clone();
-                        opened.legacy = Some(legacy);
-                    },
-                    Err(error) => {
-                        tracing::warn!(%error, path = ?path, "failed to parse view intent");
-                        opened.state.read_only = true;
-                    },
-                }
-            } else {
-                if let Some(Value::Array(records)) = object.remove("folds") {
-                    raw_folds.extend(records);
-                }
-                // Kept as written, never taken up again on a later open.
-                if let Some(Value::Array(records)) = object.remove("retained_folds") {
-                    opened.state.retained.extend(records);
-                }
-                match serde_json::from_value::<ViewIntent>(Value::Object(object)) {
-                    Ok(read) => opened.commands = read.commands.unwrap_or_default(),
-                    Err(error) => {
-                        tracing::warn!(%error, path = ?path, "failed to parse view intent");
-                        opened.state.read_only = true;
-                    },
-                }
+            if let Some(Value::Array(records)) = object.remove("folds") {
+                raw_folds.extend(records);
+            }
+            // Kept as written, never taken up again on a later open.
+            if let Some(Value::Array(records)) = object.remove("retained_folds") {
+                opened.state.retained.extend(records);
+            }
+            match serde_json::from_value::<ViewIntent>(Value::Object(object)) {
+                Ok(read) => opened.commands = read.commands.unwrap_or_default(),
+                Err(error) => {
+                    tracing::warn!(%error, path = ?path, "failed to parse view intent");
+                    opened.state.read_only = true;
+                },
             }
         },
         Err(error) => {
             tracing::warn!(%error, path = ?path, "view intent preserved unread");
             opened.state.read_only = true;
         },
-    }
-    if !opened.state.read_only {
-        match legacy_folds(dir) {
-            Ok(Some((records, refused))) => {
-                raw_folds.extend(records);
-                opened.state.retained.extend(refused);
-                opened.state.folds_file_migrated = true;
-            },
-            Ok(None) => {},
-            Err(error) => {
-                tracing::warn!(%error, "legacy fold sidecar left in place unread");
-            },
-        }
     }
     let mut records = Vec::new();
     for raw in raw_folds {
@@ -198,31 +187,6 @@ fn read_object(path: &Path) -> io::Result<Option<serde_json::Map<String, Value>>
     }
 }
 
-/// The records `folds.json` holds, and the ones it had already refused.
-fn legacy_folds(dir: &Path) -> io::Result<Option<(Vec<Value>, Vec<Value>)>> {
-    let Some(object) = read_object(&dir.join(LEGACY_FOLDS_FILE))? else {
-        return Ok(None);
-    };
-    let records = object.get("records").and_then(Value::as_array).cloned();
-    let refused = object.get("refused_records");
-    if object.get("version") != Some(&json!(1))
-        || records.is_none()
-        || refused.is_some_and(|refused| !refused.is_array())
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "unreadable or future fold envelope",
-        ));
-    }
-    Ok(Some((
-        records.unwrap_or_default(),
-        refused
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default(),
-    )))
-}
-
 /// Write the view intent: the canvas's folds, the records it could not take
 /// and the command menu. Built whole from the live state, so every save is
 /// the same save.
@@ -255,9 +219,6 @@ pub(crate) fn save_view(
     if let Err(error) = result {
         let _ = std::fs::remove_file(&tmp);
         return Err(error.to_string());
-    }
-    if state.folds_file_migrated {
-        let _ = std::fs::remove_file(dir.join(LEGACY_FOLDS_FILE));
     }
     Ok(())
 }
@@ -298,31 +259,20 @@ pub(crate) struct Restored {
     pub(crate) positions: bool,
     /// Whether the scene saved physics paused; `None` with no scene.
     pub(crate) paused: Option<bool>,
-    /// The refusals met applying a session's earlier physics choice, in
-    /// order, for the host to record.
-    pub(crate) refusals: Vec<Result<(), cartography::canvas::OverlayRefusal>>,
-}
-
-impl Restored {
-    fn none(refusals: Vec<Result<(), cartography::canvas::OverlayRefusal>>) -> Self {
-        Self {
-            positions: false,
-            paused: None,
-            refusals,
-        }
-    }
 }
 
 /// Dress the active canvas (its graph already adopted) with the saved scene
-/// on `container`, or with the scene a session saved before it held, which is
-/// carried into one and its old facets cleared. The host records the
-/// arrangement as computed on its first frame.
+/// on `container`. The host records the arrangement as computed on its first
+/// frame.
 pub(crate) fn restore_scene(
     pool: &mut GraphRuntimePool,
     container: Option<Uuid>,
     opened: &mut OpenedView,
 ) -> Restored {
-    let mut refusals = Vec::new();
+    let none = Restored {
+        positions: false,
+        paused: None,
+    };
     let scene = match container.and_then(|c| read_scene(pool.facets(), c)) {
         Some(Ok(scene)) => Some(scene),
         Some(Err(error)) => {
@@ -333,114 +283,18 @@ pub(crate) fn restore_scene(
             opened.state.scene_refused = true;
             None
         },
-        None => carry_legacy(pool, container, opened.legacy.as_ref(), &mut refusals),
+        None => None,
     };
     let Some(scene) = scene else {
-        return Restored::none(refusals);
+        return none;
     };
     if let Err(error) = pool.apply_scene(&scene, None) {
         tracing::warn!(%error, "saved scene refused; the session opens on its defaults");
         opened.state.scene_refused = true;
-        return Restored::none(refusals);
+        return none;
     }
     Restored {
         positions: !scene.cartography.is_empty(),
         paused: Some(scene.physics_paused),
-        refusals,
     }
-}
-
-/// A session saved before the saved scene, as one: its `arrangement.*` and
-/// `scene.*` facets and flat view intent, read once. The physics choice is
-/// applied as it always was (an id this build does not know falls back to
-/// the default, an overlay the law refuses is recorded) and the scene is
-/// captured from the canvas that results.
-fn carry_legacy(
-    pool: &mut GraphRuntimePool,
-    container: Option<Uuid>,
-    legacy: Option<&LegacyIntent>,
-    refusals: &mut Vec<Result<(), cartography::canvas::OverlayRefusal>>,
-) -> Option<SavedSceneV3> {
-    let facets = pool.facets();
-    let scene_facets = container
-        .filter(|container| cartography::scene_facets::has_scene_facets(facets, *container))
-        .map(|container| cartography::scene_facets::read_scene_facets(facets, container));
-    let mut geometry = cartography::arrangement_facets::read_arrangement_geometry(facets, container);
-    if legacy.is_none() && scene_facets.is_none() && geometry.is_empty() {
-        return None;
-    }
-    if let Some(scene) = &scene_facets {
-        geometry = geometry
-            .with_size_by_degree(scene.size_by_degree)
-            .with_size_by_importance(scene.size_by_importance)
-            .with_importance_metric(scene.importance_metric.clone());
-    }
-    let default = LegacyIntent::default();
-    let legacy = legacy.unwrap_or(&default);
-    if let Some(source) = legacy
-        .physics_kind_source
-        .as_deref()
-        .and_then(PhysicsKindSource::parse)
-    {
-        pool.set_physics_kind_source(source);
-    }
-    if let Some(source) = legacy
-        .physics_mass_source
-        .as_deref()
-        .and_then(PhysicsMassSource::parse)
-    {
-        pool.set_physics_mass_source(source);
-    }
-    if let Some(source) = legacy
-        .physics_depth_source
-        .as_deref()
-        .and_then(PhysicsDepthSource::parse)
-    {
-        pool.set_physics_depth_source(source);
-    }
-    if let Some(law) = legacy.physics_law.as_deref().and_then(PhysicsLaw::parse) {
-        refusals.push(pool.set_physics_law(law));
-    }
-    refusals.push(
-        pool.set_physics_overlays(
-            legacy
-                .physics_overlays
-                .iter()
-                .filter_map(|id| PhysicsOverlay::parse(id))
-                .collect(),
-        ),
-    );
-    pool.set_physics_damping(
-        scene_facets
-            .as_ref()
-            .map_or(cartography::scene_facets::DEFAULT_PHYSICS_DAMPING, |scene| {
-                scene.physics_damping
-            }),
-    );
-    let arrangement = legacy
-        .layout_strategy
-        .clone()
-        .unwrap_or_else(|| FREE_ARRANGEMENT.into());
-    let captured = pool.capture_scene(WORKING_SCENE, &arrangement, "");
-    let mut scene = match captured {
-        Ok(scene) => scene,
-        Err(error) => {
-            tracing::warn!(%error, "the earlier scene state could not be carried; it is left in place");
-            return None;
-        },
-    };
-    scene.cartography = geometry;
-    if let Some(paused) = legacy.physics_paused {
-        scene.physics_paused = paused;
-    }
-    if let Err(error) = pool.edit_facets(|facets| {
-        cartography::arrangement_facets::clear_arrangement(facets, container);
-        if let Some(container) = container {
-            cartography::scene_facets::clear_scene_facets(facets, container);
-        }
-    }) {
-        tracing::warn!(%error, "saved scene facet carry was refused");
-        return None;
-    }
-    Some(scene)
 }

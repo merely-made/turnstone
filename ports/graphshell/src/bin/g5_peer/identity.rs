@@ -25,8 +25,8 @@ use insigne::delegation::{
 };
 use notochord::{NetworkId, ProfileRef};
 use personae::{IdentityProvider, InMemoryProvider};
+use murm_sync::IrohOverlay;
 use transport::Transport;
-use transport::p2panda_transport::P2pandaTransport;
 
 use crate::ROOT_AUTHORITY;
 
@@ -91,7 +91,7 @@ pub(crate) fn grant(
 /// two ever diverge the failure surfaces far away, as `SessionProofInvalid`
 /// during admission, so it is asserted here where the cause is visible.
 pub(crate) fn assert_same_key(
-    carrier: &P2pandaTransport,
+    carrier: &IrohOverlay,
     me: &InMemoryProvider,
 ) -> Result<(), String> {
     let carried = carrier.local_peer_id().to_bytes();

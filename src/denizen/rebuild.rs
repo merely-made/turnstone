@@ -10,11 +10,6 @@ use super::*;
 /// log — the projection is the readable record, the provider the derived
 /// index, so authority is never stored twice.
 ///
-/// A binding written before the containment ruling named the world itself
-/// (`legacy_nested_log`); such a resident still rebuilds, and the member goes
-/// on [`Denizens::legacy_heals`] so the adopt path can move the pointer onto
-/// the node and rewrite the facet without it.
-///
 /// `root` is the profile root's public key, or `None` while the identity is
 /// pending (the vault is locked). A pending rebuild adopts no certificate, so
 /// every resident fails closed, and it writes nothing: it never imports
@@ -59,12 +54,6 @@ pub fn rebuild(
             .map(|log| log.as_str().to_string());
         let log_id = match borne {
             Some(id) => id,
-            None if !binding.legacy_nested_log.is_empty() => {
-                denizens
-                    .legacy_heals
-                    .push((member, binding.legacy_nested_log.clone()));
-                binding.legacy_nested_log.clone()
-            },
             None => {
                 tracing::warn!(member = %member, "participant binding on a node bearing no world; skipped");
                 continue;

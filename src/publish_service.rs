@@ -21,9 +21,10 @@ use knot::{
     KnotShareRecipient, NetworkId, ProfileRef, PublicationId, TrustedRoot, encode_share_ticket,
     publish_alpn, publish_policy, revoke_share,
 };
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use tokio::sync::mpsc as tokio_mpsc;
-use transport::Transport;
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaTransport};
+use transport::{IrohTransport, Transport};
 
 use crate::identity::RootIdentity;
 pub(crate) type PublishSource = KnotPublishSource;
@@ -235,12 +236,17 @@ async fn run(
     let root_authority = blake3::derive_key(AUTHORITY_CONTEXT, &root);
     let carrier_seed = source.transport_seed();
     let carrier = Arc::new(
-        P2pandaTransport::builder_from_seed(carrier_seed)
-            .alpns(vec![publish_alpn()])
+        IrohOverlay::builder()
             .mdns(MdnsDiscoveryMode::Active)
-            .bind()
+            .mount(Arc::new(
+                IrohTransport::builder_from_seed_ref(&carrier_seed)
+                    .alpns(vec![publish_alpn()])
+                    .bind()
+                    .await
+                    .map_err(|error| format!("bind Knot publishing carrier: {error}"))?,
+            ))
             .await
-            .map_err(|error| format!("bind Knot publishing carrier: {error}"))?,
+            .map_err(|error| format!("mount Knot publishing overlay: {error}"))?,
     );
     if carrier.local_peer_id().to_bytes() != source.publisher() {
         let error = "Knot publishing carrier identity differs from its source host".to_string();

@@ -44,7 +44,7 @@ REQUIRED = {
     "weld": {"weld-engine"},
 }
 FORBIDDEN = {"murm-i2p", "emissary", "arti-client", "arti"}
-PEER_TRANSPORT = {"mere-transport", "mere-p2panda-net", "p2mere-net", "iroh", "mere-webrtc-carrier", "murm-webrtc"}
+PEER_TRANSPORT = {"mere-transport", "mere-p2panda-net", "p2mere-net", "murm-overlay", "iroh", "mere-webrtc-carrier", "murm-webrtc"}
 
 
 def parse_tree(text):

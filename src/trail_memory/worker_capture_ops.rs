@@ -26,14 +26,9 @@ pub(super) fn apply(
         store,
         budget: budget.clone(),
     };
-    let legacy_key = format!("turnstone/source-capture-request/v1/{}", request.id);
-    let existing = pollster::block_on(legacy.get(&legacy_key))?;
-    if existing.is_some() {
-        if acknowledge {
-            source_capture_receipts::acknowledge_saved(&mut legacy, request)?;
-            return Ok(None);
-        }
-        return source_capture_receipts::completed_legacy(&mut legacy, request).map(Some);
+    let legacy_key = source_capture_receipts::key(request.id);
+    if pollster::block_on(legacy.get(&legacy_key))?.is_some() {
+        return Err(source_capture_receipts::refusal(&legacy_key).into());
     }
     let store = sealed.as_mut().ok_or_else(|| {
         sealed_error
@@ -133,5 +128,50 @@ mod review_tests {
                 failure
             );
         }
+    }
+
+    #[test]
+    fn a_plain_capture_receipt_is_refused_by_name_and_left_as_it_is() {
+        let root = tempfile::tempdir().unwrap();
+        let store = FjallStore::open(root.path()).unwrap();
+        let request = crate::source_capture::CaptureRequest {
+            id: uuid::Uuid::new_v4(),
+            session: crate::panes::SessionId::new(),
+            graph: crate::panes::GraphId::new(),
+            node: uuid::Uuid::new_v4(),
+            url: "https://example.test".into(),
+            source: None,
+            keep: true,
+        };
+        let key = source_capture_receipts::key(request.id);
+        pollster::block_on(store.put(&key, b"{}")).unwrap();
+        let custody = custody_test_fixture::custody();
+        let limits = Ok(crate::research_storage::StorageLimits::default());
+        let mut state = Some((store, BrowsingMemory::new(64)));
+        for acknowledge in [false, true] {
+            let mut sealed = None;
+            let error = apply(
+                &mut state,
+                &mut sealed,
+                &custody,
+                &limits,
+                &None,
+                &None,
+                &request,
+                None,
+                acknowledge,
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(
+                error.starts_with(&format!("{key} is in an old form this build does not read")),
+                "{error}"
+            );
+        }
+        let store = &state.as_ref().unwrap().0;
+        assert_eq!(
+            pollster::block_on(store.get(&key)).unwrap().as_deref(),
+            Some(&b"{}"[..])
+        );
     }
 }

@@ -112,26 +112,23 @@ impl ApplicationSettingsProvider {
         let data_root = data_root.into();
         let settings = match std::fs::read_to_string(application_settings_path(&data_root)) {
             Ok(json) => {
-                let mut settings: ApplicationSettings = serde_json::from_str(&json)
-                    .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-                // The earlier two optional strings could hold a mode without
-                // an id. The flattened typed choice needs an id to deserialize.
-                // Preserve those real records at this product read boundary;
-                // an empty typed id still projects to an unset chrome id.
-                if settings.theme.is_none() {
-                    #[derive(serde::Deserialize)]
-                    struct LegacyMode {
-                        theme_mode: Option<String>,
-                        #[serde(default)]
-                        fonts: tabard::FontPreferences,
-                    }
-                    let legacy: LegacyMode = serde_json::from_str(&json)
-                        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-                    if let Some(mode) = legacy.theme_mode.as_deref().and_then(Mode::from_key) {
-                        let mut choice = ThemeChoice::new("", Some(mode));
-                        choice.fonts = legacy.fonts;
-                        settings.theme = Some(crate::appearance::stored_of(&choice));
-                    }
+                let invalid = |error| io::Error::new(io::ErrorKind::InvalidData, error);
+                let settings: ApplicationSettings =
+                    serde_json::from_str(&json).map_err(invalid)?;
+                // The typed choice needs an id, so a mode alone would be ignored.
+                if settings.theme.is_none()
+                    && serde_json::from_str::<serde_json::Value>(&json)
+                        .map_err(invalid)?
+                        .get("theme_mode")
+                        .is_some_and(serde_json::Value::is_string)
+                {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        crate::old_form::refusal(
+                            &application_settings_path(&data_root),
+                            "a theme mode without a theme id",
+                        ),
+                    ));
                 }
                 settings
             },

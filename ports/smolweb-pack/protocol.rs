@@ -1,7 +1,6 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-pub(crate) const LEGACY_COMMAND: &str = "--gemtext-v1";
 pub(crate) const REQUEST_LIMIT: u64 = 4 * 1024 * 1024;
 pub(crate) const REPLY_LIMIT: u64 = 16 * 1024 * 1024;
 
@@ -35,16 +34,11 @@ impl Parser {
         }
     }
 
-    pub(crate) fn accepts(self, input: &inker::EngineInput, legacy: bool) -> bool {
+    pub(crate) fn accepts(self, input: &inker::EngineInput) -> bool {
         let Some((scheme, _)) = input.address.split_once("://") else {
             return false;
         };
-        let schemes: &[&str] = if legacy {
-            &["gemini"]
-        } else {
-            &["gemini", "spartan", "http", "https"]
-        };
-        if !schemes
+        if !["gemini", "spartan", "http", "https"]
             .iter()
             .any(|candidate| scheme.eq_ignore_ascii_case(candidate))
         {

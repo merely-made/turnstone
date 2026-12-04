@@ -108,52 +108,6 @@ fn resource_content_recycle_capture_keeps_exact_labels_and_live_sibling() {
 }
 
 #[test]
-fn session_restore_applies_law_before_overlays_and_records_refusal() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut app = App::test_stub();
-    app.data_root = dir.path().to_path_buf();
-    let session_id = app.session_id;
-    let session_dir = session::session_dir(dir.path(), session_id);
-    // The flat view intent this host wrote before the saved scene.
-    let write_intent = |law: cartography::canvas::PhysicsLaw| {
-        std::fs::create_dir_all(&session_dir).unwrap();
-        std::fs::write(
-            session::view_intent_path(&session_dir),
-            serde_json::json!({
-                "physics_law": law.id(),
-                "physics_overlays": [cartography::canvas::PhysicsOverlay::GridSnap.id()],
-            })
-            .to_string(),
-        )
-        .unwrap();
-    };
-    write_intent(cartography::canvas::PhysicsLaw::Density);
-    app.adopt_session(session_id);
-    assert_eq!(
-        app.graph_runtimes.physics_law(),
-        cartography::canvas::PhysicsLaw::Density
-    );
-    assert!(app.graph_runtimes.physics_overlays().is_empty());
-    assert_eq!(
-        app.physics_refusal().unwrap().refused,
-        vec![cartography::canvas::PhysicsOverlay::GridSnap]
-    );
-    assert!(
-        app.take_events()
-            .iter()
-            .any(|event| matches!(event, AppEvent::PhysicsRefused(_)))
-    );
-
-    write_intent(cartography::canvas::PhysicsLaw::Springs);
-    app.adopt_session(session_id);
-    assert_eq!(
-        app.graph_runtimes.physics_overlays(),
-        &[cartography::canvas::PhysicsOverlay::GridSnap]
-    );
-    assert!(app.physics_refusal().is_none());
-}
-
-#[test]
 fn capture_action_preserves_explicit_member_for_the_host() {
     let mut app = App::test_stub();
     let member = uuid::Uuid::new_v4();
@@ -269,22 +223,6 @@ fn stale_or_failed_source_capture_completion_never_attaches_a_reference() {
         crate::observe::AppEvent::SourceDocumentCaptureFailed { .. }
     )));
     assert!(crate::source_capture::references(app.graph_runtimes.facets(), node).is_empty());
-}
-
-#[test]
-fn retired_static_viewer_pins_migrate_to_livery() {
-    let node = uuid::Uuid::new_v4();
-    let mut states = crate::session::browser_node_state::BrowserNodeStates::new();
-    states.entry(node).viewer_override = Some(inker::routing::ENGINE_GENET_WEB.to_string());
-
-    assert!(migrate_retired_viewer_overrides(&mut states));
-    assert_eq!(
-        states
-            .get(node)
-            .and_then(|state| state.viewer_override.as_deref()),
-        Some(inker::routing::ENGINE_GENET_LIVERY)
-    );
-    assert!(!migrate_retired_viewer_overrides(&mut states));
 }
 
 #[test]

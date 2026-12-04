@@ -94,10 +94,13 @@ impl SmolwebPack {
     ) -> Option<crate::content::EngineAvailability> {
         let parser = parser_for(engine)?;
         use crate::content::EngineAvailability;
-        if !install::installed_kind(&self.directory).is_ok_and(|kind| kind.supports_parser(parser))
-        {
+        if let Err(error) = install::check_installed(&self.directory) {
             return Some(EngineAvailability::Unavailable {
-                reason: "parser absent from pack".into(),
+                reason: if error.kind() == io::ErrorKind::InvalidData {
+                    error.to_string()
+                } else {
+                    "parser absent from pack".into()
+                },
             });
         }
         if self.disabled(Capability::Parser(parser)) {
@@ -115,25 +118,20 @@ impl SmolwebPack {
         let parser = parser_for(engine)
             .ok_or_else(|| SessionError::SpawnFailed("unknown Smolweb pack parser".into()))?;
         let prepare = || {
-            let kind = install::installed_kind(&self.directory)?;
-            if !kind.supports_parser(parser) || self.disabled(Capability::Parser(parser)) {
+            install::check_installed(&self.directory)?;
+            if self.disabled(Capability::Parser(parser)) {
                 return Err(io::Error::other(format!(
                     "{} parser is unavailable",
                     parser.name()
                 )));
             }
-            if !parser.accepts(input, kind.is_legacy()) {
+            if !parser.accepts(input) {
                 return Err(io::Error::other(format!(
                     "{} parser does not accept this response",
                     parser.name()
                 )));
             }
-            let command = if kind.is_legacy() {
-                protocol::LEGACY_COMMAND
-            } else {
-                parser.command()
-            };
-            self.run(parser, command, input)
+            self.run(parser, parser.command(), input)
         };
         prepare()
             .map_err(|error| SessionError::SpawnFailed(format!("Smolweb engine pack: {error}")))

@@ -11,7 +11,8 @@ use gemot::moot::{MootAccessLevel, MootFile, MootId, MootMembershipAction, MootO
 use identity::{IdentityProvider, InMemoryProvider};
 use muniment::RedbBackend;
 use stickleback::DataKeyring;
-use transport::P2pandaTransport;
+use murm_sync::IrohOverlay;
+use transport::IrohTransport;
 
 use graphshell_client::{ResolvedContent, RetainedEndpointSession};
 use transport::Transport;
@@ -42,6 +43,13 @@ use crate::place::worker::GRAPH_STORE;
 /// since a full parallel suite can stall a worker for seconds; a
 /// passing run never waits it out.
 const ANSWER: Duration = Duration::from_secs(60);
+
+/// A founder's own carrier with gossip mounted, for tests that host lanes by
+/// hand.
+async fn gossip_host(seed: &[u8; 32]) -> Result<IrohOverlay, transport::TransportError> {
+    let carrier = IrohTransport::builder_from_seed_ref(seed).bind().await?;
+    IrohOverlay::builder().gossip().mount(Arc::new(carrier)).await
+}
 
 /// One founder, live and serving a vault, plus the envelope a joiner was
 /// admitted with. The founder half of both projection tests.

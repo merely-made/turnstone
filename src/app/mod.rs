@@ -234,7 +234,7 @@ pub struct App {
     /// `None` means the canvas (the Orrery leaf).
     pub active_pane: Option<PaneId>,
     /// The browser-state sidecar (rung 6): per-node browser handling (viewer
-    /// override, compat mode, content-on), persisted at `browser_nodes.json`.
+    /// override, compat mode, content-on), persisted as `web.*` facets.
     /// The graph stays correct without it (the sidecar's charter).
     pub browser: crate::session::browser_node_state::BrowserNodeStates,
     /// Latest typed refusal for one graph's physics controls, not persisted.
@@ -410,9 +410,6 @@ pub use page_zoom_display::page_zoom_display;
 #[path = "canonical_viewer_override.rs"]
 mod canonical_viewer_override;
 use canonical_viewer_override::canonical_viewer_override;
-#[path = "migrate_retired_viewer_overrides.rs"]
-mod migrate_retired_viewer_overrides;
-use migrate_retired_viewer_overrides::migrate_retired_viewer_overrides;
 #[path = "focused_caption.rs"]
 mod focused_caption;
 pub use focused_caption::focused_caption;

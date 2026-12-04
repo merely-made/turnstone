@@ -292,7 +292,8 @@ fn retracted_resource_pair_still_wakes_both_endpoint_views_once() {
         to_resource_id: concept.to_string(),
         edges: Vec::new(),
     };
-    let kernel::graph::capture::Replay::Apply(replay) = delta.replay() else {
+    let kernel::graph::capture::Replay::Apply(replay) = delta.replay_as(graph.write_author())
+    else {
         panic!("resource pair replay record must produce a graph delta");
     };
     apply_graph_delta(&mut graph, replay);
@@ -330,7 +331,8 @@ fn shown_resource_changes_keep_the_surface_even_after_detach_or_removal() {
         surface_id: a_id.to_string(),
         resource_id: None,
     };
-    let kernel::graph::capture::Replay::Apply(replay) = detach.replay() else {
+    let kernel::graph::capture::Replay::Apply(replay) = detach.replay_as(graph.write_author())
+    else {
         panic!("detach replay record must produce a graph delta");
     };
     apply_graph_delta(&mut graph, replay);

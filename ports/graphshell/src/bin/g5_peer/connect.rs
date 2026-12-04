@@ -6,6 +6,7 @@
 
 //! The dialling half: three sessions, an interruption, and a resume.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chirograph::{
@@ -14,12 +15,13 @@ use chirograph::{
 };
 use graphshell_host::admission::open_session;
 use graphshell_host::carrier::projection_alpn;
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use notochord::{NetworkId, SessionReply, TrafficClass, initiate_session};
 use personae::{IdentityProvider, InMemoryProvider};
 use graphshell_host::wire::ItemReader;
 use tokio::time::sleep;
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaTransport};
-use transport::{Transport, initiator_binding};
+use transport::{IrohTransport, Transport, initiator_binding};
 
 use crate::DIAL_DEADLINE;
 use crate::identity::{assert_same_key, grant, hex8, now_ms, profile};
@@ -48,12 +50,17 @@ pub(crate) async fn connect(
     network: NetworkId,
     source: PeerSource,
 ) -> Result<(), String> {
-    let carrier = P2pandaTransport::builder_from_seed_ref(&seed)
-        .alpns(vec![projection_alpn()])
+    let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
-        .bind()
+        .mount(Arc::new(
+            IrohTransport::builder_from_seed_ref(&seed)
+                .alpns(vec![projection_alpn()])
+                .bind()
+                .await
+                .map_err(|e| format!("bind: {e}"))?,
+        ))
         .await
-        .map_err(|e| format!("bind: {e}"))?;
+        .map_err(|e| format!("mount: {e}"))?;
     assert_same_key(&carrier, &me)?;
 
     println!("g5_peer connect");
@@ -68,12 +75,8 @@ pub(crate) async fn connect(
         },
         PeerSource::Discovered(peer) => {
             // Nothing is added to the address book. If the dial succeeds, mDNS
-            // resolved the address by itself.
-            //
-            // The ticket is discarded; asking for it forces the endpoint, and
-            // with it the mDNS actor, to start now rather than lazily on the
-            // first dial. `serve` gets this for free by printing its ticket.
-            carrier.ticket().await.map_err(|e| format!("ticket: {e}"))?;
+            // resolved the address by itself; its actor started when the
+            // overlay mounted.
             println!(
                 "  no ticket, no add_peer; waiting for mDNS to resolve {}",
                 hex8(&peer.to_bytes())
@@ -154,14 +157,14 @@ pub(crate) async fn connect(
 
 /// Dial, prove the subject, run `script`, and report each answer.
 async fn run_session(
-    carrier: &P2pandaTransport,
+    carrier: &IrohOverlay,
     peer: transport::PeerID,
     me: &InMemoryProvider,
     owner: &InMemoryProvider,
     network: NetworkId,
     script: Vec<(u64, CarrierRequestBody)>,
 ) -> Result<Vec<CarrierResponse>, String> {
-    // mDNS fills the address book asynchronously while p2panda reads it
+    // mDNS fills the address book asynchronously while the dial reads it
     // synchronously, so a ticketless dial races discovery: it wins on loopback
     // and loses on a real link. Retry rather than call a race an absent peer.
     let started = Instant::now();

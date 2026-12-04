@@ -11,7 +11,6 @@ use kernel::graph::{Graph, NodeFacetStore};
 use kernel::persistence::GraphSnapshot;
 use serde_json::Value;
 use uuid::Uuid;
-const LEGACY_LABELS: &str = "turnstone.controls.v1.legacy-labels";
 const RECYCLE_LABELS: &str = "turnstone.controls.v1.unqualified-recycle-labels";
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Control {
@@ -29,17 +28,11 @@ impl Control {
             Self::Unread => "turnstone.controls.v1.unread",
         }
     }
-    fn legacy_label(self) -> &'static str {
-        match self {
-            Self::Keep => crate::feed::KEEP_TAG,
-            Self::Feed => crate::feed::FEED_TAG,
-            Self::FeedEntry => crate::feed::FEED_ENTRY_TAG,
-            Self::Unread => crate::feed::UNREAD_TAG,
-        }
-    }
 }
+/// The labels an old build wrote into a node's own tags for these controls.
 pub(crate) fn is_legacy_label(label: &str) -> bool {
-    matches!(label, "keep" | "feed" | "feed-entry" | "unread")
+    use crate::feed::{FEED_ENTRY_TAG, FEED_TAG, KEEP_TAG, UNREAD_TAG};
+    matches!(label, KEEP_TAG | FEED_TAG | FEED_ENTRY_TAG | UNREAD_TAG)
 }
 pub(crate) fn read(graph: &Graph, member: Uuid, control: Control) -> bool {
     graph.get_node_by_id(member).is_some()
@@ -84,50 +77,13 @@ pub(crate) fn set_facets(
         .set(member, id, Value::Bool(enabled), &AcceptAll)
         .is_ok()
 }
-/// Capture only old per-Surface columns before resource materialization.
-/// Canonical sidecar values override defaults. Resource labels are never read.
-pub(crate) fn extract_legacy(snapshot: &mut GraphSnapshot) -> NodeFacetStore {
-    let mut facets = NodeFacetStore::new();
-    for node in &mut snapshot.nodes {
-        let Ok(member) = Uuid::parse_str(&node.node_id) else {
-            continue;
-        };
-        let labels: Vec<String> = node
-            .tags
-            .iter()
-            .filter(|label| is_legacy_label(label))
-            .cloned()
-            .collect();
-        if labels.is_empty() {
-            continue;
-        }
-        for control in [
-            Control::Keep,
-            Control::Feed,
-            Control::FeedEntry,
-            Control::Unread,
-        ] {
-            let enabled = labels.iter().any(|label| label == control.legacy_label());
-            facets
-                .set(
-                    member,
-                    FacetId::new(control.facet()),
-                    Value::Bool(enabled),
-                    &AcceptAll,
-                )
-                .expect("AcceptAll accepts booleans");
-        }
-        facets
-            .set(
-                member,
-                FacetId::new(LEGACY_LABELS),
-                serde_json::json!(labels),
-                &AcceptAll,
-            )
-            .expect("AcceptAll accepts retained labels");
-        node.tags.retain(|label| !is_legacy_label(label));
-    }
-    facets
+/// Whether a node's own tags hold a control. Resource labels are never read.
+pub(crate) fn has_legacy_labels(snapshot: &GraphSnapshot) -> bool {
+    snapshot
+        .nodes
+        .iter()
+        .flat_map(|node| &node.tags)
+        .any(|label| is_legacy_label(label))
 }
 /// Recycle label vectors lack source/placement proof. Preserve reserved labels
 /// without promoting them into Keep/subscription/read state.
@@ -153,68 +109,5 @@ pub(crate) fn preserve_recycle_labels(canvas: &mut Canvas, member: Uuid, tags: &
         }) {
             tracing::warn!(%member, %error, "recycle label projection was refused");
         }
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use kernel::graph::apply::add_node;
-    #[test]
-    fn legacy_surface_labels_preserve_evidence_and_canonical_false() {
-        let mut graph = Graph::new();
-        let first = Uuid::from_u128(601);
-        let second = Uuid::from_u128(602);
-        for id in [first, second] {
-            add_node(
-                &mut graph,
-                Some(id),
-                "https://controls.test/page".into(),
-                Default::default(),
-            );
-        }
-        let mut snapshot = graph.to_snapshot();
-        snapshot
-            .nodes
-            .iter_mut()
-            .find(|node| node.node_id == first.to_string())
-            .unwrap()
-            .tags = vec![
-            "keep".into(),
-            "feed".into(),
-            "feed-entry".into(),
-            "unread".into(),
-            "Paper".into(),
-        ];
-        let facets = extract_legacy(&mut snapshot);
-        assert_eq!(
-            facets.get(&first, &FacetId::new(LEGACY_LABELS)).unwrap(),
-            &serde_json::json!(["keep", "feed", "feed-entry", "unread"])
-        );
-        assert_eq!(
-            snapshot
-                .nodes
-                .iter()
-                .find(|node| node.node_id == first.to_string())
-                .unwrap()
-                .tags,
-            vec!["Paper"]
-        );
-        assert!(facets.facets_of(&second).is_none());
-        assert!(extract_legacy(&mut snapshot).is_empty());
-        let mut graph = Graph::from_snapshot(&snapshot);
-        graph.overlay_facets(facets).unwrap();
-        assert!(read(&graph, first, Control::Keep));
-        assert!(!read(&graph, second, Control::Keep));
-        let mut canonical = NodeFacetStore::new();
-        canonical
-            .set(
-                first,
-                FacetId::new(Control::Keep.facet()),
-                Value::Bool(false),
-                &AcceptAll,
-            )
-            .unwrap();
-        graph.overlay_facets(canonical).unwrap();
-        assert!(!read(&graph, first, Control::Keep));
     }
 }
