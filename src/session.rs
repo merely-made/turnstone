@@ -164,6 +164,9 @@ pub use view_intent_path::view_intent_path;
 #[path = "session/flat_layout_refusal.rs"]
 mod flat_layout_refusal;
 pub use flat_layout_refusal::flat_layout_refusal;
+#[path = "session/app_local_identity_refusal.rs"]
+mod app_local_identity_refusal;
+pub use app_local_identity_refusal::app_local_identity_refusal;
 #[path = "session/try_load_session_graph.rs"]
 mod try_load_session_graph;
 pub(crate) use try_load_session_graph::try_load_session_graph;

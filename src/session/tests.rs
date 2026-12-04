@@ -179,6 +179,25 @@ fn a_flat_session_is_refused_by_name_and_left_alone() {
     assert_eq!(std::fs::read(&graph).unwrap(), b"{}");
 }
 
+/// An identity left in Turnstone's own root is refused by name and not moved.
+#[test]
+fn an_app_local_identity_is_refused_by_name_and_left_alone() {
+    let root = temp_root("app-local-identity");
+    assert_eq!(app_local_identity_refusal(&root), None);
+    let identity = root.join(sporran::wallet_store::IDENTITY_DIR);
+    std::fs::create_dir_all(&identity).unwrap();
+    std::fs::write(identity.join("marker"), b"kept").unwrap();
+    let error = app_local_identity_refusal(&root).expect("the old identity is refused");
+    assert!(
+        error.starts_with(&format!(
+            "{} is in an old form this build does not read",
+            identity.display()
+        )),
+        "{error}"
+    );
+    assert_eq!(std::fs::read(identity.join("marker")).unwrap(), b"kept");
+}
+
 /// The current-session marker round-trips, and a stale marker (a session
 /// that no longer exists) falls back to the most recent manifest.
 #[test]
