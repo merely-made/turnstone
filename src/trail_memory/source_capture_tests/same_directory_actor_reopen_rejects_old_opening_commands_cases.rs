@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn same_directory_actor_reopen_rejects_old_opening_commands_before_writes() {
-    use super::super::source_capture_receipts::recover_receipts;
+    use super::super::source_capture_receipts::keys;
     let root = tempfile::tempdir().unwrap();
     let document = document("current-actor-opening");
     let request = request(&document);
@@ -160,7 +160,7 @@ fn same_directory_actor_reopen_rejects_old_opening_commands_before_writes() {
     assert!(handle.command(TrailCommand::Release(ack)));
     receive.recv_timeout(Duration::from_secs(5)).unwrap();
     let mut inspect = FjallStore::open(&directory).unwrap();
-    assert!(recover_receipts(&mut inspect).unwrap().is_empty());
+    assert!(keys(&mut inspect).unwrap().is_empty());
     let stale_hash = eidetic::Hash::of(&stale_document.bytes);
     assert!(
         pollster::block_on(inspect.get(&format!("blob:{}", stale_hash.to_hex())))
