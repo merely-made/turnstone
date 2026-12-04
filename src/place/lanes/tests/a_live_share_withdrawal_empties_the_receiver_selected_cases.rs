@@ -50,12 +50,7 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
         .build()
         .unwrap();
     let host_transport = runtime
-        .block_on(async {
-            P2pandaTransport::builder_from_seed_ref(&founder.master_keypair().to_seed())
-                .gossip()
-                .bind()
-                .await
-        })
+        .block_on(gossip_host(&founder.master_keypair().to_seed()))
         .unwrap();
     let ticket = runtime.block_on(host_transport.ticket()).unwrap();
     let invite = author_invitation(
@@ -271,12 +266,7 @@ fn a_partition_heals_and_both_sides_converge() {
         .build()
         .unwrap();
     let host_transport = runtime
-        .block_on(async {
-            P2pandaTransport::builder_from_seed_ref(&founder.master_keypair().to_seed())
-                .gossip()
-                .bind()
-                .await
-        })
+        .block_on(gossip_host(&founder.master_keypair().to_seed()))
         .unwrap();
     let ticket = runtime.block_on(host_transport.ticket()).unwrap();
     let invite = author_invitation(

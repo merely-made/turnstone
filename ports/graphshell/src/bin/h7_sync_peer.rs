@@ -18,6 +18,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use eidetic::PrivacyClass;
@@ -28,10 +29,10 @@ use incipit_session::personal_sync::{
 };
 use mere::profile::core::{self as core_pack, ids as core_ids};
 use muniment::RedbBackend;
-use murm_sync::JoinedSpace;
+use murm_sync::{IrohOverlay, JoinedSpace, sync_overlay_topic};
 use personae::{IdentityProvider, InMemoryProvider};
 use serde::Serialize;
-use transport::{P2pandaTransport, PeerID, sync_overlay_topic};
+use transport::{IrohTransport, PeerID};
 use uuid::Uuid;
 
 // pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
@@ -108,11 +109,15 @@ async fn main() -> Result<(), String> {
         role,
     )?;
 
-    let transport = P2pandaTransport::builder_from_seed_ref(&seed)
-        .gossip()
+    let carrier = IrohTransport::builder_from_seed_ref(&seed)
         .bind()
         .await
         .map_err(|error| format!("bind: {error}"))?;
+    let transport = IrohOverlay::builder()
+        .gossip()
+        .mount(Arc::new(carrier))
+        .await
+        .map_err(|error| format!("mount: {error}"))?;
     let peer = PeerID::from_public_key(peer_identity.master_public_key());
     println!(
         "H7_TICKET {}",

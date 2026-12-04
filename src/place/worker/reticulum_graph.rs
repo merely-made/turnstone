@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 use gemot::moot::MootGroupExt;
 use gemot::moot::delegation::MootDelegationExt;
 use insigne::DerivedKeyAttestation;
+use murm_sync::sync_lane::{SyncLane, SyncLaneError};
 use murm_sync::{StreamSession, StreamSync, StreamSyncError, StreamSyncLimits, StreamSyncOutcome};
 use stickleback::{GroupKeyAdmission, GroupKeyExt, Operation, group_key_sync_topic};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use transport::security::SetupLimits;
-use transport::sync_lane::{SyncLane, SyncLaneError};
 use transport::{
     AcceptedSession, Alpn, PeerID, ReticulumInterface, ReticulumStream, ReticulumTransport,
     Transport,
@@ -153,21 +153,17 @@ pub(super) fn catch_up(
         },
         ReticulumGraphRoute::Dial(_) => (SyncMode::Dial(PlaceLane::Graph), None),
     };
-    let outcome = link
-        .round(
-            expected,
-            inbound,
-            PlaceSync {
-                open,
-                mode,
-                limits: StreamSyncLimits::default(),
-            },
-            ACCEPT_DEADLINE,
-        )
-        .map_err(|error| format!("catch up Commons graph: {error}"))?;
-    if outcome.lagged != 0 {
-        return Err("Commons graph catch-up fell behind; retry the round".into());
-    }
+    link.round(
+        expected,
+        inbound,
+        PlaceSync {
+            open,
+            mode,
+            limits: StreamSyncLimits::default(),
+        },
+        ACCEPT_DEADLINE,
+    )
+    .map_err(|error| format!("catch up Commons graph: {error}"))?;
     Ok(())
 }
 
@@ -395,10 +391,6 @@ impl AutoGraphSync {
             open.follow_group_keys(identity)?;
         }
         match result {
-            Ok(outcome) if outcome.lagged != 0 => {
-                self.report_failure("Reticulum place catch-up fell behind; retrying".into());
-                Ok(outcome.received != 0)
-            },
             Ok(outcome) => {
                 if matches!(mode, SyncMode::Dial(lane) if !matches!(lane, PlaceLane::Graph)) {
                     // Let queued worker commands run before the next lane.

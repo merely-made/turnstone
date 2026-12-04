@@ -7,6 +7,7 @@
 //! H6 destination: fetch, reconnect, resume, apply, then test revocation.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use crate::ProductCodicilV3;
@@ -25,21 +26,22 @@ use graphshell_host::wire::ItemReader;
 use incipit_session::access::AccessContext;
 use mere::profile::core::ids as core_ids;
 use muniment::{BlobStore, MemoryBackend};
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use notochord::{NetworkId, SessionReply, TrafficClass, initiate_session};
 use pandect::transfer::{TransferManifestV1, TransferOperation};
 use personae::{IdentityProvider, InMemoryProvider};
 use sceno::InstanceId;
 use tokio::io::{ReadHalf, WriteHalf};
 use tokio::time::sleep;
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaStream, P2pandaTransport};
-use transport::{Transport, initiator_binding};
+use transport::{IrohStream, IrohTransport, Transport, initiator_binding};
 
 use crate::DIAL_DEADLINE;
 use crate::identity::{assert_same_key, device, grant, hex, now_ms, profile, short};
 
 struct AdmittedIo {
-    items: ItemReader<ReadHalf<P2pandaStream>>,
-    writer: WriteHalf<P2pandaStream>,
+    items: ItemReader<ReadHalf<IrohStream>>,
+    writer: WriteHalf<IrohStream>,
     grant_id: String,
 }
 
@@ -80,12 +82,17 @@ pub(crate) async fn connect(
     receipt_path: Option<&Path>,
     expect_revoked: bool,
 ) -> Result<(), String> {
-    let carrier = P2pandaTransport::builder_from_seed_ref(&seed)
-        .alpns(vec![projection_alpn()])
+    let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
-        .bind()
+        .mount(Arc::new(
+            IrohTransport::builder_from_seed_ref(&seed)
+                .alpns(vec![projection_alpn()])
+                .bind()
+                .await
+                .map_err(|error| format!("bind: {error}"))?,
+        ))
         .await
-        .map_err(|error| format!("bind: {error}"))?;
+        .map_err(|error| format!("mount: {error}"))?;
     assert_same_key(&carrier, &me)?;
     let peer = carrier
         .add_peer_ticket(ticket)
@@ -323,7 +330,7 @@ pub(crate) async fn connect(
 }
 
 async fn dial(
-    carrier: &P2pandaTransport,
+    carrier: &IrohOverlay,
     peer: transport::PeerID,
     me: &InMemoryProvider,
     owner: &InMemoryProvider,

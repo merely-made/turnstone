@@ -18,9 +18,10 @@ use knot::{
     KNOT_PUBLISH_READER_KEY_CONTEXT, KnotPublishClientError, KnotPublishedDocument, ProfileRef,
     decode_share_ticket, fetch_published_document, hex32, publish_alpn,
 };
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use tokio::sync::mpsc as tokio_mpsc;
-use transport::Transport;
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaTransport};
+use transport::{IrohTransport, Transport};
 
 use crate::identity::RootIdentity;
 use crate::publish_service::{PROFILE_ID, PROFILE_REVISION};
@@ -151,12 +152,17 @@ async fn run(
         .derive_keypair(KNOT_PUBLISH_READER_KEY_CONTEXT)
         .map_err(|error| format!("derive Knot reader key: {error}"))?;
     let reader_key = reader.public_key().to_bytes();
-    let carrier = P2pandaTransport::builder_from_seed(reader.to_seed())
-        .alpns(vec![publish_alpn()])
+    let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
-        .bind()
+        .mount(Arc::new(
+            IrohTransport::builder_from_seed_ref(&reader.to_seed())
+                .alpns(vec![publish_alpn()])
+                .bind()
+                .await
+                .map_err(|error| format!("bind Knot share reader carrier: {error}"))?,
+        ))
         .await
-        .map_err(|error| format!("bind Knot share reader carrier: {error}"))?;
+        .map_err(|error| format!("mount Knot share reader overlay: {error}"))?;
     if carrier.local_peer_id().to_bytes() != reader_key {
         let error = "Knot share reader carrier identity differs from its reader key".to_string();
         let _ = ready.send(Err(error.clone()));
@@ -197,7 +203,7 @@ async fn run(
 }
 
 async fn open_ticket(
-    carrier: &P2pandaTransport,
+    carrier: &IrohOverlay,
     reader: &identity::Ed25519Keypair,
     snapshot: &Arc<Mutex<SharedKnotSnapshot>>,
     encoded: String,

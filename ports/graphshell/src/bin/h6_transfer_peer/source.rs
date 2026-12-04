@@ -9,7 +9,7 @@
 use graphshell::product::ProductHost;
 use personae::delegation::Issue;
 use std::path::Path;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use eidetic::PrivacyClass;
 use graphshell::product::{ExportRequest, LocalFileMetadata};
@@ -23,6 +23,8 @@ use graphshell_host::session_loop::{SessionEnd, serve_admitted_session};
 use incipit_session::access::AccessContext;
 use insigne::delegation::{DelegationRevocation, SignedDelegationRevocation};
 use muniment::{BlobStore, MemoryBackend};
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use notochord::{NetworkId, RevocationLedger, TrustedRoot};
 use pandect::product_codicil::TransferScope;
 use pandect::transfer::{
@@ -30,7 +32,7 @@ use pandect::transfer::{
 };
 use personae::{IdentityProvider, InMemoryProvider};
 use sha2::{Digest, Sha256};
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaTransport};
+use transport::IrohTransport;
 use uuid::Uuid;
 
 use crate::ROOT_AUTHORITY;
@@ -162,12 +164,17 @@ pub(crate) async fn serve(
     let mut endpoint = TransferSourceEndpoint::new(manifest, [(blob_hash, file_bytes)])
         .map_err(|error| error.to_string())?;
 
-    let carrier = P2pandaTransport::builder_from_seed_ref(&seed)
-        .alpns(vec![projection_alpn()])
+    let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
-        .bind()
+        .mount(Arc::new(
+            IrohTransport::builder_from_seed_ref(&seed)
+                .alpns(vec![projection_alpn()])
+                .bind()
+                .await
+                .map_err(|error| format!("bind: {error}"))?,
+        ))
         .await
-        .map_err(|error| format!("bind: {error}"))?;
+        .map_err(|error| format!("mount: {error}"))?;
     assert_same_key(&carrier, &me)?;
     let ticket = carrier
         .ticket()
