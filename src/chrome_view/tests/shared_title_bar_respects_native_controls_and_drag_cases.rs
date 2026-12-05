@@ -31,7 +31,7 @@ fn shared_title_bar_respects_native_controls_and_drag_regions() {
     for (slot, width, height, leading, expected_height) in
         [(0, 1024, 600, 156.0, 56.0), (2, 640, 480, 78.0, 40.0)]
     {
-        let (ornament, title) = {
+        let (ornament, title, mere) = {
             let dom = chrome.dom.borrow();
             let root = chrome.runner.window_root(chrome.projections[slot]).unwrap();
             let sheet = crate::ui::chrome_sheet(&chrome.appearance);
@@ -53,9 +53,19 @@ fn shared_title_bar_respects_native_controls_and_drag_regions() {
                 } else {
                     "turnstone-title-name"
                 }),
+                rect("mere-title-button"),
             )
         };
         let _ = chrome.scene(slot, width, height);
+        let (x, y) = (mere.0 + mere.2 / 2.0, mere.1 + mere.3 / 2.0);
+        assert_eq!(
+            chrome.app_region_at(slot, x, y, width, height),
+            cambium_rootstock::AppRegion::NoDrag
+        );
+        assert!(matches!(
+            chrome.click_title_action(slot, x, y, width, height),
+            Some(ChromeIntent::OpenMere(source)) if source == slot
+        ));
         #[cfg(windows)]
         {
             let (x, y, w, h) = chrome

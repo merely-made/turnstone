@@ -41,7 +41,7 @@ pub(super) fn append_window_navigation(
         };
         // The navigation overlay ends before the title row's trailing controls.
         let trailing = if merged {
-            super::window_title_bar::caption_width(zoom) + win.titlebar_insets.right + 12.0
+            super::window_title_bar::caption_width(zoom) + 64.0 * zoom + win.titlebar_insets.right + 12.0
         } else {
             0.0
         };

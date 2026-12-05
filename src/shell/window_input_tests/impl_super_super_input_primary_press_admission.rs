@@ -4,6 +4,7 @@
 use super::*;
 
 impl super::super::super::input::PrimaryPressAdmissionHost for PrimaryPaneCaptureFixture {
+    fn pointer_open_mere(&self, _: usize) {}
     fn pointer_window_caption(&mut self, _: cambium_rootstock::WindowCommand) {
         panic!("a content press reached a window caption");
     }

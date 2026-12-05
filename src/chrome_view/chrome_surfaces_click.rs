@@ -58,6 +58,7 @@ impl ChromeSurfaces {
             .frame_control_rect(&dom, root, button)
     }
 
+    #[cfg(test)]
     pub(crate) fn click_window_caption(
         &mut self,
         slot: usize,
@@ -66,6 +67,20 @@ impl ChromeSurfaces {
         w: u32,
         h: u32,
     ) -> Option<cambium_rootstock::WindowCommand> {
+        match self.click_title_action(slot, x, y, w, h)? {
+            ChromeIntent::WindowCaption(cmd) => Some(cmd),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn click_title_action(
+        &mut self,
+        slot: usize,
+        x: f32,
+        y: f32,
+        w: u32,
+        h: u32,
+    ) -> Option<ChromeIntent> {
         let id = *self.projections.get(slot)?;
         let root = self.runner.window_root(id)?;
         self.absorb_dom_mutations();
@@ -86,7 +101,8 @@ impl ChromeSurfaces {
             let action = layout_dom_api::LocalName::from("data-window-action");
             let ns = layout_dom_api::Namespace::from("");
             let mut ancestor = node;
-            while dom.attribute(ancestor, &ns, &action).is_none() {
+            while dom.attribute(ancestor, &ns, &action).is_none()
+                && dom.attribute(ancestor, &ns, &layout_dom_api::LocalName::from("data-action")) != Some("open-mere-panel") {
                 if ancestor == root {
                     return None;
                 }
@@ -97,10 +113,7 @@ impl ChromeSurfaces {
         self.runner
             .dispatch_click(id, hit, PointerClick::at((x, y)))
             .into_iter()
-            .find_map(|intent| match intent {
-                ChromeIntent::WindowCaption(command) => Some(command),
-                _ => None,
-            })
+            .find(|intent| matches!(intent, ChromeIntent::WindowCaption(_) | ChromeIntent::OpenMere(_)))
     }
 
     /// Route a click at window-local `(x, y)` into `slot`'s chrome: hit-test

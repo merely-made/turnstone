@@ -185,6 +185,10 @@ impl ContextIndex {
         }
     }
 
+    pub fn last_focused(&self, space: &SpaceId) -> Option<PaneId> {
+        self.focus_history.get(space)?.last().copied()
+    }
+
     pub fn focus(&mut self, pane: PaneId) {
         let Some(space) = self.space_of.get(&pane).cloned() else {
             return;

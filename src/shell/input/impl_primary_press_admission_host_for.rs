@@ -4,6 +4,8 @@
 use super::*;
 
 impl PrimaryPressAdmissionHost for Shell {
+    fn pointer_open_mere(&self, slot: usize) { self.open_window_mere(slot); }
+
     fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand) {
         if let Some(window) = self.window.as_ref() {
             let _ = self

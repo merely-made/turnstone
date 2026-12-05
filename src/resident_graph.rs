@@ -388,6 +388,17 @@ impl GraphSession {
 }
 
 impl RetainedSurfaceSession for GraphSession {
+    fn mere_focus(&self) -> Option<cambium::MereFocus> {
+        let state = self.runner.state();
+        let graph = state.saved_revision.as_ref().map(|r| r.session.clone()).or_else(|| {
+            if state.connection.is_none() || !matches!(state.model.status, ViewStatus::Ready) {
+                return None;
+            }
+            coop::attached(&state.model).map(|id| id.as_uuid().to_string())
+        });
+        Some(cambium::MereFocus { domain: state.domain.clone(), mere_id: state.model.mere_id.map(|id| id.to_string()), graph })
+    }
+
     fn descriptor(&self) -> &SurfaceDescriptor {
         &self.descriptor
     }
