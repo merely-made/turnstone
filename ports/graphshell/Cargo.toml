@@ -70,7 +70,7 @@ document-layout = ["dep:platen", "platen/document-layout"]
 workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor", "scenograph/editor"]
 # Retained document sessions belong to the application host, not the read-only
 # graph viewer. Product web builds opt in explicitly; native defaults retain it.
-retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:fleece", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
+retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:fleece", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
 # Forwards genet-livery's image decoding (mer3ly Ruling 111); on by default.
 image-decode = ["cambium-rootstock?/image-decode", "cartography?/image-decode", "pelt-core?/image-decode"]
 # Existing admitted sessions, transports, Personae composition, and receipt
@@ -215,6 +215,7 @@ ostiary = { workspace = true, optional = true }
 castellan-client = { workspace = true, optional = true }
 wgpu-cue = { workspace = true, optional = true }
 cue-netrender = { workspace = true, optional = true }
+genet-cue = { workspace = true, optional = true }
 vector-sheet = { workspace = true, optional = true }
 sheet-leaf = { workspace = true, optional = true }
 block-adapter = { workspace = true, optional = true }

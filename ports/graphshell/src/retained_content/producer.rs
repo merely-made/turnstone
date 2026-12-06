@@ -23,7 +23,7 @@ pub struct ContentProducer {
     generation: u64,
     cue_scope: inker::webcue::Scope,
     cue_report: inker::webcue::CapabilityReport,
-    cue_renderer: Option<wgpu_cue_netrender::SceneRasterizer>,
+    cue_renderer: Option<genet_cue::SceneRasterizer>,
     cue_host: Option<(genet_render_host::CoreGeneration, wgpu_cue::GpuHost)>,
 }
 impl ContentProducer {
@@ -118,7 +118,7 @@ impl TextureProducer for ContentProducer {
             .is_some_and(|(generation, _)| *generation == cx.core.generation())
         {
             self.cue_renderer = Some(
-                wgpu_cue_netrender::SceneRasterizer::new(core_handles(cx.core)?)
+                genet_cue::SceneRasterizer::new(core_handles(cx.core)?)
                 .map_err(|e| genet_render_host::RasterizeFailure::SourceError(e.to_string()))?,
             );
             self.cue_host = Some((
@@ -526,7 +526,7 @@ impl ContentProducer {
         let mut producer = Self::new(slot, Self::allocate_key());
         let handles =
             core_handles(core).map_err(|e| inker::webcue::Error::Backend(e.to_string()))?;
-        producer.cue_renderer = Some(wgpu_cue_netrender::SceneRasterizer::new(handles)?);
+        producer.cue_renderer = Some(genet_cue::SceneRasterizer::new(handles)?);
         Ok(producer)
     }
 }
