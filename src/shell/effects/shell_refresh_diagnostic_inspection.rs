@@ -449,6 +449,9 @@ impl Shell {
                 Effect::TrashSession { .. } | Effect::SwitchSession { .. } => {
                     self.effect_trash_session(effect)
                 },
+                Effect::ReopenContributedPane(pane) => {
+                    self.renderers.contributed.remove(pane);
+                },
                 Effect::FocusPaneWindow(pane) => {
                     let slot = self.app.pane_window_slot(pane);
                     if slot as u64 != self.input_window {

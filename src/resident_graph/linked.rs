@@ -155,6 +155,7 @@ pub(crate) fn open_fixture_graph(
             let _ = sender.send(());
         }),
         None,
+        None,
     )?;
     routes.register(&route, &connection);
     let deadline = Instant::now() + Duration::from_secs(15);

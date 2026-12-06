@@ -9,8 +9,20 @@ use super::App;
 impl App {
     pub(crate) fn open_resident_graph(&mut self, domain: &str) -> Vec<Effect> {
         let kind = PaneKindId::new(crate::resident_graph::PANE_KIND);
-        let source = crate::resident_graph::source(domain);
-        self.open_contributed_pane(kind, source)
+        let source = match crate::resident_graph::addressed(domain) {
+            Ok(source) => source,
+            Err(reason) => {
+                self.events
+                    .push(crate::observe::AppEvent::InteractionMissed {
+                        what: "open-resident-graph",
+                        target: reason,
+                    });
+                return vec![Effect::Redraw];
+            },
+        };
+        // A reused live pane may have navigated away from this session or
+        // record since the address was last opened.
+        self.open_contributed_source(kind, source, domain.contains('/'))
     }
 }
 
@@ -18,6 +30,26 @@ impl App {
 mod tests {
     use super::App;
     use crate::action::Action;
+
+    #[test]
+    fn reopening_an_exact_session_resolves_it_again_in_the_same_pane() {
+        let mut app = App::test_stub();
+        let address = format!(
+            "notes@{}/{}",
+            uuid::Uuid::from_u128(3),
+            uuid::Uuid::from_u128(4)
+        );
+        app.open_resident_graph(&address);
+        let pane = app.active_pane.unwrap();
+        assert_eq!(
+            app.open_resident_graph(&address),
+            [
+                crate::action::Effect::ReopenContributedPane(pane),
+                crate::action::Effect::Redraw
+            ]
+        );
+        assert_eq!(app.active_pane, Some(pane));
+    }
 
     #[test]
     fn saving_a_resident_revision_keeps_its_exact_source_in_the_workspace() {
