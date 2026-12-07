@@ -56,7 +56,7 @@ The short ruling:
 | [Rung 5 Panes](2026-07-14_turnstone_rung5_panes_plan.md) | The window pane tree and Platen Workbench nest because they arrange different identities. | They may share a topology algebra, while pane identity and member identity remain distinct. |
 | [Surfaces in Cambium](../../2026-07-15_turnstone_surfaces_in_cambium.md) | Cambium owns the furniture inside a pane rect; Turnstone owns rects, mixed surfaces, routing, and composition. | `cambium::frisket` does not become Turnstone's outer renderer. |
 | [Gloss Composite Pane](../../2026-07-20_gloss_composite_pane.md) | Composition is per pane instance and travels with it. | `PaneConfig` remains instance state; the registry does not absorb it into pane-kind globals. |
-| Frisket Direction (`genet/docs/2026-07-24_frisket_pane_component_direction.md`) | `genet-host-api::TileTree` is presentation vocabulary; hosts remain authoritative. Turnstone's mixed-surface presenter deliberately differs from the DOM presenter. | Reuse of `TileTree` is proof-gated and does not imply adopting the Cambium DOM view. |
+| Frisket Direction (`genet/design_docs/archive_docs/2026-12-07/2026-07-24_frisket_pane_component_direction.md`) | `genet-host-api::TileTree` is presentation vocabulary; hosts remain authoritative. Turnstone's mixed-surface presenter deliberately differs from the DOM presenter. | Reuse of `TileTree` is proof-gated and does not imply adopting the Cambium DOM view. |
 | Overmap (`mere/design_docs/archive_docs/2026-10-06_completed_plans/2026-07-20_overmap_sessions_graph_plan.md`) | Overmap derives a session graph from manifests and lineage. | A multi-graph space changes focus and composition, not Overmap's underlying truth. |
 | Configuration Ownership (`mere/design_docs/archive_docs/2026-10-06_completed_plans/2026-08-06_configuration_ownership_settings_projection_plan.md`) | The configured product owns typed storage; providers describe; Cambium renders; hosts apply. | `SettingsRef` is a pane source, not a graph-binding policy or a universal settings store. |
 
@@ -690,7 +690,7 @@ layout is saved and restored. `SpaceBlueprint`, the binary `PaneNode` tree,
 nothing constructs one. The stack half and the done-conditions live in
 `mere/design_docs/archive_docs/2026-10-06_completed_plans/2026-08-31_workbench_component_plan.md`
 (W5); the revisit trigger it fires is
-`genet/docs/2026-07-24_frisket_pane_component_direction.md` follow-on §2.
+`genet/design_docs/archive_docs/2026-12-07/2026-07-24_frisket_pane_component_direction.md` follow-on §2.
 Turnstone's half starts only after mere is pushed and this repository's
 pin moves — Mark's steps.
 

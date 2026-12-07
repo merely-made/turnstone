@@ -112,7 +112,7 @@ view. Unchanged clones share it, and no-op liveness checks preserve it. Palette
 and scheme changes already replace the source through device invalidation.
 
 The owner contract and freshness controls live in
-`genet/docs/2026-07-28_livery_contextual_color_computation_plan.md`. Turnstone
+`genet/design_docs/2026-07-28_livery_contextual_color_computation_plan.md`. Turnstone
 receives that owner revision through one coherent locked Genet cohort.
 
 Done when repeated retained UI paint reuses the numeric view, source expressions
