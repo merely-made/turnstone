@@ -131,13 +131,13 @@ Turnstone, Genet host packages, and Servo runtime packages.
 |---|---|
 | `g1_receipt` | `native` |
 | `g4_sessions` | `native` |
-| `g5_peer` | `native` |
+| `g5_peer` | `peer-probes` |
 | `n4_policy_receipt` | `native` |
 | `h4_identity_receipt` | `native` |
 | `h4d_browser_receipt_host` | `native` |
 | `h4e_browser_import_receipt_host` | `native` |
 | `h4f_agent_probe` | `native` |
-| `h6_transfer_peer` | `native`, `web` |
+| `h6_transfer_peer` | `peer-probes`, `web` |
 | `h7_sync_peer` | `personal-sync` |
 
 ## Browser surfaces

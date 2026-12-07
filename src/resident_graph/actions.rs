@@ -32,6 +32,58 @@ pub(super) struct Command {
     target: ActionDraftTarget,
     action: AdvertisedAction,
     invocation: Invocation,
+    history_generation: u64,
+    offer_generation: uuid::Uuid,
+}
+
+impl Command {
+    pub(super) fn current_for(
+        &self,
+        history_generation: u64,
+        offer_generation: uuid::Uuid,
+    ) -> bool {
+        generation_matches(
+            self.history_generation,
+            history_generation,
+            self.offer_generation,
+            offer_generation,
+        )
+    }
+}
+
+#[cfg(test)]
+mod generation_tests {
+    use super::generation_matches;
+    use uuid::Uuid;
+
+    #[test]
+    fn queued_commands_require_current_history_and_offer_generations() {
+        let history = 8;
+        let offer_a = Uuid::new_v4();
+        let offer_b = Uuid::new_v4();
+
+        assert!(generation_matches(history, history, offer_a, offer_a));
+        assert!(!generation_matches(history, history + 1, offer_a, offer_a));
+        assert!(!generation_matches(history, history, offer_a, offer_b));
+        // An A -> B -> A offer sequence has a fresh generation even though
+        // the visible offer tuple has returned to A.
+        let offer_a_again = Uuid::new_v4();
+        assert!(!generation_matches(
+            history,
+            history,
+            offer_a,
+            offer_a_again
+        ));
+    }
+}
+
+fn generation_matches(
+    submitted_history: u64,
+    current_history: u64,
+    submitted_offer: uuid::Uuid,
+    current_offer: uuid::Uuid,
+) -> bool {
+    submitted_history == current_history && submitted_offer == current_offer
 }
 
 #[derive(Clone)]
@@ -104,7 +156,7 @@ fn compose(card: &PortableCardV1, draft: &ActionDraft) -> Result<Invocation, Str
             .iter()
             .find(|value| value.label == "Address")
             .ok_or("The owner no longer discloses the record's address.")?;
-        serde_json::to_vec(&OpenAddressV1 {
+        chirograph::wire::encode(&OpenAddressV1 {
             address: address.value.clone(),
             handler: handler.into(),
         })
@@ -154,8 +206,102 @@ impl Panel {
 }
 
 impl State {
+    pub(super) fn published_actions(&self) -> Option<cambium::SurfaceActions> {
+        if self.history.is_pinned()
+            || self.requested != self.completed
+            || self.focused.is_none()
+            || self.record.is_none()
+        {
+            return None;
+        }
+        let (_, actions) = self.actions.offers.as_ref()?;
+        let offers = actions
+            .iter()
+            .enumerate()
+            .map(|(index, action)| {
+                let semantics = ActionDraft::new(action.clone()).semantics();
+                cambium::SurfaceActionOffer {
+                    id: index.to_string(),
+                    label: semantics.label,
+                    explanation: semantics.explanation,
+                    submit_label: semantics.submit_label,
+                    fields: semantics
+                        .fields
+                        .into_iter()
+                        .map(|field| cambium::SurfaceActionField {
+                            name: field.name,
+                            label: field.label,
+                            description: field.description,
+                            required: field.required,
+                            input: cambium::SurfaceActionInput::Choice(
+                                field
+                                    .choices
+                                    .into_iter()
+                                    .map(|choice| cambium::SurfaceActionChoice {
+                                        value: choice.value,
+                                        label: choice.label,
+                                    })
+                                    .collect(),
+                            ),
+                        })
+                        .collect(),
+                }
+            })
+            .collect();
+        Some(cambium::SurfaceActions {
+            target: format!(
+                "{}:{}:{}",
+                self.action_generation,
+                self.offer_generation,
+                self.history.context_generation()
+            ),
+            offers,
+            status: self.actions.form.status.clone(),
+        })
+    }
+
+    pub(super) fn submit_record_action(
+        &mut self,
+        submission: cambium::SurfaceActionSubmission,
+    ) -> Result<(), String> {
+        let snapshot = self.published_actions().ok_or(STALE)?;
+        if snapshot.target != submission.target {
+            return Err(STALE.into());
+        }
+        let index: usize = submission.action.parse().map_err(|_| STALE)?;
+        let (target, offers) = self.actions.offers.as_ref().ok_or(STALE)?;
+        let action = offers.get(index).ok_or(STALE)?.clone();
+        let target = target.clone();
+        let key = self.focused.clone().ok_or(STALE)?;
+        let card = self.record.as_ref().ok_or(STALE)?;
+        let mut draft = ActionDraft::new(action.clone());
+        let mut names = std::collections::HashSet::new();
+        for (name, value) in submission.values {
+            if !names.insert(name.clone()) {
+                return Err("Duplicate action field.".into());
+            }
+            draft
+                .choose(name, value)
+                .map_err(|error| error.to_string())?;
+        }
+        let invocation = compose(card, &draft)?;
+        if !self.send(worker::Request::Action(Box::new(Command {
+            key,
+            target,
+            action,
+            invocation,
+            history_generation: self.history.context_generation(),
+            offer_generation: self.offer_generation,
+        }))) {
+            return Err("The resident graph is unavailable.".into());
+        }
+        self.actions.form.status = "Requesting action from owner…".into();
+        self.action_generation = uuid::Uuid::new_v4();
+        Ok(())
+    }
+
     fn begin_action(&mut self, key: &str, target: &ActionDraftTarget, action: &AdvertisedAction) {
-        if self.requested != self.completed {
+        if self.history.is_pinned() || self.requested != self.completed {
             return;
         }
         if self.focused.as_deref() != Some(key) || !self.actions.still_offered(target, action) {
@@ -175,7 +321,7 @@ impl State {
     }
 
     fn submit_action(&mut self) {
-        if self.requested != self.completed {
+        if self.history.is_pinned() || self.requested != self.completed {
             return;
         }
         let (Some(key), Some(card), Some(target), Some(draft)) = (
@@ -197,6 +343,8 @@ impl State {
                     target: target.clone(),
                     action: draft.action().clone(),
                     invocation,
+                    history_generation: self.history.context_generation(),
+                    offer_generation: self.offer_generation,
                 }));
                 if self.send(request) {
                     self.actions.form.status = "Requesting action from owner…".into();
@@ -299,6 +447,34 @@ mod tests {
     };
     use sceno::InstanceId;
     use scenotime::{Revision, SceneEpoch};
+
+    #[test]
+    fn open_address_composes_through_the_real_intent_decoder() {
+        let action = graphshell_host::handlers::web_browser_handler().advertised_action();
+        let card = PortableCardV1 {
+            title: "Record".into(),
+            values: vec![chirograph::CardValueV1 {
+                label: "Address".into(),
+                value: "https://shared.invalid/existing".into(),
+            }],
+            badges: Vec::new(),
+            media: Vec::new(),
+        };
+        let invocation = compose(&card, &ActionDraft::new(action.clone())).unwrap();
+        let expected = IntentInvocation::from_command(
+            &invocation,
+            &action,
+            ProjectionSession("graph".into()),
+            InstanceId(17),
+            SceneEpoch(3),
+            Revision(6),
+        )
+        .unwrap();
+        assert_eq!(
+            web_address(&expected).unwrap().as_deref(),
+            Some("https://shared.invalid/existing")
+        );
+    }
 
     #[test]
     fn record_form_keeps_its_owner_values_and_observed_revision() {

@@ -41,6 +41,15 @@ impl App {
             self.graph_runtimes
                 .activate_or_insert(graph, Some(id), Canvas::new());
             self.graph_runtimes.suspend_recording(graph);
+            if self.container_id() == Some(uuid::Uuid::nil()) {
+                let error = crate::old_form::refusal(
+                    &sdir.join(session::manifest_store::MANIFEST_FILE),
+                    "a session without a graph id",
+                );
+                tracing::warn!(%error, "refusing session adoption; disk state remains protected");
+                self.refuse_session_adoption(graph, sdir, error);
+                return vec![Effect::CancelResearchSearch, Effect::Redraw];
+            }
             let writer = match crate::session_persistence::SessionWriteLease::acquire(&sdir) {
                 Ok(writer) => writer,
                 Err(error) => {
@@ -50,7 +59,14 @@ impl App {
                     return vec![Effect::CancelResearchSearch, Effect::Redraw];
                 },
             };
-            match session::try_load_session_graph_locked(&sdir) {
+            let container = self.container_id();
+            let loaded = session::try_load_session_graph_locked(&sdir).and_then(|input| {
+                if let Some(input) = &input {
+                    crate::scene_state::refuse_old_facets(&sdir, input.graph.facets(), container)?;
+                }
+                Ok(input)
+            });
+            match loaded {
                 Ok(input) => {
                     let (graph, placement) =
                         input
@@ -224,20 +240,6 @@ impl App {
         // Canonical facets were read fallibly and overlaid during graph adoption.
         // Current member-keyed sidecar state wins over cached feed projections.
         self.reconcile_feed_tags();
-        // A profile saved before the nil-GraphId heal keyed its scene.* facets
-        // by the nil uuid; move them onto the healed container id once.
-        if let Some(container) = self.container_id() {
-            let nil = uuid::Uuid::nil();
-            if container != nil && self.graph_runtimes.facets().facets_of(&nil).is_some() {
-                let donor = self.graph_runtimes.facets().clone();
-                if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
-                    pandect::copy_node_facets(&donor, facets, &[(nil, container)]);
-                    facets.remove_node(&nil);
-                }) {
-                    tracing::warn!(%error, "nil-container scene facets could not be migrated");
-                }
-            }
-        }
         let mut present: std::collections::BTreeSet<uuid::Uuid> = self
             .graph_runtimes
             .graph()
@@ -273,9 +275,6 @@ impl App {
             container,
             &mut opened_view,
         );
-        for result in restored.refusals {
-            self.record_physics_result(result);
-        }
         let has_saved_positions = restored.positions;
         let physics_paused = restored.paused;
         {
@@ -302,24 +301,6 @@ impl App {
             self.time_watches,
             self.deadbands,
         ) = crate::denizen::load_watches(&self.session_dir());
-        // One-time heal for bindings written before the containment ruling:
-        // move the world pointer onto the node (journaled through the spine)
-        // and rewrite the facet without it.
-        for (member, log_id) in std::mem::take(&mut self.denizens.legacy_heals) {
-            let _ = self
-                .graph_runtimes
-                .set_node_nested_for(member, Some(kernel::graph::LogId::new(log_id)));
-            if let Some(binding) =
-                crate::denizen::denizen_facets::read_denizen_binding(self.graph_runtimes.facets(), member)
-            {
-                if let Err(error) = self
-                    .graph_runtimes
-                    .edit_facets(|facets| crate::denizen::denizen_facets::write_denizen_binding(facets, member, &binding))
-                {
-                    tracing::warn!(%error, %member, "participant binding could not be migrated");
-                }
-            }
-        }
         // Session-scoped view state resets.
         self.omnibar = OmnibarState::default();
         self.document_find = crate::document_find::DocumentFindState::default();
@@ -343,6 +324,7 @@ impl App {
             .sessions
             .iter()
             .map(|(_, manifest)| manifest.root_graph_id)
+            .filter(|graph| *graph != GraphId::nil())
             .collect();
         self.frisket.retag_graph_bound_invalid(&valid_graphs, graph);
         for lens in self.lenses.iter_mut().flatten() {
@@ -424,19 +406,10 @@ impl App {
             self.graph_views.install(pane, canvas);
             self.publish_graph_context(pane);
         }
-        // Browser state + content-state restore: read from the web.* facets
-        // (the converged home); a pre-convergence profile's browser_nodes.json
-        // seeds nodes the facets don't know (one-time legacy absorb — the next
-        // save writes facets only, and the stale file is left inert). Every
+        // Browser state + content-state restore, from the web.* facets. Every
         // node whose content was ON respawns through the ordinary port, so
         // `Live` here is spawned truth, never a painted memory.
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
-        for (id, legacy) in session::load_legacy_browser_nodes(&sdir).nodes {
-            self.browser.nodes.entry(id).or_insert(legacy);
-        }
-        if super::super::migrate_retired_viewer_overrides(&mut self.browser) {
-            effects.push(Effect::SaveSession);
-        }
         // The bin mirror empties until the reopened session store answers
         // (the shell re-points the bin actor on switch; BinListed refills).
         self.removed.clear();

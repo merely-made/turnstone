@@ -10,5 +10,7 @@ use pandect::graph_placement::PlacementProfile;
 
 #[path = "session_persistence_tests/host_session_refusal_blocks_save_fork_background_and_cases.rs"]
 mod host_session_refusal_blocks_save_fork_background_and_cases;
+#[path = "session_persistence_tests/old_session_forms_are_refused_by_name_cases.rs"]
+mod old_session_forms_are_refused_by_name_cases;
 #[path = "session_persistence_tests/refused_session_lease_clears_the_departed_sessions_live_cases.rs"]
 mod refused_session_lease_clears_the_departed_sessions_live_cases;

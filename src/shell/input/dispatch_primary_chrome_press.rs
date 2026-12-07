@@ -11,6 +11,10 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         return false;
     };
     let action = match intent {
+        crate::chrome_view::ChromeIntent::OpenMere(slot) => {
+            host.pointer_open_mere(slot);
+            return true;
+        }
         crate::chrome_view::ChromeIntent::WindowCaption(command) => {
             host.pointer_window_caption(command);
             return true;

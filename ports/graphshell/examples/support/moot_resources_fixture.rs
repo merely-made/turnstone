@@ -275,7 +275,7 @@ impl<B: Backend + Clone> Fixture<B> {
             &policy,
             &RevocationLedger::default(),
             &bytes,
-            &SessionFacts::new(PROJECTION_PROTOCOL, CarrierKind::P2panda),
+            &SessionFacts::new(PROJECTION_PROTOCOL, CarrierKind::Iroh),
             at_ms,
             0,
         );

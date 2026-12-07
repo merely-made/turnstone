@@ -314,7 +314,7 @@ fn the_group_key_overlay_names_the_topic_stickleback_stores_under() {
     );
     assert_eq!(
         super::super::group_key_overlay(group.0),
-        transport::sync_overlay_topic(exported),
+        murm_sync::sync_overlay_topic(exported),
         "the dialed overlay is the exported topic's",
     );
 }

@@ -125,11 +125,6 @@ pub struct Denizens {
     /// facts (capability-model C4).
     pub authority: DelegationTable,
     pub gate: Gate,
-    /// Residents whose world id came from a LEGACY binding facet
-    /// (`nested_log` written before the containment ruling) rather than
-    /// `Node.nested`. The adopt path heals each: set the node's `nested`,
-    /// rewrite the binding without the field.
-    pub legacy_heals: Vec<(Uuid, String)>,
     /// Versioned lifecycle sidecar. Kept beside the runtime so every run and
     /// every transition consult the same durable state.
     pub admissions: crate::resident_admission::ResidentAdmissions,

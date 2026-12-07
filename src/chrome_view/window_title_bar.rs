@@ -13,7 +13,7 @@ pub(super) fn caption_width(zoom: f32) -> f32 {
     }
 }
 
-pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome) -> ChromeView {
+pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: usize) -> ChromeView {
     let height = navigation_height(state.zoom).max(win.titlebar_insets.height);
     let merged = win.primary && state.shellbar_visible && !state.layout.toolbar_bottom;
     let title: cambium::TitleBarSlot<ChromeState> = Box::new(
@@ -48,13 +48,18 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome) -> Chrom
             .attr("aria-hidden", "true"),
     );
     let commands = cambium_rootstock::WindowCommands::new();
+    let open = std::rc::Rc::new(std::cell::Cell::new(false));
+    let clicked = open.clone();
     let bar = cambium::title_bar(
         ornament,
         title,
-        Box::new(el("span", ())),
+        cambium_genet_winit_host::mere_button_action(move |_| clicked.set(true)),
         cambium_genet_winit_host::platform_caption_controls(&commands, &Default::default()),
     );
     let bar = cambium::map_message_result(bar, move |_: &mut ChromeState, result| {
+        if open.replace(false) {
+            return cambium::MessageResult::Action(ChromeIntent::OpenMere(slot));
+        }
         if let Some(command) = commands.drain().into_iter().next() {
             return cambium::MessageResult::Action(ChromeIntent::WindowCaption(command));
         }

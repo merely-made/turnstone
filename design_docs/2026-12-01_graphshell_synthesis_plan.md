@@ -201,6 +201,16 @@ Mark answered “proceed!” to the recommendation to keep MereView as the rende
 
   Links: area panes · plans graphshell-synthesis P3 · summary MereView renders the graph and Inspect routes record submissions to its owner
 
+- **D33. Desktop mods and invited graphs stay in the default build (Mark, 2026-12-03).**
+
+Mark ruled “Keep both features in the default build and check their actual dependency paths”.
+Desktop mod and command-pack hosts supply Wasmtime. Invited graphs acquire peer transport through
+`graphshell-host/coop`. The local composition check follows Cargo's resolved paths, including other
+callers of a shared crate. The Wasm participant host and the Places service retain their explicit
+feature selections. This refines D32 for the invited graph's host dependencies.
+
+  Links: area panes · draws on graphshell-synthesis D32 · plans graphshell-synthesis P3 · summary Desktop mods and invited graphs keep their default dependency paths
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -312,9 +322,8 @@ Add the bounded `Utility Drawer` station (`320px` docked at `>= 900px`, overlay 
 ### P3. Dissolve `MereView` resident and co-op box into Turnstone's spine
 Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface contract into `ContextIndex` (D1, D4, D7); render `PortableCardV1` fields and `chirograph` JSON-Schema `Record actions` in native `Inspect`, route layout selection through `Arrange`, connect kept-page search to `Trail`, and unify the Sharing/Custody controls (*Local* · *Personal Sync* · *Invited Co-op* · *Place*).
 - **Built so far:** `cambium::SurfaceRecord` and `RetainedSurfaceSession::published_record` landed in `graphshell` (`10a0a051`; D4, D7), with Turnstone's `ContextIndex::publish_record` / `resolve_record` + [src/resident_graph/record.rs](../src/resident_graph/record.rs) cut landed (`9fb5f022`): `ExternalRecordMirror` and `context_mirror.rs` are deleted and `Inspect` reads the followed pane's record (D1).
-- **Still owed:**
-  1. **Interactive `Record actions` in native `Inspect`:** surface `chirograph` JSON-Schema action offers, form validation, submission, and stale-revision refusal inside `InspectorPane` for resident and invited records.
-  2. **Layout, kept-page search, & unified Sharing/Custody:** route resident/co-op layout mode through `ArrangePane`, connect resident kept-page search and `goal_surface` traversal to `Trail`, unify *Local* · *Personal Sync* · *Invited Co-op* · *Place* controls, and remove `MereView`'s inner `.resident-graph-toolbar` and `104px` `.resident-graph-detail` slab inside Turnstone (see Open questions on the rendering/command boundary).
+- **Record actions.** Native `Inspect` renders the offers from the followed resident or invited record. The graph owner validates the submitted form against its target and revision. The Windows scenarios exercised resident Open, invited Rename, stale drafts and revocation. [Native acceptance](2026-12-02_browser_graph_actions_plan.md#native-acceptance)
+- **Still owed.** Route resident/co-op layout mode through `ArrangePane`, connect resident kept-page search and `goal_surface` traversal to `Trail`, unify *Local* · *Personal Sync* · *Invited Co-op* · *Place* controls, and remove `MereView`'s inner `.resident-graph-toolbar` and `104px` `.resident-graph-detail` slab inside Turnstone (see Open questions on the rendering/command boundary).
 - **Done when:** `mere://resident/<domain>` and `Invited graph` drive native `Inspect` (including `Record actions` submission and stale-revision refusal), `Arrange`, and `Trail` through `ContextIndex` (D1, D4, D7) without `ExternalRecordMirror` and without `MereView`'s inner toolbar or `104px` detail slab, and N1/N2 resident and co-op scenarios pass.
 
 ### P4. Populate `Roster` and `Arrange` from shared Graphshell modules

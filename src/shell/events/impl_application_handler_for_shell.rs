@@ -263,6 +263,12 @@ impl ApplicationHandler for Shell {
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
                     self.act(Action::OpenAddress(address));
                 },
+                crate::shell::ShellEvent::SaveResidentRevision(source) => {
+                    self.act(Action::SummonContributedPane {
+                        kind: crate::panes::PaneKindId::new(crate::resident_graph::PANE_KIND),
+                        source,
+                    });
+                },
             }
         }
     }

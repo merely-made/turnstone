@@ -1,7 +1,5 @@
 # Development
 
-Moved from `README.md` on 2026-11-30. The text is unchanged apart from link paths.
-
 ## Sibling checkouts
 
 For sibling development, copy `.cargo/config.toml.example` to
@@ -13,14 +11,18 @@ it requires Cargo 1.97+ and uses `.cargo/local/Cargo.lock`. Bare Cargo and edito
 metadata use the portable graph; configure editor checks to use the launcher
 when working across repositories. Local config and locks are never committed.
 
-## Gates
+## Local checks
 
 Owned Rust source, tests and examples have a **600 physical line ceiling**,
 including comments and blank lines. `python3 scripts/check_source_size.py`
-checks tracked and newly created files. `python3 scripts/check_default_links.py`
-checks the application and target's normal dependency tree; `--features` and
-`--expect` provide enabled controls. CI runs both gates. These composition and
-startup checks do not measure interactive frame rate on an older GPU.
+checks tracked and newly created files. Run `python scripts/check_boundaries.py`
+for the size check, its regression tests, the dependency tests and seven Cargo
+configurations across Linux and Windows. These checks run locally.
+
+To check authoring on Linux and verify that it links Knot, run
+`python scripts/check_default_links.py --target x86_64-unknown-linux-gnu --features authoring --expect knot-editor`.
+The check prints an unexpected package path or feature activation when a boundary fails.
+Cargo runs offline by default. Pass `--online` to fetch dependencies missing from this checkout.
 
 ## Demand admission
 

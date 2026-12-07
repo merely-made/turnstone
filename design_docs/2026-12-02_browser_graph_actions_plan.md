@@ -1,6 +1,6 @@
 # HTML link actions, graph history, and record forms
 
-**Status (2026-12-02)** In progress. The [synthesis plan](2026-12-01_graphshell_synthesis_plan.md) governs keeping a link (D30) and the renderer and action owner for Inspect (D32).
+**Status** Complete. Windows native acceptance passed at Turnstone `b402152f`. The [synthesis plan](2026-12-01_graphshell_synthesis_plan.md) governs keeping a link (D30) and the renderer and action owner for Inspect (D32).
 
 ## Decisions
 
@@ -35,3 +35,14 @@ On one build, exercise the HTML pointer actions, open a record form, switch grap
 
 - 2026-12-02. The three feature lanes began. Combined native verification follows their integration.
 - 2026-12-02. The Windows HTML scenario passed at 2× after scrolling. Copy returned the target URL. Keep recorded the source-to-target hyperlink with zero target requests. Open made one target request in a new tile. Adjacent text and the old link position after navigation opened the ordinary menu. The existing Micron scenario also passed.
+
+## Native acceptance
+
+All four lanes ran against one Turnstone executable (SHA-256 `d2610eb0e98bee0699b9a4015b28521536e871f81dae21e579d1ec2357bcb4c3`). Its recorded resolution uses Graphshell `19b24fb6`, Genet `95b61833` and Mere `f8368923`. The co-op seeder and fixture custodian use Graphshell's example fixes at `e5924822`.
+
+- **HTML.** At 192 DPI, the server saw zero destination requests for Keep and Copy and one GET for Open. The clipboard contained the resolved URL, and the saved graph contained the source-to-target `rel:hyperlink` edge. Adjacent text, the old link position after navigation and the Micron palette also passed.
+- **History.** The pane at cursor 3 kept the same record and identical pixels while a second client advanced the journal from cursor 5 to 8. Return to Live showed three records. A fresh process restored the saved session, cursor and digest. Replacing the journal at the same route produced a visible refusal naming the original session.
+- **Resident Inspect.** Pinning withdrew the open draft and left the journal and both addresses' access counts unchanged. A fresh Open reported acceptance while the graph pane was covered. The owner's cursor advanced from 5 to 6 and only the selected address gained an access. The Graphshell owner test also sent a write at the pin and a stale write after returning to live. Both were refused.
+- **Invited Inspect.** The reader had no Rename control. An editor entered a 4,097-byte title, and then tried a draft after switching to another record and back. Both attempts preserved the owner's cursor, digest, titles and access counts. A fresh Rename advanced the cursor from 6 to 7 and changed the selected record's title. Reconnecting after revocation exposed no Rename control and preserved cursor 7. The dispatch test separately counted zero queued edits for invalid or stale input and one for a valid submission.
+
+The Windows runs used independent owner reads to check durable state. All 11 co-op scenarios passed. The same source passed 55 focused Turnstone tests and 14 kept-source regression tests, including the 50-case W3C JSON-LD HTML manifest. Screenshots, request logs, graph snapshots and drivers are retained under `Code/testing/turnstone/browser-graph-round/`.

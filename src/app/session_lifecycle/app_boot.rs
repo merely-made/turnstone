@@ -5,23 +5,18 @@ use super::*;
 
 impl App {
     /// Boot the app state (rung 6's second half: multi-session): load the
-    /// manifest set, migrate the flat single-session layout if this profile
-    /// predates `sessions/`, pick the session to open (recorded current,
-    /// else most recent, else mint one), adopt it wholesale, then layer the
-    /// launch address or the first-run sample graph on top. Returns the
-    /// state plus the boot effects.
+    /// manifest set, pick the session to open (recorded current, else most
+    /// recent, else mint one), adopt it wholesale, then layer the launch
+    /// address or the first-run sample graph on top. Returns the state plus
+    /// the boot effects.
     pub fn boot(address: Option<&str>) -> (Self, Vec<Effect>) {
         let data_root = session::default_turnstone_root();
         let _ = std::fs::create_dir_all(&data_root);
-        // Identity moved to the family-shared root. Turnstone held the personas
-        // before the split, so it is the one that has to hand them over, and it
-        // does so on first boot rather than as a migration step someone has to
-        // remember to run.
-        let shared = pandect::shared_root::shared_root();
-        match pandect::shared_root::adopt_legacy_identity(&shared, &data_root) {
-            Ok(true) => eprintln!("[turnstone] adopted this device's identity into {shared:?}"),
-            Ok(false) => {},
-            Err(error) => eprintln!("[turnstone] could not adopt the legacy identity: {error}"),
+        // Identity lives in the family-shared root. One still in Turnstone's
+        // own root is named and left where it is.
+        if let Some(error) = session::app_local_identity_refusal(&data_root) {
+            tracing::warn!(%error, "app-local identity refused");
+            eprintln!("[turnstone] {error}");
         }
 
         let journal = crate::host_journal::shared_journal();
@@ -29,12 +24,8 @@ impl App {
 
         kernel::graph::set_captured_delta_hook(None);
         let mut sessions = session::load_manifests(&data_root);
-        // Pre-overmap manifests minted nil root_graph_ids; the container id
-        // must be real (scene.* facet key + overmap identity), so heal at boot.
-        session::heal_nil_graph_ids(&mut sessions);
-        let migrated = session::migrate_flat_layout(&data_root, &mut sessions);
-        let picked = migrated.or_else(|| session::pick_session(&data_root, &sessions));
-        let (session_id, minted) = match picked {
+        let flat_refusal = session::flat_layout_refusal(&data_root);
+        let (session_id, minted) = match session::pick_session(&data_root, &sessions) {
             Some(id) => (id, false),
             None => (Self::mint_session(&data_root, &mut sessions), true),
         };
@@ -158,6 +149,10 @@ impl App {
         if app.identity.is_none() {
             app.events.push(AppEvent::ProfileIdentityPending);
         }
+        if let Some(error) = flat_refusal {
+            tracing::warn!(%error, "session at the data root refused");
+            app.events.push(AppEvent::SessionLoadRefused { error });
+        }
         let mut effects = app.adopt_session(session_id);
         if !app.session_load_refused()
             && let Some(url) = address
@@ -233,8 +228,7 @@ impl App {
         let id = crate::panes::SessionId::new();
         // A REAL GraphId from birth: the root graph is the session's container
         // node (the one-node model), so its id keys the scene.* facets and is
-        // the session's identity in the overmap. (Pre-overmap sessions minted
-        // nil; `session::heal_nil_graph_ids` repairs those at boot.)
+        // the session's identity in the overmap. A nil id is refused on adopt.
         let mut manifest = pandect::GraphSessionManifest::new(id, GraphId::new());
         manifest.storage_path = Some(session::session_dir(data_root, id));
         sessions.insert(manifest);

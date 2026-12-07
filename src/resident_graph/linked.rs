@@ -68,6 +68,12 @@ impl LinkedRoutes {
 }
 
 impl Packet {
+    pub(super) fn reject_history(self) {
+        let _ = self
+            .reply
+            .send(Err("Return to Live to share into this graph.".into()));
+    }
+
     pub(super) async fn complete(
         self,
         client: &mut AppBrokerClient,
@@ -148,6 +154,8 @@ pub(crate) fn open_fixture_graph(
         Arc::new(move || {
             let _ = sender.send(());
         }),
+        None,
+        None,
     )?;
     routes.register(&route, &connection);
     let deadline = Instant::now() + Duration::from_secs(15);

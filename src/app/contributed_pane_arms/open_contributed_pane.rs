@@ -12,6 +12,15 @@ impl App {
         kind: PaneKindId,
         source: PaneSource,
     ) -> Vec<Effect> {
+        self.open_contributed_source(kind, source, false)
+    }
+
+    pub(in super::super) fn open_contributed_source(
+        &mut self,
+        kind: PaneKindId,
+        source: PaneSource,
+        restore_source: bool,
+    ) -> Vec<Effect> {
         let space = self
             .active_pane
             .and_then(|pane| self.space_of(pane))
@@ -29,7 +38,11 @@ impl App {
         });
         let effects = if let Some(pane) = existing {
             self.reveal_pane(pane);
-            vec![Effect::Redraw]
+            if restore_source {
+                vec![Effect::ReopenContributedPane(pane), Effect::Redraw]
+            } else {
+                vec![Effect::Redraw]
+            }
         } else {
             self.summon_contributed_pane(kind.clone(), source)
         };

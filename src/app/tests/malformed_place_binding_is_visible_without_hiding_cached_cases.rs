@@ -42,10 +42,9 @@ fn malformed_place_binding_is_visible_without_hiding_cached_graph() {
 }
 
 /// The layout round-trip through the facet store: a session saved as
-/// graph.json + `arrangement.*` facets (per-node) + `scene.*` facets (on
-/// the container id) re-adopts with each node back at its saved position
-/// and size, and the scene's own settings (physics damping) restored — the
-/// graph itself is position-free, so without the facets every node would
+/// graph.json + a saved scene (on the container id) re-adopts with each node
+/// back at its saved position and size, and the scene's own damping restored:
+/// the graph itself is position-free, so without the scene every node would
 /// park at the origin and the scene would reset to defaults.
 #[test]
 fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
@@ -53,7 +52,7 @@ fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     app.data_root =
         std::env::temp_dir().join(format!("turnstone-facet-adopt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&app.data_root);
-    // A manifest so the session has a container id for its `scene.*` facets.
+    // A manifest so the session has a container id for its saved scene.
     let container = uuid::Uuid::from_u128(0xc0ffee);
     app.sessions.insert(pandect::GraphSessionManifest::new(
         app.session_id,
@@ -68,16 +67,14 @@ fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     let id = app.graph_runtimes.graph().get_node(key).unwrap().id;
     session::save_session_graph(&sdir, app.graph_runtimes.graph());
     let mut facets = pandect::NodeFacetStore::new();
-    cartography::arrangement_facets::write_arrangement_positions(&mut facets, [(id, (444.0, -55.0))]);
-    cartography::arrangement_facets::write_arrangement_sizes(&mut facets, [(id, 96.0)]);
-    cartography::scene_facets::write_scene_facets(
-        &mut facets,
-        container,
-        &cartography::scene_facets::SceneFacets {
-            physics_damping: 5.5,
-            ..cartography::scene_facets::SceneFacets::default()
-        },
-    );
+    app.graph_runtimes.set_physics_damping(5.5);
+    let mut scene = app
+        .graph_runtimes
+        .capture_scene("test", "free", "")
+        .unwrap();
+    scene.cartography = pandect::CartographyGeometry::from_positions([(id, (444.0, -55.0))])
+        .with_sizes([(id, 96.0)]);
+    cartography::saved_scene::write_saved_scene(&mut facets, container, &scene);
     // Browser state rides the same store now (web.* facets): live content
     // was ON for this node, so the adopt must respawn it.
     let mut browser = crate::session::browser_node_state::BrowserNodeStates::new();
@@ -117,7 +114,7 @@ fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     assert_eq!(
         damping,
         Some(f64::from(5.5_f32)),
-        "the earlier scene.physics_damping facet carried into the scene"
+        "the saved scene holds its damping"
     );
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
@@ -225,10 +222,6 @@ fn denizen_installs_after_visible_review() {
         .expect("the binding facet is durable truth");
     assert_eq!(binding.subject, resident.subject.to_hex());
     assert_eq!(binding.kind, crate::denizen::denizen_facets::DenizenKind::Scenario);
-    assert!(
-        binding.legacy_nested_log.is_empty(),
-        "the facet is pure agency"
-    );
     let borne = app
         .graph_runtimes
         .graph()
@@ -261,10 +254,6 @@ fn denizen_installs_after_visible_review() {
         app.personae_root(),
     );
     assert_eq!(rebuilt.residents.len(), 1);
-    assert!(
-        rebuilt.legacy_heals.is_empty(),
-        "a fresh install needs no heal"
-    );
     assert!(
         servitor::AuthorityProvider::covers(
             &rebuilt.authority,

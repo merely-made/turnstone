@@ -4,6 +4,141 @@
 use super::*;
 
 pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
+    let mut record_actions: Vec<InspectorView> = Vec::new();
+    if let Some((source, admission, actions)) = &state.actions {
+        for offer in &actions.offers {
+            let explanation = offer.explanation.clone();
+            let (source, admission, target, offer) =
+                (*source, *admission, actions.target.clone(), offer.clone());
+            let offer_id = offer.id.clone();
+            record_actions.push(Box::new(
+                button(offer.label.clone(), move |state: &mut InspectorState, _| {
+                    state.action_inputs = offer.fields.iter().map(|_| TextInput::new("")).collect();
+                    state.action_choices = vec![None; offer.fields.len()];
+                    state.action_status.clear();
+                    state.action_draft = Some((source, admission, target.clone(), offer.clone()));
+                    None::<InspectorIntent>
+                })
+                .attr("title", explanation)
+                .attr("data-inspector-action-offer", offer_id)
+                .attr("class", "shell-control"),
+            ));
+        }
+    }
+    if let Some((source, admission, target, offer)) = &state.action_draft {
+        record_actions.push(Box::new(el("p", offer.explanation.clone())));
+        for (index, field) in offer.fields.iter().enumerate() {
+            let label = field.label.clone();
+            if !field.description.is_empty() {
+                record_actions.push(Box::new(el("p", field.description.clone())));
+            }
+            match &field.input {
+                cambium::SurfaceActionInput::Text { .. } => {
+                    record_actions.push(Box::new(el(
+                        "label",
+                        (
+                            label.clone(),
+                            map_message_result(
+                                lens(
+                                    move |input: &mut TextInput| {
+                                        text_field_typed(input)
+                                            .attr("aria-label", label.clone())
+                                            .attr(
+                                                "style",
+                                                format!(
+                                                    "{}display:block;box-sizing:border-box;width:100%;min-height:28px;padding:4px;border:1px solid #6d7783;background:var(--tabard-color-surface, #22262c);",
+                                                    cambium::SINGLE_LINE_FIELD_STYLE
+                                                ),
+                                            )
+                                    },
+                                    move |state: &mut InspectorState| {
+                                        &mut state.action_inputs[index]
+                                    },
+                                ),
+                                |_state, message| match message {
+                                    cambium::MessageResult::Action(())
+                                    | cambium::MessageResult::Nop => {
+                                        cambium::MessageResult::<InspectorIntent>::Nop
+                                    },
+                                    cambium::MessageResult::RequestRebuild => {
+                                        cambium::MessageResult::RequestRebuild
+                                    },
+                                    cambium::MessageResult::Stale => cambium::MessageResult::Stale,
+                                },
+                            ),
+                        ),
+                    )));
+                },
+                cambium::SurfaceActionInput::Choice(choices) => {
+                    let mut buttons: Vec<InspectorView> = Vec::new();
+                    for choice in choices {
+                        let value = choice.value.clone();
+                        buttons.push(Box::new(
+                            button(
+                                choice.label.clone(),
+                                move |state: &mut InspectorState, _| {
+                                    state.action_choices[index] = Some(value.clone());
+                                    None::<InspectorIntent>
+                                },
+                            )
+                            .attr(
+                                "aria-pressed",
+                                (state.action_choices[index].as_ref() == Some(&choice.value))
+                                    .to_string(),
+                            ),
+                        ));
+                    }
+                    record_actions.push(Box::new(el("fieldset", (el("legend", label), buttons))));
+                },
+            }
+        }
+        let (source, admission, target, offer) =
+            (*source, *admission, target.clone(), offer.clone());
+        let submit_id = offer.id.clone();
+        record_actions.push(Box::new(
+            button(
+                offer.submit_label.clone(),
+                move |state: &mut InspectorState, _| {
+                    let mut values = Vec::new();
+                    for (index, field) in offer.fields.iter().enumerate() {
+                        let value = match &field.input {
+                            cambium::SurfaceActionInput::Text { .. } => {
+                                Some(state.action_inputs[index].text().to_string())
+                            },
+                            cambium::SurfaceActionInput::Choice(_) => {
+                                state.action_choices[index].clone()
+                            },
+                        };
+                        if let Some(value) = value {
+                            values.push((field.name.clone(), value));
+                        }
+                    }
+                    Some(InspectorIntent::RecordAction {
+                        source,
+                        admission,
+                        submission: cambium::SurfaceActionSubmission {
+                            target: target.clone(),
+                            action: offer.id.clone(),
+                            values,
+                        },
+                    })
+                },
+            )
+            .attr("data-inspector-action-submit", submit_id)
+            .attr("class", "shell-control"),
+        ));
+        record_actions.push(Box::new(
+            button("Cancel", |state: &mut InspectorState, _| {
+                state.action_draft = None;
+                state.action_status.clear();
+                None::<InspectorIntent>
+            })
+            .attr("class", "shell-control"),
+        ));
+    }
+    record_actions.push(Box::new(
+        el("p", state.action_status.clone()).attr("role", "status"),
+    ));
     let is_collapsible_empty = |k: &str, v: &str| {
         v.trim().eq_ignore_ascii_case("none") && !matches!(k, "Focused node" | "Content state")
     };
@@ -262,6 +397,7 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                 ),
                 identity_status,
                 detail_panel(&sections),
+                el("section", record_actions).attr("aria-label", "Record actions"),
                 (hidden_empty > 0).then(|| {
                     let label = if state.show_empty_fields {
                         "Hide empty fields".to_string()

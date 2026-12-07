@@ -35,84 +35,52 @@ impl Transport {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(super) enum PackKind {
-    GeminiV1,
-    SmolwebV2,
-}
-
-impl PackKind {
-    pub(super) fn is_legacy(self) -> bool {
-        matches!(self, Self::GeminiV1)
-    }
-
-    pub(super) fn supports_parser(self, parser: Parser) -> bool {
-        !self.is_legacy() || parser == Parser::Gemtext
-    }
-
-    pub(super) fn supports_transport(self, transport: Transport) -> bool {
-        !self.is_legacy() || transport == Transport::Gemini
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Manifest {
-    Legacy(LegacyManifest),
-    Current(CurrentManifest),
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct LegacyManifest {
-    version: u32,
-    engine: String,
-    scheme: String,
-    content_type: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CurrentManifest {
+struct Manifest {
     version: u32,
     protocols: Vec<String>,
     parsers: Vec<String>,
 }
 
-fn read_manifest(directory: &Path) -> io::Result<(PackKind, Vec<u8>)> {
+fn read_manifest(directory: &Path) -> io::Result<Vec<u8>> {
+    let path = directory.join(MANIFEST);
     let mut bytes = Vec::new();
-    fs::File::open(directory.join(MANIFEST))?
-        .take(1025)
-        .read_to_end(&mut bytes)?;
+    fs::File::open(&path)?.take(1025).read_to_end(&mut bytes)?;
     if bytes.len() <= 1024 {
-        match serde_json::from_slice::<Manifest>(&bytes) {
-            Ok(Manifest::Legacy(entry))
-                if entry.version == 1
-                    && entry.engine == Parser::Gemtext.engine_id()
-                    && entry.scheme == Transport::Gemini.name()
-                    && entry.content_type == "text/gemini" =>
-            {
-                return Ok((PackKind::GeminiV1, bytes));
-            },
-            Ok(Manifest::Current(entry))
-                if entry.version == 2
-                    && entry.protocols == Transport::ALL.map(Transport::name)
-                    && entry.parsers == Parser::ALL.map(Parser::name) =>
-            {
-                return Ok((PackKind::SmolwebV2, bytes));
-            },
-            _ => {},
+        if let Ok(entry) = serde_json::from_slice::<Manifest>(&bytes)
+            && entry.version == 2
+            && entry.protocols == Transport::ALL.map(Transport::name)
+            && entry.parsers == Parser::ALL.map(Parser::name)
+        {
+            return Ok(bytes);
+        }
+        if serde_json::from_slice::<serde_json::Value>(&bytes)
+            .is_ok_and(|entry| entry["version"] == 1)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                crate::old_form::refusal(&path, "a version 1 Smolweb pack"),
+            ));
         }
     }
     Err(io::Error::other("unsupported Smolweb pack manifest"))
 }
 
-pub(super) fn installed_kind(directory: &Path) -> io::Result<PackKind> {
-    let (kind, _) = read_manifest(directory)?;
+pub(super) fn check_installed(directory: &Path) -> io::Result<()> {
+    read_manifest(directory)?;
     if directory.join(EXECUTABLE).is_file() {
-        Ok(kind)
+        Ok(())
     } else {
         Err(io::Error::other("Smolweb pack executable is missing"))
+    }
+}
+
+/// Whether the pack's switches hold. A refused old pack still keeps them.
+pub(super) fn switches_hold(directory: &Path) -> bool {
+    match check_installed(directory) {
+        Ok(()) => true,
+        Err(error) => error.kind() == io::ErrorKind::InvalidData,
     }
 }
 
@@ -131,8 +99,8 @@ pub(crate) enum Capability {
 }
 
 impl Capability {
-    fn parse(kind: PackKind, group: &OsStr, name: &OsStr) -> io::Result<Self> {
-        Self::installed_in(kind)
+    fn parse(group: &OsStr, name: &OsStr) -> io::Result<Self> {
+        Self::all()
             .find(|item| {
                 let (item_group, item_name) = item.names();
                 group == OsStr::new(item_group) && name == OsStr::new(item_name)
@@ -140,19 +108,11 @@ impl Capability {
             .ok_or_else(|| io::Error::other("capability absent from the installed Smolweb pack"))
     }
 
-    pub(super) fn installed_in(kind: PackKind) -> impl Iterator<Item = Self> {
+    pub(super) fn all() -> impl Iterator<Item = Self> {
         Transport::ALL
             .into_iter()
             .map(Self::Protocol)
             .chain(Parser::ALL.into_iter().map(Self::Parser))
-            .filter(move |item| item.supported_by(kind))
-    }
-
-    pub(super) fn supported_by(self, kind: PackKind) -> bool {
-        match self {
-            Self::Protocol(item) => kind.supports_transport(item),
-            Self::Parser(item) => kind.supports_parser(item),
-        }
     }
 
     pub(crate) fn label(self) -> &'static str {
@@ -181,7 +141,8 @@ pub(super) fn disabled(directory: &Path, group: &str, name: &str) -> bool {
 }
 
 fn toggle(directory: &Path, group: &OsStr, name: &OsStr, enabled: bool) -> io::Result<()> {
-    let capability = Capability::parse(installed_kind(directory)?, group, name)?;
+    check_installed(directory)?;
+    let capability = Capability::parse(group, name)?;
     set_enabled(directory, capability, enabled)
 }
 
@@ -212,8 +173,8 @@ pub(super) fn set_enabled(
 }
 
 fn status(directory: &Path) -> io::Result<()> {
-    let kind = installed_kind(directory)?;
-    for capability in Capability::installed_in(kind) {
+    check_installed(directory)?;
+    for capability in Capability::all() {
         let (group, name) = capability.names();
         let setting = if disabled(directory, group, name) {
             "off"
@@ -248,7 +209,7 @@ pub fn command(args: impl Iterator<Item = OsString>) -> Result<(), String> {
 }
 
 fn install(root: &Path, bundle: &Path) -> io::Result<()> {
-    let (_, manifest) = read_manifest(bundle)?;
+    let manifest = read_manifest(bundle)?;
     let parent = pack_parent(root);
     fs::create_dir_all(&parent)?;
     let staging = tempfile::tempdir_in(parent)?;

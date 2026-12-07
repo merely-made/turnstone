@@ -145,13 +145,7 @@ impl ContributedSurfacePane {
     pub fn scene(&mut self, width: u32, height: u32, scale_factor: f32) -> netrender::Scene {
         let scale_factor = crate::ui::clean_scale(scale_factor);
         self.viewport = (width, height, scale_factor);
-        self.layout.set_scale(scale_factor);
-        let effects = self.session.sync_viewport(SurfaceViewport {
-            width: width as f32 / scale_factor,
-            height: height as f32 / scale_factor,
-            scale_factor,
-        });
-        self.apply(effects);
+        self.sync_viewport();
         let dom = self.session.dom();
         let mut dom = dom.borrow_mut();
         self.layout.scene_scrolled_with_leaves(
@@ -163,6 +157,26 @@ impl ContributedSurfacePane {
                 .leaves()
                 .map(|registry| (registry, &mut self.rendered_leaves)),
         )
+    }
+
+    /// Poll a retained session at its last real viewport without painting it.
+    /// Hidden panes are refreshed only when a mounted Inspector follows them.
+    pub(crate) fn refresh_viewport(&mut self) -> bool {
+        self.sync_viewport()
+    }
+
+    fn sync_viewport(&mut self) -> bool {
+        let (width, height, scale_factor) = self.viewport;
+        if width == 0 || height == 0 {
+            return false;
+        }
+        self.layout.set_scale(scale_factor);
+        let effects = self.session.sync_viewport(SurfaceViewport {
+            width: width as f32 / scale_factor,
+            height: height as f32 / scale_factor,
+            scale_factor,
+        });
+        matches!(self.apply(effects), SurfaceRequest::Redraw)
     }
 
     /// A point and the viewport size, in the layout pixels providers see.

@@ -14,7 +14,7 @@
 //! either way, because the check is per request rather than per connection.
 
 use personae::delegation::Issue;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use graphshell_endpoint::ResumableProjectionSource;
 use graphshell_host::carrier::{accept_projection_session, projection_alpn, projection_policy};
@@ -22,9 +22,11 @@ use graphshell_host::lifecycle::SessionAuthority;
 use graphshell_host::resume::ResumeFixtureEndpoint;
 use graphshell_host::session_loop::serve_admitted_session;
 use insigne::delegation::{DelegationRevocation, SignedDelegationRevocation};
+use murm_sync::IrohOverlay;
+use murm_sync::overlay::MdnsDiscoveryMode;
 use notochord::{NetworkId, RevocationLedger, TrustedRoot};
 use personae::{IdentityProvider, InMemoryProvider};
-use transport::p2panda_transport::{MdnsDiscoveryMode, P2pandaTransport};
+use transport::IrohTransport;
 
 use crate::ROOT_AUTHORITY;
 use crate::identity::{assert_same_key, hex8, now_ms, profile};
@@ -40,12 +42,17 @@ pub(crate) async fn serve(
     // pasted ticket. The ticket is still printed, because discovery is a
     // convenience and a hand-carried ticket is the fallback that always works
     // (and the only one that works across networks).
-    let carrier = P2pandaTransport::builder_from_seed_ref(&seed)
-        .alpns(vec![projection_alpn()])
+    let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
-        .bind()
+        .mount(Arc::new(
+            IrohTransport::builder_from_seed_ref(&seed)
+                .alpns(vec![projection_alpn()])
+                .bind()
+                .await
+                .map_err(|e| format!("bind: {e}"))?,
+        ))
         .await
-        .map_err(|e| format!("bind: {e}"))?;
+        .map_err(|e| format!("mount: {e}"))?;
     assert_same_key(&carrier, &me)?;
 
     let ticket = carrier.ticket().await.map_err(|e| format!("ticket: {e}"))?;

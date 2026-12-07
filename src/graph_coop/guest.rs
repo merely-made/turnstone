@@ -159,6 +159,7 @@ impl SurfaceProvider for Provider {
             focused: None,
             cards: HashMap::new(),
             size: (1, 1),
+            action_generation: uuid::Uuid::new_v4(),
         };
         Ok(Box::new(Session {
             descriptor: self.descriptor.clone(),
@@ -177,12 +178,102 @@ struct State {
     focused: Option<String>,
     cards: HashMap<String, PortableCardV1>,
     size: (u32, u32),
+    action_generation: uuid::Uuid,
+}
+
+fn rename_title(values: &[(String, String)], max_bytes: usize) -> Result<String, String> {
+    let [(name, title)] = values else {
+        return Err("Enter a title.".into());
+    };
+    if name != "title" {
+        return Err("Invalid action field.".into());
+    }
+    if title.len() > max_bytes {
+        return Err("Title is too long.".into());
+    }
+    Ok(title.clone())
 }
 
 impl State {
+    fn action_offers(&self) -> Option<cambium::SurfaceActions> {
+        let panel = self.panel.as_ref()?;
+        if panel.busy() {
+            return None;
+        }
+        let data = panel.update.data.as_ref()?;
+        let record = self.focused.as_ref()?.parse::<uuid::Uuid>().ok()?;
+        let offers = data
+            .record_actions
+            .iter()
+            .filter(|offer| offer.record == record && offer.action == "rename")
+            .map(|offer| cambium::SurfaceActionOffer {
+                id: offer.action.clone(),
+                label: "Rename".into(),
+                explanation: "Ask the graph owner to rename this record.".into(),
+                submit_label: "Rename".into(),
+                fields: vec![cambium::SurfaceActionField {
+                    name: "title".into(),
+                    label: "Title".into(),
+                    description: String::new(),
+                    required: false,
+                    input: cambium::SurfaceActionInput::Text {
+                        max_bytes: offer.max_bytes,
+                    },
+                }],
+            })
+            .collect();
+        Some(cambium::SurfaceActions {
+            target: format!("{}:{}", self.action_generation, panel.action_generation),
+            offers,
+            status: panel.update.status.clone(),
+        })
+    }
+
+    fn submit_record_action(
+        &mut self,
+        submission: cambium::SurfaceActionSubmission,
+    ) -> Result<(), String> {
+        let actions = self
+            .action_offers()
+            .ok_or("The record changed. Reopen the action.")?;
+        if submission.target != actions.target || submission.action != "rename" {
+            return Err("The record changed. Reopen the action.".into());
+        }
+        let offer = actions
+            .offers
+            .iter()
+            .find(|offer| offer.id == submission.action)
+            .ok_or("Action no longer offered.")?;
+        let cambium::SurfaceActionInput::Text { max_bytes } = &offer.fields[0].input else {
+            return Err("Invalid action form.".into());
+        };
+        let title = rename_title(&submission.values, *max_bytes)?;
+        let id = self
+            .focused
+            .as_ref()
+            .ok_or("Record no longer focused.")?
+            .parse()
+            .map_err(|_| "Invalid record.")?;
+        let panel = self.panel.as_mut().ok_or("Graph unavailable.")?;
+        let edit = panel
+            .update
+            .data
+            .as_ref()
+            .ok_or("Graph unavailable.")?
+            .edit(graphshell_host::coop::Operation::Rename { id, title });
+        if !panel.send(worker::Command::Edit(edit)) {
+            return Err("Co-op worker stopped.".into());
+        }
+        self.action_generation = uuid::Uuid::new_v4();
+        Ok(())
+    }
+
     fn request(&mut self, request: MereViewRequest) {
         match request {
             MereViewRequest::Activate(key) if self.cards.contains_key(&key) => {
+                if self.focused.as_ref() != Some(&key) {
+                    self.action_generation = uuid::Uuid::new_v4();
+                }
                 self.focused = Some(key);
             },
             MereViewRequest::Layout(layout) => {
@@ -200,7 +291,6 @@ impl State {
         if !panel.drain() {
             return;
         }
-
         let layout = self.model.layout.clone();
         if let Some(data) = &panel.update.data {
             let (model, cards) = worker::guest_reading(data);
@@ -267,6 +357,10 @@ impl State {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "guest/action_tests.rs"]
+mod action_tests;
 
 fn view(state: &State) -> Child<State> {
     let controls = state.panel.is_some().then(|| {
@@ -358,6 +452,20 @@ impl RetainedSurfaceSession for Session {
             state.focused.as_deref(),
             state.record(),
         ))
+    }
+
+    fn published_actions(&self) -> Option<cambium::SurfaceActions> {
+        self.runner.state().action_offers()
+    }
+
+    fn submit_action(
+        &mut self,
+        submission: cambium::SurfaceActionSubmission,
+    ) -> Result<(), String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner
+            .update(|state| result = state.submit_record_action(submission));
+        result
     }
 
     fn dom(&self) -> DomHandle {

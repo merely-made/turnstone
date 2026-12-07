@@ -19,7 +19,8 @@ pub type ScopeCrumb = cambium::scope_navigation::ScopeCrumb<Destination>;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ScopeBookmark {
     pub reader: Option<PaneId>,
     pub map: Option<PaneId>,
@@ -56,7 +57,5 @@ mod presentation;
 mod app_apply_scope_visit;
 #[path = "scope_navigation/app_scope_place.rs"]
 mod app_scope_place;
-#[path = "scope_navigation/impl_de_deserialize_de_for_scope.rs"]
-mod impl_de_deserialize_de_for_scope;
 #[path = "scope_navigation/scope_bookmark_validate.rs"]
 mod scope_bookmark_validate;

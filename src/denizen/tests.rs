@@ -82,46 +82,6 @@ fn a_deadband_is_strictly_parsed_and_named_in_review() {
 }
 
 #[test]
-fn a_legacy_binding_rebuilds_and_asks_for_a_heal() {
-    // A binding written before the containment ruling names the world in
-    // the facet. The resident still rebuilds (no one is orphaned by an
-    // upgrade), and the member is listed for the adopt-path heal that
-    // moves the pointer onto `Node.nested`.
-    let dir = std::env::temp_dir().join(format!("turnstone-legacy-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let member = Uuid::from_u128(0xa);
-    let mut store = pandect::NodeFacetStore::new();
-    store
-        .set(
-            member,
-            portolan::FacetId::new(crate::denizen::denizen_facets::DENIZEN_BINDING),
-            serde_json::json!({
-                "subject": "aa".repeat(32),
-                "nested_log": "aa".repeat(32),
-                "kind": "scenario",
-            }),
-            &portolan::AcceptAll,
-        )
-        .unwrap();
-
-    let graph = kernel::graph::Graph::new();
-    let provider = identity::InMemoryProvider::from_seed([5u8; 32]);
-    let denizens = rebuild(
-        &store,
-        &graph,
-        &dir,
-        Some(identity::IdentityProvider::master_public_key(&provider).to_bytes()),
-    );
-    assert_eq!(denizens.residents.len(), 1, "the legacy resident survives");
-    assert_eq!(
-        denizens.legacy_heals,
-        vec![(member, "aa".repeat(32))],
-        "and is queued for the one-time heal"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn nested_logs_round_trip_through_disk() {
     let dir = std::env::temp_dir().join(format!("turnstone-nested-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

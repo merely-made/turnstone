@@ -4,6 +4,29 @@
 use super::*;
 
 impl App {
+    pub(crate) fn window_focus_pane(&self, slot: usize) -> Option<PaneId> {
+        let (layout, space) = if slot == 0 {
+            (&self.frisket, SpaceId::new("primary"))
+        } else {
+            (
+                self.lenses.get(slot - 1)?.as_ref()?,
+                SpaceId::new(format!("lens-{}", slot - 1)),
+            )
+        };
+        let frame = layout.outer_workspace().ok()?;
+        let visible = frame.active_ids();
+        let contains = |pane: &PaneId| visible.iter().any(|tile| tile.0 == pane.0);
+        if slot == 0
+            && let Some(pane) = self.maximized
+        {
+            return Some(pane);
+        }
+        self.active_pane
+            .filter(contains)
+            .or_else(|| self.pane_context.last_focused(&space).filter(contains))
+            .or_else(|| (visible.len() == 1).then(|| PaneId(visible[0].0)))
+    }
+
     /// Name a window from its own visible panes, even while another window has focus.
     pub(crate) fn window_context(&self, slot: usize) -> String {
         let layout = if slot == 0 {

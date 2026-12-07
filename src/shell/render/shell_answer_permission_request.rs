@@ -216,7 +216,8 @@ impl Shell {
                 self.reconcile_structured_source();
             }
             if crate::mod_viewer::mod_of_kind(spec.kind.as_str()).is_some() {
-                self.mod_viewer.publish(self.app.graph_runtimes.graph(), self.app.sheet_theme());
+                self.mod_viewer
+                    .publish(self.app.graph_runtimes.graph(), self.app.sheet_theme());
             }
             return match self
                 .renderers
@@ -226,8 +227,12 @@ impl Shell {
                 Ok(pane) => {
                     let scene = pane.scene(rw, rh, scale);
                     let record = pane.session().published_record();
+                    let actions = pane.session().published_actions();
                     // Followers painted earlier this frame read the old record.
                     if self.app.publish_surface_record(pane_id, record) {
+                        self.request_redraw();
+                    }
+                    if self.app.publish_surface_actions(pane_id, actions) {
                         self.request_redraw();
                     }
                     scene
@@ -295,11 +300,17 @@ impl Shell {
                     )
                 });
                 let reads = pane.sync_neighborhood(
-                    &self.app, pane_id, self.neighborhood_passages.get(&pane_id), pw, ph,
+                    &self.app,
+                    pane_id,
+                    self.neighborhood_passages.get(&pane_id),
+                    pw,
+                    ph,
                 );
                 for read in reads {
                     let failure = read.unavailable();
-                    if !self.trail_handle.command(crate::trail_memory::TrailCommand::ReopenNeighborhood(Box::new(read))) {
+                    if !self.trail_handle.command(
+                        crate::trail_memory::TrailCommand::ReopenNeighborhood(Box::new(read)),
+                    ) {
                         pane.accept_neighborhood_read(failure);
                         if let Some(window) = &self.window {
                             window.request_redraw();

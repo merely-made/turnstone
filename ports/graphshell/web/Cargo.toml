@@ -277,6 +277,9 @@ document-session-api = { git = "https://github.com/merely-made/genet.git", branc
 # Webcue and Wgpu Cue from their repository, as at the root (one copy of each, one document-session-api).
 webcue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
+# cue-netrender takes netrender from crates.io; one source keeps one set of types, as at the root.
+netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
+netrender_device = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 # house patches --from https://github.com/merely-made/mere.git
 # Written by `house patches` (eidetic, crates/house) from the upstream's [patch.crates-io]; `house patches --check` fails when they drift.
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }

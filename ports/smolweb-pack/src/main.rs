@@ -21,15 +21,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let command = std::env::args()
         .nth(1)
         .ok_or("expected a Smolweb parser command")?;
-    let legacy = command == protocol::LEGACY_COMMAND;
-    let parser = if legacy {
-        Parser::Gemtext
-    } else {
-        Parser::ALL
-            .into_iter()
-            .find(|parser| parser.command() == command)
-            .ok_or("unsupported Smolweb parser command")?
-    };
+    let parser = Parser::ALL
+        .into_iter()
+        .find(|parser| parser.command() == command)
+        .ok_or("unsupported Smolweb parser command")?;
     let mut request = Vec::new();
     io::stdin()
         .lock()
@@ -39,7 +34,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Smolweb pack input exceeds its byte limit".into());
     }
     let input: EngineInput = serde_json::from_slice(&request)?;
-    if !parser.accepts(&input, legacy) {
+    if !parser.accepts(&input) {
         return Err(format!("Smolweb {} does not accept this response", parser.name()).into());
     }
     let document = match parser {

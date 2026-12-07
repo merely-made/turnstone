@@ -117,6 +117,7 @@ pub mod launch;
 pub mod linked_queries;
 pub mod nomadnet;
 pub mod observe;
+mod old_form;
 mod offline;
 pub(crate) mod outer_frame;
 mod overmap;

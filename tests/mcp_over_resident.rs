@@ -24,11 +24,11 @@ use mere_overmap::wire::{
     APPEND_NOTE_INTENT, APPLY_EDITS_INTENT, AppendNoteV1, ApplyEditsV1, SEARCH_NOTES_INTENT,
     SearchNotesV1, StepV1, UNDO_INTENT,
 };
+use mere_resident::reservoir_custody::ReservoirCustody;
 use mere_resident::resident_mere::fixture::{Fixture, context, fixture, persona};
 use mere_resident::resident_mere::{MERE_NOTICE_POLL, ambient_mere_route_id};
 use ostiary::app_admission::{AppId, AppRequest, AppRouteId};
 use ostiary::route::ResidentEndpointRoute;
-use pandect::mere_dir;
 use serde_json::{Value, json};
 
 /// A node-adding edit for node `n`.
@@ -55,6 +55,31 @@ fn graph_nodes(session: &mut ResidentEndpointSession) -> usize {
 }
 
 const AGENT: &str = "mcp.claude-code";
+
+/// The stored changes of persona `n`'s first mere, opened with the fixture's keys.
+/// One entry holds one change; on disk each is sealed. One handle may hold a mere,
+/// so the session and its routes are let go first.
+async fn stored_changes(fixture: Fixture, mcp: Server<Admitted>, n: u128) -> Vec<String> {
+    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
+    let root = fixture.root().to_path_buf();
+    drop(mcp);
+    // The scratch directory stays in `fixture`, and so on disk, until the end.
+    let Fixture {
+        catalog, routes, ..
+    } = fixture;
+    drop((catalog, routes));
+    let stored = ReservoirCustody::fixture(persona(n))
+        .open_sessions(&root, mere.id)
+        .unwrap();
+    let mut changes = Vec::new();
+    for key in muniment::Backend::list(&stored, "sessions/").await.unwrap() {
+        if key.contains("/changes.jsonl/") {
+            let value = muniment::Backend::get(&stored, &key).await.unwrap();
+            changes.push(String::from_utf8(value.unwrap()).unwrap());
+        }
+    }
+    changes
+}
 
 /// An admitted endpoint session as a `Carrier`: what `AppRouteCarrier` is over
 /// the socket, without the socket.
@@ -268,12 +293,7 @@ async fn an_agent_writes_a_mere_as_its_granted_app_and_the_door_names_it() {
     );
 
     // The stored changes name the app the door admitted, never a client claim.
-    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
-    let sessions = mere_dir(fixture.root(), persona(41), mere.id).join("sessions");
-    let mut changes = String::new();
-    for entry in std::fs::read_dir(sessions).unwrap() {
-        changes += &std::fs::read_to_string(entry.unwrap().path().join("changes.jsonl")).unwrap();
-    }
+    let changes = stored_changes(fixture, mcp, 41).await.concat();
     assert!(
         changes.contains(&format!("\"via\":\"{AGENT}\"")),
         "{changes}"
@@ -471,19 +491,14 @@ async fn an_admitted_agent_appends_a_note_and_finds_it_by_text() {
     assert!(graph.to_string().contains(&address), "{graph}");
 
     // Attributed to the persona via the app the door admitted.
-    let mere = fixture.reservoir.meres().await.unwrap().remove(0);
-    let sessions = mere_dir(fixture.root(), persona(44), mere.id).join("sessions");
-    let mut changes = String::new();
-    for entry in std::fs::read_dir(sessions).unwrap() {
-        changes += &std::fs::read_to_string(entry.unwrap().path().join("changes.jsonl")).unwrap();
-    }
+    let changes = stored_changes(fixture, mcp, 44).await;
     // The agent minted the session on attach; each note is one edit after it.
     let edits = changes
-        .lines()
+        .iter()
         .filter(|line| line.contains(&format!("\"via\":\"{AGENT}\"")))
         .filter(|line| line.contains("\"kind\":\"edit\""))
         .count();
-    assert_eq!(edits, 2, "{changes}");
+    assert_eq!(edits, 2, "{changes:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

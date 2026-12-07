@@ -33,12 +33,12 @@ fn strict_inspection_graph(root: &std::path::Path) -> Result<kernel::graph::Grap
     if !crate::session_persistence::require_complete_file(&graph_path).map_err(|e| e.to_string())? {
         return Err("session graph missing".into());
     }
-    let mut input = crate::session_graph_file::load_profiled_snapshot(&graph_path)
+    let input = crate::session_graph_file::load_profiled_snapshot(&graph_path)
         .map_err(|e| e.to_string())?
         .ok_or("session graph missing")?;
     if input.snapshot.legacy_node_facet_count() != 0
         || input.snapshot.legacy_image_count() != 0
-        || !crate::surface_controls::extract_legacy(&mut input.snapshot).is_empty()
+        || crate::surface_controls::has_legacy_labels(&input.snapshot)
     {
         return Err("session graph requires migration".into());
     }

@@ -36,6 +36,13 @@ fn resize_edge(
 }
 
 impl Shell {
+    pub(super) fn open_window_mere(&self, slot: usize) {
+        let focus = self.app.window_focus_pane(slot)
+            .and_then(|id| self.renderers.contributed.get(id))
+            .and_then(|pane| pane.session().mere_focus());
+        cambium_genet_winit_host::open_mere_panel(focus);
+    }
+
     pub(super) fn perform_caption(
         &mut self,
         event_loop: &dyn winit::event_loop::ActiveEventLoop,
@@ -202,10 +209,14 @@ impl Shell {
             }
             if let Some(command) =
                 self.chrome
-                    .click_window_caption(slot, cursor.0, cursor.1, size.width, size.height)
+                    .click_title_action(slot, cursor.0, cursor.1, size.width, size.height)
             {
                 self.titlebar_clicks.remove(&slot);
-                self.perform_caption(event_loop, id, command);
+                match command {
+                    crate::chrome_view::ChromeIntent::WindowCaption(command) => self.perform_caption(event_loop, id, command),
+                    crate::chrome_view::ChromeIntent::OpenMere(slot) => self.open_window_mere(slot),
+                    _ => return false,
+                }
                 return true;
             }
         }

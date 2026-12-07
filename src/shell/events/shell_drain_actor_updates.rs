@@ -208,6 +208,7 @@ impl Shell {
         // Any cookie a fetch or a script set since the last drain goes to disk
         // now; the flush is dirty-gated, so a quiet drain writes nothing.
         self.cookie_custody.flush();
+        self.refresh_followed_surface_actions();
         self.drain_surface_web_events();
         self.drain_surface_accessibility();
         // Semantic callbacks publish on their own wake, before any pixel

@@ -47,7 +47,7 @@ use insigne::delegation::{
     SignedDelegationCertificate, SignedDelegationRevocation,
 };
 use notochord::{NetworkId, ProfileRef, RevocationLedger, TrustedRoot};
-use transport::{P2pandaTransport, Transport};
+use transport::{IrohTransport, Transport};
 
 use crate::place::PlaceProjectionSnapshot;
 use crate::place::worker::{AuthorityClock, ProviderRef, place_tag, root_grant_id};
@@ -253,7 +253,7 @@ impl ProjectionServing {
     /// this task before it closes the endpoint. `withdrawn` seeds the door
     /// ledger with grants already revoked before this bind.
     pub(crate) fn start(
-        transport: Arc<P2pandaTransport>,
+        transport: Arc<IrohTransport>,
         handle: &tokio::runtime::Handle,
         setup: &ProjectionSetup,
         withdrawn: &[SignedDelegationRevocation],

@@ -47,9 +47,7 @@ pub(crate) fn join_live(
             // Active mDNS so two peers on one LAN re-find each other by node id
             // after either restarts on a fresh port; a ticket fixes an address,
             // not an identity.
-            let transport = P2pandaTransport::builder_for(&keypair)
-                .gossip()
-                .mdns(MdnsDiscoveryMode::Active)
+            let carrier = IrohTransport::builder_for(&keypair)
                 // Beside the sync lanes, on the same endpoint: a place member
                 // reaching the document's holder is the same peer relationship,
                 // and giving it a second bind would give it a second address.
@@ -57,6 +55,12 @@ pub(crate) fn join_live(
                 .bind()
                 .await
                 .map_err(|error| format!("bind place transport: {error}"))?;
+            let transport = IrohOverlay::builder()
+                .gossip()
+                .mdns(MdnsDiscoveryMode::Active)
+                .mount(Arc::new(carrier))
+                .await
+                .map_err(|error| format!("mount place overlay: {error}"))?;
             let local_rendezvous: Vec<String> = transport
                 .ticket()
                 .await
@@ -146,7 +150,7 @@ pub(crate) fn join_live(
         // Grants revoked before this bind are refused from its first accept.
         let withdrawn = crate::place::worker::withdrawn_projection_grants(open, identity)?;
         lanes.projection = Some(ProjectionServing::start(
-            Arc::clone(&lanes._transport),
+            Arc::clone(lanes._transport.carrier()),
             &handle,
             &setup,
             &withdrawn,

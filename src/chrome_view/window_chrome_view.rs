@@ -38,7 +38,7 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
     } else {
         0.0
     };
-    children.push(window_title_bar(state, &win));
+    children.push(window_title_bar(state, &win, slot));
     if win.primary && field_controls_visible(state) {
         for entry in state.forme_fields.get(&slot).into_iter().flatten() {
             let target = entry.target.clone();

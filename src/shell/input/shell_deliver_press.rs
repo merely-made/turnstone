@@ -255,6 +255,7 @@ impl Shell {
                                 };
                                 for intent in intents {
                                     match intent {
+                                        crate::inspector_pane::InspectorIntent::RecordAction { source, admission, submission } => self.submit_inspector_record_action(id, source, admission, submission),
                                         crate::inspector_pane::InspectorIntent::ClipToKnot { offer } => {
                                             self.clip_document_to_knot(offer)
                                         },

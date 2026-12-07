@@ -32,9 +32,7 @@ pub enum Action {
         bytes: Vec<u8>,
         suggested_mime: String,
     },
-    /// A live navigable committed a new top-level resource in an existing
-    /// graph member. This grows that member's own navigation lineage; it does
-    /// not mint another member merely because its current URL changed.
+    /// Append a top-level navigation to the existing member's lineage.
     ContentNavigationCommitted {
         member: uuid::Uuid,
         url: String,
@@ -51,11 +49,7 @@ pub enum Action {
     /// field's shared key map reports.
     EditDocumentFind(cambium::TextInput),
     StepDocumentFind(DocumentFindDirection),
-    /// Step one member's requested page zoom a rung up the ladder. A document
-    /// scale: chrome appearance and the canvas camera are untouched. The
-    /// member rides along (the `KeepNode` shape) because the palette rows
-    /// resolve the focused node while ctrl+wheel resolves the node under the
-    /// pointer, and a workbench can tile several live documents at once.
+    /// Increase document zoom for the member captured by the palette or under the pointer.
     PageZoomIn {
         member: uuid::Uuid,
     },
@@ -138,9 +132,7 @@ pub enum Action {
     Reload,
     /// Stop the focused node's active page request or hosted navigation.
     Stop,
-    /// Promote one exact graph member into durable kept state. The member is
-    /// captured when the control is offered so a later focus change cannot
-    /// redirect the gesture.
+    /// Keep the member captured when the control was offered, even if focus has moved.
     KeepNode {
         member: uuid::Uuid,
     },
@@ -163,25 +155,16 @@ pub enum Action {
     RefreshFeeds,
     /// Clear the unread marker from the focused feed entry.
     MarkFocusedFeedEntryRead,
-    /// Set a node's sprite face (a dropped image file, decoded by the shell
-    /// into a PNG data-URI — the decode is platform/file work, so it happens
-    /// port-side and only the typed result lowers). `hull` is the traced
-    /// collider polygon (face-normalized; under 3 points = keep the
-    /// silhouette collider) — the meerkat-harvest tracer, now canvas's.
+    /// Use the shell-decoded PNG data URI as the sprite face. The face-normalized
+    /// hull sets its collider when it has at least three points, otherwise the silhouette applies.
     SetNodeSprite {
         member: uuid::Uuid,
         data_uri: String,
         hull: Vec<(f32, f32)>,
     },
-    /// Open another window onto the same state (rung 7): a lens — the same
-    /// graph through its own camera and its OWN pane space (each window holds
-    /// a frisket tree over the one App), per the one-state-N-windows doctrine.
+    /// Open the shared graph in a window with its own camera and pane tree.
     NewWindow,
-    /// Tear the active pane out into a lens window (the tear-out trichotomy's
-    /// leaf arm): the pane's frisket leaf leaves this window's tree and joins
-    /// the newest lens's (spawning one when none is open). The pane's retained
-    /// runner — its DOM, widget state, scroll — is untouched by the move, so
-    /// identity survives BY CONSTRUCTION in the surface-compositor shape.
+    /// Move the active leaf and its live runner to the newest lens window, opening one if needed.
     TearOutActivePane,
     /// Move the active tiled pane into its space's floating layer. Its
     /// `PaneId` and retained runner remain unchanged.
@@ -191,10 +174,8 @@ pub enum Action {
     /// Move the active floating pane from a lens back to the primary window,
     /// retaining it as a float there.
     ReturnActivePaneToPrimary,
-    /// Set a node's viewer override (the settings matrix row): `None` returns
-    /// to automatic routing; `Some(engine_id)` pins that lane. Persists in the
-    /// browser-state sidecar and respawns live content through the pinned
-    /// route, so the change is APPLIED, not merely stored.
+    /// Persist the engine override in the browser sidecar and reopen live content.
+    /// Use `None` to resume automatic routing.
     SetViewerOverride {
         member: uuid::Uuid,
         viewer: Option<String>,
@@ -217,14 +198,9 @@ pub enum Action {
     ExpandAllFolds,
     UndoFold,
     RedoFold,
-    /// Frame the camera on the current content bounds. An analytic layout can
-    /// place nodes anywhere in world space (and the extent-aware Spiral spreads
-    /// wide), so the view needs an explicit fit. (Projection proofs — P3.)
+    /// Frame the current content bounds in the canvas camera.
     FitView,
-    /// Switch the canvas layout: `Some(id)` selects an analytic cartography
-    /// strategy (the shell projects it per frame through the canvas's
-    /// recompute gate); `None` reverts to force-directed physics. The first
-    /// host wiring of the analytic catalog (projection-engine proof 1).
+    /// Select an analytic layout by ID, or use `None` for force-directed layout.
     SetLayoutStrategy(Option<&'static str>),
     /// Switch the physics law the graph moves under, by catalog id
     /// (`cartography::canvas::PhysicsLaw::id`). (Physics catalog — P2.)
@@ -262,20 +238,13 @@ pub enum Action {
     TiltBy(f32),
     /// Toggle height-by-degree (hubs float above the ground plane).
     ToggleHeightByDegree,
-    /// Play/pause the layout physics. Global and orthogonal to the
-    /// arrangement: any arrangement composes with either state (a paused
-    /// Spiral holds its placement, a running one relaxes from it), and
-    /// force-directed is simply no arrangement with physics running.
+    /// Pause or resume layout physics independently of the selected arrangement.
     TogglePhysics,
-    /// Toggle size-by-recency: newest content reads largest, older shrinks.
-    /// Pairs with the Spiral (newest at center, age spiralling outward) —
-    /// projection-engine proof 3, the recency channel.
+    /// Toggle sizing nodes by age, with the newest content largest.
     ToggleSizeByRecency,
     /// Persist the session now (close path; enrichment saves ride effects).
     SaveSession,
-    /// Prompt for a place name, then found one. The founding half of the
-    /// vocabulary follows the rename shape: `Begin*` opens the omnibar, the
-    /// commit action below carries the typed line.
+    /// Prompt for a place name in the omnibar.
     BeginFoundPlace,
     /// Found a new place in this session and open it listen-only.
     FoundPlace {
@@ -338,11 +307,8 @@ pub enum Action {
     },
     /// Prompt for a message body on the active place's default channel.
     BeginSendPlaceMessage,
-    /// Admit an invitation into the current session, then open the place.
-    ///
-    /// The envelope carries no authority. Nothing durable exists for this place
-    /// until every admission check has answered, so this is a request to try,
-    /// not a statement that the session now belongs to a place.
+    /// Check the invitation before creating durable state or opening the place.
+    /// The envelope itself grants no authority.
     JoinPlace(Box<crate::place::invite::PlaceInviteV1>),
     /// Leave the active place locally, detaching its binding while preserving
     /// retained stores and shared membership records.
@@ -379,9 +345,7 @@ pub enum Action {
     ShowPackStatus,
     /// One step of a Wasm mod project (mod projects MP5).
     ModProject(ModProjectAction),
-    /// Put this bind's full rendezvous ticket(s) on the system clipboard. The
-    /// status row elides the middle of a ~200-character ticket; this is how the
-    /// whole of it leaves the app.
+    /// Copy this bind's complete rendezvous tickets to the system clipboard.
     CopyLocalRendezvous,
     /// Send one message to a channel of the active place.
     SendPlaceMessage {
@@ -398,9 +362,7 @@ pub enum Action {
     SetPlaceCollection(Option<crate::place::PlaceCollectionVersion>),
     /// Open the local captured-page search field for the active place.
     SearchCapturedPages,
-    /// Flip the focused node's live content: spawn a document session for it
-    /// through the content port, or close the one it has (rung 4; the
-    /// session-engines plan's phase-4 consumer intent).
+    /// Open or close the focused node's document session through its content port.
     ToggleNodeContent,
     /// Summon the omnibar (`command` pre-seeds the `>` actions lane).
     OmnibarOpen {
@@ -429,25 +391,20 @@ pub enum Action {
     /// Commit the highlighted suggestion (or literal-go on address-shaped
     /// text with nothing highlighted).
     OmnibarCommit,
-    /// Commit the suggestion row at this index — a ROW CLICK in the retained
-    /// chrome (select, then the ordinary commit path).
+    /// Select the clicked suggestion and commit it.
     OmnibarCommitRow(usize),
     /// Expand the bare `>` lane to the whole catalog ("All commands…").
     OmnibarShowAllCommands,
-    /// Keep or drop the command on the suggestion row at this index (its
-    /// Keep/Drop control).
+    /// Keep or drop the command at the given suggestion index.
     OmnibarToggleKeepRow(usize),
     /// Keep or drop the command on the highlighted row (Ctrl+D).
     OmnibarToggleKeepSelected,
     /// Repeat one intentional shell interaction from the bounded local
     /// transcript, preserving its captured pane context.
     RepeatShellEntry(crate::shell_services::ShellEntryId),
-    /// Ask the focused-context router to reopen the original target captured
-    /// by a transcript entry. A2 supplies the multi-graph router.
+    /// Reopen the target captured by a transcript entry through the focused-context router.
     OpenShellEntryTarget(crate::shell_services::ShellEntryId),
-    /// Summon a pane beside the active one, splitting the frisket tree (rung 5
-    /// slice C). Meerkat's fixed Right-split off the graph pane, generalized to
-    /// the active pane.
+    /// Split the active pane to open the requested pane beside it.
     SummonPane(PaneKindId),
     /// Ask over this browsing session through the resident inference route.
     OpenAnswers,
@@ -486,9 +443,8 @@ pub enum Action {
         path: std::path::PathBuf,
         replace: bool,
     },
-    /// Summon a provider-owned pane beside the active pane. The source was
-    /// minted by the caller; provider admission still occurs at the render
-    /// boundary, while the app preserves this exact durable value.
+    /// Open the provider pane beside the active pane, retaining the caller's exact source.
+    /// The renderer checks provider admission.
     SummonContributedPane {
         kind: PaneKindId,
         source: PaneSource,
@@ -503,36 +459,26 @@ pub enum Action {
     /// Set the divider ratio of the active pane's split (drag the seam). Clamped
     /// by the geometry walker so neither side collapses.
     SetActivePaneDivider(f32),
-    /// Set a split's ratio by its path — the divider drag's lowering. Redraw
-    /// only; the shell saves the session once, on release. `space` names the
-    /// tree the path walks (a lens's seam drags reweight the LENS's split).
+    /// Reweight the split at this path in the named window. Save on drag release.
     SetSplitRatio {
         space: SpaceRef,
         path: Vec<crate::panes::SplitChoice>,
         ratio: f32,
     },
-    /// Toggle maximize on the active pane (a host view state; frisket has no
-    /// maximize op). A maximized pane takes the whole pane area.
+    /// Toggle the active pane between its split and the full pane area.
     ToggleMaximizePane,
-    /// Add or remove a composed list section on a pane, by provider id (the
-    /// gloss-composite's add/remove, offered as pane-scoped palette rows).
-    /// The choice rides the pane's frisket leaf, so it persists with
-    /// `frame.json` and moves with the pane on tear-out.
+    /// Toggle a provider section on the pane's leaf. It persists and moves with the pane.
     TogglePaneSection {
         pane: crate::panes::PaneId,
         section: String,
     },
-    /// Move a composed section earlier (`-1`) or later (`+1`) in a pane's
-    /// stack. Composition ORDER is the config's order, so reordering is the
-    /// same leaf edit; clamped at the ends (no wrap — a stack has a top).
+    /// Move a section up or down one slot, stopping at either end of the pane's stack.
     MovePaneSection {
         pane: crate::panes::PaneId,
         section: String,
         delta: i32,
     },
-    /// Open the focused node as a workbench tile (rung 5 slice E): summons the
-    /// Workbench pane if absent, opens the tile in platen's model, and spawns
-    /// the node's content if it has none.
+    /// Open the focused node as a tile, opening its Workbench and content session as needed.
     OpenInWorkbench,
     /// Primary reading and graph views keep the same document identity.
     SetWorkspaceMap(bool),
@@ -547,36 +493,25 @@ pub enum Action {
     /// Hide retains the pane in an inactive stack; show restores its split.
     ToggleToolPane(PaneKindId),
     SetChromeLayout(crate::chrome_layout::ChromeLayout),
-    /// Tear a tile OUT of the workbench — the tab drag released outside the
-    /// pane. The tile leaves platen's tiling and becomes a pinned
-    /// `PaneContent::Tile` pane in a lens window: the tear-out trichotomy's
-    /// BRANCH arm, gesture-first (the leaf arm is `TearOutActivePane`).
+    /// Move the workbench tile to a pinned `PaneContent::Tile` in a lens window.
     TearOutTile {
         member: uuid::Uuid,
     },
-    /// Fork the connected component containing this node into a freshly
-    /// minted session (the tear-out trichotomy's FORK arm, tear-out brief
-    /// §4.3): new SessionId + GraphId, a `picked_from` record,
-    /// `CopiedFrom` provenance per node, per-node character carried by facets.
-    /// Gesture-first (Ctrl+Shift at the tab drag-out); the palette arm is
-    /// `ForkFocusedNode`.
+    /// Copy the connected component into a new session and graph. Preserve its facets,
+    /// record the source in `picked_from`, and give each copy `CopiedFrom` provenance.
     ForkNode {
         member: uuid::Uuid,
     },
-    /// Fork from the focused node — the palette / keyboard arm of `ForkNode`.
+    /// Fork the focused node's component from the palette or keyboard.
     ForkFocusedNode,
-    /// Mint a fresh session (rung 6's second half): a new manifest under
-    /// `sessions/<id>/`, then switch to it. The old session saves on the way
-    /// out; the new one starts on an empty graph.
+    /// Save the current session and open a new empty graph under `sessions/<id>/`.
     NewSession,
-    /// Switch to an existing session by id. The switcher lane (omnibar `>`)
-    /// offers one of these per other session, labelled.
+    /// Switch to the session selected by ID in the omnibar.
     SwitchSession(crate::panes::SessionId),
     /// Close the current session: trash its directory + manifest, then switch
     /// to the most-recent remaining session (minting one if it was the last).
     CloseSession,
-    /// Open the omnibar in rename mode for the current session, seeded with its
-    /// current label — the free-text prompt behind [`Action::RenameSession`].
+    /// Open the omnibar with the current session's label ready to edit.
     BeginRenameSession,
     /// Set a session's display name (the rename mode's commit). An empty name
     /// clears it back to the derived/uuid label.
@@ -584,47 +519,32 @@ pub enum Action {
         id: crate::panes::SessionId,
         name: String,
     },
-    /// Remove the focused node from the graph ("forget this page"): its record
-    /// stages into the recycle bin (the eidetic deleted-node bin, through the
-    /// bin port) and the node leaves the graph. Recoverable from the Trail's
-    /// Removed section until athanor permanently forgets it. Closes its live
-    /// content and any workbench tile.
+    /// Move the focused node to Trail's Removed section and close its content and tiles.
+    /// It can be restored until its staged record is permanently forgotten.
     DeleteFocusedNode,
-    /// Recover a staged node from the recycle bin BY ITS ORIGINAL member id
-    /// (a Trail Removed-row click): the node re-mints under the same uuid
-    /// (identity restored), with its recorded title and tags.
+    /// Restore a staged node with its original member ID, title and tags.
     RecoverDeletedNode(uuid::Uuid),
-    /// Permanently forget every staged node ("empty the recycle bin") —
-    /// athanor's oven, on command. Irreversible; the records leave the store.
+    /// Permanently forget every staged node.
     EmptyRecycleBin,
-    /// Stage a scenario pack (.lua) as a participant install: read + derive the
-    /// content subject, then surface the VISIBLE grant review in the palette
-    /// (participant gate B1). Nothing is minted or granted here.
+    /// Read the Lua pack, derive its content subject, and present its grants for review.
     InstallDenizen {
         path: String,
     },
-    /// Commit the staged install after the visible review: mint the participant
-    /// node + binding facets, project the grant into its nested world through
-    /// the servitor gate, and register the palette Run row.
+    /// After review, mint the participant and binding facets, project its grants through
+    /// the servitor gate, and register its Run command.
     ConfirmInstallDenizen,
     /// Discard the staged install; nothing was minted.
     CancelInstallDenizen,
-    /// Uninstall a resident participant: REVOKE the delegations the user granted
-    /// it (cascading to anything it delegated onward) and un-reside it — the
-    /// binding facet goes, the runtime entry goes. Its node and world stay,
-    /// un-resided, so nothing is destroyed by revoking authority.
+    /// Revoke the participant's grants and downstream delegations. Remove its binding
+    /// and runtime entry while preserving its node and world.
     UninstallDenizen {
         member: uuid::Uuid,
     },
-    /// Run a resident participant's scenario body: piccolo evaluates it under a
-    /// step budget, and its emitted Actions lower through this same spine
-    /// with mere's GraphJournal scoped to the participant's author (attribution).
+    /// Run the scenario in Piccolo under a step budget. Attribute emitted actions to the participant.
     RunDenizen {
         member: uuid::Uuid,
     },
-    /// Write `body` as the content of the node at `url`, minting the node if
-    /// it is not there. The authoring lane a summarizing behavior needs; the
-    /// `Author` ring gates it, and that ring is never preselected.
+    /// Write the note at this URL, creating its node if needed. Requires an explicit `Author` grant.
     WriteNote {
         url: String,
         body: String,
@@ -643,30 +563,25 @@ pub enum Action {
     /// Activate the next or previous open tile in layout order, wrapping.
     NextTile,
     PreviousTile,
-    /// Stack `dragged` into the cell holding `target` — the tab-drag gesture's
-    /// lowering (platen's `move_to_slot_of`).
+    /// Move the dragged tab into the cell holding the target.
     WorkbenchStackOnto {
         dragged: uuid::Uuid,
         target: uuid::Uuid,
     },
-    /// Split `dragged` out as its own cell beside `target`, on the `after`
-    /// side of `axis` — the edge-drop half of the tab-drag gesture (platen's
-    /// `split_beside_axis`).
+    /// Move the dragged tab to a new cell on the specified side of the target.
     WorkbenchSplitBeside {
         dragged: uuid::Uuid,
         target: uuid::Uuid,
         axis: WbAxis,
         after: bool,
     },
-    /// Split `dragged` out of its OWN cell onto that cell's edge — a tab
-    /// dragged to an edge of the stack it lives in (platen's `split_out`).
+    /// Split the dragged tab onto the specified edge of its own cell.
     WorkbenchSplitOut {
         dragged: uuid::Uuid,
         axis: WbAxis,
         after: bool,
     },
-    /// Set the fractions of the workbench split at `path` — a workbench
-    /// divider drag. Redraw only; the shell saves once, on release.
+    /// Resize the workbench split during the drag and save on release.
     WorkbenchSetFractions {
         path: Vec<usize>,
         fractions: Vec<f32>,

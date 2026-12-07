@@ -321,6 +321,7 @@ pub enum ShellEvent {
     PageMediaReady,
     NativeFrameReady,
     ResidentAddressAccepted(String),
+    SaveResidentRevision(crate::panes::PaneSource),
 }
 
 #[cfg(all(test, feature = "peers", windows))]

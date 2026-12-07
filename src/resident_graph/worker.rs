@@ -17,15 +17,41 @@ use ostiary::app_admission::{AppAdmissionError, AppId, AppRouteId};
 use ostiary::app_client::AppClientError;
 use tokio::sync::{mpsc, watch};
 
-use super::{actions, kept};
+use super::{actions, history, kept};
 
 const DEADLINE: Duration = Duration::from_secs(15);
+
+fn observe_offer<T: PartialEq>(previous: &mut Option<T>, generation: &mut uuid::Uuid, current: T) {
+    if previous.as_ref() != Some(&current) {
+        *generation = uuid::Uuid::new_v4();
+        *previous = Some(current);
+    }
+}
+
+#[cfg(test)]
+mod offer_generation_tests {
+    use super::observe_offer;
+
+    #[test]
+    fn unchanged_observation_survives_but_coalesced_aba_does_not() {
+        let mut previous = None;
+        let mut generation = uuid::Uuid::new_v4();
+        observe_offer(&mut previous, &mut generation, "a");
+        let offered = generation;
+        observe_offer(&mut previous, &mut generation, "a");
+        assert_eq!(generation, offered);
+        observe_offer(&mut previous, &mut generation, "b");
+        observe_offer(&mut previous, &mut generation, "a");
+        assert_ne!(generation, offered);
+    }
+}
 
 pub(super) enum Request {
     Linked(super::linked::Packet),
     Graph(MereViewRequest),
     Kept(kept::Request),
     Action(Box<actions::Command>),
+    History(history::Request),
 }
 
 pub(super) struct Connection {
@@ -48,11 +74,18 @@ pub(super) struct Reading {
     pub completed: u64,
     pub kept: Option<Arc<kept::Reply>>,
     pub offers: Option<actions::Offers>,
+    pub offer_generation: uuid::Uuid,
     pub action: Option<actions::Reply>,
+    pub history: history::Reading,
 }
 
 impl Connection {
-    pub(super) fn start(route: AppRouteId, wake: armillary::Wake) -> Result<Self, String> {
+    pub(super) fn start(
+        route: AppRouteId,
+        wake: armillary::Wake,
+        saved_revision: Option<scenotime::EngineRevision>,
+    target: Option<super::source::Destination>,
+    ) -> Result<Self, String> {
         let (requests, incoming) = mpsc::channel(1);
         let (outgoing, updates) = watch::channel(Update::Opening);
         std::thread::Builder::new()
@@ -62,7 +95,9 @@ impl Connection {
                     .enable_all()
                     .build()
                     .map_err(|error| error.to_string())
-                    .and_then(|runtime| runtime.block_on(run(&route, incoming, &outgoing, &wake)));
+                    .and_then(|runtime| {
+                        runtime.block_on(run(&route, incoming, &outgoing, &wake, saved_revision, target))
+                    });
                 if let Err(reason) = result
                     && outgoing
                         .send(Update::Failed(format!("{route}: {reason}")))
@@ -81,6 +116,8 @@ async fn run(
     mut incoming: mpsc::Receiver<Request>,
     outgoing: &watch::Sender<Update>,
     wake: &armillary::Wake,
+    saved_revision: Option<scenotime::EngineRevision>,
+    target: Option<super::source::Destination>,
 ) -> Result<(), String> {
     let application = crate::identity::CUSTODY_APP;
     let opened = async {
@@ -111,9 +148,36 @@ async fn run(
             .cloned();
         let mut panel = MereRouteSession::from_descriptor(opened.descriptor, profile, application)?;
         settle(&mut client, &mut panel, None).await?;
-        Ok::<_, String>((client, panel, graph))
+        if let Some(target) = target {
+            if let Some(attach) = target.attach(panel.model())? {
+                panel.request(attach)?;
+                settle(&mut client, &mut panel, None).await?;
+                if target.attach(panel.model())?.is_some() {
+                    return Err("Turnstone could not attach the requested session.".into());
+                }
+            }
+            if let Some(record) = target.record {
+                panel.inspect_record(&record.to_string())?;
+            }
+        }
+        let mut history = history::Reading::default();
+        if let Some(revision) = saved_revision {
+            let request = history::reopen(revision.clone())?;
+            history.pinned = history::invoke(&mut client, &mut panel, request)
+                .await
+                .map_err(|reason| format!("Could not reopen the saved graph revision: {reason}"))?;
+            settle(&mut client, &mut panel, None).await?;
+            let shown = panel
+                .primary()
+                .and_then(|mounted| mounted.scene.engine_revision.as_ref());
+            if shown != Some(&revision) {
+                return Err("The resident did not return the saved graph revision.".into());
+            }
+            history.generation = 1;
+        }
+        Ok::<_, String>((client, panel, graph, history))
     };
-    let (mut client, mut panel, graph) = tokio::select! {
+    let (mut client, mut panel, graph, mut history) = tokio::select! {
         _ = outgoing.closed() => return Ok(()),
         result = tokio::time::timeout(DEADLINE, opened) => {
             result.map_err(|_| "Opening the resident graph timed out.".to_owned())??
@@ -123,19 +187,36 @@ async fn run(
     let mut completed = 0;
     let mut kept: Option<Arc<kept::Reply>> = None;
     let mut action = None;
+    let mut previous_offer = None;
+    let mut offer_generation = uuid::Uuid::new_v4();
     let mut notices = tokio::time::interval(Duration::from_millis(500));
     notices.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         let mut model = panel.model().clone();
         model.hide_graph = false;
+        if history.pinned {
+            model.sessions.clear();
+            model.archive = None;
+            model.merge = None;
+            model.can_mint = false;
+        }
         let focused = panel.focus_key();
         let record = focused
             .as_ref()
             .and_then(|key| panel.records().get(key))
             .cloned();
-        let offers = focused
-            .as_ref()
-            .and_then(|key| panel.record_actions(key).ok());
+        history.revision = panel
+            .primary()
+            .and_then(|mounted| mounted.scene.engine_revision.clone());
+        let offers = if history.pinned {
+            None
+        } else {
+            focused
+                .as_ref()
+                .and_then(|key| panel.record_actions(key).ok())
+        };
+        let observation = (focused.clone(), record.clone(), offers.clone());
+        observe_offer(&mut previous_offer, &mut offer_generation, observation);
         if outgoing
             .send(Update::Read(Box::new(Reading {
                 model,
@@ -144,7 +225,9 @@ async fn run(
                 completed,
                 kept: kept.clone(),
                 offers,
+                offer_generation,
                 action: action.clone(),
+                history: history.clone(),
             })))
             .is_err()
         {
@@ -166,6 +249,9 @@ async fn run(
                     kept = None;
                     action = None;
                     match request {
+                        Request::Linked(packet) if history.pinned => {
+                            packet.reject_history();
+                        },
                         Request::Linked(packet) => {
                             let session = panel.model().sessions.iter()
                                 .find(|s| s.attached && !s.trashed).map(|s| s.id);
@@ -182,9 +268,27 @@ async fn run(
                                 result.map_err(|_| "The kept-page request timed out.".to_owned())?
                             }
                         })),
-                        Request::Action(command) => match command.queue(&mut panel) {
+                        Request::History(request) => match tokio::time::timeout(
+                            DEADLINE, history::invoke(&mut client, &mut panel, request),
+                        ).await {
+                            Ok(Ok(pinned)) => {
+                                history.pinned = pinned;
+                                history.generation = history.generation.wrapping_add(1);
+                            },
+                            Ok(Err(reason)) => panel.show_notice(reason),
+                            Err(_) => return Err("The resident graph history request timed out.".into()),
+                        },
+                        Request::Action(command) if !command.current_for(history.generation, offer_generation) => {
+                            action = Some(actions::Reply::new(
+                                "The resident graph history changed. Reopen the action to try again.".into(),
+                            ));
+                        },
+                        Request::Action(command) if !history.pinned => match command.queue(&mut panel) {
                             Ok(bound) => expected = Some(bound),
                             Err(reason) => action = Some(actions::Reply::new(reason)),
+                        },
+                        Request::Action(_) => {
+                            action = Some(actions::Reply::new("This graph revision is read-only.".into()));
                         },
                     };
                     completed += 1;

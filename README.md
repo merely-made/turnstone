@@ -42,8 +42,9 @@ recorded in a Git note: `house resolved show <commit>`.
 
 The default build uses Genet for the native UI and document lanes. Additional
 engines are selected with `servo`, `weld`, `scry`, `nomadnet`, `wasm`, or
-`piccolo`; an unselected implementation stays outside the normal dependency
-tree. Foreign browser processes are constructed when a card selects that
+`piccolo`. Desktop mods already use Wasmtime. Selecting `wasm` adds the
+participant host. Invited graphs use Graphshell's co-op transport by default.
+Foreign browser processes are constructed when a card selects that
 engine, after the host device exists.
 
 | Feature | Engine |
@@ -177,6 +178,11 @@ library.
 MPL-2.0 (see LICENSE).
 
 ## Local checks
+
+Run `python scripts/check_boundaries.py` for the 600-line source check, its
+regression tests, and the Linux and Windows dependency checks. The command
+uses the local Cargo cache. See [Development](docs/development.md#local-checks)
+for checking one configuration.
 
 Enable the commit checks with `prek install --allow-missing-config`; run
 `prek run --all-files` alongside the existing local gates. Check definitions

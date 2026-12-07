@@ -144,12 +144,12 @@ impl SmolwebPack {
     }
 
     pub(crate) fn settings(&self) -> PackSettings {
-        let Ok(kind) = install::installed_kind(&self.directory) else {
+        if install::check_installed(&self.directory).is_err() {
             return PackSettings::default();
-        };
+        }
         let session = self.session.read().expect("Smolweb session lock");
         PackSettings {
-            switches: Capability::installed_in(kind)
+            switches: Capability::all()
                 .map(|capability| Switch {
                     capability,
                     profile_enabled: self.profile_enabled(capability),
@@ -166,12 +166,7 @@ impl SmolwebPack {
     }
 
     pub(crate) fn edit(&self, PackEdit { capability, scope }: PackEdit) -> io::Result<()> {
-        let kind = install::installed_kind(&self.directory)?;
-        if !capability.supported_by(kind) {
-            return Err(io::Error::other(
-                "capability absent from the installed Smolweb pack",
-            ));
-        }
+        install::check_installed(&self.directory)?;
         match scope {
             Scope::Profile(enabled) => install::set_enabled(&self.directory, capability, enabled),
             Scope::Session {
@@ -238,8 +233,7 @@ impl SmolwebPack {
                 return Err("Smolweb fetch belongs to a retired session".into());
             }
             if let Some(transport) = Transport::from_scheme(scheme)
-                && install::installed_kind(&pack.directory)
-                    .is_ok_and(|kind| kind.supports_transport(transport))
+                && install::switches_hold(&pack.directory)
                 && !pack.enabled(&session, Capability::Protocol(transport))
             {
                 return Err(format!(
@@ -270,6 +264,32 @@ impl SmolwebPack {
 mod tests {
     use super::*;
     use crate::content::EngineAvailability;
+
+    #[test]
+    fn a_version_1_pack_is_refused_by_name_and_keeps_its_switches() {
+        let root = tempfile::tempdir().unwrap();
+        let pack = SmolwebPack::new(root.path());
+        pack.install_test_fixture();
+        let path = pack.directory.join("pack.json");
+        let old = br#"{"version":1,"engine":"nematic.gemtext.pack","scheme":"gemini","content_type":"text/gemini"}"#;
+        fs::write(&path, old).unwrap();
+        install::set_enabled(
+            &pack.directory,
+            Capability::Protocol(Transport::Gemini),
+            false,
+        )
+        .unwrap();
+        let Some(EngineAvailability::Unavailable { reason }) =
+            pack.parser_availability(Parser::Gemtext.engine_id())
+        else {
+            panic!("an old pack is unavailable");
+        };
+        assert!(reason.contains(&path.display().to_string()), "{reason}");
+        assert!(reason.contains("a version 1 Smolweb pack"), "{reason}");
+        assert!(pack.settings().switches.is_empty());
+        assert!(pack.hop_admission()("gemini").is_err(), "off stays off");
+        assert_eq!(fs::read(&path).unwrap(), old);
+    }
 
     #[test]
     fn pack_settings_follow_profile_until_a_session_overrides_each_capability() {
