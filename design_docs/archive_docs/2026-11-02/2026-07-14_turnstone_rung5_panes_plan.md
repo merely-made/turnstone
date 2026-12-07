@@ -626,7 +626,7 @@ and `incipit` moved onto turnstone's manifest. The pane model, its layout ops, t
 `frame.json` store, the tearout lane, and the uxtree projection are unchanged.
 
 Direction and the publish order are in genet's
-frisket pane component doc (`genet/docs/2026-07-24_frisket_pane_component_direction.md`).
+frisket pane component doc (`genet/design_docs/archive_docs/2026-12-07/2026-07-24_frisket_pane_component_direction.md`).
 
 ## Application appearance adoption, 2026-10-10
 
