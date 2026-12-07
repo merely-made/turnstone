@@ -310,7 +310,7 @@ qualified the retained native permission Deny callback, find and requested
 zoom; the other operations retain their separate consumer gates.
 
 The tail now follows Genet's
-web-platform host contract (`genet/docs/2026-08-14_web_platform_host_contract_plan.md`).
+web-platform host contract (`genet/design_docs/2026-08-14_web_platform_host_contract_plan.md`).
 That contract is standards-derived and shared by Weld, Scry, Graft, Genet's
 rungs, and Smol. Turnstone projects committed resources into graph navigation;
 cookies/permissions/auth into origin/profile registries and associated facets;
