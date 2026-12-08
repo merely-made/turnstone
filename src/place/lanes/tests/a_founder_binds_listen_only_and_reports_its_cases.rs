@@ -184,18 +184,18 @@ fn a_joiner_catches_up_on_a_live_place_over_one_ticket() {
     // Host side goes live: the same open path the worker uses, lanes held
     // for the duration.
     let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.sync_parts().unwrap();
+    let (endpoint, gossip) = host_transport.space_parts().unwrap();
     let _host_lanes = runtime
         .block_on(async {
             let moot = host_open
                 .moot
-                .join_lanes(endpoint.clone(), gossip.clone())
+                .join_lanes(&endpoint, &gossip)
                 .await?;
             let graph = host_open
                 .graph
-                .join(endpoint.clone(), gossip.clone())
+                .join(&endpoint, &gossip)
                 .await?;
-            let chat = host_open.chat.join(endpoint, gossip).await?;
+            let chat = host_open.chat.join(&endpoint, &gossip).await?;
             Ok::<_, stickleback::JoinError>((moot, graph, chat))
         })
         .unwrap();

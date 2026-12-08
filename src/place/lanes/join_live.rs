@@ -76,32 +76,32 @@ pub(crate) fn join_live(
                     .await
                     .map_err(|error| format!("tag rendezvous overlays: {error}"))?;
             }
-            let (endpoint, gossip) = transport
-                .sync_parts()
+            let (host, peers) = transport
+                .space_parts()
                 .ok_or_else(|| "place transport has no gossip".to_string())?;
             let moot_lanes = open
                 .moot
-                .join_lanes(endpoint.clone(), gossip.clone())
+                .join_lanes(&host, &peers)
                 .await
                 .map_err(|error| format!("join Gemot lanes: {error}"))?;
             let graph = open
                 .graph
-                .join(endpoint.clone(), gossip.clone())
+                .join(&host, &peers)
                 .await
                 .map_err(|error| format!("join graph lane: {error}"))?;
             let chat = open
                 .chat
-                .join(endpoint.clone(), gossip.clone())
+                .join(&host, &peers)
                 .await
                 .map_err(|error| format!("join chat lane: {error}"))?;
             let group_keys = open
                 .group
                 .lane
-                .join(endpoint, gossip.clone())
+                .join(&host, &peers)
                 .await
                 .map_err(|error| format!("join group-key lane: {error}"))?;
             let catalogue = murm_sync::advertisements::Advertisements::join(
-                gossip,
+                peers.0.clone(),
                 catalogue_topic(binding.moot.0),
                 murm_sync::advertisements::AdvertisementLimits {
                     max_bytes: 16 * 1024,

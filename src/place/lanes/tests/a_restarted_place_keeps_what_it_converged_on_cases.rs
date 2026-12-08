@@ -54,18 +54,18 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.sync_parts().unwrap();
+    let (endpoint, gossip) = host_transport.space_parts().unwrap();
     let host_lanes = runtime
         .block_on(async {
             let moot = host_open
                 .moot
-                .join_lanes(endpoint.clone(), gossip.clone())
+                .join_lanes(&endpoint, &gossip)
                 .await?;
             let graph = host_open
                 .graph
-                .join(endpoint.clone(), gossip.clone())
+                .join(&endpoint, &gossip)
                 .await?;
-            let chat = host_open.chat.join(endpoint, gossip).await?;
+            let chat = host_open.chat.join(&endpoint, &gossip).await?;
             Ok::<_, stickleback::JoinError>((moot, graph, chat))
         })
         .unwrap();
