@@ -50,7 +50,7 @@ CAPS = {"wasm": 3670016, "glue": 20480, "mount": 8192, "history": 131072,
 # makes the Worker the default backend; with no engine in the page there is
 # nothing else to ask for (`?physics=inline` is ignored with a console warning).
 ARTIFACTS = {
-    "webgl2": ["presentation-webgl2", "without-classic-vello", "without-table-layout",
+    "webgl2": ["presentation-webgl2", "without-table-layout",
                "physics-worker-default"],
 }
 # The opt-in comparison route (`--with-webgpu`): the WebGPU presenter with Classic

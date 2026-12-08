@@ -42,10 +42,10 @@ physics-engine = ["graphshell/physics-engine", "cartography/physics-engine", "gr
 # Browser presentation routes. The full page carries both and Auto chooses at
 # boot. The read-only viewer ships one artifact per route, chosen by
 # `mount.js` before loading: `presentation-webgpu`, or `presentation-webgl2`
-# with `without-classic-vello` (Classic Vello and its shaders not linked).
+# alone. Classic Vello comes only with the WebGPU route (`cambium-web/webgpu`),
+# so the WebGL2 artifact links neither it nor its shaders.
 presentation-webgpu = ["cambium-web/webgpu", "cambium-web/portable"]
 presentation-webgl2 = ["cambium-web/webgl"]
-without-classic-vello = ["genet-presenter/without-classic-vello"]
 # The read-only viewer lays out no HTML table: its content is the graph canvas
 # (pictograph faces are divs), Cambium controls and the Inspector, none of which
 # uses `display: table*`. This compiles genet-livery's table pipeline out; a
@@ -87,6 +87,8 @@ kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.c
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas"] }
 pictograph = { git = "https://github.com/merely-made/emblem.git", branch = "main", default-features = false }
 incipit = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["graph"] }
+# The core profile's relation ids (`web_graphs`), as the canvas names them.
+mere = { git = "https://github.com/merely-made/mere.git", branch = "main", default-features = false }
 # `indexeddb` supplies the browser realization of muniment's byte-store seam,
 # which this crate hands to `GraphshellApp` as its backend. It lived here until
 # the duplicate showed up; muniment owns the backend family, so it owns this.
@@ -118,7 +120,7 @@ genet-render = { git = "https://github.com/merely-made/genet.git", branch = "mai
 # non-sRGB surface format, and rasterizing a Scene are not browser-specific, so
 # this crate no longer hand-rolls them; only the canvas target and the
 # content-over-chrome composition below are ours.
-genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.2" }
 # Retained scenario attributes use the shared DOM seam.
 layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main", version = ">=0.1.1" }
@@ -128,7 +130,7 @@ layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "m
 # Named genet-probe until genet 7baa554c (2026-09-14).
 taproot = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false }
 js-sys = "0.3"
-netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
+netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main", default-features = false, features = ["wgpu"] }
 netrender_device = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 serde_json = "1"
 # The contract half of the guest block adapter (no `guest`, so no wasmtime).

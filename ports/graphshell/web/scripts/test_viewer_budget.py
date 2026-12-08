@@ -39,7 +39,10 @@ class DeliveryBudget(unittest.TestCase):
 
     def test_the_viewer_ships_one_artifact_and_webgpu_is_only_an_opt_in_comparison(self):
         self.assertEqual(set(builder.ARTIFACTS), {"webgl2"})
-        self.assertIn("without-classic-vello", builder.ARTIFACTS["webgl2"])
+        # Classic Vello reaches the artifact only through the WebGPU route or the
+        # full product; the build turns default features off.
+        for classic in ("presentation-webgpu", "product"):
+            self.assertNotIn(classic, builder.ARTIFACTS["webgl2"])
         self.assertEqual(set(builder.WEBGPU_COMPARISON), {"webgpu"})
 
     def test_each_artifact_is_held_to_the_wasm_cap(self):
