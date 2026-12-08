@@ -40,9 +40,7 @@ impl App {
             .as_deref()
             .map(|identity| identity::IdentityProvider::master_public_key(identity).to_bytes());
         let gemini_identities = crate::gemini_identity::GeminiIdentityBindings::load(&data_root);
-        let packs = Some(std::sync::Arc::new(crate::command_packs::PackHost::open(
-            &data_root,
-        )));
+        let packs = Some(std::sync::Arc::new(crate::command_packs::open(&data_root)));
         let mods = Some(std::sync::Arc::new(
             crate::mod_projects::ModProjectHost::open(&data_root),
         ));

@@ -1072,7 +1072,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(move || proxy.wake_up()),
         out.clone(),
     );
-    let result = event_loop.run_app(gate);
+    let result = event_loop.run_app(Box::new(gate));
     let (phase, mut proof, failure) = out
         .borrow_mut()
         .take()

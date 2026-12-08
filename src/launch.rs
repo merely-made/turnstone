@@ -160,7 +160,7 @@ fn start_app(address: Option<String>, visit: Option<guest::Visit>) -> i32 {
     }
     #[cfg(all(feature = "weld", target_os = "macos"))]
     let cef_timer = pump_cef.then(crate::shell::weld::start_runtime_pump);
-    let result = event_loop.run_app(shell);
+    let result = event_loop.run_app(Box::new(shell));
     #[cfg(all(feature = "weld", target_os = "macos"))]
     if let Some(timer) = cef_timer {
         timer.invalidate();

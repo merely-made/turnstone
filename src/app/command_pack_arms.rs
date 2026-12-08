@@ -180,13 +180,13 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command_packs::{PackHost, tests::copy_fixture};
+    use crate::command_packs::tests::copy_fixture;
 
     fn app_with_pack() -> (App, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let root = copy_fixture(dir.path());
         let mut app = App::test_stub();
-        let host = PackHost::open(dir.path());
+        let host = crate::command_packs::open(dir.path());
         host.install(&root, Level::Conformant).unwrap();
         app.packs = Some(std::sync::Arc::new(host));
         (app, dir)

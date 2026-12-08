@@ -176,6 +176,7 @@ mod tests {
         live.publish_command_packs(PackListing {
             rows: vec![PackRow {
                 id: "demo-pack".into(),
+                name: "Demo pack".into(),
                 level: Level::Conformant,
                 status: "Active".into(),
                 commands: vec!["Demo: fit the view (demo-pack:fit)".into()],

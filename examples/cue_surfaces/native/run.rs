@@ -25,7 +25,7 @@ pub fn run() -> std::result::Result<(), String> {
         .with_activation_policy(ActivationPolicy::Regular)
         .with_activate_ignoring_other_apps(require_window);
     let el = builder.build().map_err(|e| e.to_string())?;
-    el.run_app(app).map_err(|e| e.to_string())?;
+    el.run_app(Box::new(app)).map_err(|e| e.to_string())?;
     let (error, passed) = out
         .borrow_mut()
         .take()
