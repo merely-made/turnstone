@@ -11,7 +11,10 @@ use gemot::moot::MootGroupExt;
 use gemot::moot::delegation::MootDelegationExt;
 use insigne::DerivedKeyAttestation;
 use murm_sync::sync_lane::{SyncLane, SyncLaneError};
-use murm_sync::{StreamSession, StreamSync, StreamSyncError, StreamSyncLimits, StreamSyncOutcome};
+use murm_sync::{
+    StreamSession, StreamSync, StreamSyncError, StreamSyncLimits, StreamSyncOutcome,
+    StreamSyncOverrides,
+};
 use stickleback::{GroupKeyAdmission, GroupKeyExt, Operation, group_key_sync_topic};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use transport::security::SetupLimits;
@@ -156,11 +159,8 @@ pub(super) fn catch_up(
     link.round(
         expected,
         inbound,
-        PlaceSync {
-            open,
-            mode,
-            limits: StreamSyncLimits::default(),
-        },
+        PlaceSync { open, mode },
+        StreamSyncLimits::default(),
         ACCEPT_DEADLINE,
     )
     .map_err(|error| format!("catch up Commons graph: {error}"))?;
@@ -273,8 +273,11 @@ impl GraphTransport {
         expected: PeerID,
         inbound: Option<AcceptedSession<ReticulumStream>>,
         session: impl StreamSession,
+        limits: StreamSyncLimits,
         setup_timeout: Duration,
     ) -> Result<StreamSyncOutcome, SyncLaneError> {
+        // The owner's bounds replace what the carrier's facts would derive,
+        // setup deadline included.
         let lane = SyncLane::new(
             self.protocol.clone(),
             1,
@@ -282,13 +285,17 @@ impl GraphTransport {
                 timeout: setup_timeout,
                 ..SetupLimits::default()
             },
-        );
+        )
+        .with_overrides(StreamSyncOverrides {
+            setup_timeout: Some(setup_timeout),
+            ..StreamSyncOverrides::all(limits)
+        });
         self.runtime.block_on(async {
             match inbound {
                 Some(accepted) => {
-                    lane.serve_noise(
+                    lane.serve_noise_accepted(
                         &self.noise,
-                        accepted.into_stream(),
+                        accepted,
                         |actual| actual == expected,
                         session,
                     )
@@ -379,7 +386,8 @@ impl AutoGraphSync {
             self.transport.round(
                 expected,
                 inbound,
-                PlaceSync { open, mode, limits },
+                PlaceSync { open, mode },
+                limits,
                 POLL_SETUP,
             )
         });
@@ -423,15 +431,18 @@ impl AutoGraphSync {
 struct PlaceSync<'a> {
     open: &'a OpenPlace,
     mode: SyncMode,
-    limits: StreamSyncLimits,
 }
 
 impl StreamSession for PlaceSync<'_> {
-    async fn run<S>(self, mut stream: S) -> Result<StreamSyncOutcome, StreamSyncError>
+    async fn run<S>(
+        self,
+        mut stream: S,
+        limits: StreamSyncLimits,
+    ) -> Result<StreamSyncOutcome, StreamSyncError>
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
-        let Self { open, mode, limits } = self;
+        let Self { open, mode } = self;
         // One Reticulum announcement covers all lanes. Select one domain per
         // stream, after Murm has authenticated and admitted the peer.
         let lane = tokio::time::timeout(POLL_SETUP, async {
@@ -460,26 +471,24 @@ impl StreamSession for PlaceSync<'_> {
                 let session = StreamSync::<_, u64, _, _>::new(
                     moot,
                     store.sync_store(),
-                    limits,
                     move |operation: Operation<MootGroupExt>| {
                         let store = store.clone();
                         async move { matches!(store.accept(&operation).await, Ok(true)) }
                     },
                 );
-                session.run(stream).await
+                session.run(stream, limits).await
             },
             PlaceLane::Delegations => {
                 let store = open.moot.delegation_store().clone();
                 let session = StreamSync::<_, u64, _, _>::new(
                     moot,
                     store.sync_store(),
-                    limits,
                     move |operation: Operation<MootDelegationExt>| {
                         let store = store.clone();
                         async move { matches!(store.accept(&operation).await, Ok(true)) }
                     },
                 );
-                session.run(stream).await
+                session.run(stream, limits).await
             },
             PlaceLane::Keys => {
                 let lane = &open.group.lane;
@@ -487,7 +496,6 @@ impl StreamSession for PlaceSync<'_> {
                 let session = StreamSync::<_, u64, _, _>::new(
                     group_key_sync_topic(lane.group()),
                     lane.sync_store(),
-                    limits,
                     move |operation: Operation<GroupKeyExt>| {
                         let receiver = receiver.clone();
                         async move {
@@ -498,9 +506,9 @@ impl StreamSession for PlaceSync<'_> {
                         }
                     },
                 );
-                session.run(stream).await
+                session.run(stream, limits).await
             },
-            PlaceLane::Graph => open.graph.stream_sync(limits).run(stream).await,
+            PlaceLane::Graph => open.graph.stream_sync().run(stream, limits).await,
         }
     }
 }

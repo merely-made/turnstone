@@ -6,7 +6,7 @@ use super::*;
 impl JoinedLanes {
     /// Leave every lane and wait for its drain and sync actor to let go.
     ///
-    /// Concurrently and under a bound: each lane's LogSync shutdown takes
+    /// Concurrently and under a bound: each lane's space sync shutdown takes
     /// seconds on its own, and the caller is a person who clicked reconnect.
     pub(super) async fn leave_and_wait(self) {
         let moot = self.moot;

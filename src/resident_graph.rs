@@ -41,7 +41,7 @@ use linked::resident_route;
 pub(crate) use linked::{LinkedRoutes, Share};
 pub(crate) use record::surface_record;
 use source::ResidentSource;
-pub(crate) use source::{source, source_at};
+pub(crate) use source::{addressed, source, source_at};
 
 pub(crate) const ADDRESS_PREFIX: &str = "mere://resident/";
 pub(crate) const PANE_KIND: &str = "turnstone.resident-graph";
@@ -154,6 +154,7 @@ impl SurfaceProvider for ResidentGraphProvider {
             linked_routes: self.linked_routes.clone(),
             route,
             domain: source.domain.clone(),
+            target: source.target,
             saved_revision: source.revision,
             wake: self.wake.clone(),
             open_address: self.open_address.clone(),
@@ -190,6 +191,7 @@ struct State {
     linked_routes: LinkedRoutes,
     route: Result<AppRouteId, String>,
     domain: String,
+    target: Option<source::Destination>,
     saved_revision: Option<scenotime::EngineRevision>,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
@@ -214,7 +216,7 @@ impl State {
     fn connect(&mut self) {
         self.action_generation = uuid::Uuid::new_v4();
         let result = self.route.clone().and_then(|route| {
-            worker::Connection::start(route, self.wake.clone(), self.saved_revision.clone())
+            worker::Connection::start(route, self.wake.clone(), self.saved_revision.clone(), self.target.clone())
         });
         match result {
             Ok(connection) => {

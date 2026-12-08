@@ -152,15 +152,15 @@ async fn main() -> Result<(), String> {
     let accepted = store.clone();
     let accepted_roster = roster.clone();
     let (endpoint, gossip) = transport
-        .sync_parts()
+        .space_parts()
         .ok_or("sync transport has no gossip")?;
     let joined = JoinedSpace::join::<_, u64, _, _>(
+        &endpoint,
+        &gossip,
         // Must match the resident host's lane exactly, or this receipt peer
         // and a real device would talk past each other.
         stickleback::lane_id("graphshell/personal-graph/v1", graph),
         store,
-        endpoint,
-        gossip,
         graph,
         move |operation| {
             let store = accepted.clone();

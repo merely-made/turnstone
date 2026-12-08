@@ -182,10 +182,10 @@ pub struct AdmittedPlace {
 }
 
 /// How long a same-process reopen waits out the store lock a closed bind
-/// still holds. p2panda runs each LogSync session's actor on its own
-/// `std::thread` (ractor `ThreadLocalActorSpawner`), so the store clone in
-/// that actor's state outlives both the awaited lane leave and the lane
-/// runtime's shutdown by a few hundred milliseconds.
+/// still holds. Each space sync lane drives its sessions on a `std::thread`
+/// of its own. `leave_and_wait` waits for that thread to drop its store
+/// handles; this budget covers what is left: the lane runtime's shutdown and
+/// the backend's own lock release.
 pub(crate) const RECONNECT_REOPEN_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[cfg(test)]

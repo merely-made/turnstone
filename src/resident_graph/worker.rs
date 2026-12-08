@@ -84,6 +84,7 @@ impl Connection {
         route: AppRouteId,
         wake: armillary::Wake,
         saved_revision: Option<scenotime::EngineRevision>,
+    target: Option<super::source::Destination>,
     ) -> Result<Self, String> {
         let (requests, incoming) = mpsc::channel(1);
         let (outgoing, updates) = watch::channel(Update::Opening);
@@ -95,7 +96,7 @@ impl Connection {
                     .build()
                     .map_err(|error| error.to_string())
                     .and_then(|runtime| {
-                        runtime.block_on(run(&route, incoming, &outgoing, &wake, saved_revision))
+                        runtime.block_on(run(&route, incoming, &outgoing, &wake, saved_revision, target))
                     });
                 if let Err(reason) = result
                     && outgoing
@@ -116,6 +117,7 @@ async fn run(
     outgoing: &watch::Sender<Update>,
     wake: &armillary::Wake,
     saved_revision: Option<scenotime::EngineRevision>,
+    target: Option<super::source::Destination>,
 ) -> Result<(), String> {
     let application = crate::identity::CUSTODY_APP;
     let opened = async {
@@ -146,6 +148,18 @@ async fn run(
             .cloned();
         let mut panel = MereRouteSession::from_descriptor(opened.descriptor, profile, application)?;
         settle(&mut client, &mut panel, None).await?;
+        if let Some(target) = target {
+            if let Some(attach) = target.attach(panel.model())? {
+                panel.request(attach)?;
+                settle(&mut client, &mut panel, None).await?;
+                if target.attach(panel.model())?.is_some() {
+                    return Err("Turnstone could not attach the requested session.".into());
+                }
+            }
+            if let Some(record) = target.record {
+                panel.inspect_record(&record.to_string())?;
+            }
+        }
         let mut history = history::Reading::default();
         if let Some(revision) = saved_revision {
             let request = history::reopen(revision.clone())?;

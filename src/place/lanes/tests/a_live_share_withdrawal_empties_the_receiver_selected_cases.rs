@@ -69,9 +69,9 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &founder, &host_settings).unwrap();
-    let (endpoint, gossip) = host_transport.sync_parts().unwrap();
+    let (endpoint, gossip) = host_transport.space_parts().unwrap();
     let host_lanes = runtime
-        .block_on(host_open.moot.join_lanes(endpoint, gossip))
+        .block_on(host_open.moot.join_lanes(&endpoint, &gossip))
         .unwrap();
 
     let wake: armillary::Wake = Arc::new(|| {});
@@ -285,18 +285,18 @@ fn a_partition_heals_and_both_sides_converge() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.sync_parts().unwrap();
+    let (endpoint, gossip) = host_transport.space_parts().unwrap();
     let host_lanes = runtime
         .block_on(async {
             let moot = host_open
                 .moot
-                .join_lanes(endpoint.clone(), gossip.clone())
+                .join_lanes(&endpoint, &gossip)
                 .await?;
             let graph = host_open
                 .graph
-                .join(endpoint.clone(), gossip.clone())
+                .join(&endpoint, &gossip)
                 .await?;
-            let chat = host_open.chat.join(endpoint, gossip).await?;
+            let chat = host_open.chat.join(&endpoint, &gossip).await?;
             Ok::<_, stickleback::JoinError>((moot, graph, chat))
         })
         .unwrap();
@@ -358,18 +358,18 @@ fn a_partition_heals_and_both_sides_converge() {
     expect_authored(&updates, 2);
 
     // Heal: the host rejoins and catches up on what it missed.
-    let (endpoint, gossip) = host_transport.sync_parts().unwrap();
+    let (endpoint, gossip) = host_transport.space_parts().unwrap();
     let rejoined = runtime
         .block_on(async {
             let moot = host_open
                 .moot
-                .join_lanes(endpoint.clone(), gossip.clone())
+                .join_lanes(&endpoint, &gossip)
                 .await?;
             let graph = host_open
                 .graph
-                .join(endpoint.clone(), gossip.clone())
+                .join(&endpoint, &gossip)
                 .await?;
-            let chat = host_open.chat.join(endpoint, gossip).await?;
+            let chat = host_open.chat.join(&endpoint, &gossip).await?;
             Ok::<_, stickleback::JoinError>((moot, graph, chat))
         })
         .unwrap();
