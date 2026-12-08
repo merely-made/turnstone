@@ -7,12 +7,12 @@ key escape
 open mere://a5-floating-proof
 settle 5
 act Open Roster pane
-act Open Gloss pane
+act Open Overview
 settle 5
 assert pane roster
 assert pane gloss
 
-# Gloss leaves a nested tiled tree for the float layer. The capture is the
+# Overview leaves a nested tiled tree for the float layer. The capture is the
 # pixel half; the snapshot and event are the app-truth half.
 act Float pane
 settle 5
@@ -20,8 +20,8 @@ assert event pane-floated gloss
 assert snap floats ~ gloss
 capture 01_gloss_float
 
-# Float Roster into the other default station, then click Gloss itself. The
-# click raises Gloss through the same hit-test/z-order path the desktop uses.
+# Float Roster into the other default station, then click Overview itself. The
+# click raises Overview through the same hit-test/z-order path the desktop uses.
 click-at 800 450
 act Float pane
 settle 5
@@ -31,7 +31,7 @@ settle 5
 assert snap floats == roster,gloss
 capture 02_gloss_raised
 
-# Dock Roster, then dock Gloss beside the graph branch. The retained Gloss
+# Dock Roster, then dock Overview beside the graph branch. The retained Overview
 # runner keeps the same PaneId while the workspace becomes a nested split.
 click-at 180 140
 act Dock pane
@@ -44,7 +44,7 @@ assert event pane-docked gloss
 capture 03_gloss_docked_nested
 
 # Tear out FROM the float: the destination lens receives the same relative
-# rectangle and retained renderer key, not a newly summoned Gloss pane.
+# rectangle and retained renderer key, not a newly summoned Overview pane.
 act Float pane
 settle 5
 assert snap floats ~ gloss

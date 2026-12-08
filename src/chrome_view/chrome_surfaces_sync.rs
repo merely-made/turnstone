@@ -440,6 +440,50 @@ impl ChromeSurfaces {
     /// bridged with while the retired genet-stylo sharing cache panicked on
     /// subtree roots; the fix published as 0.19.1 and the flip is gone.)
     pub fn scene(&mut self, slot: usize, w: u32, h: u32) -> netrender::Scene {
+        let scene = self.scene_once(slot, w, h);
+        // The suggestion card hangs from the inline field, whose place only
+        // layout knows: read it back and lay out again when it moved.
+        if slot == 0 && self.read_inline_anchor() {
+            return self.scene_once(slot, w, h);
+        }
+        scene
+    }
+
+    /// Store the inline address field's laid-out place; true when it changed.
+    fn read_inline_anchor(&mut self) -> bool {
+        let anchor = self.inline_field_rect().map(|(x, y, w, h)| (x, y + h, w));
+        let state = self.runner.state();
+        let moved = match (state.inline_anchor, anchor) {
+            (Some(a), Some(b)) => (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs() > 0.5,
+            (a, b) => a.is_some() != b.is_some(),
+        };
+        if !moved {
+            return false;
+        }
+        self.runner.update(|state| state.inline_anchor = anchor);
+        self.absorb_dom_mutations();
+        state_shows_inline_card(self.runner.state())
+    }
+
+    fn inline_field_rect(&self) -> Option<(f32, f32, f32, f32)> {
+        if !self.runner.state().inline_address {
+            return None;
+        }
+        let root = self.runner.window_root(*self.projections.first()?)?;
+        let dom = self.dom.borrow();
+        let namespace = layout_dom_api::Namespace::default();
+        let key = INLINE_ADDRESS_ATTR.into();
+        let mut pending = vec![root];
+        while let Some(node) = pending.pop() {
+            if dom.attribute(node, &namespace, &key) == Some("true") {
+                return self.layouts.first()?.node_rect(&dom, root, node);
+            }
+            pending.extend(dom.dom_children(node));
+        }
+        None
+    }
+
+    fn scene_once(&mut self, slot: usize, w: u32, h: u32) -> netrender::Scene {
         self.absorb_dom_mutations();
         let Some(&id) = self.projections.get(slot) else {
             return netrender::Scene::new(w, h);
@@ -489,4 +533,9 @@ impl ChromeSurfaces {
         layout.set_scale(scale);
         layout.app_region_at(&dom, root, &sheet, w, h, x, y)
     }
+}
+
+/// Whether the card under the inline field is drawn, so moving it repaints.
+fn state_shows_inline_card(state: &ChromeState) -> bool {
+    state.open && state.inline_address && !state.rows.is_empty()
 }

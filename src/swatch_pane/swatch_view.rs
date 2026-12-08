@@ -55,10 +55,12 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
         let mut section_kids: Vec<SwatchView> = Vec::new();
         for (id, title, rows) in &state.sections {
             section_kids.push(Box::new(
-                cambium::el::<_, SwatchState, ()>("div", title.to_string()).attr(
-                    "style",
-                    "color: #7d8590; padding: 6px 12px 2px; font-size: 11px;",
-                ),
+                cambium::el::<_, SwatchState, ()>("div", title.to_string())
+                    .attr("data-section", id.to_string())
+                    .attr(
+                        "style",
+                        "color: #7d8590; padding: 6px 12px 2px; font-size: 11px;",
+                    ),
             ));
             if rows.is_empty() {
                 section_kids.push(Box::new(

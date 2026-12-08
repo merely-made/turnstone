@@ -121,6 +121,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | DockActivePane
         | ReturnActivePaneToPrimary
         | SummonPane(_)
+        | ShowDownloads
         | CloseActivePane
         | OuterWorkspace { .. }
         | SetActivePaneDivider(_)

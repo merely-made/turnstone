@@ -106,3 +106,19 @@ fn summoning_multiple_utility_tools_tabs_them_in_one_right_drawer() {
     assert_eq!(tab_ids, vec![inspector.0, trail.0, arrange.0]);
     assert_eq!(drawer.active, 2);
 }
+
+#[test]
+fn show_downloads_reuses_an_overview_that_composes_downloads_and_marks_the_reveal() {
+    let mut app = App::test_stub();
+    app.update(Action::ShowDownloads);
+    let overview = app.active_pane.expect("Ctrl+J opens Overview");
+    assert!(matches!(app.pane_content(overview), Some(PaneContent::Gloss(_))));
+    assert_eq!(app.section_reveal(overview), Some("downloads"));
+    app.clear_section_reveal();
+    let count = app.frisket.iter_leaves().count();
+    app.reveal_pane(app.default_graph_pane());
+    app.update(Action::ShowDownloads);
+    assert_eq!(app.active_pane, Some(overview), "the open Overview is reused");
+    assert_eq!(app.frisket.iter_leaves().count(), count);
+    assert_eq!(app.section_reveal(overview), Some("downloads"));
+}

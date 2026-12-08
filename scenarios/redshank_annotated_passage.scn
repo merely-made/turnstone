@@ -4,7 +4,7 @@ settle 30
 key escape
 open ${TURNSTONE_ANNOTATION_EXPORT_URL}
 wait
-act Open Gloss pane
+act Open Overview
 settle 20
 assert pane gloss
 capture note-action

@@ -16,7 +16,7 @@ act id:view:fit
 settle 30
 assert nodes >= 15
 capture 01_canvas
-act Open Gloss pane
+act Open Overview
 settle 20
 assert pane gloss
 # Fit again so the graph sits in the canvas the pane leaves visible.

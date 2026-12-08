@@ -153,6 +153,29 @@ impl SwatchPane {
             && self.layout.scroll_element(&dom, owner, dy)
     }
 
+    /// Scroll the sections column so `section`'s title is at its top (D15).
+    /// False until the section has been laid out.
+    pub(crate) fn reveal_section(&mut self, section: &str) -> bool {
+        let dom = self.dom.borrow();
+        let root = self
+            .mount
+            .as_ref()
+            .map_or_else(|| dom.document(), cambium::RetainedMount::node);
+        let Some(owner) = dom.all_with_class(root, SECTIONS_CLASS).into_iter().next() else {
+            return false;
+        };
+        let namespace = layout_dom_api::Namespace::default();
+        let key = "data-section".into();
+        let mut pending = vec![owner];
+        while let Some(node) = pending.pop() {
+            if dom.attribute(node, &namespace, &key) == Some(section) {
+                return self.layout.scroll_element_to(&dom, owner, node);
+            }
+            pending.extend(dom.dom_children(node));
+        }
+        false
+    }
+
     /// Set the composed section providers for this pane (the host resolves
     /// them from the leaf's `PaneComposition` each frame). Cheap: providers are
     /// `Copy` descriptors, and the rows themselves are gathered in `sync`.

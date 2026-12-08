@@ -50,17 +50,31 @@ impl PointerCard {
     }
 }
 
+/// The data attribute marking the bar's inline address field.
+pub(crate) const INLINE_ADDRESS_ATTR: &str = "data-inline-address";
+
 /// The omnibar card's left, top and width. The pointer palette opens at its
-/// pointer, pulled inside the window; the line's card sits where its
-/// placement puts it.
+/// pointer, pulled inside the window; a card under the inline address field
+/// (`inline`: its left, bottom and width) hangs from that field's left edge,
+/// never narrower than the card its rows are fitted to;
+/// otherwise the card sits where its placement puts it.
 pub(crate) fn omnibar_card_frame(
     pointer: Option<PointerCard>,
+    inline: Option<(f32, f32, f32)>,
     placement: &ChromePlacement,
     width: f32,
     height: f32,
 ) -> Option<(f32, f32, f32)> {
     let fit = CARD_W.min((width - 16.0).max(0.0));
     let Some(card) = pointer else {
+        if let Some((left, bottom, field_width)) = inline {
+            let card_width = field_width.max(CARD_W).min(fit);
+            return Some((
+                left.min(width - card_width - 8.0).max(8.0),
+                bottom + 4.0,
+                card_width,
+            ));
+        }
         return chrome_position(placement, width, height, fit).map(|(left, top)| (left, top, fit));
     };
     let card_width = card.width.min(fit);

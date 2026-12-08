@@ -369,6 +369,8 @@ pub struct App {
     /// Next pane id to mint. Kept above every id in the layout so a summon after
     /// a restore never collides with a persisted pane.
     next_pane_id: u64,
+    /// A pane and the section it scrolls to on its next frame (D15).
+    section_reveal: Option<(crate::panes::PaneId, &'static str)>,
     /// Semantic events since the last drain (the observation pair's stream
     /// half; the shell drains each frame). Data, like everything else here.
     events: Vec<AppEvent>,

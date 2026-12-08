@@ -3,7 +3,7 @@ settle 30
 key escape
 open ${TURNSTONE_RECORD_EXPORT_URL}
 wait
-act Open Gloss pane
+act Open Overview
 settle 15
 assert pane gloss
 click-row Browse by type

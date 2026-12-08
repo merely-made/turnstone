@@ -143,6 +143,7 @@ impl App {
             behavior_binding: None,
             behavior_refusal: None,
             next_pane_id: 1,
+            section_reveal: None,
             events: Vec::new(),
             knot_documents: Vec::new(),
         };

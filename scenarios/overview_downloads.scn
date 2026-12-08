@@ -1,0 +1,30 @@
+# Ctrl+J is Overview at Downloads (synthesis plan D15), and the address line's
+# suggestions hang from the inline field. Offline; fresh private stores.
+settle 12
+key escape
+resize 1180 640
+
+# Compose an Overview whose Downloads section sits below a long Nodes list.
+act Open Overview
+settle 5
+act Overview: remove section — Downloads
+act Overview: add section — Nodes
+act Overview: add section — Recent
+act Overview: add section — Downloads
+settle 10
+capture 01_downloads_below
+
+# From Map, Ctrl+J reuses that Overview and scrolls Downloads into view.
+key escape
+key ctrl+j
+settle 6
+assert pane gloss
+capture 02_ctrl_j_at_downloads
+
+key ctrl+l
+type otter
+settle 4
+assert suggestions >= 1
+capture 03_line_card_under_field
+key escape
+assert snap capture-errors == 0

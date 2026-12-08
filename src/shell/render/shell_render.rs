@@ -108,6 +108,7 @@ impl Shell {
                     &self.app.omnibar,
                     self.app.shell_chrome_config(),
                 ),
+                None,
                 &self.app.shell_chrome_config().omnibar.placement,
                 w as f32 / scale,
                 h as f32 / scale,

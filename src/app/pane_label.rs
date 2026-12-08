@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// A composable pane's name for its palette rows ("Gloss", "Overmap"): the
+/// A composable pane's name for its palette rows ("Overview", "Overmap"): the
 /// pane's own tag, title-cased. Derived rather than tabled, so a pane that
 /// gains a composition names itself.
 pub(super) fn pane_label(content: &PaneContent) -> String {

@@ -456,6 +456,7 @@ impl App {
             // persists it (SaveSession writes frame.json), so the arrangement
             // survives a restart. Maximize is view state, not persisted.
             Action::SummonPane(kind) => self.summon_pane(kind),
+            Action::ShowDownloads => self.show_overview_section("downloads"),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),

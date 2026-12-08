@@ -381,7 +381,7 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
     assert!(
         offered
             .iter()
-            .any(|(label, _)| label == "Gloss: add section — Removed"),
+            .any(|(label, _)| label == "Overview: add section — Removed"),
         "pane-scoped add row is offered: {offered:?}"
     );
 
@@ -402,7 +402,7 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
     assert!(
         app.session_actions()
             .iter()
-            .any(|(label, _)| label == "Gloss: remove section — Removed")
+            .any(|(label, _)| label == "Overview: remove section — Removed")
     );
 
     // Removing one section retains the initial Downloads configuration.
@@ -443,7 +443,7 @@ fn available_actions_lead_with_the_contextual_rows() {
         .expect("the static registry is in the catalog");
     let a_contextual = rows
         .iter()
-        .position(|(label, _)| label.starts_with("Gloss: add section"))
+        .position(|(label, _)| label.starts_with("Overview: add section"))
         .expect("the active pane's rows are in the catalog");
     assert!(
         a_contextual < first_static,

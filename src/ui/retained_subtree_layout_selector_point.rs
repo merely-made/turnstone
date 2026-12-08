@@ -4,6 +4,23 @@
 use super::*;
 
 impl RetainedSubtreeLayout {
+    /// `node`'s visible box from the last layout, in layout pixels.
+    pub(crate) fn node_rect(
+        &self,
+        dom: &ScriptedDom,
+        root: DomNodeId,
+        node: DomNodeId,
+    ) -> Option<NodeRect> {
+        snapshot_visible_rect(
+            &SubtreeView::new(dom, root),
+            self.snapshot.as_ref()?,
+            node,
+            &self.element_scroll,
+            (0.0, 0.0),
+            logical_size(self.size, self.scale),
+        )
+    }
+
     #[cfg(windows)]
     pub(crate) fn frame_control_rect(
         &self,

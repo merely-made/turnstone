@@ -422,3 +422,5 @@ fn narrow_research_card_fits_window_and_keeps_rows_clickable() {
         vec![ChromeIntent::CommitRow(0)]
     );
 }
+#[path = "tests/omnibar_card_hangs_from_inline_field_cases.rs"]
+mod omnibar_card_hangs_from_inline_field_cases;

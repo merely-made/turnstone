@@ -83,7 +83,7 @@ impl Shell {
             },
             BrowserCommand::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
             // Downloads are a section of Overview until they have their own place (D15).
-            BrowserCommand::Downloads => Action::SummonPane(PaneKindId::new(kind::GLOSS)),
+            BrowserCommand::Downloads => Action::ShowDownloads,
         })
     }
 }

@@ -1,4 +1,4 @@
-# The Gloss pane receipt: the graph's minimap on cambium's graph_canvas_swatch —
+# The Overview pane receipt: the graph's minimap on cambium's graph_canvas_swatch —
 # the first custom-paint leaf a turnstone pane renders (the leaf pipeline,
 # scene_from_dom_with_leaves). Node colour carries node identity from mere's
 # palette; a node click lowers Action::OpenAddress through the same spine as a
@@ -9,8 +9,8 @@ key escape
 open https://example.com/
 settle 30
 
-# Open the Gloss pane: the minimap draws the whole graph off graph truth.
-act Open Gloss pane
+# Open the Overview pane: the minimap draws the whole graph off graph truth.
+act Open Overview
 settle 5
 assert pane gloss
 assert surface pane

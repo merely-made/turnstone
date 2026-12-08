@@ -125,7 +125,7 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
     assert!(
         !app.session_actions()
             .iter()
-            .any(|(label, _)| label.starts_with("Gloss: move section")),
+            .any(|(label, _)| label.starts_with("Overview: move section")),
         "a lone section offers no move"
     );
 
@@ -160,7 +160,7 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
     assert!(
         !app.session_actions()
             .iter()
-            .any(|(label, _)| label == "Gloss: move section up — Nodes"),
+            .any(|(label, _)| label == "Overview: move section up — Nodes"),
         "no up-row on the first section"
     );
 

@@ -406,6 +406,8 @@ pub enum Action {
     OpenShellEntryTarget(crate::shell_services::ShellEntryId),
     /// Split the active pane to open the requested pane beside it.
     SummonPane(PaneKindId),
+    /// Overview with its Downloads section in view (`Ctrl+J`, D15).
+    ShowDownloads,
     /// Ask over this browsing session through the resident inference route.
     OpenAnswers,
     NewResearchNote,

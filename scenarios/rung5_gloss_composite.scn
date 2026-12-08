@@ -1,5 +1,5 @@
 # The gloss-composite, finished (design_docs/2026-07-20_gloss_composite_pane.md):
-# the Gloss pane is a minimap you COMPOSE. At base it is just the minimap; the
+# the Overview pane is a minimap you COMPOSE. At base it is just the minimap; the
 # palette offers pane-scoped section rows; adding one stacks it under the swatch
 # (persisted on that pane's frisket leaf); and a composed row is live — clicking
 # the recycle bin's Removed row recovers the node under its ORIGINAL id.
@@ -18,16 +18,16 @@ act id:node:delete
 settle 15
 assert event node-removed
 
-# Open Gloss. At base it is a bare minimap — nothing composed yet.
-act Open Gloss pane
+# Open Overview. At base it is a bare minimap — nothing composed yet.
+act Open Overview
 settle 5
-act Gloss: remove section — Downloads
+act Overview: remove section — Downloads
 settle 10
 assert pane gloss
 capture 01_base_minimap
 
 # Compose the Removed section onto THIS pane (the pane-scoped palette row).
-act Gloss: add section — Removed
+act Overview: add section — Removed
 settle 10
 assert event pane-section-added removed
 capture 02_composed_removed
@@ -43,22 +43,22 @@ capture 03_recovered_from_gloss
 # Compose a SECOND section — the Roster's node bucket, borrowed by the
 # minimap (the design's own "a roster bucket beside the minimap"). Two
 # sections stack in config order.
-act Gloss: add section — Nodes
+act Overview: add section — Nodes
 settle 10
 assert event pane-section-added nodes
 capture 04_two_sections
 
 # Order is the config's order, so reordering is the same leaf edit. Moving
 # Nodes up puts it above Removed.
-act Gloss: move section up — Nodes
+act Overview: move section up — Nodes
 settle 10
 assert event pane-section-moved nodes
 capture 05_reordered
 
 # Composition is a toggle: removing both returns the bare minimap.
-act Gloss: remove section — Nodes
+act Overview: remove section — Nodes
 settle 5
-act Gloss: remove section — Removed
+act Overview: remove section — Removed
 settle 10
 assert event pane-section-removed removed
 capture 06_back_to_minimap

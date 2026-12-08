@@ -1,4 +1,4 @@
-# The composite generalizes past the Gloss (design_docs/2026-07-20_gloss_
+# The composite generalizes past the Overview (design_docs/2026-07-20_gloss_
 # composite_pane.md): composition is a property of a PANE, not of one pane
 # kind. The Overmap renders through the same swatch pane, so it composes the
 # same registry sections off its own leaf, with the same actions and the same
@@ -35,14 +35,14 @@ settle 10
 assert event pane-section-added nodes
 capture 03_overmap_two_sections
 
-# Reorder is the same leaf edit here as on the Gloss.
+# Reorder is the same leaf edit here as on the Overview.
 act Overmap: move section up — Nodes
 settle 10
 assert event pane-section-moved nodes
 capture 04_overmap_reordered
 
 # And composed rows are LIVE on this host too: the Removed row recovers the
-# node under its ORIGINAL id, exactly as it does inside the Gloss.
+# node under its ORIGINAL id, exactly as it does inside the Overview.
 click-row Recover
 settle 30
 assert event node-recovered

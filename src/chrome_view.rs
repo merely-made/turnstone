@@ -170,6 +170,10 @@ struct ChromeState {
     windows: Vec<WindowChrome>,
     open: bool,
     inline_address: bool,
+    /// The inline address field's left, bottom and width in the primary
+    /// window, read back from its last layout so the suggestion card hangs
+    /// from it.
+    inline_anchor: Option<(f32, f32, f32)>,
     /// App-owned omnibar truth projected into Cambium's pure caret renderer.
     /// This runner never dispatches edit keys into it.
     omnibar_input: TextInput,
@@ -304,7 +308,9 @@ mod workspace_area_for_window;
 pub(crate) use workspace_area_for_window::workspace_area_for_window;
 #[path = "chrome_view/chrome_position.rs"]
 mod chrome_position;
-pub(crate) use chrome_position::{PointerCard, chrome_position, omnibar_card_frame};
+pub(crate) use chrome_position::{
+    INLINE_ADDRESS_ATTR, PointerCard, chrome_position, omnibar_card_frame,
+};
 #[path = "chrome_view/chrome_logic.rs"]
 mod chrome_logic;
 use chrome_logic::chrome_logic;

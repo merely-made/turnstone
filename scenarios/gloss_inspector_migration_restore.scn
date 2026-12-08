@@ -7,4 +7,4 @@ assert text Recent
 assert row URL: mere://pane-migration
 assert row Viewer: genet.reader
 capture 03_restored_gloss_inspector
-log Gloss and Inspector restart restore complete
+log Overview and Inspector restart restore complete

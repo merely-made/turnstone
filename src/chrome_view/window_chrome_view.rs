@@ -129,7 +129,13 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         && state.open
         && (!state.inline_address || !state.rows.is_empty())
         && let Some((left, top, card_width)) =
-            omnibar_card_frame(state.pointer_card, &state.omnibar_placement, win.w, win.h)
+            omnibar_card_frame(
+                state.pointer_card,
+                state.inline_address.then_some(state.inline_anchor).flatten(),
+                &state.omnibar_placement,
+                win.w,
+                win.h,
+            )
     {
         let input = el::<_, ChromeState, ChromeIntent>(
             "div",

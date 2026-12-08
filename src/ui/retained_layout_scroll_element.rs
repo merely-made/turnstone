@@ -14,6 +14,23 @@ impl RetainedLayout {
         }
     }
 
+    /// Scroll `owner` so `target`'s top sits at its top, clamped to the content.
+    /// False when either node has no painted box yet.
+    pub(crate) fn scroll_element_to(
+        &mut self,
+        dom: &ScriptedDom,
+        owner: DomNodeId,
+        target: DomNodeId,
+    ) -> bool {
+        let (Some(owner_rect), Some(target_rect)) =
+            (self.painted_rect(dom, owner), self.painted_rect(dom, target))
+        else {
+            return false;
+        };
+        self.scroll_element(dom, owner, owner_rect.1 - target_rect.1);
+        true
+    }
+
     /// Scroll an overflow owner in this pane, including an inline mount.
     pub(crate) fn scroll_element(&mut self, dom: &ScriptedDom, node: DomNodeId, dy: f32) -> bool {
         if let Some((layout, owner)) = self.inline_target() {

@@ -288,7 +288,15 @@ impl Shell {
                 });
                 pane.set_sections(providers);
                 pane.sync(&self.app, pw, ph);
-                pane.scene(rw, rh, scale)
+                let scene = pane.scene(rw, rh, scale);
+                // A reveal needs this frame's layout; it repaints once scrolled.
+                match self.app.section_reveal(pane_id) {
+                    Some(section) if pane.reveal_section(section) => {
+                        self.app.clear_section_reveal();
+                        pane.scene(rw, rh, scale)
+                    },
+                    _ => scene,
+                }
             },
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::RESOURCE_NEIGHBORHOOD =>

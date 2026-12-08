@@ -192,6 +192,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::OmnibarToggleKeepRow(..)
         | Action::OmnibarToggleKeepSelected
         | Action::SummonPane(..)
+        | Action::ShowDownloads
         | Action::SetAnswerSelection { .. }
         | Action::SummonContributedPane { .. }
         | Action::OpenResidentGraphPrompt

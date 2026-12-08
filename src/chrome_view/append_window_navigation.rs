@@ -109,6 +109,7 @@ pub(super) fn append_window_navigation(
                     ),
                 )
                 .attr("class", "browser-status omni-input")
+                .attr(INLINE_ADDRESS_ATTR, "true")
                 .attr("role", "combobox")
                 .attr("aria-label", "Address or search this map")
                 .attr("aria-expanded", "true"),

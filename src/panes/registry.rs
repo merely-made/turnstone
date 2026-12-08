@@ -290,7 +290,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
     ),
     pane!(
         kind::GLOSS,
-        "Gloss",
+        "Overview",
         PaneSourceShape::contextual(&[FixedSourceKind::Graph], GRAPH_CONTEXT),
         PaneMultiplicity::Many,
         capabilities(true, false, GRAPH),
@@ -299,7 +299,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         PaneRenderer::Gloss,
         Some(PanePaletteEntry {
             order: 30,
-            label: Cow::Borrowed("Open Gloss pane")
+            label: Cow::Borrowed("Open Overview")
         }),
         Some(|| PaneContent::Gloss(PaneComposition {
             sections: vec!["downloads".into()]

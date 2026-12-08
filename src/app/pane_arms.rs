@@ -27,3 +27,5 @@ mod tests;
 mod app_reveal_pane;
 #[path = "pane_arms/app_tear_out_tile.rs"]
 mod app_tear_out_tile;
+#[path = "pane_arms/app_show_section.rs"]
+mod app_show_section;
