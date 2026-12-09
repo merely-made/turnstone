@@ -152,7 +152,7 @@ p2panda-sync = { path = "../../crates/p2mere/p2panda-sync" }
 [patch."https://github.com/merely-made/eidetic.git"]
 "fieldbook" = { path = "../eidetic/crates/fieldbook" }
 "hodograph" = { path = "../eidetic/crates/hodograph" }
-"portolan" = { path = "../eidetic/crates/portolan" }
+"periplus" = { path = "../eidetic/crates/periplus" }
 "quadstore" = { path = "../eidetic/crates/quadstore" }
 
 # The host/guest contract crates live in the graphshell repository (bottom
