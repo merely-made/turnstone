@@ -182,7 +182,9 @@ graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", b
 # The projection door (broker client, offer, provider) left graphshell-endpoint for Mere.
 graphshell-door = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["projection-door"] }
 mere-overmap = { workspace = true, features = ["view", "saved-views"] }
-mere-view = { workspace = true, features = ["front-canvas"] }
+# The resident graph draws the session's own graph on the front canvas, with
+# its physics and image faces, as Djinn's owner window does.
+mere-view = { workspace = true, features = ["front-canvas", "front-physics", "front-images"] }
 ostiary = { version = ">=0.0.1", git = "https://github.com/merely-made/armillary.git", branch = "main", features = ["native"] }
 castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/dramatis.git", branch = "main", features = ["client"] }
 sporran = { version = ">=0.0.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }

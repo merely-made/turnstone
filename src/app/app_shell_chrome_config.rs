@@ -117,66 +117,9 @@ impl App {
             .get_mut(graph)
             .expect("active graph runtime");
         let restored = std::mem::take(&mut runtime.scene_restore_pending);
-        if !restored || !Self::prime_restored_layout(&mut runtime.canvas, w, h) {
-            Self::drive_layout_strategy_for(&mut runtime.canvas, w, h);
+        if !restored || !runtime.canvas.prime_restored_layout(w, h) {
+            runtime.canvas.drive_layout_strategy(w, h);
         }
-    }
-
-    /// The first host frame adopts the saved paused geometry as its layout.
-    /// Record the actual receiving viewport without replacing that geometry
-    /// with a projection measured from fresh, transient selection/footprints.
-    /// Subsequent viewport, graph or footprint changes use the normal gate.
-    pub(super) fn prime_restored_layout(
-        canvas: &mut cartography::canvas::Canvas,
-        w: u32,
-        h: u32,
-    ) -> bool {
-        let Some(id) = canvas.layout_strategy().map(str::to_owned) else {
-            return false;
-        };
-        if !canvas.physics_paused() {
-            return false;
-        }
-        canvas.refresh_community_cache(&id);
-        canvas.note_strategy_computed(&id, w, h, canvas.focused_key());
-        true
-    }
-
-    /// Run the graph-scoped layout strategy while a particular pane has its
-    /// view installed. The strategy sees selection only through that pane's
-    /// temporary view state; it never chooses a global active pane.
-    pub(super) fn drive_layout_strategy_for(
-        canvas: &mut cartography::canvas::Canvas,
-        w: u32,
-        h: u32,
-    ) -> bool {
-        let Some(id) = canvas.layout_strategy().map(str::to_string) else {
-            return false;
-        };
-        canvas.refresh_community_cache(&id);
-        let focus = canvas.focused_key();
-        if canvas.needs_strategy_recompute(&id, w, h, focus) {
-            // The host measures (per-node face footprints), the strategy
-            // places — extent-aware spacing per the P2 contract.
-            let extents = canvas.strategy_extents();
-            let recent_first = canvas.size_by_recency();
-            let previous = canvas.projection_score().cloned();
-            let strategy = canvas.project_arrangement_for_view(
-                &id,
-                w,
-                h,
-                Some(&extents),
-                recent_first,
-                canvas.camera().zoom,
-                previous.as_ref(),
-            );
-            canvas.apply_strategy_positions(&strategy.positions);
-            canvas.set_projection_score(strategy.score);
-            canvas.set_strategy_regions(strategy.regions);
-            canvas.note_strategy_computed(&id, w, h, focus);
-            return true;
-        }
-        false
     }
 
     /// Write the LIVE state into the facet store: the active graph's scene as
