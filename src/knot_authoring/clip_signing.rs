@@ -13,17 +13,37 @@
 use std::sync::{Arc, Mutex};
 
 use gemot_site::clip::clip_address;
-use gemot_site::editions::{self, EditionLimits, EditionOperation, EditionWriter, SigningKey};
+use gemot_site::editions::{self, EditionLimits, EditionOperation, EditionWriter};
 use identity::KeyTier;
-use zeroize::Zeroizing;
 
 use super::clip_edition;
 
 /// Where the signing keys come from. Production holds them in custody, so the
 /// seed is a transient copy that the caller clears.
 pub trait ClipKeySource: Send + Sync {
-    /// The Ed25519 seed of the publisher's key at `tier`.
-    fn clip_seed(&self, tier: KeyTier) -> Result<Zeroizing<[u8; 32]>, String>;
+    /// The publisher's public key at `tier`.
+    fn clip_public(&self, tier: KeyTier) -> Result<[u8; 32], String>;
+
+    /// Sign `bytes` with the publisher's key at `tier`, where it is kept
+    /// (dramatis persona document D92).
+    fn clip_sign(&self, tier: KeyTier, bytes: &[u8]) -> Result<[u8; 64], String>;
+}
+
+/// The publisher's key at one tier, signing through its source.
+struct ClipKey {
+    keys: Arc<dyn ClipKeySource>,
+    tier: KeyTier,
+    public: [u8; 32],
+}
+
+impl stickleback::WriterKey for ClipKey {
+    fn public_key(&self) -> [u8; 32] {
+        self.public
+    }
+
+    fn sign(&self, bytes: &[u8]) -> Result<[u8; 64], stickleback::SigningRefusal> {
+        (self.keys.clip_sign(self.tier, bytes)).map_err(stickleback::SigningRefusal::Refused)
+    }
 }
 
 /// A clip signed as the first edition of a fresh log.
@@ -95,15 +115,18 @@ impl ClipSigning {
         knot_body: &str,
         created_ms: u64,
     ) -> Result<SignedClip, String> {
-        let seed = self.keys.clip_seed(self.tier)?;
-        let key = SigningKey::from_bytes(&seed);
-        let publisher = *key.verifying_key().as_bytes();
+        let publisher = self.keys.clip_public(self.tier)?;
+        let key = ClipKey {
+            keys: Arc::clone(&self.keys),
+            tier: self.tier,
+            public: publisher,
+        };
         let (operation, payload) = clip_edition(
             source_url,
             title,
             selector,
             knot_body,
-            &mut EditionWriter::new(key),
+            &mut EditionWriter::elsewhere(Box::new(key)),
             created_ms,
         )?;
         let chain = editions::verify_edition_chain(

@@ -258,6 +258,7 @@ pub use place_rules::place_rules;
 #[path = "worker/founder_signing_key.rs"]
 mod founder_signing_key;
 pub use founder_signing_key::{founder_signing_key, founding_key, shared};
+use founder_signing_key::provider;
 #[path = "worker/place_delegation.rs"]
 mod place_delegation;
 pub use place_delegation::place_delegation;

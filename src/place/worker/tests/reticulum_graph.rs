@@ -107,7 +107,7 @@ fn reticulum_place_catches_up_across_rotation_and_refuses_the_removed_member() {
     charlie.release();
 
     let (reopened, _) =
-        open_cached_place(&bob.directory, &binding, bob_identity.as_ref(), &settings).unwrap();
+        open_cached_place(&bob.directory, &binding, &shared(&bob_identity), &settings).unwrap();
     let snapshot = pollster::block_on(reopened.moot.snapshot()).unwrap();
     let delegations = pollster::block_on(reopened.moot.delegations()).unwrap();
     assert!(
@@ -464,11 +464,11 @@ fn place_workers_catch_up_offline_graph_edits_over_reticulum_without_iroh() {
 fn enroll(
     alice_dir: &Path,
     bob_dir: &Path,
-    alice: &RootIdentity,
-    bob: &RootIdentity,
+    alice: &Arc<RootIdentity>,
+    bob: &Arc<RootIdentity>,
     settings: &PlaceWorkerSettings,
 ) -> (PlaceBindingV1, PlaceInviteV1) {
-    let binding = found_place(alice_dir, alice, "Reticulum Commons", settings).unwrap();
+    let binding = found_place(alice_dir, &shared(alice), "Reticulum Commons", settings).unwrap();
     let invite = invite_writer(alice_dir, bob_dir, alice, bob, &binding, settings);
     (binding, invite)
 }
@@ -476,13 +476,13 @@ fn enroll(
 fn invite_writer(
     alice_dir: &Path,
     bob_dir: &Path,
-    alice: &RootIdentity,
-    bob: &RootIdentity,
+    alice: &Arc<RootIdentity>,
+    bob: &Arc<RootIdentity>,
     binding: &PlaceBindingV1,
     settings: &PlaceWorkerSettings,
 ) -> PlaceInviteV1 {
-    let prekey = prepare_group_identity(bob_dir, bob, binding.moot.0).unwrap();
-    let (mut open, _) = open_cached_place(alice_dir, binding, alice, settings).unwrap();
+    let prekey = prepare_group_identity(bob_dir, bob.as_ref(), binding.moot.0).unwrap();
+    let (mut open, _) = open_cached_place(alice_dir, binding, &shared(alice), settings).unwrap();
     let now = settings.authority_clock.now_ms();
     admit_member(
         &open.moot,

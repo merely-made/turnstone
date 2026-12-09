@@ -32,6 +32,11 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
             self.0.attest_derived_key(salt)
         }
     }
+    impl crate::place::lanes::PlaceIdentity for NoProjectionKeys {
+        fn carrier(&self, label: &str) -> Result<identity::DeviceKeypair, String> {
+            self.0.carrier(label)
+        }
+    }
     let root = tempfile::tempdir().unwrap();
     let host = root.path().join("host");
     let guest = root.path().join("guest");

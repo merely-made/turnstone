@@ -12,7 +12,7 @@ pub(crate) fn holder_dial(
     lanes: &LiveLanes,
     holder_ticket: &str,
     grant: &[u8],
-    identity: &dyn IdentityProvider,
+    identity: &dyn PlaceIdentity,
     nonce: [u8; 32],
 ) -> Result<HolderDial, String> {
     let moot = lanes.moot;
@@ -22,13 +22,12 @@ pub(crate) fn holder_dial(
         return Err("projection grant names another subject".to_string());
     }
 
-    // The place-transport key this dial will actually arrive as. A provider
-    // over the derived seed, because `open_session` takes the subject from
-    // whatever provider signs the hello.
-    let derived = identity
-        .derive_keypair(&transport_salt(moot))
-        .map_err(|error| format!("derive place transport identity: {error}"))?;
-    let visitor = identity::InMemoryProvider::from_seed(derived.to_seed());
+    // The place-transport key this dial will actually arrive as: this
+    // device's carrier under the place's label (dramatis persona document
+    // D96). A provider over it, because `open_session` takes the subject
+    // from whatever provider signs the hello.
+    let carrier = identity.carrier(&transport_label(moot))?;
+    let visitor = identity::InMemoryProvider::from_seed(carrier.to_seed());
     let subject = visitor.master_public_key().to_bytes();
 
     // The leaf copies the grant's window, so a bounded grant bounds the leaf.

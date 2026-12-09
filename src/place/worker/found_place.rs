@@ -15,7 +15,7 @@ use super::*;
 /// through the converged delegation fold for everyone, the founder included.
 pub fn found_place(
     directory: &Path,
-    identity: &Arc<dyn IdentityProvider>,
+    identity: &Arc<dyn crate::place::lanes::PlaceIdentity>,
     name: &str,
     settings: &PlaceWorkerSettings,
 ) -> Result<PlaceBindingV1, String> {
@@ -78,7 +78,7 @@ pub fn found_place(
     .map_err(|error| format!("decode group data epochs: {error}"))?;
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb"))
         .map_err(|error| format!("open Commons chat cache: {error}"))?;
-    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, Arc::clone(identity), keyring)
+    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, provider(identity), keyring)
         .map_err(|error| format!("bind Commons chat writer: {error}"))?;
     // The place's name lives where peers converge on it, as the default
     // channel's title, rather than in a local sidecar only the founder reads.

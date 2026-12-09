@@ -31,9 +31,9 @@ impl TurnstoneEndpoint {
             .ok_or_else(|| crate::denizen::PENDING_IDENTITY.to_string())?;
         let salt = format!("turnstone/projection-endpoint/{}", session.0);
         let endpoint_key = root
-            .derive_keypair(salt.as_bytes())
+            .derived_public_key(salt.as_bytes())
             .map_err(|error| format!("failed to derive the endpoint identity: {error:?}"))?;
-        let subject = Subject::new(endpoint_key.public_key().to_bytes());
+        let subject = Subject::new(endpoint_key.to_bytes());
         let gate = Gate::new();
         let mut audit = GraphLog::new();
         let layout = Cap::Scope(layout_scope());

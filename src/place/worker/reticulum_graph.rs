@@ -24,12 +24,11 @@ use transport::{
 };
 
 use super::{
-    Emitter, IdentityProvider, MootAccessLevel, OpenPlace, PlaceWorkerCommand, PlaceWorkerSettings,
+    Emitter, MootAccessLevel, OpenPlace, PlaceWorkerCommand, PlaceWorkerSettings,
     RootIdentity, SessionId, Update, place_snapshot,
 };
 use crate::place::SharedContainerId;
 
-const CARRIER_SALT: &[u8] = b"turnstone.commons.reticulum.v1/";
 const NOISE_SALT: &[u8] = b"turnstone.commons.noise.v1/";
 const ACCEPT_DEADLINE: Duration = Duration::from_secs(10);
 const POLL_SETUP: Duration = Duration::from_secs(3);
@@ -118,11 +117,13 @@ pub struct ReticulumGraphContact {
 impl ReticulumGraphContact {
     /// Build this profile's contact for exchange with an enrolled peer.
     pub fn for_graph(
-        identity: &dyn IdentityProvider,
+        identity: &dyn crate::place::lanes::PlaceIdentity,
         container: SharedContainerId,
-    ) -> Result<Self, identity::IdentityError> {
-        let carrier = identity.derived_keypair(&[CARRIER_SALT, &container.0].concat())?;
-        let noise = identity.attest_derived_key(&[NOISE_SALT, &container.0].concat())?;
+    ) -> Result<Self, String> {
+        let carrier = identity.carrier(&crate::place::lanes::reticulum_label(container.0))?;
+        let noise = identity
+            .attest_derived_key(&[NOISE_SALT, &container.0].concat())
+            .map_err(|error| error.to_string())?;
         Ok(Self {
             carrier: carrier.public_key().to_bytes(),
             noise,
@@ -132,7 +133,7 @@ impl ReticulumGraphContact {
 
 pub(super) fn catch_up(
     open: &mut OpenPlace,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     route: ReticulumGraphRoute,
     peer: &ReticulumGraphContact,
 ) -> Result<(), String> {
@@ -169,7 +170,7 @@ pub(super) fn catch_up(
 
 fn authorize(
     open: &mut OpenPlace,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     peer: &ReticulumGraphContact,
 ) -> Result<PeerID, String> {
     let container = open.binding.root.0;
@@ -216,16 +217,14 @@ struct GraphTransport {
 impl GraphTransport {
     fn bind(
         container: SharedContainerId,
-        identity: &dyn IdentityProvider,
+        identity: &dyn crate::place::lanes::PlaceIdentity,
         route: ReticulumGraphRoute,
         peer: &ReticulumGraphContact,
     ) -> Result<Self, String> {
         let noise = identity
             .derived_keypair(&[NOISE_SALT, &container.0].concat())
             .map_err(|error| format!("derive graph Noise key: {error}"))?;
-        let carrier = identity
-            .derived_keypair(&[CARRIER_SALT, &container.0].concat())
-            .map_err(|error| format!("derive graph carrier key: {error}"))?;
+        let carrier = identity.carrier(&crate::place::lanes::reticulum_label(container.0))?;
         let destination = PeerID::from_bytes(&peer.carrier)
             .map_err(|error| format!("read Reticulum graph destination: {error}"))?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -327,7 +326,7 @@ pub(super) struct AutoGraphSync {
 impl AutoGraphSync {
     pub(super) fn start(
         open: &mut OpenPlace,
-        identity: &dyn IdentityProvider,
+        identity: &dyn crate::place::lanes::PlaceIdentity,
         config: ReticulumGraphConfig,
     ) -> Result<Self, String> {
         if config.container != open.binding.root {
@@ -357,7 +356,7 @@ impl AutoGraphSync {
     fn poll(
         &mut self,
         open: &mut OpenPlace,
-        identity: &dyn IdentityProvider,
+        identity: &dyn crate::place::lanes::PlaceIdentity,
     ) -> Result<bool, String> {
         let (mode, inbound) = match self.config.route {
             ReticulumGraphRoute::Listen(_) => match self.transport.take_inbound()? {
@@ -513,7 +512,7 @@ impl StreamSession for PlaceSync<'_> {
     }
 }
 
-fn poll_open(open: &mut OpenPlace, identity: &dyn IdentityProvider) -> bool {
+fn poll_open(open: &mut OpenPlace, identity: &dyn crate::place::lanes::PlaceIdentity) -> bool {
     let Some(mut sync) = open.reticulum.take() else {
         return false;
     };

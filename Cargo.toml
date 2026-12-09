@@ -404,7 +404,7 @@ default = []
 canvas-gpu = ["cartography/gpu"]
 # Knot currently bundles the blob evidence store used by this adapter with its
 # supplier `peers` feature. This does not install Turnstone's peer workers.
-authoring = ["dep:knot", "knot/peers", "dep:gemot-site"]
+authoring = ["dep:knot", "knot/peers", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]
 peer-tests = ["peers", "transport/test-identity"]

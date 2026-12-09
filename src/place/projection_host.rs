@@ -17,7 +17,8 @@
 //!
 //! Notochord denies a session whose claimed subject is not the peer the
 //! carrier authenticated, and the place transport is keyed per place
-//! (`lanes::transport_salt`) so that joining two places is not linkable. The
+//! (`lanes::transport_label`, a device carrier per place) so that joining two
+//! places is not linkable. The
 //! two facts collide: a certificate naming a member's Personae root cannot be
 //! presented as the leaf of a hello that arrives on the member's place key.
 //!

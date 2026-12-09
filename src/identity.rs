@@ -83,15 +83,19 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::PublishDeviceEntries,
             ]
             .into(),
-            device_labels: vec![NamePattern::exact(graphshell_host::coop::LABEL)],
+            // A place's transport and a graph's Reticulum destination are
+            // this device's carriers per place (D96).
+            device_labels: vec![
+                NamePattern::exact(graphshell_host::coop::LABEL),
+                NamePattern::prefix("place-"),
+                NamePattern::prefix("reticulum-"),
+            ],
             salts: vec![
                 // A place's transport, sealed secrets and founding key.
                 prefix("turnstone.place."),
                 // Capsule-scoped Gemini client identities.
                 prefix("personae/gemini-client-identity/v1/"),
-                // The key an associated-tier clip edition is signed under.
-                SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
-                // The reader key Knot's published shares open with.
+                        // The reader key Knot's published shares open with.
                 SaltUse::persona(SaltPattern::Exact("mere/knot-publish/reader/v1".into())),
                 // The shared-place writers Turnstone authors under.
                 prefix("mere.gemot.membership.v1/"),
@@ -106,6 +110,13 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 scope("moot"),
                 scope("mere.knot"),
                 scope("mere.graphshell"),
+            ],
+            // Signed or attested with in custody, never released (D92).
+            acts: vec![
+                // The key an associated-tier clip edition is signed under.
+                SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
+                // A projection endpoint's per-session subject.
+                prefix("turnstone/projection-endpoint/"),
             ],
             ..CustodyUse::default()
         },
@@ -361,20 +372,34 @@ mod tests {
 /// Clip editions sign under the tier the publisher chose (release log D3).
 #[cfg(feature = "authoring")]
 impl crate::knot_authoring::ClipKeySource for RootIdentity {
-    fn clip_seed(&self, tier: identity::KeyTier) -> Result<zeroize::Zeroizing<[u8; 32]>, String> {
-        match tier {
-            identity::KeyTier::Associated => self
-                .derived_keypair(CLIP_EDITION_SALT_TEXT.as_bytes())
-                .map(|key| zeroize::Zeroizing::new(key.to_seed()))
-                .map_err(|e| e.to_string()),
-            // The custodian mints and holds these (djinn-custodian's
-            // `unassociated` operation), but the app door has no call for them
-            // yet, so a default-tier clip stays unsigned rather than falling
-            // back to a key that links to the persona.
-            identity::KeyTier::Unassociated => {
-                Err("the custodian's unassociated key route is not open to apps yet".into())
-            },
-            identity::KeyTier::Device => Err("a clip is signed at the associated or unassociated tier".into()),
-        }
+    fn clip_public(&self, tier: identity::KeyTier) -> Result<[u8; 32], String> {
+        clip_tier(tier)?;
+        (self.derived_public_key(CLIP_EDITION_SALT_TEXT.as_bytes()))
+            .map(|key| key.to_bytes())
+            .map_err(|e| e.to_string())
+    }
+
+    fn clip_sign(&self, tier: identity::KeyTier, bytes: &[u8]) -> Result<[u8; 64], String> {
+        clip_tier(tier)?;
+        (self.sign_derived(CLIP_EDITION_SALT_TEXT.as_bytes(), bytes))
+            .map(|(_, signature)| signature)
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// The tier a persona signs clips at: the associated tier, its key signed
+/// with in custody.
+#[cfg(feature = "authoring")]
+fn clip_tier(tier: identity::KeyTier) -> Result<(), String> {
+    match tier {
+        identity::KeyTier::Associated => Ok(()),
+        // The custodian mints and holds these (djinn-custodian's
+        // `unassociated` operation), but the app door has no call for them
+        // yet, so a default-tier clip stays unsigned rather than falling
+        // back to a key that links to the persona.
+        identity::KeyTier::Unassociated => {
+            Err("the custodian's unassociated key route is not open to apps yet".into())
+        },
+        identity::KeyTier::Device => Err("a clip is signed at the associated or unassociated tier".into()),
     }
 }

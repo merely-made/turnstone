@@ -5,7 +5,6 @@ use gemot_site::address::KnotAddress;
 use gemot_site::clip::open_clip;
 use gemot_site::editions;
 use identity::{IdentityProvider, InMemoryProvider, KeyTier, UnassociatedKeypair};
-use zeroize::Zeroizing;
 
 use super::*;
 use crate::identity::RootIdentity;
@@ -14,9 +13,19 @@ use crate::identity::RootIdentity;
 struct Custodied(UnassociatedKeypair);
 
 impl ClipKeySource for Custodied {
-    fn clip_seed(&self, tier: KeyTier) -> Result<Zeroizing<[u8; 32]>, String> {
+    fn clip_public(&self, tier: KeyTier) -> Result<[u8; 32], String> {
+        self.at(tier).map(|key| key.public_key().to_bytes())
+    }
+
+    fn clip_sign(&self, tier: KeyTier, bytes: &[u8]) -> Result<[u8; 64], String> {
+        self.at(tier).map(|key| key.sign(bytes).to_bytes())
+    }
+}
+
+impl Custodied {
+    fn at(&self, tier: KeyTier) -> Result<&UnassociatedKeypair, String> {
         match tier {
-            KeyTier::Unassociated => Ok(Zeroizing::new(self.0.to_seed())),
+            KeyTier::Unassociated => Ok(&self.0),
             KeyTier::Associated => Err("no persona here".into()),
             KeyTier::Device => Err("no device here".into()),
         }

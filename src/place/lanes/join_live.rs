@@ -16,7 +16,7 @@ use super::*;
 pub(crate) fn join_live(
     open: &OpenPlace,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &dyn PlaceIdentity,
     tickets: &[String],
     projection: Option<ProjectionSetup>,
     watch: Option<(
@@ -25,9 +25,8 @@ pub(crate) fn join_live(
         u64,
     )>,
 ) -> Result<LiveLanes, String> {
-    let keypair = identity
-        .derived_keypair(&transport_salt(binding.moot.0))
-        .map_err(|error| format!("derive transport identity: {error}"))?;
+    // This device's carrier under the place's label (persona document D96).
+    let keypair = identity.carrier(&transport_label(binding.moot.0))?;
     let overlays = [
         sync_overlay_topic(binding.moot.0),
         sync_overlay_topic(binding.root.0),

@@ -146,9 +146,9 @@ pub(crate) use holder_dial::holder_dial;
 #[path = "lanes/group_key_overlay.rs"]
 mod group_key_overlay;
 use group_key_overlay::group_key_overlay;
-#[path = "lanes/transport_salt.rs"]
-mod transport_salt;
-use transport_salt::transport_salt;
+#[path = "lanes/place_identity.rs"]
+mod place_identity;
+pub(crate) use place_identity::{PlaceIdentity, reticulum_label, transport_label};
 #[path = "lanes/join_live.rs"]
 mod join_live;
 pub(crate) use join_live::join_live;

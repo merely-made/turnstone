@@ -25,6 +25,15 @@ pub fn founding_key<'a>(
 
 /// A provider as the shared handle a place's derived writers keep (dramatis
 /// persona document D92).
-pub fn shared<T: IdentityProvider + 'static>(identity: &Arc<T>) -> Arc<dyn IdentityProvider> {
+pub fn shared<T: crate::place::lanes::PlaceIdentity + 'static>(
+    identity: &Arc<T>,
+) -> Arc<dyn crate::place::lanes::PlaceIdentity> {
+    Arc::clone(identity) as Arc<dyn crate::place::lanes::PlaceIdentity>
+}
+
+/// The place identity as the provider Gemot's writers keep.
+pub(super) fn provider(
+    identity: &Arc<dyn crate::place::lanes::PlaceIdentity>,
+) -> Arc<dyn IdentityProvider> {
     Arc::clone(identity) as Arc<dyn IdentityProvider>
 }
