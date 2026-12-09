@@ -89,14 +89,14 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 NamePattern::exact(graphshell_host::coop::LABEL),
                 NamePattern::prefix("place-"),
                 NamePattern::prefix("reticulum-"),
+                // Knot's KNOT_READER_CARRIER_LABEL: private shares are issued to it (D100).
+                NamePattern::exact("knot-reader"),
             ],
             salts: vec![
                 // A place's transport, sealed secrets and founding key.
                 prefix("turnstone.place."),
                 // Capsule-scoped Gemini client identities.
                 prefix("personae/gemini-client-identity/v1/"),
-                        // The reader key Knot's published shares open with.
-                SaltUse::persona(SaltPattern::Exact("mere/knot-publish/reader/v1".into())),
                 // The shared-place writers Turnstone authors under.
                 prefix("mere.gemot.membership.v1/"),
                 prefix("mere.gemot.objects.v1/"),

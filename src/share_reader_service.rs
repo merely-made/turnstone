@@ -13,9 +13,8 @@
 
 use std::sync::{Arc, Mutex, mpsc};
 
-use identity::IdentityProvider;
 use knot::{
-    KNOT_PUBLISH_READER_KEY_CONTEXT, KnotPublishClientError, KnotPublishedDocument, ProfileRef,
+    KNOT_READER_CARRIER_LABEL, KnotPublishClientError, KnotPublishedDocument, ProfileRef,
     decode_share_ticket, fetch_published_document, hex32, publish_alpn,
 };
 use murm_sync::IrohOverlay;
@@ -24,6 +23,7 @@ use tokio::sync::mpsc as tokio_mpsc;
 use transport::{IrohTransport, Transport};
 
 use crate::identity::RootIdentity;
+use crate::place::lanes::PlaceIdentity;
 use crate::publish_service::{PROFILE_ID, PROFILE_REVISION};
 
 /// Reader-visible outcome retained while the Shared Knot pane is open.
@@ -148,9 +148,10 @@ async fn run(
     snapshot: Arc<Mutex<SharedKnotSnapshot>>,
     ready: mpsc::SyncSender<Result<(), String>>,
 ) -> Result<(), String> {
+    // This device's own reader key, never the persona's (D100).
     let reader = identity
-        .derive_keypair(KNOT_PUBLISH_READER_KEY_CONTEXT)
-        .map_err(|error| format!("derive Knot reader key: {error}"))?;
+        .carrier(KNOT_READER_CARRIER_LABEL)
+        .map_err(|error| format!("this device's Knot reader key: {error}"))?;
     let reader_key = reader.public_key().to_bytes();
     let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
@@ -317,3 +318,11 @@ fn set_status(snapshot: &Arc<Mutex<SharedKnotSnapshot>>, status: impl Into<Strin
 #[path = "share_reader_service/lazy.rs"]
 mod lazy;
 pub use lazy::KnotShareReaderService;
+
+#[cfg(test)]
+#[test]
+fn the_declaration_names_knots_reader_label() {
+    let declaration = crate::identity::app_declaration();
+    let labels = &declaration.custody.device_labels;
+    assert!(labels.iter().any(|label| label.matches(KNOT_READER_CARRIER_LABEL)));
+}
