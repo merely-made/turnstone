@@ -408,17 +408,17 @@ impl App {
         }
         // Evaluate the body (read-only against app truth; mutation
         // only ever leaves as typed Actions). The runnable lane is the
-        // piccolo feature; a runtime-free build refuses honestly.
-        #[cfg(not(feature = "piccolo"))]
+        // lua feature; a runtime-free build refuses honestly.
+        #[cfg(not(feature = "lua"))]
         {
             let _ = (&source, &subject, trigger);
-            tracing::warn!(%label, "participant run refused: built without the piccolo feature");
+            tracing::warn!(%label, "participant run refused: built without the lua feature");
             return Err((
                 servitor::ResultKind::Refused,
                 "this build carries no script runtime".into(),
             ));
         }
-        #[cfg(feature = "piccolo")]
+        #[cfg(feature = "lua")]
         {
             let run = match crate::script::run_behavior(
                 self,

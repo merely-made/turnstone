@@ -415,7 +415,7 @@ fn resident_petitions_run_through_the_gate() {
 /// *what it may touch*, before either is granted. And confirming registers the
 /// watch, which only succeeds because the same install granted read over the
 /// region it named.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn the_review_names_the_watch_and_confirming_registers_it() {
     let mut app = App::test_stub();

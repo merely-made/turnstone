@@ -16,7 +16,7 @@ def main():
     ]
     for target, features in (
         (LINUX, ""), (WINDOWS, ""), (LINUX, "audio"), (LINUX, "authoring"),
-        (LINUX, "full-services"), (LINUX, "servo,nomadnet,wasm,piccolo"), (WINDOWS, "weld,scry"),
+        (LINUX, "full-services"), (LINUX, "servo,nomadnet,wasm,lua"), (WINDOWS, "weld,scry"),
     ):
         args = ["check_default_links.py", "--target", target]
         if features:

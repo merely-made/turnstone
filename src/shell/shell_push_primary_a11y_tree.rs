@@ -551,7 +551,7 @@ impl Shell {
     /// automation runner of the "one description, two runners" pair. Without
     /// the `piccolo` feature the step is an honest, attributable failure
     /// rather than a silent skip.
-    #[cfg(feature = "piccolo")]
+    #[cfg(feature = "lua")]
     pub(super) fn run_scenario_script(&mut self, source: &str) {
         match crate::script::run_control(&self.app, source, 5000) {
             Ok(actions) => {
@@ -569,7 +569,7 @@ impl Shell {
         }
     }
 
-    #[cfg(not(feature = "piccolo"))]
+    #[cfg(not(feature = "lua"))]
     pub(super) fn run_scenario_script(&mut self, _source: &str) {
         tracing::warn!("scenario `script` step needs the `piccolo` feature; skipped");
         self.app.note(crate::observe::AppEvent::InteractionMissed {

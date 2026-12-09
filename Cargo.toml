@@ -253,7 +253,7 @@ getrandom = "0.4"
 # loop. Gemini feed discovery remains gemtext-native in Turnstone; errand owns
 # the shared XML grammar already used by Nematic.
 errand = { git = "https://github.com/merely-made/errand.git", branch = "main" }
-# Optional app-control scripting. Piccolo is a Turnstone mod/workflow backend,
+# Optional app-control scripting. Didgeridoo (Lua) is a Turnstone mod/workflow backend,
 # not a browser-page engine; Vano/Boa remain the JavaScript lanes.
 script-engine-api = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-didge = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
@@ -314,7 +314,7 @@ workbench = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 # the CEF runtime remains opt-in because it carries a bundled browser runtime.
 weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
 # Pins match mere's workspace so the shared subtrees unify.
-winit = ">=0.31.0-beta.4"
+winit = ">=0.31.0-beta.5"
 # PNG encode for the scenario lane's GPU self-capture (composed-frame
 # readback -> receipt).
 image = { version = "0.25", default-features = false, features = ["avif", "bmp", "gif", "ico", "jpeg", "png", "webp"] }
@@ -422,9 +422,9 @@ nomadnet = ["dep:retinue"]
 # through the action envelope, ring-gated per emission. Desktop mod hosts
 # also use Wasmtime, independently of this participant feature.
 wasm = ["dep:app-host", "dep:wasmtime"]
-# Piccolo drives Turnstone's capability-scoped control scripts. It is kept
+# Lua on Didgeridoo drives Turnstone's capability-scoped control scripts. It is kept
 # opt-in so the browser host's ordinary build carries no scripting runtime.
-piccolo = ["dep:script-engine-api", "dep:genet-didge"]
+lua = ["dep:script-engine-api", "dep:genet-didge"]
 # Bundled Chromium in an accelerated off-screen tile on Windows and macOS.
 weld = ["dep:weld-engine", "dep:welding", "dep:grafting", "dep:windows", "dep:cef", "dep:block2", "dep:objc2-foundation"]
 # System WebView2 pages captured into the host's existing D3D12 device.
@@ -647,7 +647,7 @@ serde_json = "1"
 tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["accesskit"] }
 wgpu = "30.0.2"
-winit = ">=0.31.0-beta.4"
+winit = ">=0.31.0-beta.5"
 # Rows the reference app inherits, from Mere's root (engine split U4), re-addressed (D66).
 accesskit = "0.25.1"
 base64 = "0.23"

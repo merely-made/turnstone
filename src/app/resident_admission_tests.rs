@@ -166,7 +166,7 @@ fn duplicate_subjects_refuse_manual_routing_without_actions() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn revoking_only_the_watch_scope_refuses_the_wake_but_keeps_base_authority() {
     use servitor::AuthorityProvider;

@@ -77,7 +77,7 @@ fn adopting_foreign_run_records_clears_the_live_table_without_rewriting_them() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn default_policy_records_two_completed_invocations_without_replaying_them() {
     let (mut app, member) = installed_app("repeat", "mere.open('https://resident.example/repeat')");
@@ -154,7 +154,7 @@ fn default_policy_records_two_completed_invocations_without_replaying_them() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn strict_handoff_blocks_overlap_and_cancel_preserves_uncertainty() {
     let (mut app, member) = installed_app("strict", "mere.open('https://resident.example/strict')");
@@ -244,7 +244,7 @@ fn strict_handoff_blocks_overlap_and_cancel_preserves_uncertainty() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn evaluation_failure_is_recorded_and_does_not_strand_the_resident() {
     let (mut app, member) = installed_app("eval-failure", "mere.open('')");
@@ -268,7 +268,7 @@ fn evaluation_failure_is_recorded_and_does_not_strand_the_resident() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn exhausted_decision_budget_refuses_before_body_or_local_actions() {
     let (mut app, member) = installed_app("budget", "mere.open('https://resident.example/budget')");

@@ -42,7 +42,7 @@ recorded in a Git note: `house resolved show <commit>`.
 
 The default build uses Genet for the native UI and document lanes. Additional
 engines are selected with `servo`, `weld`, `scry`, `nomadnet`, `wasm`, or
-`piccolo`. Desktop mods already use Wasmtime. Selecting `wasm` adds the
+`lua`. Desktop mods already use Wasmtime. Selecting `wasm` adds the
 participant host. Invited graphs use Graphshell's co-op transport by default.
 Foreign browser processes are constructed when a card selects that
 engine, after the host device exists.
@@ -55,7 +55,7 @@ engine, after the host device exists.
 | `servo` | Upstream Servo views, imported through Graft |
 | `nomadnet` | NomadNet pages over Reticulum, through Retinue |
 | `wasm` | Wasm participants on Wasmtime |
-| `piccolo` | Lua control scripts on Piccolo |
+| `lua` | Lua control scripts on Didgeridoo |
 
 Services are also explicit build selections:
 

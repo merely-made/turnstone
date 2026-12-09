@@ -169,7 +169,7 @@ mod scenario;
 mod scene_state;
 #[cfg(test)]
 mod scene_state_tests;
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 mod script;
 mod sections;
 mod service_init;
