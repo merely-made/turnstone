@@ -166,9 +166,14 @@ impl App {
     }
 
     /// One committed place prompt: the typed line becomes the paired action.
-    pub(super) fn commit_place_prompt(&mut self, prompt: crate::ui::PlacePrompt) -> Vec<Effect> {
+    pub(in crate::app) fn commit_place_prompt(
+        &mut self,
+        ask: crate::ask::AskId,
+        prompt: crate::ui::PlacePrompt,
+        text: String,
+    ) -> Vec<Effect> {
         use crate::ui::PlacePrompt;
-        let text = self.omnibar.text.trim().to_string();
+        let text = text.trim().to_string();
         let action = match prompt {
             PlacePrompt::AdvertiseSite {subject,expected_address,visibility} => Action::Catalogue(SiteAction::CommitSiteAdvertisement {subject,expected_address,visibility,abstract_text:text.clone()}),
             PlacePrompt::FoundPlace => Action::FoundPlace { name: text.clone() },
@@ -187,7 +192,7 @@ impl App {
                         lifetime_ms,
                     },
                     Err(reason) => {
-                        self.omnibar = OmnibarState::default();
+                        self.asks.resolve(ask);
                         return self.refuse_place(reason);
                     },
                 }
@@ -199,7 +204,7 @@ impl App {
                     body: text.clone(),
                 },
                 None => {
-                    self.omnibar = OmnibarState::default();
+                    self.asks.resolve(ask);
                     let mut fx = self.refuse_place("this session is not in a place");
                     fx.push(Effect::Redraw);
                     return fx;
@@ -227,10 +232,7 @@ impl App {
             target,
             EntryPrivacy::Ordinary,
         );
-        self.omnibar = OmnibarState::default();
-        if self.focus == FocusTarget::Chrome {
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
-        }
+        self.asks.resolve(ask);
         let mut fx = self.update(action);
         self.shell.complete(
             entry,

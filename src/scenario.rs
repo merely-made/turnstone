@@ -309,6 +309,15 @@ pub enum Step {
     CapturesDiffer(String, String),
     ScrollPaneWindow(u64, f32, f32, f32, f32),
     AssertOmnibar(bool),
+    /// `assert ask open|closed`: whether any Ask waits, in any window or tile.
+    AssertAsk(bool),
+    /// `assert ask-count <n>`: how many Asks wait, over every anchor.
+    AssertAskCount(usize),
+    /// `assert ask-text <text>`: the Ask holding the keys (else the first one
+    /// shown) has this text in its prompt, its line as shown or its refusal.
+    AssertAskText(String),
+    /// `focus ask`: give the first Ask the keys, as a click on it does.
+    FocusAsk,
     /// Whether the last content scroll key moved the focused page (`moved`) or
     /// was an honest no-op at the end (`still`).
     AssertScrolled(bool),
@@ -541,6 +550,8 @@ pub mod seed;
 pub(crate) use expand_env::expand_env;
 #[path = "scenario/parse.rs"]
 mod parse;
+#[path = "scenario/ask_verbs.rs"]
+mod ask_verbs;
 #[path = "scenario/pack_verbs.rs"]
 pub(crate) mod pack_verbs;
 #[path = "scenario/mod_verbs.rs"]

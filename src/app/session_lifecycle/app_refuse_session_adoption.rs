@@ -185,20 +185,45 @@ impl App {
     }
 
     pub(in super::super) fn begin_rename_session(&mut self) -> Vec<Effect> {
-        // Seed empty (the omnibar has no selection, so a seeded label
-        // could not be replaced by typing); the current label shows in
-        // the switcher, and an empty commit clears back to it.
-        self.omnibar = OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::RenameSession(self.session_id),
-            ..OmnibarState::default()
-        };
-        let target = self.fallback_shell_context();
-        self.shell.begin_omnibar(target);
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
-        self.events.push(AppEvent::OmnibarOpened);
+        // Seed empty (the line has no selection, so a seeded label could
+        // not be replaced by typing); the current label shows in the
+        // switcher, and an empty commit clears back to it.
+        self.open_rename_ask();
         vec![Effect::Redraw]
+    }
+
+    /// Enter on the rename Ask: the line is the new name. It is recorded in
+    /// the shell's transcript as a command, as the address line did.
+    pub(in crate::app) fn commit_rename_session(
+        &mut self,
+        ask: crate::ask::AskId,
+        id: SessionId,
+        name: String,
+    ) -> Vec<Effect> {
+        use crate::shell_services::{EntryPrivacy, ShellInput, ShellIntent, ShellOutcome};
+        let target = self.fallback_shell_context();
+        let entry = self.shell.record_omnibar(
+            ShellInput::Omnibar(name.clone()),
+            ShellIntent::Command {
+                label: "Rename session".into(),
+                action: crate::action::Action::RenameSession {
+                    id,
+                    name: name.clone(),
+                },
+            },
+            target,
+            EntryPrivacy::Ordinary,
+        );
+        self.asks.resolve(ask);
+        let mut fx = self.update(crate::action::Action::RenameSession { id, name });
+        self.shell.complete(
+            entry,
+            ShellOutcome::Completed {
+                summary: "renamed session".into(),
+            },
+        );
+        fx.push(Effect::Redraw);
+        fx
     }
 
     pub(in super::super) fn rename_session(&mut self, id: SessionId, name: String) -> Vec<Effect> {

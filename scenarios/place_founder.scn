@@ -9,11 +9,11 @@ key escape
 
 act Found place
 settle 5
-assert omnibar open
+assert ask open
 type Demo
 key enter
 settle 10
-assert omnibar closed
+assert ask closed
 
 # `join_live` opens listen-only with no peers dialed yet; the founder's own
 # transport ticket appears as a "Local rendezvous: <ticket>" status line

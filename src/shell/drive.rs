@@ -94,6 +94,8 @@ mod shell_adapter_with_surfaces;
 mod shell_focused_saved_reader_node;
 #[path = "drive/shell_run_scenario_step.rs"]
 mod shell_run_scenario_step;
+#[path = "drive/shell_scenario_ask.rs"]
+mod shell_scenario_ask;
 #[path = "drive/shell_scenario_click_note_member.rs"]
 mod shell_scenario_click_note_member;
 #[path = "drive/shell_scenario_assert_focused.rs"]

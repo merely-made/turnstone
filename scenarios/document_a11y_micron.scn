@@ -9,14 +9,17 @@ assert content-live
 assert a11y link: First Micron >> link: Second Micron
 capture micron_document_a11y
 # The inline field is inert source text. The host's real editor owns editing.
+# The form is an Ask on the page's tile; the host line below the page's text owns editing.
 act Fill Micron form
-assert node role:textbox name = seed
-assert node role:status Enter to continue
+assert ask open
+assert node role:textbox name = seed · Enter to continue
+assert ask-text Enter to continue
 key enter
-assert node role:passwordinput secret
+assert node role:passwordinput secret · input is hidden · Enter to continue
 key enter
-assert node role:status type send and press Enter
+assert ask-text type send and press Enter
 capture micron_host_form_confirmation
 # Deliberately stop before network submission; the unit gate checks the exact
 # SubmitMicron effect and existing transport gates own request delivery.
 key escape
+assert ask closed

@@ -24,6 +24,7 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 "actions" => Step::Omnibar { command: true },
                 _ => return err("omnibar wants find|actions"),
             },
+            "focus" => super::ask_verbs::parse_focus(rest).ok_or_else(|| format!("line {}: focus wants ask", i+1))?,
             "type" if !rest.is_empty() => Step::Type(rest.to_string()),
             "insert" if !rest.is_empty() => Step::Insert(rest.to_string()),
             "key-window" => {
@@ -293,6 +294,13 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                         _ => return err("assert omnibar wants open|closed"),
                     },
                     "omnibar-text" => Step::AssertText(arg.to_string()),
+                    "ask" | "ask-count" | "ask-text" => {
+                        match super::ask_verbs::parse_assert(what, arg) {
+                            Some(Ok(step)) => step,
+                            Some(Err(message)) => return err(&message),
+                            None => unreachable!("the arm names only Ask assertions"),
+                        }
+                    },
                     "event" if !arg.is_empty() => Step::AssertEvent(arg.to_string()),
                     "focused" if !arg.is_empty() => Step::AssertFocused(arg.to_string()),
                     "fetch" if !arg.is_empty() => Step::AssertBrowserFetch(arg.to_string()),

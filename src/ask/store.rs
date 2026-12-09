@@ -258,6 +258,33 @@ impl AskStore {
             .collect()
     }
 
+    /// Every Ask `matches` selects comes back, window or tile, oldest first
+    /// per anchor, to be rejected. An anchor left empty goes, and the keys
+    /// with it.
+    pub fn close_matching(&mut self, matches: impl Fn(&Ask) -> bool) -> Vec<Ask> {
+        let mut removed = Vec::new();
+        for queue in self.queues.values_mut() {
+            let (gone, kept): (VecDeque<Ask>, VecDeque<Ask>) =
+                std::mem::take(queue).into_iter().partition(&matches);
+            *queue = kept;
+            removed.extend(gone);
+        }
+        self.queues.retain(|_, queue| !queue.is_empty());
+        if self.focus.is_some_and(|anchor| !self.queues.contains_key(&anchor)) {
+            self.focus = None;
+        }
+        removed
+    }
+
+    /// A session is being replaced: every tile Ask comes back, and so does a
+    /// place question about the place being left. A rename stays: it names
+    /// its session itself (Claude's reading, not ruled).
+    pub fn close_for_session_change(&mut self) -> Vec<Ask> {
+        self.close_matching(|ask| {
+            ask.anchor.member().is_some() || matches!(ask.kind, AskKind::Place(_))
+        })
+    }
+
     /// Move one Ask to `window`, behind whatever already waits there. For
     /// an Ask that must outlive its tile (a submission result) rather than be
     /// rejected with it.

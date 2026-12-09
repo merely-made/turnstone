@@ -260,13 +260,26 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                 Action::ModProject(Step::Create { from: None })
             }),
         ),
-        (
-            "status",
-            action_button("Show refusals", "Show mod project refusals".into(), || {
-                Action::ShowPackStatus
-            }),
-        ),
     ]);
+    let refusals = Keyed::new(
+        state
+            .live_settings
+            .mod_status()
+            .into_iter()
+            .filter(|text| !text.starts_with("No mod project"))
+            .enumerate()
+            .map(|(index, text)| {
+                (
+                    index,
+                    Box::new(
+                        el::<_, SettingsState, ()>("div", text)
+                            .attr("class", "list-row muted")
+                            .attr("role", "status"),
+                    ) as SettingsView,
+                )
+            })
+            .collect::<Vec<_>>(),
+    );
     Box::new(
         el::<_, SettingsState, ()>(
             "section",
@@ -278,6 +291,8 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                     "div",
                     Keyed::new(listing.available.iter().map(|p| available(p)).collect::<Vec<_>>()),
                 ),
+                el::<_, SettingsState, ()>("div", refusals)
+                    .attr("aria-label", "Mod project refusals and failures"),
             ),
         )
         .attr("aria-label", "Mod projects"),

@@ -64,6 +64,7 @@ impl ChromeSurfaces {
             downloading: 0,
             link_preview: None,
             find: cambium::ReadFind::default(),
+            window_asks: Default::default(),
         };
         let mut runner = GenetMultiRunner::new(state);
         let primary =

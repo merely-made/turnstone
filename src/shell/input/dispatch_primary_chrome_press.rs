@@ -56,6 +56,9 @@ pub(in super::super) fn dispatch_primary_chrome_press(
             return true;
         },
         crate::chrome_view::ChromeIntent::Territory => Action::ToggleTerritory,
+        crate::chrome_view::ChromeIntent::Ask(anchor) => {
+            Action::Ask(crate::ask::AskAction::Focus(anchor))
+        },
         crate::chrome_view::ChromeIntent::AllPanes => Action::OmnibarOpen { command: true },
         crate::chrome_view::ChromeIntent::MenuChanged => {
             host.pointer_redraw();

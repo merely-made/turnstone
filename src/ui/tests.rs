@@ -238,34 +238,6 @@ fn empty_and_command_texts_suggest_hints() {
     assert!(matches!(state.suggestions[0], Suggestion::Hint(_)));
 }
 
-#[test]
-fn changed_certificate_prompt_exposes_both_complete_fingerprints() {
-    let canvas = Canvas::new();
-    let pinned = "11".repeat(32);
-    let seen = "22".repeat(32);
-    let mut state = OmnibarState {
-        open: true,
-        mode: OmnibarMode::GeminiTrust(GeminiTrustPrompt {
-            node: Uuid::new_v4(),
-            requested_url: "gemini://capsule.test/start".into(),
-            fetch_url: "gemini://capsule.test/private".into(),
-            target: "capsule.test".into(),
-            pinned: pinned.clone(),
-            seen: seen.clone(),
-        }),
-        ..Default::default()
-    };
-
-    recompute_suggestions(&mut state, &canvas, &[]);
-    assert_eq!(state.suggestions.len(), 4);
-    assert!(state.suggestions.iter().any(
-        |row| matches!(row, Suggestion::Prompt(text) if text == &format!("Pinned: {pinned}"))
-    ));
-    assert!(state.suggestions.iter().any(
-        |row| matches!(row, Suggestion::Prompt(text) if text == &format!("Presented: {seen}"))
-    ));
-}
-
 /// The lane FILTERS the catalog it is handed, in the order it is handed
 /// (the composition itself is `App::available_actions`). A caller passes the
 /// static registry here; in the app it arrives with the contextual rows

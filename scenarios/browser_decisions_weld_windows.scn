@@ -1,5 +1,5 @@
 # D0 headed receipt. A local page asks CEF for geolocation. The scenario drives
-# the retained Turnstone decision card through ordinary pointer seams and then
+# the permission Ask on the page's tile through ordinary pointer seams and then
 # observes the page continuing after the exact callback is answered.
 # Start scenarios/fixtures/browser_decisions_server.ps1 on port 43107 first;
 # run with --features weld, TURNSTONE_CEF_PATH, and a fresh profile.
@@ -22,14 +22,20 @@ settle 120
 assert snap decision-kind == permission
 assert snap decision-prompt ~ 127.0.0.1:43107
 assert snap decision-prompt ~ location
+assert ask open
+assert ask-text Allow once
+
+# The Ask waits on the page's tile. A page shown only on the map has no band,
+# so show it in a tile first; the band's Allow once button then advances the page
+# after the geolocation callback, retaining this same Weld surface.
+act Open in tile
+settle 40
 assert node role:button Allow once
 capture 01_permission_decision
-
-# The retained Allow once button advances the page
-# after the geolocation callback, retaining this same Weld surface.
-click surface:chrome role:button Allow once
+click surface:workbench role:button Allow once
 settle 120
 assert event permission-answered
+assert ask closed
 assert focused 127.0.0.1:43107/permission-result
 capture 02_permission_answered
 log D0 Weld permission receipt complete

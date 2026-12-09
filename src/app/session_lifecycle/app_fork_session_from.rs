@@ -379,16 +379,7 @@ impl App {
             },
             _ => {},
         }
-        self.omnibar = OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::Place(prompt),
-            ..OmnibarState::default()
-        };
-        let target = self.fallback_shell_context();
-        self.shell.begin_omnibar(target);
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
-        self.events.push(AppEvent::OmnibarOpened);
+        self.open_window_ask(crate::ask::AskKind::Place(prompt));
         vec![Effect::Redraw]
     }
 

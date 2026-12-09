@@ -374,14 +374,9 @@ fn place_founding_prompts_commit_escape_and_refuse() {
 
     // Found: prompt, type, commit.
     app.update(Action::BeginFoundPlace);
-    assert!(app.omnibar.open);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::FoundPlace)
-    );
-    app.omnibar.text = "Hearth".to_string();
+    assert!(app.place_prompt_open(PlacePrompt::FoundPlace));
     let session = app.session_id;
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = app.answer_ask("Hearth");
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::FoundPlace { name, session: s, .. } if name == "Hearth" && *s == session
@@ -390,7 +385,7 @@ fn place_founding_prompts_commit_escape_and_refuse() {
         app.place,
         crate::place::PlaceState::Joining { .. }
     ));
-    assert!(!app.omnibar.open, "commit closes the bar");
+    assert!(app.asks.is_empty(), "commit closes the Ask");
 
     // A refused founding leaves no place at all, and says so.
     let generation = app.place.generation().unwrap();
@@ -408,10 +403,9 @@ fn place_founding_prompts_commit_escape_and_refuse() {
     // Escape cancels without lowering anything.
     app.place = crate::place::PlaceState::Personal;
     app.update(Action::BeginJoinPlaceFile);
-    assert_eq!(app.omnibar.mode, OmnibarMode::Place(PlacePrompt::Join));
-    app.update(Action::OmnibarClose);
-    assert!(!app.omnibar.open);
-    assert_eq!(app.omnibar.mode, OmnibarMode::Address);
+    assert!(app.place_prompt_open(PlacePrompt::Join));
+    app.update(Action::Ask(crate::ask::AskAction::Reject));
+    assert!(app.asks.is_empty());
 
     // Reading is a shell effect, and the kind is named by the prompt.
     assert_eq!(

@@ -9,6 +9,26 @@ use crate::ask::{AskAction, AskAnchor, AskKind};
 use crate::content::NodeContent;
 use crate::ui::SmolwebInputPrompt;
 
+impl App {
+    /// Type `text` into the Ask that holds the keys and press Enter.
+    pub(crate) fn answer_ask(&mut self, text: &str) -> Vec<Effect> {
+        self.asks
+            .focused_mut()
+            .expect("an Ask holds the keys")
+            .line
+            .set(text);
+        self.update(Action::Ask(AskAction::Commit))
+    }
+
+    /// Whether the window's Ask is this place question.
+    pub(crate) fn place_prompt_open(&self, prompt: crate::ui::PlacePrompt) -> bool {
+        matches!(
+            self.asks.active(AskAnchor::Window(0)).map(|ask| &ask.kind),
+            Some(AskKind::Place(open)) if *open == prompt
+        )
+    }
+}
+
 fn input(node: Uuid) -> AskKind {
     AskKind::SmolwebInput(SmolwebInputPrompt {
         node,
@@ -105,7 +125,7 @@ fn a_session_change_rejects_tile_asks_and_keeps_window_asks() {
     let session = app.session_id;
     app.open_ask(AskAnchor::Window(0), AskKind::RenameSession(session));
 
-    let effects = app.reject_tile_asks();
+    let effects = app.reject_session_asks();
     assert_eq!(effects, vec![Effect::CloseContent { node: tile }]);
     assert_eq!(app.asks.queued(AskAnchor::Window(0)), 1);
 

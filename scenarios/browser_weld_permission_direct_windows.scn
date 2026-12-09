@@ -24,11 +24,14 @@ settle 120
 assert snap decision-kind == permission
 assert snap decision-prompt ~ 127.0.0.1:43107
 assert snap decision-prompt ~ location
+assert ask open
+assert ask-count 1
 assert node role:button Deny
 capture 01_permission_decision
-click surface:chrome role:button Deny
+click surface:workbench role:button Deny
 settle 120
 assert event permission-answered
+assert ask closed
 assert snap browser-current ~ /permission-result
 capture 02_permission_answered
 act Toggle live content

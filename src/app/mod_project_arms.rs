@@ -45,13 +45,11 @@ impl App {
             .collect()
     }
 
-    /// The mod project lines of the pack status view: refusals and failures.
-    pub(super) fn mod_status_rows(&self) -> Vec<crate::ui::Suggestion> {
+    /// The mod project lines Settings shows read-only: refusals and failures.
+    pub(crate) fn mod_status_lines(&self) -> Vec<String> {
         self.mods
             .iter()
             .flat_map(|mods| mods.status_lines())
-            .filter(|line| !line.starts_with("No mod project"))
-            .map(crate::ui::Suggestion::Prompt)
             .collect()
     }
 
@@ -184,7 +182,6 @@ mod tests {
     use super::*;
     use crate::action::Action;
     use crate::mod_projects::ModProjectHost;
-    use crate::ui::OmnibarMode;
 
     fn app() -> (App, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
@@ -225,9 +222,8 @@ mod tests {
         std::fs::copy(net, dir.path().join("mod-projects/notes-mod/component.wasm")).unwrap();
         step(&mut app, Step::Check("notes-mod".into()));
         assert!(last(&app).contains("refused: notes-mod: check failed: import mere:script/net is not granted"));
-        assert!(app.omnibar.open);
-        assert!(matches!(app.omnibar.mode, OmnibarMode::PackStatus));
-        let rows = format!("{:?}", app.omnibar.suggestions);
+        assert!(!app.omnibar.open, "the refusal is not shown in the address line");
+        let rows = app.mod_status_lines().join("\n");
         assert!(rows.contains("import mere:script/net is not granted"), "{rows}");
     }
 }

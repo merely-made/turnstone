@@ -43,6 +43,10 @@ struct LiveSettingsState {
     pack_edits: Vec<PackEdit>,
     command_packs: crate::command_packs::PackListing,
     mod_projects: crate::mod_projects::ProjectListing,
+    /// The refusals and failed reloads of the command packs and of the mod
+    /// projects, as read-only lines beside their rows (D36).
+    pack_status: Vec<String>,
+    mod_status: Vec<String>,
     owner: Option<SharedApplicationSettingsOwner>,
 }
 
@@ -58,6 +62,8 @@ impl LiveSettingsHandle {
             pack_edits: Vec::new(),
             command_packs: Default::default(),
             mod_projects: Default::default(),
+            pack_status: Vec::new(),
+            mod_status: Vec::new(),
             owner: None,
         })))
     }
@@ -155,6 +161,26 @@ impl LiveSettingsHandle {
         }
         state.mod_projects = next;
         true
+    }
+
+    /// Publish the status lines the Command packs and Mod projects sections
+    /// show. True when either list changed.
+    pub(crate) fn publish_pack_status(&self, packs: Vec<String>, mods: Vec<String>) -> bool {
+        let mut state = self.0.borrow_mut();
+        if state.pack_status == packs && state.mod_status == mods {
+            return false;
+        }
+        state.pack_status = packs;
+        state.mod_status = mods;
+        true
+    }
+
+    pub(crate) fn pack_status(&self) -> Vec<String> {
+        self.0.borrow().pack_status.clone()
+    }
+
+    pub(crate) fn mod_status(&self) -> Vec<String> {
+        self.0.borrow().mod_status.clone()
     }
 
     pub(crate) fn mod_projects(&self) -> crate::mod_projects::ProjectListing {

@@ -86,10 +86,6 @@ impl App {
                 .note_suggestions(started.elapsed(), false);
             return;
         }
-        if matches!(self.omnibar.mode, OmnibarMode::PackStatus) {
-            self.omnibar.suggestions = self.pack_status_rows(row_limit);
-            return self.frame_timings.note_suggestions(started.elapsed(), false);
-        }
         if matches!(self.omnibar.mode, OmnibarMode::PlaceStatus) {
             let query = self.omnibar.text.trim().to_lowercase();
             let limit = row_limit.max(1);
@@ -401,48 +397,6 @@ impl App {
         self.reading.scope.editing_location = true;
         self.recompute_omnibar_suggestions();
         effects
-    }
-
-    /// Dead: the six prompts are Asks now, so no mode is left to cancel.
-    /// Its three outside callers go with the modes in step 7.
-    pub(super) fn cancel_smolweb_conversation(&mut self) -> Vec<Effect> {
-        if matches!(self.omnibar.mode, OmnibarMode::SmolwebSubmissionResult(_)) {
-            let effects = self
-                .active_smolweb_submission
-                .take()
-                .filter(|request| self.micron_submission_sources.remove(request).is_some())
-                .map(|request| vec![Effect::CancelMicronSubmission { request }])
-                .unwrap_or_default();
-            return effects;
-        }
-        let (node, awaiting, reason) = match self.omnibar.mode.clone() {
-            OmnibarMode::SmolwebInput(input) => (
-                input.node,
-                crate::content::NodeContent::AwaitingInput,
-                "input cancelled",
-            ),
-            OmnibarMode::GeminiIdentity(input) => (
-                input.node,
-                crate::content::NodeContent::AwaitingIdentity,
-                "identity creation cancelled",
-            ),
-            OmnibarMode::GeminiTrust(input) => (
-                input.node,
-                crate::content::NodeContent::AwaitingTrust,
-                "certificate change rejected",
-            ),
-            _ => return Vec::new(),
-        };
-        if self.content.get(node) == Some(&awaiting) {
-            self.content.note_failed(node, reason.to_string());
-            self.events.push(AppEvent::ContentState {
-                node,
-                state: format!("failed: {reason}"),
-            });
-            vec![Effect::CloseContent { node }]
-        } else {
-            Vec::new()
-        }
     }
 
     pub(super) fn omnibar_char(&mut self, c: char) -> Vec<Effect> {

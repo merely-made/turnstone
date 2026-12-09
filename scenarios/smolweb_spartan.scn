@@ -13,7 +13,7 @@ capture 01_spartan_prompt
 
 # The prompt is the first content row in the retained Spartan document.
 click surface:content role:link Submit acceptance body
-assert omnibar open
+assert ask open
 assert event smolweb-submission-composed spartan://127.0.0.1:30001/submit
 insert Spartan acceptance
 key enter

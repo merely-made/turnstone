@@ -13,15 +13,17 @@ assert session example
 assert sessions == 1
 capture 01_derived_label
 
-# Rename through the omnibar's rename mode: the palette entry opens the bar
-# seeded with the current label; type over it and commit.
+# Rename through the window Ask: the palette entry opens it under the bar
+# with an empty line; type the new name and commit.
 act Rename session
 settle 5
-assert omnibar open
+assert ask open
+assert ask-text Enter to rename this session
+assert omnibar closed
 type Research
 key enter
 settle 5
-assert omnibar closed
+assert ask closed
 assert session Research
 assert event session-renamed
 capture 02_renamed

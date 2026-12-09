@@ -43,15 +43,21 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .omni-keep {{ color: var(--tabard-color-text-dim); border-color: var(--tabard-color-text-dim); font-size: {z11:.2}px; }} \
         .omni-row-muted {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }} \
         .whereami {{ color: var(--tabard-color-text-dim); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .browser-strip, .document-find, .decision-card {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
+        .browser-strip, .document-find {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
         .browser-loading {{ border-bottom-color: var(--tabard-color-primary); }} \
         .browser-button {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
         .browser-button-disabled {{ color: var(--tabard-color-text-disabled); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-surface-2); font-size: {z12:.2}px; }} \
-        .browser-status, .document-find .read-result, .decision-status {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .decision-error {{ color: var(--tabard-color-danger); font-size: {z12:.2}px; }} \
-        .document-find .read-query, .decision-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
-        .decision-prompt {{ color: var(--tabard-color-text-header); font-size: {z14:.2}px; }} \
-        .decision-input-active {{ border-color: var(--tabard-color-primary); }} \
+        .browser-status, .document-find .read-result {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
+        .window-ask {{ position: absolute; display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden; color: var(--tabard-color-text); background-color: var(--tabard-color-surface-2); border-bottom: 1px solid var(--tabard-color-text-dim); font-size: {z14:.2}px; }} \
+        .window-ask.ask-focused {{ border-bottom-color: var(--tabard-color-primary); }} \
+        .window-ask .ask-row {{ flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; overflow: hidden; white-space: nowrap; }} \
+        .window-ask .ask-prompt {{ color: var(--tabard-color-text-header); }} \
+        .window-ask .ask-count {{ color: var(--tabard-color-text-dim); }} \
+        .window-ask .ask-line {{ background-color: var(--tabard-color-bg); }} \
+        .window-ask .ask-preedit {{ text-decoration: underline; }} \
+        .window-ask .ask-caret {{ width: 1px; height: 1.1em; background-color: var(--tabard-color-primary); }} \
+        .window-ask .ask-error {{ color: var(--tabard-color-danger); font-size: {z12:.2}px; }} \
+        .document-find .read-query {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
         .pane {{ background-color: var(--tabard-color-bg); }} \
         .pane-label {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }}"
     );

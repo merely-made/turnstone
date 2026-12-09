@@ -114,7 +114,8 @@ impl App {
     }
 
     pub(crate) fn search_saved_sources(&mut self) -> Vec<Effect> {
-        let mut effects = self.cancel_smolweb_conversation();
+        // Opening the address line leaves every Ask pending (D35).
+        let mut effects = Vec::new();
         self.shell.begin_omnibar(self.fallback_shell_context());
         self.recall.clear();
         self.recall_query.clear();

@@ -121,6 +121,15 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         ));
     }
 
+    // Under the bar, and under the status row when that sits at the top.
+    let ask_top = title_height
+        + if state.shellbar_visible && caption_at_top {
+            status_height
+        } else {
+            0.0
+        };
+    append_window_ask(state, win.w, slot, ask_top, &mut children);
+
     let research = state
         .rows
         .iter()

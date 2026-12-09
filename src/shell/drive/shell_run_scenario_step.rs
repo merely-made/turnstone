@@ -58,6 +58,10 @@ impl Shell {
             | Step::AssertOmnibar(..)
             | Step::AssertScrolled(..)
             | Step::AssertText(..) => self.scenario_open(step)?,
+            Step::AssertAsk(..)
+            | Step::AssertAskCount(..)
+            | Step::AssertAskText(..)
+            | Step::FocusAsk => self.scenario_ask(step)?,
             Step::RecordUxTree(name) => self.record_uxtree(name, public_fixture_a11y_receipt()?)?,
             Step::AssertFocused(..)
             | Step::AssertBrowserFetch(..)
@@ -361,12 +365,8 @@ impl Shell {
             },
             Step::Omnibar { command } => self.act(Action::OmnibarOpen { command: *command }),
             Step::Type(text) => {
-                if let Some(ask) = self.app.asks.focused().filter(|ask| ask.kind.decision().is_some()) {
-                    if ask.accepts_text() {
-                        self.act(Action::InsertAuthentication(text.clone()));
-                    } else {
-                        return Err("type: the active decision has no text field".into());
-                    }
+                if self.scenario_ask_text("type", text)? {
+                    // An Ask holding the keys takes it, as a key press would.
                 } else if self.app.document_find.open {
                     for character in text.chars() {
                         let key = winit::keyboard::Key::Character(character.to_string().into());
@@ -383,12 +383,8 @@ impl Shell {
                 }
             },
             Step::Insert(text) => {
-                if let Some(ask) = self.app.asks.focused().filter(|ask| ask.kind.decision().is_some()) {
-                    if ask.accepts_text() {
-                        self.act(Action::InsertAuthentication(text.clone()));
-                    } else {
-                        return Err("insert: the active decision has no text field".into());
-                    }
+                if self.scenario_ask_text("insert", text)? {
+                    // An Ask holding the keys takes it, as committed text would.
                 } else if self.app.document_find.open {
                     self.deliver_find_key(cambium::KeyEvent::new(cambium::Key::Composition(
                         cambium::CompositionEvent::Commit(text.clone()),

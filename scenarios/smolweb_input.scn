@@ -1,5 +1,5 @@
 # Smolweb gate-2 headed receipt: a real Gemini status-10 response becomes an
-# in-app prompt. Submitting it refetches through the actor, then the retained
+# in-app prompt (an Ask on the page's tile, not the address line). Submitting it refetches through the actor, then the retained
 # actor body spawns and composites without a second document request.
 # Network-dependent by design; run on a fresh scratch root.
 settle 30
@@ -7,15 +7,16 @@ key escape
 open gemini://kennedy.gemi.dev/search
 settle 60
 assert visible
-assert omnibar open
-assert suggestions >= 1
+assert ask open
+assert ask-count 1
+assert ask-text Enter to submit
 assert event smolweb-input-requested
 capture 01_gemini_input_prompt
 
 type gemini protocol
 key enter
 settle 60
-assert omnibar closed
+assert ask closed
 assert focused gemini%20protocol
 assert event smolweb-input-submitted
 act Toggle live content

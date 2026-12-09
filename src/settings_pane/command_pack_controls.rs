@@ -24,13 +24,24 @@ fn action_button(
     )
 }
 
+/// One read-only refusal or failed reload, a status row an assistive reader
+/// and a scenario can find by its words.
+fn status_line(text: String) -> SettingsView {
+    Box::new(
+        el::<_, SettingsState, ()>("div", text)
+            .attr("class", "list-row muted")
+            .attr("role", "status"),
+    )
+}
+
 fn line(text: String) -> SettingsView {
     Box::new(el::<_, SettingsState, ()>("div", text).attr("class", "list-row muted"))
 }
 
 pub(super) fn view(state: &SettingsState) -> SettingsView {
     let listing = state.live_settings.command_packs();
-    if listing.rows.is_empty() && listing.available.is_empty() {
+    let status = state.live_settings.pack_status();
+    if listing.rows.is_empty() && listing.available.is_empty() && status.is_empty() {
         return Box::new(el::<_, SettingsState, ()>("div", ()));
     }
     let rows = Keyed::new(
@@ -149,6 +160,13 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
             })
             .collect::<Vec<_>>(),
     );
+    let refusals = Keyed::new(
+        status
+            .into_iter()
+            .enumerate()
+            .map(|(index, text)| (index, status_line(text)))
+            .collect::<Vec<_>>(),
+    );
     Box::new(
         el::<_, SettingsState, ()>(
             "section",
@@ -157,6 +175,8 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                     .attr("class", "list-section-title"),
                 el::<_, SettingsState, ()>("div", rows),
                 el::<_, SettingsState, ()>("div", available),
+                el::<_, SettingsState, ()>("div", refusals)
+                    .attr("aria-label", "Command pack refusals and failed reloads"),
             ),
         )
         .attr("aria-label", "Command packs"),
@@ -167,6 +187,39 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
 mod tests {
     use super::*;
     use crate::command_packs::{Level, PackListing, PackRow};
+
+    #[test]
+    fn refusals_and_failed_reloads_show_as_read_only_status_rows() {
+        let root = tempfile::tempdir().unwrap();
+        let live = LiveSettingsHandle::new(&ApplicationSettings::default());
+        let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
+        assert!(live.publish_pack_status(
+            vec!["demo-pack refused: request nav:reload is not granted nav:reload".into()],
+            vec!["last failure of notes-mod: check failed".into()],
+        ));
+        assert!(
+            !live.publish_pack_status(
+                live.pack_status(),
+                live.mod_status()
+            ),
+            "an unchanged list asks for no redraw"
+        );
+        pane.sync(640.0, 780.0);
+        let status = |text: &str| taproot::Selector::role("status").containing(text);
+        for text in ["is not granted nav:reload", "last failure of notes-mod"] {
+            let found = taproot::matching_estimated_fixture(&*pane.dom_ref(), &status(text));
+            assert_eq!(found.len(), 1, "{text}");
+        }
+        // Read-only: nothing on a status row takes a click into an action.
+        let found = taproot::matching_estimated_fixture(
+            &*pane.dom_ref(),
+            &status("is not granted nav:reload"),
+        );
+        let _: Vec<()> = pane
+            .runner
+            .dispatch_click(found[0], cambium::PointerClick::at((0.0, 0.0)));
+        assert!(live.take_actions().is_empty());
+    }
 
     #[test]
     fn the_section_shows_level_commands_and_grants_and_queues_actions() {

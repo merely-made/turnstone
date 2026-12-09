@@ -81,6 +81,8 @@ pub enum ChromeIntent {
     MenuChanged,
     /// What the mounted find field reported: a step, a close, or an edit.
     Find(cambium::ReadEvent),
+    /// A click on a window's Ask: it takes the keys.
+    Ask(crate::ask::AskAnchor),
 }
 
 /// How one suggestion row renders.
@@ -174,6 +176,8 @@ struct ChromeState {
     downloading: usize,
     link_preview: Option<String>,
     find: cambium::ReadFind,
+    /// The Ask each window shows under its bar, keyed by chrome slot (D36).
+    window_asks: std::collections::BTreeMap<usize, crate::ask::AskBand>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -237,6 +241,9 @@ use field_controls_visible::field_controls_visible;
 #[path = "chrome_view/window_chrome_view.rs"]
 mod window_chrome_view;
 use window_chrome_view::window_chrome_view;
+#[path = "chrome_view/window_ask_band.rs"]
+mod window_ask_band;
+use window_ask_band::append_window_ask;
 #[path = "chrome_view/window_title_bar.rs"]
 mod window_title_bar;
 use window_title_bar::window_title_bar;

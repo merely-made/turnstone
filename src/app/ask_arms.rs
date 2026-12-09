@@ -24,6 +24,34 @@ impl App {
         id
     }
 
+    /// The person asked for this prompt just now, so it takes the keys (an
+    /// Ask a page opens never does). It opens under the bar of the primary
+    /// window: the action names no window (Claude's reading, not ruled).
+    pub(crate) fn open_window_ask(&mut self, kind: AskKind) -> AskId {
+        let anchor = AskAnchor::Window(0);
+        let id = self.open_ask(anchor, kind);
+        self.asks.focus(anchor);
+        id
+    }
+
+    /// Ask for a new name for the current session. A second request while
+    /// one waits brings that one forward instead of queueing another.
+    pub(crate) fn open_rename_ask(&mut self) {
+        let session = self.session_id;
+        let waiting = self
+            .asks
+            .iter()
+            .find(|ask| matches!(&ask.kind, AskKind::RenameSession(id) if *id == session));
+        match waiting.map(|ask| ask.anchor) {
+            Some(anchor) => {
+                self.asks.focus(anchor);
+            },
+            None => {
+                self.open_window_ask(AskKind::RenameSession(session));
+            },
+        }
+    }
+
     pub(super) fn ask_action(&mut self, action: AskAction) -> Vec<Effect> {
         match action {
             AskAction::Focus(anchor) => {
@@ -102,6 +130,8 @@ impl App {
             AskKind::GeminiTrust(prompt) => self.commit_gemini_trust(id, prompt, text),
             AskKind::GeminiIdentity(prompt) => self.commit_gemini_identity(id, prompt),
             AskKind::Decision(_) => self.commit_decision(id),
+            AskKind::RenameSession(session) => self.commit_rename_session(id, session, text),
+            AskKind::Place(prompt) => self.commit_place_prompt(id, prompt, text),
             AskKind::SmolwebSubmissionResult(_) => {
                 self.asks.resolve(id);
                 let mut effects = self.perform_ask_rejection(kind.rejection());
@@ -233,10 +263,28 @@ impl App {
         self.reject_asks(|asks| asks.close_window(window))
     }
 
-    /// A session is being replaced: its tiles' Asks are rejected, and window
-    /// Asks (a rename opened by a refused adoption) stay.
-    pub(crate) fn reject_tile_asks(&mut self) -> Vec<Effect> {
-        self.reject_asks(|asks| asks.close_all_tiles())
+    /// A session is being replaced: its tiles' Asks are rejected, and so is
+    /// a place question about the place it leaves. A rename (opened by a
+    /// refused adoption, for instance) stays: it names its session itself
+    /// (Claude's reading, not ruled).
+    pub(crate) fn reject_session_asks(&mut self) -> Vec<Effect> {
+        self.reject_asks(|asks| asks.close_for_session_change())
+    }
+
+    /// Private custody is retired: a place question about a private catalogue
+    /// goes, and so does an unfinished protocol conversation, as the Omnibar's
+    /// conversation did.
+    pub(crate) fn reject_private_asks(&mut self) -> Vec<Effect> {
+        self.reject_asks(|asks| {
+            asks.close_matching(|ask| match &ask.kind {
+                AskKind::Place(crate::ui::PlacePrompt::AdvertiseSite { .. })
+                | AskKind::SmolwebInput(_)
+                | AskKind::GeminiIdentity(_)
+                | AskKind::GeminiTrust(_)
+                | AskKind::SmolwebSubmissionResult(_) => true,
+                _ => false,
+            })
+        })
     }
 
     fn reject_asks(
@@ -305,3 +353,7 @@ mod tests;
 #[cfg(test)]
 #[path = "ask_arms_openers_tests.rs"]
 mod openers_tests;
+
+#[cfg(test)]
+#[path = "ask_arms_window_tests.rs"]
+mod window_tests;

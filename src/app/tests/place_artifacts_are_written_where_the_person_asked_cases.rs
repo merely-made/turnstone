@@ -35,12 +35,8 @@ fn place_artifacts_are_written_where_the_person_asked() {
 
     // The card: public ids, the founder's root, the current rendezvous.
     app.update(Action::BeginExportPlaceCard);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::ExportCard)
-    );
-    app.omnibar.text = "place-card.json".to_string();
-    let effects = app.update(Action::OmnibarCommit);
+    assert!(app.place_prompt_open(PlacePrompt::ExportCard));
+    let effects = app.answer_ask("place-card.json");
     let bytes = effects
         .iter()
         .find_map(|effect| match effect {
@@ -61,8 +57,7 @@ fn place_artifacts_are_written_where_the_person_asked() {
 
     // A message commits on the binding's default channel.
     app.update(Action::BeginSendPlaceMessage);
-    app.omnibar.text = "hello".to_string();
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = app.answer_ask("hello");
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::RunPlaceCommand {
@@ -177,10 +172,8 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
         ),
     ] {
         app.update(action);
-        assert!(app.omnibar.open);
-        assert_eq!(app.omnibar.mode, OmnibarMode::Place(prompt));
-        app.omnibar.text = "offer.json".to_string();
-        let effects = app.update(Action::OmnibarCommit);
+        assert!(app.place_prompt_open(prompt));
+        let effects = app.answer_ask("offer.json");
         assert!(
             effects.contains(&Effect::ReadPlaceArtifact {
                 path: "offer.json".into(),
@@ -191,18 +184,14 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
             }),
             "{prompt:?} lowered {effects:?}"
         );
-        assert!(!app.omnibar.open, "commit closes the bar");
+        assert!(app.asks.is_empty(), "commit closes the Ask");
     }
 
     // Escape cancels without lowering anything.
     app.update(Action::BeginInviteToPlaceAsReader);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::InviteReader)
-    );
-    app.update(Action::OmnibarClose);
-    assert!(!app.omnibar.open);
-    assert_eq!(app.omnibar.mode, OmnibarMode::Address);
+    assert!(app.place_prompt_open(PlacePrompt::InviteReader));
+    app.update(Action::Ask(crate::ask::AskAction::Reject));
+    assert!(app.asks.is_empty());
 
     // Sharing: nothing focused is a refusal, not an empty address.
     assert_eq!(app.update(Action::ShareFocusedNode), vec![Effect::Redraw]);

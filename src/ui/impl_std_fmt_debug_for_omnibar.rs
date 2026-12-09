@@ -8,14 +8,7 @@ impl std::fmt::Debug for OmnibarState {
         f.debug_struct("OmnibarState")
             .field("open", &self.open)
             .field("mode", &self.mode)
-            .field(
-                "text",
-                &if matches!(self.mode, OmnibarMode::MicronForm(_)) {
-                    "[redacted]".to_string()
-                } else {
-                    self.presented_text()
-                },
-            )
+            .field("text", &self.presented_text())
             .field("cursor", &self.cursor)
             .field("selected", &self.selected)
             .field("suggestions", &self.suggestions)

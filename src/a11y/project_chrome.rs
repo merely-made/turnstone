@@ -18,24 +18,11 @@ pub(super) fn project_chrome(app: &App) -> UxTree {
     }
     if app.omnibar.open {
         let id = node_id_for_path("turnstone/chrome/omnibar");
-        let mut n = Node::new(if app.omnibar.sensitive() {
-            Role::PasswordInput
+        let mut n = Node::new(Role::TextInput);
+        let label = if app.omnibar.context.is_some() {
+            "Search commands"
         } else {
-            Role::TextInput
-        });
-        let label = match &app.omnibar.mode {
-            crate::ui::OmnibarMode::MicronForm(prompt) => match prompt.stage {
-                crate::ui::MicronFormStage::Field(index) => prompt
-                    .form
-                    .fields()
-                    .get(index)
-                    .map(|f| f.name())
-                    .unwrap_or("Micron form"),
-                crate::ui::MicronFormStage::Action => "Micron submit action",
-                crate::ui::MicronFormStage::Confirm => "Micron submission confirmation",
-            },
-            _ if app.omnibar.context.is_some() => "Search commands",
-            _ => "omnibar",
+            "omnibar"
         };
         n.set_label(label);
         n.set_author_id(OMNIBAR_KEY);

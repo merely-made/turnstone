@@ -11,54 +11,19 @@ impl OmnibarState {
             .filter(|s| !matches!(s, Suggestion::Hint(_) | Suggestion::Prompt(_)))
     }
 
-    pub fn sensitive(&self) -> bool {
-        match &self.mode {
-            OmnibarMode::SmolwebInput(SmolwebInputPrompt {
-                sensitive: true, ..
-            })
-            | OmnibarMode::SmolwebSubmission(SmolwebSubmissionPrompt {
-                stage: SmolwebSubmissionStage::Token,
-                ..
-            }) => true,
-            OmnibarMode::MicronForm(MicronFormPrompt {
-                stage: MicronFormStage::Field(index),
-                form,
-                ..
-            }) => form
-                .fields()
-                .get(*index)
-                .is_some_and(|field| field.masked()),
-            _ => false,
-        }
-    }
-
     /// The line as chrome, accessibility, and observation may expose it.
     pub fn presented_text(&self) -> String {
-        if self.sensitive() {
-            "\u{2022}".repeat(self.text.chars().count())
-        } else {
-            self.text.clone()
-        }
+        self.text.clone()
     }
 
     /// The caret offset in the presented string. A bullet is three UTF-8
     /// bytes, so the private buffer's byte index cannot be reused directly.
     pub fn presented_cursor(&self) -> usize {
-        if self.sensitive() {
-            self.text[..self.cursor].chars().count() * '\u{2022}'.len_utf8()
-        } else {
-            self.cursor
-        }
+        self.cursor
     }
 
     pub fn presented_preedit(&self) -> Option<String> {
-        self.preedit.as_ref().map(|preedit| {
-            if self.sensitive() {
-                "\u{2022}".repeat(preedit.chars().count())
-            } else {
-                preedit.clone()
-            }
-        })
+        self.preedit.clone()
     }
 
     /// Remove the selected text ahead of an edit. `false` when none was.

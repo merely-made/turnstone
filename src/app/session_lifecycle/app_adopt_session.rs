@@ -310,7 +310,7 @@ impl App {
         self.document_find = crate::document_find::DocumentFindState::default();
         // Tile Asks belonged to the session that left. A window Ask (a rename
         // opened by a refused adoption) stays (Claude's reading, not ruled).
-        let _ = self.asks.close_all_tiles();
+        let _ = self.asks.close_for_session_change();
         self.focus = FocusTarget::Graph(self.default_graph_pane());
         self.active_pane = None;
         self.maximized = None;

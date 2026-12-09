@@ -27,7 +27,7 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     let dom = pane.dom_ref();
     assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 29);
     assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 29);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 32);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 31);
     // UI zoom, cascade budget, drawer width and Stage floor (D34) are number
     // controls.
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 4);

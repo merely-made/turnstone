@@ -308,6 +308,14 @@ impl ChromeSurfaces {
                     .copied()
                     .unwrap_or_default();
             }
+            state.window_asks = sizes
+                .iter()
+                .filter_map(|&(slot, _, _)| {
+                    app.asks
+                        .band(crate::ask::AskAnchor::Window(slot))
+                        .map(|band| (slot, band))
+                })
+                .collect();
             state.open = open;
             state.inline_address = open
                 && matches!(omnibar.mode, crate::ui::OmnibarMode::Address)

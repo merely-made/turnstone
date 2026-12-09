@@ -58,11 +58,10 @@ copy-file ${TURNSTONE_MOD_FIXTURES}/alt/net.wasm ${TURNSTONE_ROOT}/mod-projects/
 write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod"\ndisplay_name = "Notes mod"\nversion = "0.1.0"\ncomponent = "component.wasm"\ndocument = "document.txt"\ncapabilities = ["network"]\n
 mod-reload notes-mod
 assert event mod-reload notes-mod refused
-assert omnibar open
-assert snap suggestions ~ import mere:script/net is not granted
-settle 10
+assert omnibar closed
+settle 20
+assert node role:status import mere:script/net is not granted
 capture 04_refused_import_by_name
-key escape
 mod-turn notes-mod set Three
 assert event mod-turn notes-mod ok: turn set: applied, rev 3
 scroll 760 400 -3000

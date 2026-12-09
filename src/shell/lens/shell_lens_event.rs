@@ -142,6 +142,9 @@ impl Shell {
                     self.evict_pane_renderer(pane);
                 }
                 self.app.window_count = 1 + self.lens_windows.len();
+                // A window's Ask goes with it, as a tile's goes with the tile (D36).
+                let rejected = self.app.reject_asks_on_window(ordinal + 1);
+                self.run_effects(rejected);
                 self.app.note(crate::observe::AppEvent::WindowClosed);
                 // Persist the departure: a window closed on purpose stays
                 // closed across a restart (its slot saves as null).

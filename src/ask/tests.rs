@@ -330,3 +330,21 @@ fn the_band_shows_the_prompt_the_hidden_line_the_count_and_who_holds_the_keys() 
     assert_eq!(other.rows(), other.lines.len() + 1);
     assert_eq!(store.band_rows(AskAnchor::Window(0)), 0);
 }
+
+#[test]
+fn changed_certificate_prompt_exposes_both_complete_fingerprints() {
+    let pinned = "11".repeat(32);
+    let seen = "22".repeat(32);
+    let kind = AskKind::GeminiTrust(crate::ui::GeminiTrustPrompt {
+        node: uuid::Uuid::new_v4(),
+        requested_url: "gemini://capsule.test/start".into(),
+        fetch_url: "gemini://capsule.test/private".into(),
+        target: "capsule.test".into(),
+        pinned: pinned.clone(),
+        seen: seen.clone(),
+    });
+    let lines = kind.prompt_lines();
+    assert_eq!(lines.len(), 4);
+    assert!(lines.contains(&format!("Pinned: {pinned}")));
+    assert!(lines.contains(&format!("Presented: {seen}")));
+}

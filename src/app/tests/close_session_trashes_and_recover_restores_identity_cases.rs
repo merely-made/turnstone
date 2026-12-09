@@ -255,8 +255,8 @@ fn summon_enforces_registry_multiplicity_in_one_space() {
 /// and the label updates. An empty name clears back to the derived/uuid
 /// fallback.
 #[test]
-fn rename_session_through_the_omnibar_mode() {
-    use crate::ui::OmnibarMode;
+fn rename_session_through_the_window_ask() {
+    use crate::ask::{AskAnchor, AskKind};
 
     let mut app = App::test_stub();
     let id = app.session_id;
@@ -266,18 +266,19 @@ fn rename_session_through_the_omnibar_mode() {
     assert_eq!(app.session_label(id), id.as_uuid().to_string()[..8]);
 
     app.update(Action::BeginRenameSession);
-    assert!(app.omnibar.open);
-    assert!(matches!(app.omnibar.mode, OmnibarMode::RenameSession(rid) if rid == id));
+    assert!(!app.omnibar.open, "the address line is not involved");
+    assert!(matches!(
+        app.asks.active(AskAnchor::Window(0)).map(|ask| &ask.kind),
+        Some(AskKind::RenameSession(rid)) if *rid == id
+    ));
+    // Asking again brings the same Ask forward rather than queueing another.
+    app.update(Action::BeginRenameSession);
+    assert_eq!(app.asks.queued(AskAnchor::Window(0)), 1);
 
     // Type a new name over the seeded label and commit.
-    app.omnibar.text = "Research".to_string();
-    app.update(Action::OmnibarCommit);
+    app.answer_ask("Research");
     assert_eq!(app.session_label(id), "Research");
-    assert!(!app.omnibar.open, "commit closes the bar");
-    assert!(
-        matches!(app.omnibar.mode, OmnibarMode::Address),
-        "mode resets"
-    );
+    assert!(app.asks.is_empty(), "commit closes the Ask");
 
     // An empty rename clears back to the uuid fallback.
     app.update(Action::RenameSession {

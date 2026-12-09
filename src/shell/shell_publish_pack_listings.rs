@@ -13,9 +13,15 @@ impl Shell {
             (Some(host), Some(listing)) => self.sync_viewer_kinds(host, listing),
             _ => false,
         };
+        // The refusals and failed reloads the status views used to show in the
+        // address line are read-only lines in Settings now (D36).
+        let status_changed = self.live_settings.publish_pack_status(
+            self.app.pack_status_lines(),
+            self.app.mod_status_lines(),
+        );
         let packs_changed = packs.is_some_and(|l| self.live_settings.publish_command_packs(l));
         let mods_changed = mods.is_some_and(|l| self.live_settings.publish_mod_projects(l));
-        if packs_changed || mods_changed || kinds_changed {
+        if packs_changed || mods_changed || kinds_changed || status_changed {
             self.request_redraw();
         }
     }

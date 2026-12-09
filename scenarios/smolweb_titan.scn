@@ -3,14 +3,14 @@
 settle 30
 key escape
 open titan://127.0.0.1:19651/upload
-assert omnibar open
+assert ask open
 assert event smolweb-submission-composed titan://127.0.0.1:19651/upload
 capture 01_titan_body_composer
 
 drop-file 600 170 scenarios/fixtures/titan_acceptance.gmi
 capture 02_titan_dropped_body
 key enter
-assert omnibar-text text/gemini
+assert ask-text text/gemini
 key backspace
 key backspace
 key backspace
@@ -23,10 +23,10 @@ key backspace
 key backspace
 key backspace
 insert text/plain
-assert omnibar-text text/plain
+assert ask-text text/plain
 key enter
 insert acceptance-token
-assert omnibar-text ••••••••••••••••
+assert ask-text ••••••••••••••••
 capture 03_titan_hidden_token
 key enter
 insert send

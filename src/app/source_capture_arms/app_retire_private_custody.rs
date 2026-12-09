@@ -16,7 +16,6 @@ impl App {
         let catalogue_ui = matches!(
             self.omnibar.mode,
             crate::ui::OmnibarMode::CatalogueSites { .. }
-                | crate::ui::OmnibarMode::Place(crate::ui::PlacePrompt::AdvertiseSite { .. })
         ) || self.omnibar.suggestions.iter().any(|row| {
             matches!(
                 row,
@@ -59,7 +58,9 @@ impl App {
             .collect();
         self.saved_readers.clear();
         self.research_clip_readers.clear();
-        let mut effects = self.cancel_smolweb_conversation();
+        // The conversations and catalogue questions waiting as Asks end with
+        // the identity they were for.
+        let mut effects = self.reject_private_asks();
         effects.push(Effect::CancelResearchSearch);
         for node in reader_nodes {
             self.content.note_failed(

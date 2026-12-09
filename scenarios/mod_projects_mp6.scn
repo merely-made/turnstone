@@ -36,11 +36,10 @@ write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod
 write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/src/agent_notes.rs // agent: fetch the headline over net\n
 mod-reload notes-mod
 assert event mod-reload notes-mod refused
-assert omnibar open
-assert snap suggestions ~ import mere:script/net is not granted
-settle 10
+assert omnibar closed
+settle 20
+assert node role:status import mere:script/net is not granted
 capture 02_failing_import_refused_by_name
-key escape
 scroll 760 400 -3000
 scroll 760 400 700
 settle 10
