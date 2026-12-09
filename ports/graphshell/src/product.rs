@@ -5,210 +5,59 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Daily graph-product operations composed from Mere's portable graph and canvas surfaces.
+//! The pure half (facet names, transfer types, graph reads and edit builders)
+//! is `graphshell_host::product`, re-exported here; this module holds the
+//! `ProductHost` edits over `MereHost`.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+#[cfg(test)]
+use std::collections::BTreeMap;
+use std::collections::{BTreeSet, HashSet};
 
-use crate::materialize_snapshot;
 use cartography::canvas::saved_scene::{self, SceneReadError};
-use cartography::saved_scene::{DEFAULT_ARRANGEMENT, StoredScene};
-use chirograph::{PortableCardV1, Sha256NamedInformation};
+#[cfg(test)]
+use cartography::saved_scene::DEFAULT_ARRANGEMENT;
+use cartography::saved_scene::StoredScene;
+use chirograph::Sha256NamedInformation;
 use kernel::geometry::PortablePoint;
 use kernel::graph::RelationClaim;
 use kernel::graph::apply::{GraphDelta, add_node, apply_graph_delta, assert_relation};
-use kernel::graph::capture::{CapturedDelta, replay_captured_deltas_onto_checked};
+#[cfg(test)]
+use kernel::graph::capture::CapturedDelta;
+#[cfg(test)]
 use kernel::graph::node_facets::SEMANTIC_PROPERTIES;
-use kernel::graph::{Graph, NodeFacetStore, NodeKey, import_edits};
-use kernel::persistence::GraphSnapshot;
+#[cfg(test)]
+use kernel::graph::{Graph, NodeFacetStore};
 #[cfg(test)]
 use kernel::workspace::ids as workspace_ids;
+#[cfg(test)]
 use mere::model::NodeProperty;
+#[cfg(test)]
 use mere::model::predicate_declarations::PREDICATE_DECLARATIONS_FACET;
+#[cfg(test)]
 use mere::model::resource::TAGGED_WITH_IRI;
 use mere::profile::core::ids as core_ids;
 use mere::profile::intern::TermId;
 use muniment::Backend;
+#[cfg(test)]
 use pandect::graph_placement::PlacementProfile;
+use pandect::{SAVED_SCENE_FACET, SavedSceneV3};
+#[cfg(test)]
 use pandect::{
-    CartographyGeometry, SAVED_SCENE_FACET, SAVED_SCENE_FACET_V2, SAVED_SCENE_FACET_V3,
-    SavedDynamics, SavedRolesV1, SavedSceneV2, SavedSceneV3,
+    CartographyGeometry, SAVED_SCENE_FACET_V2, SAVED_SCENE_FACET_V3, SavedRolesV1, SavedSceneV2,
 };
+#[cfg(test)]
 use portolan::AcceptAll;
-use sceno::SourceRef;
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::local_locations;
-use crate::{ProductCodicilV3, ProfiledProductCodicil};
-use crate::{decode_profiled_codicil, profiled_codicil_graph};
-use graphshell_host::mere_host::{MereHost, MereHostError};
+use graphshell_host::mere_host::MereHost;
+pub use graphshell_host::product::*;
+#[cfg(test)]
 use incipit_session::access::ACCESS_HISTORY_FACET;
-use pandect::product_codicil::{InvalidCodicil, PRODUCT_CODICIL_SCHEMA, TransferScope};
+#[cfg(test)]
+use pandect::product_codicil::TransferScope;
+use pandect::product_codicil::{InvalidCodicil, PRODUCT_CODICIL_SCHEMA};
 use scenomise::projection::ProjectionSnapshot;
-
-/// What an undo kept because another author changed it since, in words for
-/// a status line (Scenograph editor plan, SE21). `None` when nothing was kept.
-pub fn kept_summary(kept: &[crate::Kept]) -> Option<String> {
-    use kernel::graph::Part;
-    if kept.is_empty() {
-        return None;
-    }
-    let parts: Vec<String> = kept
-        .iter()
-        .map(|kept| {
-            let part = match &kept.part {
-                Part::Node(_) => "the node".to_string(),
-                Part::Title(_) => "the title".to_string(),
-                Part::Facet(_, facet) => format!("the {facet} facet"),
-                other => format!("{other:?}"),
-            };
-            let by: Vec<String> = kept.by.iter().map(ToString::to_string).collect();
-            format!("{part}, changed since by {}", by.join(" and "))
-        })
-        .collect();
-    Some(format!("kept {}", parts.join("; ")))
-}
-
-/// The address a saved projection definition lives at.
-pub fn projection_address(definition_id: &str) -> String {
-    format!("mere://projection/{definition_id}")
-}
-
-pub const LOCAL_FILE_FACET: &str = "graphshell.local-file/v1";
-pub const CONTENT_FACET: &str = "graphshell.content/v1";
-pub const PINNED_PROJECTION_FACET: &str = "graphshell.pinned-projection/v1";
-/// Where the projection editor saves a definition and its selected
-/// occurrence, on a node at [`projection_address`] (Scenograph editor plan,
-/// SE14).
-pub const PROJECTION_DEFINITION_FACET: &str = "graphshell.projection-definition/v1";
-/// The channel the projection editor's saves come through, so its Undo save
-/// reaches only them and Graphshell's session undo never does (SE18).
-pub const PROJECTION_EDITOR_VIA: &str = "graphshell.projection-editor";
-pub use incipit::relations::{
-    EDITABLE_RELATIONS, FAMILY_FILTERS, family_accepts, family_filter_label, product_claim,
-    relation_label,
-};
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LocalFileMetadata {
-    pub content_hash: String,
-    pub name: String,
-    pub media_type: String,
-    pub byte_len: u64,
-    pub last_modified_ms: u64,
-}
-
-/// User-selected public card copied from a mounted endpoint into local graph
-/// truth. The source remains authoritative. Actions are deliberately absent,
-/// because they are valid only in the live admitted session that advertised
-/// them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum PinnedProjectionAuthorityV1 {
-    SourceOwned,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PinnedProjectionCardV1 {
-    pub source: SourceRef,
-    pub observed_session: String,
-    pub observed_epoch: u64,
-    pub observed_revision: u64,
-    pub authority: PinnedProjectionAuthorityV1,
-    pub card: PortableCardV1,
-}
-
-#[derive(Clone, Debug)]
-pub struct ExportRequest {
-    pub focused: Uuid,
-    pub selected: Vec<Uuid>,
-    pub scope: TransferScope,
-    pub exported_at_ms: u64,
-    pub include_local_file_locations: bool,
-    pub scene: Option<SavedSceneV3>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImportReceipt {
-    pub nodes: usize,
-    pub relations: usize,
-    pub facets: usize,
-}
-
-#[derive(Debug)]
-pub enum ProductError {
-    Host(MereHostError),
-    UnknownNode(Uuid),
-    /// A product relation named by an id that is no core or workspace
-    /// predicate.
-    UnknownPredicate(TermId),
-    UnknownAddress(String),
-    InvalidFacetJson(String),
-    EmptySelection,
-    InvalidCodicil(String),
-    /// An imported codicil in a form this build no longer reads, by name
-    /// (graphshell long-runs D85). Nothing is imported.
-    OldForm(&'static str),
-    InvalidContentReference(String),
-    /// A saved scene that reads but does not open: its dynamics spec is
-    /// refused (dynamics grammar plan, F97).
-    InvalidScene(String),
-}
-
-impl std::fmt::Display for ProductError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Host(error) => write!(formatter, "{error}"),
-            Self::UnknownNode(id) => write!(formatter, "unknown graph object {id}"),
-            Self::UnknownPredicate(id) => write!(formatter, "no predicate has id {}", id.0),
-            Self::UnknownAddress(address) => write!(formatter, "unknown address {address}"),
-            Self::InvalidFacetJson(error) => write!(formatter, "invalid facet JSON: {error}"),
-            Self::EmptySelection => write!(formatter, "the transfer scope contains no objects"),
-            Self::InvalidCodicil(error) => write!(formatter, "invalid graph codicil: {error}"),
-            Self::OldForm(form) => write!(
-                formatter,
-                "the imported codicil is in an old form this build does not read ({form}); it is left as it is"
-            ),
-            Self::InvalidContentReference(error) => {
-                write!(formatter, "invalid portable content reference: {error}")
-            },
-            Self::InvalidScene(error) => write!(formatter, "the scene does not open: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for ProductError {}
-
-impl From<MereHostError> for ProductError {
-    fn from(value: MereHostError) -> Self {
-        Self::Host(value)
-    }
-}
-
-impl From<InvalidCodicil> for ProductError {
-    fn from(value: InvalidCodicil) -> Self {
-        Self::InvalidCodicil(value.0)
-    }
-}
-
-pub(crate) fn add_address(graph: &mut Graph, id: Uuid, address: &str, title: &str) -> NodeKey {
-    let key = add_node(
-        graph,
-        Some(id),
-        address.to_string(),
-        PortablePoint::new(0.0, 0.0),
-    );
-    if !title.trim().is_empty() {
-        apply_graph_delta(
-            graph,
-            GraphDelta::SetNodeTitle {
-                key,
-                title: title.trim().to_string(),
-            },
-        );
-    }
-    key
-}
 
 /// The reference app's product edits over [`MereHost`]'s public mutation
 /// interface (engine split D93); `product` stays the app's (D70).
@@ -646,353 +495,6 @@ impl<B: Backend> ProductHost for MereHost<B> {
         )?;
         Ok((receipt, codicil.scene))
     }
-}
-
-/// A codicil's graph with its facet store laid in whole: no codicil carries
-/// legacy column data, so nothing the snapshot's columns import is kept.
-fn codicil_graph(snapshot: GraphSnapshot, facets: NodeFacetStore) -> Result<Graph, ProductError> {
-    Ok(profiled_codicil_graph(snapshot, facets, None)?)
-}
-
-/// The old form an asserter-less claim is refused as (graphshell long-runs D85).
-const NO_ASSERTER: &str = "an assertion with no asserter";
-
-pub(crate) fn product_import_edits(
-    live: &Graph,
-    snapshot: GraphSnapshot,
-    facets: NodeFacetStore,
-    placement: Option<PlacementProfile>,
-) -> Result<Vec<CapturedDelta>, ProductError> {
-    let current = live.to_snapshot();
-    // An assertion with no asserter is an old form: refused, never stamped.
-    if snapshot
-        .edges
-        .iter()
-        .map(|surface| &surface.edge)
-        .chain(&snapshot.resource_edges)
-        .flat_map(|edge| edge.retained_assertions())
-        .any(|statement| statement.provenance_iri.is_none())
-    {
-        return Err(ProductError::OldForm(NO_ASSERTER));
-    }
-    // Validate raw handles before legacy surface materialization can coalesce them.
-    incipit_session::snapshot_merge::try_merge_snapshots(&current, &snapshot)
-        .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
-    let incoming = profiled_codicil_graph(snapshot, facets, placement)?;
-    let incoming_snapshot = incoming.to_snapshot();
-    let (joined, _) =
-        incipit_session::snapshot_merge::try_merge_snapshots(&current, &incoming_snapshot)
-            .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
-    let target = materialize_snapshot(&joined, placement)
-        .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?
-        .to_snapshot();
-
-    // Keep the existing surface-field and incoming-facet import rules.
-    let mut surface_snapshot = incoming_snapshot;
-    surface_snapshot.resources.clear();
-    surface_snapshot.resource_edges.clear();
-    surface_snapshot.shown_resources.clear();
-    let surfaces = profiled_codicil_graph(surface_snapshot, incoming.facets().clone(), placement)?;
-    let mut edits = import_edits(live, &surfaces);
-    for record in &target.resources {
-        if !current.resources.contains(record) {
-            edits.push(CapturedDelta::ReplaySetResourceRecordById {
-                resource_id: portolan::resource_id_from_canonical_iri(&record.canonical_iri)
-                    .to_string(),
-                record: Some(record.clone()),
-            });
-        }
-    }
-    let pairs = |snapshot: &GraphSnapshot| {
-        let mut pairs = BTreeMap::<_, Vec<_>>::new();
-        for edge in &snapshot.resource_edges {
-            pairs
-                .entry((edge.from_node_id.clone(), edge.to_node_id.clone()))
-                .or_default()
-                .push(edge.clone());
-        }
-        pairs
-    };
-    let held = pairs(&current);
-    for ((from, to), edges) in pairs(&target) {
-        if held.get(&(from.clone(), to.clone())) != Some(&edges) {
-            edits.push(CapturedDelta::ReplaySetResourceEdgesByIds {
-                from_resource_id: from,
-                to_resource_id: to,
-                edges,
-            });
-        }
-    }
-    for shown in &target.shown_resources {
-        if !current.shown_resources.contains(shown) {
-            edits.push(CapturedDelta::ReplaySetShownResourceById {
-                surface_id: shown.surface_id.clone(),
-                resource_id: Some(shown.resource_id.clone()),
-            });
-        }
-    }
-
-    // Prove the whole import on a detached graph before changing the live session.
-    let mut scratch = live.clone();
-    if edits
-        .iter()
-        .any(|edit| edit.replay_as(live.write_author()).into_write().is_err())
-    {
-        return Err(ProductError::InvalidCodicil(
-            "an import edit cannot be replayed".into(),
-        ));
-    }
-    replay_captured_deltas_onto_checked(&mut scratch, edits.clone())
-        .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
-    scratch
-        .validate_active_resource_assertion_handles()
-        .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
-    // Confirm the entire requested overlay survived replay before admitting the batch.
-    for (node_id, incoming_facets) in surfaces.facets().iter() {
-        for (facet, expected) in incoming_facets.iter() {
-            if scratch.facets().get(node_id, facet) != Some(expected) {
-                return Err(ProductError::InvalidCodicil(format!(
-                    "the import refused facet {} for node {node_id}",
-                    facet.as_str()
-                )));
-            }
-        }
-    }
-    let actual = scratch.to_snapshot();
-    let resources = |snapshot: &GraphSnapshot| {
-        snapshot
-            .resources
-            .iter()
-            .map(|record| (record.canonical_iri.clone(), record.clone()))
-            .collect::<BTreeMap<_, _>>()
-    };
-    if resources(&actual) != resources(&target)
-        || actual.resource_edges != target.resource_edges
-        || actual.shown_resources != target.shown_resources
-    {
-        return Err(ProductError::InvalidCodicil(
-            "the import edits did not preserve the composed resource graph".into(),
-        ));
-    }
-    let same_id = |a: &str, b: &str| match (Uuid::parse_str(a), Uuid::parse_str(b)) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    };
-    for (resource, expected) in joined
-        .edges
-        .iter()
-        .map(|surface| (false, &surface.edge))
-        .chain(joined.resource_edges.iter().map(|edge| (true, edge)))
-    {
-        for claim in expected.retained_assertions() {
-            let edges: Vec<&mere::model::PersistedEdge> = if resource {
-                actual.resource_edges.iter().collect()
-            } else {
-                actual.edges.iter().map(|surface| &surface.edge).collect()
-            };
-            if !edges.iter().any(|edge| {
-                same_id(&edge.from_node_id, &expected.from_node_id)
-                    && same_id(&edge.to_node_id, &expected.to_node_id)
-                    && edge.retained_assertions().contains(claim)
-            }) {
-                return Err(ProductError::InvalidCodicil(format!(
-                    "the import edits did not preserve assertion {:?}",
-                    claim.statement_id
-                )));
-            }
-        }
-    }
-    Ok(edits)
-}
-
-fn transfer_members(graph: &Graph, request: &ExportRequest) -> Result<HashSet<Uuid>, ProductError> {
-    if graph.get_node_by_id(request.focused).is_none() {
-        return Err(ProductError::UnknownNode(request.focused));
-    }
-    let mut members = HashSet::new();
-    match request.scope {
-        TransferScope::ObjectOnly => {
-            members.insert(request.focused);
-        },
-        TransferScope::DirectRelations => {
-            let focused = graph
-                .get_node_key_by_id(request.focused)
-                .expect("validated above");
-            members.insert(request.focused);
-            for (_, relation) in graph.projected_relations() {
-                if relation.from == focused || relation.to == focused {
-                    if let Some(node) = graph.get_node(relation.from) {
-                        members.insert(node.id);
-                    }
-                    if let Some(node) = graph.get_node(relation.to) {
-                        members.insert(node.id);
-                    }
-                }
-            }
-        },
-        TransferScope::SelectedSubgraph => {
-            members.extend(
-                request
-                    .selected
-                    .iter()
-                    .copied()
-                    .filter(|id| graph.get_node_by_id(*id).is_some()),
-            );
-        },
-        TransferScope::SavedScene => {
-            let scene = request.scene.as_ref().ok_or(ProductError::EmptySelection)?;
-            members.extend(
-                scene
-                    .selected
-                    .iter()
-                    .copied()
-                    .filter(|id| graph.get_node_by_id(*id).is_some()),
-            );
-        },
-    }
-    Ok(members)
-}
-
-fn filtered_snapshot(graph: &Graph, members: &HashSet<Uuid>, exported_at_ms: u64) -> GraphSnapshot {
-    let mut snapshot = graph.to_snapshot();
-    let ids: HashSet<_> = members.iter().map(Uuid::to_string).collect();
-    snapshot.nodes.retain(|node| ids.contains(&node.node_id));
-    snapshot
-        .edges
-        .retain(|edge| ids.contains(&edge.from_node_id) && ids.contains(&edge.to_node_id));
-    snapshot
-        .shown_resources
-        .retain(|shown| ids.contains(&shown.surface_id));
-    let mut resource_ids: HashSet<_> = snapshot
-        .shown_resources
-        .iter()
-        .map(|shown| shown.resource_id.clone())
-        .collect();
-    let tag_targets: Vec<_> = snapshot
-        .resource_edges
-        .iter()
-        .filter(|edge| {
-            resource_ids.contains(&edge.from_node_id)
-                && edge
-                    .retained_assertions()
-                    .iter()
-                    .any(|statement| statement.predicate == TAGGED_WITH_IRI)
-        })
-        .map(|edge| edge.to_node_id.clone())
-        .collect();
-    resource_ids.extend(tag_targets);
-    let declaration_ids: HashSet<_> = snapshot
-        .resources
-        .iter()
-        .filter(|resource| {
-            resource
-                .facets
-                .iter()
-                .any(|facet| facet.facet == PREDICATE_DECLARATIONS_FACET)
-        })
-        .map(|resource| {
-            portolan::resource_id_from_canonical_iri(&resource.canonical_iri).to_string()
-        })
-        .collect();
-    resource_ids.extend(
-        members
-            .iter()
-            .filter_map(|id| graph.get_node_key_by_id(*id))
-            .flat_map(|key| graph.node_properties(key).unwrap_or_default())
-            .map(|property| {
-                portolan::resource_id_from_canonical_iri(&property.predicate).to_string()
-            })
-            .filter(|id| declaration_ids.contains(id)),
-    );
-    loop {
-        let mut needed: Vec<_> = snapshot
-            .edges
-            .iter()
-            .map(|surface| &surface.edge)
-            .chain(snapshot.resource_edges.iter().filter(|edge| {
-                resource_ids.contains(&edge.from_node_id) && resource_ids.contains(&edge.to_node_id)
-            }))
-            .flat_map(|edge| edge.retained_assertions())
-            .map(|statement| {
-                portolan::resource_id_from_canonical_iri(&statement.predicate).to_string()
-            })
-            .filter(|id| declaration_ids.contains(id))
-            .collect();
-        needed.extend(
-            snapshot
-                .resources
-                .iter()
-                .filter(|resource| {
-                    resource_ids.contains(
-                        &portolan::resource_id_from_canonical_iri(&resource.canonical_iri)
-                            .to_string(),
-                    )
-                })
-                .flat_map(|resource| &resource.facets)
-                .filter(|facet| facet.facet == SEMANTIC_PROPERTIES)
-                .flat_map(|facet| {
-                    serde_json::from_str::<Vec<NodeProperty>>(&facet.value_json).unwrap_or_default()
-                })
-                .map(|property| {
-                    portolan::resource_id_from_canonical_iri(&property.predicate).to_string()
-                })
-                .filter(|id| declaration_ids.contains(id)),
-        );
-        let before = resource_ids.len();
-        resource_ids.extend(needed);
-        if resource_ids.len() == before {
-            break;
-        }
-    }
-    snapshot.resources.retain(|resource| {
-        resource_ids.contains(
-            &portolan::resource_id_from_canonical_iri(&resource.canonical_iri).to_string(),
-        )
-    });
-    snapshot.resource_edges.retain(|edge| {
-        resource_ids.contains(&edge.from_node_id) && resource_ids.contains(&edge.to_node_id)
-    });
-    snapshot.import_records.clear();
-    snapshot.fields.clear();
-    snapshot.couplings.clear();
-    snapshot.navigation = Default::default();
-    snapshot.timestamp_secs = exported_at_ms / 1_000;
-    snapshot
-}
-
-fn filtered_facets(
-    source: &NodeFacetStore,
-    members: &HashSet<Uuid>,
-    include_local_file_locations: bool,
-) -> NodeFacetStore {
-    let mut facets = NodeFacetStore::new();
-    for (node, node_facets) in source.iter() {
-        if !members.contains(node) {
-            continue;
-        }
-        for (facet, value) in node_facets.iter() {
-            let mut value = value.clone();
-            if !include_local_file_locations {
-                if facet.as_str() == LOCAL_FILE_FACET {
-                    continue;
-                }
-                if facet.as_str() == ACCESS_HISTORY_FACET {
-                    match local_locations::withhold_access_history(&value) {
-                        Some(kept) => value = kept,
-                        None => continue,
-                    }
-                }
-            }
-            facets
-                .set(node.to_owned(), facet.clone(), value, &AcceptAll)
-                .expect("AcceptAll cannot reject an exported facet");
-        }
-    }
-    facets
-}
-
-pub(crate) fn decode_codicil(bytes: &[u8]) -> Result<ProductCodicilV3, ProductError> {
-    Ok(decode_profiled_codicil(bytes)?.product)
 }
 
 #[cfg(test)]

@@ -65,10 +65,6 @@ path = "ports/graphshell/src/product.rs"
 reason = "Daily graph-product operations composed from Mere's portable graph and canvas surfaces. Existing source-size debt; a responsibility split must preserve EDITABLE_RELATIONS, FAMILY_FILTERS and existing module visibility."
 
 [[exception]]
-path = "ports/graphshell/src/query_views.rs"
-reason = "Query definitions are shared Resources, written through the current owner journal. Existing source-size debt; a responsibility split must preserve QueryFreezeCorrelation, PresentedLink and existing module visibility."
-
-[[exception]]
 path = "ports/graphshell/src/retained_content.rs"
 reason = "Pelt content inside a Mere projection. Existing source-size debt; a responsibility split must preserve HeldMedia, HeldContent, Clock and existing module visibility."
 

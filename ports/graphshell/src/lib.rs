@@ -19,45 +19,16 @@ pub mod sheet_theme;
 #[cfg(feature = "native")]
 pub use graphshell_door::declaration;
 
-// pandect's kernel-specialised loads over this crate's graph, through their
-// `_with` twins (engine split D254, D257).
+// The product codicil's kernel-specialised loads and aliases, lifted to
+// `graphshell_host::product` (synthesis plan P0).
 #[cfg(feature = "web")]
-pub(crate) fn decode_profiled_codicil(
-    bytes: &[u8],
-) -> Result<
-    pandect::product_codicil::ProfiledProductCodicil<kernel::graph::Graph>,
-    pandect::product_codicil::InvalidCodicil,
-> {
-    pandect::product_codicil::decode_profiled_codicil_with(bytes)
-}
+pub(crate) use graphshell_host::product::{
+    ProductCodicilV3, ProfiledProductCodicil, decode_profiled_codicil, materialize_snapshot,
+};
 
-#[cfg(feature = "web")]
-pub(crate) fn materialize_snapshot(
-    snapshot: &kernel::persistence::GraphSnapshot,
-    placement: Option<pandect::graph_placement::PlacementProfile>,
-) -> Result<kernel::graph::Graph, String> {
-    pandect::graph_placement::materialize_snapshot_with(snapshot, placement)
-}
-
-#[cfg(feature = "web")]
-pub(crate) fn profiled_codicil_graph(
-    snapshot: kernel::persistence::GraphSnapshot,
-    facets: pandect::NodeFacetStore,
-    placement: Option<pandect::graph_placement::PlacementProfile>,
-) -> Result<kernel::graph::Graph, pandect::product_codicil::InvalidCodicil> {
-    pandect::product_codicil::profiled_codicil_graph_with(snapshot, facets, placement)
-}
-
-// pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
-#[cfg(feature = "web")]
-pub(crate) type Kept = pandect::Kept<kernel::graph::Graph>;
+// pandect's graph-generic sessions over this crate's graph (engine split D244).
 #[cfg(feature = "web")]
 pub(crate) type MereSessions<B> = pandect::MereSessions<B, kernel::graph::Graph>;
-#[cfg(feature = "web")]
-pub(crate) type ProductCodicilV3 = pandect::product_codicil::ProductCodicilV3<kernel::graph::Graph>;
-#[cfg(feature = "web")]
-pub(crate) type ProfiledProductCodicil =
-    pandect::product_codicil::ProfiledProductCodicil<kernel::graph::Graph>;
 
 #[cfg(feature = "goal-surface")]
 pub mod goal_surface;
@@ -116,17 +87,17 @@ pub mod local_edit;
 #[cfg(feature = "web")]
 pub mod local_intake;
 #[cfg(feature = "web")]
-pub mod local_locations;
+pub use graphshell_host::local_locations;
 #[cfg(feature = "web")]
 pub mod local_profile;
 #[cfg(any(feature = "native", feature = "web"))]
-pub mod local_projection;
+pub use graphshell_host::local_projection;
 #[cfg(feature = "web")]
 pub mod local_scene;
 #[cfg(feature = "alembic-workshop")]
 pub mod mere_host_alembic;
 #[cfg(feature = "web")]
-pub mod node_presentation;
+pub use graphshell_host::node_presentation;
 #[cfg(feature = "web")]
 pub mod pane_source;
 // Scene-spec cases of the personal graph record, which need the canvas
@@ -134,7 +105,7 @@ pub mod pane_source;
 #[cfg(all(test, feature = "personal-sync", not(target_arch = "wasm32")))]
 mod personal_sync_scene_tests;
 #[cfg(feature = "web")]
-pub mod presentation_binding;
+pub use graphshell_host::presentation_binding;
 #[cfg(feature = "workspace-editor")]
 pub mod presentation_store;
 #[cfg(feature = "web")]
@@ -155,15 +126,15 @@ pub mod practice_disclosure;
 #[cfg(any(feature = "native", feature = "web"))]
 pub mod practice_workspace;
 #[cfg(any(feature = "native", feature = "web"))]
-pub mod projection_compare;
+pub use graphshell_host::projection_compare;
 #[cfg(any(feature = "native", feature = "web"))]
-pub mod projection_compile;
+pub use graphshell_host::projection_compile;
 #[cfg(all(feature = "web", feature = "physics-engine"))]
-pub mod projection_dynamics_compare;
+pub use graphshell_host::projection_dynamics_compare;
 #[cfg(all(feature = "web", feature = "physics-engine"))]
 pub mod projection_dynamics_receipt;
 #[cfg(any(feature = "native", feature = "web"))]
-pub mod projection_save;
+pub use graphshell_host::projection_save;
 #[cfg(feature = "web")]
 pub mod transfer;
 #[cfg(feature = "web")]
