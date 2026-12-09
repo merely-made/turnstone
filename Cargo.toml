@@ -394,7 +394,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 libc = ">=0.2.189"
 
 [features]
-scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-presenter/native-webgl"]
+scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-bole/wasm", "genet-vano/wasm", "genet-presenter/native-webgl"]
 default = []
 # GPU repulsion for the native graph canvases (physics catalog plan, P5c-T): a
 # `PhysicsDevice` built once from the renderer's own wgpu handles and given to

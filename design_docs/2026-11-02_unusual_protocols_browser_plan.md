@@ -109,7 +109,9 @@ The 2026-10-11 checkpoint said "Integration remains open": final-source native G
 
 ### O13. Residuals of Errand, native receiving and Hest
 
-Errand adoption: headed UI, live certificate decision flows, actor cancellation, physical radio and independent-machine qualification keep their gates; Clippy has 278 warnings in unchanged source (L37-39, L59-65). Native receiving: installed application, window/GPU/headed, independent Python and Go readers, buffered Scroll body limits, aggregate browser memory and traffic, HTTP wire-header limits, download and custody policy, rich Scroll response headers, client-certificate UI (L2156-2158, L2209-2210, L2255-2274). Hest: fresh remote-only resolution waits for authorized delivery of Knot, Mere then the consumer commit; native GUI, restart and human assistive-technology acceptance; crate publication held; H4 not implemented (L2366-2369, L2418-2419).
+Errand adoption: headed UI, live certificate decision flows, physical radio and independent-machine qualification keep their gates; Clippy has 278 warnings in unchanged source (L37-39, L59-65). Native receiving: installed application, window/GPU/headed, independent Python and Go readers, buffered Scroll body limits, aggregate browser memory and traffic, HTTP wire-header limits, download and custody policy, rich Scroll response headers, client-certificate UI (L2156-2158, L2209-2210, L2255-2274). Hest: fresh remote-only resolution waits for authorized delivery of Knot, Mere then the consumer commit; native GUI, restart and human assistive-technology acceptance; crate publication held; H4 not implemented (L2366-2369, L2418-2419).
+
+**Fetch actor (2026-12-04):** `b967e65a` put the bounded fetch port on the normal browser path. `40a0ebd0` exercised refusal, queue expiry, Stop and port shutdown through the browser adapters. The Winit beta.4 migration removed the exit callback that joined the fetch worker. Shell drop now closes the port and waits up to the existing 1.5-second limit for the join. The port logs a timeout if the worker has not joined by then.
 
 **Done when:** each carries a gate in the owning plan, or Mark drops it.
 
@@ -128,5 +130,7 @@ Headed check of right-drag selection and the menu (scenarios are Windows-gated) 
 - 2026-11-02: dropping a completed Resource session aborts the interface writer before proofs and encrypted close are sent; the page helper must drain its endpoint (L2257-2268).
 
 ## Progress
+
+- 2026-12-04: restored the fetch port join at shell teardown after the Winit beta.4 migration.
 
 - 2026-11-02: plan cut from the unusual-protocols browser plan; decisions D1 to D4 recorded; the resource handoff's tail and the q-pc handoff's ledger item carried as O12 and O9. The evidence index and old-to-main hash table are in the receipts file.

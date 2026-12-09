@@ -5,6 +5,10 @@ use super::*;
 
 impl Drop for Shell {
     fn drop(&mut self) {
+        // Close fetch ingress and give cancelled requests time to join before
+        // the shell releases its update receiver and session state.
+        self.fetch_handle
+            .close_and_join(std::time::Duration::from_millis(1500));
         self.retire_all_page_drags();
         self.close_native_frame_workers();
         self.clip_owner.close();
