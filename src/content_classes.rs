@@ -9,7 +9,7 @@
 
 use eidetic::schema_facets::SchemaFacetValidator;
 use eidetic::{MereNativeFieldSpec, MereNativeSchemaBuilder, SchemaDefinition, SchemaFormat};
-use portolan::{
+use periplus::{
     CLASS_FACET, ClassError, ClassMembership, ClassRegistry, ContentClass, FacetError, FacetId,
 };
 use serde_json::json;
@@ -334,7 +334,7 @@ pub(crate) fn set_download_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use portolan::ClassMembership;
+    use periplus::ClassMembership;
 
     #[test]
     fn web_and_note_classes_coexist_and_are_admitted_in_one_graph() {

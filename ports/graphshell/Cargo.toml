@@ -168,7 +168,7 @@ web = [
     # dynamics grammar plan, F67).
     "dep:cambium-rootstock",
     "dep:hodograph",
-    "dep:portolan",
+    "dep:periplus",
     "dep:eidetic",
     "dep:kernel",
     "dep:mere",
@@ -243,7 +243,7 @@ cambium-embed = { git = "https://github.com/merely-made/graphshell.git", branch 
 cambium-rootstock = { workspace = true, optional = true }
 base64.workspace = true
 hodograph = { workspace = true, optional = true }
-portolan = { workspace = true, optional = true }
+periplus = { workspace = true, optional = true }
 distillery = { workspace = true, optional = true }
 eidetic = { workspace = true, optional = true }
 graphshell-client.workspace = true

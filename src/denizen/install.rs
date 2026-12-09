@@ -69,9 +69,9 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
                 .edit_facets(|facets| {
                     facets.set(
                         member,
-                        portolan::FacetId::new(SCENARIO_SOURCE_FACET),
+                        periplus::FacetId::new(SCENARIO_SOURCE_FACET),
                         serde_json::json!(source),
-                        &portolan::AcceptAll,
+                        &periplus::AcceptAll,
                     )
                 })
                 .map_err(|error| format!("cannot store participant source: {error}"))?
@@ -92,9 +92,9 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
                         .edit_facets(|facets| {
                             facets.set(
                                 member,
-                                portolan::FacetId::new(COMPONENT_FACET),
+                                periplus::FacetId::new(COMPONENT_FACET),
                                 serde_json::json!(file),
-                                &portolan::AcceptAll,
+                                &periplus::AcceptAll,
                             )
                         })
                         .map_err(|error| format!("cannot store component reference: {error}"))?
@@ -110,9 +110,9 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         .edit_facets(|facets| {
             facets.set(
                 member,
-                portolan::FacetId::new("scenario.label"),
+                periplus::FacetId::new("scenario.label"),
                 serde_json::json!(pending.label),
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
         })
         .map_err(|error| format!("cannot store participant label: {error}"))?

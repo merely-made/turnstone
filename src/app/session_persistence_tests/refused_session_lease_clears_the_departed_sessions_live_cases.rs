@@ -98,9 +98,9 @@ fn canonical_facet_roundtrip_preserves_destination_revision_and_absent_defaults(
             facets
                 .set(
                     member,
-                    portolan::FacetId::new("foreign.roundtrip"),
+                    periplus::FacetId::new("foreign.roundtrip"),
                     serde_json::json!({"retained": true}),
-                    &portolan::AcceptAll,
+                    &periplus::AcceptAll,
                 )
                 .unwrap();
             crate::surface_controls::set_facets(

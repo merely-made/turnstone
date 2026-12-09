@@ -480,18 +480,18 @@ fn hosted_canvas_metadata_keeps_exact_tag_claims_peer_sources_and_navigation_res
             .facets_mut()
             .set(
                 first,
-                portolan::FacetId::new(kernel::graph::node_facets::SEMANTIC_PROPERTIES),
+                periplus::FacetId::new(kernel::graph::node_facets::SEMANTIC_PROPERTIES),
                 serde_json::to_value(vec![property.clone(), property]).unwrap(),
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
             .unwrap();
         carried
             .facets_mut()
             .set(
                 first,
-                portolan::FacetId::new("extension.origin-note"),
+                periplus::FacetId::new("extension.origin-note"),
                 serde_json::json!({"statement_id":expected[0].statement_id}),
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
             .unwrap();
         let mut probe = Canvas::with_graph(carried.clone());

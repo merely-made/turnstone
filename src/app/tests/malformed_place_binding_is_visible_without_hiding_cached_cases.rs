@@ -379,8 +379,8 @@ fn resident_petitions_run_through_the_gate() {
             subject,
             &servitor::ScopePath::parse(crate::denizen::SCENARIO_SCOPE).unwrap(),
             rev,
-            vec![portolan::EditSpec::InsertNode(
-                portolan::Container::new("scenario/kept-note"),
+            vec![periplus::EditSpec::InsertNode(
+                periplus::Container::new("scenario/kept-note"),
             )],
         )
         .expect("an in-scope petition commits");
@@ -399,8 +399,8 @@ fn resident_petitions_run_through_the_gate() {
             subject,
             &servitor::ScopePath::parse("notes").unwrap(),
             rev,
-            vec![portolan::EditSpec::InsertNode(
-                portolan::Container::new("notes/sneaky"),
+            vec![periplus::EditSpec::InsertNode(
+                periplus::Container::new("notes/sneaky"),
             )],
         )
         .unwrap_err();

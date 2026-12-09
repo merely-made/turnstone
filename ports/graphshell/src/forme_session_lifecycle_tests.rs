@@ -1672,7 +1672,7 @@ fn owner_lifecycle_failed_real_detail_persistence_reconciles_facet_and_preserves
             .await
             .is_err()
         );
-        let facet = portolan::FacetId::new("example.review");
+        let facet = periplus::FacetId::new("example.review");
         assert_eq!(
             app.host.graph().facets().get(&member, &facet),
             Some(&serde_json::json!({"reviewed":true}))
@@ -1813,7 +1813,7 @@ fn owner_lifecycle_failed_actual_facet_completion_keeps_unpaused_physics_parked(
             canvas
                 .graph()
                 .facets()
-                .get(&member, &portolan::FacetId::new("example.parked")),
+                .get(&member, &periplus::FacetId::new("example.parked")),
             Some(&serde_json::json!(true))
         );
     });

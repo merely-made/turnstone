@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Product controls belong to one Surface independently of shown content.
-use portolan::{AcceptAll, FacetId};
+use periplus::{AcceptAll, FacetId};
 use cartography::canvas::Canvas;
 use kernel::graph::{Graph, NodeFacetStore};
 use kernel::persistence::GraphSnapshot;
