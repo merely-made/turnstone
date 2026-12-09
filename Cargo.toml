@@ -131,7 +131,7 @@ moot-port = { package = "mere-moot", git = "https://github.com/merely-made/graph
 stickleback = { git = "https://github.com/merely-made/eidetic.git", branch = "main", optional = true }
 muniment = { features = ["redb", "fjall"], git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 proofs = { package = "mere-proofs", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-portolan = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 # Participant subjects are content-derived: blake3(source) is the 32-byte keyholder.
 blake3 = "1"
 
@@ -182,7 +182,9 @@ graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", b
 # The projection door (broker client, offer, provider) left graphshell-endpoint for Mere.
 graphshell-door = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["projection-door"] }
 mere-overmap = { workspace = true, features = ["view", "saved-views"] }
-mere-view = { workspace = true, features = ["front-canvas"] }
+# The resident graph draws the session's own graph on the front canvas, with
+# its physics and image faces, as Djinn's owner window does.
+mere-view = { workspace = true, features = ["front-canvas", "front-physics", "front-images"] }
 ostiary = { version = ">=0.0.1", git = "https://github.com/merely-made/armillary.git", branch = "main", features = ["native"] }
 castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/dramatis.git", branch = "main", features = ["client"] }
 sporran = { version = ">=0.0.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
@@ -253,7 +255,7 @@ getrandom = "0.4"
 # loop. Gemini feed discovery remains gemtext-native in Turnstone; errand owns
 # the shared XML grammar already used by Nematic.
 errand = { git = "https://github.com/merely-made/errand.git", branch = "main" }
-# Optional app-control scripting. Piccolo is a Turnstone mod/workflow backend,
+# Optional app-control scripting. Didgeridoo (Lua) is a Turnstone mod/workflow backend,
 # not a browser-page engine; Vano/Boa remain the JavaScript lanes.
 script-engine-api = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-didge = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
@@ -314,7 +316,7 @@ workbench = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 # the CEF runtime remains opt-in because it carries a bundled browser runtime.
 weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
 # Pins match mere's workspace so the shared subtrees unify.
-winit = ">=0.31.0-beta.4"
+winit = ">=0.31.0-beta.5"
 # PNG encode for the scenario lane's GPU self-capture (composed-frame
 # readback -> receipt).
 image = { version = "0.25", default-features = false, features = ["avif", "bmp", "gif", "ico", "jpeg", "png", "webp"] }
@@ -394,7 +396,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 libc = ">=0.2.189"
 
 [features]
-scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-presenter/native-webgl"]
+scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-bole/wasm", "genet-vano/wasm", "genet-presenter/native-webgl"]
 default = []
 # GPU repulsion for the native graph canvases (physics catalog plan, P5c-T): a
 # `PhysicsDevice` built once from the renderer's own wgpu handles and given to
@@ -422,9 +424,9 @@ nomadnet = ["dep:retinue"]
 # through the action envelope, ring-gated per emission. Desktop mod hosts
 # also use Wasmtime, independently of this participant feature.
 wasm = ["dep:app-host", "dep:wasmtime"]
-# Piccolo drives Turnstone's capability-scoped control scripts. It is kept
+# Lua on Didgeridoo drives Turnstone's capability-scoped control scripts. It is kept
 # opt-in so the browser host's ordinary build carries no scripting runtime.
-piccolo = ["dep:script-engine-api", "dep:genet-didge"]
+lua = ["dep:script-engine-api", "dep:genet-didge"]
 # Bundled Chromium in an accelerated off-screen tile on Windows and macOS.
 weld = ["dep:weld-engine", "dep:welding", "dep:grafting", "dep:windows", "dep:cef", "dep:block2", "dep:objc2-foundation"]
 # System WebView2 pages captured into the host's existing D3D12 device.
@@ -496,7 +498,7 @@ esp = { git = "https://github.com/merely-made/distillery.git", branch = "main" }
 armillary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 fieldbook = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 hodograph = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-portolan = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 quadstore = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 commons-spine = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
 eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -647,7 +649,7 @@ serde_json = "1"
 tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["accesskit"] }
 wgpu = "30.0.2"
-winit = ">=0.31.0-beta.4"
+winit = ">=0.31.0-beta.5"
 # Rows the reference app inherits, from Mere's root (engine split U4), re-addressed (D66).
 accesskit = "0.25.1"
 base64 = "0.23"
@@ -658,7 +660,7 @@ cambium-a11y = { version = ">=0.3.0", git = "https://github.com/merely-made/grap
 cartography = { package = "mere-cartography", version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/dramatis.git", branch = "main", default-features = false }
 hodograph = { version = ">=0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-portolan = { version = ">=0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+periplus = { version = ">=0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 chirograph = { version = ">=0.0.5", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 comms = { package = "mere-comms", version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main" }
 cue-netrender = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }

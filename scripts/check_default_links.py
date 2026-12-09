@@ -27,7 +27,7 @@ OPTIONAL = {
     "scry": {"scrying", "scrying-engine", "webview2-com"},
     "nomadnet": {"retinue", "tulle", "radio-hand", "outrider", "sennet", "tucket"},
     "wasm": {"app-host"},
-    "piccolo": {"genet-didge"},
+    "lua": {"genet-didge"},
 }
 REQUIRED = {
     "audio": {"firewheel", "redshank-playback/native"},
@@ -38,7 +38,7 @@ REQUIRED = {
     "endpoint-process": {"graphshell-host/native"},
     "sky": {"turquet"},
     "nomadnet": {"retinue"},
-    "piccolo": {"genet-didge"},
+    "lua": {"genet-didge"},
     "wasm": {"app-host", "wasmtime"},
     "servo": {"servo", "graft-engine"},
     "weld": {"weld-engine"},

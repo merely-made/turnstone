@@ -251,7 +251,7 @@ fn loaded_new_watch_table_survives_old_cascade_restore_attempt() {
     assert_eq!(app.watches.watches()[0].subject, subject);
 }
 
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn foreign_only_tail_advances_without_waking_authorized_local_body() {
     use crate::action::Action;

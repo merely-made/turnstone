@@ -262,9 +262,9 @@ impl App {
                 if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
                     facets.set(
                         member,
-                        portolan::FacetId::new(facet_id.as_str()),
+                        periplus::FacetId::new(facet_id.as_str()),
                         value.clone(),
-                        &portolan::AcceptAll,
+                        &periplus::AcceptAll,
                     )
                 }) {
                     tracing::warn!(%member, %error, "could not restore a retained node facet");

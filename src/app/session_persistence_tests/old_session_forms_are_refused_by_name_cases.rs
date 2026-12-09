@@ -219,9 +219,9 @@ fn a_participant_binding_that_names_its_own_world_is_refused() {
         facets
             .set(
                 saved.node,
-                portolan::FacetId::new(crate::denizen::denizen_facets::DENIZEN_BINDING),
+                periplus::FacetId::new(crate::denizen::denizen_facets::DENIZEN_BINDING),
                 serde_json::json!({"subject": "aa".repeat(32), "nested_log": "trail-keeper"}),
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
             .unwrap();
     });
@@ -246,9 +246,9 @@ fn facets_keyed_by_a_nil_graph_id_are_refused() {
         facets
             .set(
                 Uuid::nil(),
-                portolan::FacetId::new("scene.damping"),
+                periplus::FacetId::new("scene.damping"),
                 serde_json::json!(0.5),
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
             .unwrap();
     });

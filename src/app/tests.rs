@@ -66,7 +66,7 @@ fn resource_content_fixture() -> (App, uuid::Uuid, uuid::Uuid, uuid::Uuid) {
     (app, first, second, resource)
 }
 
-#[cfg(any(feature = "piccolo", feature = "wasm"))]
+#[cfg(any(feature = "lua", feature = "wasm"))]
 fn participant_author(resident: &crate::denizen::Resident) -> mere::model::author::Author {
     mere::model::author::Author::script(
         resident.subject.to_hex(),
@@ -173,12 +173,12 @@ fn open_place(
 }
 
 #[path = "tests/a_behavior_wakes_on_an_app_event_without_cases.rs"]
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 mod a_behavior_wakes_on_an_app_event_without_cases;
 #[path = "tests/a_rerooted_profile_refuses_automatic_certificate_reissue_cases.rs"]
 mod a_rerooted_profile_refuses_automatic_certificate_reissue_cases;
 #[path = "tests/a_running_behavior_does_not_re_enter_the_cases.rs"]
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 mod a_running_behavior_does_not_re_enter_the_cases;
 #[path = "tests/close_session_trashes_and_recover_restores_identity_cases.rs"]
 mod close_session_trashes_and_recover_restores_identity_cases;

@@ -7,7 +7,7 @@ use super::*;
 /// running a behavior re-enters it. The guard makes that a no-op rather than
 /// letting the clock and app tiers fire in the middle of a graph cascade,
 /// outside its rounds and outside its budget.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_running_behavior_does_not_re_enter_the_drain() {
     let mut app = App::test_stub();
@@ -70,7 +70,7 @@ mere.open('mere://watched')",
 /// restart a graph watch's cursor at zero (re-waking on history it had already
 /// considered) and restart a schedule's period (so a daily behavior never
 /// fires for anyone who reopens their session each morning).
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn watches_survive_a_session_reload() {
     let mut app = App::test_stub();
@@ -123,7 +123,7 @@ mere.open('mere://filed')",
 }
 
 /// A schedule's phase survives too, which is the half re-deriving would lose.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_schedules_phase_survives_a_reload() {
     let mut app = App::test_stub();
@@ -159,7 +159,7 @@ mere.snapshot()",
 /// evaluation and before Action lowering. A second run proposes a different
 /// note body after the interval has elapsed, but its output did not move, so
 /// the behavior is named and the journal stays exactly where it was.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_declared_deadband_refuses_actuation_and_survives_reload() {
     let mut app = App::test_stub();
@@ -244,7 +244,7 @@ fn a_declared_deadband_refuses_actuation_and_survives_reload() {
 /// The digest is plain text. The intel seam (esp) would replace the body of
 /// the summary without changing the shape of any of this: what the slice is
 /// proving is the loop, the attribution, and the revocation, not the prose.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
     let mut app = App::test_stub();
@@ -343,7 +343,7 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
 /// Authoring is a grant of its own: a body holding the ordinary control rings
 /// cannot write content, which is what keeps `Dispatch` from quietly meaning
 /// "may rewrite your notes".
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn writing_content_needs_the_author_ring() {
     let app = App::test_stub();
@@ -360,7 +360,7 @@ fn writing_content_needs_the_author_ring() {
 
 /// W4: a behavior fires on the clock, and fires identically on replay because
 /// the clock is fed in rather than sampled.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_scheduled_behavior_fires_on_a_fed_clock_and_replays() {
     fn run() -> Vec<bool> {
@@ -408,7 +408,7 @@ mere.open('mere://swept')",
 
 /// A host that supplies no clock fires no schedule, rather than reading "no
 /// time" as time zero and running everything at once.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_session_without_a_clock_never_fires_a_schedule() {
     let mut app = App::test_stub();
@@ -440,7 +440,7 @@ mere.open('mere://swept')",
 
 /// The review names the period, because granting a schedule is granting
 /// resource and the reviewer is owed the sentence.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn the_review_names_the_period_a_schedule_asks_for() {
     let mut app = App::test_stub();

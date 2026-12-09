@@ -28,7 +28,7 @@ use kernel::graph::apply::{GraphDelta, apply_graph_delta};
 use kernel::workspace::{family_selector, ids as workspace_ids};
 use muniment::{Backend, StoreError, WriteOp};
 use pandect::graph_session::{CommitExtra, LegacyTransactionBackend};
-use portolan::FacetId;
+use periplus::FacetId;
 use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;

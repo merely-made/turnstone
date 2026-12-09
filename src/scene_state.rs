@@ -23,7 +23,6 @@ use pandect::{NodeFacetStore, SavedSceneV3};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::app::GraphRuntimePool;
 use crate::panes::GraphId;
 
 /// The fold sidecar the view intent replaced.
@@ -49,6 +48,11 @@ pub(crate) struct ViewState {
 }
 
 impl ViewState {
+    /// The saved scene did not read: the next save leaves it as written.
+    pub(crate) fn refuse_scene(&mut self) {
+        self.scene_refused = true;
+    }
+
     #[cfg(test)]
     pub(crate) fn retained_len(&self) -> usize {
         self.retained.len()
@@ -253,48 +257,3 @@ pub(crate) fn read_scene(
     cartography::saved_scene::stored_scene(facets, container).map(saved_scene::read_scene)
 }
 
-/// What restoring a scene did.
-pub(crate) struct Restored {
-    /// Positions came from a saved scene, for the first frame to adopt.
-    pub(crate) positions: bool,
-    /// Whether the scene saved physics paused; `None` with no scene.
-    pub(crate) paused: Option<bool>,
-}
-
-/// Dress the active canvas (its graph already adopted) with the saved scene
-/// on `container`. The host records the arrangement as computed on its first
-/// frame.
-pub(crate) fn restore_scene(
-    pool: &mut GraphRuntimePool,
-    container: Option<Uuid>,
-    opened: &mut OpenedView,
-) -> Restored {
-    let none = Restored {
-        positions: false,
-        paused: None,
-    };
-    let scene = match container.and_then(|c| read_scene(pool.facets(), c)) {
-        Some(Ok(scene)) => Some(scene),
-        Some(Err(error)) => {
-            tracing::warn!(
-                ?error,
-                "saved scene refused; the session opens on its defaults"
-            );
-            opened.state.scene_refused = true;
-            None
-        },
-        None => None,
-    };
-    let Some(scene) = scene else {
-        return none;
-    };
-    if let Err(error) = pool.apply_scene(&scene, None) {
-        tracing::warn!(%error, "saved scene refused; the session opens on its defaults");
-        opened.state.scene_refused = true;
-        return none;
-    }
-    Restored {
-        positions: !scene.cartography.is_empty(),
-        paused: Some(scene.physics_paused),
-    }
-}

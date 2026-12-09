@@ -134,9 +134,9 @@ fn overwrite_capture_facet(
         |facets| {
             facets.set(
                 request.node,
-                portolan::FacetId::new(facet),
+                periplus::FacetId::new(facet),
                 value,
-                &portolan::AcceptAll,
+                &periplus::AcceptAll,
             )
         },
     )
@@ -153,7 +153,7 @@ fn request_ledger(app: &App, request: &CaptureRequest) -> serde_json::Value {
         .facets()
         .get(
             &request.node,
-            &portolan::FacetId::new("capture.source-requests/v1"),
+            &periplus::FacetId::new("capture.source-requests/v1"),
         )
         .unwrap()
         .clone()

@@ -54,7 +54,7 @@
 //! record-graph-scene <name> # read owning graph scene, geometry and saved facets
 //! script <inline lua>        # run a Piccolo control script; its Actions lower
 //!                            # through the same spine (the automation runner —
-//!                            # needs the `piccolo` feature)
+//!                            # needs the `lua` feature)
 //! click-at <x> <y>          # window-space pointer test or a target without semantics
 //! ctrl-click-at <x> <y>     # control-modified native pointer press and release
 //! press-at <x> <y>          # mouse down, retained until release-at

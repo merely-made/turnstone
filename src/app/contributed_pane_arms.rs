@@ -468,7 +468,7 @@ mod research_view_tests {
                 for target in &chosen {
                     facets.remove(
                         &target.node(),
-                        &portolan::FacetId::new(
+                        &periplus::FacetId::new(
                             crate::source_capture::SOURCE_CAPTURE_REFERENCES_FACET,
                         ),
                     );

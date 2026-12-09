@@ -142,7 +142,7 @@ pub fn resolve(ids: &[String]) -> Vec<SectionProvider> {
 
 /// Downloads still being stored, for the navigation bar's indicator.
 pub(crate) fn active_downloads(app: &App) -> usize {
-    let facet = portolan::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
+    let facet = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
     let facets = app.graph_runtimes.facets();
     app.graph_runtimes
         .graph()
@@ -159,7 +159,7 @@ pub(crate) fn active_downloads(app: &App) -> usize {
 /// Durable download custody from graph facets, formerly Steward's projection.
 /// Rows remain read-only; custody and completion stay on the product spine.
 fn gather_downloads(app: &App) -> Vec<SectionRow> {
-    let facet = portolan::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
+    let facet = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
     let mut rows = app
         .graph_runtimes
         .graph()

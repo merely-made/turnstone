@@ -5,7 +5,7 @@ use super::*;
 
 /// W3: a behavior wakes on what the *application* did, not on a graph write,
 /// and without anyone polling.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_behavior_wakes_on_an_app_event_without_polling() {
     let mut app = App::test_stub();
@@ -47,7 +47,7 @@ mere.open('mere://greeted')",
 
 /// The app tier's own no-self-wake rule: a body cannot be woken by the events
 /// its own run produced, which is what keeps an `app/` watch from spinning.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn an_app_watch_is_not_woken_by_its_own_events() {
     let mut app = App::test_stub();
@@ -129,7 +129,7 @@ fn the_cascade_budget_arrives_from_settings_and_changes_live() {
 /// form**, `.../inbox/`. Two different addresses, so nothing was ever
 /// contained by the folder and its watch matched nothing. Recorded because it
 /// is the first thing to check whenever a watch looks inert.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn a_node_appearing_under_a_watched_folder_wakes_the_behavior() {
     let mut app = App::test_stub();
@@ -191,7 +191,7 @@ mere.open('mere://filed')",
 
 /// Residency, authority, and standing subscriptions end together: a watch
 /// outliving its body would wake nothing, forever.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn uninstalling_a_denizen_takes_its_watch_with_it() {
     let mut app = App::test_stub();
@@ -228,7 +228,7 @@ fn uninstalling_a_denizen_takes_its_watch_with_it() {
 
 /// With the piccolo runtime: a run lowers the body's Actions through the
 /// spine, and the journal attributes the captured edits to the subject.
-#[cfg(feature = "piccolo")]
+#[cfg(feature = "lua")]
 #[test]
 fn denizen_runs_attributed() {
     let mut app = App::test_stub();

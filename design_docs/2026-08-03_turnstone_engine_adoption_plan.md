@@ -50,9 +50,9 @@ remaining model to Turnstone's actual state; it does not re-decide it.
   [lens.rs](../src/shell/lens.rs)), so a GPU `SurfaceFrame` is another
   external-texture layer, not a new compositor concept.
 - **Scripted lane**: `genet_documents::ScriptedSessionEngine` exists;
-  Turnstone's `piccolo` feature pulls the script-engine crates but registers
+  Turnstone's `lua` feature pulls the script-engine crates but registers
   no scripted content engine.
-- **Features**: `wasm`, `piccolo`, `scry`, `weld` and `servo`. The Weld producer is constructed
+- **Features**: `wasm`, `lua`, `scry`, `weld` and `servo`. The Weld producer is constructed
   lazily on Windows after the host device and CEF runtime path are available.
   A feature build alone is not a successful runtime construction receipt.
 
@@ -194,7 +194,7 @@ qualification receipt `Code/testing/turnstone/receipts/browser_engine_inventory_
 
 ### E1. The genet rungs
 
-Register `ScriptedSessionEngine` behind the existing `piccolo` feature (and
+Register `ScriptedSessionEngine` behind the existing `lua` feature (and
 sibling features per script engine as they are adopted), id
 `genet.scripted.piccolo` etc. Add declared placeholder rows for rungs that
 exist in genet but are not yet registrable here, sourced from a small static

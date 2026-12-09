@@ -270,11 +270,15 @@ impl App {
             Err(error) => tracing::warn!(%error, "content-class reconciliation failed"),
         }
         let container = self.container_id();
-        let restored = crate::scene_state::restore_scene(
-            &mut self.graph_runtimes,
-            container,
-            &mut opened_view,
-        );
+        // The canvas already holds the adopted graph; dress it with the scene
+        // saved on the container (cartography's scene host, shared with the
+        // mere view).
+        let facets = self.graph_runtimes.facets().clone();
+        let restored = self.graph_runtimes.open_saved_scene(&facets, container, None);
+        if let Some(error) = &restored.refused {
+            tracing::warn!(%error, "saved scene refused; the session opens on its defaults");
+            opened_view.state.refuse_scene();
+        }
         let has_saved_positions = restored.positions;
         let physics_paused = restored.paused;
         {

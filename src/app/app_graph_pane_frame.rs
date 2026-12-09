@@ -53,8 +53,8 @@ impl App {
             if let Some(theme) = &theme {
                 canvas.apply_theme(theme);
             }
-            if (!restored || !Self::prime_restored_layout(canvas, width, height))
-                && Self::drive_layout_strategy_for(canvas, width, height)
+            if (!restored || !canvas.prime_restored_layout(width, height))
+                && canvas.drive_layout_strategy(width, height)
             {
                 // A resized/recomputed scene supersedes any older return.
                 transition = None;

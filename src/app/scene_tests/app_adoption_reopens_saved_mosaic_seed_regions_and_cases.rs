@@ -227,7 +227,7 @@ fn graph_scene_persistence_writes_the_explicit_owner_and_preserves_the_active_se
     canvas.visit("mere://other-scene/b");
     canvas.resize(800, 600);
     canvas.set_layout_strategy(Some("mosaic.default".into()));
-    App::drive_layout_strategy_for(&mut canvas, 800, 600);
+    canvas.drive_layout_strategy(800, 600);
     canvas.set_seed();
     let expected_seed = canvas.cartography_geometry().seed().unwrap().to_vec();
     app.graph_runtimes

@@ -72,7 +72,7 @@ fn fixture() -> (App, PaneId, Vec<uuid::Uuid>) {
 fn place(app: &mut App, pane: PaneId, id: &'static str) {
     app.update(Action::SetLayoutStrategy(Some(id)));
     app.with_graph_pane(pane, |canvas| {
-        App::drive_layout_strategy_for(canvas, 800, 600);
+        canvas.drive_layout_strategy(800, 600);
         canvas.frame(800, 600);
     })
     .unwrap();

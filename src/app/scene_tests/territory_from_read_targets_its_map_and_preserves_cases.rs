@@ -87,7 +87,7 @@ fn leaving_bounded_scenes_clears_regions_including_the_free_path() {
         app.with_graph_pane(pane, |c| assert!(!c.strategy_regions().is_empty()));
         app.update(Action::SetLayoutStrategy(target));
         app.with_graph_pane(pane, |canvas| {
-            App::drive_layout_strategy_for(canvas, 800, 600);
+            canvas.drive_layout_strategy(800, 600);
             assert!(canvas.strategy_regions().is_empty());
         });
     }
@@ -268,7 +268,7 @@ fn arrange_controls_and_physics_resolve_their_window_graph_with_a_different_acti
     assert_eq!(app.scene_command_pane(), Some(lens_graph));
     app.update(Action::SetPhysicsLaw("orbit.gravity"));
     app.update(Action::SetLayoutStrategy(Some("mosaic.default")));
-    app.with_graph_pane(lens_graph, |c| App::drive_layout_strategy_for(c, 640, 480));
+    app.with_graph_pane(lens_graph, |c| c.drive_layout_strategy(640, 480));
     app.update(Action::SetSeed);
     let paused = app.graph_runtimes.canvas(graph_b).unwrap().physics_paused();
     app.update(Action::TogglePhysics);
