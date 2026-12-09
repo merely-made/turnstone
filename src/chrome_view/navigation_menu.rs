@@ -312,22 +312,6 @@ pub(super) fn append_navigation_menu(
                     ChromeIntent::Territory,
                     state.territory,
                 ));
-                rows.push(selected_button(
-                    "Activity rail",
-                    ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
-                        activity_rail: !state.layout.activity_rail,
-                        ..state.layout
-                    }),
-                    state.layout.activity_rail,
-                ));
-                rows.push(selected_button(
-                    "Tabs",
-                    ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
-                        document_rail: !state.layout.document_rail,
-                        ..state.layout
-                    }),
-                    state.layout.document_rail,
-                ));
                 rows.push(browser_button("Fit graph", Some(ChromeIntent::FitGraph)));
                 rows.push(browser_control(
                     "Preview lower scope",
@@ -363,33 +347,8 @@ pub(super) fn append_navigation_menu(
                     "All commands…",
                     Some(ChromeIntent::AllPanes),
                 ));
-                for (label, bottom) in [("Toolbar at top", false), ("Toolbar at bottom", true)] {
-                    let layout = crate::chrome_layout::ChromeLayout {
-                        toolbar_bottom: bottom,
-                        ..state.layout
-                    };
-                    rows.push(selected_button(
-                        label,
-                        ChromeIntent::Layout(layout),
-                        state.layout.toolbar_bottom == bottom,
-                    ));
-                }
-                for (label, edge) in [
-                    ("Tabs at top", crate::chrome_layout::TabEdge::Top),
-                    ("Tabs at bottom", crate::chrome_layout::TabEdge::Bottom),
-                    ("Tabs at left", crate::chrome_layout::TabEdge::Left),
-                    ("Tabs at right", crate::chrome_layout::TabEdge::Right),
-                ] {
-                    let layout = crate::chrome_layout::ChromeLayout {
-                        document_tabs: edge,
-                        ..state.layout
-                    };
-                    rows.push(selected_button(
-                        label,
-                        ChromeIntent::Layout(layout),
-                        state.layout.document_tabs == edge,
-                    ));
-                }
+                // Where the Rail, the tabs and the bar sit is set in Settings
+                // (`settings_provider/chrome_placement.rs`), not here.
             },
             ChromeMenu::Connections
                 if !matches!(state.relationship_editor, RelationshipEditor::Browse) =>

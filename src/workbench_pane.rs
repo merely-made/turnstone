@@ -54,11 +54,16 @@ struct CellView {
     /// composites over the body.
     hint: String,
     toolbar: Rect,
+    /// The tile's Ask and where its band sits; `None` with no Ask.
+    ask: Option<crate::ask::AskBand>,
+    ask_rect: Rect,
     target: Option<crate::reading_view::ReadTarget>,
     preferences: tabard::ReadingPreferences,
     text_controls: bool,
     find_enabled: bool,
     find: cambium::ReadFind,
+    /// The active tile's page: mark, title and host, led by the header.
+    identity: Option<cambium::ReadIdentity>,
 }
 
 struct WorkbenchState {
@@ -105,5 +110,19 @@ use workbench_view::workbench_view;
 #[path = "workbench_pane/reading_toolbar.rs"]
 mod reading_toolbar;
 use reading_toolbar::reading_toolbar;
+#[cfg(test)]
+#[path = "workbench_pane/ask_band_tests.rs"]
+mod ask_band_tests;
+#[cfg(test)]
+#[path = "workbench_pane/ask_band_decision_tests.rs"]
+mod ask_band_decision_tests;
+#[path = "workbench_pane/ask_band_decision.rs"]
+mod ask_band_decision;
+#[path = "workbench_pane/ask_band.rs"]
+mod ask_band;
+use ask_band::ask_band;
+#[path = "workbench_pane/tile_identity.rs"]
+mod tile_identity;
+use tile_identity::tile_identity;
 #[path = "workbench_pane/workbench_pane_new.rs"]
 mod workbench_pane_new;

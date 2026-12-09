@@ -21,6 +21,7 @@ pub(in super::super) fn frame_body_geometry(
     };
     frame.set_main_view_switch(space == SpaceRef::Primary);
     frame.set_layout_scale(app.shell_chrome_config().layout_scale(slot));
+    frame.set_drawer_settings(app.shell_chrome_config().drawer);
     frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(
         app.shell_chrome_config(),
         slot,

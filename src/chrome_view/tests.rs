@@ -255,6 +255,8 @@ pub(crate) fn assert_install_review_layout(app: &App, expected_review: &str) -> 
     row_height
 }
 
+#[path = "tests/address_zone_cases.rs"]
+mod address_zone_cases;
 #[path = "tests/browser_strip_targets_the_workbench_member_without_moving_cases.rs"]
 mod browser_strip_targets_the_workbench_member_without_moving_cases;
 #[path = "tests/field_preview_is_attached_to_its_measured_graph_cases.rs"]

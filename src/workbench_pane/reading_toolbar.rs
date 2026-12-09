@@ -27,11 +27,12 @@ pub(super) fn reading_toolbar(state: &WorkbenchState, index: usize) -> WbView {
             ))
         },
     );
-    let toolbar = cambium::read_toolbar_with_trailing(
+    let toolbar = cambium::read_toolbar_with_identity(
         cell.preferences.text_size,
         cell.preferences.column_em,
         cell.text_controls,
         find,
+        cell.identity.as_ref(),
         if cell.tabs.w > 0.0 && cell.tabs.h > 0.0 {
             Vec::new()
         } else {

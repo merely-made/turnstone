@@ -71,9 +71,6 @@ impl Shell {
     /// Ephemeral, so it drives the session's semantic method directly (the
     /// gesture law), never an Action. Shared by winit and the scenario runner.
     pub(in super::super) fn deliver_wheel(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
-        if self.app.user_agent_decision.is_open() {
-            return;
-        }
         match self.chrome.route_research_wheel(
             &self.app,
             0,

@@ -18,6 +18,11 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
     );
     let interface = cambium::ShellMetrics::INTERFACE_FONT_SIZE * zoom;
     let (menu_row, relation_row) = (22.0 + 6.0 * zoom, 38.0 + 6.0 * zoom);
+    let (pill, strip, strip_compact) = (
+        crate::chrome_layout::ADDRESS_PILL_MAX_WIDTH * zoom,
+        crate::chrome_layout::ADDRESS_DRAG_STRIP_MIN * zoom,
+        crate::chrome_layout::ADDRESS_DRAG_STRIP_MIN_COMPACT * zoom,
+    );
     let title_bar = cambium::TITLE_BAR_CSS;
     let sheet = format!(
         "{title_bar} {CHROME_SHEET} \
@@ -57,6 +62,10 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .shell-control, .browser-status {{ color:inherit; font-size:{interface:.2}px; }}
         .shell-control[aria-pressed=true] {{ background-color:var(--tabard-color-surface-2); color:var(--tabard-color-text-header); }}
         .browser-status {{ --app-region:no-drag; text-align:left; flex:1 1 0; min-width:0; border:1px solid var(--tabard-color-text-dim); border-radius:5px; background-color:var(--tabard-color-bg); color:var(--tabard-color-text); padding:4px 7px; overflow:hidden; white-space:nowrap; }}
+        .address-zone {{ display:flex; align-items:center; align-self:stretch; flex:1 1 0; min-width:0; }}
+        .address-drag-strip {{ align-self:stretch; flex:1 1 {strip:.2}px; min-width:0; }}
+        .address-zone-compact .address-drag-strip {{ flex:1 1 {strip_compact:.2}px; }}
+        .address-zone .cambium-scope-location {{ flex:0 1000 {pill:.2}px; min-width:0; max-width:{pill:.2}px; }}
         .address-pill {{ display:flex; align-items:center; gap:8px; }}
         .address-trust {{ flex:none; color:var(--tabard-color-text-dim); }}
         .address-trust-warn {{ color:var(--tabard-color-danger); }}

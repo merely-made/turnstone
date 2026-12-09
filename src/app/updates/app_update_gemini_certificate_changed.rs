@@ -39,11 +39,9 @@ impl App {
                         state: "awaiting-trust".to_string(),
                     });
                 }
-                let target_context = self.fallback_shell_context();
-                self.shell.begin_omnibar(target_context);
-                self.omnibar = crate::ui::OmnibarState {
-                    open: true,
-                    mode: crate::ui::OmnibarMode::GeminiTrust(crate::ui::GeminiTrustPrompt {
+                self.open_ask(
+                    crate::ask::AskAnchor::Tile(node),
+                    crate::ask::AskKind::GeminiTrust(crate::ui::GeminiTrustPrompt {
                         node,
                         requested_url: url,
                         fetch_url,
@@ -51,10 +49,7 @@ impl App {
                         pinned: pinned.clone(),
                         seen: seen.clone(),
                     }),
-                    ..Default::default()
-                };
-                self.focus = crate::surface::FocusTarget::Chrome;
-                self.recompute_omnibar_suggestions();
+                );
                 self.events.push(AppEvent::GeminiCertificateChanged {
                     node,
                     target,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use crate::ask::{AskAnchor, AskId, AskKind};
 
 impl App {
     pub(in super::super) fn compose_focused_micron_form(&mut self) -> Vec<Effect> {
@@ -51,8 +52,6 @@ impl App {
         let initial_target = (form.actions().len() == 1)
             .then(|| self.resolve_micron_form_target(source, &form.actions()[0].target))
             .flatten();
-        let target_context = self.fallback_shell_context();
-        self.shell.begin_omnibar(target_context);
         let stage = if form.actions().len() == 1 && form.fields().is_empty() {
             crate::ui::MicronFormStage::Confirm
         } else if form.actions().len() == 1 {
@@ -68,9 +67,9 @@ impl App {
                 .unwrap_or_default(),
             _ => String::new(),
         };
-        self.omnibar = crate::ui::OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::MicronForm(crate::ui::MicronFormPrompt {
+        let id = self.open_ask(
+            AskAnchor::Tile(source),
+            AskKind::MicronForm(crate::ui::MicronFormPrompt {
                 source,
                 source_url: url,
                 source_body: document.body,
@@ -80,31 +79,42 @@ impl App {
                 stage,
                 error: None,
             }),
-            text,
-            ..Default::default()
-        };
-        self.omnibar.cursor = self.omnibar.text.len();
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
+        );
+        if let Some(ask) = self.asks.get_mut(id) {
+            ask.line.set(text);
+        }
         vec![Effect::Redraw]
     }
 
-    pub(super) fn commit_micron_form(
+    /// Enter on a Micron form Ask: take `text` for the current stage and
+    /// advance, or send. The next stage replaces the Ask on its anchor.
+    pub(in crate::app) fn commit_micron_form(
         &mut self,
+        ask: AskId,
         mut prompt: crate::ui::MicronFormPrompt,
+        text: String,
     ) -> Vec<Effect> {
         use crate::ui::MicronFormStage;
         prompt.error = None;
+        let mut line = String::new();
         match prompt.stage {
             MicronFormStage::Action => {
-                let Ok(choice) = self.omnibar.text.trim().parse::<usize>() else {
-                    return self.micron_form_error(prompt, "Enter a submit action number".into());
+                let Ok(choice) = text.trim().parse::<usize>() else {
+                    return self.micron_form_error(
+                        ask,
+                        prompt,
+                        "Enter a submit action number".into(),
+                    );
                 };
                 let Some(action) = choice
                     .checked_sub(1)
                     .filter(|index| *index < prompt.form.actions().len())
                 else {
-                    return self.micron_form_error(prompt, "Unknown submit action number".into());
+                    return self.micron_form_error(
+                        ask,
+                        prompt,
+                        "Unknown submit action number".into(),
+                    );
                 };
                 prompt.action = action;
                 prompt.stage = if prompt.form.fields().is_empty() {
@@ -116,7 +126,7 @@ impl App {
                     prompt.source,
                     &prompt.form.actions()[action].target,
                 );
-                self.omnibar.text = prompt
+                line = prompt
                     .form
                     .fields()
                     .first()
@@ -129,15 +139,16 @@ impl App {
                 };
                 let result =
                     if matches!(field.kind, nematic::micron::syntax::FieldKind::Text { .. }) {
-                        prompt.form.set_text(index, self.omnibar.text.clone())
+                        prompt.form.set_text(index, text.clone())
                     } else {
-                        match self.omnibar.text.trim().to_ascii_lowercase().as_str() {
+                        match text.trim().to_ascii_lowercase().as_str() {
                             "on" | "yes" | "true" | "1" => prompt.form.set_checked(index, true),
                             "off" | "no" | "false" | "0" | "" => {
                                 prompt.form.set_checked(index, false)
                             },
                             _ => {
                                 return self.micron_form_error(
+                                    ask,
                                     prompt,
                                     "Enter on or off for this choice".into(),
                                 );
@@ -145,7 +156,7 @@ impl App {
                         }
                     };
                 if let Err(error) = result {
-                    return self.micron_form_error(prompt, error);
+                    return self.micron_form_error(ask, prompt, error);
                 }
                 let next = index + 1;
                 prompt.stage = if next < prompt.form.fields().len() {
@@ -159,7 +170,7 @@ impl App {
                         &prompt.form.actions()[prompt.action].target,
                     );
                 }
-                self.omnibar.text = match prompt.stage {
+                line = match prompt.stage {
                     MicronFormStage::Field(next) => prompt
                         .form
                         .fields()
@@ -171,7 +182,7 @@ impl App {
                 };
             },
             MicronFormStage::Confirm => {
-                if !self.omnibar.text.trim().eq_ignore_ascii_case("send") {
+                if !text.trim().eq_ignore_ascii_case("send") {
                     return vec![Effect::Redraw];
                 }
                 let source_is_current = self
@@ -185,20 +196,22 @@ impl App {
                         .is_some_and(|document| document.body == prompt.source_body);
                 if !source_is_current {
                     return self.micron_form_error(
+                        ask,
                         prompt,
                         "The page changed; close and reopen its form".into(),
                     );
                 }
                 let prepared = match prompt.form.prepare(prompt.action, &prompt.source_body) {
                     Ok(prepared) => prepared,
-                    Err(error) => return self.micron_form_error(prompt, error),
+                    Err(error) => return self.micron_form_error(ask, prompt, error),
                 };
                 let Some(target) = self.resolve_micron_form_target(prompt.source, &prepared.target)
                 else {
-                    return self.micron_form_error(prompt, "This form needs a full native destination or an authoritative same-node target".into());
+                    return self.micron_form_error(ask, prompt, "This form needs a full native destination or an authoritative same-node target".into());
                 };
                 if prompt.resolved_target.as_deref() != Some(target.as_str()) {
                     return self.micron_form_error(
+                        ask,
                         prompt,
                         "The destination changed; reopen the form".into(),
                     );
@@ -226,17 +239,15 @@ impl App {
                     target: target.clone(),
                     bytes,
                 });
-                self.omnibar = crate::ui::OmnibarState {
-                    open: true,
-                    mode: crate::ui::OmnibarMode::SmolwebSubmissionResult(
-                        crate::ui::SmolwebSubmissionResult {
-                            target: target.clone(),
-                            message: "sending".to_string(),
-                        },
-                    ),
-                    ..Default::default()
-                };
-                self.recompute_omnibar_suggestions();
+                // The result follows the form on the same anchor.
+                self.advance_ask(
+                    ask,
+                    AskKind::SmolwebSubmissionResult(crate::ui::SmolwebSubmissionResult {
+                        target: target.clone(),
+                        message: "sending".to_string(),
+                    }),
+                    String::new(),
+                );
                 return vec![
                     Effect::SubmitMicron {
                         request,
@@ -250,20 +261,20 @@ impl App {
                 ];
             },
         }
-        self.omnibar.cursor = self.omnibar.text.len();
-        self.omnibar.mode = crate::ui::OmnibarMode::MicronForm(prompt);
-        self.recompute_omnibar_suggestions();
+        self.advance_ask(ask, AskKind::MicronForm(prompt), line);
         vec![Effect::Redraw]
     }
 
     pub(super) fn micron_form_error(
         &mut self,
+        ask: AskId,
         mut prompt: crate::ui::MicronFormPrompt,
         error: String,
     ) -> Vec<Effect> {
         prompt.error = Some(error);
-        self.omnibar.mode = crate::ui::OmnibarMode::MicronForm(prompt);
-        self.recompute_omnibar_suggestions();
+        if let Some(ask) = self.asks.get_mut(ask) {
+            ask.kind = AskKind::MicronForm(prompt);
+        }
         vec![Effect::Redraw]
     }
 
@@ -318,11 +329,13 @@ impl App {
                 return vec![Effect::Redraw];
             },
         };
-        let target_context = self.fallback_shell_context();
-        self.shell.begin_omnibar(target_context);
-        self.omnibar = crate::ui::OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
+        // A submission composed from a page sits on that page's tile; one
+        // with no page (a dropped file) sits under the bar of the window
+        // that took it (the primary window until the action names one).
+        let anchor = source.map_or(AskAnchor::Window(0), AskAnchor::Tile);
+        self.open_ask(
+            anchor,
+            AskKind::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
                 source,
                 target: resolved.to_string(),
                 protocol,
@@ -332,10 +345,7 @@ impl App {
                 mime: "text/gemini".to_string(),
                 token: None,
             }),
-            ..Default::default()
-        };
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
+        );
         self.events.push(AppEvent::SmolwebSubmissionComposed {
             target: resolved.to_string(),
         });
@@ -349,8 +359,7 @@ impl App {
         suggested_mime: String,
     ) -> Vec<Effect> {
         const CAP: usize = 64 * 1024 * 1024;
-        let crate::ui::OmnibarMode::SmolwebSubmission(mut submission) = self.omnibar.mode.clone()
-        else {
+        let Some((ask, mut submission)) = self.submission_body_ask() else {
             return vec![Effect::Redraw];
         };
         if submission.stage != crate::ui::SmolwebSubmissionStage::Body || bytes.len() > CAP {
@@ -359,10 +368,7 @@ impl App {
         submission.body = bytes;
         submission.file_name = Some(name);
         submission.mime = suggested_mime;
-        self.omnibar.text.clear();
-        self.omnibar.cursor = 0;
-        self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
-        self.recompute_omnibar_suggestions();
+        self.advance_ask(ask, AskKind::SmolwebSubmission(submission), String::new());
         vec![Effect::Redraw]
     }
 }

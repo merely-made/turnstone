@@ -11,17 +11,18 @@ pub(super) fn modal_touch_delivery(
     phase: PointerPhase,
     index: usize,
 ) -> bool {
-    if touch.reject_modal(
-        &mut f.contents.pool,
-        window,
-        f.app.user_agent_decision.is_open(),
-    ) {
-        return false;
-    }
     // Placement construction is already held by the real-plan fixture; the
-    // rejected branch must return before any geometry, focus or page delivery.
+    // rejected branch must return before any page delivery.
     let plan = f.plan();
     let position = f.position(index);
+    let blocked = crate::surface::hit_test(&plan, f.app.focus, position.x, position.y)
+        .is_some_and(|hit| {
+            matches!(hit.kind, crate::surface::SurfaceKind::Content(node)
+                if f.app.asks.blocks_page_input(node))
+        });
+    if touch.reject_modal(&mut f.contents.pool, window, blocked) {
+        return false;
+    }
     touch.deliver(
         &mut f.contents.pool,
         &plan,

@@ -9,6 +9,7 @@ impl Default for ShellChromeConfig {
             layout: Default::default(),
             omnibar: OmnibarConfig::default(),
             browser_chords: BrowserChords::default(),
+            drawer: crate::panes::DrawerSettings::default(),
             shellbar: ShellbarConfig::default(),
             appearance: AppearanceConfig::default(),
             titlebar_insets: BTreeMap::new(),

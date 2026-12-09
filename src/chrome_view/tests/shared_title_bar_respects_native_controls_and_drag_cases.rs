@@ -464,96 +464,19 @@ fn find_field_keeps_keys_after_a_neighbouring_control_takes_focus() {
 }
 
 #[test]
-fn permission_decision_projects_origin_choices_and_accessibility() {
+fn a_pending_web_decision_paints_nothing_in_the_window_chrome() {
     let mut app = App::test_stub();
-    let node = uuid::Uuid::new_v4();
-    let id = inker::UserAgentRequestId::new(41);
     app.apply_update(Update::PermissionRequested {
-        node,
-        id,
+        node: uuid::Uuid::new_v4(),
+        id: inker::UserAgentRequestId::new(41),
         origin: "https://maps.example/path".into(),
         descriptors: vec![inker::PermissionDescriptor::Geolocation],
     });
-
-    let mut chrome = ChromeSurfaces::new();
-    chrome.sync(&app, &[(0, 1024.0, 600.0)]);
-    let intents = browser_button_intents(&mut chrome);
-    assert!(intents.contains(&ChromeIntent::Permission {
-        request: crate::user_agent_decision::UserAgentRequestKey::new(node, id),
-        choice: crate::user_agent_decision::PermissionChoice::AllowOnce,
-    }));
-    assert!(intents.contains(&ChromeIntent::Permission {
-        request: crate::user_agent_decision::UserAgentRequestKey::new(node, id),
-        choice: crate::user_agent_decision::PermissionChoice::AlwaysAllow,
-    }));
-    assert!(intents.contains(&ChromeIntent::Permission {
-        request: crate::user_agent_decision::UserAgentRequestKey::new(node, id),
-        choice: crate::user_agent_decision::PermissionChoice::Deny,
-    }));
-    let dom = chrome.dom.borrow();
-    assert_eq!(dom.all_with_class(dom.document(), "decision-card").len(), 1);
-    assert!(dom.outer_html(dom.document()).contains("maps.example"));
-    drop(dom);
-    let a11y = crate::a11y::a11y_lines(&app);
-    assert!(a11y.iter().any(|line| line == "button: Always allow"));
-    assert!(
-        a11y.iter()
-            .any(|line| { line == "dialog: https://maps.example wants location" })
-    );
-}
-
-#[test]
-fn authentication_card_masks_password_and_a11y_withholds_credentials() {
-    let mut app = App::test_stub();
-    let node = uuid::Uuid::new_v4();
-    app.apply_update(Update::AuthenticationRequested {
-        node,
-        id: inker::UserAgentRequestId::new(42),
-        host: "secure.example".into(),
-        port: 443,
-        realm: Some("private".into()),
-        scheme: "basic".into(),
-        is_proxy: false,
-    });
-    app.update(Action::InsertAuthentication("private-user".into()));
-    app.update(Action::FocusAuthenticationField(
-        crate::user_agent_decision::AuthenticationField::Password,
-    ));
-    app.update(Action::InsertAuthentication("private-password".into()));
+    assert_eq!(app.asks.len(), 1, "the request waits as an Ask");
 
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let dom = chrome.dom.borrow();
-    let html = dom.outer_html(dom.document());
-    assert!(html.contains("private-user"));
-    assert!(!html.contains("private-password"));
-    assert!(html.contains("\u{2022}"));
-    drop(dom);
-    let a11y = crate::a11y::a11y_lines(&app).join("\n");
-    assert!(a11y.contains("textinput: Username"));
-    assert!(a11y.contains("passwordinput: Password"));
-    assert!(!a11y.contains("private-user"));
-    assert!(!a11y.contains("private-password"));
-}
-
-#[test]
-fn authentication_card_debug_withholds_credential_fields() {
-    let card = DecisionCard::Authentication {
-        request: crate::user_agent_decision::UserAgentRequestKey::new(
-            uuid::Uuid::new_v4(),
-            inker::UserAgentRequestId::new(43),
-        ),
-        prompt: "Sign in".into(),
-        queued: 1,
-        username: TextInput::new("private-user"),
-        password: TextInput::new("private-password"),
-        field: crate::user_agent_decision::AuthenticationField::Username,
-        remember_for_process: false,
-        submitting: false,
-        error: None,
-    };
-    let debug = format!("{card:?}");
-    assert!(!debug.contains("private-user"));
-    assert!(!debug.contains("private-password"));
-    assert!(debug.contains("[redacted]"));
+    assert!(dom.all_with_class(dom.document(), "decision-card").is_empty());
+    assert!(!dom.outer_html(dom.document()).contains("maps.example"));
 }

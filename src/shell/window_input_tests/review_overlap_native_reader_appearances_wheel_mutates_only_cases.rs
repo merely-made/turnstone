@@ -285,7 +285,7 @@ fn review_primary_modal_rejection_cancels_before_shell_clear_without_later_up() 
     assert_eq!(admitted, Some(SurfaceKind::Content(f.content.nodes[0])));
     let request = f.open_primary_decision();
     f.content.assert_a_custody();
-    f.press_primary_outside_decision_card();
+    f.press_primary_on_asking_tile();
     assert_eq!(
         f.cancellation_capture,
         vec![admitted],
@@ -322,7 +322,7 @@ fn review_primary_modal_rejection_cancels_before_shell_clear_without_later_up() 
         vec![PointerPhase::Down, PointerPhase::Cancel]
     );
     assert!(f.content.pointers[1].lock().unwrap().is_empty());
-    assert!(f.content.app.user_agent_decision.remove(request));
+    assert!(f.content.app.asks.resolve_request(request).is_some());
     let b = f.content.position(1);
     f.press(b, Left);
     f.release(b, Left);
@@ -362,7 +362,7 @@ fn review_primary_modal_rejection_preserves_real_lens_custody() {
         1
     );
     f.open_primary_decision();
-    f.press_primary_outside_decision_card();
+    f.press_primary_on_asking_tile();
     assert_eq!(captured_mouse(&f.content.contents.pool), Some(appearance));
     assert_eq!(
         f.capture, admitted,
@@ -424,7 +424,8 @@ fn review_primary_modal_rejection_closed_gate_preserves_content_custody() {
     f.press(a, winit::event::MouseButton::Left);
     let admitted = f.capture;
     assert!(!super::super::super::input::reject_primary_modal_press(
-        &mut f
+        &mut f,
+        (a.x, a.y)
     ));
     assert_eq!(f.capture, admitted);
     assert!(f.cancellation_capture.is_empty());
@@ -538,4 +539,17 @@ fn review_native_interception_context_swallow_retires_before_action() {
     ));
     assert!(f.content.app.omnibar.open);
     assert_interception_retired(&mut f, &lifetime, winit::event::MouseButton::Right);
+}
+
+#[test]
+fn an_ask_holds_a_press_on_its_own_tile_and_lets_every_other_tile_through() {
+    use super::super::super::input::reject_primary_modal_press;
+    let mut f = PrimaryPaneCaptureFixture::new();
+    f.open_primary_decision();
+    let (asking, other) = (f.content.position(0), f.content.position(1));
+
+    assert!(!reject_primary_modal_press(&mut f, (other.x, other.y)));
+    assert!(f.cancellation_capture.is_empty());
+    assert!(reject_primary_modal_press(&mut f, (asking.x, asking.y)));
+    assert_eq!(f.cancellation_capture.len(), 1);
 }

@@ -16,7 +16,10 @@ use std::{
     rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
 };
-use workbench::{TileEvent, TileId, TilePath, TileTree, Workspace, WorkspaceEvent};
+use workbench::{
+    PresentationEvent, TileEvent, TileId, TilePath, TileTree, WorkbenchPresentation, Workspace,
+    WorkspaceEvent,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Control {
@@ -33,6 +36,8 @@ pub enum Control {
         left: Vec<TileId>,
         right: Vec<TileId>,
     },
+    /// The close button of the Utility Drawer when it shows over the Stage.
+    DrawerClose,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameRoute {
@@ -51,6 +56,9 @@ struct State {
     current: Option<TileId>,
     events: Vec<WorkspaceEvent>,
     mounts: std::collections::HashMap<TileId, cambium::RetainedMount>,
+    /// The drawer's overlay presentation; empty when it is docked or absent.
+    presentation: WorkbenchPresentation,
+    presented: Vec<PresentationEvent>,
 }
 type View = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
 type Runner = GenetAppRunner<State, fn(&State) -> View, View, ()>;
@@ -64,6 +72,12 @@ pub(crate) struct FrameControls {
     revision: u64,
     focus: Option<Control>,
     body_cursor: u64,
+    /// Whether the drawer's overlay is showing. Per window and never saved.
+    overlay_open: bool,
+    /// The tiles of the drawer's stack, when it has one.
+    drawer_tiles: Vec<TileId>,
+    /// Dividers the frame holds fixed: (split path, index).
+    locked: Vec<(TilePath, usize)>,
     /// Set when a sync changed nothing. Shell geometry and publication sync
     /// many times per frame; an identical stamp means the next one would also
     /// change nothing.
@@ -89,6 +103,8 @@ mod frame_controls_divider_tree;
 mod frame_controls_withdraw_mounts;
 #[path = "frame_controls/impl_default_for_frame_controls.rs"]
 mod impl_default_for_frame_controls;
+#[path = "frame_controls/frame_controls_drawer.rs"]
+mod frame_controls_drawer;
 #[path = "frame_controls/nodes.rs"]
 mod nodes;
 pub(crate) use nodes::nodes;

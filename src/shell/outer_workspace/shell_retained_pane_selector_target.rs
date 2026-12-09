@@ -145,6 +145,7 @@ impl Shell {
             .or_insert_with(|| crate::outer_frame::OuterFrame::new(self.renderers.dom.clone()));
         frame.set_main_view_switch(slot == 0);
         frame.set_layout_scale(self.app.shell_chrome_config().layout_scale(slot));
+        frame.set_drawer_settings(self.app.shell_chrome_config().drawer);
         frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(
             self.app.shell_chrome_config(),
             slot,

@@ -42,6 +42,7 @@ impl OuterFrame {
             && prepared.maximize == maximize
             && self.size == size
             && self.laid_scale == scale
+            && self.drawer_summons == crate::panes::drawer_summons()
             && self.current == current_tile
             && &self.appearance == appearance
             && &prepared.layout == layout
@@ -137,6 +138,7 @@ impl OuterFrame {
             }
         }
         let current = current_tile;
+        self.present_drawer(&mut workspace, &frame, current, size);
         self.controls.sync(session, workspace.clone(), current);
         // Read/Map owns the primary view selection. Its canonical shared
         // stack does not need a second row of frame tabs above document tabs.

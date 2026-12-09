@@ -257,15 +257,20 @@ impl Shell {
         pressure: Option<f32>,
         altitude_angle: Option<f32>,
     ) {
-        if self.touch_input.reject_modal(
-            &mut self.content_sessions.pool,
-            window,
-            self.app.user_agent_decision.is_open(),
-        ) {
-            return;
-        }
         self.sync_content_placements();
         let plan = self.input_plan(window);
+        // A tile with an Ask takes no page input (D35); a touch on any other
+        // tile goes through.
+        let blocked = crate::surface::hit_test(&plan, self.app.focus, x, y).is_some_and(|hit| {
+            matches!(hit.kind, crate::surface::SurfaceKind::Content(node)
+                if self.app.asks.blocks_page_input(node))
+        });
+        if self
+            .touch_input
+            .reject_modal(&mut self.content_sessions.pool, window, blocked)
+        {
+            return;
+        }
         if self.touch_input.deliver(
             &mut self.content_sessions.pool,
             &plan,

@@ -58,6 +58,8 @@ pub struct ChromeSettings {
     omnibar_search_template: Option<String>,
     /// The browser chords with the stored rebinds laid over the defaults.
     browser_chords: crate::shell_services::BrowserChords,
+    /// The stored drawer width and Stage floor, held to their ranges (D34).
+    drawer: crate::panes::DrawerSettings,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -125,6 +127,10 @@ impl ChromeSettings {
             omnibar_search: settings.omnibar_search.clone(),
             omnibar_search_template: settings.omnibar_search_template.clone(),
             browser_chords: crate::shell_services::BrowserChords::with_stored(&settings.key_chords),
+            drawer: crate::panes::DrawerSettings::from_stored(
+                settings.drawer_width,
+                settings.stage_floor,
+            ),
         }
     }
 
@@ -183,6 +189,7 @@ impl ChromeSettings {
         chrome.omnibar.search = self.omnibar_search.clone();
         chrome.omnibar.search_template = self.omnibar_search_template.clone();
         chrome.browser_chords = self.browser_chords.clone();
+        chrome.drawer = self.drawer;
     }
 }
 

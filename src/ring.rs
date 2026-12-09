@@ -292,6 +292,7 @@ pub fn ring_of(action: &Action) -> Ring {
         // these controls host-only also prevents a participant from typing into a
         // credential draft that happens to be visible.
         | ChoosePermission { .. }
+        | Ask(_)
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)
         | BackspaceAuthentication

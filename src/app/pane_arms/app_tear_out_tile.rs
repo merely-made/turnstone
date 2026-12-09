@@ -352,6 +352,8 @@ impl App {
                 }
             }
             self.events.push(AppEvent::WorkbenchTileClosed);
+            // An Ask goes with its tile (synthesis D35).
+            effects.extend(self.reject_asks_on_tile(target.member));
             effects.extend([
                 Effect::SaveSession,
                 Effect::SaveReadingPreferences,

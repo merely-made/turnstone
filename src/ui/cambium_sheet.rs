@@ -36,6 +36,13 @@ pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig
         .radio {{ color: var(--tabard-color-text); font-size: {z13:.2}px; }} \
         .toggle {{ color: var(--tabard-color-text); font-size: {z13:.2}px; }} \
         .radio.selected {{ color: var(--tabard-color-primary); }} \
+        .provenance-chip {{ padding: 6px 0; }} \
+        .provenance-line {{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--tabard-color-text); font-size: {z13:.2}px; }} \
+        .provenance-badge {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border: 1px solid var(--tabard-color-text-dim); border-radius: 5px; padding: 0 6px; font-size: {z12:.2}px; }} \
+        .provenance-chip .disclosure-trigger {{ color: var(--tabard-color-text-dim); background-color: transparent; border: 0; padding: 4px 0; font-size: {z12:.2}px; }} \
+        .provenance-evidence-row {{ padding: 2px 0; }} \
+        .provenance-evidence-key {{ display: block; color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
+        .provenance-evidence-value {{ display: block; color: var(--tabard-color-text); font-size: {z12:.2}px; white-space: normal; overflow-wrap: anywhere; }} \
         .slider-track {{ background-color: var(--tabard-color-text-dim); }} \
         .slider-thumb {{ background-color: var(--tabard-color-primary); border-color: var(--tabard-color-text-dim); }}"
     );

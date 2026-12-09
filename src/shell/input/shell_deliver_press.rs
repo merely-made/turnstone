@@ -37,10 +37,9 @@ impl Shell {
         if dispatch_primary_chrome_press(self, chrome_intent) {
             return;
         }
-        // A held user-agent callback is modal with respect to the page that
-        // requested it. A click outside the retained decision card is consumed
-        // rather than leaking through to content behind the prompt.
-        if reject_primary_modal_press(self) {
+        // An Ask is modal with respect to the page that raised it only: a
+        // press on that tile's page is consumed, a press anywhere else goes on.
+        if reject_primary_modal_press(self, (x, y)) {
             return;
         }
         // A press while the omnibar is open dismisses it and is swallowed, so
@@ -50,6 +49,16 @@ impl Shell {
         }
         if button != MouseButton::Left {
             self.leave_frame_focus();
+        }
+        // A press outside the Utility Drawer's overlay dismisses it and carries on.
+        if button == MouseButton::Left
+            && self
+                .outer_frames
+                .borrow_mut()
+                .get_mut(&0)
+                .is_some_and(|frame| frame.dismiss_overlay_outside(x, y))
+        {
+            self.request_redraw();
         }
         if button == MouseButton::Left
             && self.outer_press(0, (self.width.max(1), self.height.max(1)), x, y)
@@ -269,6 +278,7 @@ impl Shell {
                                             member,
                                             viewer,
                                         } => self.act(Action::SetViewerOverride { member, viewer }),
+                                        crate::inspector_pane::InspectorIntent::CopyCitation { text } => self.act(Action::CopyText(text)),
                                     }
                                 }
                             },

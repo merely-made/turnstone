@@ -68,40 +68,12 @@ pub(super) fn view(state: &State) -> GraphView {
         },
         State::request,
     );
-    let title = state
-        .record
-        .as_ref()
-        .map_or("Select a record to see its details.", |card| {
-            card.title.as_str()
-        });
-    let fields: Vec<GraphView> = state
-        .record
-        .iter()
-        .flat_map(|card| &card.values)
-        .map(|field| {
-            Box::new(el::<_, State, ()>(
-                "p",
-                format!("{}: {}", field.label, field.value),
-            )) as GraphView
-        })
-        .collect();
-    let details: GraphView = if matches!(state.model.status, ViewStatus::Ready)
-        && (!state.history.is_open() || state.record.is_some())
-    {
-        Box::new(
-            el::<_, State, ()>("section", (el("h3", title.to_owned()), el("div", fields)))
-                .attr("class", "resident-graph-detail")
-                .attr("data-compact", state.history.is_open().to_string())
-                .attr("aria-label", "Record details")
-                .attr("role", "region"),
-        )
-    } else {
-        Box::new(el::<_, State, ()>("div", ()).attr("style", "display:none"))
-    };
+    // The focused record is read in Inspect, which follows this pane's
+    // published record (synthesis D1, D7); the graph keeps the pane's height.
     let coop = (!state.history.is_pinned() && state.coop.is_open()).then(|| coop::view(state));
     let history = state.history.is_open().then(|| history::view(state));
     Box::new(
-        el::<_, State, ()>("div", (toolbar, history, graph, details, coop))
+        el::<_, State, ()>("div", (toolbar, history, graph, coop))
             .attr("class", "resident-graph")
             .attr("data-coop-observation", observation),
     )

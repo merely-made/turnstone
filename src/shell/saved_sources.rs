@@ -105,7 +105,7 @@ mod tests {
         {
             let mut rendered = retained.document_mut().document().clone();
             assert_eq!(rendered.address, document.address);
-            let prompt = rendered.blocks.remove(5);
+            let prompt = rendered.blocks.remove(3);
             assert!(matches!(
                 prompt,
                 inker::Block::Paragraph { spans }

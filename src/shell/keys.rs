@@ -55,6 +55,8 @@ mod canvas_shortcut_action;
 mod shell_cambium_key;
 #[path = "keys/shell_on_key_in_window.rs"]
 mod shell_on_key_in_window;
+#[path = "keys/shell_ask_key.rs"]
+mod shell_ask_key;
 use canvas_shortcut_action::canvas_shortcut_action;
 #[path = "keys/windows_virtual_key.rs"]
 mod windows_virtual_key;

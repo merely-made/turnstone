@@ -198,13 +198,7 @@ impl Shell {
         {
             self.host_file_drag.files.push(drag_path);
         }
-        if matches!(
-            self.app.omnibar.mode,
-            crate::ui::OmnibarMode::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
-                stage: crate::ui::SmolwebSubmissionStage::Body,
-                ..
-            })
-        ) {
+        if self.app.submission_body_ask().is_some() {
             const CAP: u64 = 64 * 1024 * 1024;
             let bytes = std::fs::metadata(path)
                 .ok()
@@ -244,13 +238,7 @@ impl Shell {
             self.cancel_host_file_drag();
             return;
         };
-        if matches!(
-            self.app.omnibar.mode,
-            crate::ui::OmnibarMode::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
-                stage: crate::ui::SmolwebSubmissionStage::Body,
-                ..
-            })
-        ) {
+        if self.app.submission_body_ask().is_some() {
             self.drop_file(x, y, first);
             return;
         }

@@ -28,7 +28,8 @@ pub(super) fn modal_touch_open(
         "retained UA admission is not native focus loss"
     );
     f.app
-        .user_agent_decision
-        .active_request()
-        .expect("actual App update opened the UA gate")
+        .asks
+        .iter()
+        .find_map(|ask| ask.kind.request())
+        .expect("actual App update opened the Ask")
 }

@@ -12,7 +12,7 @@ impl Shell {
     ) {
         let peek_keys = slot == 0
             && !self.app.omnibar.open
-            && !self.app.user_agent_decision.is_open()
+            && self.app.asks.focused().is_none()
             && self.chrome.focus_cards_visible()
             && self
                 .app
@@ -59,53 +59,14 @@ impl Shell {
                 return;
             }
         }
-        if let Some(decision) = self.app.user_agent_decision.active() {
-            let request = decision.request();
-            let action = match decision {
-                crate::user_agent_decision::PendingUserAgentDecision::Permission { .. } => {
-                    matches!(key, WinitKey::Named(WinitNamedKey::Escape)).then_some(
-                        Action::ChoosePermission {
-                            request,
-                            choice: crate::user_agent_decision::PermissionChoice::Dismiss,
-                        },
-                    )
-                },
-                crate::user_agent_decision::PendingUserAgentDecision::Authentication { .. } => {
-                    match key {
-                        WinitKey::Named(WinitNamedKey::Escape) => {
-                            Some(Action::CancelAuthentication { request })
-                        },
-                        WinitKey::Named(WinitNamedKey::Enter) => {
-                            Some(Action::SubmitAuthentication { request })
-                        },
-                        WinitKey::Named(WinitNamedKey::Tab) => {
-                            Some(Action::FocusAuthenticationField(
-                                match self.app.user_agent_decision.authentication.field {
-                                    crate::user_agent_decision::AuthenticationField::Username => {
-                                        crate::user_agent_decision::AuthenticationField::Password
-                                    },
-                                    crate::user_agent_decision::AuthenticationField::Password => {
-                                        crate::user_agent_decision::AuthenticationField::Username
-                                    },
-                                },
-                            ))
-                        },
-                        WinitKey::Named(WinitNamedKey::Backspace) => {
-                            Some(Action::BackspaceAuthentication)
-                        },
-                        WinitKey::Character(text) if text.as_str() == " " => {
-                            Some(Action::InsertAuthentication(" ".into()))
-                        },
-                        WinitKey::Character(text) if !self.ctrl && !self.alt => {
-                            Some(Action::InsertAuthentication(text.to_string()))
-                        },
-                        _ => None,
-                    }
-                },
-            };
-            if let Some(action) = action {
-                self.act(action);
-            }
+        // A focused Ask takes its own keys ahead of the page and the panes
+        // (synthesis D35); every other key falls through, so the chords still
+        // open the address line and leave the Ask pending.
+        if !self.app.omnibar.open
+            && self.app.asks.focused().is_some()
+            && let Some(action) = self.ask_key(key)
+        {
+            self.act(Action::Ask(action));
             return;
         }
         if !self.app.omnibar.open

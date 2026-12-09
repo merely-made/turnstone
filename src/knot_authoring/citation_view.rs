@@ -173,10 +173,14 @@ fn render(
             let title = group.passages[0].title.clone();
             let count = group.passages.len();
             let caption = format!("{count} of {total} passages");
+            let badge = crate::provenance_chip::Badge::of(&group.key).label();
             button_with(
                 (
                     el("span", title.clone()).attr("class", "knot-quote-source-title"),
                     el("span", caption).attr("class", "knot-quote-share-count"),
+                    el("span", badge)
+                        .attr("class", "knot-quote-share-count")
+                        .attr("data-provenance-badge", badge),
                 ),
                 move |state: &mut AuthoringState, _| {
                     if let Some(selection) = selection_for(state, revision) {

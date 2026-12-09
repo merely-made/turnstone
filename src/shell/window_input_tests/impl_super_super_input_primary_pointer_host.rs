@@ -73,8 +73,17 @@ impl super::super::super::input::PrimaryPointerHost for PrimaryPaneCaptureFixtur
         );
         self.record(routed);
     }
-    fn pointer_user_agent_decision_open(&self) -> bool {
-        self.content.app.user_agent_decision.is_open()
+    fn pointer_ask_holds_press(&self, position: (f32, f32)) -> bool {
+        crate::surface::hit_test(
+            &self.content.plan(),
+            self.content.app.focus,
+            position.0,
+            position.1,
+        )
+        .is_some_and(|hit| {
+            matches!(hit.kind, crate::surface::SurfaceKind::Content(node)
+                if self.content.app.asks.blocks_page_input(node))
+        })
     }
     fn pointer_has_foreign_capture(&self) -> bool {
         captured_mouse(&self.content.contents.pool)

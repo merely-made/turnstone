@@ -27,6 +27,8 @@ pub use owner::SharedApplicationSettingsOwner;
 
 mod binding;
 mod chords;
+mod chrome_placement;
+mod drawer;
 mod omnibar;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
@@ -94,6 +96,7 @@ fn shell_chrome_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> boo
         || a.shellbar_hidden != b.shellbar_hidden
         || a.key_chords != b.key_chords
         || omnibar::differs(a, b)
+        || drawer::differs(a, b)
 }
 
 /// Adapts Turnstone's application settings store to the host projection.
@@ -423,6 +426,8 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 value: SettingValue::Number(f64::from(self.settings.cascade_budget)),
             },
         ]);
+        specs.extend(self.drawer_specs());
+        specs.extend(self.chrome_placement_specs());
         specs.extend(self.omnibar_specs());
         specs.extend(self.chord_specs());
         Ok(specs)
@@ -435,10 +440,15 @@ impl SettingsProvider for ApplicationSettingsProvider {
         value: SettingValue,
     ) -> Result<(), SettingsError> {
         Self::check_reference(reference)?;
+        // Placement lives in its own file, so it never waits on this one.
+        if let Some(result) = self.apply_chrome_placement(setting_id, &value) {
+            return result;
+        }
         let mut candidate = self.current_write_base()?;
 
         if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
+            .or_else(|| Self::apply_drawer(&mut candidate, setting_id, &value))
         {
             result?;
             self.save_candidate(&candidate)?;

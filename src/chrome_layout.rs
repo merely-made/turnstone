@@ -47,6 +47,15 @@ mod tests {
     }
 }
 
+/// The widest the bar's centre pill grows, in layout pixels at zoom 1 (Unified
+/// UI 1). Read here and nowhere else, so a setting can take its place.
+pub const ADDRESS_PILL_MAX_WIDTH: f32 = 560.0;
+/// The least width each drag strip beside the pill keeps, at zoom 1, while
+/// the pill has any width left to give. A tiny bar has no strips.
+pub const ADDRESS_DRAG_STRIP_MIN: f32 = 24.0;
+/// The same on a compact bar, where the pill needs the room more.
+pub const ADDRESS_DRAG_STRIP_MIN_COMPACT: f32 = 12.0;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChromeLayout {

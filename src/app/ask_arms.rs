@@ -1,0 +1,307 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+//! The app's side of Asks (synthesis D35, D36, D38): opening one, the keys a
+//! focused Ask takes, and what rejecting one undoes. The store
+//! ([`crate::ask::AskStore`]) only says which Ask it was.
+
+use uuid::Uuid;
+
+use super::App;
+use crate::action::Effect;
+use crate::ask::{Ask, AskAction, AskAnchor, AskId, AskKind, AskRejection, DecisionControl};
+use crate::observe::AppEvent;
+
+impl App {
+    /// Queue `kind` on `anchor`. It takes the keys only when no other Ask
+    /// holds them and the address line is closed, so an Ask opening behind
+    /// someone's typing never steals a keystroke.
+    pub(crate) fn open_ask(&mut self, anchor: AskAnchor, kind: AskKind) -> AskId {
+        let id = self.asks.open(anchor, kind);
+        if self.asks.focused().is_none() && !self.omnibar.open {
+            self.asks.focus(anchor);
+        }
+        id
+    }
+
+    pub(super) fn ask_action(&mut self, action: AskAction) -> Vec<Effect> {
+        match action {
+            AskAction::Focus(anchor) => {
+                self.asks.focus(anchor);
+                vec![Effect::Redraw]
+            },
+            AskAction::Insert(text) if self.focused_is_decision() => {
+                self.decision_text(text)
+            },
+            AskAction::Backspace if self.focused_is_decision() => self.backspace_authentication(),
+            AskAction::Step(back) => self.step_focused_decision(back),
+            AskAction::Insert(text) => self.edit_focused_ask(|ask| ask.line.insert_str(&text)),
+            AskAction::Backspace => self.edit_focused_ask(|ask| ask.line.backspace()),
+            AskAction::Delete => self.edit_focused_ask(|ask| ask.line.delete()),
+            AskAction::Caret(step) => self.edit_focused_ask(|ask| {
+                if step < 0 {
+                    ask.line.move_left()
+                } else {
+                    ask.line.move_right()
+                }
+            }),
+            AskAction::Home => self.edit_focused_ask(|ask| ask.line.move_home()),
+            AskAction::End => self.edit_focused_ask(|ask| ask.line.move_end()),
+            AskAction::Commit => self.commit_focused_ask(),
+            AskAction::Reject => self.reject_focused_ask(),
+        }
+    }
+
+    fn focused_is_decision(&self) -> bool {
+        self.asks.focused().is_some_and(|ask| ask.kind.decision().is_some())
+    }
+
+    /// Typed text in a decision: a space presses the button the keys are on;
+    /// anything else goes into the sign-in draft.
+    fn decision_text(&mut self, text: String) -> Vec<Effect> {
+        let on_button = self
+            .asks
+            .focused()
+            .and_then(|ask| ask.kind.decision())
+            .and_then(|decision| decision.selected())
+            .is_some_and(|control| !matches!(control, DecisionControl::Field(_)));
+        match self.asks.focused().map(|ask| ask.id) {
+            Some(id) if text == " " && on_button => self.commit_decision(id),
+            _ => self.insert_authentication(text),
+        }
+    }
+
+    /// Edit the focused Ask's line. A kind that takes no line ignores typing,
+    /// and with no Ask focused nothing happens.
+    fn edit_focused_ask(&mut self, edit: impl FnOnce(&mut Ask) -> bool) -> Vec<Effect> {
+        let Some(ask) = self.asks.focused_mut() else {
+            return Vec::new();
+        };
+        if !ask.kind.takes_line() {
+            return Vec::new();
+        }
+        if edit(ask) {
+            ask.error = None;
+        }
+        vec![Effect::Redraw]
+    }
+
+    /// Enter on the focused Ask: each kind does what the address line did for
+    /// its mode, with the Ask's own line. A submission result is dismissed,
+    /// and a submission still in flight is cancelled with it, as closing the
+    /// address line over it did.
+    fn commit_focused_ask(&mut self) -> Vec<Effect> {
+        let Some(ask) = self.asks.focused() else {
+            return Vec::new();
+        };
+        let (id, kind, text) = (ask.id, ask.kind.clone(), ask.line.text().to_string());
+        match kind {
+            AskKind::SmolwebInput(prompt) => self.commit_smolweb_input(id, prompt, text),
+            AskKind::SmolwebSubmission(prompt) => self.commit_smolweb_submission(id, prompt, text),
+            AskKind::MicronForm(prompt) => self.commit_micron_form(id, prompt, text),
+            AskKind::GeminiTrust(prompt) => self.commit_gemini_trust(id, prompt, text),
+            AskKind::GeminiIdentity(prompt) => self.commit_gemini_identity(id, prompt),
+            AskKind::Decision(_) => self.commit_decision(id),
+            AskKind::SmolwebSubmissionResult(_) => {
+                self.asks.resolve(id);
+                let mut effects = self.perform_ask_rejection(kind.rejection());
+                effects.push(Effect::Redraw);
+                effects
+            },
+            _ => Vec::new(),
+        }
+    }
+
+    /// The next stage of a conversation takes the Ask's place on its anchor:
+    /// same id, same queue position, a fresh line, no refusal.
+    pub(crate) fn advance_ask(&mut self, id: AskId, kind: AskKind, line: String) {
+        if let Some(ask) = self.asks.get_mut(id) {
+            ask.kind = kind;
+            ask.line.set(line);
+            ask.error = None;
+        }
+    }
+
+    /// The submission Ask that takes a dropped file: the focused one when it
+    /// is composing a body, else the first waiting anywhere.
+    pub(crate) fn submission_body_ask(
+        &self,
+    ) -> Option<(AskId, crate::ui::SmolwebSubmissionPrompt)> {
+        let body = |ask: &Ask| match &ask.kind {
+            AskKind::SmolwebSubmission(prompt)
+                if prompt.stage == crate::ui::SmolwebSubmissionStage::Body =>
+            {
+                Some((ask.id, prompt.clone()))
+            },
+            _ => None,
+        };
+        self.asks
+            .focused()
+            .and_then(body)
+            .or_else(|| self.asks.iter().find_map(body))
+    }
+
+    fn submission_result_id(&self) -> Option<AskId> {
+        self.asks
+            .iter()
+            .find(|ask| matches!(ask.kind, AskKind::SmolwebSubmissionResult(_)))
+            .map(|ask| ask.id)
+    }
+
+    /// What a submission came back with. The "sending" result the form or
+    /// submission left on its anchor is updated in place; with none (it was
+    /// dismissed and so cancelled, or never shown) the result opens on the
+    /// submitting tile, or under the bar of the window when that tile is gone.
+    pub(crate) fn show_submission_result(
+        &mut self,
+        source: Option<Uuid>,
+        target: String,
+        message: String,
+    ) {
+        let kind = AskKind::SmolwebSubmissionResult(crate::ui::SmolwebSubmissionResult {
+            target,
+            message,
+        });
+        match self.submission_result_id() {
+            Some(id) => self.advance_ask(id, kind, String::new()),
+            None => {
+                let anchor =
+                    AskAnchor::for_member(source, |member| self.member_tile_open(member), 0);
+                self.open_ask(anchor, kind);
+            },
+        }
+    }
+
+    /// Change the words of the open submission result, if one is showing.
+    pub(crate) fn set_submission_result_message(&mut self, message: String) {
+        if let Some(AskKind::SmolwebSubmissionResult(result)) = self
+            .submission_result_id()
+            .and_then(|id| self.asks.get_mut(id))
+            .map(|ask| &mut ask.kind)
+        {
+            result.message = message;
+        }
+    }
+
+    /// Take the submission result away without cancelling anything: the
+    /// submission already finished.
+    pub(crate) fn close_submission_result(&mut self) {
+        if let Some(id) = self.submission_result_id() {
+            self.asks.resolve(id);
+        }
+    }
+
+    /// Whether some pane's workbench shows `member` in a tile.
+    pub(crate) fn member_tile_open(&self, member: Uuid) -> bool {
+        fn holds(node: &platen::TreeGeometry, member: Uuid) -> bool {
+            match node {
+                platen::TreeGeometry::Stack { members, .. } => members.contains(&member),
+                platen::TreeGeometry::Split { children, .. } => {
+                    children.iter().any(|branch| holds(&branch.node, member))
+                },
+            }
+        }
+        let lenses = self.lenses.iter().flatten();
+        self.frisket
+            .iter_leaves()
+            .chain(lenses.flat_map(|lens| lens.iter_leaves()))
+            .any(|(pane, _, _)| {
+                self.workbench_for_pane(pane)
+                    .and_then(|workbench| workbench.to_arrangement().1)
+                    .is_some_and(|geometry| holds(&geometry, member))
+            })
+    }
+
+    /// Escape with an Ask focused: remove it and undo what waited on it. With
+    /// none focused this does nothing, whatever is pending (D35).
+    fn reject_focused_ask(&mut self) -> Vec<Effect> {
+        let Some(ask) = self.asks.reject_focused() else {
+            return Vec::new();
+        };
+        let mut effects = self.perform_ask_rejection(ask.kind.rejection());
+        effects.push(Effect::Redraw);
+        effects
+    }
+
+    /// The tile showing `member` closed: every Ask on it is rejected (D35).
+    pub(crate) fn reject_asks_on_tile(&mut self, member: Uuid) -> Vec<Effect> {
+        self.reject_asks(|asks| asks.close_tile(member))
+    }
+
+    /// A window closed: its Asks are rejected as a tile's are.
+    pub(crate) fn reject_asks_on_window(&mut self, window: usize) -> Vec<Effect> {
+        self.reject_asks(|asks| asks.close_window(window))
+    }
+
+    /// A session is being replaced: its tiles' Asks are rejected, and window
+    /// Asks (a rename opened by a refused adoption) stay.
+    pub(crate) fn reject_tile_asks(&mut self) -> Vec<Effect> {
+        self.reject_asks(|asks| asks.close_all_tiles())
+    }
+
+    fn reject_asks(
+        &mut self,
+        take: impl FnOnce(&mut crate::ask::AskStore) -> Vec<Ask>,
+    ) -> Vec<Effect> {
+        let removed = take(&mut self.asks);
+        let mut effects = Vec::new();
+        for ask in removed {
+            effects.extend(self.perform_ask_rejection(ask.kind.rejection()));
+        }
+        effects
+    }
+
+    /// Carry out what rejecting an Ask asks of the app.
+    pub(crate) fn perform_ask_rejection(&mut self, rejection: AskRejection) -> Vec<Effect> {
+        match rejection {
+            AskRejection::FailContent {
+                node,
+                awaiting,
+                reason,
+            } => {
+                if self.content.get(node) != Some(&awaiting) {
+                    return Vec::new();
+                }
+                self.content.note_failed(node, reason.to_string());
+                self.events.push(AppEvent::ContentState {
+                    node,
+                    state: format!("failed: {reason}"),
+                });
+                vec![Effect::CloseContent { node }]
+            },
+            AskRejection::CancelSubmission => self
+                .active_smolweb_submission
+                .take()
+                .filter(|request| self.micron_submission_sources.remove(request).is_some())
+                .map(|request| vec![Effect::CancelMicronSubmission { request }])
+                .unwrap_or_default(),
+            // The page that asked is answered as a dismissal, as Escape on
+            // the old card answered it: nothing is granted, denied or kept.
+            AskRejection::DismissPermission(request) => vec![
+                Effect::AnswerPermissionRequest {
+                    request,
+                    answer: inker::PermissionAnswer::Dismiss,
+                    retention: crate::web_policy::PermissionRetention::OneShot,
+                },
+                Effect::Redraw,
+            ],
+            AskRejection::CancelAuthentication(request) => vec![
+                Effect::AnswerAuthenticationRequest {
+                    request,
+                    credentials: None,
+                    remember_for_process: false,
+                },
+                Effect::Redraw,
+            ],
+            AskRejection::Nothing => Vec::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "ask_arms_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "ask_arms_openers_tests.rs"]
+mod openers_tests;

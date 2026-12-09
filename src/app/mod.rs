@@ -77,6 +77,7 @@ mod source_capture_arms;
 #[cfg(test)]
 mod source_capture_persistence_tests;
 mod user_agent_decision_arms;
+mod ask_arms;
 
 pub use runtime_pool::{
     FormeRuntime, FormeRuntimeKey, FormeRuntimePool, GraphPaneViews, GraphRuntime, GraphRuntimePool,
@@ -131,10 +132,12 @@ pub struct App {
     /// Find in the captured active document. This is separate from the
     /// omnibar's graph recall and command lanes.
     pub document_find: crate::document_find::DocumentFindState,
-    /// Retained visible decisions for held web permission and authentication
-    /// callbacks. The shell retains the callbacks and policy authority; this
-    /// state is the controlled UI mirror and contains no durable credentials.
-    pub user_agent_decision: crate::user_agent_decision::UserAgentDecisionState,
+    /// Prompts waiting on the person (web permission and sign-in requests
+    /// among them; the shell keeps the engine callbacks and policy authority),
+    /// each anchored to the tile that asked or
+    /// to the window (synthesis D35, D36, D38). Data only: the reducer opens,
+    /// answers and rejects them, and the shell reads which one holds the keys.
+    pub asks: crate::ask::AskStore,
     /// Per-frame stage costs for the chrome path. Data only, like the rest of
     /// App: the shell writes its own stages into it during `render` and clears
     /// it once the frame is reported. It lives here rather than on Shell

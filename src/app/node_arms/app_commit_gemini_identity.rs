@@ -15,8 +15,10 @@ enum Landing {
 }
 
 impl App {
-    pub(super) fn commit_gemini_identity(
+    /// Enter on a Gemini identity Ask: mint the client identity and refetch.
+    pub(in crate::app) fn commit_gemini_identity(
         &mut self,
+        ask: crate::ask::AskId,
         input: crate::ui::GeminiIdentityPrompt,
     ) -> Vec<Effect> {
         let current = self
@@ -27,9 +29,7 @@ impl App {
                 crate::browse::still_current(canvas, input.node, &input.requested_url)
             });
         if !current {
-            self.omnibar = OmnibarState::default();
-            self.shell.close_omnibar();
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.asks.resolve(ask);
             return vec![Effect::Redraw];
         }
 
@@ -42,9 +42,7 @@ impl App {
         let origin = match bound {
             Ok(origin) => origin,
             Err(error) => {
-                self.omnibar = OmnibarState::default();
-                self.shell.close_omnibar();
-                self.focus = FocusTarget::Graph(self.default_graph_pane());
+                self.asks.resolve(ask);
                 if matches!(
                     self.content.get(input.node),
                     Some(crate::content::NodeContent::AwaitingIdentity)
@@ -73,9 +71,7 @@ impl App {
                 node: input.node,
                 state: format!("failed: {error}"),
             });
-            self.omnibar = OmnibarState::default();
-            self.shell.close_omnibar();
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.asks.resolve(ask);
             return vec![Effect::CloseContent { node: input.node }, Effect::Redraw];
         }
 
@@ -93,19 +89,19 @@ impl App {
             node: input.node,
             origin,
         });
-        self.omnibar = OmnibarState::default();
-        self.recall.clear();
-        self.recall_query.clear();
-        self.shell.close_omnibar();
-        self.focus = FocusTarget::Graph(self.default_graph_pane());
+        self.asks.resolve(ask);
         vec![fetch, Effect::SaveSession, Effect::Redraw]
     }
 
-    pub(super) fn commit_gemini_trust(
+    /// Enter on a Gemini trust Ask: replace the pinned certificate when the
+    /// typed line is `trust`.
+    pub(in crate::app) fn commit_gemini_trust(
         &mut self,
+        ask: crate::ask::AskId,
         input: crate::ui::GeminiTrustPrompt,
+        text: String,
     ) -> Vec<Effect> {
-        if !self.omnibar.text.trim().eq_ignore_ascii_case("trust") {
+        if !text.trim().eq_ignore_ascii_case("trust") {
             return vec![Effect::Redraw];
         }
         let current = self
@@ -116,9 +112,7 @@ impl App {
                 crate::browse::still_current(canvas, input.node, &input.requested_url)
             });
         if !current {
-            self.omnibar = OmnibarState::default();
-            self.shell.close_omnibar();
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.asks.resolve(ask);
             return vec![Effect::Redraw];
         }
 
@@ -132,11 +126,7 @@ impl App {
                 state: "requested".to_string(),
             });
         }
-        self.omnibar = OmnibarState::default();
-        self.recall.clear();
-        self.recall_query.clear();
-        self.shell.close_omnibar();
-        self.focus = FocusTarget::Graph(self.default_graph_pane());
+        self.asks.resolve(ask);
         vec![
             Effect::ReplaceGeminiTrust {
                 node: input.node,
@@ -345,10 +335,9 @@ impl App {
             return Vec::new();
         }
         self.active_smolweb_submission = None;
-        if let crate::ui::OmnibarMode::SmolwebSubmissionResult(result) = &mut self.omnibar.mode {
-            result.message = "Cancelled locally; the remote outcome may be unknown".into();
-            self.recompute_omnibar_suggestions();
-        }
+        self.set_submission_result_message(
+            "Cancelled locally; the remote outcome may be unknown".into(),
+        );
         vec![Effect::CancelMicronSubmission { request }]
     }
 

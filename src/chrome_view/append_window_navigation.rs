@@ -129,6 +129,38 @@ pub(super) fn append_window_navigation(
             .collect();
         let location =
             cambium::scope_navigation::scope_location(crumbs, field, scope_chrome_intent);
+        // The location sits in the middle of its zone, no wider than the
+        // pill's cap, between two empty strips. The strips inherit the bar's
+        // app region, so they drag the window wherever the bar is its title
+        // row. The pill gives up width before they do (its shrink weight in
+        // the sheet), so they keep their least width while the pill has any,
+        // and nothing in the zone can push the trailing controls off the bar.
+        // A tiny bar has no strips: what little room is left is the address.
+        let drag_strip = || -> ChromeView {
+            Box::new(
+                el::<_, ChromeState, ChromeIntent>("div", ())
+                    .attr("class", "address-drag-strip")
+                    .attr("aria-hidden", "true"),
+            )
+        };
+        let location: ChromeView = Box::new(
+            el::<_, ChromeState, ChromeIntent>(
+                "div",
+                if tiny {
+                    vec![location]
+                } else {
+                    vec![drag_strip(), location, drag_strip()]
+                },
+            )
+            .attr(
+                "class",
+                if compact {
+                    "address-zone address-zone-compact"
+                } else {
+                    "address-zone"
+                },
+            ),
+        );
         if let (Some(member), Some(command)) = (state.focused_node, state.page_media_action) {
             use crate::action::PageMediaCommand::*;
             let (label, accessible) = match command {

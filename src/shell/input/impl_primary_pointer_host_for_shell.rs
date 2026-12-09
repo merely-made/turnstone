@@ -44,8 +44,12 @@ impl PrimaryPointerHost for Shell {
     ) {
         self.window_mouse_input(0, appearance, position, phase, button);
     }
-    fn pointer_user_agent_decision_open(&self) -> bool {
-        self.app.user_agent_decision.is_open()
+    fn pointer_ask_holds_press(&self, position: (f32, f32)) -> bool {
+        crate::surface::hit_test(&self.surface_plan(), self.app.focus, position.0, position.1)
+            .is_some_and(|hit| {
+                matches!(hit.kind, crate::surface::SurfaceKind::Content(node)
+                    if self.app.asks.blocks_page_input(node))
+            })
     }
     fn pointer_has_foreign_capture(&self) -> bool {
         super::super::window_input::captured_mouse(&self.content_sessions.pool)

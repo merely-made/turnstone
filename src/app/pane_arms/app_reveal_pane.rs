@@ -3,13 +3,16 @@
 
 use super::*;
 
-/// The Stage's share of the split when the Utility Drawer first opens.
-const DRAWER_STAGE_SHARE: f32 = 0.70;
-
 impl App {
     /// Named navigation must reveal its destination, including from a maximized
     /// reader. Focus still belongs to the destination's graph or pane surface.
     pub(crate) fn reveal_pane(&mut self, pane: PaneId) {
+        // Showing a drawer tool opens the overlay when the window is too narrow to dock it.
+        if self.pane_content(pane).is_some_and(|content| {
+            crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
+        }) {
+            crate::panes::note_drawer_summoned();
+        }
         if let Some(space) = self.space_of(pane)
             && self.ensure_shared_space(space).is_ok()
             && let Some(layout) = self.space_mut(space)
@@ -299,7 +302,6 @@ impl App {
         let Some(frame) = self.frisket.workspace_mut() else {
             return vec![Effect::Redraw];
         };
-        let mut opened_new_drawer = false;
         let target = if visible {
             let Some(path) = crate::panes::workspace_bridge::path_for(
                 frame.workspace.tiled(),
@@ -333,7 +335,6 @@ impl App {
                 index,
             }
         } else {
-            opened_new_drawer = crate::panes::is_utility_drawer_kind(kind.as_str());
             workbench::DropTarget::Edge {
                 tile: workbench::TileId(main.0),
                 edge: workbench::Edge::Right,
@@ -347,9 +348,6 @@ impl App {
             .into(),
         );
         self.reveal_pane(if visible { main } else { pane });
-        if opened_new_drawer {
-            self.set_active_pane_divider(DRAWER_STAGE_SHARE);
-        }
         if visible && self.focus == crate::surface::FocusTarget::Pane(pane) {
             self.focus = if matches!(self.pane_content(main), Some(PaneContent::Orrery)) {
                 crate::surface::FocusTarget::Graph(main)
@@ -459,11 +457,6 @@ impl App {
         if placed {
             self.next_pane_id += 1;
             self.reveal_pane(id);
-            if drawer_target.is_none()
-                && definition.default_placement == crate::panes::PlacementPolicy::UtilityDrawer
-            {
-                self.set_active_pane_divider(DRAWER_STAGE_SHARE);
-            }
             self.index_pane_spaces();
             self.events
                 .push(AppEvent::PaneSummoned(definition.display_name.to_string()));

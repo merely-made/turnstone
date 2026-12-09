@@ -29,9 +29,37 @@ fn click(pane: &mut SettingsPane, selector: taproot::Selector) {
         .dispatch_click(nodes[0], cambium::PointerClick::at((0.0, 0.0)));
 }
 
-fn visible_draft(pane: &SettingsPane) -> Option<String> {
+const SHELLBAR_VISIBLE: &str = "chrome.shellbar.visible";
+
+/// The `Show shellbar` row's own toggle. Settings has other toggle rows (the
+/// Rail and tabs placement rows), and a toggle carries no setting id itself,
+/// so the control is found through its row's `data-setting`.
+fn shellbar_toggle(pane: &SettingsPane) -> genet_scripted_dom::NodeId {
     let dom = pane.dom_ref();
-    let toggle = dom.all_with_class(dom.document(), "toggle")[0];
+    let rows: Vec<_> = dom
+        .all_with_class(dom.document(), "setting-row")
+        .into_iter()
+        .filter(|&row| {
+            dom.attribute(row, &Namespace::default(), &LocalName::from("data-setting"))
+                == Some(SHELLBAR_VISIBLE)
+        })
+        .collect();
+    assert_eq!(rows.len(), 1, "one Show shellbar row");
+    let toggles = dom.all_with_class(rows[0], "toggle");
+    assert_eq!(toggles.len(), 1, "selector must identify one actual control");
+    toggles[0]
+}
+
+fn click_toggle(pane: &mut SettingsPane) {
+    let toggle = shellbar_toggle(pane);
+    let _: Vec<()> = pane
+        .runner
+        .dispatch_click(toggle, cambium::PointerClick::at((0.0, 0.0)));
+}
+
+fn visible_draft(pane: &SettingsPane) -> Option<String> {
+    let toggle = shellbar_toggle(pane);
+    let dom = pane.dom_ref();
     dom.attribute(
         toggle,
         &Namespace::default(),
@@ -40,16 +68,12 @@ fn visible_draft(pane: &SettingsPane) -> Option<String> {
     .map(str::to_owned)
 }
 
-fn toggle_selector() -> taproot::Selector {
-    taproot::Selector::class("toggle")
-}
-
 fn apply_selector() -> taproot::Selector {
-    taproot::Selector::class("setting-apply").with_attr("data-setting", "chrome.shellbar.visible")
+    taproot::Selector::class("setting-apply").with_attr("data-setting", SHELLBAR_VISIBLE)
 }
 
 fn draft_toggle_off(pane: &mut SettingsPane) {
-    click(pane, toggle_selector());
+    click_toggle(pane);
     assert_eq!(visible_draft(pane).as_deref(), Some("false"));
 }
 
@@ -85,7 +109,7 @@ fn same_domain_aba(first: &mut SettingsPane, second: &mut SettingsPane) {
     // Change the same domain away and back. The committed value equals the
     // pane's original baseline, while the owner's revision has advanced twice.
     for _ in 0..2 {
-        click(second, toggle_selector());
+        click_toggle(second);
         apply_toggle(second);
     }
     assert_eq!(second.settings().shellbar_hidden, false);
@@ -131,17 +155,14 @@ fn explicit_discard_and_reload_resets_conflicted_draft_before_next_apply() {
         .session
         .clone();
     let reset_generation = session.snapshot().reset_generation;
-    let toggle = taproot::matching_estimated_fixture(&*first.dom_ref(), &toggle_selector())[0];
+    let toggle = shellbar_toggle(&first);
     click(
         &mut first,
         taproot::Selector::class("setting-reload").with_attr("data-action", "reload-settings"),
     );
     assert_eq!(visible_draft(&first).as_deref(), Some("true"));
     assert!(session.snapshot().reset_generation > reset_generation);
-    assert_eq!(
-        taproot::matching_estimated_fixture(&*first.dom_ref(), &toggle_selector()),
-        vec![toggle]
-    );
+    assert_eq!(shellbar_toggle(&first), toggle);
 
     draft_toggle_off(&mut first);
     apply_toggle(&mut first);

@@ -345,11 +345,20 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 23);
-    // The four Omnibar rows follow the six application rows (D22), then one
-    // row for each browser chord (D24).
-    assert!(specs[10..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
-    let omnibar: Vec<&str> = specs[6..10].iter().map(|spec| spec.id.as_str()).collect();
+    assert_eq!(specs.len(), 29);
+    // After the six application rows come the two drawer numbers (D34) and
+    // the four placement rows that left the Panes menu, then the four Omnibar
+    // rows (D22), then one row for each browser chord (D24).
+    let ids = |range: std::ops::Range<usize>| -> Vec<&str> {
+        specs[range].iter().map(|spec| spec.id.as_str()).collect()
+    };
+    assert_eq!(ids(6..8), ["chrome.drawer.width", "chrome.stage.floor"]);
+    assert_eq!(
+        ids(8..12),
+        ["chrome.rail.visible", "chrome.tabs.visible", "chrome.toolbar.edge", "chrome.tabs.edge"]
+    );
+    assert!(specs[16..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    let omnibar = ids(12..16);
     assert_eq!(
         omnibar,
         ["omnibar.enter.page", "omnibar.enter.map", "omnibar.search", "omnibar.search.template"]

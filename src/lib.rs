@@ -29,6 +29,7 @@ pub mod alembic_workshop;
 pub mod app;
 mod appearance;
 mod arrange_pane;
+pub mod ask;
 pub mod behaviors;
 mod browse;
 pub mod browsing_trail;
@@ -114,6 +115,7 @@ pub mod knot_document_surface;
 #[cfg(feature = "authoring")]
 mod knot_saved_citations;
 pub mod launch;
+mod provenance_chip;
 pub mod linked_queries;
 mod node_view;
 pub mod nomadnet;

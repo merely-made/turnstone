@@ -467,11 +467,13 @@ impl ApplicationHandler for Shell {
             // Action (`OmnibarInsert`, the same path a future paste takes).
             WindowEvent::Ime(ime) => {
                 super::super::controller_input::trace_native_ime(0, &ime);
-                if self.app.user_agent_decision.is_open() {
-                    if self.app.user_agent_decision.accepts_text()
+                // An Ask that has the keys takes the commit; its composition
+                // is not shown yet.
+                if !self.app.omnibar.open && self.app.asks.focused().is_some() {
+                    if self.app.asks.focused().is_some_and(|ask| ask.accepts_text())
                         && let Ime::Commit(s) = ime
                     {
-                        self.act(Action::InsertAuthentication(s));
+                        self.act(Action::Ask(crate::ask::AskAction::Insert(s)));
                     }
                     return;
                 }

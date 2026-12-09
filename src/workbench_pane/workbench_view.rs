@@ -96,6 +96,14 @@ pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
                         reading_toolbar(state, i),
                     )) as WbView,
                     Box::new(placed_with(
+                        Placement::new(cell.ask_rect.x - cell.rect.x, cell.ask_rect.y - cell.rect.y),
+                        format!(
+                            "width:{}px;height:{}px;overflow:hidden;",
+                            cell.ask_rect.w, cell.ask_rect.h
+                        ),
+                        ask_band(state, i),
+                    )) as WbView,
+                    Box::new(placed_with(
                         Placement::new(cell.body.x - cell.rect.x, cell.body.y - cell.rect.y),
                         format!(
                             "width:{}px;height:{}px;overflow:hidden;",

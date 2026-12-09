@@ -116,7 +116,7 @@ fn long_reader_body_and_quote_are_bounded_without_truncating_canonical_unicode()
     let doc = document(&content, &target).unwrap();
     let inker::Block::Quote {
         blocks: quote_blocks,
-    } = &doc.blocks[4]
+    } = &doc.blocks[2]
     else {
         panic!("selected quotation")
     };
@@ -135,7 +135,7 @@ fn long_reader_body_and_quote_are_bounded_without_truncating_canonical_unicode()
             text.as_str()
         })
         .collect();
-    let body: Vec<&str> = doc.blocks[5..doc.blocks.len() - 1]
+    let body: Vec<&str> = doc.blocks[3..doc.blocks.len() - 1]
         .iter()
         .map(|block| {
             let inker::Block::Paragraph { spans } = block else {
@@ -165,4 +165,33 @@ fn long_reader_body_and_quote_are_bounded_without_truncating_canonical_unicode()
     let parts = display_parts(&unbroken);
     assert!(parts.iter().all(|part| part.len() <= DISPLAY_BLOCK_BYTES));
     assert_eq!(parts.concat(), unbroken);
+}
+
+#[test]
+fn the_reader_page_names_host_time_and_badge_and_shows_no_digest() {
+    let annotation = "blake3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let entry = entry(
+        key(uuid::Uuid::new_v4(), &format!("sealed-v1:{annotation}")),
+        0,
+        "the full retained body",
+        "Capture",
+    );
+    let content = entry.content.unwrap();
+    let target = Target {
+        key: entry.admission.key,
+        text_hash: content.text_hash.clone(),
+        selector: None,
+    };
+    let rendered = document(&content, &target).unwrap();
+    let inker::Block::Paragraph { spans } = &rendered.blocks[1] else {
+        panic!("provenance line under the title")
+    };
+    let [inker::InlineSpan::Text(line)] = spans.as_slice() else {
+        panic!("one plain line")
+    };
+    assert!(line.starts_with("saved.test · "), "{line}");
+    assert!(line.ends_with(" · Sealed"), "{line}");
+    assert!(!line.contains("aaaaaaaa") && !line.contains("blake3") && !line.contains("T00:"));
+    // What is stored and opened is unchanged.
+    assert_eq!(rendered.address, address(&target).unwrap());
 }

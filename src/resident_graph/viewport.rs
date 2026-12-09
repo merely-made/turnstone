@@ -4,7 +4,7 @@
 use cambium::{SurfaceEffect, SurfaceViewport};
 use mere_view::ViewStatus;
 
-use super::{COMPACT_DETAIL_HEIGHT, DETAIL_HEIGHT, GraphSession, State};
+use super::{GraphSession, State};
 
 const TOOLBAR_HEIGHT: u32 = 32;
 const HISTORY_HEIGHT: u32 = 80;
@@ -23,20 +23,15 @@ impl GraphSession {
             } else {
                 0
             };
-            let (history, details) = if state.history.is_open() {
-                let details = if state.record.is_some() {
-                    COMPACT_DETAIL_HEIGHT
-                } else {
-                    0
-                };
-                (HISTORY_HEIGHT, details)
+            let history = if state.history.is_open() {
+                HISTORY_HEIGHT
             } else {
-                (0, DETAIL_HEIGHT)
+                0
             };
             (
                 width,
                 height
-                    .saturating_sub(details + TOOLBAR_HEIGHT + controls + history)
+                    .saturating_sub(TOOLBAR_HEIGHT + controls + history)
                     .max(1),
             )
         };

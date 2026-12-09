@@ -309,7 +309,9 @@ impl App {
     pub(super) fn open_omnibar(&mut self, command: bool) -> Vec<Effect> {
         self.reading.scope.editing_location = false;
         let command = command || self.session_load_refused();
-        let mut effects = self.cancel_smolweb_conversation();
+        // The address line takes the keys; every Ask stays pending (D35).
+        self.asks.blur();
+        let mut effects = Vec::new();
         let target = self.fallback_shell_context();
         self.shell.begin_omnibar(target);
         self.omnibar = OmnibarState {
@@ -330,7 +332,7 @@ impl App {
     }
 
     pub(super) fn open_place_status(&mut self) -> Vec<Effect> {
-        let mut effects = self.cancel_smolweb_conversation();
+        let mut effects = Vec::new();
         let target = self.fallback_shell_context();
         self.shell.begin_omnibar(target);
         self.recall.clear();
@@ -357,7 +359,7 @@ impl App {
         if !matches!(self.place, crate::place::PlaceState::Offline { .. }) {
             return vec![Effect::Redraw];
         }
-        let mut effects = self.cancel_smolweb_conversation();
+        let mut effects = Vec::new();
         let target = self.fallback_shell_context();
         self.shell.begin_omnibar(target);
         self.recall.clear();
@@ -376,7 +378,7 @@ impl App {
 
     pub(super) fn close_omnibar(&mut self) -> Vec<Effect> {
         self.reading.scope.editing_location = false;
-        let mut effects = self.cancel_smolweb_conversation();
+        let mut effects = Vec::new();
         let focus = self.focus_after_omnibar();
         self.omnibar = OmnibarState::default();
         // Drop the recall cache with the line it answered; a reopened omnibar
@@ -401,6 +403,8 @@ impl App {
         effects
     }
 
+    /// Dead: the six prompts are Asks now, so no mode is left to cancel.
+    /// Its three outside callers go with the modes in step 7.
     pub(super) fn cancel_smolweb_conversation(&mut self) -> Vec<Effect> {
         if matches!(self.omnibar.mode, OmnibarMode::SmolwebSubmissionResult(_)) {
             let effects = self

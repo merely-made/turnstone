@@ -323,6 +323,9 @@ impl Shell {
                         crate::inspector_pane::InspectorIntent::SetViewer { member, viewer } => {
                             out.push(Action::SetViewerOverride { member, viewer })
                         },
+                        crate::inspector_pane::InspectorIntent::CopyCitation { text } => {
+                            out.push(Action::CopyText(text))
+                        },
                     }
                 }
             },

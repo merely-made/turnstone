@@ -35,6 +35,9 @@ struct LiveSettingsState {
     snapshot: ChromeSettings,
     catalog_applied: bool,
     actions: std::collections::VecDeque<crate::action::Action>,
+    /// The chrome placement last read from the provider's data root. A
+    /// placement row that changes it queues the shell's own layout action.
+    chrome_layout: Option<crate::chrome_layout::ChromeLayout>,
     notice: Option<String>,
     pack_settings: PackSettings,
     pack_edits: Vec<PackEdit>,
@@ -49,6 +52,7 @@ impl LiveSettingsHandle {
             snapshot: ChromeSettings::from(settings),
             catalog_applied: false,
             actions: Default::default(),
+            chrome_layout: None,
             notice: None,
             pack_settings: PackSettings::default(),
             pack_edits: Vec::new(),
@@ -188,6 +192,17 @@ impl LiveSettingsHandle {
         }
         state.snapshot = next;
         state.catalog_applied = true;
+        // The first reading only records. The shell loaded the same file at
+        // launch, and the snapshot above must not carry placement: the shell
+        // reapplies that snapshot, which would undo the Rail's own toggle.
+        if let Some(layout) = provider.chrome_layout() {
+            if state.chrome_layout.is_some_and(|known| known != layout) {
+                state
+                    .actions
+                    .push_back(crate::action::Action::SetChromeLayout(layout));
+            }
+            state.chrome_layout = Some(layout);
+        }
     }
 
     pub(crate) fn apply_provider(&self, provider: &ApplicationSettingsProvider) {

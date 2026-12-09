@@ -361,8 +361,8 @@ impl Shell {
             },
             Step::Omnibar { command } => self.act(Action::OmnibarOpen { command: *command }),
             Step::Type(text) => {
-                if self.app.user_agent_decision.is_open() {
-                    if self.app.user_agent_decision.accepts_text() {
+                if let Some(ask) = self.app.asks.focused().filter(|ask| ask.kind.decision().is_some()) {
+                    if ask.accepts_text() {
                         self.act(Action::InsertAuthentication(text.clone()));
                     } else {
                         return Err("type: the active decision has no text field".into());
@@ -383,8 +383,8 @@ impl Shell {
                 }
             },
             Step::Insert(text) => {
-                if self.app.user_agent_decision.is_open() {
-                    if self.app.user_agent_decision.accepts_text() {
+                if let Some(ask) = self.app.asks.focused().filter(|ask| ask.kind.decision().is_some()) {
+                    if ask.accepts_text() {
                         self.act(Action::InsertAuthentication(text.clone()));
                     } else {
                         return Err("insert: the active decision has no text field".into());

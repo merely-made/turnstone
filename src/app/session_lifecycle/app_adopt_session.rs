@@ -304,7 +304,9 @@ impl App {
         // Session-scoped view state resets.
         self.omnibar = OmnibarState::default();
         self.document_find = crate::document_find::DocumentFindState::default();
-        self.user_agent_decision = crate::user_agent_decision::UserAgentDecisionState::default();
+        // Tile Asks belonged to the session that left. A window Ask (a rename
+        // opened by a refused adoption) stays (Claude's reading, not ruled).
+        let _ = self.asks.close_all_tiles();
         self.focus = FocusTarget::Graph(self.default_graph_pane());
         self.active_pane = None;
         self.maximized = None;

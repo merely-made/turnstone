@@ -4,15 +4,14 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // SPDX-License-Identifier: MPL-2.0
 
-//! Retained, app-owned state for web permission and authentication decisions.
+//! What a web permission or authentication request is, for the Ask that shows it.
 //!
 //! The shell owns the pending backend callbacks and profile policy service.
-//! This module holds only the visible request identity, public origin or
-//! protection-space description, and a short-lived credential draft. Secret
+//! The Ask store ([`crate::ask::AskStore`]) holds each pending request; this
+//! module holds only the request identity, public origin or protection-space
+//! description, and the shape of a short-lived credential draft. Secret
 //! text uses [`crate::action::SensitiveString`], whose debug representation is
 //! always redacted, and is never projected through observation.
-
-use std::collections::VecDeque;
 
 use inker::{PermissionDescriptor, UserAgentRequestId};
 use uuid::Uuid;
@@ -168,181 +167,10 @@ impl AuthenticationDraft {
         "\u{2022}".repeat(self.password.as_str().chars().count())
     }
 
-    fn active_mut(&mut self) -> &mut SensitiveString {
+    pub(crate) fn active_mut(&mut self) -> &mut SensitiveString {
         match self.field {
             AuthenticationField::Username => &mut self.username,
             AuthenticationField::Password => &mut self.password,
         }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UserAgentDecisionState {
-    pending: VecDeque<PendingUserAgentDecision>,
-    pub authentication: AuthenticationDraft,
-    pub submitting: Option<UserAgentRequestKey>,
-    pub error: Option<String>,
-}
-
-impl UserAgentDecisionState {
-    pub fn active(&self) -> Option<&PendingUserAgentDecision> {
-        self.pending.front()
-    }
-
-    pub fn active_request(&self) -> Option<UserAgentRequestKey> {
-        self.active().map(PendingUserAgentDecision::request)
-    }
-
-    pub fn len(&self) -> usize {
-        self.pending.len()
-    }
-
-    pub fn is_open(&self) -> bool {
-        !self.pending.is_empty()
-    }
-
-    pub fn accepts_text(&self) -> bool {
-        matches!(
-            self.active(),
-            Some(PendingUserAgentDecision::Authentication { .. })
-        ) && self.submitting.is_none()
-    }
-
-    pub fn receive(&mut self, decision: PendingUserAgentDecision) -> bool {
-        let request = decision.request();
-        if self
-            .pending
-            .iter()
-            .any(|pending| pending.request() == request)
-        {
-            return false;
-        }
-        let was_empty = self.pending.is_empty();
-        self.pending.push_back(decision);
-        if was_empty {
-            self.authentication = AuthenticationDraft::default();
-            self.error = None;
-        }
-        true
-    }
-
-    pub fn begin(&mut self, request: UserAgentRequestKey) -> bool {
-        if self.active_request() != Some(request) || self.submitting.is_some() {
-            return false;
-        }
-        self.submitting = Some(request);
-        self.error = None;
-        true
-    }
-
-    pub fn finish(
-        &mut self,
-        request: UserAgentRequestKey,
-        terminal: bool,
-        error: Option<String>,
-    ) -> bool {
-        if self.submitting == Some(request) {
-            self.submitting = None;
-        }
-        if terminal {
-            let changed = self.remove(request);
-            // The callback is gone even when durable policy persistence
-            // failed. Do not pin that terminal error onto the next queued
-            // request; the sanitized outcome event carries the failure.
-            self.error = None;
-            changed
-        } else if self.active_request() == Some(request) {
-            self.error = error;
-            true
-        } else {
-            false
-        }
-    }
-
-    pub fn remove(&mut self, request: UserAgentRequestKey) -> bool {
-        let Some(index) = self
-            .pending
-            .iter()
-            .position(|pending| pending.request() == request)
-        else {
-            return false;
-        };
-        let active_changed = index == 0;
-        self.pending.remove(index);
-        if active_changed {
-            self.authentication = AuthenticationDraft::default();
-            self.error = None;
-        }
-        if self.submitting == Some(request) {
-            self.submitting = None;
-        }
-        true
-    }
-
-    pub fn clear_node(&mut self, node: Uuid) -> Vec<UserAgentRequestKey> {
-        let active = self.active_request();
-        let removed = self
-            .pending
-            .iter()
-            .filter_map(|pending| {
-                let request = pending.request();
-                (request.node == node).then_some(request)
-            })
-            .collect::<Vec<_>>();
-        self.pending
-            .retain(|pending| pending.request().node != node);
-        if active.is_some_and(|request| request.node == node) {
-            self.authentication = AuthenticationDraft::default();
-            self.error = None;
-        }
-        if self.submitting.is_some_and(|request| request.node == node) {
-            self.submitting = None;
-        }
-        removed
-    }
-
-    pub fn focus_authentication(&mut self, field: AuthenticationField) -> bool {
-        if !self.accepts_text() {
-            return false;
-        }
-        let changed = self.authentication.field != field;
-        self.authentication.field = field;
-        changed
-    }
-
-    pub fn toggle_authentication_field(&mut self) -> bool {
-        let field = match self.authentication.field {
-            AuthenticationField::Username => AuthenticationField::Password,
-            AuthenticationField::Password => AuthenticationField::Username,
-        };
-        self.focus_authentication(field)
-    }
-
-    pub fn insert_authentication(&mut self, text: &str) -> bool {
-        if !self.accepts_text() || text.is_empty() {
-            return false;
-        }
-        self.authentication.active_mut().push_str(text);
-        self.error = None;
-        true
-    }
-
-    pub fn backspace_authentication(&mut self) -> bool {
-        if !self.accepts_text() {
-            return false;
-        }
-        let changed = self.authentication.active_mut().pop().is_some();
-        if changed {
-            self.error = None;
-        }
-        changed
-    }
-
-    pub fn toggle_remember_for_process(&mut self) -> bool {
-        if !self.accepts_text() {
-            return false;
-        }
-        self.authentication.remember_for_process = !self.authentication.remember_for_process;
-        true
     }
 }

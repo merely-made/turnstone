@@ -30,7 +30,6 @@ pub(crate) const SOURCE_SCHEMA: &str = "turnstone.invited-graph.v1";
 pub(crate) const LABEL: &str = "Invited graph";
 const GRAPH_LEAF: u64 = 0x636f_6f70;
 const CONTROL_HEIGHT: u32 = 232;
-const DETAIL_HEIGHT: u32 = 104;
 const CSS: &str = "
 .graph-coop-guest-controls { box-sizing: border-box; height: 232px; flex-shrink: 0; overflow: auto; }
 .graph-coop-guest-controls .coop-panel { display: flex; flex-wrap: wrap; column-gap: 8px; align-items: center; }
@@ -385,21 +384,9 @@ fn view(state: &State) -> Child<State> {
         State::request,
     );
 
+    // The focused record is read in Inspect, which follows this pane's
+    // published record (synthesis D1, D7).
     let record = state.record();
-    let detail = matches!(state.model.status, ViewStatus::Ready).then(|| {
-        let title = record.map_or("Select a record to see its details.", |card| &card.title);
-        let fields: Vec<Child<State>> = record
-            .into_iter()
-            .flat_map(|card| &card.values)
-            .map(|field| {
-                Box::new(el("p", format!("{}: {}", field.label, field.value))) as Child<State>
-            })
-            .collect();
-        el("section", (el("h3", title.to_owned()), fields))
-            .attr("class", "resident-graph-detail")
-            .attr("aria-label", "Record details")
-            .attr("role", "region")
-    });
     let observation = controls::observe(
         state.panel.as_ref(),
         &state.model,
@@ -407,7 +394,7 @@ fn view(state: &State) -> Child<State> {
         record,
     );
     Box::new(
-        el("div", (controls, graph, detail))
+        el("div", (controls, graph))
             .attr("class", "resident-graph")
             .attr("data-coop-observation", observation),
     )
@@ -519,7 +506,7 @@ impl RetainedSurfaceSession for Session {
         let size = (
             viewport.width.max(1.0) as u32,
             (viewport.height as u32)
-                .saturating_sub(DETAIL_HEIGHT + CONTROL_HEIGHT)
+                .saturating_sub(CONTROL_HEIGHT)
                 .max(96),
         );
         let changed = self.dirty.swap(false, Ordering::AcqRel);

@@ -293,25 +293,18 @@ pub fn document(content: &Content, target: &Target) -> Result<inker::EngineDocum
         level: 1,
         spans: vec![inker::InlineSpan::Text(content.title.clone())],
     });
-    for metadata in [
-        format!("Saved from {}", content.origin),
-        format!("Captured {}", crate::place::utc_ms(content.captured_at_ms)),
-        format!(
-            "Saved version: {}",
-            target
-                .key
-                .annotation_manifest
-                .strip_prefix("blake3:")
-                .unwrap_or(&target.key.annotation_manifest)
-                .chars()
-                .take(12)
-                .collect::<String>()
-        ),
-    ] {
-        blocks.push(inker::Block::Paragraph {
-            spans: vec![inker::InlineSpan::Text(metadata)],
-        });
-    }
+    // One readable line under the title: host, local time, badge. The exact
+    // address, UTC time and digests are the Inspector's `Evidence & Digests`.
+    let chip = crate::provenance_chip::ProvenanceChip::saved(
+        "",
+        target,
+        None,
+        Some(content),
+        crate::provenance_chip::system_zone(),
+    );
+    blocks.push(inker::Block::Paragraph {
+        spans: vec![inker::InlineSpan::Text(chip.collapsed_text())],
+    });
     if let Some(quote) = selected {
         blocks.push(inker::Block::Quote {
             blocks: display_parts(&quote)

@@ -132,6 +132,12 @@ pub(crate) use forest_lines::{forest_lines, forest_nodes};
 #[path = "a11y/matches_lines.rs"]
 mod matches_lines;
 pub(crate) use matches_lines::matches_lines;
+#[path = "a11y/project_asks.rs"]
+mod project_asks;
+use project_asks::{ask_line_focus, project_asks};
+#[cfg(test)]
+#[path = "a11y/ask_tests.rs"]
+mod ask_tests;
 #[path = "a11y/host_input_focus.rs"]
 mod host_input_focus;
 pub(crate) use host_input_focus::host_input_focus;

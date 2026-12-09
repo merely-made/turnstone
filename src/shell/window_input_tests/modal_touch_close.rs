@@ -13,5 +13,5 @@ pub(super) fn modal_touch_close(
             kind: "permission",
             reason: "test-withdrawal",
         });
-    assert!(!f.app.user_agent_decision.is_open());
+    assert!(!f.app.asks.blocks_page_input(request.node));
 }

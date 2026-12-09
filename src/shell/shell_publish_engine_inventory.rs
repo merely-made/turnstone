@@ -331,7 +331,7 @@ impl Shell {
         if self.outer_focus.is_some()
             && !self.app.omnibar.open
             && !self.app.document_find.open
-            && !self.app.user_agent_decision.is_open()
+            && self.app.asks.focused().is_none()
         {
             return false;
         }
@@ -339,7 +339,7 @@ impl Shell {
             || window_input::document_accepts_ime(&self.content_sessions.pool, self.app.focus, 0)
             || self.app.omnibar.open
             || self.app.document_find.open
-            || self.app.user_agent_decision.accepts_text()
+            || self.app.asks.focused().is_some_and(|ask| ask.accepts_text())
     }
 
     pub(super) fn sync_ime_allowed(&self) {
@@ -350,7 +350,7 @@ impl Shell {
             let window = lens.ordinal as u64 + 1;
             let host_editor = self.app.omnibar.open
                 || self.app.document_find.open
-                || self.app.user_agent_decision.is_open();
+                || self.app.asks.focused().is_some();
             lens.window.set_ime_allowed(
                 !host_editor
                     && (self.pane_text_in_window(window)
@@ -403,7 +403,7 @@ impl Shell {
     pub(super) fn document_ime_cursor_area(&self, window: u64) -> Option<crate::surface::Rect> {
         if self.app.omnibar.open
             || self.app.document_find.open
-            || self.app.user_agent_decision.is_open()
+            || self.app.asks.focused().is_some()
             || frame_keys::header_focus_in_window(
                 self.outer_focus.as_ref(),
                 window,

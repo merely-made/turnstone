@@ -440,7 +440,7 @@ impl Shell {
         text: Option<&str>,
     ) {
         let host_editor = self.app.omnibar.open
-            || self.app.user_agent_decision.is_open()
+            || self.app.asks.focused().is_some()
             || self.app.document_find.open;
         if window != 0 && host_editor {
             return;
@@ -473,7 +473,7 @@ impl Shell {
         }
         if window != 0
             && (self.app.omnibar.open
-                || self.app.user_agent_decision.is_open()
+                || self.app.asks.focused().is_some()
                 || self.app.document_find.open)
         {
             return false;
@@ -492,6 +492,10 @@ impl Shell {
         local: (f32, f32),
         delta: (f32, f32),
     ) -> bool {
+        // A tile with an Ask takes no page input (D35); other tiles still do.
+        if self.app.asks.blocks_page_input(node) {
+            return false;
+        }
         if super::window_input::wheel_zoom(
             window,
             self.ctrl,

@@ -79,7 +79,6 @@ impl Shell {
         if !focused
             || self.app.omnibar.open
             || self.app.document_find.open
-            || self.app.user_agent_decision.is_open()
         {
             return Err(
                 "click-content-window requires the focused native window and no host editor".into(),
@@ -96,8 +95,11 @@ impl Shell {
             position,
         )
         .ok_or("click-content-window misses content")?;
-        if !matches!(hit.kind, crate::surface::SurfaceKind::Content(_)) {
+        let crate::surface::SurfaceKind::Content(hit_node) = hit.kind else {
             return Err("click-content-window hit is not document content".into());
+        };
+        if self.app.asks.blocks_page_input(hit_node) {
+            return Err("click-content-window hit a tile that has an Ask".into());
         }
         // The same native mouse prelude, focus admission and content dispatch
         // used by a lens press. Release keeps its exact captured appearance.
@@ -152,7 +154,7 @@ impl Shell {
         if window != 0
             && (self.app.omnibar.open
                 || self.app.document_find.open
-                || self.app.user_agent_decision.is_open())
+                || self.app.asks.focused().is_some())
         {
             return Err("a primary host editor owns keyboard input".into());
         }

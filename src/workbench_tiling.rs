@@ -35,6 +35,8 @@ pub const WB_SEAM: f32 = crate::pane::DIVIDER_WIDTH;
 pub struct CellPlacement {
     pub chrome_scale: f32,
     pub reading_toolbar_height: f32,
+    /// Height of the tile's Ask band, under the toolbar. Zero with no Ask.
+    pub ask_band_height: f32,
     pub tab_edge: crate::chrome_layout::TabEdge,
     pub tab_policy: cambium::TabStripPolicy,
     /// The stack's members in tab order.
@@ -66,15 +68,21 @@ impl CellPlacement {
             self.reading_toolbar_height.min(rect.h),
         )
     }
-    pub fn body(&self) -> Rect {
+    /// The tile's Ask band: under the toolbar, above the page.
+    pub fn ask_rect(&self) -> Rect {
         let rect = self.stack_body();
         let toolbar = self.toolbar_rect();
         Rect::new(
             rect.x,
             rect.y + toolbar.h,
             rect.w,
-            (rect.h - toolbar.h).max(0.0),
+            self.ask_band_height.min((rect.h - toolbar.h).max(0.0)),
         )
+    }
+    pub fn body(&self) -> Rect {
+        let rect = self.stack_body();
+        let top = self.toolbar_rect().h + self.ask_rect().h;
+        Rect::new(rect.x, rect.y + top, rect.w, (rect.h - top).max(0.0))
     }
     fn stack_body(&self) -> Rect {
         use crate::chrome_layout::TabEdge;
@@ -236,6 +244,10 @@ pub(crate) fn place_reading_workbench(
                 0.0
             })
             * scale;
+        cell.ask_band_height = cell
+            .active_member()
+            .and_then(|member| app.asks.band(crate::ask::AskAnchor::Tile(member)))
+            .map_or(0.0, |band| band.height() * scale);
     }
     tiling
 }
@@ -245,6 +257,7 @@ fn walk(node: &TreeGeometry, area: Rect, path: &mut Vec<usize>, out: &mut Workbe
         TreeGeometry::Stack { members, active } => out.cells.push(CellPlacement {
             chrome_scale: 1.0,
             reading_toolbar_height: 0.0,
+            ask_band_height: 0.0,
             tab_edge: Default::default(),
             tab_policy: Default::default(),
             members: members.clone(),

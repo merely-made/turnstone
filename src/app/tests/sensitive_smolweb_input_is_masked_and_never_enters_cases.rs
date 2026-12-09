@@ -2,6 +2,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use crate::ask::{AskAction, AskAnchor, AskKind};
+
+fn ask_insert(app: &mut App, text: &str) {
+    app.update(Action::Ask(AskAction::Insert(text.into())));
+}
+
+fn ask_commit(app: &mut App) -> Vec<Effect> {
+    app.update(Action::Ask(AskAction::Commit))
+}
+
+fn active_kind(app: &App, node: uuid::Uuid) -> Option<&AskKind> {
+    app.asks.active(AskAnchor::Tile(node)).map(|ask| &ask.kind)
+}
 
 #[test]
 fn sensitive_smolweb_input_is_masked_and_never_enters_graph_or_events() {
@@ -20,10 +33,14 @@ fn sensitive_smolweb_input_is_masked_and_never_enters_graph_or_events() {
         sensitive: true,
     });
 
-    app.update(Action::OmnibarInsert("hunter 2".into()));
+    ask_insert(&mut app, "hunter 2");
     let snapshot = crate::observe::snapshot(&app);
-    assert_eq!(snapshot.omnibar.text, "\u{2022}".repeat(8));
+    assert_eq!(
+        app.asks.active(AskAnchor::Tile(node)).unwrap().presented_line(),
+        "\u{2022}".repeat(8)
+    );
     assert!(!format!("{snapshot:?}").contains("hunter"));
+    assert!(!format!("{:?}", app.asks).contains("hunter"));
     assert!(
         crate::a11y::a11y_lines(&app)
             .iter()
@@ -34,7 +51,8 @@ fn sensitive_smolweb_input_is_masked_and_never_enters_graph_or_events() {
         "private input never asks recall"
     );
 
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = ask_commit(&mut app);
+    assert!(app.asks.is_empty());
     assert_eq!(app.graph_runtimes.focused_url(), Some(owner));
     assert!(effects.iter().any(|effect| matches!(
         effect,
@@ -78,13 +96,14 @@ fn gemini_identity_is_confirmed_once_and_reused_only_for_its_capsule() {
         )
     );
     assert!(matches!(
-        &app.omnibar.mode,
-        crate::ui::OmnibarMode::GeminiIdentity(input)
+        active_kind(&app, node),
+        Some(AskKind::GeminiIdentity(input))
             if input.identity_url == target && input.prompt == "Identity required"
     ));
     assert_eq!(app.graph_runtimes.focused_url(), Some(owner));
 
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = ask_commit(&mut app);
+    assert!(app.asks.is_empty());
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::FetchPage {
@@ -171,22 +190,24 @@ fn changed_gemini_certificate_requires_an_explicit_trust_commit_before_refetch()
         )
     );
     assert!(matches!(
-        &app.omnibar.mode,
-        crate::ui::OmnibarMode::GeminiTrust(prompt)
+        active_kind(&app, node),
+        Some(AskKind::GeminiTrust(prompt))
             if prompt.target == "capsule.test:1966"
                 && prompt.pinned == pinned
                 && prompt.seen == seen
     ));
 
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = ask_commit(&mut app);
     assert_eq!(effects, vec![Effect::Redraw]);
+    assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
     assert!(matches!(
         app.content.get(node),
         Some(crate::content::NodeContent::AwaitingTrust)
     ));
 
-    app.update(Action::OmnibarInsert("trust".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    ask_insert(&mut app, "trust");
+    let effects = ask_commit(&mut app);
+    assert!(app.asks.is_empty());
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::ReplaceGeminiTrust {
@@ -229,13 +250,14 @@ fn titan_address_opens_an_explicit_composer_without_uploading() {
         effect,
         Effect::FetchPage { .. } | Effect::SubmitSmolweb { .. }
     )));
+    let node = app.graph_runtimes.focused_member().unwrap();
     assert!(matches!(
-        app.omnibar.mode,
-        crate::ui::OmnibarMode::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
+        active_kind(&app, node),
+        Some(AskKind::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
             protocol: crate::ui::SmolwebSubmissionProtocol::Titan,
             stage: crate::ui::SmolwebSubmissionStage::Body,
             ..
-        })
+        }))
     ));
 }
 
@@ -243,30 +265,32 @@ fn titan_address_opens_an_explicit_composer_without_uploading() {
 fn titan_composer_stages_body_mime_hidden_token_and_literal_confirmation() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("titan://capsule.test/upload".into()));
-    app.update(Action::OmnibarInsert("# Draft".into()));
-    app.update(Action::OmnibarCommit);
+    let node = app.graph_runtimes.focused_member().unwrap();
+    ask_insert(&mut app, "# Draft");
+    ask_commit(&mut app);
     assert!(matches!(
-        app.omnibar.mode,
-        crate::ui::OmnibarMode::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
+        active_kind(&app, node),
+        Some(AskKind::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {
             stage: crate::ui::SmolwebSubmissionStage::Mime,
             ..
-        })
+        }))
     ));
-    app.update(Action::OmnibarCommit);
-    app.update(Action::OmnibarInsert("private-token".into()));
-    assert!(app.omnibar.sensitive());
-    assert!(!app.omnibar.presented_text().contains("private-token"));
-    app.update(Action::OmnibarCommit);
-    app.update(Action::OmnibarInsert("not yet".into()));
+    ask_commit(&mut app);
+    ask_insert(&mut app, "private-token");
+    let ask = app.asks.active(AskAnchor::Tile(node)).unwrap();
+    assert!(ask.kind.masked());
+    assert!(!ask.presented_line().contains("private-token"));
+    assert!(!format!("{:?}", app.asks).contains("private-token"));
+    ask_commit(&mut app);
+    ask_insert(&mut app, "not yet");
     assert!(
-        !app.update(Action::OmnibarCommit)
+        !ask_commit(&mut app)
             .iter()
             .any(|effect| matches!(effect, Effect::SubmitSmolweb { .. }))
     );
-    app.omnibar.text.clear();
-    app.omnibar.cursor = 0;
-    app.update(Action::OmnibarInsert("send".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    app.asks.focused_mut().unwrap().line.clear();
+    ask_insert(&mut app, "send");
+    let effects = ask_commit(&mut app);
     let effect = effects
         .iter()
         .find(|effect| matches!(effect, Effect::SubmitSmolweb { .. }))
@@ -302,7 +326,7 @@ fn spartan_prompt_target_resolves_against_its_source_member() {
         source: Some(source),
         target: "/guestbook/sign".into(),
     });
-    let crate::ui::OmnibarMode::SmolwebSubmission(prompt) = &app.omnibar.mode else {
+    let Some(AskKind::SmolwebSubmission(prompt)) = active_kind(&app, source) else {
         panic!("expected composer");
     };
     assert_eq!(prompt.target, "spartan://capsule.test/guestbook/sign");
@@ -451,19 +475,19 @@ fn micron_form_editor_is_explicit_redacts_masked_input_and_emits_one_request() {
             .any(|effect| matches!(effect, Effect::SubmitMicron { .. }))
     );
     assert!(matches!(
-        app.omnibar.mode,
-        crate::ui::OmnibarMode::MicronForm(_)
+        active_kind(&app, node),
+        Some(AskKind::MicronForm(_))
     ));
-    app.update(Action::OmnibarCommit); // text
+    ask_commit(&mut app); // text
     for _ in 0.."mask-seed".len() {
-        app.update(Action::OmnibarBackspace);
+        app.update(Action::Ask(AskAction::Backspace));
     }
-    app.update(Action::OmnibarInsert("not-for-debug".into()));
-    assert!(app.omnibar.sensitive());
-    assert!(!format!("{:?}", app.omnibar).contains("not-for-debug"));
-    app.update(Action::OmnibarCommit); // masked
-    app.update(Action::OmnibarInsert("send".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    ask_insert(&mut app, "not-for-debug");
+    assert!(app.asks.active(AskAnchor::Tile(node)).unwrap().kind.masked());
+    assert!(!format!("{:?}", app.asks).contains("not-for-debug"));
+    ask_commit(&mut app); // masked
+    ask_insert(&mut app, "send");
+    let effects = ask_commit(&mut app);
     let requests = effects
         .iter()
         .filter_map(|effect| match effect {

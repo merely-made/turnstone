@@ -67,21 +67,6 @@ pub(in super::super) fn dispatch_primary_chrome_press(
             };
             action
         },
-        crate::chrome_view::ChromeIntent::Permission { request, choice } => {
-            Action::ChoosePermission { request, choice }
-        },
-        crate::chrome_view::ChromeIntent::FocusAuthentication(field) => {
-            Action::FocusAuthenticationField(field)
-        },
-        crate::chrome_view::ChromeIntent::ToggleAuthenticationMemory => {
-            Action::ToggleAuthenticationMemory
-        },
-        crate::chrome_view::ChromeIntent::SubmitAuthentication(request) => {
-            Action::SubmitAuthentication { request }
-        },
-        crate::chrome_view::ChromeIntent::CancelAuthentication(request) => {
-            Action::CancelAuthentication { request }
-        },
     };
     dispatch_primary_action_press(host, action);
     true

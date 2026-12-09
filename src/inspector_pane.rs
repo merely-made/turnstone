@@ -55,6 +55,10 @@ pub enum InspectorIntent {
         member: uuid::Uuid,
         viewer: Option<String>,
     },
+    /// Put a citation on the clipboard exactly as it is stored.
+    CopyCitation {
+        text: String,
+    },
 }
 
 struct InspectorState {
@@ -76,6 +80,8 @@ struct InspectorState {
     viewer_expanded: bool,
     research_expanded: bool,
     show_empty_fields: bool,
+    provenance: Option<crate::provenance_chip::ProvenanceChip>,
+    evidence_expanded: bool,
     clip_target: Option<String>,
     clip_offer: Option<uuid::Uuid>,
     clip_status: String,

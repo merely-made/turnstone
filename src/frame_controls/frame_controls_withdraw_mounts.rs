@@ -24,6 +24,8 @@ impl FrameControls {
                 current: None,
                 events: Vec::new(),
                 mounts: Default::default(),
+                presentation: WorkbenchPresentation::default(),
+                presented: Vec::new(),
             },
         );
         Self {
@@ -34,6 +36,9 @@ impl FrameControls {
             revision: 0,
             focus: None,
             body_cursor: 0,
+            overlay_open: false,
+            drawer_tiles: Vec::new(),
+            locked: Vec::new(),
             settled: None,
         }
     }
@@ -213,6 +218,9 @@ impl FrameControls {
                 return Some(Control::Body { tile: *tile, node });
             }
         }
+        if has_class(&dom, node, "frisket-panel-close") {
+            return Some(Control::DrawerClose);
+        }
         if has_class(&dom, node, "frisket-close") {
             return cambium::close_target(&*dom, node).map(Control::Close);
         }
@@ -245,7 +253,7 @@ impl FrameControls {
                     ancestor = dom.parent(at);
                 }
                 let control = self.control_at(n)?;
-                if matches!(control, Control::Body { .. }) {
+                if matches!(control, Control::Body { .. }) || self.divider_locked(&control) {
                     return None;
                 }
                 if matches!(control, Control::Tab(_))
@@ -290,6 +298,7 @@ impl FrameControls {
         }
         self.runner
             .dispatch_click(node, PointerClick::at((0.0, 0.0)));
+        self.take_presentation_events();
         self.events()
     }
 
@@ -301,6 +310,9 @@ impl FrameControls {
             return (Vec::new(), true);
         };
         if matches!(event.key, Key::Named(NamedKey::Escape)) {
+            if self.overlay_open && self.in_drawer(&control) {
+                self.set_overlay_open(false);
+            }
             self.set_focus(None);
             return (Vec::new(), true);
         }
@@ -415,6 +427,9 @@ impl FrameControls {
         let Control::Divider { path, index, .. } = control else {
             return None;
         };
+        if self.divider_locked(control) {
+            return None;
+        }
         let (_, children) = self.divider_tree(control)?;
         let mut fractions: Vec<_> = children.iter().map(|c| c.fraction).collect();
         let pair = fractions[*index] + fractions[*index + 1];

@@ -169,6 +169,7 @@ fn drop_zones_resolve_stack_and_edge_splits() {
     let other_cell = CellPlacement {
         chrome_scale: 1.0,
         reading_toolbar_height: 0.0,
+        ask_band_height: 0.0,
         tab_edge: Default::default(),
         tab_policy: Default::default(),
         members: vec![t],
@@ -216,6 +217,7 @@ fn drop_zones_resolve_stack_and_edge_splits() {
     let own_cell = CellPlacement {
         chrome_scale: 1.0,
         reading_toolbar_height: 0.0,
+        ask_band_height: 0.0,
         tab_edge: Default::default(),
         tab_policy: Default::default(),
         members: vec![d, t],
@@ -309,4 +311,37 @@ fn nested_splits_carry_nested_paths() {
     assert_eq!(right_cells.len(), 2);
     assert_eq!(right_cells[0].rect.x, right_cells[1].rect.x);
     assert!(right_cells[0].rect.y < right_cells[1].rect.y);
+}
+
+#[test]
+fn an_ask_band_sits_under_the_toolbar_and_the_page_gives_up_its_height() {
+    let cell = CellPlacement {
+        chrome_scale: 1.0,
+        reading_toolbar_height: 32.0,
+        ask_band_height: 64.0,
+        tab_edge: Default::default(),
+        tab_policy: Default::default(),
+        members: vec![Uuid::new_v4()],
+        active: 0,
+        rect: Rect::new(100.0, 50.0, 400.0, 430.0),
+        path: vec![],
+    };
+    let (toolbar, band, page) = (cell.toolbar_rect(), cell.ask_rect(), cell.body());
+    assert_eq!(band.y, toolbar.y + toolbar.h);
+    assert_eq!(band.h, 64.0);
+    assert_eq!(page.y, band.y + band.h);
+    assert_eq!(toolbar.h + band.h + page.h, cell.stack_body().h);
+
+    let plain = CellPlacement {
+        ask_band_height: 0.0,
+        ..cell.clone()
+    };
+    assert_eq!(plain.body().y, toolbar.y + toolbar.h);
+
+    let short = CellPlacement {
+        rect: Rect::new(0.0, 0.0, 400.0, 60.0),
+        ..cell
+    };
+    assert!(short.toolbar_rect().h + short.ask_rect().h <= short.stack_body().h);
+    assert_eq!(short.body().h, 0.0);
 }

@@ -427,13 +427,13 @@ fn ordinary_smolweb_input_navigates_and_refetches_with_a_percent_encoded_query()
         )
     );
     assert!(matches!(
-        &app.omnibar.mode,
-        crate::ui::OmnibarMode::SmolwebInput(input)
+        app.asks.active(crate::ask::AskAnchor::Tile(node)).map(|ask| &ask.kind),
+        Some(crate::ask::AskKind::SmolwebInput(input))
             if input.prompt == "Search terms" && !input.sensitive
     ));
 
-    app.update(Action::OmnibarInsert("two words/?".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(crate::ask::AskAction::Insert("two words/?".into())));
+    let effects = app.update(Action::Ask(crate::ask::AskAction::Commit));
     let target = "gemini://capsule.test/search?two%20words%2F%3F";
     assert_eq!(app.graph_runtimes.focused_url(), Some(target));
     assert!(effects.iter().any(|effect| matches!(

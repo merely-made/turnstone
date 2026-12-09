@@ -63,7 +63,9 @@ pub(super) trait PrimaryPointerHost {
         phase: inker::PointerPhase,
         button: Option<inker::MouseButton>,
     );
-    fn pointer_user_agent_decision_open(&self) -> bool;
+    /// Whether the tile whose page is under `position` has an Ask, which
+    /// holds that tile's page input back (D35).
+    fn pointer_ask_holds_press(&self, position: (f32, f32)) -> bool;
     fn pointer_has_foreign_capture(&self) -> bool;
     fn pointer_cancel_primary_content(&mut self);
     fn pointer_has_contributed_capture(&self) -> bool;

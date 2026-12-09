@@ -79,7 +79,16 @@ impl App {
         if records_visit || matches!(&action, Action::WorkbenchActivate(_)) {
             self.capture_scope_origin();
         }
+        // An Ask's focus lies over the app's own (D35): any action that moves
+        // focus elsewhere takes the keys from the Ask and leaves it pending.
+        let ask_action = matches!(&action, Action::Ask(_));
+        let focus_before = self.focus.clone();
+        let asks_before = self.asks.issued();
         let mut effects = self.dispatch(action);
+        // An Ask the action itself opened keeps the keys it took.
+        if !ask_action && self.focus != focus_before && self.asks.issued() == asks_before {
+            self.asks.blur();
+        }
         if records_visit {
             self.record_scope_current();
             effects.push(Effect::SaveReadingPreferences);
@@ -179,6 +188,7 @@ impl App {
             Action::ResearchStructured(command) => self.research_structured_command(command),
             Action::OpenSavedSource(target) => self.open_saved_source(target),
             Action::ChoosePermission { request, choice } => self.choose_permission(request, choice),
+            Action::Ask(action) => self.ask_action(action),
             Action::FocusAuthenticationField(field) => self.focus_authentication_field(field),
             Action::InsertAuthentication(text) => self.insert_authentication(text),
             Action::BackspaceAuthentication => self.backspace_authentication(),

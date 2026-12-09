@@ -130,6 +130,8 @@ pub struct ShellChromeConfig {
     pub omnibar: OmnibarConfig,
     /// The chords each browser command answers to (D24).
     pub browser_chords: BrowserChords,
+    /// The Utility Drawer's width and the Stage's floor (D34).
+    pub drawer: crate::panes::DrawerSettings,
     pub shellbar: ShellbarConfig,
     /// Theme and UI scale consumed by the running host presentation.
     pub appearance: AppearanceConfig,

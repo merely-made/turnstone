@@ -263,7 +263,7 @@ impl Shell {
                     && self.outer_focus.is_none()
                     && !self.app.omnibar.open
                     && !self.app.document_find.open
-                    && !self.app.user_agent_decision.is_open();
+                    && self.app.asks.focused().is_none();
                 let grid = self
                     .renderers
                     .roster

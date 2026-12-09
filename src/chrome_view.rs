@@ -81,14 +81,6 @@ pub enum ChromeIntent {
     MenuChanged,
     /// What the mounted find field reported: a step, a close, or an edit.
     Find(cambium::ReadEvent),
-    Permission {
-        request: crate::user_agent_decision::UserAgentRequestKey,
-        choice: crate::user_agent_decision::PermissionChoice,
-    },
-    FocusAuthentication(crate::user_agent_decision::AuthenticationField),
-    ToggleAuthenticationMemory,
-    SubmitAuthentication(crate::user_agent_decision::UserAgentRequestKey),
-    CancelAuthentication(crate::user_agent_decision::UserAgentRequestKey),
 }
 
 /// How one suggestion row renders.
@@ -103,28 +95,6 @@ struct RowView {
     /// For a command row, whether the person keeps it; it then carries a
     /// Keep/Drop control beside its label.
     keep: Option<bool>,
-}
-
-#[derive(Clone, PartialEq)]
-enum DecisionCard {
-    Permission {
-        request: crate::user_agent_decision::UserAgentRequestKey,
-        prompt: String,
-        queued: usize,
-        submitting: bool,
-        error: Option<String>,
-    },
-    Authentication {
-        request: crate::user_agent_decision::UserAgentRequestKey,
-        prompt: String,
-        queued: usize,
-        username: TextInput,
-        password: TextInput,
-        field: crate::user_agent_decision::AuthenticationField,
-        remember_for_process: bool,
-        submitting: bool,
-        error: Option<String>,
-    },
 }
 
 /// One window's chrome inputs: its size and its caption. The chrome is laid
@@ -204,7 +174,6 @@ struct ChromeState {
     downloading: usize,
     link_preview: Option<String>,
     find: cambium::ReadFind,
-    decision: Option<DecisionCard>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -256,8 +225,6 @@ pub(crate) mod tests;
 
 #[path = "chrome_view/impl_cambium_action_for_chrome_intent.rs"]
 mod impl_cambium_action_for_chrome_intent;
-#[path = "chrome_view/impl_std_fmt_debug_for_decision.rs"]
-mod impl_std_fmt_debug_for_decision;
 #[path = "chrome_view/scope_chrome_intent.rs"]
 mod scope_chrome_intent;
 use scope_chrome_intent::scope_chrome_intent;

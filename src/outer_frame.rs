@@ -31,6 +31,12 @@ pub struct OuterFrame {
     window_root: NodeId,
     workspace_root: NodeId,
     workspace_area: Option<Rect>,
+    /// A person's drawer width and Stage floor (D34).
+    drawer: crate::panes::DrawerSettings,
+    /// The summon count last seen, so a new summon can open the overlay.
+    drawer_summons: u64,
+    /// The overlay's panel in physical pixels, while it is showing.
+    overlay_panel: Option<Rect>,
     main_view_switch: bool,
     scrolls: Vec<(u64, u32, u32)>,
     pub(crate) body_focus: Option<NodeId>,
@@ -72,6 +78,10 @@ struct FrameAccessibility {
 mod native_aperture_tests;
 
 #[cfg(test)]
+#[path = "outer_frame/drawer_tests.rs"]
+mod drawer_tests;
+
+#[cfg(test)]
 #[path = "outer_frame/prepare_work_tests.rs"]
 mod prepare_work_tests;
 
@@ -79,6 +89,8 @@ mod prepare_work_tests;
 mod impl_default_for_outer_frame;
 #[path = "outer_frame/impl_drop_for_outer_frame.rs"]
 mod impl_drop_for_outer_frame;
+#[path = "outer_frame/outer_frame_drawer.rs"]
+mod outer_frame_drawer;
 #[path = "outer_frame/outer_frame_native_source_node.rs"]
 mod outer_frame_native_source_node;
 #[path = "outer_frame/outer_frame_new.rs"]

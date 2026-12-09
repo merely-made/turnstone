@@ -5,27 +5,6 @@ use super::*;
 
 impl App {
     pub(in super::super) fn commit_omnibar(&mut self) -> Vec<Effect> {
-        if let crate::ui::OmnibarMode::MicronForm(prompt) = self.omnibar.mode.clone() {
-            return self.commit_micron_form(prompt);
-        }
-        if let crate::ui::OmnibarMode::SmolwebSubmission(submission) = self.omnibar.mode.clone() {
-            return self.commit_smolweb_submission(submission);
-        }
-        if matches!(
-            self.omnibar.mode,
-            crate::ui::OmnibarMode::SmolwebSubmissionResult(_)
-        ) {
-            return self.close_omnibar();
-        }
-        if let crate::ui::OmnibarMode::GeminiTrust(input) = self.omnibar.mode.clone() {
-            return self.commit_gemini_trust(input);
-        }
-        if let crate::ui::OmnibarMode::GeminiIdentity(input) = self.omnibar.mode.clone() {
-            return self.commit_gemini_identity(input);
-        }
-        if let crate::ui::OmnibarMode::SmolwebInput(input) = self.omnibar.mode.clone() {
-            return self.commit_smolweb_input(input);
-        }
         // Search terms and value prompts stay out of ordinary command history.
         if matches!(self.omnibar.mode, crate::ui::OmnibarMode::SavedSources) {
             if matches!(self.research_search.view, crate::app::research_search_state::View::Structured) {
@@ -243,9 +222,12 @@ impl App {
         fx
     }
 
-    pub(super) fn commit_smolweb_input(
+    /// Enter on a Smolweb input Ask: send `text` as the page's query.
+    pub(in crate::app) fn commit_smolweb_input(
         &mut self,
+        ask: crate::ask::AskId,
         input: crate::ui::SmolwebInputPrompt,
+        text: String,
     ) -> Vec<Effect> {
         let current = self
             .graph_runtimes
@@ -255,12 +237,10 @@ impl App {
                 crate::browse::still_current(canvas, input.node, &input.requested_url)
             });
         if !current {
-            self.omnibar = OmnibarState::default();
-            self.shell.close_omnibar();
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
+            self.asks.resolve(ask);
             return vec![Effect::Redraw];
         }
-        let Some(request_url) = smolweb_query_url(&input.input_url, &self.omnibar.text) else {
+        let Some(request_url) = smolweb_query_url(&input.input_url, &text) else {
             return vec![Effect::Redraw];
         };
         let resume_content = matches!(
@@ -302,11 +282,7 @@ impl App {
             node: input.node,
             sensitive: input.sensitive,
         });
-        self.omnibar = OmnibarState::default();
-        self.recall.clear();
-        self.recall_query.clear();
-        self.shell.close_omnibar();
-        self.focus = FocusTarget::Graph(self.default_graph_pane());
+        self.asks.resolve(ask);
 
         vec![
             self.fetch_page_effect(input.node, request_url, owner_url),
@@ -315,57 +291,53 @@ impl App {
         ]
     }
 
-    pub(super) fn commit_smolweb_submission(
+    /// Enter on a Smolweb submission Ask: take `text` for the current stage
+    /// and advance, or send. The next stage replaces the Ask on its anchor.
+    pub(in crate::app) fn commit_smolweb_submission(
         &mut self,
+        ask: crate::ask::AskId,
         mut submission: crate::ui::SmolwebSubmissionPrompt,
+        text: String,
     ) -> Vec<Effect> {
         use crate::ui::{SmolwebSubmissionProtocol as Protocol, SmolwebSubmissionStage as Stage};
 
         match submission.stage {
             Stage::Body => {
-                if submission.file_name.is_none() || !self.omnibar.text.is_empty() {
-                    submission.body = self.omnibar.text.as_bytes().to_vec();
+                if submission.file_name.is_none() || !text.is_empty() {
+                    submission.body = text.as_bytes().to_vec();
                     submission.file_name = None;
                 }
                 submission.stage = match submission.protocol {
                     Protocol::Titan => Stage::Mime,
                     Protocol::Spartan => Stage::Confirm,
                 };
-                self.omnibar.text = if submission.stage == Stage::Mime {
+                let next = if submission.stage == Stage::Mime {
                     submission.mime.clone()
                 } else {
                     String::new()
                 };
-                self.omnibar.cursor = self.omnibar.text.len();
-                self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
-                self.recompute_omnibar_suggestions();
+                self.advance_ask(ask, crate::ask::AskKind::SmolwebSubmission(submission), next);
                 return vec![Effect::Redraw];
             },
             Stage::Mime => {
-                let mime = self.omnibar.text.trim();
+                let mime = text.trim();
                 submission.mime = if mime.is_empty() {
                     "application/octet-stream".to_string()
                 } else {
                     mime.to_string()
                 };
                 submission.stage = Stage::Token;
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
-                self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
-                self.recompute_omnibar_suggestions();
+                self.advance_ask(ask, crate::ask::AskKind::SmolwebSubmission(submission), String::new());
                 return vec![Effect::Redraw];
             },
             Stage::Token => {
-                submission.token = (!self.omnibar.text.is_empty())
-                    .then(|| crate::action::SensitiveString::new(self.omnibar.text.clone()));
+                submission.token =
+                    (!text.is_empty()).then(|| crate::action::SensitiveString::new(text));
                 submission.stage = Stage::Confirm;
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
-                self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
-                self.recompute_omnibar_suggestions();
+                self.advance_ask(ask, crate::ask::AskKind::SmolwebSubmission(submission), String::new());
                 return vec![Effect::Redraw];
             },
-            Stage::Confirm if !self.omnibar.text.trim().eq_ignore_ascii_case("send") => {
+            Stage::Confirm if !text.trim().eq_ignore_ascii_case("send") => {
                 return vec![Effect::Redraw];
             },
             Stage::Confirm => {},
@@ -387,17 +359,15 @@ impl App {
             target: submission.target.clone(),
             bytes: submission.body.len(),
         });
-        self.omnibar = crate::ui::OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::SmolwebSubmissionResult(
-                crate::ui::SmolwebSubmissionResult {
-                    target: submission.target.clone(),
-                    message: "sending".to_string(),
-                },
-            ),
-            ..Default::default()
-        };
-        self.recompute_omnibar_suggestions();
+        // The result follows the submission on the same anchor.
+        self.advance_ask(
+            ask,
+            crate::ask::AskKind::SmolwebSubmissionResult(crate::ui::SmolwebSubmissionResult {
+                target: submission.target.clone(),
+                message: "sending".to_string(),
+            }),
+            String::new(),
+        );
         vec![
             Effect::SubmitSmolweb {
                 request,

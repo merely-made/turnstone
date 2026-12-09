@@ -109,6 +109,8 @@ pub enum Action {
         request: crate::user_agent_decision::UserAgentRequestKey,
         choice: crate::user_agent_decision::PermissionChoice,
     },
+    /// A person acting on an Ask (synthesis D35).
+    Ask(crate::ask::AskAction),
     FocusAuthenticationField(crate::user_agent_decision::AuthenticationField),
     InsertAuthentication(String),
     BackspaceAuthentication,

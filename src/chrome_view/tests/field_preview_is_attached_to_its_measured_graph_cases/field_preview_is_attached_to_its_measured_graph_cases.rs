@@ -127,7 +127,7 @@ fn chrome_is_laid_out_in_layout_pixels_per_window_and_hit_in_physical_ones() {
 }
 
 #[test]
-fn toolbar_is_default_and_panes_switches_activity_navigation_without_duplicate_controls() {
+fn toolbar_is_default_and_the_rail_takes_over_navigation_without_duplicate_controls() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/first".into()));
     let mut chrome = ChromeSurfaces::new();
@@ -148,13 +148,27 @@ fn toolbar_is_default_and_panes_switches_activity_navigation_without_duplicate_c
     assert!(y < workspace_area(app.shell_chrome_config(), true, 1024, 600).y);
     let (x, y) = toolbar_point(&chrome, "Panes", 1024, 600);
     chrome.click(0, x, y, 1024, 600);
-    let (x, y) = toolbar_point(&chrome, "Activity rail", 1024, 600);
-    let intents = chrome.click(0, x, y, 1024, 600);
-    let [ChromeIntent::Layout(layout)] = intents.as_slice() else {
-        panic!("layout toggle must dispatch through the existing action spine");
+    {
+        // Placement moved to Settings; the menu keeps none of its rows.
+        let dom = chrome.dom.borrow();
+        let root = chrome.runner.window_root(chrome.projections[0]).unwrap();
+        let menu = dom.outer_html(root);
+        assert!(
+            menu.contains("aria-label=\"Fit graph\""),
+            "the menu is open"
+        );
+        for moved in ["Activity rail", "Tabs", "Toolbar at top", "Tabs at left"] {
+            assert!(
+                !menu.contains(&format!("aria-label=\"{moved}\"")),
+                "{moved} is a Settings row now"
+            );
+        }
+    }
+    let layout = crate::chrome_layout::ChromeLayout {
+        activity_rail: true,
+        ..app.shell_chrome_config().layout
     };
-    assert!(layout.activity_rail);
-    app.update(Action::SetChromeLayout(*layout));
+    app.update(Action::SetChromeLayout(layout));
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let (x, y) = toolbar_point(&chrome, "Read", 1024, 600);
     let area = workspace_area(app.shell_chrome_config(), true, 1024, 600);
@@ -261,8 +275,11 @@ fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_width
         let mut chrome = ChromeSurfaces::new();
         chrome.sync(&app, &[(0, width as f32, 600.0)]);
         let point = toolbar_point(&chrome, "Address:", width, 600);
-        assert!(point.0 >= 156.0 && point.0 < width as f32);
-        assert!(point.1 <= 56.0);
+        assert!(
+            point.0 >= 156.0 && point.0 < width as f32,
+            "{width}: the address sits at {point:?}"
+        );
+        assert!(point.1 <= 56.0, "{width}: the address sits at {point:?}");
         assert_eq!(
             chrome.app_region_at(0, point.0, point.1, width, 600),
             cambium_rootstock::AppRegion::NoDrag

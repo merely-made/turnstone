@@ -106,7 +106,8 @@ impl Shell {
             return false;
         };
         if self.app.omnibar.open
-            || self.app.user_agent_decision.is_open()
+            || self.app.asks.focused().is_some()
+            || self.app.asks.blocks_page_input(node)
             || self.app.document_find.open
             || self.is_reopen_reading_chord(key)
             || (self.ctrl && is_claimed_ctrl_chord(key))

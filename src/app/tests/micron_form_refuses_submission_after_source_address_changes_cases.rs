@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+use crate::ask::{AskAction, AskKind};
+
+/// The refusal the focused Micron form Ask is showing.
+fn micron_refusal(app: &App) -> Option<String> {
+    app.asks.iter().find_map(|ask| match &ask.kind {
+        AskKind::MicronForm(prompt) => prompt.error.clone(),
+        _ => None,
+    })
+}
 
 #[test]
 fn micron_form_refuses_submission_after_source_address_changes() {
@@ -24,8 +33,8 @@ fn micron_form_refuses_submission_after_source_address_changes() {
         source.len(),
     );
     app.update(Action::ComposeFocusedMicronForm);
-    app.update(Action::OmnibarCommit); // field -> confirm
-    app.update(Action::OmnibarInsert("send".into()));
+    app.update(Action::Ask(AskAction::Commit)); // field -> confirm
+    app.update(Action::Ask(AskAction::Insert("send".into())));
     let graph = app.graph_runtimes.graph_containing_member(node).unwrap();
     assert!(
         app.graph_runtimes
@@ -33,7 +42,7 @@ fn micron_form_refuses_submission_after_source_address_changes() {
             .unwrap()
             .navigate_member(node, "7fc8950ec4e50695be76eddc8e539ee8:/page/other.mu")
     );
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = app.update(Action::Ask(AskAction::Commit));
     assert!(
         !effects
             .iter()
@@ -209,11 +218,13 @@ fn micron_form_navigation_reload_and_close_cancel_and_ignore_late_reply() {
     for action in [
         Action::OpenAddress("7fc8950ec4e50695be76eddc8e539ee8:/page/other.mu".into()),
         Action::Reload,
-        Action::OmnibarClose,
+        // Escape with the Ask holding the keys (D35), where the address line
+        // used to cancel it by closing.
+        Action::Ask(AskAction::Reject),
     ] {
         let mut app = micron_ready_to_send("`[Submit`:/page/capture.mu`fixed=ready]\n");
-        app.update(Action::OmnibarInsert("send".into()));
-        let effects = app.update(Action::OmnibarCommit);
+        app.update(Action::Ask(AskAction::Insert("send".into())));
+        let effects = app.update(Action::Ask(AskAction::Commit));
         let (request, source, target) = effects
             .into_iter()
             .find_map(|effect| match effect {
@@ -227,10 +238,13 @@ fn micron_form_navigation_reload_and_close_cancel_and_ignore_late_reply() {
             .expect("explicit send");
         let effects = app.update(action);
         assert!(effects.contains(&Effect::CancelMicronSubmission { request }));
-        if let crate::ui::OmnibarMode::SmolwebSubmissionResult(result) = &app.omnibar.mode {
-            assert!(result.message.contains("Cancelled"));
+        if let Some(message) = app.asks.iter().find_map(|ask| match &ask.kind {
+            AskKind::SmolwebSubmissionResult(result) => Some(result.message.clone()),
+            _ => None,
+        }) {
+            assert!(message.contains("Cancelled"));
         }
-        let before = app.omnibar.clone();
+        let before = app.asks.clone();
         assert!(
             app.apply_update(Update::SmolwebSubmitted {
                 request,
@@ -248,7 +262,7 @@ fn micron_form_navigation_reload_and_close_cancel_and_ignore_late_reply() {
             })
             .is_empty()
         );
-        assert_eq!(app.omnibar, before);
+        assert_eq!(app.asks, before);
     }
 }
 
@@ -257,26 +271,22 @@ fn micron_form_fixed_variable_action_selection_and_visible_edit_errors() {
     let mut app = micron_ready_to_send(
         "`[First`:/page/capture.mu`fixed=a]\n`[Second`:/page/capture.mu`fixed=b]\n",
     );
-    app.update(Action::OmnibarInsert("2".into()));
-    app.update(Action::OmnibarCommit);
-    assert!(
-        matches!(&app.omnibar.mode, crate::ui::OmnibarMode::MicronForm(prompt) if prompt.stage == crate::ui::MicronFormStage::Confirm)
-    );
-    app.update(Action::OmnibarInsert("send".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(AskAction::Insert("2".into())));
+    app.update(Action::Ask(AskAction::Commit));
+    assert!(app.asks.iter().any(|ask| matches!(&ask.kind, AskKind::MicronForm(prompt) if prompt.stage == crate::ui::MicronFormStage::Confirm)));
+    app.update(Action::Ask(AskAction::Insert("send".into())));
+    let effects = app.update(Action::Ask(AskAction::Commit));
     assert!(effects.iter().any(|effect| matches!(effect, Effect::SubmitMicron { submission, .. } if submission.values.get("var_fixed").is_some_and(|value| value == "b"))));
 
     let mut app = micron_ready_to_send("`[Submit`:/page/capture.mu`*]\n`<note`>\n");
-    app.update(Action::OmnibarInsert("x".repeat(4097)));
-    let effects = app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(AskAction::Insert("x".repeat(4097))));
+    let effects = app.update(Action::Ask(AskAction::Commit));
     assert!(
         !effects
             .iter()
             .any(|effect| matches!(effect, Effect::SubmitMicron { .. }))
     );
-    assert!(app.omnibar.suggestions.iter().any(
-        |row| matches!(row, crate::ui::Suggestion::Prompt(text) if text.contains("byte limit"))
-    ));
+    assert!(micron_refusal(&app).is_some_and(|text| text.contains("byte limit")));
 }
 
 #[test]
@@ -286,9 +296,9 @@ fn micron_form_rejects_refreshed_source_before_send_and_on_reply() {
         let mut app = micron_ready_to_send(original);
         let source = app.graph_runtimes.focused_member().unwrap();
         let address = "7fc8950ec4e50695be76eddc8e539ee8:/page/index.mu";
-        app.update(Action::OmnibarInsert("send".into()));
+        app.update(Action::Ask(AskAction::Insert("send".into())));
         let effects = if after_send {
-            app.update(Action::OmnibarCommit)
+            app.update(Action::Ask(AskAction::Commit))
         } else {
             Vec::new()
         };
@@ -313,7 +323,7 @@ fn micron_form_rejects_refreshed_source_before_send_and_on_reply() {
                     _ => None,
                 })
                 .unwrap();
-            let before = app.omnibar.clone();
+            let before = app.asks.clone();
             assert!(
                 app.apply_update(Update::SmolwebSubmitted {
                     request,
@@ -323,15 +333,15 @@ fn micron_form_rejects_refreshed_source_before_send_and_on_reply() {
                 })
                 .is_empty()
             );
-            assert_eq!(app.omnibar, before);
+            assert_eq!(app.asks, before);
         } else {
-            let effects = app.update(Action::OmnibarCommit);
+            let effects = app.update(Action::Ask(AskAction::Commit));
             assert!(
                 !effects
                     .iter()
                     .any(|effect| matches!(effect, Effect::SubmitMicron { .. }))
             );
-            assert!(app.omnibar.suggestions.iter().any(|row| matches!(row, crate::ui::Suggestion::Prompt(text) if text.contains("page changed"))));
+            assert!(micron_refusal(&app).is_some_and(|text| text.contains("page changed")));
         }
     }
 }

@@ -217,9 +217,33 @@ fn singleton_cells_hide_strips_and_keep_one_header_close_per_reading() {
     let root = dom.document();
     assert!(dom.all_with_class(root, "tab").is_empty());
     assert_eq!(dom.all_with_class(root, "read-header-trailing").len(), 2);
+    // Each tile names its page ahead of Aa, Find and Close (synthesis P5).
+    assert_eq!(dom.all_with_class(root, "read-identity").len(), 2);
+    assert_eq!(dom.all_with_class(root, "read-identity-emblem").len(), 2);
     for cell in &pane.tiling().cells {
         assert_eq!(cell.tab_rect().w, 0.);
         assert_eq!(cell.toolbar_rect().y, cell.rect.y);
+    }
+    drop(dom);
+    for (cell, name) in pane
+        .tiling()
+        .cells
+        .iter()
+        .zip(["mere://alpha", "mere://beta"])
+    {
+        let (x, y) = pane
+            .selector_point(
+                &taproot::Selector::class("read-identity-title")
+                    .on_surface("workbench")
+                    .containing(name),
+            )
+            .unwrap()
+            .unwrap();
+        let toolbar = cell.toolbar_rect();
+        assert!(
+            toolbar.contains(x, y),
+            "{name} is named in its own tile's header"
+        );
     }
 }
 #[test]
@@ -232,6 +256,12 @@ fn a_singleton_keeps_a_header_grab_region_clear_of_appearance_and_close_controls
         pane.tab_at(toolbar.x + toolbar.w * 0.5, toolbar.y + 8., 800, 600),
         Some(a)
     );
+    // The tile's name is part of the grab region, not a control.
+    let name = taproot::Selector::class("read-identity-title")
+        .on_surface("workbench")
+        .containing("mere://alpha");
+    let (x, y) = pane.selector_point(&name).unwrap().unwrap();
+    assert_eq!(pane.tab_at(x, y, 800, 600), Some(a));
     let close = taproot::Selector::role("button")
         .on_surface("workbench")
         .containing("Close reading: mere://alpha");
@@ -273,6 +303,24 @@ fn a_multi_tab_cell_has_tab_closes_and_no_duplicate_header_close() {
     let root = dom.document();
     assert_eq!(dom.all_with_class(root, "tab-close").len(), 2);
     assert!(dom.all_with_class(root, "read-header-trailing").is_empty());
+    // The tabs are handles; the header still names the tile in view.
+    assert_eq!(dom.all_with_class(root, "read-identity").len(), 1);
+    drop(dom);
+    let active = pane.tiling().cells[0].active_member().unwrap();
+    let name = if active == a {
+        "mere://alpha"
+    } else {
+        "mere://beta"
+    };
+    assert!(
+        pane.selector_point(
+            &taproot::Selector::class("read-identity-title")
+                .on_surface("workbench")
+                .containing(name),
+        )
+        .unwrap()
+        .is_some()
+    );
 }
 
 #[test]

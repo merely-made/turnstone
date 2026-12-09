@@ -231,61 +231,8 @@ impl ChromeSurfaces {
             status: app.document_find.status(),
             ..Default::default()
         };
-        let decision = app.user_agent_decision.active().map(|decision| {
-            let request = decision.request();
-            let prompt = decision.prompt();
-            let queued = app.user_agent_decision.len();
-            let submitting = app.user_agent_decision.submitting == Some(request);
-            let error = app.user_agent_decision.error.clone();
-            match decision {
-                crate::user_agent_decision::PendingUserAgentDecision::Permission { .. } => {
-                    DecisionCard::Permission {
-                        request,
-                        prompt,
-                        queued,
-                        submitting,
-                        error,
-                    }
-                },
-                crate::user_agent_decision::PendingUserAgentDecision::Authentication { .. } => {
-                    let mut username = TextInput::new(
-                        app.user_agent_decision
-                            .authentication
-                            .username
-                            .as_str()
-                            .to_string(),
-                    );
-                    username.set_caret_byte(
-                        app.user_agent_decision
-                            .authentication
-                            .username
-                            .as_str()
-                            .len(),
-                        false,
-                    );
-                    let password_text = app.user_agent_decision.authentication.password_mask();
-                    let mut password = TextInput::new(password_text.clone());
-                    password.set_caret_byte(password_text.len(), false);
-                    DecisionCard::Authentication {
-                        request,
-                        prompt,
-                        queued,
-                        username,
-                        password,
-                        field: app.user_agent_decision.authentication.field,
-                        remember_for_process: app
-                            .user_agent_decision
-                            .authentication
-                            .remember_for_process,
-                        submitting,
-                        error,
-                    }
-                },
-            }
-        });
         self.runner.update(|state| {
             if open
-                || decision.is_some()
                 || state.layout != chrome.layout
                 || state.focused_node != focused
             {
@@ -405,7 +352,6 @@ impl ChromeSurfaces {
             state.downloading = downloading;
             state.link_preview = link_preview.clone();
             state.find = find.clone();
-            state.decision = decision.clone();
         });
         self.card_leaves = sprigging::LeafRegistry::new();
         for card in &self.runner.state().focus_cards {

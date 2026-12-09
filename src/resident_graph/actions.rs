@@ -12,7 +12,7 @@ use graphshell_host::handlers::{
     handler_from_intent, intent_id,
 };
 
-use super::{DETAIL_HEIGHT, GraphView, State, worker};
+use super::{GraphView, State, worker};
 use mere_overmap::route_session::MereRouteSession;
 
 pub(super) const CSS: &str = "
@@ -433,7 +433,7 @@ pub(super) fn view(state: &State) -> GraphView {
             .attr("class", "resident-actions")
             .attr(
                 "style",
-                format!("height: {}px", state.size.1.saturating_add(DETAIL_HEIGHT)),
+                format!("height: {}px", state.size.1),
             ),
     )
 }

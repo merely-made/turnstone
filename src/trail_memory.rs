@@ -104,6 +104,12 @@ pub(crate) mod custody_test_fixture;
 
 mod linked_query;
 
+// The trace-to-access bridge (synthesis D37). Test-only until the access
+// writer and the import call it; the gate comes off with them.
+#[cfg(test)]
+#[path = "trail_memory/access_import.rs"]
+mod access_import;
+
 pub enum TrailCommand {
     LinkedQuery(crate::linked_queries::OwnerRequest),
     CheckKeptSignature(Box<crate::kept_signature::Request>),

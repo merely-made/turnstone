@@ -217,7 +217,7 @@ impl App {
             },
             Update::SmolwebSubmitted {
                 request,
-                source: _,
+                source,
                 target,
                 result,
             } => {
@@ -246,9 +246,7 @@ impl App {
                         if !current {
                             return Vec::new();
                         }
-                        self.omnibar = crate::ui::OmnibarState::default();
-                        self.shell.close_omnibar();
-                        self.focus = crate::surface::FocusTarget::Graph(self.default_graph_pane());
+                        self.close_submission_result();
                         self.update(crate::action::Action::OpenAddress(destination))
                     },
                     Ok(crate::action::SmolwebSubmissionReceipt::Success(page)) => {
@@ -265,18 +263,7 @@ impl App {
                         } else {
                             preview.chars().take(240).collect()
                         };
-                        self.omnibar = crate::ui::OmnibarState {
-                            open: true,
-                            mode: crate::ui::OmnibarMode::SmolwebSubmissionResult(
-                                crate::ui::SmolwebSubmissionResult {
-                                    target,
-                                    message: preview,
-                                },
-                            ),
-                            ..Default::default()
-                        };
-                        self.focus = crate::surface::FocusTarget::Chrome;
-                        self.recompute_omnibar_suggestions();
+                        self.show_submission_result(source, target, preview);
                         vec![Effect::Redraw]
                     },
                     Err(error) => {
@@ -287,18 +274,7 @@ impl App {
                         if !current {
                             return Vec::new();
                         }
-                        self.omnibar = crate::ui::OmnibarState {
-                            open: true,
-                            mode: crate::ui::OmnibarMode::SmolwebSubmissionResult(
-                                crate::ui::SmolwebSubmissionResult {
-                                    target,
-                                    message: format!("failed: {error}"),
-                                },
-                            ),
-                            ..Default::default()
-                        };
-                        self.focus = crate::surface::FocusTarget::Chrome;
-                        self.recompute_omnibar_suggestions();
+                        self.show_submission_result(source, target, format!("failed: {error}"));
                         vec![Effect::Redraw]
                     },
                 }
@@ -335,21 +311,16 @@ impl App {
                         state: "awaiting-input".to_string(),
                     });
                 }
-                let target = self.fallback_shell_context();
-                self.shell.begin_omnibar(target);
-                self.omnibar = crate::ui::OmnibarState {
-                    open: true,
-                    mode: crate::ui::OmnibarMode::SmolwebInput(crate::ui::SmolwebInputPrompt {
+                self.open_ask(
+                    crate::ask::AskAnchor::Tile(node),
+                    crate::ask::AskKind::SmolwebInput(crate::ui::SmolwebInputPrompt {
                         node,
                         requested_url: url,
                         input_url,
                         prompt: prompt.clone(),
                         sensitive,
                     }),
-                    ..Default::default()
-                };
-                self.focus = crate::surface::FocusTarget::Chrome;
-                self.recompute_omnibar_suggestions();
+                );
                 self.events.push(AppEvent::SmolwebInputRequested {
                     node,
                     prompt,
@@ -395,20 +366,15 @@ impl App {
                 }
                 let origin = crate::gemini_identity::capsule_origin(&identity_url)
                     .unwrap_or_else(|_| identity_url.clone());
-                let target = self.fallback_shell_context();
-                self.shell.begin_omnibar(target);
-                self.omnibar = crate::ui::OmnibarState {
-                    open: true,
-                    mode: crate::ui::OmnibarMode::GeminiIdentity(crate::ui::GeminiIdentityPrompt {
+                self.open_ask(
+                    crate::ask::AskAnchor::Tile(node),
+                    crate::ask::AskKind::GeminiIdentity(crate::ui::GeminiIdentityPrompt {
                         node,
                         requested_url: url,
                         identity_url,
                         prompt: prompt.clone(),
                     }),
-                    ..Default::default()
-                };
-                self.focus = crate::surface::FocusTarget::Chrome;
-                self.recompute_omnibar_suggestions();
+                );
                 self.events.push(AppEvent::GeminiIdentityRequested {
                     node,
                     origin,

@@ -39,6 +39,8 @@ impl InspectorPane {
             viewer_expanded: false,
             research_expanded: false,
             show_empty_fields: false,
+            provenance: None,
+            evidence_expanded: false,
             clip_target: None,
             clip_offer: None,
             note_choice: None,
@@ -191,6 +193,9 @@ impl InspectorPane {
                         .iter()
                         .any(|d| d.address == choice.address && d.status == "local")
             });
+        let provenance = member.and_then(|member| {
+            crate::provenance_chip::for_member(app, member, crate::provenance_chip::system_zone())
+        });
         let source_target = member.and_then(|member| app.source_capture_target(member).ok());
         let identity_source = member.and_then(|member| app.kept_structured_source(member));
         let identity_report = identity_source
@@ -230,8 +235,10 @@ impl InspectorPane {
                 state.viewer_expanded = false;
                 state.research_expanded = false;
                 state.identity_keep_documents = false;
+                state.evidence_expanded = false;
             }
             state.member = member;
+            state.provenance = provenance;
             state.radio.selected = synced_viewer;
             state.radio.focus_request = None;
             state.viewer_options = viewer_options;

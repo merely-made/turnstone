@@ -10,26 +10,31 @@ impl PrimaryPaneCaptureFixture {
         use crate::user_agent_decision::{PendingUserAgentDecision, UserAgentRequestKey};
         let request =
             UserAgentRequestKey::new(self.content.nodes[0], inker::UserAgentRequestId::new(71));
-        assert!(self.content.app.user_agent_decision.receive(
-            PendingUserAgentDecision::Permission {
-                request,
-                origin: "https://upper.test".into(),
-                descriptors: vec![inker::PermissionDescriptor::Camera],
-            }
-        ));
+        self.content.app.open_ask(
+            crate::ask::AskAnchor::Tile(request.node),
+            crate::ask::AskKind::Decision(crate::ask::DecisionAsk::new(
+                PendingUserAgentDecision::Permission {
+                    request,
+                    origin: "https://upper.test".into(),
+                    descriptors: vec![inker::PermissionDescriptor::Camera],
+                },
+            )),
+        );
         request
     }
 
-    pub(super) fn press_primary_outside_decision_card(&mut self) {
+    pub(super) fn press_primary_on_asking_tile(&mut self) {
         use super::super::super::input::{PrimaryPointerHost, reject_primary_modal_press};
         // Begin after chrome.click returned no intent. Use the actual shared
-        // UA predicate/return branch; card geometry is a headed-test boundary.
+        // UA predicate/return branch, on the page of the tile that has the Ask.
+        let position = self.content.position(0);
+        let position = (position.x, position.y);
         self.pointer_window_mouse(
             None,
             (-100.0, -100.0),
             PointerPhase::Down,
             Some(inker::MouseButton::Middle),
         );
-        assert!(reject_primary_modal_press(self));
+        assert!(reject_primary_modal_press(self, position));
     }
 }

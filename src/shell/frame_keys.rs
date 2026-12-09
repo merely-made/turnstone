@@ -221,7 +221,7 @@ impl Shell {
         }
         if self.app.omnibar.open
             || self.app.document_find.open
-            || self.app.user_agent_decision.is_open()
+            || self.app.asks.focused().is_some()
         {
             return false;
         }
@@ -277,10 +277,7 @@ impl Shell {
         route: &crate::frame_controls::FrameRoute,
         action: accesskit::Action,
     ) -> bool {
-        if self.app.omnibar.open
-            || self.app.document_find.open
-            || self.app.user_agent_decision.is_open()
-        {
+        if self.app.omnibar.open || self.app.document_find.open {
             return false;
         }
         let size = if slot == 0 {

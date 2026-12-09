@@ -90,7 +90,7 @@ impl App {
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),
             document_find: crate::document_find::DocumentFindState::default(),
-            user_agent_decision: crate::user_agent_decision::UserAgentDecisionState::default(),
+            asks: crate::ask::AskStore::default(),
             frame_timings: crate::frame_timing::FrameTimings::default(),
             map_theme: Default::default(),
             diagnostic_inspection: None,

@@ -1,0 +1,123 @@
+// Copyright 2026 Mark Alan Boykin
+// SPDX-License-Identifier: MPL-2.0
+
+use uuid::Uuid;
+
+use super::super::App;
+use crate::action::{Action, Effect};
+use crate::ask::{AskAction, AskAnchor, AskKind};
+use crate::content::NodeContent;
+use crate::ui::SmolwebInputPrompt;
+
+fn input(node: Uuid) -> AskKind {
+    AskKind::SmolwebInput(SmolwebInputPrompt {
+        node,
+        requested_url: "gemini://capsule.test/search".into(),
+        input_url: "gemini://capsule.test/search".into(),
+        prompt: "Search for".into(),
+        sensitive: false,
+    })
+}
+
+fn awaiting_input(app: &mut App) -> Uuid {
+    let node = Uuid::new_v4();
+    app.content.note_awaiting_input(node);
+    app.open_ask(AskAnchor::Tile(node), input(node));
+    node
+}
+
+#[test]
+fn an_ask_takes_the_keys_when_it_opens_and_typing_reaches_its_line() {
+    let mut app = App::test_stub();
+    let node = awaiting_input(&mut app);
+    assert_eq!(app.asks.focused_anchor(), Some(AskAnchor::Tile(node)));
+
+    app.update(Action::Ask(AskAction::Insert("lichen".into())));
+    app.update(Action::Ask(AskAction::Backspace));
+    assert_eq!(
+        app.asks.focused().map(|ask| ask.line.text().to_string()),
+        Some("liche".into())
+    );
+    assert!(app.omnibar.text.is_empty(), "the address line is untouched");
+}
+
+#[test]
+fn opening_the_address_line_leaves_the_ask_pending_and_takes_its_keys() {
+    let mut app = App::test_stub();
+    let node = awaiting_input(&mut app);
+
+    for command in [false, true] {
+        let effects = app.update(Action::OmnibarOpen { command });
+        assert!(!effects.contains(&Effect::CloseContent { node }));
+        assert_eq!(app.asks.focused_anchor(), None);
+        assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+        assert_eq!(app.content.get(node), Some(&NodeContent::AwaitingInput));
+
+        // Escape lands on the address line, not on the Ask.
+        app.update(Action::Ask(AskAction::Reject));
+        assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+        app.update(Action::OmnibarClose);
+        assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+        assert_eq!(app.content.get(node), Some(&NodeContent::AwaitingInput));
+    }
+}
+
+#[test]
+fn escape_rejects_only_the_focused_ask() {
+    let mut app = App::test_stub();
+    let left = awaiting_input(&mut app);
+    let right = awaiting_input(&mut app);
+    assert_eq!(app.asks.focused_anchor(), Some(AskAnchor::Tile(left)));
+
+    let effects = app.update(Action::Ask(AskAction::Reject));
+    assert!(effects.contains(&Effect::CloseContent { node: left }));
+    assert_eq!(app.asks.queued(AskAnchor::Tile(left)), 0);
+    assert_eq!(app.asks.queued(AskAnchor::Tile(right)), 1);
+    assert_eq!(app.content.get(right), Some(&NodeContent::AwaitingInput));
+
+    // Nothing holds the keys now, so a second Escape rejects nothing.
+    let effects = app.update(Action::Ask(AskAction::Reject));
+    assert!(!effects.contains(&Effect::CloseContent { node: right }));
+    assert_eq!(app.asks.queued(AskAnchor::Tile(right)), 1);
+
+    app.update(Action::Ask(AskAction::Focus(AskAnchor::Tile(right))));
+    let effects = app.update(Action::Ask(AskAction::Reject));
+    assert!(effects.contains(&Effect::CloseContent { node: right }));
+    assert!(app.asks.is_empty());
+}
+
+#[test]
+fn closing_a_tile_rejects_its_asks_and_no_other() {
+    let mut app = App::test_stub();
+    let closing = awaiting_input(&mut app);
+    let kept = awaiting_input(&mut app);
+
+    let effects = app.reject_asks_on_tile(closing);
+    assert_eq!(effects, vec![Effect::CloseContent { node: closing }]);
+    assert_eq!(app.asks.queued(AskAnchor::Tile(kept)), 1);
+    assert_eq!(app.content.get(kept), Some(&NodeContent::AwaitingInput));
+}
+
+#[test]
+fn a_session_change_rejects_tile_asks_and_keeps_window_asks() {
+    let mut app = App::test_stub();
+    let tile = awaiting_input(&mut app);
+    let session = app.session_id;
+    app.open_ask(AskAnchor::Window(0), AskKind::RenameSession(session));
+
+    let effects = app.reject_tile_asks();
+    assert_eq!(effects, vec![Effect::CloseContent { node: tile }]);
+    assert_eq!(app.asks.queued(AskAnchor::Window(0)), 1);
+
+    assert!(app.reject_asks_on_window(0).is_empty());
+    assert!(app.asks.is_empty());
+}
+
+#[test]
+fn an_ask_opening_behind_the_address_line_does_not_take_the_keys() {
+    let mut app = App::test_stub();
+    app.update(Action::OmnibarOpen { command: false });
+    let node = awaiting_input(&mut app);
+    assert_eq!(app.asks.focused_anchor(), None);
+    assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+}

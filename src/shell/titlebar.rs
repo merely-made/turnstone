@@ -228,10 +228,9 @@ impl Shell {
             self.titlebar_clicks.remove(&slot);
             return false;
         }
-        // A modal card or palette retains the application's existing outside
+        // The palette retains the application's existing outside
         // press/dismissal policy instead of starting a window gesture.
-        if self.app.omnibar.open || self.app.user_agent_decision.is_open() || self.chrome.has_menu()
-        {
+        if self.app.omnibar.open || self.chrome.has_menu() {
             return false;
         }
         if *button == MouseButton::Right {

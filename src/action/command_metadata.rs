@@ -44,6 +44,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RevealValidationEvidence { .. }
         | Action::OpenSavedSource(..)
         | Action::ChoosePermission { .. }
+        | Action::Ask(..)
         | Action::SubmitAuthentication { .. }
         | Action::CancelAuthentication { .. }
         | Action::NavBack

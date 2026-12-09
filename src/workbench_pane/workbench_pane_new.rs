@@ -150,6 +150,13 @@ impl WorkbenchPane {
                 })
                 .unwrap_or_else(|| "gone".to_string())
         };
+        let identity_of = |member: Uuid| -> Option<cambium::ReadIdentity> {
+            graph
+                .into_iter()
+                .flat_map(|canvas| canvas.graph().nodes())
+                .find(|(_, n)| n.id == member)
+                .map(|(_, n)| tile_identity(&n.title, &n.url().to_string()))
+        };
         let cells: Vec<CellView> = self
             .tiling
             .cells
@@ -178,6 +185,10 @@ impl WorkbenchPane {
                 };
                 CellView {
                     toolbar: logical(c.toolbar_rect()),
+                    ask: c
+                        .active_member()
+                        .and_then(|member| app.asks.band(crate::ask::AskAnchor::Tile(member))),
+                    ask_rect: logical(c.ask_rect()),
                     target: c
                         .active_member()
                         .map(|member| crate::reading_view::ReadTarget {
@@ -229,6 +240,7 @@ impl WorkbenchPane {
                     strip: TabStrip::new(c.active).with_label("Reading documents"),
                     synced_active: c.active,
                     hint,
+                    identity: c.active_member().and_then(identity_of),
                 }
             })
             .collect();
@@ -346,8 +358,9 @@ impl WorkbenchPane {
                     .then_some(member);
             }
         }
-        // A singleton retains a grab region in the blank part of its Read
-        // header. Aa, Find and Close keep their own pointer ownership.
+        // A singleton retains a grab region in its Read header: the tile's
+        // identity and the blank beside it. Aa, Find and Close keep their
+        // own pointer ownership.
         let within = |node| {
             self.layout
                 .visible_rect(&dom, node)

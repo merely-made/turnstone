@@ -130,7 +130,6 @@ pub fn snapshot(app: &App) -> Snapshot {
         surfaces.push("content".to_string());
     }
     if app.document_find.open
-        || app.user_agent_decision.is_open()
         || app.omnibar.open && app.shell_chrome_config().projects_omnibar()
         || app.shell_chrome_config().projects_shellbar()
             && crate::app::focused_caption(&app.graph_runtimes).is_some()
@@ -210,28 +209,7 @@ pub fn snapshot(app: &App) -> Snapshot {
                 .and_then(|node| app.browser.get(node))
                 .and_then(|state| state.viewer_override.as_deref()),
         ),
-        user_agent_decision: app.user_agent_decision.active().map(|decision| {
-            let request = decision.request();
-            let authentication_field = matches!(
-                decision,
-                crate::user_agent_decision::PendingUserAgentDecision::Authentication { .. }
-            )
-            .then_some(match app.user_agent_decision.authentication.field {
-                crate::user_agent_decision::AuthenticationField::Username => "username",
-                crate::user_agent_decision::AuthenticationField::Password => "password",
-            });
-            UserAgentDecisionView {
-                node: request.node,
-                request: request.id.get(),
-                kind: decision.kind(),
-                prompt: decision.prompt(),
-                queued: app.user_agent_decision.len(),
-                submitting: app.user_agent_decision.submitting == Some(request),
-                authentication_field,
-                remember_for_process: app.user_agent_decision.authentication.remember_for_process,
-                error: app.user_agent_decision.error.clone(),
-            }
-        }),
+        user_agent_decision: decision_view(app),
         content,
         node_count: app.graph_runtimes.graph().nodes().count(),
         physics_energy: app.graph_runtimes.layout_stats().energy,
@@ -361,4 +339,33 @@ pub fn snapshot(app: &App) -> Snapshot {
                 .map(|d| d.ratio)
         }),
     }
+}
+
+/// The web decision the observation reports: the Ask that holds the keys when
+/// it is one, else the oldest waiting on the lowest anchor.
+fn decision_view(app: &App) -> Option<UserAgentDecisionView> {
+    let ask = app
+        .asks
+        .focused()
+        .filter(|ask| ask.kind.decision().is_some())
+        .or_else(|| app.asks.iter().find(|ask| ask.kind.decision().is_some()))?;
+    let decision = ask.kind.decision()?;
+    let request = decision.decision.request();
+    let authentication_field = decision.is_authentication().then_some(
+        match decision.authentication.field {
+            crate::user_agent_decision::AuthenticationField::Username => "username",
+            crate::user_agent_decision::AuthenticationField::Password => "password",
+        },
+    );
+    Some(UserAgentDecisionView {
+        node: request.node,
+        request: request.id.get(),
+        kind: decision.decision.kind(),
+        prompt: decision.decision.prompt(),
+        queued: app.asks.queued(ask.anchor),
+        submitting: decision.submitting,
+        authentication_field,
+        remember_for_process: decision.authentication.remember_for_process,
+        error: ask.error.clone(),
+    })
 }

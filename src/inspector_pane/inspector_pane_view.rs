@@ -148,6 +148,24 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
         .flat_map(|s| s.rows.iter())
         .filter(|(k, v)| is_collapsible_empty(k, v))
         .count();
+    // Ids, digests and saved-source addresses leave the rows for the chip's
+    // disclosure; the data half and the observation snapshot keep them.
+    let mut chip = state.provenance.clone().unwrap_or_default();
+    for section in &state.sections {
+        let found =
+            crate::provenance_chip::section_evidence(&section.title, &section.rows, &chip.evidence);
+        chip.evidence.extend(found);
+    }
+    let evidence_expanded = state.evidence_expanded;
+    let provenance = (!chip.is_empty()).then(|| {
+        crate::provenance_chip::chip_view(
+            &chip,
+            "inspector-evidence",
+            evidence_expanded,
+            |state: &mut InspectorState| state.evidence_expanded = !state.evidence_expanded,
+            |_state: &mut InspectorState, text| Some(InspectorIntent::CopyCitation { text }),
+        )
+    });
     let sections: Vec<DetailSection> = state
         .sections
         .iter()
@@ -155,6 +173,7 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
             let rows: Vec<DetailRow> = s
                 .rows
                 .iter()
+                .filter(|(_, v)| !crate::provenance_chip::is_raw_evidence(v))
                 .filter(|(k, v)| state.show_empty_fields || !is_collapsible_empty(k, v))
                 .map(|(k, v)| DetailRow::new(k.clone(), v.clone()))
                 .collect();
@@ -396,6 +415,7 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                     },
                 ),
                 identity_status,
+                provenance,
                 detail_panel(&sections),
                 el("section", record_actions).attr("aria-label", "Record actions"),
                 (hidden_empty > 0).then(|| {

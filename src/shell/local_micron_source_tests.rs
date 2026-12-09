@@ -5,7 +5,8 @@
 
 use super::*;
 use crate::app::App;
-use crate::ui::{MicronFormStage, OmnibarMode};
+use crate::ask::{AskAction, AskAnchor, AskKind};
+use crate::ui::MicronFormStage;
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -110,9 +111,10 @@ fn accept(app: &mut App, spawn: &(Uuid, String), opened: &mut OpenedContentContr
 }
 
 fn assert_stage(app: &App, expected: MicronFormStage) {
-    match &app.omnibar.mode {
-        OmnibarMode::MicronForm(prompt) => assert_eq!(prompt.stage, expected),
-        mode => panic!("expected editor {expected:?}, got {mode:?}"),
+    let member = app.graph_runtimes.focused_member().expect("a focused member");
+    match app.asks.active(AskAnchor::Tile(member)).map(|ask| &ask.kind) {
+        Some(AskKind::MicronForm(prompt)) => assert_eq!(prompt.stage, expected),
+        other => panic!("expected editor {expected:?}, got {other:?}"),
     }
 }
 
@@ -150,18 +152,18 @@ fn local_micron_spawn_opens_field_mask_and_confirm_from_real_file() {
     );
     assert_stage(&app, MicronFormStage::Field(0));
     assert_eq!(app.content.fetched(spawn.0, &spawn.1).unwrap().body, SOURCE);
-    app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(AskAction::Commit));
     assert_stage(&app, MicronFormStage::Field(1));
     for _ in 0.."mask-seed".len() {
-        app.update(Action::OmnibarBackspace);
+        app.update(Action::Ask(AskAction::Backspace));
     }
-    app.update(Action::OmnibarInsert("not-for-debug".into()));
-    assert!(app.omnibar.sensitive());
-    assert!(!format!("{:?}", app.omnibar).contains("not-for-debug"));
-    app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(AskAction::Insert("not-for-debug".into())));
+    assert!(app.asks.focused().is_some_and(|ask| ask.kind.masked()));
+    assert!(!format!("{:?}", app.asks).contains("not-for-debug"));
+    app.update(Action::Ask(AskAction::Commit));
     assert_stage(&app, MicronFormStage::Confirm);
-    app.update(Action::OmnibarInsert("send".into()));
-    let effects = app.update(Action::OmnibarCommit);
+    app.update(Action::Ask(AskAction::Insert("send".into())));
+    let effects = app.update(Action::Ask(AskAction::Commit));
     let requests: Vec<_> = effects
         .iter()
         .filter_map(|effect| match effect {
@@ -276,7 +278,7 @@ fn local_micron_spawn_reload_missing_file_keeps_source_absent() {
     ));
     assert!(app.content.fetched(spawn.0, &spawn.1).is_none());
     let effects = app.update(Action::ComposeFocusedMicronForm);
-    assert!(!matches!(app.omnibar.mode, OmnibarMode::MicronForm(_)));
+    assert!(app.asks.is_empty());
     assert!(
         !effects
             .iter()

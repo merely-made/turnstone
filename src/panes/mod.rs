@@ -23,6 +23,7 @@
 use serde::{Deserialize, Serialize};
 
 mod blueprint;
+mod drawer_presentation;
 mod layout;
 mod legacy_bridge;
 mod projection;
@@ -49,6 +50,11 @@ mod blueprint_tests;
 mod tests;
 
 pub use blueprint::*;
+pub use drawer_presentation::{
+    ACTIVITY_RAIL_WIDTH, DRAWER_WIDTH, DRAWER_WIDTH_RANGE, DrawerFrame, DrawerSettings,
+    DrawerState, STAGE_FLOOR, STAGE_FLOOR_RANGE, dock_shares, drawer_presentation, drawer_state,
+    drawer_state_in, drawer_summons, locked_drawer_dividers, note_drawer_summoned,
+};
 pub(crate) use layout::path_for_pane_id;
 pub use legacy_bridge::blueprint_from_frisket;
 pub(crate) use projection::pane_projection_ids;
