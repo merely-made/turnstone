@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn apply(
-    state: &mut Option<(FjallStore, BrowsingMemory)>,
+    state: &mut Option<(FjallStore, AccessLog)>,
     sealed: &mut Option<FjallStore>,
     binding: &SourceCustody,
     limits: &Result<crate::research_storage::StorageLimits, String>,
@@ -109,7 +109,7 @@ mod review_tests {
                 failure
             );
         }
-        let mut state = Some((store, BrowsingMemory::new(64)));
+        let mut state = Some((store, AccessLog::empty()));
         for acknowledge in [false, true] {
             let mut sealed = None;
             assert_eq!(
@@ -147,7 +147,7 @@ mod review_tests {
         pollster::block_on(store.put(&key, b"{}")).unwrap();
         let custody = custody_test_fixture::custody();
         let limits = Ok(crate::research_storage::StorageLimits::default());
-        let mut state = Some((store, BrowsingMemory::new(64)));
+        let mut state = Some((store, AccessLog::empty()));
         for acknowledge in [false, true] {
             let mut sealed = None;
             let error = apply(

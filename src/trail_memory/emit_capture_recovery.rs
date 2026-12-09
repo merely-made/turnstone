@@ -5,7 +5,7 @@ use super::*;
 
 /// Each plain receipt is refused by name; none is recovered from.
 pub(super) fn emit_capture_recovery(
-    state: &mut Option<(FjallStore, BrowsingMemory)>,
+    state: &mut Option<(FjallStore, AccessLog)>,
     custody: &SourceCustody,
     capture_generation: uuid::Uuid,
     out: &Emitter<Update>,
@@ -43,7 +43,7 @@ pub(super) fn emit_capture_recovery(
 }
 
 pub(super) fn all(
-    state: &mut Option<(FjallStore, BrowsingMemory)>,
+    state: &mut Option<(FjallStore, AccessLog)>,
     sealed: Option<&mut FjallStore>,
     custody: &SourceCustody,
     directory: &Path,

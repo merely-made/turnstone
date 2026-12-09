@@ -98,9 +98,10 @@ pub struct Shell {
     /// Knot's publish source, held while the identity is pending: the
     /// publishing service speaks as the profile; unlock configures its owner.
     pub(super) pending_publish_source: Option<crate::publish_service::PublishSource>,
-    /// Visits made while the identity is pending, filed under the root at
-    /// unlock (at most [`PENDING_TRAIL_CAP`]).
-    pub(super) pending_trail: Vec<(String, eidetic::TraceTransition, u64)>,
+    /// The history writer's state: visits made while the identity is pending,
+    /// filed under the root at unlock (at most [`PENDING_TRAIL_CAP`]), and each
+    /// persona's last visit.
+    pub(super) pending_trail: crate::trail_memory::TrailFeed,
     /// The system clipboard, opened once at startup: the handle holds X11 and
     /// Wayland selection ownership for its lifetime. `Err` carries why it is
     /// unreachable, so a copy refuses out loud rather than panicking. It stays

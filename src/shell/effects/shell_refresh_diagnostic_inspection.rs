@@ -125,24 +125,19 @@ impl Shell {
                 self.observed_events.pop_front();
             }
             self.observed_events.push_back(event.describe());
-            if let Some((url, transition)) = crate::trail_memory::navigation(&event) {
+            if let Some(visit) = crate::trail_memory::Visit::of_event(&self.app, &event, at_ms) {
                 match &owner {
                     Some(owner) => {
-                        self.trail_handle
-                            .command(crate::trail_memory::TrailCommand::Record {
-                                owner: owner.clone(),
-                                url,
-                                transition,
-                                at_ms,
-                            });
+                        self.pending_trail
+                            .submit(&mut self.app, &self.trail_handle, owner, &visit);
                     },
                     // The trail is the persona's, keyed by its root, which a
                     // locked vault does not reveal (vault lock ruling 38).
                     // Hold the visit until the root is adopted.
-                    None if self.pending_trail.len() < super::super::PENDING_TRAIL_CAP => {
-                        self.pending_trail.push((url, transition, at_ms));
+                    None => {
+                        self.pending_trail
+                            .hold(visit, super::super::PENDING_TRAIL_CAP);
                     },
-                    None => {},
                 }
             }
         }

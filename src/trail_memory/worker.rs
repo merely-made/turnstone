@@ -34,9 +34,6 @@ pub(super) fn run(
     let mut index: Option<RecallIndex> = None;
     let mut index_stale = true;
     let mut indexed_sources = Vec::new();
-    // Per-owner origin chain: the last destination becomes the next
-    // event's `from`.
-    let mut last_to: HashMap<String, PageRef> = HashMap::new();
     while let Ok(command) = commands.recv() {
         match command {
             TrailCommand::LinkedQuery(job) => out.emit(Update::LinkedQuery(Box::new(linked_query::run(
@@ -331,27 +328,23 @@ pub(super) fn run(
                 }
                 let _ = reply.send(result);
             },
-            TrailCommand::Record {
-                owner,
-                url,
-                transition,
-                at_ms,
-            } => {
-                let Some((store, memory)) = state.as_mut() else {
+            TrailCommand::Record { record } => {
+                let Some((store, log)) = state.as_mut() else {
                     continue;
                 };
-                let to = PageRef { url, title: None };
-                let event = TraceEvent {
-                    from: last_to.insert(owner.clone(), to.clone()),
-                    to,
-                    transition,
-                    at_ms,
-                    dwell_ms: None,
-                    candidates: Vec::new(),
-                };
                 index_stale = true;
-                if memory.record_traversal(&owner, event) {
-                    flush(store, memory);
+                if let Err(err) = log.append(store, *record) {
+                    tracing::warn!(%err, "trail memory: visit not saved");
+                }
+            },
+            TrailCommand::AdoptAccessRecords(records) => {
+                let Some((store, log)) = state.as_mut() else {
+                    continue;
+                };
+                match log.adopt(store, records) {
+                    Ok(0) => {},
+                    Ok(_) => index_stale = true,
+                    Err(err) => tracing::warn!(%err, "trail memory: synced visits not saved"),
                 }
             },
             TrailCommand::Recall {
@@ -360,7 +353,7 @@ pub(super) fn run(
                 sources,
                 config,
             } => {
-                let Some((store, memory)) = state.as_mut() else {
+                let Some((store, log)) = state.as_mut() else {
                     out.emit(Update::RecallFailed {
                         error: "the trail store is not open".to_string(),
                     });
@@ -373,7 +366,7 @@ pub(super) fn run(
                 }
                 match recall(
                     store,
-                    memory,
+                    log,
                     &mut index,
                     &mut index_stale,
                     &current_dir,
@@ -519,19 +512,10 @@ pub(super) fn run(
                     result,
                 });
             },
-            TrailCommand::Flush => {
-                if let Some((store, memory)) = state.as_mut() {
-                    flush(store, memory);
-                }
-            },
             TrailCommand::Reopen {
                 directory: dir,
                 capture_generation,
             } => {
-                if let Some((store, memory)) = state.as_mut() {
-                    flush(store, memory);
-                }
-                last_to.clear();
                 // The departing session's index is recreated on first recall.
                 index = None;
                 index_stale = true;
@@ -577,16 +561,12 @@ pub(super) fn run(
                 }
             },
             TrailCommand::Release(ack) => {
-                if let Some((store, memory)) = state.as_mut() {
-                    flush(store, memory);
-                }
                 state = None;
                 sealed_store = None;
                 sealed_error = None;
                 index = None;
                 index_stale = true;
                 indexed_sources.clear();
-                last_to.clear();
                 capture_library.unavailable("the session capture store is released");
                 let _ = ack.send(());
             },

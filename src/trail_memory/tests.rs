@@ -253,45 +253,67 @@ fn mint_receipt_scale_ladder() {
     }
 }
 
-/// Two records chain `from`, Flush persists, Release closes the store,
-/// and a fresh load reads one trace whose events carry the chain — the
-/// round trip W2's re-mint depends on.
+/// A visit as the command the shell sends, with no referrer chain.
+fn visit_command(
+    persona: &str,
+    url: &str,
+    transition: TraceTransition,
+    at_ms: u64,
+) -> TrailCommand {
+    let visit = Visit {
+        node: None,
+        url: url.to_string(),
+        transition,
+        at_ms,
+    };
+    TrailCommand::Record {
+        record: Box::new(TrailFeed::default().record(persona, "device", &visit)),
+    }
+}
+
+/// Two visits chain: the first is an origin, the second names the first as its
+/// referrer. Release closes the store and a fresh load reads both records,
+/// the round trip the re-mint depends on.
 #[test]
 fn records_chain_and_round_trip() {
     let dir = temp_dir();
     let wake: Wake = Arc::new(|| {});
     let (handle, _rx) = spawn_trail(wake, dir.clone());
-    handle.command(TrailCommand::Record {
-        owner: "p".into(),
-        url: "https://a.example/".into(),
-        transition: TraceTransition::UrlTyped,
-        at_ms: 1,
-    });
-    handle.command(TrailCommand::Record {
-        owner: "p".into(),
-        url: "https://b.example/".into(),
-        transition: TraceTransition::Back,
-        at_ms: 2,
-    });
-    handle.command(TrailCommand::Flush);
+    let mut feed = TrailFeed::default();
+    for (url, transition, at_ms) in [
+        ("https://a.example/", TraceTransition::UrlTyped, 1),
+        ("https://b.example/", TraceTransition::Back, 2),
+    ] {
+        let visit = Visit {
+            node: None,
+            url: url.into(),
+            transition,
+            at_ms,
+        };
+        handle.command(TrailCommand::Record {
+            record: Box::new(feed.record("p", "device", &visit)),
+        });
+    }
     let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(0);
     handle.command(TrailCommand::Release(ack_tx));
     ack_rx.recv().unwrap();
 
     let mut store = FjallStore::open(&dir).unwrap();
-    let memory = pollster::block_on(BrowsingMemory::load(&mut store, SEGMENT_SIZE)).unwrap();
-    let traces: Vec<_> = memory.traces().collect();
-    assert_eq!(traces.len(), 1, "one flushed segment");
-    let events = &traces[0].events;
-    assert_eq!(events.len(), 2);
-    assert!(events[0].from.is_none(), "first event is an origin");
-    assert_eq!(events[0].to.url, "https://a.example/");
+    let log = AccessLog::load(&mut store).unwrap();
+    let records = log.records();
+    assert_eq!(records.len(), 2, "both visits are saved at once");
+    assert_eq!(records[0].address, "https://a.example/");
+    assert!(records[0].referring_address.is_none(), "first visit is an origin");
     assert_eq!(
-        events[1].from.as_ref().map(|p| p.url.as_str()),
+        records[1].referring_address.as_deref(),
         Some("https://a.example/"),
-        "the chain: last destination becomes the next origin"
+        "the chain: the last destination is the next referrer"
     );
-    assert_eq!(events[1].transition, TraceTransition::Back);
+    assert_eq!(
+        records[1].referring_container_id,
+        Some(records[0].container_id)
+    );
+    assert_eq!(records[1].transition, pandect::access::AccessTransition::Back);
 }
 
 #[test]
@@ -383,19 +405,20 @@ fn explicit_source_capture_keeps_exact_bytes_and_reopens_annotation() {
     );
 }
 
-/// A segment that fills flushes without an explicit Flush command.
+/// No trace segment is written any more: a full segment's worth of visits
+/// leaves access records and no browsing trace in the store.
 #[test]
-fn full_segment_flushes_itself() {
+fn visits_save_as_records_and_write_no_trace() {
     let dir = temp_dir();
     let wake: Wake = Arc::new(|| {});
     let (handle, _rx) = spawn_trail(wake, dir.clone());
     for i in 0..SEGMENT_SIZE {
-        handle.command(TrailCommand::Record {
-            owner: "p".into(),
-            url: format!("https://page{i}.example/"),
-            transition: TraceTransition::LinkClick,
-            at_ms: i as u64,
-        });
+        handle.command(visit_command(
+            "p",
+            &format!("https://page{i}.example/"),
+            TraceTransition::LinkClick,
+            i as u64,
+        ));
     }
     let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(0);
     handle.command(TrailCommand::Release(ack_tx));
@@ -403,8 +426,8 @@ fn full_segment_flushes_itself() {
 
     let mut store = FjallStore::open(&dir).unwrap();
     let memory = pollster::block_on(BrowsingMemory::load(&mut store, SEGMENT_SIZE)).unwrap();
-    let total: usize = memory.traces().map(|t| t.events.len()).sum();
-    assert_eq!(total, SEGMENT_SIZE);
+    assert_eq!(memory.traces().count(), 0, "no trace segment is written");
+    assert_eq!(AccessLog::load(&mut store).unwrap().records().len(), SEGMENT_SIZE);
 }
 
 /// The event mapping: the four navigation events map, the rest do not.
@@ -439,12 +462,7 @@ fn recall_overlays_current_titles_and_remints_on_change() {
     let wake: Wake = Arc::new(|| {});
     let (handle, rx) = spawn_trail(wake, dir);
     let url = "https://example.test/page/42";
-    handle.command(TrailCommand::Record {
-        owner: "p".into(),
-        url: url.into(),
-        transition: TraceTransition::UrlTyped,
-        at_ms: 1,
-    });
+    handle.command(visit_command("p", url, TraceTransition::UrlTyped, 1));
 
     for (query, title) in [
         ("field notes", "Field Notes"),
@@ -489,19 +507,9 @@ fn typed_prefix_recall_follows_frecency_over_title_overlap() {
     let decoy = "https://elsewhere.test/gazette/gazette-gazette";
     let now = now_ms();
 
-    handle.command(TrailCommand::Record {
-        owner: "p".into(),
-        url: decoy.into(),
-        transition: TraceTransition::LinkClick,
-        at_ms: now - 200 * DAY_MS,
-    });
+    handle.command(visit_command("p", decoy, TraceTransition::LinkClick, now - 200 * DAY_MS));
     for days_ago in 0..6 {
-        handle.command(TrailCommand::Record {
-            owner: "p".into(),
-            url: target.into(),
-            transition: TraceTransition::UrlTyped,
-            at_ms: now - days_ago * DAY_MS,
-        });
+        handle.command(visit_command("p", target, TraceTransition::UrlTyped, now - days_ago * DAY_MS));
     }
     let sources = vec![
         RecallSource::new(target, "The Morning Paper").unwrap(),

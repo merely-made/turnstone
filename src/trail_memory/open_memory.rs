@@ -3,14 +3,15 @@
 
 use super::*;
 
-/// Open the store, seed the schema engram, and load the stored corpus. A
-/// An error disables capture until the next `Reopen` — a browser that cannot
-/// remember must still browse.
+/// Open the store, seed the schema engram, import any stored browsing traces
+/// into access history (once; see `access_import_run`), and load the access
+/// history. An error disables capture until the next `Reopen` — a browser that
+/// cannot remember must still browse.
 pub(super) fn open_memory(
     dir: &Path,
     capture_library: &crate::place::captured_collection::LocalCaptureLibrary,
     limits: &crate::research_storage::StorageLimits,
-) -> Result<(FjallStore, BrowsingMemory), crate::research_storage::SourceReadError> {
+) -> Result<(FjallStore, AccessLog), crate::research_storage::SourceReadError> {
     if let Err(err) = std::fs::create_dir_all(dir) {
         capture_library.unavailable(format!("create session capture directory: {err}"));
         tracing::warn!(%err, dir = %dir.display(), "trail memory: create dir failed; capture disabled until reopen");
@@ -19,7 +20,7 @@ pub(super) fn open_memory(
             muniment::StoreError::Backend(format!("create session capture directory: {err}")),
         ));
     }
-    let store = match FjallStore::open_with_limits(dir, limits.owner()) {
+    let mut store = match FjallStore::open_with_limits(dir, limits.owner()) {
         Ok(store) => store,
         Err(err) => {
             capture_library.unavailable(format!("open session capture store: {err}"));
@@ -39,22 +40,40 @@ pub(super) fn open_memory(
         tracing::warn!(%err, "trail memory: schema bootstrap failed; capture disabled until reopen");
         return Err(err.into());
     }
-    match pollster::block_on(BrowsingMemory::load(&mut bounded, SEGMENT_SIZE)) {
-        Ok(memory) => {
-            if let Err(error) = crate::place::captured_collection::refresh_local_capture_library(
-                &mut bounded,
-                dir,
-                capture_library,
-            ) {
-                capture_library.unavailable(error);
-            }
-            drop(bounded);
-            Ok((store, memory))
-        },
+    let loaded = AccessLog::load(&mut store).map_err(|err| err.to_string());
+    let mut log = match loaded {
+        Ok(log) => log,
         Err(err) => {
-            capture_library.unavailable(format!("load browsing corpus: {err}"));
-            tracing::warn!(%err, "trail memory: corpus load failed; capture disabled until reopen");
-            Err(err.into())
+            capture_library.unavailable(format!("load access history: {err}"));
+            tracing::warn!(%err, "trail memory: access history load failed; capture disabled until reopen");
+            return Err(crate::research_storage::SourceReadError::open(
+                "Session capture",
+                muniment::StoreError::Backend(err),
+            ));
+        },
+    };
+    // An import that cannot finish leaves the traces and the marker as they
+    // were; the next open tries again, and browsing goes on.
+    match access_import_run::run(&mut store, &mut log, &access_writer::device_id(), None) {
+        Ok(report) if report.added > 0 => {
+            tracing::info!(added = report.added, "trail memory: imported stored browsing traces");
+        },
+        Ok(_) => {},
+        Err(err) => {
+            tracing::warn!(%err, "trail memory: trace import unfinished; it resumes at next open");
         },
     }
+    let mut bounded = crate::research_storage::BudgetStore {
+        store: &store,
+        budget: limits.budget(),
+    };
+    if let Err(error) = crate::place::captured_collection::refresh_local_capture_library(
+        &mut bounded,
+        dir,
+        capture_library,
+    ) {
+        capture_library.unavailable(error);
+    }
+    drop(bounded);
+    Ok((store, log))
 }

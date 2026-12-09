@@ -10,7 +10,7 @@ pub(super) fn run(
     reply: std::sync::mpsc::SyncSender<
         Result<crate::saved_sources::Content, crate::research_storage::SourceReadError>,
     >,
-    state: &mut Option<(FjallStore, BrowsingMemory)>,
+    state: &mut Option<(FjallStore, AccessLog)>,
     sealed_store: &mut Option<FjallStore>,
     custody: &Option<SourceCustody>,
     current_dir: &Path,

@@ -305,14 +305,9 @@ impl Shell {
         self.app.sync_research_context();
         if let Some(owner) = self.app.personae_root() {
             let owner: String = owner.iter().map(|b| format!("{b:02x}")).collect();
-            for (url, transition, at_ms) in std::mem::take(&mut self.pending_trail) {
-                self.trail_handle
-                    .command(crate::trail_memory::TrailCommand::Record {
-                        owner: owner.clone(),
-                        url,
-                        transition,
-                        at_ms,
-                    });
+            for visit in self.pending_trail.take_pending() {
+                self.pending_trail
+                    .submit(&mut self.app, &self.trail_handle, &owner, &visit);
             }
         }
         self.run_effects(effects);

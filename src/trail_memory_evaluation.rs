@@ -104,7 +104,13 @@ fn load_evaluation_corpus(source: &Path) -> Result<EvaluationCorpus, String> {
         .iter()
         .map(|source| (source.url.as_str(), source.title.as_str()))
         .collect();
-    let traces = memory.traces_with_titles(&titles);
+    // Recall reads access history, so the evaluation reads the same thing: the
+    // copied session's stored traces imported into it.
+    let mut log = access_store::AccessLog::load(&mut store)
+        .map_err(|error| format!("load copied access history: {error}"))?;
+    access_import_run::run(&mut store, &mut log, "evaluation-copy", None)
+        .map_err(|error| format!("import copied traces: {error}"))?;
+    let traces = log.traces_with_titles(&titles);
     let texts = stored_page_texts(&store);
     let table = page_table(&traces, texts.lookup());
     let documents = table.records.len();

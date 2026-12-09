@@ -140,6 +140,10 @@ impl Shell {
             storage_limits,
         );
         let trail_handle = Arc::new(trail_handle);
+        if !app.session_load_refused() {
+            // Visits that synced into the opened graph's facets reach the history store.
+            crate::trail_memory::TrailFeed::default().open_session(&app, &trail_handle);
+        }
         let (identity_tx, identity_rx) = std::sync::mpsc::channel();
         let identity_transport = crate::identity_worker::transport_from_environment();
         let research_proxy = proxy.clone();
@@ -409,7 +413,7 @@ impl Shell {
             retired_watchers: Vec::new(),
             custody_wake,
             pending_publish_source,
-            pending_trail: Vec::new(),
+            pending_trail: Default::default(),
             clipboard,
             cursor: (0.0, 0.0),
             ctrl: false,

@@ -7,14 +7,14 @@
 //! The trail-memory port: browsing capture behind an armillary actor (the
 //! search surface wiring plan's W1 slice).
 //!
-//! Capture IS `eidetic::browsing` — the shell drains the app's semantic
-//! events each frame and forwards the navigation ones here; the actor owns a
-//! session-scoped `muniment::FjallStore` at `sessions/<id>/memory`,
-//! buffers traversals into per-owner `BrowsingTrace` segments through
-//! [`eidetic::BrowsingMemory`], and flushes a segment when it fills and on
-//! every lifecycle edge (switch, close, release). `from` chains inside the
-//! actor: an owner's last destination is the next event's origin, and a
-//! fresh actor starts at `None` (an origin event) rather than inventing one.
+//! History is `AccessRecord`s (synthesis D37, D39): the shell drains the app's
+//! semantic events each frame, turns the navigation ones into records (the
+//! referrer chains in the shell's [`TrailFeed`]: a persona's last visit is the
+//! next one's referrer) and sends them here; the actor owns a session-scoped
+//! `muniment::FjallStore` at `sessions/<id>/memory` and saves each record the
+//! moment it arrives. A visit whose node exists is also appended to that
+//! node's access facet, the copy that syncs. `BrowsingTrace/v1` segments are
+//! read at session open and imported once, and never written again.
 //!
 //! Failures warn and drop the event rather than wedging navigation: capture
 //! is an observer of browsing, never a gate on it — which is also why it
@@ -29,7 +29,7 @@
 //! through eidetic's fingerprint-keyed page table (W6d) — one record per page
 //! however many addresses reached it, now carrying its stored body — then
 //! mints BM25 over title, URL and text and a frecency fold over those records
-//! (flushing first, so this minute's pages are findable), fuses the lanes that
+//! (every visit is already saved, so this minute's pages are findable), fuses the lanes that
 //! are on, and answers `Update::RecallHits`. Current graph and recycle-bin titles overlay titleless
 //! trace pages only while those derived indexes are minted; they do not rewrite
 //! browsing history. The indexes are held here, never repaired — a corpus or
@@ -44,9 +44,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
 use eidetic::Backend as _;
+#[cfg(test)]
+use eidetic::{BrowsingMemory, PageRef, TraceEvent};
 use eidetic::{
-    BrowsingMemory, BrowsingTrace, PageRef, PageTextStore, PageTexts, TraceEvent, TraceTransition,
-    bootstrap_browsing_schema,
+    BrowsingTrace, PageTextStore, PageTexts, TraceTransition, bootstrap_browsing_schema,
 };
 use eidetic_search::recall_mint::{MintObserver, MintPhase, MintedRecall, canonical_sources};
 use muniment::FjallStore;
@@ -80,9 +81,8 @@ mod worker_read_saved_source;
 mod worker_research_snapshot;
 mod worker_research_source;
 
-/// Traversals per stored trace segment. Segments are the flush granularity:
-/// small enough that a crash loses minutes, large enough that a stored trace
-/// is a meaningful corridor slice.
+/// Traversals per stored trace segment, the size the old writer used. The
+/// import reads segments of any size; this is the loader's configured size.
 const SEGMENT_SIZE: usize = 32;
 
 pub use eidetic_search::recall_mint::{RecallConfig, RecallSource};
@@ -104,11 +104,23 @@ pub(crate) mod custody_test_fixture;
 
 mod linked_query;
 
-// The trace-to-access bridge (synthesis D37). Test-only until the access
-// writer and the import call it; the gate comes off with them.
-#[cfg(test)]
+// History is access records (synthesis D37, D39): the writer, the store they
+// are saved to, the node facet, and the one-way import of stored traces.
+#[path = "trail_memory/access_facet.rs"]
+pub(crate) mod access_facet;
 #[path = "trail_memory/access_import.rs"]
 mod access_import;
+#[cfg(test)]
+#[path = "trail_memory/access_history_tests.rs"]
+mod access_history_tests;
+#[path = "trail_memory/access_import_run.rs"]
+mod access_import_run;
+#[path = "trail_memory/access_store.rs"]
+mod access_store;
+use access_store::AccessLog;
+#[path = "trail_memory/access_writer.rs"]
+pub(crate) mod access_writer;
+pub(crate) use access_writer::{TrailFeed, Visit};
 
 pub enum TrailCommand {
     LinkedQuery(crate::linked_queries::OwnerRequest),
@@ -174,14 +186,14 @@ pub enum TrailCommand {
         version: String,
         reply: std::sync::mpsc::SyncSender<Result<String, String>>,
     },
-    /// Record one traversal for `owner` (an opaque persona tag — turnstone
-    /// passes the root identity's public key hex).
+    /// Save one visit as an access record (the persona and device are in it:
+    /// turnstone's persona tag is the root identity's public key hex).
     Record {
-        owner: String,
-        url: String,
-        transition: TraceTransition,
-        at_ms: u64,
+        record: Box<pandect::access::AccessRecord>,
     },
+    /// Save the records whose ids the history store does not hold: visits that
+    /// synced in on node facets from another device.
+    AdoptAccessRecords(Vec<pandect::access::AccessRecord>),
     /// Legacy automatic-text command retained for compatibility with queued
     /// work. New commands are deliberately ignored under lifecycle ruling L1.
     RecordText {
@@ -203,8 +215,6 @@ pub enum TrailCommand {
         request: crate::source_capture::CaptureRequest,
         directory: PathBuf,
     },
-    /// Flush every open segment to the store (a lifecycle edge).
-    Flush,
     /// Answer lexical recall over the stored corpus (the omnibar's recall
     /// lane). The query rides back on the answer so the app can drop a reply
     /// to text it has already typed past.
@@ -214,13 +224,13 @@ pub enum TrailCommand {
         sources: Vec<RecallSource>,
         config: RecallConfig,
     },
-    /// Flush, re-point the store at another session's memory dir (a session
+    /// Re-point the store at another session's memory dir (a session
     /// switch), and restart origin chaining.
     Reopen {
         directory: PathBuf,
         capture_generation: uuid::Uuid,
     },
-    /// Flush, drop the open store, and ack — the close path's handshake:
+    /// Drop the open store and ack — the close path's handshake:
     /// Windows cannot rename a directory whose files are open, so the shell
     /// releases the memory store BEFORE moving the session dir to the trash.
     Release(std::sync::mpsc::SyncSender<()>),
@@ -284,9 +294,8 @@ struct RecallIndex {
 }
 
 /// Answer one recall. The corpus is the authority and both indexes are
-/// derived, so stale projections are re-minted rather than repaired: flush
-/// what is buffered (otherwise the pages visited this minute would be
-/// unrecallable), rebuild from every stored trace, then search. A failure is
+/// derived, so stale projections are re-minted rather than repaired: rebuild
+/// from every access record, then search. A failure is
 /// reported rather than silently answered as an empty trail.
 struct RecallRequest<'a> {
     sources: &'a [RecallSource],
@@ -346,9 +355,6 @@ use now_ms::now_ms;
 #[path = "trail_memory/open_memory.rs"]
 mod open_memory;
 use open_memory::open_memory;
-#[path = "trail_memory/flush.rs"]
-mod flush;
-use flush::flush;
 #[path = "trail_memory/keep_page_text.rs"]
 mod keep_page_text;
 use keep_page_text::keep_page_text;

@@ -51,6 +51,7 @@ impl Shell {
                             directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
                             capture_generation: self.app.source_capture_generation,
                         });
+                    self.pending_trail.open_session(&self.app, &self.trail_handle);
                 } else {
                     let (bin_ack, _) = std::sync::mpsc::sync_channel(1);
                     let (trail_ack, _) = std::sync::mpsc::sync_channel(1);
@@ -59,6 +60,7 @@ impl Shell {
                     self.trail_handle
                         .command(crate::trail_memory::TrailCommand::Release(trail_ack));
                 }
+                self.pending_trail.clear_chain();
                 self.run_effects(fx);
                 self.request_redraw();
             },
@@ -89,6 +91,7 @@ impl Shell {
                             directory: crate::trail_memory::memory_dir(&self.app.session_dir()),
                             capture_generation: self.app.source_capture_generation,
                         });
+                    self.pending_trail.open_session(&self.app, &self.trail_handle);
                 } else {
                     let (bin_ack, _) = std::sync::mpsc::sync_channel(1);
                     let (trail_ack, _) = std::sync::mpsc::sync_channel(1);
@@ -97,6 +100,7 @@ impl Shell {
                     self.trail_handle
                         .command(crate::trail_memory::TrailCommand::Release(trail_ack));
                 }
+                self.pending_trail.clear_chain();
                 self.run_effects(fx);
                 self.request_redraw();
             },
