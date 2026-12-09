@@ -70,6 +70,8 @@ pub enum NodeContent {
     AwaitingTrust,
     /// The last spawn failed; the reason is surfaced, never swallowed.
     Failed(String),
+    /// An internal address with no page view; nothing was spawned.
+    NoView,
 }
 
 /// App-owned facts about a live session, mirrored out of the content port at

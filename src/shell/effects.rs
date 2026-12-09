@@ -35,6 +35,8 @@ enum ContentSpawnDispatch {
     PendingBrowser,
     Browser,
     Session,
+    /// An internal address the host answers itself; no engine is asked.
+    HostHandled,
 }
 
 /// A held body and its optional newly acquired source stay with one spawn.

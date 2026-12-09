@@ -122,6 +122,7 @@ impl ContentStates {
                     | NodeContent::AwaitingCustody
                     | NodeContent::AwaitingIdentity
                     | NodeContent::AwaitingTrust
+                    | NodeContent::NoView
             )
         )
     }
@@ -401,6 +402,11 @@ impl ContentStates {
         self.note_closed(node);
         self.loads.remove(&node);
         self.peer_assets.remove(&node);
+    }
+
+    pub fn note_no_view(&mut self, node: Uuid) {
+        self.note_requested(node);
+        self.states.insert(node, NodeContent::NoView);
     }
 
     pub fn note_failed(&mut self, node: Uuid, error: String) {

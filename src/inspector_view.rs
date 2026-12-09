@@ -323,6 +323,7 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             Some(NodeContent::AwaitingIdentity) => "awaiting client identity".to_string(),
             Some(NodeContent::AwaitingTrust) => "awaiting certificate decision".to_string(),
             Some(NodeContent::Failed(err)) => format!("failed: {}", truncate(err, 120)),
+            Some(NodeContent::NoView) => "no page view".to_string(),
             None => "none".to_string(),
         },
     ));

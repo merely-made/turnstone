@@ -3,10 +3,10 @@
 
 //! Roster's three-column tabs: Links and Fields.
 
-use cambium::{GridColumn, GridSpec, PointerClick, data_grid, el, on_click};
+use cambium::{GridColumn, GridSpec, PointerClick, data_grid_with, el, on_click};
 use incipit::roster::RosterTab;
 
-use super::{RosterAction, RosterState, RosterView};
+use super::{RosterAction, RosterState, RosterView, sort};
 
 const MIN_COLUMN: f32 = 60.0;
 /// The first two columns' shares of the pane width; the third takes the rest.
@@ -37,8 +37,17 @@ pub(super) fn empty(message: &str) -> RosterView {
     )
 }
 
+/// Which tab a three-column grid shows: its index in `sorts` and its
+/// column field names.
+struct Tab {
+    index: usize,
+    fields: &'static [&'static str; 3],
+}
+
+#[allow(clippy::too_many_arguments)]
 fn three_column(
     state: &RosterState,
+    tab: Tab,
     empty_label: &str,
     titles: [&str; 3],
     shares: [f32; 2],
@@ -49,13 +58,18 @@ fn three_column(
     if total == 0 {
         return empty(empty_label);
     }
-    data_grid(
+    let keys = &state.sorts[tab.index];
+    let order = sort::order(keys, tab.fields, total, |row, col| {
+        cell(row, col).map(|(text, _)| text).unwrap_or_default()
+    });
+    let (index, fields) = (tab.index, tab.fields);
+    data_grid_with(
         &spec(state.viewport_w, titles, shares),
         total,
         (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
         0.0,
         |row, col| {
-            let (text, opens) = cell(row, col).unwrap_or_default();
+            let (text, opens) = cell(order[row], col).unwrap_or_default();
             let cell = el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell");
             match opens {
                 Some(url) => Box::new(on_click(
@@ -67,9 +81,10 @@ fn three_column(
                 None => Box::new(cell) as RosterView,
             }
         },
-        // Header clicks are inert, as on the Nodes tab.
-        |_state: &mut RosterState, _col: usize| {},
-        |row| selected(row).then(|| "grid-row-selected".to_string()),
+        move |state: &mut RosterState, col: usize| sort::press(&mut state.sorts[index], fields, col),
+        |row| selected(order[row]).then(|| "grid-row-selected".to_string()),
+        &sort::options(keys, fields),
+        |_: &mut RosterState, _: cambium::KeyEvent| {},
     )
 }
 
@@ -77,6 +92,10 @@ pub(super) fn links_tab(state: &RosterState) -> RosterView {
     let rows = &state.links;
     three_column(
         state,
+        Tab {
+            index: 1,
+            fields: &sort::LINK_FIELDS,
+        },
         RosterTab::Links.empty_label(),
         ["From", "Relation", "To"],
         LINK_SHARES,
@@ -97,6 +116,10 @@ pub(super) fn fields_tab(state: &RosterState) -> RosterView {
     let rows = &state.fields;
     three_column(
         state,
+        Tab {
+            index: 3,
+            fields: &sort::FIELD_FIELDS,
+        },
         RosterTab::Fields.empty_label(),
         ["Field", "Rule", "Extent"],
         FIELD_SHARES,

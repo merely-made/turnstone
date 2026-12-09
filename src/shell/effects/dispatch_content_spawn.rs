@@ -10,6 +10,9 @@ pub(super) fn dispatch_content_spawn(
     node: uuid::Uuid,
     url: &str,
 ) -> ContentSpawnDispatch {
+    if engine_id == crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL {
+        return ContentSpawnDispatch::HostHandled;
+    }
     if !matches!(
         engine_id,
         inker::routing::ENGINE_WELD_CHROMIUM

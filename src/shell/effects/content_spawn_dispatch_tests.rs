@@ -71,3 +71,30 @@ fn browser_dispatch_preserves_other_surfaces_and_retained_sessions() {
     );
     assert!(pending.is_empty());
 }
+
+#[test]
+fn internal_addresses_are_answered_by_the_host_not_an_engine() {
+    let node = uuid::Uuid::new_v4();
+    let mut pending = Vec::new();
+    for address in ["mere://chords/one", "graphshell://settings", "about:blank"] {
+        let decision = super::super::routing::route_policy().route(&inker::EngineRouteRequest {
+            workspace_id: inker::WorkspaceRouteId::new("turnstone-test"),
+            view: None,
+            node: None,
+            address: address.to_string(),
+            content_type: None,
+            pinned_engine: None,
+        });
+        assert_eq!(
+            dispatch_content_spawn(&decision.engine_id, true, &mut pending, node, address),
+            ContentSpawnDispatch::HostHandled,
+            "{address}"
+        );
+    }
+    assert!(pending.is_empty());
+
+    let mut app = crate::app::App::test_stub();
+    app.apply_update(crate::action::Update::ContentNoView { node });
+    assert_eq!(app.content.get(node), Some(&crate::content::NodeContent::NoView));
+    assert!(!app.content.flip_spawns(node), "a second toggle closes the tile");
+}

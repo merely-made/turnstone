@@ -135,6 +135,7 @@ impl App {
                         | NodeContent::AwaitingCustody
                         | NodeContent::AwaitingIdentity
                         | NodeContent::AwaitingTrust
+                        | NodeContent::NoView
                 )
             );
             if on || self.browser.get(id).is_some() {

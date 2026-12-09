@@ -201,6 +201,14 @@ impl App {
                 self.content.note_failed(node, error);
                 vec![Effect::Redraw]
             },
+            Update::ContentNoView { node } => {
+                self.events.push(AppEvent::ContentState {
+                    node,
+                    state: "no-view".into(),
+                });
+                self.content.note_no_view(node);
+                vec![Effect::Redraw]
+            },
             Update::BinListed { records } => {
                 // The bin mirror replaces wholesale — the actor's answer IS
                 // the store's truth (never merged with a hand-kept copy).

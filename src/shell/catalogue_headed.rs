@@ -14,7 +14,7 @@ fn protected_catalogue_native_window() {
 }
 fn native_window(protected: bool) {
     use winit::{
-        event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus},
+        event_loop::pump_events::PumpStatus,
         platform::windows::EventLoopBuilderExtWindows,
     };
     let root = std::path::PathBuf::from(
@@ -52,7 +52,7 @@ fn native_window(protected: bool) {
             "headed acceptance deadline"
         );
         if let PumpStatus::Exit(_) =
-            event_loop.pump_app_events(Some(std::time::Duration::from_millis(100)), &mut shell)
+            event_loop.pump_events_ext().expect("winit pumps events here").pump_app_events(Some(std::time::Duration::from_millis(100)), &mut shell)
         {
             break;
         }

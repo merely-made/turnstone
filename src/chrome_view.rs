@@ -328,6 +328,8 @@ mod chrome_surfaces_click;
 mod chrome_surfaces_selector_point;
 #[path = "chrome_view/chrome_surfaces_sync.rs"]
 mod chrome_surfaces_sync;
+#[path = "chrome_view/omnibar_caret_rect.rs"]
+mod omnibar_caret_rect;
 use append_window_navigation::append_window_navigation;
 
 struct NavigationGeometry {

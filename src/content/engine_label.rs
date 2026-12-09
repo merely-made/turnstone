@@ -14,6 +14,7 @@ pub fn engine_label(id: &str) -> String {
         crate::mod_parser::ENGINE_ID => "Mod parser",
         crate::retained_clip::ENGINE_ID => "Retained clip",
         crate::saved_sources::ENGINE_ID => "Saved source",
+        crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL => "Node view",
         "scrying.web" => "System webview",
         "graft.servo" => "Servo",
         "weld.chromium" => "Chromium",

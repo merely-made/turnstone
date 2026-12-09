@@ -239,11 +239,7 @@ impl App {
                 let tilt = canvas.tilt();
                 canvas.set_tilt(tilt + delta);
             }),
-            Action::ToggleHeightByDegree => {
-                let on = !self.graph_runtimes.height_by_degree();
-                self.graph_runtimes.set_height_by_degree(on);
-                vec![Effect::Redraw]
-            },
+            Action::ToggleHeightByDegree => self.toggle_command_pane_height_by_degree(),
             Action::FitView => {
                 if let Some(pane) = self.graph_command_pane() {
                     self.with_graph_pane(pane, |canvas| canvas.fit_visible());

@@ -96,10 +96,21 @@ impl Shell {
             self.request_redraw();
         }
         let (w, h) = (self.width.max(1), self.height.max(1));
-        // Aim the IME candidate window at the caret's neighborhood, so
-        // composition popups open beside the omnibar input rather than at
-        // the window corner.
+        // Aim the IME candidate window at the caret, so composition popups
+        // open beside the omnibar input rather than at the window corner.
+        // The caret's laid-out box wins (in the bar's inline field or the
+        // card); before the first layout, an estimate from the card's place.
         if self.app.omnibar.open
+            && self.app.shell_chrome_config().projects_omnibar()
+            && let Some(window) = self.window.as_ref()
+            && let scale = self.app.shell_chrome_config().layout_scale(0)
+            && let Some((x, y, cw, ch)) = self.chrome.omnibar_caret_rect()
+        {
+            window.set_ime_cursor_area(
+                PhysicalPosition::new(x * scale, y * scale).into(),
+                PhysicalSize::new(cw.max(2.0) * scale, ch * scale).into(),
+            );
+        } else if self.app.omnibar.open
             && self.app.shell_chrome_config().projects_omnibar()
             && let Some(window) = self.window.as_ref()
             && let scale = self.app.shell_chrome_config().layout_scale(0)

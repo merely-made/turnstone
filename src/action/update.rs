@@ -191,6 +191,10 @@ pub enum Update {
         node: uuid::Uuid,
         error: String,
     },
+    /// `node`'s address is internal and has no page view; nothing spawned.
+    ContentNoView {
+        node: uuid::Uuid,
+    },
     /// The recycle bin's current contents (the bin port answers every record
     /// / reopen with the refreshed list, and emits one on spawn). Replaces the
     /// app's cache wholesale.

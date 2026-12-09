@@ -71,6 +71,7 @@ impl App {
             | Update::UserAgentRequestWithdrawn { .. }
             | Update::ContentSourceCaptured { .. }
             | Update::ContentFailed { .. }
+            | Update::ContentNoView { .. }
             | Update::BinListed { .. }
             | Update::BinFailed { .. }
             | Update::RecallHits { .. }

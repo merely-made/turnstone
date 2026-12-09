@@ -36,6 +36,21 @@ impl App {
         vec![Effect::Redraw]
     }
 
+    /// Flip height-by-degree on the command pane's graph, not the runtime
+    /// cursor. It is canvas state, so the pane's next install keeps it.
+    pub(super) fn toggle_command_pane_height_by_degree(&mut self) -> Vec<Effect> {
+        let graph = self
+            .graph_command_pane()
+            .and_then(|pane| self.graph_for_pane(pane))
+            .filter(|graph| self.graph_runtimes.canvas(*graph).is_some())
+            .unwrap_or_else(|| self.graph_runtimes.active_graph());
+        if let Some(canvas) = self.graph_runtimes.canvas_mut(graph) {
+            let on = !canvas.height_by_degree();
+            canvas.set_height_by_degree(on);
+        }
+        vec![Effect::Redraw]
+    }
+
     /// Whether the command pane's own view is isometric: its saved viewport,
     /// or the working canvas for a pane that has not had a pass yet.
     pub(crate) fn command_pane_is_isometric(&self) -> bool {
@@ -246,6 +261,21 @@ mod tests {
         let tilt = app.graph_views.viewport(pane).unwrap().tilt;
         app.update(Action::TiltBy(-0.1));
         app.with_graph_pane(pane, |canvas| assert!(canvas.tilt() < tilt));
+    }
+    #[test]
+    fn height_by_degree_flips_the_command_panes_graph_not_the_cursor() {
+        let mut app = fixture();
+        let pane = app.default_graph_pane();
+        let graph = app.graph_for_pane(pane).unwrap();
+        let cursor = GraphId::new();
+        app.graph_runtimes
+            .activate_or_insert(cursor, None, cartography::canvas::Canvas::new());
+        assert!(app.graph_runtimes.activate(cursor));
+        let before = app.graph_runtimes.canvas(graph).unwrap().height_by_degree();
+        app.update(Action::ToggleHeightByDegree);
+        assert_eq!(app.graph_runtimes.canvas(graph).unwrap().height_by_degree(), !before);
+        assert!(!app.graph_runtimes.canvas(cursor).unwrap().height_by_degree());
+        app.with_graph_pane(pane, |canvas| assert_eq!(canvas.height_by_degree(), !before));
     }
     #[test]
     fn adopt_restores_explicit_pause_after_scene_and_layout() {

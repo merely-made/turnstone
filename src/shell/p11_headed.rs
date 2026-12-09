@@ -21,7 +21,7 @@ use std::{
 };
 use winit::{
     event_loop::EventLoop,
-    event_loop::pump_events::{EventLoopExtPumpEvents, PumpStatus},
+    event_loop::pump_events::PumpStatus,
     platform::windows::EventLoopBuilderExtWindows,
     raw_window_handle::{HasWindowHandle, RawWindowHandle},
 };
@@ -247,7 +247,7 @@ fn pump_until(
         );
         shell.request_redraw();
         assert!(matches!(
-            event_loop.pump_app_events(Some(Duration::from_millis(25)), &mut *shell),
+            event_loop.pump_events_ext().expect("winit pumps events here").pump_app_events(Some(Duration::from_millis(25)), &mut *shell),
             PumpStatus::Continue
         ));
     }

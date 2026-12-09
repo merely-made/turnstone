@@ -172,6 +172,7 @@ impl WorkbenchPane {
                         "content needs a certificate decision".to_string()
                     },
                     Some(Some(NodeContent::Failed(err))) => format!("failed: {err}"),
+                    Some(Some(NodeContent::NoView)) => "no page view for this address".to_string(),
                     Some(None) => "content off — Toggle live content".to_string(),
                     None => String::new(),
                 };

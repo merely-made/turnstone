@@ -115,6 +115,7 @@ pub mod knot_document_surface;
 mod knot_saved_citations;
 pub mod launch;
 pub mod linked_queries;
+mod node_view;
 pub mod nomadnet;
 pub mod observe;
 mod old_form;

@@ -27,7 +27,7 @@ use std::rc::Rc;
 use cambium::projection_table::{ProjectionTable, projection_table};
 use cambium::{
     AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, GridColumn, GridSpec, PointerClick,
-    TabStrip, data_grid, el, lens, on_click, tab_strip,
+    TabStrip, data_grid_with, el, lens, on_click, tab_strip,
 };
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
@@ -39,6 +39,8 @@ use crate::roster_view::{
 
 #[path = "cambium_pane/projection.rs"]
 mod projection;
+#[path = "cambium_pane/sort.rs"]
+mod sort;
 #[path = "cambium_pane/tabs.rs"]
 mod tabs;
 
@@ -56,6 +58,8 @@ struct RosterState {
     fields: Vec<RosterFieldGridRow>,
     source: Option<RosterGraphSource>,
     projection: projection::RosterProjection,
+    /// Header-click sort keys, by tab index (Nodes, Links, Subgraphs, Fields).
+    sorts: [sort::TabSort; 4],
     viewport_w: f32,
     viewport_h: f32,
 }
@@ -166,11 +170,16 @@ fn roster_pane(state: &RosterState) -> RosterView {
 /// their target url (cambium's runner retains the view, so a cell cannot borrow
 /// `state`); a click on either column emits `Navigate` for that row.
 fn roster_grid(state: &RosterState) -> RosterView {
-    let cell_rows = state.rows.clone();
-    let class_rows = state.rows.clone();
-    data_grid(
+    let keys = &state.sorts[0];
+    let order = sort::order(keys, &sort::NODE_FIELDS, state.rows.len(), |row, col| {
+        let r = &state.rows[row];
+        if col == 0 { r.title.clone() } else { r.url.clone() }
+    });
+    let cell_rows: Vec<RosterGridRow> = order.iter().map(|&i| state.rows[i].clone()).collect();
+    let class_rows = cell_rows.clone();
+    data_grid_with(
         &roster_spec(state.viewport_w),
-        state.rows.len(),
+        cell_rows.len(),
         (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
         0.0,
         move |row, col| {
@@ -193,14 +202,15 @@ fn roster_grid(state: &RosterState) -> RosterView {
                 },
             )) as RosterView
         },
-        // Sort-by-column is caller state; a follow-on. Header clicks are inert.
-        |_state: &mut RosterState, _col: usize| {},
+        |state: &mut RosterState, col: usize| sort::press(&mut state.sorts[0], &sort::NODE_FIELDS, col),
         move |row| {
             class_rows
                 .get(row)
                 .filter(|r| r.selected)
                 .map(|_| "grid-row-selected".to_string())
         },
+        &sort::options(keys, &sort::NODE_FIELDS),
+        |_: &mut RosterState, _: cambium::KeyEvent| {},
     )
 }
 
@@ -255,6 +265,7 @@ impl RosterGrid {
             fields: Vec::new(),
             source: None,
             projection: Default::default(),
+            sorts: Default::default(),
             viewport_w: 0.0,
             viewport_h: 0.0,
         };

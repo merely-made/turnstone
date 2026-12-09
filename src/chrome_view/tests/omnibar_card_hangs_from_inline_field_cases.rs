@@ -47,3 +47,28 @@ fn the_address_lines_suggestions_hang_from_the_inline_field() {
         assert!(card.2 + 0.5 >= field.2, "the card {card:?} spans the field {field:?}");
     }
 }
+
+#[test]
+fn the_ime_caret_is_read_from_the_field_that_edits() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://alpha".to_string()));
+    app.update(Action::OmnibarOpen { command: false });
+    app.update(Action::OmnibarChar('a'));
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 1180.0, 600.0)]);
+    let _ = chrome.scene(0, 1180, 600);
+    let field = node_with(&chrome, INLINE_ADDRESS_ATTR, "true").expect("inline field laid out");
+    let caret = chrome.omnibar_caret_rect().expect("caret laid out");
+    assert!(
+        caret.0 >= field.0 && caret.0 <= field.0 + field.2 && caret.1 >= field.1 && caret.1 < field.1 + field.3,
+        "caret {caret:?} sits in the bar's field {field:?}"
+    );
+
+    app.update(Action::OmnibarClose);
+    app.update(Action::OmnibarOpen { command: true });
+    chrome.sync(&app, &[(0, 1180.0, 600.0)]);
+    let _ = chrome.scene(0, 1180, 600);
+    let input = node_with(&chrome, "data-key", crate::a11y::OMNIBAR_KEY).expect("card input");
+    let caret = chrome.omnibar_caret_rect().expect("card caret laid out");
+    assert!(caret.1 >= input.1 && caret.1 < input.1 + input.3, "caret {caret:?} in card input {input:?}");
+}

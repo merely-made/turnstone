@@ -301,6 +301,9 @@ impl Shell {
                         return;
                     }
                 }
+                // An internal address with no handler of its own shows the
+                // node view the host builds from the graph.
+                let mut node_view = None;
                 match dispatch_content_spawn(
                     &decision.engine_id,
                     self.host.is_some(),
@@ -315,6 +318,14 @@ impl Shell {
                         let effects = self.app.apply_update(update);
                         self.run_effects(effects);
                         return;
+                    },
+                    ContentSpawnDispatch::HostHandled => match self.app.node_view(node, &url) {
+                        Some(document) => node_view = Some(document),
+                        None => {
+                            let effects = self.app.apply_update(Update::ContentNoView { node });
+                            self.run_effects(effects);
+                            return;
+                        },
                     },
                     ContentSpawnDispatch::Session => {},
                 }
@@ -349,7 +360,7 @@ impl Shell {
                     &url,
                     &decision.engine_id,
                     fetched,
-                    clip,
+                    clip.or(node_view),
                     (self.width.max(1), self.height.max(1)),
                 ) {
                     Ok(Some(prepared)) => prepared,

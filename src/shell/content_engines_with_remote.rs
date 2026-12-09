@@ -9,6 +9,7 @@ pub(super) fn content_engines_with_remote(remote: RemoteFetcher) -> SessionRegis
     engines.register(Box::new(crate::nomadnet::MicronSessionEngine::new()));
     engines.register(Box::new(saved_sources::SavedSourceSessionEngine));
     engines.register(Box::new(super::practice_audio::PracticeAudioEngine));
+    engines.register(Box::new(crate::node_view::NodeViewSessionEngine));
     for engine_id in SMOLWEB_SESSION_ENGINE_IDS {
         engines.register(Box::new(
             SmolwebSessionEngine::new(

@@ -1,7 +1,7 @@
 # Camera commands on the command pane
 
 **Date:** 2026-12-01
-**Status (2026-12-01):** P1 landed. P2 open.
+**Status (2026-12-08):** P1 and P2 landed.
 
 `Toggle isometric view`, `Orbit left`, `Orbit right` and the tilt command ran
 and left the picture unchanged. Found while taking the README captures.
@@ -13,11 +13,10 @@ and left the picture unchanged. Found while taking the README captures.
   yaw still there; the palette reports the toggle from the same pane's view;
   and a headed capture after `Toggle isometric view` shows the reclined
   ground. Landed 2026-12-01.
-- **P2, the remaining writes through the compatibility `Deref`.** Open.
-  `ToggleHeightByDegree` still writes the active runtime's canvas through
-  `GraphRuntimePool`'s `Deref`. Height-by-degree is canvas state, not viewport
-  state, so it survives the install. Whether the active runtime can differ
-  from the command pane's graph was not checked.
+- **P2, the remaining writes through the compatibility `Deref`.** Done when
+  `ToggleHeightByDegree` writes the command pane's graph and a test with a
+  second graph active through the runtime cursor finds the change on the
+  pane's graph only. Landed 2026-12-08.
 
 ## Findings
 
@@ -37,8 +36,19 @@ and left the picture unchanged. Found while taking the README captures.
   installs, runs the change and saves. With no graph pane to own a view it
   falls back to the working canvas, as before.
 
+- 2026-12-08: the active runtime can differ from the command pane's graph:
+  `GraphRuntimePool::activate` moves the cursor without touching focus, as
+  the saved-source test `opening_saved_source_uses_the_focused_panes_graph`
+  already exercises. `ToggleHeightByDegree` wrote the cursor's canvas, so it
+  could flip a graph no pane in view showed.
+
 ## Progress
 
 - 2026-12-01: P1 landed. Test:
   `camera_commands_survive_the_next_pane_viewport_install`.
+- 2026-12-08: P2 landed. `toggle_command_pane_height_by_degree`
+  (`src/app/fold_arms.rs`) writes the command pane's graph, falling back to
+  the cursor's only with no graph pane. Height-by-degree is canvas state, so
+  it needs no pane pass. Test:
+  `height_by_degree_flips_the_command_panes_graph_not_the_cursor`.
 - Receipts: `archive_docs/receipts/2026-12-01_pane_camera_commands_plan_receipts.md`.

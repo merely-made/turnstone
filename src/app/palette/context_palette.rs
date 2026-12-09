@@ -50,14 +50,21 @@ impl App {
         query: &str,
         rows: usize,
     ) -> Vec<(String, Action)> {
-        let menu = &mut self.omnibar.menu;
-        menu.context = Some(CONTEXT_COMMANDS.to_string());
-        menu.set_query(query);
         let link = self
             .omnibar
             .context
             .as_ref()
             .and_then(|context| context.link.clone());
+        // On Map the page's context rows give way to Map's own (D31).
+        let on_map = link.is_none()
+            && self
+                .omnibar
+                .context
+                .as_ref()
+                .is_some_and(|context| matches!(context.focus, FocusTarget::Graph(_)));
+        let menu = &mut self.omnibar.menu;
+        menu.context = (!on_map).then(|| CONTEXT_COMMANDS.to_string());
+        menu.set_query(query);
         let mut lane = link.map_or_else(Vec::new, |(source, url)| {
             vec![
                 (
@@ -72,8 +79,50 @@ impl App {
                 (KEEP_LINK.to_string(), Action::KeepLink { source, url }),
             ]
         });
-        lane.extend(self.command_lane(&self.omnibar.menu, rows.saturating_sub(lane.len())));
+        if on_map {
+            let mut map = self.map_rows(query);
+            if query.trim().is_empty() {
+                map.truncate(rows.saturating_sub(2).max(1));
+            }
+            lane.extend(map);
+        }
+        let rest = self.command_lane(&self.omnibar.menu, rows.saturating_sub(lane.len()));
+        let rest: Vec<_> = rest
+            .into_iter()
+            .filter(|(label, _)| !lane.iter().any(|(lead, _)| lead == label))
+            .collect();
+        lane.extend(rest);
         lane
+    }
+
+    /// The catalog's Map rows for `query`: the selected node's first, then
+    /// the view's. Each is the catalog's own row, so Keep and Drop apply.
+    fn map_rows(&self, query: &str) -> Vec<(String, Action)> {
+        let node = self
+            .omnibar
+            .context
+            .as_ref()
+            .and_then(|context| match context.focus {
+                FocusTarget::Graph(pane) => self.graph_pane_focused_member(pane),
+                _ => None,
+            })
+            .is_some();
+        let query = query.trim().to_lowercase();
+        let catalog = self.command_catalog();
+        let mut rows: Vec<(usize, String, Action)> = catalog
+            .set
+            .commands()
+            .iter()
+            .filter(|command| query.is_empty() || command.label.to_lowercase().contains(&query))
+            .filter_map(|command| {
+                let action = catalog.action(&command.id)?;
+                let rank = map_rank(action, node)?;
+                Some((rank, command.label.clone(), action.clone()))
+            })
+            .collect();
+        rows.sort_by_key(|(rank, _, _)| *rank);
+        rows.dedup_by_key(|(rank, _, _)| *rank);
+        rows.into_iter().map(|(_, label, action)| (label, action)).collect()
     }
 
     /// Add a link's page to Map as a kept node off `source`. Nothing opens
@@ -113,6 +162,25 @@ impl App {
         effects.extend(self.graph_snapshot_save_effect(graph));
         effects
     }
+}
+
+/// Where an action sits among Map's rows, or `None` when it is not one.
+/// Node rows only count when a node is selected.
+fn map_rank(action: &Action, node: bool) -> Option<usize> {
+    let rank = match action {
+        Action::OpenInWorkbench if node => 0,
+        Action::KeepNode { .. } if node => 1,
+        Action::FoldSelection if node => 2,
+        Action::DeleteFocusedNode if node => 3,
+        Action::FitView => 10,
+        Action::ToggleIsometric => 11,
+        Action::OrbitBy(delta) if *delta < 0.0 => 12,
+        Action::OrbitBy(_) => 13,
+        Action::TogglePhysics => 14,
+        Action::ReseedLayout => 15,
+        _ => return None,
+    };
+    Some(rank)
 }
 
 #[cfg(test)]
@@ -166,6 +234,42 @@ mod tests {
         // Ctrl+K keeps the centred `>` lane.
         app.update(Action::OmnibarOpen { command: true });
         assert!(app.omnibar.context.is_none() && app.omnibar.text == ">");
+    }
+
+    #[test]
+    fn a_right_click_on_map_leads_with_map_rows_not_the_pages() {
+        let label = |action: Action| {
+            crate::action::palette_actions()
+                .into_iter()
+                .find(|(_, row)| *row == action)
+                .map(|(label, _)| label)
+                .unwrap()
+        };
+        let mut app = App::test_stub();
+        page(&mut app, "https://first.test/");
+        let pane = app.default_graph_pane();
+        app.focus = FocusTarget::Graph(pane);
+        app.update(Action::OmnibarOpenAt {
+            at: (40.0, 50.0),
+            link: None,
+        });
+        let rows = labels(&app);
+        let limit = app.shell_chrome_config().omnibar.context_rows;
+        assert!(rows.len() <= limit && rows.last().map(String::as_str) == Some(ALL_COMMANDS_ROW));
+        assert_eq!(
+            rows[..4],
+            [
+                label(Action::OpenInWorkbench),
+                "Keep page".to_string(),
+                label(Action::FoldSelection),
+                label(Action::DeleteFocusedNode),
+            ]
+        );
+        assert!(rows.contains(&label(Action::FitView)));
+        app.update(Action::OmnibarInsert("orbit".into()));
+        assert_eq!(labels(&app)[..2], [label(Action::OrbitBy(-0.15)), label(Action::OrbitBy(0.15))]);
+        app.update(Action::OmnibarClose);
+        assert_eq!(app.focus, FocusTarget::Graph(pane));
     }
 
     /// Each prefix of a file address is typed without a panic: a bare drive
