@@ -7,12 +7,12 @@ use super::*;
 /// exactly as the worker binds it, so the test can hold the lanes.
 pub(super) fn joiner_lanes(
     founder: &ServedFounder,
-    joiner: &InMemoryProvider,
+    joiner: &Arc<InMemoryProvider>,
 ) -> super::super::LiveLanes {
     crate::place::worker::admit_invitation(&founder.guest, &founder.invite, joiner, &settings())
         .expect("the joiner is admitted");
     let (open, _) =
-        open_cached_place(&founder.guest, &founder.binding, joiner, &settings()).unwrap();
+        open_cached_place(&founder.guest, &founder.binding, &shared(joiner), &settings()).unwrap();
     super::super::join_live(
         &open,
         &founder.binding,

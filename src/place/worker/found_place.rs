@@ -15,7 +15,7 @@ use super::*;
 /// through the converged delegation fold for everyone, the founder included.
 pub fn found_place(
     directory: &Path,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     name: &str,
     settings: &PlaceWorkerSettings,
 ) -> Result<PlaceBindingV1, String> {
@@ -34,10 +34,8 @@ pub fn found_place(
 
     let now_ms = settings.authority_clock.now_ms();
     let root = identity.master_public_key().to_bytes();
-    let founding = identity
-        .derive_keypair(&founding_salt(moot_id))
-        .map_err(|error| format!("derive place founding key: {error}"))?;
-    let founder_id = founding.public_key().to_bytes();
+    let founding = founding_key(identity, moot_id)?;
+    let founder_id = stickleback::WriterKey::public_key(&founding);
     let mut rules = place_rules(founder_id, root, moot_id, now_ms, None);
     rules.admission = settings.founding_admission.clone();
 
@@ -50,7 +48,7 @@ pub fn found_place(
         settings.retention.clone(),
     ))
     .map_err(|error| format!("open Gemot store: {error}"))?;
-    pollster::block_on(moot.found(founding.to_seed(), None, None, rules.clone(), now_ms))
+    pollster::block_on(moot.found_as(&founding, None, None, rules.clone(), now_ms))
         .map_err(|error| format!("found Gemot constitution: {error}"))?;
     pollster::block_on(moot.membership_store().author_for_identity(
         identity,
@@ -80,7 +78,7 @@ pub fn found_place(
     .map_err(|error| format!("decode group data epochs: {error}"))?;
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb"))
         .map_err(|error| format!("open Commons chat cache: {error}"))?;
-    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, identity, keyring)
+    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, Arc::clone(identity), keyring)
         .map_err(|error| format!("bind Commons chat writer: {error}"))?;
     // The place's name lives where peers converge on it, as the default
     // channel's title, rather than in a local sidecar only the founder reads.

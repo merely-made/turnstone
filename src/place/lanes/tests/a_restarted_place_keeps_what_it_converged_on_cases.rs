@@ -18,7 +18,7 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     let guest = root.join("guest");
-    let founder = InMemoryProvider::from_seed([0xa7; 32]);
+    let founder = Arc::new(InMemoryProvider::from_seed([0xa7; 32]));
     let joiner = RootIdentity::from_seed([0xa8; 32]);
     let b = binding(0x8a);
     let joiner_root = joiner.master_public_key().to_bytes();
@@ -41,7 +41,7 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     let invite = author_invitation(
         &host,
         &b,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         u64::MAX,
         vec![RendezvousV1 {
@@ -53,8 +53,12 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     )
     .unwrap();
 
-    let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.space_parts().unwrap();
+    let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &settings()).unwrap();
+    // The space host spawns on the runtime it is started in (murm 348110d).
+    let (endpoint, gossip) = {
+        let _entered = runtime.enter();
+        host_transport.space_parts().unwrap()
+    };
     let host_lanes = runtime
         .block_on(async {
             let moot = host_open
@@ -305,7 +309,7 @@ fn an_unauthorized_profile_is_refused_before_it_authors() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     let guest = root.join("guest");
-    let founder = InMemoryProvider::from_seed([0xe1; 32]);
+    let founder = Arc::new(InMemoryProvider::from_seed([0xe1; 32]));
     let joiner = RootIdentity::from_seed([0xe2; 32]);
     let b = binding(0x7c);
 
@@ -317,7 +321,7 @@ fn an_unauthorized_profile_is_refused_before_it_authors() {
     let invite = author_invitation(
         &host,
         &b,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         u64::MAX,
         Vec::new(),
@@ -375,11 +379,11 @@ fn a_closed_live_bind_releases_the_store_lock_for_a_reopen() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     std::fs::create_dir_all(&host).unwrap();
-    let founder = RootIdentity::from_seed([0xb7; 32]);
+    let founder = Arc::new(RootIdentity::from_seed([0xb7; 32]));
     let settings = settings();
 
-    let b = crate::place::worker::found_place(&host, &founder, "Hearth", &settings).unwrap();
-    let (open, _) = open_cached_place(&host, &b, &founder, &settings).unwrap();
+    let b = crate::place::worker::found_place(&host, &shared(&founder), "Hearth", &settings).unwrap();
+    let (open, _) = open_cached_place(&host, &b, &shared(&founder), &settings).unwrap();
     let mut lanes = super::super::join_live(&open, &b, &founder, &[], None, None).unwrap();
     assert_eq!(lanes.ops_received().len(), 10);
 
@@ -390,7 +394,7 @@ fn a_closed_live_bind_releases_the_store_lock_for_a_reopen() {
 
     let deadline = dropped_at + Duration::from_secs(5);
     let reopened = loop {
-        match open_cached_place(&host, &b, &founder, &settings) {
+        match open_cached_place(&host, &b, &shared(&founder), &settings) {
             Ok(reopened) => break Some(reopened),
             Err(error) => {
                 assert!(

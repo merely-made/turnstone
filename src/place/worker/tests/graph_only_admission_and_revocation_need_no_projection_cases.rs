@@ -37,14 +37,14 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
     let guest = root.path().join("guest");
     std::fs::create_dir_all(&host).unwrap();
     std::fs::create_dir_all(&guest).unwrap();
-    let host_identity = NoProjectionKeys(InMemoryProvider::from_seed([0xe1; 32]));
-    let guest_identity = RootIdentity::from_seed([0xe2; 32]);
+    let host_identity = Arc::new(NoProjectionKeys(InMemoryProvider::from_seed([0xe1; 32])));
+    let guest_identity = Arc::new(RootIdentity::from_seed([0xe2; 32]));
     let settings = PlaceWorkerSettings::default();
-    let binding = found_place(&host, &host_identity, "Graph only", &settings).unwrap();
+    let binding = found_place(&host, &shared(&host_identity), "Graph only", &settings).unwrap();
     let now_ms = settings.authority_clock.now_ms();
     let guest_root = guest_identity.master_public_key().to_bytes();
     let prekey = prepare_group_identity(&guest, &guest_identity, binding.moot.0).unwrap();
-    let (mut open, _) = open_cached_place(&host, &binding, &host_identity, &settings).unwrap();
+    let (mut open, _) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
 
     let refused = admit_member(
         &open.moot,
@@ -97,7 +97,7 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
     let admitted = admit_invitation(&guest, &invite, &guest_identity, &settings).unwrap();
     assert_eq!(admitted.moot.members, 2);
     let (guest_open, snapshot) =
-        open_cached_place(&guest, &binding, &guest_identity, &settings).unwrap();
+        open_cached_place(&guest, &binding, &shared(&guest_identity), &settings).unwrap();
     assert!(snapshot.permissions.as_ref().unwrap().graph_write);
     assert!(snapshot.permissions.as_ref().unwrap().message_write);
     drop(guest_open);
@@ -122,17 +122,17 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
     let guest = root.join("guest");
     std::fs::create_dir_all(&host).unwrap();
     std::fs::create_dir_all(&guest).unwrap();
-    let host_identity = RootIdentity::Local(InMemoryProvider::from_seed([0xd3; 32]));
-    let reader_identity = RootIdentity::Local(InMemoryProvider::from_seed([0xd4; 32]));
+    let host_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd3; 32])));
+    let reader_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd4; 32])));
     let settings = PlaceWorkerSettings::default();
     let now_ms = settings.authority_clock.now_ms();
 
-    let binding = found_place(&host, &host_identity, "Hearth", &settings).unwrap();
+    let binding = found_place(&host, &shared(&host_identity), "Hearth", &settings).unwrap();
 
     // Authored BEFORE the invitation, so what the reader reads is content
     // that existed before it was anybody here.
     const SHARED: &str = "https://shared.example/page";
-    let (mut host_open, _) = open_cached_place(&host, &binding, &host_identity, &settings).unwrap();
+    let (mut host_open, _) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
     author_into_place(
         &mut host_open,
         &binding,
@@ -184,7 +184,7 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
         projection_grant.is_none(),
         "a reader is admitted to the Moot and to no projection door"
     );
-    let mut group = PlaceGroup::open(&host, &host_identity, binding.moot.0).unwrap();
+    let mut group = PlaceGroup::open(&host, &shared(&host_identity), binding.moot.0).unwrap();
     let (invite, _) = author_invitation_with(
         &moot,
         &mut group,
@@ -213,7 +213,7 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
     .unwrap();
 
     let (mut reader_open, reader_snapshot) =
-        open_cached_place(&guest, &binding, &reader_identity, &settings).unwrap();
+        open_cached_place(&guest, &binding, &shared(&reader_identity), &settings).unwrap();
     assert_eq!(
         reader_snapshot.permissions,
         Some(crate::place::PlacePermissionSnapshot {
@@ -271,7 +271,7 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
     let root = tempfile::tempdir().unwrap();
     let host = root.path().join("host");
     std::fs::create_dir_all(&host).unwrap();
-    let host_identity = RootIdentity::Local(InMemoryProvider::from_seed([0xd7; 32]));
+    let host_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd7; 32])));
     let writer = InMemoryProvider::from_seed([0xd8; 32]);
     let host_root = host_identity.master_public_key().to_bytes();
     let writer_root = writer.master_public_key().to_bytes();
@@ -279,8 +279,8 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
         .master_public_key()
         .to_bytes();
     let settings = settings();
-    let binding = found_place(&host, &host_identity, "Hearth", &settings).unwrap();
-    let (mut open, _) = open_cached_place(&host, &binding, &host_identity, &settings).unwrap();
+    let binding = found_place(&host, &shared(&host_identity), "Hearth", &settings).unwrap();
+    let (mut open, _) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
 
     let expires = Some(AUTHORITY_AT_MS + 60_000);
     let grant = admit_member(

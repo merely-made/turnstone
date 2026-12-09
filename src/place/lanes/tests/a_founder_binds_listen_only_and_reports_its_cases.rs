@@ -89,16 +89,16 @@ fn a_founder_reconnects_through_an_empty_descriptor() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     std::fs::create_dir_all(&host).unwrap();
-    let founder = RootIdentity::from_seed([0xf2; 32]);
+    let founder = Arc::new(RootIdentity::from_seed([0xf2; 32]));
     let settings = crate::place::worker::PlaceWorkerSettings::default();
 
     // Exactly what the `Found` command leaves behind on disk, without the
     // live bind: this test is about what a LATER process finds there.
-    let binding = crate::place::worker::found_place(&host, &founder, "Hearth", &settings).unwrap();
+    let binding = crate::place::worker::found_place(&host, &shared(&founder), "Hearth", &settings).unwrap();
     crate::session::save_place_binding(&host, &binding).unwrap();
     crate::place::rendezvous::save_founder_rendezvous(&host, &binding).unwrap();
 
-    let (worker, updates) = spawn_place_worker(Arc::new(|| {}), Arc::new(founder), settings);
+    let (worker, updates) = spawn_place_worker(Arc::new(|| {}), founder, settings);
     let session = SessionId::new();
     worker.command(PlaceWorkerCommand::Reconnect {
         contact: None,
@@ -139,7 +139,7 @@ fn a_joiner_catches_up_on_a_live_place_over_one_ticket() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     let guest = root.join("guest");
-    let founder = InMemoryProvider::from_seed([0xd1; 32]);
+    let founder = Arc::new(InMemoryProvider::from_seed([0xd1; 32]));
     let joiner = RootIdentity::from_seed([0xd2; 32]);
     let b = binding(0x7a);
 
@@ -169,7 +169,7 @@ fn a_joiner_catches_up_on_a_live_place_over_one_ticket() {
     let invite = author_invitation(
         &host,
         &b,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         u64::MAX,
         vec![RendezvousV1 {
@@ -183,8 +183,12 @@ fn a_joiner_catches_up_on_a_live_place_over_one_ticket() {
 
     // Host side goes live: the same open path the worker uses, lanes held
     // for the duration.
-    let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.space_parts().unwrap();
+    let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &settings()).unwrap();
+    // The space host spawns on the runtime it is started in (murm 348110d).
+    let (endpoint, gossip) = {
+        let _entered = runtime.enter();
+        host_transport.space_parts().unwrap()
+    };
     let _host_lanes = runtime
         .block_on(async {
             let moot = host_open

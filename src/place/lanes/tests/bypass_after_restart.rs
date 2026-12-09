@@ -11,7 +11,7 @@ use super::*;
 pub(super) fn bypass_after_restart(
     founder: &ServedFounder,
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
-    member: &InMemoryProvider,
+    member: &Arc<InMemoryProvider>,
     clock: &crate::place::worker::PlaceWorkerSettings,
     forge: Option<&str>,
     nonce: [u8; 32],
@@ -26,7 +26,7 @@ pub(super) fn bypass_after_restart(
     let released = Instant::now();
     let deadline = released + Duration::from_secs(30);
     let (mut open, _) = loop {
-        match open_cached_place(&founder.guest, &founder.binding, member, clock) {
+        match open_cached_place(&founder.guest, &founder.binding, &shared(member), clock) {
             Ok(opened) => {
                 eprintln!(
                     "restart: stores reopened {} ms after release",

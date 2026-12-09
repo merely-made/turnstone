@@ -4,7 +4,7 @@
 use super::*;
 
 /// Author retained graph and chat content on the host as the founder.
-pub(super) fn author_host_content(host: &Path, founder: &InMemoryProvider, b: &PlaceBindingV1) {
+pub(super) fn author_host_content(host: &Path, founder: &Arc<InMemoryProvider>, b: &PlaceBindingV1) {
     let moot = b.moot.0;
     let stores = place_store_dir(host);
     // The founder's own writes must be Effective on the joiner, and a root
@@ -31,7 +31,7 @@ pub(super) fn author_host_content(host: &Path, founder: &InMemoryProvider, b: &P
 
     let graph_backend = RedbBackend::open(stores.join(GRAPH_STORE)).unwrap();
     let mut graph =
-        EncryptedReplica::for_identity(graph_backend, b.root.0, founder, keys.clone()).unwrap();
+        EncryptedReplica::for_identity(graph_backend, b.root.0, shared(founder), keys.clone()).unwrap();
     for index in 0..2 {
         // Address as identity, matching what ShareNode authors: the
         // fixture must produce what the product path produces, or the
@@ -48,7 +48,7 @@ pub(super) fn author_host_content(host: &Path, founder: &InMemoryProvider, b: &P
     drop(graph);
 
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb")).unwrap();
-    let mut chat = ChatReplica::for_identity(chat_backend, b.chat.0, founder, keys).unwrap();
+    let mut chat = ChatReplica::for_identity(chat_backend, b.chat.0, shared(founder), keys).unwrap();
     pollster::block_on(chat.author(ChatEvent::Channel(Channel {
         id: "hall".into(),
         title: "Hall".into(),

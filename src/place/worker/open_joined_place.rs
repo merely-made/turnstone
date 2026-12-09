@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn open_joined_place(
     directory: &Path,
     invite: &PlaceInviteV1,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     settings: &PlaceWorkerSettings,
     watch: (Emitter<Update>, SessionId, u64),
 ) -> Result<(PlaceBindingV1, OpenPlace, OfflinePlaceSnapshot), String> {

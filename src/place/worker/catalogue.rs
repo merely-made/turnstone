@@ -110,10 +110,8 @@ pub(super) fn admit_member(
             delegation_depth: 0,
         });
     }
-    let key = identity
-        .derive_keypair(&founding_salt(binding.moot.0))
-        .map_err(|e| e.to_string())?;
-    pollster::block_on(open.moot.amend(key.to_seed(), rules, now)).map_err(|e| e.to_string())?;
+    let key = founding_key(identity, binding.moot.0)?;
+    pollster::block_on(open.moot.amend_as(&key, rules, now)).map_err(|e| e.to_string())?;
     publish_history(open)?;
     Ok(authored)
 }

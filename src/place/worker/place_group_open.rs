@@ -6,7 +6,7 @@ use super::*;
 impl PlaceGroup {
     pub(super) fn open(
         directory: &Path,
-        identity: &dyn IdentityProvider,
+        identity: &Arc<dyn IdentityProvider>,
         moot: [u8; 32],
     ) -> Result<Self, String> {
         let session = load_group_session(directory, identity, moot)?;
@@ -20,7 +20,7 @@ impl PlaceGroup {
             .map_err(|error| format!("decode group data epochs: {error}"))?;
         let backend = RedbBackend::open(place_store_dir(directory).join(GROUP_KEY_STORE))
             .map_err(|error| format!("open group-key lane: {error}"))?;
-        let lane = GroupKeyLane::for_identity(backend, GroupSessionId(moot), identity)
+        let lane = GroupKeyLane::for_identity(backend, GroupSessionId(moot), Arc::clone(identity))
             .map_err(|error| format!("bind group-key writer: {error}"))?;
         Ok(Self {
             session,

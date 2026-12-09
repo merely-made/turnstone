@@ -15,7 +15,7 @@ use super::*;
 /// disclosed, which is the holder's own local path.
 #[test]
 fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
-    let joiner = InMemoryProvider::from_seed([0xe2; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xe2; 32]));
     let founder = found_and_invite(
         "visit",
         0xe1,
@@ -88,7 +88,7 @@ fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
 /// read-only view of somebody's vault.
 #[test]
 fn a_reader_is_refused_at_the_projection_door() {
-    let joiner = InMemoryProvider::from_seed([0xd2; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xd2; 32]));
     let founder = found_and_invite(
         "reader",
         0xd1,
@@ -161,7 +161,7 @@ fn a_writer_admission_carries_its_delegation_to_a_connected_joiner() {
 #[test]
 fn a_revoked_writer_sees_it_live_and_cannot_write_dial_or_reconnect() {
     use crate::place::{PlaceMemberAccess, PlaceStanding};
-    let joiner = InMemoryProvider::from_seed([0x3b; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0x3b; 32]));
     let joiner_root = joiner.master_public_key().to_bytes();
     let founder_root = InMemoryProvider::from_seed([0x3a; 32])
         .master_public_key()
@@ -370,7 +370,7 @@ fn a_bounded_writer_grant_expires_while_connected_and_reconnect_still_admits() {
         authority_clock: AuthorityClock::SystemTime,
         ..settings()
     };
-    let joiner = InMemoryProvider::from_seed([0x3d; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0x3d; 32]));
     let founder_root = InMemoryProvider::from_seed([0x3c; 32])
         .master_public_key()
         .to_bytes();

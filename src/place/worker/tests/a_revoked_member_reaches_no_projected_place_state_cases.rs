@@ -8,11 +8,11 @@ fn a_revoked_member_reaches_no_projected_place_state() {
     let root = std::env::temp_dir().join(format!("turnstone-place-revoked-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let directory = root.join("profile");
-    let identity = RootIdentity::Local(InMemoryProvider::from_seed([0xa1; 32]));
+    let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xa1; 32])));
     let binding = binding(0x51);
     seed_profile(&directory, &identity, &binding, 2);
 
-    let (_, admitted) = open_cached_place(&directory, &binding, &identity, &settings()).unwrap();
+    let (_, admitted) = open_cached_place(&directory, &binding, &shared(&identity), &settings()).unwrap();
     assert_eq!((admitted.graph.nodes, admitted.chat.messages), (2, 2));
     assert_eq!(
         admitted.permissions,
@@ -39,7 +39,7 @@ fn a_revoked_member_reaches_no_projected_place_state() {
     );
 
     let (mut withdrawn_open, withdrawn) =
-        open_cached_place(&directory, &binding, &identity, &settings()).unwrap();
+        open_cached_place(&directory, &binding, &shared(&identity), &settings()).unwrap();
     assert_eq!(
         withdrawn.permissions,
         Some(crate::place::PlacePermissionSnapshot {
@@ -99,7 +99,7 @@ fn a_pending_worker_holds_commands_until_the_root_arrives() {
     let directory = root.path().join("profile");
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x95; 32])));
     let binding = binding(0x45);
-    seed_profile(&directory, identity.as_ref(), &binding, 1);
+    seed_profile(&directory, &identity, &binding, 1);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_pending_place_worker(wake, settings());
@@ -144,7 +144,7 @@ fn worker_sets_and_clears_an_exact_collection_selection() {
     let directory = root.path().join("profile");
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x93; 32])));
     let binding = binding(0x43);
-    seed_profile(&directory, identity.as_ref(), &binding, 1);
+    seed_profile(&directory, &identity, &binding, 1);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_place_worker(wake, identity, settings());
@@ -213,7 +213,7 @@ fn reconnect_refuses_removed_local_membership_before_dialing_and_keeps_cache() {
     let directory = root.path().join("profile");
     let binding = binding(0x4c);
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x95; 32])));
-    seed_profile(&directory, identity.as_ref(), &binding, 2);
+    seed_profile(&directory, &identity, &binding, 2);
 
     // This is retained membership state, not a claim about a remote
     // revocation that has not arrived. The founder removes this profile
@@ -272,7 +272,7 @@ fn reconnect_refuses_removed_local_membership_before_dialing_and_keeps_cache() {
     ));
 
     let (_, cached) =
-        open_cached_place(&directory, &binding, identity.as_ref(), &settings()).unwrap();
+        open_cached_place(&directory, &binding, &shared(&identity), &settings()).unwrap();
     assert_eq!((cached.graph.nodes, cached.chat.messages), (2, 2));
 }
 
@@ -347,8 +347,8 @@ fn stale_reconnect_cannot_disturb_a_newer_open_scope() {
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x96; 32])));
     let stale_binding = binding(0x4d);
     let current_binding = binding(0x4e);
-    seed_profile(&stale_directory, identity.as_ref(), &stale_binding, 0);
-    seed_profile(&current_directory, identity.as_ref(), &current_binding, 1);
+    seed_profile(&stale_directory, &identity, &stale_binding, 0);
+    seed_profile(&current_directory, &identity, &current_binding, 1);
 
     let (worker, updates) = spawn_place_worker(Arc::new(|| {}), identity, settings());
     let current_session = SessionId::new();
@@ -413,7 +413,7 @@ fn reconnect_for_a_released_generation_is_refused() {
     let directory = root.path().join("profile");
     let binding = binding(0x4f);
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x97; 32])));
-    seed_profile(&directory, identity.as_ref(), &binding, 0);
+    seed_profile(&directory, &identity, &binding, 0);
 
     let (worker, updates) = spawn_place_worker(Arc::new(|| {}), identity, settings());
     let session = SessionId::new();

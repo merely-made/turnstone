@@ -76,15 +76,15 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::Release,
                 CustodyOperation::Attest,
                 CustodyOperation::Payload,
+                // An invited graph's carrier is this device's, listed in its
+                // documents under co-op's label (dramatis persona document D94).
+                CustodyOperation::DeviceCarrierKey,
+                CustodyOperation::Documents,
+                CustodyOperation::PublishDeviceEntries,
             ]
             .into(),
+            device_labels: vec![NamePattern::exact(graphshell_host::coop::LABEL)],
             salts: vec![
-                // The peer contact and transport for an explicitly invited graph.
-                SaltUse::persona(SaltPattern::Exact(
-                    std::str::from_utf8(graphshell_host::coop::TRANSPORT_SALT)
-                        .expect("co-op transport salt is UTF-8")
-                        .into(),
-                )),
                 // A place's transport, sealed secrets and founding key.
                 prefix("turnstone.place."),
                 // Capsule-scoped Gemini client identities.
@@ -170,6 +170,20 @@ impl IdentityProvider for RootIdentity {
 
     fn attest_derived_key(&self, salt: &[u8]) -> Result<DerivedKeyAttestation, IdentityError> {
         self.provider().attest_derived_key(salt)
+    }
+
+    // Forwarded so custody signs and releases secrets where it keeps the
+    // keys; the defaults would ask it for a keypair (persona document D92).
+    fn derived_public_key(&self, salt: &[u8]) -> Result<Ed25519PublicKey, IdentityError> {
+        self.provider().derived_public_key(salt)
+    }
+
+    fn sign_derived(&self, salt: &[u8], message: &[u8]) -> Result<([u8; 32], [u8; 64]), IdentityError> {
+        self.provider().sign_derived(salt, message)
+    }
+
+    fn derive_secret(&self, salt: &[u8]) -> Result<zeroize::Zeroizing<[u8; 32]>, IdentityError> {
+        self.provider().derive_secret(salt)
     }
 }
 
@@ -360,6 +374,7 @@ impl crate::knot_authoring::ClipKeySource for RootIdentity {
             identity::KeyTier::Unassociated => {
                 Err("the custodian's unassociated key route is not open to apps yet".into())
             },
+            identity::KeyTier::Device => Err("a clip is signed at the associated or unassociated tier".into()),
         }
     }
 }

@@ -18,6 +18,7 @@ impl ClipKeySource for Custodied {
         match tier {
             KeyTier::Unassociated => Ok(Zeroizing::new(self.0.to_seed())),
             KeyTier::Associated => Err("no persona here".into()),
+            KeyTier::Device => Err("no device here".into()),
         }
     }
 }

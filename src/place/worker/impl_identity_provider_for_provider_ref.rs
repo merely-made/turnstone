@@ -21,4 +21,27 @@ impl IdentityProvider for ProviderRef<'_> {
     ) -> Result<insigne::DerivedKeyAttestation, identity::IdentityError> {
         self.0.attest_derived_key(salt)
     }
+
+    // Forwarded so the provider signs where it keeps the key (D92).
+    fn derived_public_key(
+        &self,
+        salt: &[u8],
+    ) -> Result<identity::Ed25519PublicKey, identity::IdentityError> {
+        self.0.derived_public_key(salt)
+    }
+
+    fn sign_derived(
+        &self,
+        salt: &[u8],
+        message: &[u8],
+    ) -> Result<([u8; 32], [u8; 64]), identity::IdentityError> {
+        self.0.sign_derived(salt, message)
+    }
+
+    fn derive_secret(
+        &self,
+        salt: &[u8],
+    ) -> Result<zeroize::Zeroizing<[u8; 32]>, identity::IdentityError> {
+        self.0.derive_secret(salt)
+    }
 }

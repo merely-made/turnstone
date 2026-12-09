@@ -11,7 +11,7 @@ fn worker_releases_files_before_reopen_and_advances_generation() {
     let moved = root.join("moved");
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x91; 32])));
     let binding = binding(0x41);
-    seed_profile(&original, identity.as_ref(), &binding, 1);
+    seed_profile(&original, &identity, &binding, 1);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_place_worker(wake, identity, settings());

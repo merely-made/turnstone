@@ -5,7 +5,7 @@ use super::*;
 
 pub(crate) fn seed_exact_collection(
     directory: &Path,
-    identity: &RootIdentity,
+    identity: &Arc<RootIdentity>,
     binding: &PlaceBindingV1,
 ) -> (PlaceWorkerSettings, PlaceCollectionVersion, [u8; 32]) {
     seed_profile(directory, identity, binding, 0);

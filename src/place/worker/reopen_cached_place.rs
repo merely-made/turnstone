@@ -10,7 +10,7 @@ use super::*;
 pub(super) fn reopen_cached_place(
     directory: &Path,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     settings: &PlaceWorkerSettings,
 ) -> Result<(OpenPlace, OfflinePlaceSnapshot), String> {
     let deadline = std::time::Instant::now() + RECONNECT_REOPEN_BUDGET;

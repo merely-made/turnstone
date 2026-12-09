@@ -16,7 +16,7 @@ use super::*;
 pub fn author_invitation(
     directory: &Path,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     joiner_prekey: &[u8],
     not_after_ms: u64,
     rendezvous: Vec<crate::place::invite::RendezvousV1>,

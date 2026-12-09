@@ -32,8 +32,8 @@ pub(crate) fn advertise(
             let mut salt = b"turnstone.place.protected-catalogue-id.v1/".to_vec();
             salt.extend(moot);
             salt.extend(blake3::hash(draft.address.as_bytes()).as_bytes());
-            let key = identity.derive_keypair(&salt).map_err(|e| e.to_string())?;
-            *blake3::hash(&key.public_key().to_bytes()).as_bytes()
+            let key = identity.derived_public_key(&salt).map_err(|e| e.to_string())?;
+            *blake3::hash(&key.to_bytes()).as_bytes()
         },
     };
     let collection = CollectionRef {
@@ -67,9 +67,7 @@ pub(crate) fn advertise(
             "this place's signed admission policy refuses site publication: {reason:?}"
         ));
     }
-    let founding = identity
-        .derive_keypair(&founding_salt(moot))
-        .map_err(|e| e.to_string())?;
+    let founding = founding_key(identity, moot)?;
     // Only the actual constitutional founder can grant this explicit publishing
     // action. Grants are narrow: provider writes; current Read members may read.
     let mut rules = snapshot.governance.rules.clone();
@@ -100,7 +98,7 @@ pub(crate) fn advertise(
             delegation_depth: 0,
         });
     }
-    pollster::block_on(open.moot.amend(founding.to_seed(), rules, now))
+    pollster::block_on(open.moot.amend_as(&founding, rules, now))
         .map_err(|e| format!("catalogue publication requires this place's founder: {e}"))?;
     let bytes = body;
     let blob = pollster::block_on(open.moot.object_store().sync_store().put_blob(&bytes))

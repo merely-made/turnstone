@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) fn seed_profile(
     directory: &Path,
-    identity: &RootIdentity,
+    identity: &Arc<RootIdentity>,
     binding: &PlaceBindingV1,
     facts: usize,
 ) {
@@ -53,7 +53,7 @@ pub(super) fn seed_profile(
 
     let graph_backend = RedbBackend::open(stores.join(GRAPH_STORE)).unwrap();
     let mut graph =
-        EncryptedReplica::for_identity(graph_backend, binding.root.0, identity, keys.clone())
+        EncryptedReplica::for_identity(graph_backend, binding.root.0, shared(identity), keys.clone())
             .unwrap();
     for index in 0..facts {
         pollster::block_on(graph.edit(|log| {
@@ -67,7 +67,7 @@ pub(super) fn seed_profile(
     drop(graph);
 
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb")).unwrap();
-    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, identity, keys).unwrap();
+    let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, shared(identity), keys).unwrap();
     pollster::block_on(chat.author(ChatEvent::Channel(Channel {
         id: "hall".into(),
         title: "Hall".into(),

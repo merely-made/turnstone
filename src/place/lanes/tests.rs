@@ -27,7 +27,7 @@ use crate::place::worker::tests::{
 };
 use crate::place::worker::{
     PlaceCommand, PlaceWorkerCommand, author_invitation, found_place_group, load_group_session,
-    open_cached_place, place_store_dir, prepare_group_identity, spawn_place_worker,
+    open_cached_place, place_store_dir, prepare_group_identity, shared, spawn_place_worker,
 };
 use crate::place::{
     CapturedCollectionSelection, CapturedCollectionSelectionStatus, PlaceBindingV1,

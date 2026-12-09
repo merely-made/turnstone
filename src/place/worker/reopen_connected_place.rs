@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn reopen_connected_place(
     directory: &Path,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     settings: &PlaceWorkerSettings,
     contact: Option<&crate::place::PlaceCardV1>,
     watch: (Emitter<Update>, SessionId, u64),

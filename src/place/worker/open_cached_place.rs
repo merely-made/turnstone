@@ -6,7 +6,7 @@ use super::*;
 pub(crate) fn open_cached_place(
     directory: &Path,
     binding: &PlaceBindingV1,
-    identity: &dyn IdentityProvider,
+    identity: &Arc<dyn IdentityProvider>,
     settings: &PlaceWorkerSettings,
 ) -> Result<(OpenPlace, OfflinePlaceSnapshot), String> {
     binding
@@ -30,13 +30,13 @@ pub(crate) fn open_cached_place(
     let graph_backend = RedbBackend::open(stores.join(GRAPH_STORE))
         .map_err(|error| format!("open Commons graph cache: {error}"))?;
     let graph =
-        EncryptedReplica::for_identity(graph_backend, binding.root.0, identity, group.keys.clone())
+        EncryptedReplica::for_identity(graph_backend, binding.root.0, Arc::clone(identity), group.keys.clone())
             .map_err(|error| format!("bind Commons graph writer: {error}"))?;
 
     let chat_backend = RedbBackend::open(stores.join("commons-chat.redb"))
         .map_err(|error| format!("open Commons chat cache: {error}"))?;
     let chat =
-        ChatReplica::for_identity(chat_backend, binding.chat.0, identity, group.keys.clone())
+        ChatReplica::for_identity(chat_backend, binding.chat.0, Arc::clone(identity), group.keys.clone())
             .map_err(|error| format!("bind Commons chat writer: {error}"))?;
 
     let mut open = OpenPlace {

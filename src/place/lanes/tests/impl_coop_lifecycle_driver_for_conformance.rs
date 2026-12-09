@@ -271,7 +271,7 @@ impl coop::LifecycleDriver for ConformanceDriver {
     /// after compares equal precisely when nothing changed.
     fn replay_duplicate(&mut self) -> Result<(), String> {
         self.release_member();
-        let identity = Self::member_identity();
+        let identity = Arc::new(Self::member_identity());
         let open = reopen_by_hand(&self.guest, &self.binding, &identity);
         let membership = pollster::block_on(open.moot.snapshot())
             .map_err(|error| error.to_string())?
