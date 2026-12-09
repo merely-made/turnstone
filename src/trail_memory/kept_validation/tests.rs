@@ -470,7 +470,7 @@ fn kept_validation_advance_native_fixture() {
     assert!(endpoint == r"\\.\pipe\turnstone-l1-pinned-check"
         || endpoint.strip_prefix(r"\\.\pipe\turnstone-workshop-fixture-")
             .is_some_and(|suffix| Uuid::parse_str(suffix).is_ok()));
-    let identity = crate::identity::bind_timeout(std::time::Duration::from_secs(2))
+    let identity = crate::identity::bind_timeout(std::time::Duration::from_secs(2), None)
         .expect("isolated fixture custody");
     let bound =
         crate::custody_binding::BoundSealer::bind(identity, Arc::new(AtomicU64::new(1))).unwrap();

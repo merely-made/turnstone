@@ -95,6 +95,8 @@ pub struct Shell {
     pub(super) retired_setups: Vec<crate::custody_binding::Setup>,
     pub(super) retired_watchers: Vec<crate::custody_binding::Watcher>,
     pub(super) custody_wake: Arc<dyn Fn() + Send + Sync>,
+    /// The settings' name for this machine, read at start (D97).
+    pub(super) custody_device_label: Option<String>,
     /// Knot's publish source, held while the identity is pending: the
     /// publishing service speaks as the profile; unlock configures its owner.
     pub(super) pending_publish_source: Option<crate::publish_service::PublishSource>,

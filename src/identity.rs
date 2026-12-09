@@ -254,14 +254,18 @@ impl RootIdentity {
 
 /// Used only by the cancellable background binding task. No key or passphrase
 /// is read here, and the fresh connection has one deadline for its handshake.
-pub fn bind_timeout(timeout: std::time::Duration) -> Option<Arc<RootIdentity>> {
+/// `device_label` is the settings' name for this machine (D97).
+pub fn bind_timeout(
+    timeout: std::time::Duration,
+    device_label: Option<String>,
+) -> Option<Arc<RootIdentity>> {
     castellan_client::custody_identity::CustodyIdentity::connect_declared_timeout(
         CUSTODY_APP,
         app_declaration(),
         timeout,
     )
     .ok()
-    .map(|identity| Arc::new(RootIdentity::Custody(identity)))
+    .map(|identity| Arc::new(RootIdentity::Custody(identity.with_device_label(device_label))))
 }
 
 /// The custodian performs each operation. This adapter holds no epoch key.

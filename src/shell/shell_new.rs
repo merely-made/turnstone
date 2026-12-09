@@ -38,6 +38,7 @@ impl Shell {
                 ApplicationSettingsProvider::from_failed_load(&app.data_root, error.to_string())
             },
         };
+        let device_label = initial_provider.settings().device_label.clone();
         let live_settings = LiveSettingsHandle::from_provider(initial_provider);
         app.apply_chrome_settings_snapshot(&live_settings.snapshot());
         let policy_path = crate::web_policy::default_policy_path(&app.data_root);
@@ -183,6 +184,7 @@ impl Shell {
         let custody_setup = match crate::custody_binding::Setup::connect(
             custody_generation.clone(),
             custody_wake.clone(),
+            device_label.clone(),
         ) {
             Ok((setup, events)) => Some((setup, events)),
             Err(error) => {
@@ -408,6 +410,7 @@ impl Shell {
             retired_setups: Vec::new(),
             retired_watchers: Vec::new(),
             custody_wake,
+            custody_device_label: device_label,
             pending_publish_source,
             pending_trail: Vec::new(),
             clipboard,
