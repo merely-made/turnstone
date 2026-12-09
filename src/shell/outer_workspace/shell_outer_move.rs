@@ -32,6 +32,35 @@ impl Shell {
             self.outer_capture = None;
             return true;
         }
+        if let Some(OuterCapture::Divider {
+            slot: owner,
+            index,
+            area,
+            shares,
+            gaps,
+            drawer: Some(drag),
+            ..
+        }) = &self.outer_capture
+        {
+            // The docked drawer's divider sets the Drawer width: the drawer
+            // follows the pointer now and the setting is saved on release.
+            if *owner != slot {
+                return false;
+            }
+            let width = self.outer_frames.borrow().get(&slot).map(|frame| {
+                frame.drawer_width_at(x, *area, shares, gaps, *index, drag.after)
+            });
+            if let Some(width) = width {
+                if let Some(OuterCapture::Divider {
+                    drawer: Some(drag), ..
+                }) = &mut self.outer_capture
+                {
+                    drag.width = Some(width);
+                }
+                self.request_redraw();
+            }
+            return true;
+        }
         let Some(capture) = &self.outer_capture else {
             return false;
         };
@@ -230,12 +259,28 @@ impl Shell {
                     }
                 }
             },
-            capture @ OuterCapture::Divider { slot: owner, .. } => {
+            capture @ OuterCapture::Divider {
+                slot: owner,
+                drawer,
+                ..
+            } => {
                 if owner != slot {
                     self.outer_capture = Some(capture);
                     return false;
                 }
-                self.act(Action::SaveSession);
+                match drawer {
+                    // A drawer drag moved no shares: the width is the setting.
+                    Some(drag) => {
+                        if let Some(width) = drag.width {
+                            self.save_drawer_width(width);
+                        }
+                        if let Some(frame) = self.outer_frames.borrow_mut().get_mut(&slot) {
+                            frame.set_drawer_drag(None);
+                        }
+                        self.request_redraw();
+                    },
+                    None => self.act(Action::SaveSession),
+                }
             },
         }
         true

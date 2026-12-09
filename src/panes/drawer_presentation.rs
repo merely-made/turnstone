@@ -283,17 +283,24 @@ pub fn dock_shares(tree: &mut TileTree, presentation: &WorkbenchPresentation) {
     }
 }
 
-/// The dividers that border a docked drawer: a drawer's width is the rule's, so
-/// these are not the person's to drag. This is the one place that decides it;
-/// the open question of what dragging the drawer's edge should do replaces
-/// this function's answer.
-pub fn locked_drawer_dividers(
-    tree: &TileTree,
-    presentation: &WorkbenchPresentation,
-) -> Vec<(TilePath, usize)> {
-    let mut locked = Vec::new();
+/// A divider that borders the drawer: the split it is in, its index there, and
+/// which side the drawer is on. Docked, dragging it sets the Drawer width
+/// (D41) and never the saved tile shares.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawerDivider {
+    pub path: TilePath,
+    pub index: usize,
+    /// True when the drawer is the branch after the divider (to its right in a
+    /// row), false when it is the branch before it.
+    pub drawer_after: bool,
+}
+
+/// The dividers that border the drawer in a presentation, found from its
+/// first stack's anchor and the splits it presents.
+pub fn drawer_dividers(tree: &TileTree, presentation: &WorkbenchPresentation) -> Vec<DrawerDivider> {
+    let mut found = Vec::new();
     let Some(anchor) = presentation.stacks.first().map(|stack| stack.anchor) else {
-        return locked;
+        return found;
     };
     for split in &presentation.splits {
         let Some(TileTree::Split { children, .. }) = node_at(tree, &split.path.0) else {
@@ -306,13 +313,21 @@ pub fn locked_drawer_dividers(
             continue;
         };
         if index > 0 {
-            locked.push((split.path.clone(), index - 1));
+            found.push(DrawerDivider {
+                path: split.path.clone(),
+                index: index - 1,
+                drawer_after: true,
+            });
         }
         if index + 1 < children.len() {
-            locked.push((split.path.clone(), index));
+            found.push(DrawerDivider {
+                path: split.path.clone(),
+                index,
+                drawer_after: false,
+            });
         }
     }
-    locked
+    found
 }
 
 thread_local! {

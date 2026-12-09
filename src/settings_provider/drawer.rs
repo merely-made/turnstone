@@ -7,7 +7,8 @@
 use super::*;
 use crate::panes::{DRAWER_WIDTH, DRAWER_WIDTH_RANGE, STAGE_FLOOR, STAGE_FLOOR_RANGE};
 
-const WIDTH: &str = "chrome.drawer.width";
+/// The Drawer width row. The shell saves a divider drag through it.
+pub(crate) const WIDTH: &str = "chrome.drawer.width";
 const FLOOR: &str = "chrome.stage.floor";
 
 /// Whether two settings differ in either drawer number.

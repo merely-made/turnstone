@@ -36,6 +36,7 @@ mod receiving_tests;
 #[cfg(test)]
 mod stored_theme_tests;
 pub(crate) use binding::{SettingsBinding, SettingsBindingError};
+pub(crate) use drawer::WIDTH as DRAWER_WIDTH_SETTING;
 
 #[cfg(test)]
 pub(crate) use binding::WriteDisposition;

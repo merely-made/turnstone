@@ -17,6 +17,8 @@ use workbench::{DropTarget, Edge, TileId, TileTree, Workspace};
 pub enum HeaderHit {
     Tab(TileId),
     Close(TileId),
+    /// The overlay drawer's close button.
+    DrawerClose,
     Divider {
         target: cambium::DividerTarget,
         area: Rect,
@@ -37,6 +39,9 @@ pub struct OuterFrame {
     drawer_summons: u64,
     /// The overlay's panel in physical pixels, while it is showing.
     overlay_panel: Option<Rect>,
+    /// The width a drag of the drawer's divider has so far, held while the
+    /// pointer is down and saved on release.
+    drawer_drag: Option<f32>,
     main_view_switch: bool,
     scrolls: Vec<(u64, u32, u32)>,
     pub(crate) body_focus: Option<NodeId>,

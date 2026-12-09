@@ -39,6 +39,7 @@ impl OuterFrame {
             drawer: crate::panes::DrawerSettings::default(),
             drawer_summons: crate::panes::drawer_summons(),
             overlay_panel: None,
+            drawer_drag: None,
             main_view_switch: true,
             scrolls: Vec::new(),
             body_focus: None,

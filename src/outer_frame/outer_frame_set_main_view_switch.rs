@@ -330,6 +330,7 @@ impl OuterFrame {
         let same = match (control, physical) {
             (Control::Tab(expected), Some(HeaderHit::Tab(actual))) => expected == actual,
             (Control::Close(expected), Some(HeaderHit::Close(actual))) => expected == actual,
+            (Control::DrawerClose, Some(HeaderHit::DrawerClose)) => true,
             (Control::Divider { path, index, .. }, Some(HeaderHit::Divider { target, .. })) => {
                 path == target.path && index == target.index
             },
@@ -474,6 +475,12 @@ impl OuterFrame {
             },
             accesskit::Action::Click if !matches!(control, Control::Divider { .. }) => {
                 Some(self.controls.click(control))
+            },
+            accesskit::Action::Increment if self.controls.nudge_drawer(control, 0.01) => {
+                Some(Vec::new())
+            },
+            accesskit::Action::Decrement if self.controls.nudge_drawer(control, -0.01) => {
+                Some(Vec::new())
             },
             accesskit::Action::Increment => Some(vec![self.controls.resize(control, 0.01)?]),
             accesskit::Action::Decrement => Some(vec![self.controls.resize(control, -0.01)?]),

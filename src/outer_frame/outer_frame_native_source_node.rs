@@ -97,6 +97,15 @@ impl OuterFrame {
         // data-tabkey values). Their controls belong to the retained runner,
         // even when an ancestor or descendant resembles frame furniture.
         if cambium::slot_kind(&*dom, hit).is_none() {
+            // The close button is a box with content of its own, so the hit
+            // may be a descendant of the node that carries the class.
+            let mut ancestor = Some(hit);
+            while let Some(at) = ancestor {
+                if self.controls.control_at(at) == Some(Control::DrawerClose) {
+                    return Some(HeaderHit::DrawerClose);
+                }
+                ancestor = dom.parent(at);
+            }
             if let Some(id) = cambium::close_target(&*dom, hit) {
                 return Some(HeaderHit::Close(id));
             }

@@ -36,9 +36,20 @@ pub(super) enum OuterCapture {
         axis: workbench::SplitAxis,
         shares: Vec<f32>,
         gaps: Vec<f32>,
+        /// Set when the divider borders the docked drawer: the drag sets the
+        /// Drawer width and writes no shares (D41).
+        drawer: Option<DrawerDrag>,
         session: uuid::Uuid,
         appearance: crate::shell_services::AppearanceConfig,
     },
+}
+
+/// A drag of the docked drawer's divider: which side the drawer is on and the
+/// width the pointer has asked for so far (saved on release).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DrawerDrag {
+    pub after: bool,
+    pub width: Option<u32>,
 }
 
 #[cfg(test)]
@@ -51,6 +62,8 @@ use space::space;
 #[path = "outer_workspace/retire_outer_capture.rs"]
 mod retire_outer_capture;
 pub(super) use retire_outer_capture::retire_outer_capture;
+#[path = "outer_workspace/shell_drawer_width.rs"]
+mod shell_drawer_width;
 #[path = "outer_workspace/frame_body_geometry.rs"]
 mod frame_body_geometry;
 pub(super) use frame_body_geometry::frame_body_geometry;

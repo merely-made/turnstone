@@ -152,3 +152,25 @@ fn nothing_is_presented_without_a_drawer_stack_or_where_width_is_not_its_own() {
         assert_eq!(presentation, WorkbenchPresentation::default());
     }
 }
+
+#[test]
+fn the_drawers_dividers_say_which_side_the_drawer_is_on() {
+    let right = split(SplitAxis::Row, vec![(0.7, stack(&[1])), (0.3, stack(&[10, 11]))]);
+    let left = split(SplitAxis::Row, vec![(0.3, stack(&[10, 11])), (0.7, stack(&[1]))]);
+    let middle = split(
+        SplitAxis::Row,
+        vec![(0.3, stack(&[1])), (0.2, stack(&[10])), (0.5, stack(&[2]))],
+    );
+    let state = drawer_state(1440.0, 0.0, DrawerSettings::default());
+    let found = |tree: &TileTree| {
+        let presentation = drawer_presentation(tree, &is_drawer, state, frame(1440.0, false));
+        drawer_dividers(tree, &presentation)
+            .into_iter()
+            .map(|d| (d.index, d.drawer_after))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(found(&right), vec![(0, true)]);
+    assert_eq!(found(&left), vec![(0, false)]);
+    assert_eq!(found(&middle), vec![(0, true), (1, false)]);
+    assert!(found(&stack(&[10])).is_empty(), "a lone drawer has none");
+}

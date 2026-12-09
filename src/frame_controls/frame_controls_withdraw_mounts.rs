@@ -38,7 +38,9 @@ impl FrameControls {
             body_cursor: 0,
             overlay_open: false,
             drawer_tiles: Vec::new(),
-            locked: Vec::new(),
+            drawer_dividers: Vec::new(),
+            drawer_docked: false,
+            drawer_nudge: None,
             settled: None,
         }
     }
@@ -404,6 +406,9 @@ impl FrameControls {
                 Key::Named(NamedKey::End) => Some(1.0),
                 _ => None,
             };
+            if delta.is_some_and(|d| self.nudge_drawer(&control, d)) {
+                return (Vec::new(), false);
+            }
             return (
                 delta
                     .and_then(|d| self.resize(&control, d))
@@ -427,7 +432,7 @@ impl FrameControls {
         let Control::Divider { path, index, .. } = control else {
             return None;
         };
-        if self.divider_locked(control) {
+        if self.divider_locked(control) || self.drawer_divider(control).is_some() {
             return None;
         }
         let (_, children) = self.divider_tree(control)?;

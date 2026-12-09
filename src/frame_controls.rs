@@ -76,8 +76,13 @@ pub(crate) struct FrameControls {
     overlay_open: bool,
     /// The tiles of the drawer's stack, when it has one.
     drawer_tiles: Vec<TileId>,
-    /// Dividers the frame holds fixed: (split path, index).
-    locked: Vec<(TilePath, usize)>,
+    /// The dividers that border the drawer. Docked, a drag or key on one sets
+    /// the Drawer width; folded into an overlay they are held fixed.
+    drawer_dividers: Vec<crate::panes::DrawerDivider>,
+    drawer_docked: bool,
+    /// A Drawer width change a key asked for, in layout pixels wider (an
+    /// infinite one goes to the bound). The frame's owner takes it.
+    drawer_nudge: Option<f32>,
     /// Set when a sync changed nothing. Shell geometry and publication sync
     /// many times per frame; an identical stamp means the next one would also
     /// change nothing.

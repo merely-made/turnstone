@@ -146,6 +146,15 @@ impl Shell {
         frame.set_main_view_switch(slot == 0);
         frame.set_layout_scale(self.app.shell_chrome_config().layout_scale(slot));
         frame.set_drawer_settings(self.app.shell_chrome_config().drawer);
+        // The drawer follows an open drag of its divider; no drag, no hold.
+        frame.set_drawer_drag(match &self.outer_capture {
+            Some(OuterCapture::Divider {
+                slot: owner,
+                drawer: Some(DrawerDrag { width, .. }),
+                ..
+            }) if *owner == slot => width.map(|width| width as f32),
+            _ => None,
+        });
         frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(
             self.app.shell_chrome_config(),
             slot,
@@ -369,6 +378,7 @@ impl Shell {
             let control=match hit {
                 HeaderHit::Tab(id)=>Some(crate::frame_controls::Control::Tab(*id)),
                 HeaderHit::Close(id)=>Some(crate::frame_controls::Control::Close(*id)),
+                HeaderHit::DrawerClose=>Some(crate::frame_controls::Control::DrawerClose),
                 HeaderHit::Divider {target,..}=>self.outer_frames.borrow().get(&slot).and_then(|frame|frame.controls.order().into_iter().find(|c|matches!(c,crate::frame_controls::Control::Divider{path,index,..} if *path==target.path && *index==target.index))),
             };
             if let Some(control) = control {
@@ -382,6 +392,17 @@ impl Shell {
                 space: space(slot),
                 event: TileEvent::Closed(id).into(),
             }),
+            Some(HeaderHit::DrawerClose) => {
+                let events = self
+                    .outer_frames
+                    .borrow_mut()
+                    .get_mut(&slot)
+                    .map(|frame| frame.controls.click(&crate::frame_controls::Control::DrawerClose))
+                    .unwrap_or_default();
+                self.apply_frame_events(slot, events, false);
+                self.prepare_outer(slot, size);
+                self.request_redraw();
+            },
             Some(HeaderHit::Tab(id)) => {
                 self.act(Action::OuterWorkspace {
                     space: space(slot),
@@ -426,6 +447,12 @@ impl Shell {
                 shares,
                 gaps,
             }) => {
+                let drawer = self
+                    .outer_frames
+                    .borrow()
+                    .get(&slot)
+                    .and_then(|frame| frame.drawer_divider_side(&target.path, target.index))
+                    .map(|after| DrawerDrag { after, width: None });
                 self.outer_capture = Some(OuterCapture::Divider {
                     slot,
                     path: target.path,
@@ -434,6 +461,7 @@ impl Shell {
                     axis,
                     shares,
                     gaps,
+                    drawer,
                     session: *self.app.session_id.as_uuid(),
                     appearance: self.app.shell_chrome_config().appearance.clone(),
                 })

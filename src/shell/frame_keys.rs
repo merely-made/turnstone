@@ -210,6 +210,16 @@ impl Shell {
         if divider && save_dividers {
             self.act(Action::SaveSession);
         }
+        // A key or an accessibility step on the docked drawer's divider asks
+        // for a Drawer width instead of moving shares.
+        let width = self
+            .outer_frames
+            .borrow_mut()
+            .get_mut(&slot)
+            .and_then(|frame| frame.take_drawer_width_request());
+        if let Some(width) = width {
+            self.save_drawer_width(width);
+        }
     }
     pub(super) fn deliver_frame_key(&mut self, slot: usize, size: (u32, u32), key: &Key) -> bool {
         if self

@@ -8,8 +8,8 @@
 
 use super::*;
 use crate::panes::{
-    DrawerFrame, DrawerSettings, DrawerState, dock_shares, drawer_presentation, drawer_state_in,
-    locked_drawer_dividers,
+    DrawerFrame, DrawerSettings, DrawerState, dock_shares, drag_drawer_width, drawer_dividers,
+    drawer_far_edge, drawer_presentation, drawer_state_in, nudge_drawer_width,
 };
 
 /// The tiles of the stack that holds `anchor`.
@@ -33,6 +33,64 @@ impl OuterFrame {
             self.drawer = settings;
             self.controls.invalidate();
         }
+    }
+
+    /// While a drag of the drawer's divider is down, the width it has so far;
+    /// `None` returns the frame to the saved setting.
+    pub(crate) fn set_drawer_drag(&mut self, width: Option<f32>) {
+        if self.drawer_drag != width {
+            self.drawer_drag = width;
+            self.controls.invalidate();
+        }
+    }
+
+    /// Which side of the divider at (`path`, `index`) the drawer is on, when
+    /// that divider borders the docked drawer: a press on it drags the Drawer
+    /// width.
+    pub(crate) fn drawer_divider_side(
+        &self,
+        path: &workbench::TilePath,
+        index: usize,
+    ) -> Option<bool> {
+        self.controls
+            .drawer_divider_at(path, index)
+            .map(|divider| divider.drawer_after)
+    }
+
+    fn drawer_room(&self) -> (f32, f32) {
+        let area = self
+            .workspace_area
+            .unwrap_or(Rect::full(self.size.0, self.size.1));
+        (area.w / self.scale, self.drawer.stage_floor)
+    }
+
+    /// The Drawer width a pointer at `pointer` (physical pixels along the
+    /// split's row) asks for, from the divider hit a press reported: the
+    /// split's `area`, `shares` and `gaps`, the divider's `index` and the
+    /// drawer's side. Clamped to the range and to the Stage floor.
+    pub(crate) fn drawer_width_at(
+        &self,
+        pointer: f32,
+        area: Rect,
+        shares: &[f32],
+        gaps: &[f32],
+        index: usize,
+        drawer_after: bool,
+    ) -> u32 {
+        let (available, floor) = self.drawer_room();
+        let far = drawer_far_edge(area.x, area.w, shares, gaps, index, drawer_after);
+        let gap = gaps.get(index).copied().unwrap_or(0.0);
+        drag_drawer_width(pointer, far, drawer_after, gap, self.scale, available, floor).round()
+            as u32
+    }
+
+    /// The Drawer width a key or an accessibility step asked for, if it moved
+    /// it. The shell saves it through the Settings path.
+    pub(crate) fn take_drawer_width_request(&mut self) -> Option<u32> {
+        let wider = self.controls.take_drawer_nudge()?;
+        let (available, floor) = self.drawer_room();
+        let next = nudge_drawer_width(self.drawer.width, wider, available, floor).round();
+        (next != self.drawer.width).then_some(next as u32)
     }
 
     /// Whether the drawer shows over the Stage and is open now.
@@ -72,7 +130,13 @@ impl OuterFrame {
         let area = self.workspace_area.unwrap_or(Rect::full(size.0, size.1));
         let scale = self.scale;
         let (width, height) = (area.w / scale, area.h / scale);
-        let state = drawer_state_in(width, self.drawer);
+        let state = drawer_state_in(
+            width,
+            DrawerSettings {
+                width: self.drawer_drag.unwrap_or(self.drawer.width),
+                ..self.drawer
+            },
+        );
         let summons = crate::panes::drawer_summons();
         let summoned = std::mem::replace(&mut self.drawer_summons, summons) != summons;
         if !state.is_docked() && summoned && current.is_some_and(is_drawer) {
@@ -96,9 +160,9 @@ impl OuterFrame {
             DrawerState::Docked { .. } => {
                 self.controls.set_overlay_open(false);
                 dock_shares(workspace.tiled_mut(), &presentation);
-                let locked = locked_drawer_dividers(workspace.tiled(), &presentation);
+                let dividers = drawer_dividers(workspace.tiled(), &presentation);
                 presentation = Default::default();
-                self.controls.set_drawer(presentation, tiles, locked);
+                self.controls.set_drawer(presentation, tiles, dividers, true);
             },
             DrawerState::Overlay { width: drawer } => {
                 if anchor.is_none() {
@@ -111,8 +175,9 @@ impl OuterFrame {
                         area.h,
                     ));
                 }
-                let locked = locked_drawer_dividers(workspace.tiled(), &presentation);
-                self.controls.set_drawer(presentation, tiles, locked);
+                let dividers = drawer_dividers(workspace.tiled(), &presentation);
+                self.controls
+                    .set_drawer(presentation, tiles, dividers, false);
             },
         }
     }

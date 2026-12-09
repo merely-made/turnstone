@@ -60,6 +60,7 @@ fn outer_capture_retirement_is_window_scoped_and_terminal() {
         axis: workbench::SplitAxis::Row,
         shares: vec![0.5, 0.5],
         gaps: vec![10.0],
+        drawer: None,
         session: uuid::Uuid::nil(),
         appearance: Default::default(),
     });
