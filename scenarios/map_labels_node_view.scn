@@ -1,0 +1,32 @@
+# Map captions thin out by overlap, not by count, and an internal address
+# opens the host's node view instead of an engine error. Offline; fresh
+# private stores.
+settle 12
+key escape
+resize 1180 720
+
+# A linked tree (glyph faces, which carry no caption) and twelve opened
+# addresses: every caption shows unless it would overlap another.
+seed-tree 20
+open mere://trees/alder
+open mere://trees/birch
+open mere://trees/cedar
+open mere://trees/dogwood
+open mere://trees/elm
+open mere://trees/fir
+open mere://trees/ginkgo
+open mere://trees/hazel
+open mere://trees/juniper
+open mere://trees/larch
+open mere://trees/maple
+open mere://trees/oak
+settle 90
+capture 01_map_labels
+
+# A mere:// address is answered by the host: a node view, not an engine.
+open mere://map-labels/one
+settle 10
+act Open in tile
+settle 30
+capture 02_node_view
+assert snap capture-errors == 0
