@@ -197,7 +197,7 @@ impl Shell {
     /// depth: windows are pane hosts). The runner being shared is what makes
     /// tear-out identity-preserving in the surface-compositor shape: the pane
     /// keeps its DOM, widget state, and scroll because the runner never moves.
-    /// Trail renders real rows off graph truth (slice D); kinds without real
+    /// Kinds without real
     /// content are labeled placeholders (slice C), honestly.
     pub(in super::super) fn pane_scene_by_kind(
         &mut self,
@@ -228,11 +228,15 @@ impl Shell {
                     let scene = pane.scene(rw, rh, scale);
                     let record = pane.session().published_record();
                     let actions = pane.session().published_actions();
+                    let controls = pane.session().published_controls();
                     // Followers painted earlier this frame read the old record.
                     if self.app.publish_surface_record(pane_id, record) {
                         self.request_redraw();
                     }
                     if self.app.publish_surface_actions(pane_id, actions) {
+                        self.request_redraw();
+                    }
+                    if self.app.publish_surface_controls(pane_id, controls) {
                         self.request_redraw();
                     }
                     scene
@@ -247,15 +251,6 @@ impl Shell {
         // its runner. Joining a Workspace reparents this same owner.
         let mount = || Some(cambium::RetainedMount::new(dom.clone()));
         match content {
-            Some(PaneContent::Trail) => {
-                let pane = self
-                    .renderers
-                    .trail
-                    .entry(pane_id)
-                    .or_insert_with(|| crate::trail_pane::TrailPane::new_in(mount()));
-                pane.sync(&self.app, pw, ph);
-                pane.scene(rw, rh, scale)
-            },
             Some(PaneContent::Roster) => {
                 // The retained cambium grid: refresh it from graph truth at
                 // the pane's size, then draw its DOM.

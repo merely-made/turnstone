@@ -51,6 +51,7 @@ fn invalid_and_stale_forms_queue_nothing_but_a_valid_form_queues_one_edit() {
         view: MereViewState::default(),
         focused: Some(id.to_string()),
         cards: HashMap::new(),
+        layouts: Vec::new(),
         size: (1, 1),
         action_generation: uuid::Uuid::new_v4(),
     };

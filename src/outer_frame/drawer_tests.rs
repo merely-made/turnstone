@@ -8,10 +8,9 @@ use crate::action::Action;
 use crate::panes::{DrawerSettings, PaneKindId, kind};
 use cambium::{Key, KeyEvent, NamedKey};
 
-fn summon_four(app: &mut crate::app::App) {
+fn summon_three(app: &mut crate::app::App) {
     for kind in [
         kind::INSPECTOR,
-        kind::TRAIL,
         kind::ARRANGE,
         kind::RESOURCE_NEIGHBORHOOD,
     ] {
@@ -66,7 +65,7 @@ fn has_dialog(frame: &OuterFrame) -> bool {
 #[test]
 fn a_docked_drawer_is_its_set_width_and_the_stage_keeps_its_floor() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let tree = saved(&app);
     for width in [1024, 1440, 2560] {
         let mut frame = OuterFrame::default();
@@ -80,9 +79,9 @@ fn a_docked_drawer_is_its_set_width_and_the_stage_keeps_its_floor() {
 }
 
 #[test]
-fn the_four_drawer_tools_stack_as_tabs_in_one_drawer() {
+fn the_three_drawer_tools_stack_as_tabs_in_one_drawer() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let frame = app.frisket.outer_workspace().unwrap();
     let TileTree::Split { children, .. } = frame.workspace.tiled() else {
         panic!("expected the Stage and one drawer");
@@ -91,7 +90,7 @@ fn the_four_drawer_tools_stack_as_tabs_in_one_drawer() {
     let TileTree::Stack(drawer) = &children[1].tree else {
         panic!("the drawer is one stack");
     };
-    assert_eq!(drawer.tabs.len(), 4);
+    assert_eq!(drawer.tabs.len(), 3);
 }
 
 /// The divider between the Stage and the docked drawer.
@@ -114,7 +113,7 @@ fn center(frame: &OuterFrame, control: &Control) -> (f32, f32) {
 #[test]
 fn the_drawer_edge_is_a_divider_whose_drag_sets_the_width_while_docked() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let tree = saved(&app);
     let mut frame = OuterFrame::default();
     prepare(&mut frame, &app, 1440);
@@ -149,7 +148,7 @@ fn the_drawer_edge_is_a_divider_whose_drag_sets_the_width_while_docked() {
 #[test]
 fn a_drag_in_progress_moves_the_drawer_and_letting_go_returns_to_the_setting() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let mut frame = OuterFrame::default();
     prepare(&mut frame, &app, 1440);
     frame.set_drawer_drag(Some(400.0));
@@ -165,7 +164,7 @@ fn a_drag_in_progress_moves_the_drawer_and_letting_go_returns_to_the_setting() {
 #[test]
 fn keys_and_accessibility_steps_on_the_drawer_divider_change_the_width_by_its_step() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let mut frame = OuterFrame::default();
     prepare(&mut frame, &app, 1440);
     let divider = drawer_divider(&frame);
@@ -192,7 +191,7 @@ fn keys_and_accessibility_steps_on_the_drawer_divider_change_the_width_by_its_st
 #[test]
 fn a_folded_drawers_divider_stays_inert_and_overlay_is_unchanged() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let mut frame = OuterFrame::default();
     prepare(&mut frame, &app, 800);
     assert!(
@@ -209,7 +208,7 @@ fn a_folded_drawers_divider_stays_inert_and_overlay_is_unchanged() {
 fn below_the_dock_point_the_drawer_is_an_overlay_and_the_saved_tree_stays() {
     let mut app = crate::app::App::test_stub();
     let mut frame = OuterFrame::default();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let tree = saved(&app);
     prepare(&mut frame, &app, 899);
     assert!(frame.drawer_overlay_open(), "summoning opens the overlay");
@@ -227,7 +226,7 @@ fn below_the_dock_point_the_drawer_is_an_overlay_and_the_saved_tree_stays() {
 fn escape_and_an_outside_press_dismiss_the_overlay_without_touching_the_tree() {
     let mut app = crate::app::App::test_stub();
     let mut frame = OuterFrame::default();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let tree = saved(&app);
     prepare(&mut frame, &app, 800);
     assert!(frame.drawer_overlay_open());
@@ -239,7 +238,7 @@ fn escape_and_an_outside_press_dismiss_the_overlay_without_touching_the_tree() {
     assert!(!frame.drawer_overlay_open() && !has_dialog(&frame));
     assert_eq!(saved(&app), tree);
 
-    app.update(Action::SummonPane(PaneKindId::new(kind::TRAIL)));
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
     let tree = saved(&app);
     prepare(&mut frame, &app, 800);
     assert!(frame.drawer_overlay_open(), "summoning again reopens it");
@@ -254,7 +253,7 @@ fn escape_and_an_outside_press_dismiss_the_overlay_without_touching_the_tree() {
 fn the_close_button_dismisses_the_overlay() {
     let mut app = crate::app::App::test_stub();
     let mut frame = OuterFrame::default();
-    summon_four(&mut app);
+    summon_three(&mut app);
     prepare(&mut frame, &app, 800);
     assert!(frame.controls.node(&Control::DrawerClose).is_some());
     frame.controls.click(&Control::DrawerClose);
@@ -265,7 +264,7 @@ fn the_close_button_dismisses_the_overlay() {
 #[test]
 fn a_wider_drawer_width_moves_the_dock_point() {
     let mut app = crate::app::App::test_stub();
-    summon_four(&mut app);
+    summon_three(&mut app);
     let mut frame = OuterFrame::default();
     prepare(&mut frame, &app, 950);
     assert!(!frame.controls.overlay_open(), "320 wide docks at 950");
@@ -283,7 +282,7 @@ fn a_wider_drawer_width_moves_the_dock_point() {
 fn a_click_on_the_overlays_close_button_hits_it_and_closes_the_overlay() {
     let mut app = crate::app::App::test_stub();
     let mut frame = OuterFrame::default();
-    summon_four(&mut app);
+    summon_three(&mut app);
     prepare(&mut frame, &app, 800);
     let (x, y) = center(&frame, &Control::DrawerClose);
     assert!(

@@ -20,7 +20,8 @@ const OLD_FRAME_FILE: &str = "frame.json";
 pub const WINDOWS_FILE: &str = "window-workspaces.json";
 const OLD_WINDOWS_FILE: &str = "windows.json";
 
-use super::workspace_store::{invalid, load, refuse_old_form, write};
+use super::retired_panes::{drop_tiles, retire_in_json};
+use super::workspace_store::{invalid, load_retiring, refuse_old_form, write};
 
 /// Panes saved in a form this build does not read. Opening without them would
 /// start on the default panes, and the next save would lose the old ones.
@@ -41,9 +42,16 @@ pub fn save_frisket_layout(session_dir: &Path, layout: &FrisketLayout) -> io::Re
     write(&frame_layout_path(session_dir), canonical(layout)?)
 }
 pub fn load_frisket_layout(session_dir: &Path) -> io::Result<Option<FrisketLayout>> {
-    load(session_dir, FRAME_FILE, |layout: FrisketLayout| {
-        canonical(&layout)
-    })
+    load_retiring(
+        session_dir,
+        FRAME_FILE,
+        retire_in_json,
+        |layout: FrisketLayout, retired| {
+            drop_tiles(layout, &retired)
+                .map(|layout| canonical(&layout))
+                .transpose()
+        },
+    )
 }
 pub fn save_lens_spaces(session_dir: &Path, lenses: &[Option<FrisketLayout>]) -> io::Result<()> {
     let canonical: Vec<_> = lenses
@@ -53,14 +61,29 @@ pub fn save_lens_spaces(session_dir: &Path, lenses: &[Option<FrisketLayout>]) ->
     write(&session_dir.join(WINDOWS_FILE), canonical)
 }
 pub fn load_lens_spaces(session_dir: &Path) -> io::Result<Option<Vec<Option<FrisketLayout>>>> {
-    load(
+    load_retiring(
         session_dir,
         WINDOWS_FILE,
-        |lenses: Vec<Option<FrisketLayout>>| {
+        |lenses: &mut serde_json::Value| {
             lenses
-                .iter()
-                .map(|layout| layout.as_ref().map(canonical).transpose())
+                .as_array_mut()
+                .into_iter()
+                .flatten()
+                .map(retire_in_json)
+                .collect::<Vec<_>>()
+        },
+        |lenses: Vec<Option<FrisketLayout>>, retired: Vec<Vec<u64>>| {
+            lenses
+                .into_iter()
+                .zip(retired.iter())
+                .map(|(layout, retired)| {
+                    layout
+                        .and_then(|layout| drop_tiles(layout, retired))
+                        .map(|layout| canonical(&layout))
+                        .transpose()
+                })
                 .collect::<io::Result<Vec<_>>>()
+                .map(Some)
         },
     )
 }

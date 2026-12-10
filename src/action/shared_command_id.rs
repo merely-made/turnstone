@@ -31,7 +31,6 @@ pub fn shared_command_id(action: &Action) -> Option<&'static str> {
         Action::ToggleTerritory => ids::VIEW_TERRITORY,
         Action::SummonPane(kind) => match kind.as_str() {
             crate::panes::kind::SETTINGS => ids::PANE_SETTINGS,
-            crate::panes::kind::TRAIL => ids::PANE_TRAIL,
             crate::panes::kind::WORKBENCH => ids::PANE_WORKBENCH,
             _ => return None,
         },

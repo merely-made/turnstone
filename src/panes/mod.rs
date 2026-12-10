@@ -29,6 +29,7 @@ mod layout;
 mod legacy_bridge;
 mod projection;
 mod registry;
+mod retired_panes;
 mod workspace;
 pub(crate) mod workspace_blueprint;
 pub(crate) mod workspace_bridge;
@@ -143,9 +144,6 @@ pub enum PaneContent {
     /// Selected object details: provenance, trust, parse diagnostics, document
     /// structure, cache state, and lineage for the active graph object.
     Inspector,
-    /// Navigation trail + memory: the focused node's url history, the graph-wide
-    /// recently-visited nodes, and the eidetic deleted-nodes log.
-    Trail,
     /// Misfin / murm messaging (the `comms` domain).
     Comms,
     /// Memory: short-term (Recent), long-term (Saved), and distilled graph
@@ -186,7 +184,6 @@ impl PaneContent {
             PaneContent::Gloss(_) => kind::GLOSS,
             PaneContent::Roster => kind::ROSTER,
             PaneContent::Inspector => kind::INSPECTOR,
-            PaneContent::Trail => kind::TRAIL,
             PaneContent::Comms => kind::COMMS,
             PaneContent::Alembic => kind::ALEMBIC,
             PaneContent::Overmap(_) => kind::OVERMAP,
@@ -204,7 +201,6 @@ impl PaneContent {
             Self::Workbench => "Read",
             Self::Inspector => "Inspect",
             Self::Roster => "Roster",
-            Self::Trail => "Trail",
             Self::Comms => "Comms",
             Self::Gloss(_) => "Overview",
             Self::Alembic => "Alembic",
@@ -245,7 +241,6 @@ impl PaneContent {
             PaneContent::Gloss(_) => "gloss",
             PaneContent::Roster => "roster",
             PaneContent::Inspector => "inspector",
-            PaneContent::Trail => "trail",
             PaneContent::Comms => "comms",
             PaneContent::Alembic => "alembic",
             PaneContent::Overmap(_) => "overmap",
@@ -298,7 +293,6 @@ impl PaneContent {
             | PaneContent::Gloss(_)
             | PaneContent::Roster
             | PaneContent::Inspector
-            | PaneContent::Trail
             | PaneContent::Tile(_) => true,
             // Registered graph consumers use the same source declaration
             // as their registry entry. App/settings/external providers stay

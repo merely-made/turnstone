@@ -35,8 +35,49 @@ impl Shell {
         }
         self.request_redraw();
     }
+    /// Submit a control that Arrange offers from the graph pane it
+    /// follows. Refused, with a reason Arrange shows, when what it follows or
+    /// the controls it saw have changed (plan D46).
+    pub(super) fn submit_followed_control(
+        &mut self,
+        pane: crate::panes::PaneId,
+        source: crate::panes::PaneId,
+        admission: uuid::Uuid,
+        submission: cambium::SurfaceControlSubmission,
+    ) {
+        let current = self.app.followed_controls(pane).is_some_and(
+            |(current_source, current_admission, controls)| {
+                current_source == source
+                    && current_admission == admission
+                    && controls.revision == submission.revision
+            },
+        );
+        let result = if current {
+            self.renderers
+                .contributed
+                .get_mut(source)
+                .ok_or_else(|| "The graph pane closed.".to_string())
+                .and_then(|pane| pane.session_mut().submit_control(submission))
+        } else {
+            Err(cambium::STALE_CONTROLS.into())
+        };
+        if let Some(pane) = self.renderers.arrange.get_mut(&pane) {
+            pane.control_status(match result {
+                Ok(()) => "Asked the graph pane to change.".into(),
+                Err(reason) => reason,
+            });
+        }
+        self.request_redraw();
+    }
+
     pub(super) fn refresh_followed_surface_actions(&mut self) {
-        let inspectors: Vec<_> = self.renderers.inspector.keys().copied().collect();
+        let inspectors: Vec<_> = self
+            .renderers
+            .inspector
+            .keys()
+            .chain(self.renderers.arrange.keys())
+            .copied()
+            .collect();
         let sources: std::collections::HashSet<_> = inspectors
             .into_iter()
             .filter_map(|inspector| self.app.followed_record_source(inspector))
@@ -48,12 +89,14 @@ impl Shell {
                 (
                     pane.session().published_record(),
                     pane.session().published_actions(),
+                    pane.session().published_controls(),
                     redraw,
                 )
             });
-            if let Some((record, actions, redraw)) = refreshed {
+            if let Some((record, actions, controls, redraw)) = refreshed {
                 changed |= self.app.publish_surface_record(source, record);
                 changed |= self.app.publish_surface_actions(source, actions);
+                changed |= self.app.publish_surface_controls(source, controls);
                 changed |= redraw;
             }
         }
@@ -103,7 +146,7 @@ impl Shell {
             .unwrap_or_default()
     }
 
-    /// Click the list-pane (Trail/Roster) row whose text contains `substr`
+    /// Click the list-pane (Roster) row whose text contains `substr`
     /// (scenario `click-row`). The shell owns the pane rects and rows, so it
     /// resolves the row's window position and delivers a real click through the
     /// shared pointer path — a receipt names a row by text, not pixels.
@@ -113,7 +156,7 @@ impl Shell {
     /// for any window. Lens windows drive this; the primary press arm carries
     /// its own copy of these round trips today (collapsing it here is a
     /// follow-on simplification). Side-mirrors happen here (roster_tab, the
-    /// gloss Expand focus, Trail's not-yet-wired Recover note); durable
+    /// gloss Expand focus); durable
     /// intents come back as Actions for the caller to lower.
     pub(super) fn pane_click_actions(
         &mut self,
@@ -145,35 +188,6 @@ impl Shell {
             };
         }
         match content {
-            PaneContent::Trail => {
-                if let Some(pane) = self.renderers.trail.get_mut(&pane_id) {
-                    for action in input!(pane) {
-                        match action {
-                            crate::trail_pane::TrailPaneAction::Navigate(url) => {
-                                out.push(Action::OpenAddress(url))
-                            },
-                            crate::trail_pane::TrailPaneAction::Recover(id) => {
-                                match id.parse::<uuid::Uuid>() {
-                                    Ok(id) => out.push(Action::RecoverDeletedNode(id)),
-                                    Err(_) => {
-                                        self.app.note(crate::observe::AppEvent::InteractionMissed {
-                                            what: "recover",
-                                            target: id.clone(),
-                                        })
-                                    },
-                                }
-                            },
-                            crate::trail_pane::TrailPaneAction::RecoverSession(id) => {
-                                if let Ok(id) = id.parse::<uuid::Uuid>() {
-                                    out.push(Action::RecoverSession(
-                                        crate::panes::SessionId::from_uuid(id),
-                                    ));
-                                }
-                            },
-                        }
-                    }
-                }
-            },
             PaneContent::Roster => {
                 if let Some(grid) = self.renderers.roster.get_mut(&pane_id) {
                     let actions = input!(grid);
@@ -211,6 +225,10 @@ impl Shell {
                             crate::swatch_pane::SwatchIntent::Activate(
                                 crate::swatch_pane::SwatchActivate::Recover(id),
                             ) => out.push(Action::RecoverDeletedNode(id)),
+                            // A composed Removed row for a closed session.
+                            crate::swatch_pane::SwatchIntent::Activate(
+                                crate::swatch_pane::SwatchActivate::RecoverSession(id),
+                            ) => out.push(Action::RecoverSession(id)),
                             crate::swatch_pane::SwatchIntent::Validation(intent) => {
                                 out.push(intent.into_action(pane_id));
                             },
@@ -224,11 +242,20 @@ impl Shell {
                 }
             },
             PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::ARRANGE => {
-                if let Some(pane) = self.renderers.arrange.get_mut(&pane_id) {
-                    for intent in input!(pane) {
-                        if let Some(action) = intent.into_action() {
-                            out.push(action);
-                        }
+                let intents = self
+                    .renderers
+                    .arrange
+                    .get_mut(&pane_id)
+                    .map(|pane| input!(pane))
+                    .unwrap_or_default();
+                for intent in intents {
+                    match intent {
+                        crate::arrange_pane::ArrangeIntent::Control {
+                            source,
+                            admission,
+                            submission,
+                        } => self.submit_followed_control(pane_id, source, admission, submission),
+                        intent => out.extend(intent.into_action()),
                     }
                 }
             },

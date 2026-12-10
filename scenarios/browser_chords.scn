@@ -51,10 +51,12 @@ key primary+shift+t
 settle 10
 assert wb-cell chords/two
 
-# Ctrl+H summons Trail and Ctrl+J summons Overview.
+# Ctrl+H shows history: an Overview with Recent in view. Ctrl+J then reuses
+# that Overview, which composes Downloads too.
 key ctrl+h
 settle 10
-assert pane trail
+assert pane gloss
+assert row mere://chords/three
 key ctrl+j
 settle 10
 assert pane gloss

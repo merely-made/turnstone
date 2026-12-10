@@ -83,8 +83,10 @@ fn summoning_multiple_utility_tools_tabs_them_in_one_right_drawer() {
     let mut app = App::test_stub();
     app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
     let inspector = app.active_pane.unwrap();
-    app.update(Action::SummonPane(PaneKindId::new(kind::TRAIL)));
-    let trail = app.active_pane.unwrap();
+    app.update(Action::SummonPane(PaneKindId::new(
+        kind::RESOURCE_NEIGHBORHOOD,
+    )));
+    let neighborhood = app.active_pane.unwrap();
     app.update(Action::SummonPane(PaneKindId::new(kind::ARRANGE)));
     let arrange = app.active_pane.unwrap();
 
@@ -103,8 +105,57 @@ fn summoning_multiple_utility_tools_tabs_them_in_one_right_drawer() {
         panic!("right side should be a single tabbed Utility Drawer stack");
     };
     let tab_ids: Vec<_> = drawer.tabs.iter().map(|t| t.id.0).collect();
-    assert_eq!(tab_ids, vec![inspector.0, trail.0, arrange.0]);
+    assert_eq!(tab_ids, vec![inspector.0, neighborhood.0, arrange.0]);
     assert_eq!(drawer.active, 2);
+}
+
+#[test]
+fn show_history_summons_an_overview_that_composes_history_and_reuses_it() {
+    let mut app = App::test_stub();
+    app.update(Action::ShowHistory);
+    let overview = app.active_pane.expect("Ctrl+H opens Overview");
+    match app.pane_content(overview) {
+        Some(PaneContent::Gloss(cfg)) => assert_eq!(
+            cfg.sections,
+            vec!["recent", "this-node", "removed", "downloads"],
+            "history ahead of the default Downloads"
+        ),
+        other => panic!("expected an Overview, got {other:?}"),
+    }
+    assert_eq!(app.section_reveal(overview), Some("recent"));
+    app.clear_section_reveal();
+    let count = app.frisket.iter_leaves().count();
+    app.reveal_pane(app.default_graph_pane());
+    app.update(Action::ShowHistory);
+    assert_eq!(app.active_pane, Some(overview), "the open Overview is reused");
+    assert_eq!(app.frisket.iter_leaves().count(), count);
+    assert_eq!(app.section_reveal(overview), Some("recent"));
+}
+
+#[test]
+fn show_history_leaves_an_open_overview_without_recent_alone() {
+    let mut app = App::test_stub();
+    app.update(Action::ShowDownloads);
+    let downloads = app.active_pane.unwrap();
+    app.clear_section_reveal();
+    app.update(Action::ShowHistory);
+    let history = app.active_pane.unwrap();
+    assert_ne!(history, downloads, "a second Overview is summoned");
+    match app.pane_content(downloads) {
+        Some(PaneContent::Gloss(cfg)) => assert_eq!(cfg.sections, vec!["downloads"]),
+        other => panic!("expected an Overview, got {other:?}"),
+    }
+}
+
+#[test]
+fn the_palette_offers_show_history_and_no_trail_row() {
+    let app = App::test_stub();
+    let rows = app.available_actions();
+    assert!(
+        rows.iter()
+            .any(|(label, action)| label == "Show history" && *action == Action::ShowHistory)
+    );
+    assert!(rows.iter().all(|(label, _)| !label.contains("Trail")));
 }
 
 #[test]

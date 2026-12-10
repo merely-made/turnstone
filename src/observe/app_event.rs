@@ -338,8 +338,7 @@ pub enum AppEvent {
         what: &'static str,
         target: String,
     },
-    /// An affordance fired that is not wired yet — today only Trail's Recover,
-    /// which awaits the deletion log (rung 6). A known-not-yet state, emitted so
+    /// An affordance fired that is not wired yet. A known-not-yet state, emitted so
     /// a scenario asserts the gap explicitly rather than a silent no-op.
     AffordanceUnavailable {
         what: &'static str,

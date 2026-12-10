@@ -205,13 +205,21 @@ pub(super) fn append_window_navigation(
             ));
         }
         if wide && !state.layout.activity_rail {
-            for (id, label) in [
-                (crate::panes::kind::INSPECTOR, "Inspect"),
-                (crate::panes::kind::TRAIL, "Trail"),
-            ] {
-                let visible = tool_visible(state, id);
-                controls.push(selected_button(label, ChromeIntent::Tool(id.to_string()), visible));
-            }
+            let visible = tool_visible(state, crate::panes::kind::INSPECTOR);
+            controls.push(selected_button(
+                "Inspect",
+                ChromeIntent::Tool(crate::panes::kind::INSPECTOR.to_string()),
+                visible,
+            ));
+        }
+        // History is Overview at Recent (D47), so it is a command, not a tool
+        // the Rail carries: the bar offers it with the Rail on or off.
+        if wide {
+            controls.push(browser_control(
+                "History",
+                "Show history",
+                Some(ChromeIntent::History),
+            ));
         }
         controls.push(menu_button(
             state,
@@ -275,7 +283,6 @@ pub(super) fn append_window_navigation(
             for (mark, label, id) in [
                 ("ⓘ", "Inspect", crate::panes::kind::INSPECTOR),
                 ("⊟", "Arrange", crate::panes::kind::ARRANGE),
-                ("↶", "Trail", crate::panes::kind::TRAIL),
             ] {
                 let visible = tool_visible(state, id);
                 tools.push(activity_button(

@@ -33,7 +33,7 @@ assert event pane-section-added removed
 capture 02_composed_removed
 
 # The composed row is live: clicking it recovers the node by its ORIGINAL id
-# (the same identity contract the Trail's Removed row honours).
+# (the same identity contract Overview's Removed section honours).
 click-row Recover example
 wait
 assert event node-recovered

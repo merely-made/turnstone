@@ -7,7 +7,7 @@ use super::*;
 pub(super) fn canvas_shortcut_action(key: &WinitKey, ctrl: bool) -> Option<Action> {
     match key {
         WinitKey::Character(text) if text.as_str() == " " => Some(Action::ReseedLayout),
-        // Delete forgets the focused node (recoverable from the Trail's
+        // Delete forgets the focused node (recoverable from Overview's
         // Removed section).
         WinitKey::Named(WinitNamedKey::Delete) => Some(Action::DeleteFocusedNode),
         WinitKey::Character(_) if ctrl => None,

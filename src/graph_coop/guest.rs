@@ -157,6 +157,7 @@ impl SurfaceProvider for Provider {
             view: MereViewState::default(),
             focused: None,
             cards: HashMap::new(),
+            layouts: Vec::new(),
             size: (1, 1),
             action_generation: uuid::Uuid::new_v4(),
         };
@@ -176,6 +177,9 @@ struct State {
     view: MereViewState,
     focused: Option<String>,
     cards: HashMap<String, PortableCardV1>,
+    /// Layouts on offer, published to followers instead of drawn as buttons
+    /// (D46). A guest's choice changes only their own view.
+    layouts: Vec<(String, String)>,
     size: (u32, u32),
     action_generation: uuid::Uuid,
 }
@@ -283,6 +287,17 @@ impl State {
         }
     }
 
+    fn published_controls(&self) -> Option<cambium::SurfaceControls> {
+        self.panel.as_ref()?.update.data.as_ref()?;
+        crate::resident_graph::layout_controls(&self.layouts, &self.model.layout, "guest")
+    }
+
+    fn submit_control(&mut self, submission: cambium::SurfaceControlSubmission) -> Result<(), String> {
+        let layout = crate::resident_graph::chosen_layout(self.published_controls(), &submission)?;
+        self.request(MereViewRequest::Layout(layout));
+        Ok(())
+    }
+
     fn refresh(&mut self) {
         let Some(panel) = self.panel.as_mut() else {
             return;
@@ -292,7 +307,8 @@ impl State {
         }
         let layout = self.model.layout.clone();
         if let Some(data) = &panel.update.data {
-            let (model, cards) = worker::guest_reading(data);
+            let (mut model, cards) = worker::guest_reading(data);
+            self.layouts = std::mem::take(&mut model.layouts);
             self.model = model;
             self.cards = cards;
             if self
@@ -328,6 +344,7 @@ impl State {
                 ..Default::default()
             };
             self.cards.clear();
+            self.layouts.clear();
             self.focused = None;
             self.view = MereViewState::default();
         }
@@ -360,6 +377,9 @@ impl State {
 #[cfg(test)]
 #[path = "guest/action_tests.rs"]
 mod action_tests;
+#[cfg(test)]
+#[path = "guest/control_tests.rs"]
+mod control_tests;
 
 fn view(state: &State) -> Child<State> {
     let controls = state.panel.is_some().then(|| {
@@ -452,6 +472,17 @@ impl RetainedSurfaceSession for Session {
         let mut result = Err("Graph unavailable.".into());
         self.runner
             .update(|state| result = state.submit_record_action(submission));
+        result
+    }
+
+    fn published_controls(&self) -> Option<cambium::SurfaceControls> {
+        self.runner.state().published_controls()
+    }
+
+    fn submit_control(&mut self, submission: cambium::SurfaceControlSubmission) -> Result<(), String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner.update(|state| result = state.submit_control(submission));
+        self.leaf_dirty = true;
         result
     }
 

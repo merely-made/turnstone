@@ -96,10 +96,9 @@ impl Shell {
                 // Content is fully dispatched by the shared native caller.
                 crate::surface::SurfaceKind::Content(_) => unreachable!(),
                 // A press on a pane makes it the active pane (the anchor for
-                // close/maximize/divider). A Trail pane also routes the click to
-                // its row (slice D): a navigable row lowers Action::OpenAddress
-                // through the same spine as a keypress. Other panes are still
-                // placeholders (slice C), so the press is otherwise swallowed.
+                // close/maximize/divider). Each list pane routes the click to its
+                // row: a navigable row lowers Action::OpenAddress through the
+                // same spine as a keypress.
                 crate::surface::SurfaceKind::Pane(id) => {
                     self.app.active_pane = Some(id);
                     // A5 floats share this ordinary pane surface path. Raising
@@ -129,51 +128,6 @@ impl Shell {
                             self.input_window = 0;
                         }
                         match self.pane_content(id) {
-                            Some(PaneContent::Trail) => {
-                                // The same cambium round trip as the Roster.
-                                let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
-                                    (
-                                        s.rect.w.round().max(1.0) as u32,
-                                        s.rect.h.round().max(1.0) as u32,
-                                    )
-                                });
-                                let actions = match (dims, self.renderers.trail.get_mut(&id)) {
-                                    (Some((rw, rh)), Some(pane)) => {
-                                        pane.click(hit.local.0, hit.local.1, rw, rh)
-                                    },
-                                    _ => Vec::new(),
-                                };
-                                for action in actions {
-                                    match action {
-                                        crate::trail_pane::TrailPaneAction::Navigate(url) => {
-                                            self.act(Action::OpenAddress(url))
-                                        },
-                                        crate::trail_pane::TrailPaneAction::RecoverSession(id) => {
-                                            // A Removed-sessions row: restore the
-                                            // trashed session and switch (O3).
-                                            if let Ok(id) = id.parse::<uuid::Uuid>() {
-                                                self.act(Action::RecoverSession(
-                                                    crate::panes::SessionId::from_uuid(id),
-                                                ));
-                                            }
-                                        },
-                                        crate::trail_pane::TrailPaneAction::Recover(id) => {
-                                            // The Removed row carries the staged
-                                            // node's ORIGINAL uuid; recovery
-                                            // restores that identity.
-                                            match id.parse::<uuid::Uuid>() {
-                                                Ok(id) => self.act(Action::RecoverDeletedNode(id)),
-                                                Err(_) => self.app.note(
-                                                    crate::observe::AppEvent::InteractionMissed {
-                                                        what: "recover",
-                                                        target: id,
-                                                    },
-                                                ),
-                                            }
-                                        },
-                                    }
-                                }
-                            },
                             Some(PaneContent::Roster) => {
                                 // Route into the cambium grid: hit-test its DOM
                                 // at the pane's size and dispatch, then lower
@@ -238,6 +192,11 @@ impl Shell {
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Recover(id),
                                         ) => self.act(Action::RecoverDeletedNode(id)),
+                                        // A composed Removed row for a closed
+                                        // session: restore it and switch.
+                                        crate::swatch_pane::SwatchIntent::Activate(
+                                            crate::swatch_pane::SwatchActivate::RecoverSession(id),
+                                        ) => self.act(Action::RecoverSession(id)),
                                         crate::swatch_pane::SwatchIntent::Validation(intent) => {
                                             self.act(intent.into_action(id));
                                         },
@@ -326,8 +285,17 @@ impl Shell {
                                     _ => Vec::new(),
                                 };
                                 for intent in intents {
-                                    if let Some(action) = intent.into_action() {
-                                        self.act(action);
+                                    match intent {
+                                        crate::arrange_pane::ArrangeIntent::Control {
+                                            source,
+                                            admission,
+                                            submission,
+                                        } => self.submit_followed_control(id, source, admission, submission),
+                                        intent => {
+                                            if let Some(action) = intent.into_action() {
+                                                self.act(action);
+                                            }
+                                        },
                                     }
                                 }
                             },
@@ -421,6 +389,11 @@ impl Shell {
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Recover(id),
                                         ) => self.act(Action::RecoverDeletedNode(id)),
+                                        // A composed Removed row for a closed
+                                        // session: restore it and switch.
+                                        crate::swatch_pane::SwatchIntent::Activate(
+                                            crate::swatch_pane::SwatchActivate::RecoverSession(id),
+                                        ) => self.act(Action::RecoverSession(id)),
                                         crate::swatch_pane::SwatchIntent::Validation(intent) => {
                                             self.act(intent.into_action(id));
                                         },

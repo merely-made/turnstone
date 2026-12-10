@@ -12,7 +12,7 @@
 //! to the canvas's space-view: every node, sectioned by content type. This host
 //! half gathers the inputs from the canvas graph and flattens the rows (a section
 //! header, then its nodes) into what the pane renders and a click navigates to.
-//! Unlike Trail's neutral `Row`, `RosterRow` carries the url, so no re-attaching.
+//! `RosterRow` carries its url, so nothing is re-attached to it.
 //!
 //! Nodes, Links and Fields are gathered here. Subgraphs waits on its sources
 //! (synthesis plan D5): folds first, then forme-tree subgraphs.

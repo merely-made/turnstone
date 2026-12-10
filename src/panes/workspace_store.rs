@@ -60,6 +60,29 @@ pub fn refuse_old_form(dir: &Path, current: &str, old: &str) -> Result<(), Strin
         _ => Ok(()),
     }
 }
+/// Like [`load`], for a layout that may name panes this build no longer has.
+/// `retire` rewrites the saved JSON first (taking the retired panes out) and
+/// hands what it removed to `finish`, which settles the typed layout and may
+/// answer `None` when nothing is left of it.
+pub fn load_retiring<T: DeserializeOwned, R>(
+    dir: &Path,
+    current: &str,
+    retire: impl Fn(&mut serde_json::Value) -> R,
+    finish: impl Fn(T, R) -> io::Result<Option<T>>,
+) -> io::Result<Option<T>> {
+    let path = dir.join(current);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let mut saved: Saved<serde_json::Value> =
+        serde_json::from_str(&fs::read_to_string(&path)?).map_err(invalid)?;
+    if saved.version != VERSION {
+        return Err(invalid("Unsupported pane workspace version"));
+    }
+    let retired = retire(&mut saved.layout);
+    let layout = serde_json::from_value(saved.layout).map_err(invalid)?;
+    finish(layout, retired)
+}
 pub fn load<T: DeserializeOwned>(
     dir: &Path,
     current: &str,

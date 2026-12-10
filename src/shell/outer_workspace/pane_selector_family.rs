@@ -5,7 +5,6 @@ pub(super) fn pane_selector_family(content: Option<&crate::panes::PaneContent>) 
     use crate::panes::PaneContent;
     match content {
         Some(PaneContent::Roster) => "roster",
-        Some(PaneContent::Trail) => "trail",
         Some(PaneContent::Workbench) => "workbench",
         Some(PaneContent::Inspector) => "inspector",
         Some(PaneContent::Gloss(_)) => "gloss",

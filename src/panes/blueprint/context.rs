@@ -21,6 +21,8 @@ pub struct ContextIndex {
     /// What a contributed surface presents, for panes that follow it (D1).
     records: HashMap<PaneId, cambium::SurfaceRecord>,
     actions: HashMap<PaneId, cambium::SurfaceActions>,
+    /// The controls a contributed surface offers to following panes (D46).
+    controls: HashMap<PaneId, cambium::SurfaceControls>,
     action_followers: RefCell<HashMap<PaneId, (ContextBinding, Option<PaneId>, uuid::Uuid)>>,
     space_of: HashMap<PaneId, SpaceId>,
     focus_history: HashMap<SpaceId, Vec<PaneId>>,
@@ -43,11 +45,13 @@ impl ContextIndex {
         let changed = self.space_of.keys().any(|pane| !live.contains(pane))
             || self.published.keys().any(|pane| !live.contains(pane))
             || self.records.keys().any(|pane| !live.contains(pane))
-            || self.actions.keys().any(|pane| !live.contains(pane));
+            || self.actions.keys().any(|pane| !live.contains(pane))
+            || self.controls.keys().any(|pane| !live.contains(pane));
         self.space_of.retain(|pane, _| live.contains(pane));
         self.published.retain(|pane, _| live.contains(pane));
         self.records.retain(|pane, _| live.contains(pane));
         self.actions.retain(|pane, _| live.contains(pane));
+        self.controls.retain(|pane, _| live.contains(pane));
         self.action_followers
             .get_mut()
             .retain(|pane, _| live.contains(pane));
@@ -149,6 +153,34 @@ impl ContextIndex {
         binding: &ContextBinding,
     ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceActions)> {
         let source = self.resolve_record_source(requester, binding)?;
+        let admission = self.follower_admission(requester, binding, source);
+        Some((source, admission, self.actions.get(&source)?))
+    }
+
+    pub fn publish_controls(&mut self, pane: PaneId, controls: Option<cambium::SurfaceControls>) -> bool {
+        if self.controls.get(&pane) == controls.as_ref() {
+            return false;
+        }
+        match controls {
+            Some(controls) => {
+                self.controls.insert(pane, controls);
+            },
+            None => {
+                self.controls.remove(&pane);
+            },
+        }
+        true
+    }
+
+    /// The controls of the pane `requester follows, with the follower's
+    /// admission token (the same one record actions use).
+    pub fn resolve_controls(&self, requester: PaneId, binding: &ContextBinding) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceControls)> {
+        let source = self.resolve_record_source(requester, binding)?;
+        let admission = self.follower_admission(requester, binding, source);
+        Some((source, admission, self.controls.get(&source)?))
+    }
+
+    fn follower_admission(&self, requester: PaneId, binding: &ContextBinding, source: PaneId) -> uuid::Uuid {
         let mut followers = self.action_followers.borrow_mut();
         let entry = followers
             .entry(requester)
@@ -156,7 +188,7 @@ impl ContextIndex {
         if entry.0 != *binding || entry.1 != Some(source) {
             *entry = (binding.clone(), Some(source), uuid::Uuid::new_v4());
         }
-        Some((source, entry.2, self.actions.get(&source)?))
+        entry.2
     }
 
     pub(crate) fn invalidate_action_follower(&mut self, pane: PaneId) {
@@ -378,5 +410,43 @@ mod tests {
             index.resolve_actions(inspector, &ContextBinding::Follow(surface)),
             None
         );
+    }
+
+    #[test]
+    fn a_follower_reads_the_controls_of_the_pane_it_follows_and_loses_them_with_it() {
+        let (surface, arrange) = (PaneId(2), PaneId(3));
+        let space = SpaceId::new("primary");
+        let mut index = ContextIndex::default();
+        for pane in [surface, arrange] {
+            index.place(pane, space.clone());
+        }
+        let record = cambium::SurfaceRecord {
+            id: None,
+            title: "Notes".into(),
+            sections: Vec::new(),
+        };
+        let controls = cambium::SurfaceControls {
+            revision: "r1".into(),
+            controls: vec![cambium::SurfaceControl {
+                id: "layout".into(),
+                label: "Layout".into(),
+                group: "layout".into(),
+                kind: cambium::SurfaceControlKind::Action,
+            }],
+        };
+        let own_space = ContextBinding::FocusedInOwnSpace;
+        index.publish_record(surface, Some(record));
+        assert!(index.publish_controls(surface, Some(controls.clone())));
+        assert!(!index.publish_controls(surface, Some(controls.clone())));
+        index.focus(surface);
+        index.focus(arrange);
+        let (source, admission, offered) = index.resolve_controls(arrange, &own_space).unwrap();
+        assert_eq!((source, offered), (surface, &controls));
+        assert_eq!(index.resolve_controls(arrange, &own_space).unwrap().1, admission);
+        assert!(index.publish_controls(surface, None));
+        assert_eq!(index.resolve_controls(arrange, &own_space), None);
+        index.publish_controls(surface, Some(controls));
+        index.retain_panes(&[arrange].into_iter().collect());
+        assert_eq!(index.resolve_controls(arrange, &ContextBinding::Follow(surface)), None);
     }
 }

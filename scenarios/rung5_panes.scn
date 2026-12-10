@@ -36,10 +36,10 @@ settle 5
 assert not-maximized
 
 # Close is exercised on a second pane, so the Roster survives for the restore
-# run: summon a Trail, then close it (the active pane), leaving the Roster.
-act id:pane:trail
+# run: show history (an Overview), then close it (the active pane), leaving the Roster.
+act Show history
 settle 5
-assert pane trail
+assert pane gloss
 act Close pane
 settle 5
 assert pane roster

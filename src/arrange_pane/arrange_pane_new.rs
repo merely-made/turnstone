@@ -25,6 +25,8 @@ impl ArrangePane {
             },
             form: PhysicsForm::default(),
             form_note: String::new(),
+            followed: None,
+            control_status: String::new(),
             viewport_w: 0.0,
             viewport_h: 0.0,
         };
@@ -113,11 +115,33 @@ impl ArrangePane {
         pane_w: f32,
         pane_h: f32,
     ) {
+        self.set_followed(app.followed_controls(pane).map(|(source, admission, controls)| {
+            control_rows::FollowedControls {
+                title: app
+                    .followed_record(pane)
+                    .and_then(|record| record.sections.first())
+                    .map_or_else(|| "Graph".to_string(), |section| section.title.clone()),
+                source,
+                admission,
+                controls: controls.clone(),
+            }
+        }));
         self.sync_choice(
             Choice::for_graph(app, app.graph_for_pane(pane)),
             pane_w,
             pane_h,
         );
+    }
+
+    fn set_followed(&mut self, followed: Option<control_rows::FollowedControls>) {
+        if self.runner.state().followed != followed {
+            self.runner.update(|state| state.followed = followed);
+        }
+    }
+
+    /// Say what became of the last use of a followed pane's control.
+    pub(crate) fn control_status(&mut self, status: String) {
+        self.runner.update(|state| state.control_status = status);
     }
 
     pub(super) fn sync_choice(&mut self, choice: Choice, pane_w: f32, pane_h: f32) {

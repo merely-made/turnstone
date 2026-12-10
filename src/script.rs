@@ -298,7 +298,6 @@ fn action_for(command: &str) -> Option<Action> {
 fn pane_kind(pane: &str) -> Option<PaneKindId> {
     match pane.trim().to_ascii_lowercase().as_str() {
         "roster" => Some(PaneKindId::new(kind::ROSTER)),
-        "trail" => Some(PaneKindId::new(kind::TRAIL)),
         "gloss" => Some(PaneKindId::new(kind::GLOSS)),
         "inspector" => Some(PaneKindId::new(kind::INSPECTOR)),
         "comms" => Some(PaneKindId::new(kind::COMMS)),

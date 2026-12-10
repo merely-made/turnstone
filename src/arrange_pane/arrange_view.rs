@@ -52,6 +52,7 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                 el::<_, ArrangeState, ArrangeIntent>(
                     "div",
                     (
+                        control_rows::control_views(state),
                         section("Arrangement"),
                         choice_row(
                             "arrangement",

@@ -20,12 +20,12 @@ assert windows == 2
 assert lens-pane 0:roster
 assert no-pane roster
 
-# Summon-beside follows the active pane into the lens: the trail splits off
+# Summon-beside follows the active pane into the lens: the Overview splits off
 # the roster IN THE LENS, never touching the primary tree.
-act id:pane:trail
+act Show history
 settle 5
-assert lens-pane 0:trail
-assert no-pane trail
+assert lens-pane 0:gloss
+assert no-pane gloss
 capture-lens 01_summoned_into_lens
 
 # The divider op reweights the ACTIVE pane's split — the lens's split. The
@@ -39,7 +39,7 @@ assert active-ratio >= 0.65
 act Close pane
 settle 5
 assert event pane-closed
-assert no-lens-pane 0:trail
+assert no-lens-pane 0:gloss
 assert lens-pane 0:roster
 capture-lens 02_after_close
 settle 10

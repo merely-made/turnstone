@@ -44,9 +44,9 @@ settle 20
 capture 07_inspector
 act Close pane
 settle 10
-act id:pane:trail
+act Show history
 settle 10
-capture 08_trail
+capture 08_history
 omnibar actions
 type open
 settle 5

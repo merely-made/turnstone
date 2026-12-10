@@ -81,7 +81,7 @@
 //!                           # edge band (split beside instead of stack)
 //! drag-tab <a> out          # ...releasing OUTSIDE the workbench (on the canvas):
 //!                           # the tile tears out into a lens window (branch arm)
-//! assert row <substr>       # a Trail/Roster/Inspector row's text contains substr
+//! assert row <substr>       # an Overview section/Roster/Inspector row's text contains substr
 //! assert no-row <substr>    # NO list-pane row contains substr
 //! assert wb-cells ==|>=|<= <n>  # the workbench has n cells
 //! assert wb-cell <substr>   # a workbench cell's tab string contains substr
@@ -225,7 +225,7 @@ pub enum Step {
     ActivateGraphFold(usize),
     /// Resolve an actual painted node, then deliver two ordinary pointer clicks.
     DoubleClickGraphNode(String),
-    /// Click the list-pane (Trail/Roster) row whose text contains this substring.
+    /// Click the list-pane (Roster, or an Overview section) row whose text contains this substring.
     /// The shell resolves the row's window position (it owns the pane rects and
     /// rows), so the receipt names a row by text, not pixels.
     ClickRow(String),

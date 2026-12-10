@@ -226,7 +226,7 @@ impl App {
         // under its ORIGINAL id with its recorded title/tags (the
         // canvas guards idempotency), gets selected + centered, joins
         // the visit history, and refetches. The bin record stays in
-        // the store (append-only until athanor's pass); the Trail's
+        // the store (append-only until athanor's pass); Overview's
         // Removed section derives it away because the node is present
         // again.
         let Some(record) = self.removed.iter().find(|r| r.node_id == id).cloned() else {

@@ -113,6 +113,11 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
                                         .pending
                                         .push(SwatchIntent::Activate(SwatchActivate::Recover(*id)));
                                 },
+                                crate::sections::SectionActivate::RecoverSession(id) => {
+                                    state.pending.push(SwatchIntent::Activate(
+                                        SwatchActivate::RecoverSession(*id),
+                                    ));
+                                },
                             }
                         },
                     )));

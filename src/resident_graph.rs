@@ -26,6 +26,7 @@ use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::panes::{PaneKindId, PaneSource, SourceRef, SourceSchemaId};
 
 mod actions;
+mod controls;
 mod coop;
 mod history;
 mod kept;
@@ -39,6 +40,9 @@ mod worker;
 pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
 pub(crate) use linked::{LinkedRoutes, Share};
+#[cfg(test)]
+pub(crate) use controls::LAYOUT;
+pub(crate) use controls::{chosen_layout, layout_controls};
 pub(crate) use record::surface_record;
 use source::ResidentSource;
 pub(crate) use source::{addressed, source, source_at};
@@ -169,6 +173,8 @@ impl SurfaceProvider for ResidentGraphProvider {
             actions: actions::Panel::default(),
             action_generation: uuid::Uuid::new_v4(),
             offer_generation: uuid::Uuid::new_v4(),
+            layouts: Vec::new(),
+            layout_epoch: uuid::Uuid::new_v4(),
             coop: coop::OwnerPanel::new(source.domain),
             size: (1, 1),
         };
@@ -203,6 +209,11 @@ struct State {
     actions: actions::Panel,
     action_generation: uuid::Uuid,
     offer_generation: uuid::Uuid,
+    /// The layouts the resident offers, kept here and published to followers
+    /// (D46); the model the bar draws carries none.
+    layouts: Vec<(String, String)>,
+    /// Changes with each connection, so controls read before it go stale.
+    layout_epoch: uuid::Uuid,
     coop: coop::OwnerPanel,
     size: (u32, u32),
 }
@@ -210,6 +221,7 @@ struct State {
 impl State {
     fn connect(&mut self) {
         self.action_generation = uuid::Uuid::new_v4();
+        self.layout_epoch = uuid::Uuid::new_v4();
         let result = self.route.clone().and_then(|route| {
             worker::Connection::start(route, self.wake.clone(), self.saved_revision.clone(), self.target.clone())
         });
@@ -236,6 +248,8 @@ impl State {
 
     fn fail(&mut self, reason: String) {
         self.action_generation = uuid::Uuid::new_v4();
+        self.layout_epoch = uuid::Uuid::new_v4();
+        self.layouts.clear();
         self.connection = None;
         self.history.reset();
         self.coop.close();
@@ -325,7 +339,9 @@ impl State {
                     self.kept.reset_scope();
                     self.actions = actions::Panel::default();
                 }
-                self.model = read.model;
+                let mut model = read.model;
+                self.layouts = std::mem::take(&mut model.layouts);
+                self.model = model;
                 if self.focused != read.focused {
                     self.view.focused.clone_from(&read.focused);
                     self.actions = actions::Panel::default();
@@ -427,6 +443,18 @@ impl RetainedSurfaceSession for GraphSession {
         let mut result = Err("Graph unavailable.".into());
         self.runner
             .update(|state| result = state.submit_record_action(submission));
+        result
+    }
+    fn published_controls(&self) -> Option<cambium::SurfaceControls> {
+        self.runner.state().published_controls()
+    }
+    fn submit_control(
+        &mut self,
+        submission: cambium::SurfaceControlSubmission,
+    ) -> Result<(), String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner
+            .update(|state| result = state.submit_control(submission));
         result
     }
     fn dom(&self) -> DomHandle {

@@ -69,6 +69,9 @@ pub enum SwatchActivate {
     /// Recover a removed node by its ORIGINAL id
     /// (`Action::RecoverDeletedNode`) — a composed Removed row's click.
     Recover(uuid::Uuid),
+    /// Restore a closed session and switch to it (`Action::RecoverSession`)
+    /// — a composed Removed session row's click.
+    RecoverSession(crate::panes::SessionId),
 }
 
 /// What a swatch-pane interaction asks of the shell.

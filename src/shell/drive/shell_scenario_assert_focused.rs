@@ -77,7 +77,7 @@ impl Shell {
             Step::AssertNoRow(substr) => {
                 let snap = crate::observe::snapshot(&self.app);
                 let hit = snap
-                    .trail_rows
+                    .overview_rows
                     .iter()
                     .chain(snap.roster_rows.iter())
                     .chain(snap.inspector_rows.iter())
@@ -91,7 +91,7 @@ impl Shell {
             Step::AssertRow(substr) => {
                 let snap = crate::observe::snapshot(&self.app);
                 let hit = snap
-                    .trail_rows
+                    .overview_rows
                     .iter()
                     .chain(snap.roster_rows.iter())
                     .chain(snap.inspector_rows.iter())
@@ -99,8 +99,8 @@ impl Shell {
                     .any(|r| r.contains(substr));
                 if !hit {
                     return Err(format!(
-                        "assert row '{substr}': trail {:?} roster {:?} inspector {:?} arrange {:?}",
-                        snap.trail_rows, snap.roster_rows, snap.inspector_rows, snap.arrange_rows
+                        "assert row '{substr}': overview {:?} roster {:?} inspector {:?} arrange {:?}",
+                        snap.overview_rows, snap.roster_rows, snap.inspector_rows, snap.arrange_rows
                     ));
                 }
             },

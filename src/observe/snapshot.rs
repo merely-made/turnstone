@@ -235,17 +235,14 @@ pub fn snapshot(app: &App) -> Snapshot {
             .flat_map(|frame|frame.workspace.visible_floating(true).into_iter().map(|f|crate::panes::PaneId(f.tile.id.0)).collect::<Vec<_>>())
             .filter_map(|pane|app.pane_content(pane).map(|c|c.tag().to_string())).collect(),
         maximized: app.maximized.is_some(),
-        trail_rows: app
+        overview_rows: app
             .frisket
             .iter_leaves()
-            .any(|(_, c, _)| matches!(c, crate::panes::PaneContent::Trail))
-            .then(|| {
-                crate::trail_view::trail_rows(app)
-                    .into_iter()
-                    .map(|r| r.text)
-                    .collect()
-            })
-            .unwrap_or_default(),
+            .filter_map(|(_, c, _)| c.composition())
+            .flat_map(|cfg| crate::sections::resolve(&cfg.sections))
+            .flat_map(|provider| (provider.gather)(app))
+            .map(|row| row.text)
+            .collect(),
         roster_rows: app
             .frisket
             .iter_leaves()

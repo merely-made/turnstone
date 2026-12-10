@@ -23,7 +23,7 @@ pub enum BrowserCommand {
     PreviousTile,
     NewWindow,
     Keep,
-    Trail,
+    History,
     Downloads,
 }
 
@@ -40,7 +40,7 @@ const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
     (BrowserCommand::PreviousTile, "browser.previous_tile", "Previous tile", "ctrl+shift+tab"),
     (BrowserCommand::NewWindow, "browser.new_window", "New window", "ctrl+n"),
     (BrowserCommand::Keep, "browser.keep", "Keep page", "ctrl+d"),
-    (BrowserCommand::Trail, "browser.trail", "Trail", "ctrl+h"),
+    (BrowserCommand::History, "browser.history", "History", "ctrl+h"),
     (BrowserCommand::Downloads, "browser.downloads", "Downloads", "ctrl+j"),
 ];
 
@@ -303,13 +303,13 @@ mod tests {
 
         let stored = BTreeMap::from([
             ("browser.keep".to_string(), String::new()),
-            ("browser.trail".to_string(), "ctrl+y".to_string()),
+            ("browser.history".to_string(), "ctrl+y".to_string()),
             ("browser.reload".to_string(), "not a chord".to_string()),
             ("browser.gone".to_string(), "ctrl+g".to_string()),
         ]);
         let chords = BrowserChords::with_stored(&stored);
         assert_eq!(chords.command_for(chord("ctrl+d")), None, "unbound");
-        assert_eq!(chords.command_for(chord("ctrl+y")), Some(BrowserCommand::Trail));
+        assert_eq!(chords.command_for(chord("ctrl+y")), Some(BrowserCommand::History));
         assert_eq!(chords.command_for(chord("ctrl+h")), None);
         assert_eq!(chords.text(BrowserCommand::Reload), "ctrl+r, f5", "an unreadable entry leaves the default");
     }
@@ -318,9 +318,9 @@ mod tests {
     fn a_chord_another_command_or_the_shell_holds_is_refused() {
         let chords = BrowserChords::default();
         let refusal = |command, text: &str| chords.refusal(command, &[chord(text)]);
-        assert_eq!(refusal(BrowserCommand::Trail, "ctrl+l").as_deref(), Some("ctrl+l already runs Address line"));
-        assert_eq!(refusal(BrowserCommand::Trail, "ctrl+f").as_deref(), Some("ctrl+f already runs Find in page"));
-        assert_eq!(refusal(BrowserCommand::Trail, "ctrl+y"), None);
+        assert_eq!(refusal(BrowserCommand::History, "ctrl+l").as_deref(), Some("ctrl+l already runs Address line"));
+        assert_eq!(refusal(BrowserCommand::History, "ctrl+f").as_deref(), Some("ctrl+f already runs Find in page"));
+        assert_eq!(refusal(BrowserCommand::History, "ctrl+y"), None);
         assert_eq!(refusal(BrowserCommand::Address, "ctrl+l"), None, "its own chord");
     }
 }

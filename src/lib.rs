@@ -202,8 +202,6 @@ mod surface;
 mod surface_controls;
 mod swatch_pane;
 mod trail_memory;
-mod trail_pane;
-mod trail_view;
 mod transcript_pane;
 mod ui;
 mod unavailable_pane;

@@ -51,8 +51,6 @@ pub(crate) struct PaneRenderers {
     /// The Gloss pane (minimap): carries a custom-paint leaf, so it owns a
     /// leaf registry beside its runner.
     pub(crate) gloss: HashMap<PaneId, crate::swatch_pane::SwatchPane>,
-    /// The Trail pane: the sectioned list's first consumer.
-    pub(crate) trail: HashMap<PaneId, crate::trail_pane::TrailPane>,
     /// The Inspector pane: detail sections over app truth.
     pub(crate) inspector: HashMap<PaneId, crate::inspector_pane::InspectorPane>,
     /// The Workbench pane (rung 5 slice E): platen's tiling in cambium strips.
@@ -91,7 +89,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -110,7 +107,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -129,7 +125,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -149,7 +144,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -171,7 +165,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -193,7 +186,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -219,7 +211,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -242,7 +233,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -266,7 +256,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -288,7 +277,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -309,7 +297,6 @@ impl PaneRenderers {
             roster,
             gloss,
             overmap,
-            trail,
             inspector,
             workbench,
             settings,
@@ -336,7 +323,6 @@ impl PaneRenderers {
             contributed,
             roster,
             gloss,
-            trail,
             inspector,
             workbench,
             settings,
@@ -355,7 +341,6 @@ impl PaneRenderers {
         placeholder.remove(&pane);
         roster.remove(&pane);
         gloss.remove(&pane);
-        trail.remove(&pane);
         inspector.remove(&pane);
         workbench.remove(&pane);
         settings.remove(&pane);
@@ -398,7 +383,6 @@ impl PaneRenderers {
             device_receipts,
             frozen_projection,
             roster,
-            trail,
             inspector,
             workbench,
             settings,
@@ -428,7 +412,6 @@ impl PaneRenderers {
             device_receipts,
             frozen_projection,
             roster,
-            trail,
             inspector,
             workbench,
             settings,
@@ -456,7 +439,6 @@ impl PaneRenderers {
                 device_receipts,
                 frozen_projection,
                 roster,
-                trail,
                 inspector,
                 workbench,
                 settings,
@@ -477,7 +459,6 @@ impl PaneRenderers {
             + self.placeholder.len()
             + self.roster.len()
             + self.gloss.len()
-            + self.trail.len()
             + self.inspector.len()
             + self.workbench.len()
             + self.settings.len()

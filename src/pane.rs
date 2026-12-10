@@ -391,7 +391,7 @@ mod tests {
             label: "t".into(),
             root: leaf(1, PaneContent::Orrery),
         };
-        layout.summon_leaf(&[], InsertSide::Below, leaf(2, PaneContent::Trail));
+        layout.summon_leaf(&[], InsertSide::Below, leaf(2, PaneContent::Roster));
         assert!(
             matches!(&layout.root, PaneNode::Workspace(_)),
             "vertical summon publishes shared Workspace"
@@ -405,7 +405,7 @@ mod tests {
         let bottom = tiling
             .panes
             .iter()
-            .find(|p| p.content == PaneContent::Trail)
+            .find(|p| p.content == PaneContent::Roster)
             .unwrap();
         // The one-pixel seam leaves 399.5 pixels per branch.
         assert_eq!(top.rect, Rect::new(0.0, 0.0, 1000.0, 399.5));

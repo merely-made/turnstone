@@ -30,6 +30,8 @@ pub enum SectionActivate {
     Open(String),
     /// Recover this removed node by its ORIGINAL id (a Removed row).
     Recover(uuid::Uuid),
+    /// Restore this closed session and switch to it (a Removed session row).
+    RecoverSession(crate::panes::SessionId),
 }
 
 /// One row of a composed section: its display text plus what a click does.
@@ -53,17 +55,26 @@ pub struct SectionProvider {
     pub gather: fn(&App) -> Vec<SectionRow>,
 }
 
-/// Graph-wide recently-visited urls, newest first — the Trail's Recent section,
-/// now composable into any pane.
+/// Graph-wide recently-visited urls, newest first (the Overview's Recent
+/// section), composable into any pane.
 pub const RECENT_SECTION: SectionProvider = SectionProvider {
     id: "recent",
     title: "Recent",
     gather: gather_recent,
 };
 
+/// The focused node's own address history, oldest first, once it has gone
+/// anywhere (a node with a single address has no history to show). Each row
+/// opens that address.
+pub const THIS_NODE_SECTION: SectionProvider = SectionProvider {
+    id: "this-node",
+    title: "This node",
+    gather: gather_this_node,
+};
+
 /// The recycle bin's removed nodes (records whose node is absent from the
-/// graph) — the Trail's Removed section, composable. A recovered node is
-/// present again and derives out, exactly as in the Trail.
+/// graph), then the closed sessions in the manifest trash. A recovered node is
+/// present again and derives out.
 pub const REMOVED_SECTION: SectionProvider = SectionProvider {
     id: "removed",
     title: "Removed",
@@ -121,6 +132,7 @@ fn gather_diagnostics(app: &App) -> Vec<SectionRow> {
 /// Every provider, for id lookup (the config resolves an id to its provider).
 pub const ALL: &[SectionProvider] = &[
     RECENT_SECTION,
+    THIS_NODE_SECTION,
     REMOVED_SECTION,
     NODES_SECTION,
     DOWNLOADS_SECTION,
@@ -232,23 +244,61 @@ fn gather_nodes(app: &App) -> Vec<SectionRow> {
     rows.into_iter().take(8).map(|(_, row)| row).collect()
 }
 
+fn gather_this_node(app: &App) -> Vec<SectionRow> {
+    let graph = app.graph_runtimes.graph();
+    let entries = app
+        .graph_runtimes
+        .focused_member()
+        .and_then(|member| graph.get_node_by_id(member).map(|(key, _)| key))
+        .map(|key| graph.node_history_projection(key).entries)
+        .unwrap_or_default();
+    if entries.len() < 2 {
+        return Vec::new();
+    }
+    entries
+        .into_iter()
+        .map(|url| SectionRow {
+            id: None,
+            text: incipit::trail::short_url(&url),
+            activate: Some(SectionActivate::Open(url)),
+        })
+        .collect()
+}
+
 fn gather_removed(app: &App) -> Vec<SectionRow> {
     let graph = app.graph_runtimes.graph();
     let mut seen = std::collections::HashSet::new();
-    app.removed
+    let nodes = app
+        .removed
         .iter()
         .filter(|r| graph.get_node_key_by_id(r.node_id).is_none())
         .filter(|r| seen.insert(r.node_id))
         .map(|r| SectionRow {
             id: None,
-            // The affordance IS the label, as in the Trail: a Removed row must
-            // not read identically to the same url's Recent row, or a
-            // text-addressed click cannot tell recover from navigate.
+            // The affordance IS the label: a Removed row must not read
+            // identically to the same url's Recent row, or a text-addressed
+            // click cannot tell recover from navigate.
             text: format!("Recover {}", incipit::trail::short_url(&r.url)),
             activate: Some(SectionActivate::Recover(r.node_id)),
-        })
-        .collect()
+        });
+    // Closed sessions: the manifest trash holds each closed session's whole
+    // directory, so the trash is the record (no parallel bin).
+    let sessions = app.trash.iter().take(8).map(|m| {
+        let label = m
+            .display_name
+            .clone()
+            .unwrap_or_else(|| m.session_id.as_uuid().to_string()[..8].to_string());
+        SectionRow {
+            id: None,
+            text: format!("Recover session {label}"),
+            activate: Some(SectionActivate::RecoverSession(m.session_id)),
+        }
+    });
+    nodes.chain(sessions).collect()
 }
+
+#[cfg(test)]
+mod history_tests;
 
 #[cfg(test)]
 mod tests {
@@ -309,7 +359,7 @@ mod tests {
         assert!(rows[0].text.contains("gone.test"));
 
         // Recovering re-mints the node under its ORIGINAL id -> present -> the
-        // section derives it away (the Trail's rule, shared). A plain open
+        // section derives it away. A plain open
         // would NOT, since it mints a new id and the tombstoned one stays.
         app.update(crate::action::Action::RecoverDeletedNode(id));
         assert!((REMOVED_SECTION.gather)(&app).is_empty());

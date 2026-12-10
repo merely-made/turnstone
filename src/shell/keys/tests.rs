@@ -111,7 +111,7 @@ fn browser_chords_bind_the_conventional_keys() {
         ("w", CloseTile),
         ("n", NewWindow),
         ("d", Keep),
-        ("h", Trail),
+        ("h", History),
         ("j", Downloads),
         ("T", NewTile),
     ] {
@@ -136,11 +136,11 @@ fn browser_chords_bind_the_conventional_keys() {
 
     // A rebound command answers to its new chord and no longer to the old (D24).
     let mut rebound = chords.clone();
-    rebound.set(Trail, KeyChord::parse_list("ctrl+y").unwrap());
+    rebound.set(History, KeyChord::parse_list("ctrl+y").unwrap());
     let h = WinitKey::Character("h".into());
     let y = WinitKey::Character("y".into());
     assert_eq!(run(&rebound, &h, true, false, false), None);
-    assert_eq!(run(&rebound, &y, true, false, false), Some(Trail));
+    assert_eq!(run(&rebound, &y, true, false, false), Some(History));
     assert_eq!(canvas_shortcut_action(&WinitKey::Character("h".into()), true), None);
     assert_eq!(
         canvas_shortcut_action(&WinitKey::Character("h".into()), false),

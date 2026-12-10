@@ -37,6 +37,8 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         },
         // Downloads are a section of Overview, as `Ctrl+J` (D15).
         crate::chrome_view::ChromeIntent::Downloads => Action::ShowDownloads,
+        // History is a section of Overview too (D47).
+        crate::chrome_view::ChromeIntent::History => Action::ShowHistory,
         crate::chrome_view::ChromeIntent::ResourceNeighborhood => Action::SummonPane(
             crate::panes::PaneKindId::new(crate::panes::kind::RESOURCE_NEIGHBORHOOD),
         ),

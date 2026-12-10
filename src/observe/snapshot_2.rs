@@ -65,9 +65,10 @@ pub struct Snapshot {
     pub floating_panes: Vec<String>,
     /// Whether a pane is maximized.
     pub maximized: bool,
-    /// When a Trail pane is in the tree, its row texts (rung 5 slice D), so a
-    /// scenario can assert a row's content. Empty when no Trail pane is open.
-    pub trail_rows: Vec<String>,
+    /// The row texts of every section an Overview (or other composing pane)
+    /// in the tree has composed, so a scenario can assert a row's content.
+    /// Empty when no pane composes a section.
+    pub overview_rows: Vec<String>,
     /// When a Roster pane is in the tree, its row texts (the node manifest).
     pub roster_rows: Vec<String>,
     /// When an Inspector pane is in the tree, its rows as "Key: value" lines

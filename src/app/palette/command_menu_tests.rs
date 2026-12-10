@@ -313,7 +313,6 @@ fn shared_verbs_register_under_catalogue_ids() {
         ids::NODE_DELETE,
         ids::SESSION_SAVE,
         ids::PANE_SETTINGS,
-        ids::PANE_TRAIL,
         ids::PANE_WORKBENCH,
     ] {
         let command = catalog

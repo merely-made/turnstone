@@ -287,7 +287,7 @@ fn snapshot_projects_every_live_application_axis_to_chrome() {
         shellbar_hidden: true,
         omnibar_enter_page: Some(pandect::OmnibarEnter::Graph),
         omnibar_search: Some("kagi".into()),
-        key_chords: [("browser.trail".to_string(), "ctrl+y".to_string())].into(),
+        key_chords: [("browser.history".to_string(), "ctrl+y".to_string())].into(),
         ..ApplicationSettings::default()
     };
     let mut chrome = ShellChromeConfig::default();
@@ -297,7 +297,7 @@ fn snapshot_projects_every_live_application_axis_to_chrome() {
     assert_eq!(chrome.omnibar.search.as_deref(), Some("kagi"));
     assert_eq!(
         chrome.browser_chords.command_for(KeyChord::parse("ctrl+y").unwrap()),
-        Some(BrowserCommand::Trail)
+        Some(BrowserCommand::History)
     );
 
     assert_eq!(

@@ -410,6 +410,9 @@ pub enum Action {
     SummonPane(PaneKindId),
     /// Overview with its Downloads section in view (`Ctrl+J`, D15).
     ShowDownloads,
+    /// Overview with its Recent section in view, beside this node's history
+    /// and Removed (`Ctrl+H`, D47).
+    ShowHistory,
     /// Ask over this browsing session through the resident inference route.
     OpenAnswers,
     NewResearchNote,
@@ -523,7 +526,7 @@ pub enum Action {
         id: crate::panes::SessionId,
         name: String,
     },
-    /// Move the focused node to Trail's Removed section and close its content and tiles.
+    /// Move the focused node to Overview's Removed section and close its content and tiles.
     /// It can be restored until its staged record is permanently forgotten.
     DeleteFocusedNode,
     /// Restore a staged node with its original member ID, title and tags.

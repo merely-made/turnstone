@@ -208,8 +208,8 @@ fn the_overmap_composes_sections_too() {
 }
 
 /// The rung7_lens_ops receipt's exact op sequence, app-level: tear out
-/// the roster, summon the trail beside it (in the lens), reweight, close
-/// the ACTIVE pane. The close must remove the TRAIL (the summon made it
+/// the roster, summon an Overview beside it (in the lens), reweight, close
+/// the ACTIVE pane. The close must remove the Overview (the summon made it
 /// active), never the roster.
 #[test]
 fn lens_ops_close_removes_the_summoned_pane() {
@@ -219,15 +219,15 @@ fn lens_ops_close_removes_the_summoned_pane() {
     )));
     app.update(Action::TearOutActivePane);
     app.update(Action::SummonPane(crate::panes::PaneKindId::new(
-        crate::panes::kind::TRAIL,
+        crate::panes::kind::GLOSS,
     )));
     app.update(Action::SetActivePaneDivider(0.7));
     app.update(Action::CloseActivePane);
     let lens = app.lenses[0].as_ref().unwrap();
     let tags: Vec<&str> = lens.iter_leaves().map(|(_, c, _)| c.tag()).collect();
     assert!(
-        tags.contains(&"roster") && !tags.contains(&"trail"),
-        "close removes the summoned trail, not the roster: {tags:?}"
+        tags.contains(&"roster") && !tags.contains(&"gloss"),
+        "close removes the summoned overview, not the roster: {tags:?}"
     );
 }
 

@@ -135,9 +135,9 @@ fn eviction_takes_one_pane_and_spares_the_rest() {
         .entry(doomed)
         .or_insert_with(RosterGrid::new);
     renderers
-        .trail
+        .inspector
         .entry(doomed)
-        .or_insert_with(crate::trail_pane::TrailPane::new);
+        .or_insert_with(crate::inspector_pane::InspectorPane::new);
     renderers
         .roster
         .entry(keeper)
@@ -148,7 +148,7 @@ fn eviction_takes_one_pane_and_spares_the_rest() {
 
     assert_eq!(renderers.retained(), 1, "both of the doomed pane's went");
     assert!(!renderers.roster.contains_key(&doomed));
-    assert!(!renderers.trail.contains_key(&doomed));
+    assert!(!renderers.inspector.contains_key(&doomed));
     assert!(
         renderers.roster.contains_key(&keeper),
         "a neighbour's runner is not collateral"

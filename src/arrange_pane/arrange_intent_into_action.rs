@@ -18,6 +18,7 @@ impl ArrangeIntent {
             Self::ApplyGrouping(grouping) => Some(Action::ApplyPhysicsGrouping(grouping)),
             Self::ApplySchedule(schedule) => Some(Action::ApplyPhysicsSchedule(schedule)),
             Self::UseSingleLaw => Some(Action::UseSingleLaw),
+            Self::Control { .. } => None,
             ArrangeIntent::SetLayout(id) if id == FREE_LAYOUT_ID => {
                 Some(Action::SetLayoutStrategy(None))
             },

@@ -184,19 +184,19 @@ fn tear_out_moves_the_leaf_and_keeps_its_id() {
         "the moved pane stays active"
     );
     app.update(Action::SummonPane(crate::panes::PaneKindId::new(
-        crate::panes::kind::TRAIL,
+        crate::panes::kind::GLOSS,
     )));
     let lens = app.lenses[0].as_ref().unwrap();
     assert!(
         lens.iter_leaves()
-            .any(|(_, c, _)| matches!(c, PaneContent::Trail)),
+            .any(|(_, c, _)| matches!(c, PaneContent::Gloss(_))),
         "summon-beside followed the active pane into the lens"
     );
     assert!(
         !app.frisket
             .iter_leaves()
-            .any(|(_, c, _)| matches!(c, PaneContent::Trail)),
-        "the summoned trail is not in the primary tree"
+            .any(|(_, c, _)| matches!(c, PaneContent::Gloss(_))),
+        "the summoned overview is not in the primary tree"
     );
     // A PRIMARY pane tearing out reuses the open lens (no window spam).
     app.active_pane = None;
@@ -211,9 +211,11 @@ fn tear_out_moves_the_leaf_and_keeps_its_id() {
         "an open lens is reused"
     );
     let lens = app.lenses[0].as_ref().unwrap();
-    assert!(
+    assert_eq!(
         lens.iter_leaves()
-            .any(|(_, c, _)| matches!(c, PaneContent::Gloss(_))),
+            .filter(|(_, c, _)| matches!(c, PaneContent::Gloss(_)))
+            .count(),
+        2,
         "the gloss joined the existing lens"
     );
 }
@@ -290,11 +292,11 @@ fn rename_session_through_the_window_ask() {
 
 /// The recycle-bin round trip, app-level (the port simulated by folding
 /// its answers): delete stages the focused node's record — ORIGINAL id,
-/// title, tags — and drops the node; the Trail derives it into Removed;
+/// title, tags — and drops the node; the Removed section derives it;
 /// recover re-mints under the SAME id and Removed derives it away.
 #[test]
 fn delete_stages_into_the_bin_and_recover_restores_identity() {
-    use crate::trail_view::{RowAction, trail_rows};
+    use crate::sections::{REMOVED_SECTION, SectionActivate};
 
     let mut app = App::test_stub();
     let url = "https://example.com/gone".to_string();
@@ -334,10 +336,10 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
         records: vec![record],
     });
     assert!(
-        trail_rows(&app)
+        (REMOVED_SECTION.gather)(&app)
             .iter()
-            .any(|r| matches!(&r.action, RowAction::Recover(id) if id == &original.to_string())),
-        "the staged node derives into the Trail's Removed section"
+            .any(|r| matches!(&r.activate, Some(SectionActivate::Recover(id)) if *id == original)),
+        "the staged node derives into the Removed section"
     );
 
     // Recover BY IDENTITY: same uuid, and Removed derives it away with the
@@ -353,9 +355,9 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
         "the url resolves again"
     );
     assert!(
-        !trail_rows(&app)
+        !(REMOVED_SECTION.gather)(&app)
             .iter()
-            .any(|r| matches!(&r.action, RowAction::Recover(_))),
+            .any(|r| matches!(&r.activate, Some(SectionActivate::Recover(_)))),
         "Removed derives away once the node is present (record still staged)"
     );
     assert!(!app.removed.is_empty(), "the bin record itself remains");

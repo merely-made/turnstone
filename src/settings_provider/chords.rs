@@ -94,25 +94,25 @@ mod tests {
             Some(SettingValue::Text("ctrl+r, f5".into()))
         );
 
-        apply(&mut provider, "chords.browser.trail", "Ctrl + Y").unwrap();
+        apply(&mut provider, "chords.browser.history", "Ctrl + Y").unwrap();
         apply(&mut provider, "chords.browser.keep", "").unwrap();
         assert!(apply(&mut provider, "chords.browser.keep", "ctrl+l").is_err(), "Address line holds it");
         assert!(apply(&mut provider, "chords.browser.keep", "ctrl+f").is_err(), "Find holds it");
         assert!(apply(&mut provider, "chords.browser.keep", "d").is_err(), "a bare letter is typing");
         assert!(apply(&mut provider, "chords.browser.gone", "ctrl+g").is_err());
-        // The chord Trail gave up is free for another command.
+        // The chord History gave up is free for another command.
         apply(&mut provider, "chords.browser.downloads", "ctrl+h").unwrap();
 
         let stored = ApplicationSettingsProvider::load(root.path()).unwrap();
         let chords = &stored.settings().key_chords;
-        assert_eq!(chords.get("browser.trail").map(String::as_str), Some("ctrl+y"));
+        assert_eq!(chords.get("browser.history").map(String::as_str), Some("ctrl+y"));
         assert_eq!(chords.get("browser.keep").map(String::as_str), Some(""));
         assert_eq!(chords.get("browser.downloads").map(String::as_str), Some("ctrl+h"));
         assert_eq!(value(&stored, "chords.browser.keep"), Some(SettingValue::Text(String::new())));
 
         // Writing the shipped chord back drops the stored entry.
         apply(&mut provider, "chords.browser.downloads", "ctrl+j").unwrap();
-        apply(&mut provider, "chords.browser.trail", "ctrl+h").unwrap();
+        apply(&mut provider, "chords.browser.history", "ctrl+h").unwrap();
         assert_eq!(provider.settings().key_chords.len(), 1);
     }
 }

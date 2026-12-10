@@ -65,7 +65,6 @@ impl Shell {
 
     /// What a command runs now. `Keep` has nothing to run without a page.
     pub(super) fn chord_action(&self, command: BrowserCommand) -> Option<Action> {
-        use crate::panes::{PaneKindId, kind};
         Some(match command {
             BrowserCommand::Address => Action::OmnibarOpen { command: false },
             BrowserCommand::Commands => Action::OmnibarOpen { command: true },
@@ -81,7 +80,8 @@ impl Shell {
                 let (member, _) = self.app.browser_command_target()?;
                 Action::KeepNode { member }
             },
-            BrowserCommand::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
+            // History is Overview at Recent (D47).
+            BrowserCommand::History => Action::ShowHistory,
             // Downloads are a section of Overview until they have their own place (D15).
             BrowserCommand::Downloads => Action::ShowDownloads,
         })

@@ -1,7 +1,7 @@
 # The recycle bin, self-driven (design_docs/2026-07-20_recycle_bin_athanor.md
 # slices 1+2): delete a node and recover it WITH ITS IDENTITY. Delete stages
 # the focused node's record into the eidetic deleted-node bin (the bin port's
-# actor, at sessions/<id>/bin) and drops the node; the Trail's Removed section
+# actor, at sessions/<id>/bin) and drops the node; Overview's Removed section
 # is the bin's mirror minus present nodes; a click on the Removed row re-mints
 # the node under its ORIGINAL uuid (identity restored — title/tags ride the
 # record; the uuid claim is unit-tested, the behavior receipt is here). The
@@ -17,9 +17,9 @@ open https://example.com/
 settle 40
 assert focused example
 
-act id:pane:trail
+act Show history
 settle 5
-assert pane trail
+assert pane gloss
 
 # Delete the focused node (example.com): the record stages through the bin
 # actor (its answer refreshes the mirror within a settle) and the node leaves
@@ -27,7 +27,7 @@ assert pane trail
 act id:node:delete
 settle 15
 assert event node-removed
-assert row Removed
+assert row Recover example
 assert row example.com
 capture 01_removed
 
@@ -38,7 +38,7 @@ click-row Recover example
 settle 40
 assert event node-recovered
 assert focused example
-assert no-row Removed
+assert no-row Recover example
 capture 02_recovered
 
 # Delete it again and permanently forget it. "Empty recycle bin" is athanor's
@@ -47,11 +47,11 @@ capture 02_recovered
 # of the same url would mint a stranger, not recover it. Irreversible.
 act id:node:delete
 settle 15
-assert row Removed
+assert row Recover example
 act Empty recycle bin
 settle 15
 assert event recycle-bin-emptied
-assert no-row Removed
+assert no-row Recover example
 capture 03_emptied
 
 log recycle bin (delete, identity recover, empty the bin) complete

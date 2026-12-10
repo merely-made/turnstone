@@ -29,6 +29,7 @@
 //! mirrors the active canvas each frame.
 
 mod compose;
+mod control_rows;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -90,6 +91,13 @@ pub enum ArrangeIntent {
     SetMassSource(String),
     SetDepthSource(String),
     ApplyProfile(String),
+    /// A control the followed graph pane published (plan D46). The shell submits
+    /// it to that pane; it is never an [`Action`].
+    Control {
+        source: crate::panes::PaneId,
+        admission: uuid::Uuid,
+        submission: cambium::SurfaceControlSubmission,
+    },
 }
 
 /// The mirrored canvas choice, refreshed by [`ArrangePane::sync`].
@@ -113,6 +121,10 @@ struct ArrangeState {
     form: PhysicsForm,
     /// Why the last press made no request, until the next one does.
     form_note: String,
+    /// What the followed graph pane publishes, when it publishes any.
+    followed: Option<control_rows::FollowedControls>,
+    /// What became of the last control use.
+    control_status: String,
     viewport_w: f32,
     viewport_h: f32,
 }

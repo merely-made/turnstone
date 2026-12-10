@@ -280,6 +280,28 @@ impl App {
         self.pane_context.publish_actions(pane, actions)
     }
 
+    /// The controls of the surface `pane` follows (D46), with the follower's
+    /// admission token and the source pane.
+    pub fn followed_controls(
+        &self,
+        pane: PaneId,
+    ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceControls)> {
+        let binding = self
+            .pane_binding_spec(pane)
+            .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| {
+                spec.context
+            });
+        self.pane_context.resolve_controls(pane, &binding)
+    }
+
+    pub fn publish_surface_controls(
+        &mut self,
+        pane: PaneId,
+        controls: Option<cambium::SurfaceControls>,
+    ) -> bool {
+        self.pane_context.publish_controls(pane, controls)
+    }
+
     /// Publish what a contributed surface presents. Returns whether it changed.
     pub fn publish_surface_record(
         &mut self,

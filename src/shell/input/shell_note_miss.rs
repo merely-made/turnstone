@@ -23,7 +23,7 @@ impl Shell {
     }
 
     pub(in super::super) fn click_pane_row(&mut self, substr: &str) {
-        // Both list panes resolve through the shared driver's `click`: a Trail
+        // The list panes resolve through the shared driver's `click`: a
         // `list-row` or a grid `roster-cell` whose text contains `substr`, over
         // all surfaces at once (no per-pane dispatch). Short-circuit `||` means a
         // hit presses once; only a total miss is attributable.

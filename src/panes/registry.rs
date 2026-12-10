@@ -36,7 +36,6 @@ pub mod kind {
     pub const RESOURCE_NEIGHBORHOOD: &str = "turnstone.resource-neighborhood";
     pub const ROSTER: &str = "turnstone.roster";
     pub const INSPECTOR: &str = "turnstone.inspector";
-    pub const TRAIL: &str = "turnstone.trail";
     pub const ALEMBIC: &str = "turnstone.alembic";
     pub const COMMS: &str = "turnstone.comms";
     pub const OVERMAP: &str = "turnstone.overmap";
@@ -132,7 +131,6 @@ pub enum PaneRenderer {
     Gloss,
     Roster,
     Inspector,
-    Trail,
     Alembic,
     Comms,
     Overmap,
@@ -184,7 +182,6 @@ impl PaneDefinition {
 
 const GRAPH_CONTEXT: &[SourceSelector] = &[SourceSelector::Graph];
 const MEMBER_CONTEXT: &[SourceSelector] = &[SourceSelector::Member];
-const GRAPH_SESSION_CONTEXT: &[SourceSelector] = &[SourceSelector::Graph, SourceSelector::Session];
 
 const fn capabilities(
     composed_sections: bool,
@@ -349,24 +346,6 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Inspector pane")
         }),
         Some(|| PaneContent::Inspector)
-    )),
-    drawer(pane!(
-        kind::TRAIL,
-        "Trail",
-        PaneSourceShape::contextual(
-            &[FixedSourceKind::Graph, FixedSourceKind::Session],
-            GRAPH_SESSION_CONTEXT
-        ),
-        PaneMultiplicity::PerSpaceAndContext,
-        capabilities(false, false, GRAPH),
-        "turnstone.trail.config",
-        "turnstone.trail.view",
-        PaneRenderer::Trail,
-        Some(PanePaletteEntry {
-            order: 20,
-            label: Cow::Borrowed("Open Trail pane")
-        }),
-        Some(|| PaneContent::Trail)
     )),
     pane!(
         kind::ALEMBIC,

@@ -85,9 +85,9 @@ touch ${EXCHANGE}\reader.finished
 # row; the exact knot:// address (the founder's root hex) is never known to
 # this scenario in advance.
 wait-status 6000 Retained history: 2 shared nodes
-# The Roster (not Trail) lists every graph node regardless of local
+# The Roster (not Overview) lists every graph node regardless of local
 # navigation history; this node arrived purely through sync (run 17 found
-# trail/roster/inspector/arrange all reporting empty with no list pane open).
+# overview/roster/inspector/arrange all reporting empty with no list pane open).
 act Open Roster pane
 settle 20
 wait-row 600 field.knot

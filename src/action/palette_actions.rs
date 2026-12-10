@@ -102,7 +102,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             },
         ),
     ];
-    // A pane the stack names (Settings, Trail, Workbench) takes the
+    // A pane the stack names (Settings, Workbench) takes the
     // catalogue's label, as the verbs above do.
     actions.extend(
         crate::panes::builtin_palette_entries()
@@ -131,6 +131,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Reopen closed tile", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),
         ("Empty recycle bin", Action::EmptyRecycleBin),
+        ("Show history", Action::ShowHistory),
         ("Close pane", Action::CloseActivePane),
         ("Maximize pane", Action::ToggleMaximizePane),
         ("New session", Action::NewSession),

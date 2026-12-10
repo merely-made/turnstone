@@ -278,7 +278,7 @@ pub struct App {
     /// deleted-node bin at `sessions/<id>/bin`; `Update::BinListed` replaces
     /// this wholesale — the actor answers every record/reopen/spawn with the
     /// refreshed list). Data only, like `content`: the store handle lives in
-    /// the shell's actor. Feeds the Trail's Removed section (records whose
+    /// the shell's actor. Feeds Overview's Removed section (records whose
     /// node is absent from the graph); recovery restores the ORIGINAL id.
     pub removed: Vec<crate::action::RemovedRecord>,
     /// The omnibar recall lane's current hits, MIRRORED from the trail port

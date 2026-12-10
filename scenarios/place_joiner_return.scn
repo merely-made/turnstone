@@ -67,10 +67,10 @@ capture joiner_shared
 # after the reader's leg completes, so this profile's shared-node count goes
 # from 1 to 2; the exact knot:// address (holder root hex) is never known to
 # this scenario in advance, so the node is found and opened by its Roster
-# row rather than by address. The Roster (not Trail) is the pane that lists
+# row rather than by address. The Roster (not Overview) is the pane that lists
 # every graph node regardless of local navigation history: a node that
 # arrived purely through sync (never separately visited/opened here) shows
-# up there but not in Trail's recent/history rows (run 17 found trail/roster/
+# up there but not in Overview's recent/history rows (run 17 found overview/roster/
 # inspector/arrange all reporting empty because no list pane was open yet).
 wait-status 6000 Retained history: 2 shared nodes
 # The founder's message sent after the reader joined, before it shared the
