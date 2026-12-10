@@ -54,7 +54,7 @@ pub(super) fn open_memory(
     };
     // An import that cannot finish leaves the traces and the marker as they
     // were; the next open tries again, and browsing goes on.
-    match access_import_run::run(&mut store, &mut log, &access_writer::device_id(), None) {
+    match access_import_run::run(&mut store, &mut log, &device_id::PLACEHOLDER.to_owned(), None) {
         Ok(report) if report.added > 0 => {
             tracing::info!(added = report.added, "trail memory: imported stored browsing traces");
         },

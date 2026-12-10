@@ -118,6 +118,8 @@ mod access_import_run;
 #[path = "trail_memory/access_store.rs"]
 mod access_store;
 use access_store::AccessLog;
+#[path = "trail_memory/device_id.rs"]
+pub(crate) mod device_id;
 #[path = "trail_memory/access_writer.rs"]
 pub(crate) mod access_writer;
 pub(crate) use access_writer::{TrailFeed, Visit};

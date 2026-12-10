@@ -27,14 +27,6 @@ pub(crate) const TOOLING: &str = concat!("turnstone/", env!("CARGO_PKG_VERSION")
 /// devices (D37, D40), which is the trusted-peers lane, not local-only.
 pub(crate) const PRIVACY: PrivacyClass = PrivacyClass::TrustedPeersOnly;
 
-/// Stand-in until the device identity is decided (lane 5b fork F5). It is the
-/// one place a record's `device` comes from; every writer and the import call
-/// this function, so settling F5 is a change to this body alone.
-const PROVISIONAL_DEVICE: &str = "turnstone-device-unassigned";
-
-pub(crate) fn device_id() -> String {
-    PROVISIONAL_DEVICE.to_string()
-}
 
 /// The container a visit with no node of its own hangs on: an id derived from
 /// the address, so the same address always names the same container.
@@ -89,6 +81,8 @@ impl Visit {
 pub(crate) struct TrailFeed {
     pending: Vec<Visit>,
     last: HashMap<String, (Uuid, String)>,
+    /// The id visits carry now (synthesis D43); see [`super::device_id`].
+    device: Option<String>,
 }
 
 impl TrailFeed {
@@ -103,6 +97,28 @@ impl TrailFeed {
 
     pub(crate) fn take_pending(&mut self) -> Vec<Visit> {
         std::mem::take(&mut self.pending)
+    }
+
+    /// The id visits carry: the one resolved so far, else the profile's saved
+    /// id, else the placeholder (which is looked at again next time).
+    fn device(&mut self, root: &std::path::Path) -> String {
+        if self.device.is_none() {
+            self.device = super::device_id::saved(root);
+        }
+        self.device
+            .clone()
+            .unwrap_or_else(|| super::device_id::PLACEHOLDER.to_owned())
+    }
+
+    /// Custody became unlocked (or the feed is first built): ask the roster
+    /// and keep what it answers, so the next visit carries the real id.
+    pub(crate) fn refresh_device(
+        &mut self,
+        root: &std::path::Path,
+        source: &dyn super::device_id::RosterDevice,
+    ) {
+        let id = super::device_id::resolve(root, source);
+        self.device = (id != super::device_id::PLACEHOLDER).then_some(id);
     }
 
     /// Forget every referrer (a session switch starts a fresh chain).
@@ -163,7 +179,8 @@ impl TrailFeed {
         persona: &str,
         visit: &Visit,
     ) {
-        let record = self.record(persona, &device_id(), visit);
+        let device = self.device(&app.data_root);
+        let record = self.record(persona, &device, visit);
         if let Some(node) = visit.node
             && let Err(error) = super::access_facet::append(app, node, &record)
         {
