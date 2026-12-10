@@ -295,6 +295,30 @@ Mark was asked whether to retire the Trail pane, where Trail lists Recent, This 
 
   Links: area panes · refines graphshell-synthesis D42 · plans graphshell-synthesis P3 · summary the Trail pane is retired; Overview holds Recent, This node and Removed, and kept-page search goes to the Omnibar
 
+- **D48. Places opens as a drawer tab with a Rail entry (Mark, 2026-12-10).**
+
+Mark was asked where the Places pane opens, and was offered a Stage view or a pane reached only by command, and chose “Drawer tab, with a Rail entry”. Places opens in the Utility Drawer beside Inspect and Arrange, in the slot Trail leaves, and has a Rail entry. This answers the open question of Places on the Rail; co-op is not part of it.
+
+  Links: area panes · refines graphshell-synthesis D45 · draws on graphshell-synthesis D3 · plans graphshell-synthesis P2 · summary Places is a Utility Drawer tab with a Rail entry
+
+- **D49. Places holds what the Omnibar mode showed (Mark, 2026-12-10).**
+
+Mark was asked what the Places pane holds at first, and was offered adding the ways in (found, join, advertise) or listing co-op with places, and chose “What the Omnibar mode showed”. The same status rows move over, a founder's revoke rows included. Founding and joining stay the Place Ask.
+
+  Links: area panes · refines graphshell-synthesis D45 · plans graphshell-synthesis P2 · summary the Places pane starts with the status rows the Omnibar mode showed
+
+- **D50. The paper fallback is one paper and ink pair in Tabard (Mark, 2026-12-10).**
+
+Mark was asked what the paper fallback for unstyled pages is, where the base colour of plain text and bare HTML is inside Genet's own default sheet and Gopher, Gemini and Reader pages already have a warm pair, and chose “One paper and ink pair in Tabard”. Tabard gains a paper and ink pair, and Genet's default for an unstyled page follows it in light and dark. Gopher and Gemini keep their per-site colours. It needs a Tabard and a Genet change, so it is its own plan and not part of this merge.
+
+  Links: area chrome · plans graphshell-synthesis P5 · summary unstyled pages take one Tabard paper and ink pair through Genet's default; a separate plan
+
+- **D51. Visits held while locked are filed where they happened (Mark, 2026-12-10).**
+
+Mark was asked what happens to visits held while custody is locked when the session changes, and was offered dropping them or leaving them to be filed under whichever session is open at unlock, and chose “File them where they happened”. Each held visit remembers its session and is written to that session's history on unlock, even if another session is open by then.
+
+  Links: area trail · refines graphshell-synthesis D39 · plans graphshell-synthesis P5 · summary a held visit is written to the history of the session it happened in
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -501,3 +525,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
   - **Drawer (D34, D41, D42).** Dragging the docked drawer's divider sets `Drawer width` through the settings owner, live during the drag and saved on release; arrow keys step 10, Shift 100, Home and End go to the bounds. The overlay's close button takes a click.
   - **Readings built and not ruled.** The drag clamps to the width range and to the widest drawer that leaves the Stage its floor, so a drag never flips to overlay. The referrer chain is one line per persona across tiles, as the trace writer's was. Privacy class is `TrustedPeersOnly`. An Ask blocks page input to its own tile only; a window Ask shows in the window that opened it; session adoption drops tile and Place Asks and keeps a rename Ask; Escape on a permission Ask dismisses without remembering a denial.
   - **Build note.** `mere-resident` at Graphshell `main` needs Dramatis `c9efecc1` and Eidetic `3a37793f`; a `Cargo.lock` older than those cannot build Turnstone's test targets.
+- 2026-12-10: D43 to D51 recorded. Built on `synthesis-merge`, not yet on `main`, no headed run.
+  - **Trail retired (D47).** The Trail pane, its Rail and drawer entries and its palette row are gone. Overview gains a `This node` section, and its Removed section gains the closed-session rows Trail had. `Ctrl+H` and the bar's `History` button run `Action::ShowHistory`, which reveals or summons an Overview with Recent, This node and Removed and scrolls to Recent; the chord id is `browser.history`. A saved layout (`workspace.json`, `window-workspaces.json`) that held a Trail pane loads with that pane dropped. Readings not ruled: the bar keeps one `History` button at wide widths, the Rail gets no History entry, and Overview's default composition is unchanged.
+  - **Published controls (D46).** Cambium's `RetainedSurfaceSession` gains `published_controls` and `submit_control` beside the record and its actions (`surface/controls.rs`): a control is a choice, a toggle or an action, in a named group, and a submit against a stale revision is refused. The resident graph publishes its layout choice and `Arrange` shows it as a group at its head and submits it. The layout buttons were in MereView's own bar, not `.resident-graph-toolbar`; the resident and the guest now withhold layouts from the drawn model, so that bar draws none. Left in the bars: Fit graph, host actions, graph history, Kept pages, Co-op, Record actions. An invited graph's guest has no layout choice yet.
+  - **Device id (D43).** The saved-id half is built: a plain `device-id` file in the profile root, the roster's id wins over a saved one, and the placeholder is never saved. The roster read is not: `castellan-client` has no call that answers the local device id without minting one, so records carry the placeholder until Dramatis adds that call.
