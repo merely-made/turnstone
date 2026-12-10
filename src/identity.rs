@@ -51,7 +51,9 @@ const INFERENCE_ASK_ROUTE: &str = "inference.ask";
 /// What Turnstone declares to Djinn on every door connection: the resident
 /// routes it opens, and the custody calls and persona salts it needs. The
 /// resident owner's grant decides what Turnstone receives; anything not named
-/// here is refused. Salts are released unless listed under `acts`.
+/// here is refused. A salt under `secrets` is released as its bytes alone;
+/// one under `acts` is signed or attested with in custody (persona document
+/// D92, D93).
 pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
     use ostiary::declaration::{
         AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
@@ -75,6 +77,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::WatchLock,
                 CustodyOperation::Release,
                 CustodyOperation::Attest,
+                CustodyOperation::Sign,
                 CustodyOperation::Payload,
                 // An invited graph's carrier is this device's, listed in its
                 // documents under co-op's label (dramatis persona document D94).
@@ -94,11 +97,17 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 // Knot's KNOT_READER_CARRIER_LABEL: private shares are issued to it (D100).
                 NamePattern::exact("knot-reader"),
             ],
-            salts: vec![
-                // A place's transport, sealed secrets and founding key.
-                prefix("turnstone.place."),
+            secrets: vec![
+                // A place's sealed store.
+                prefix("turnstone.place.secrets.v1/"),
                 // Capsule-scoped Gemini client identities.
                 prefix("personae/gemini-client-identity/v1/"),
+            ],
+            // Signed or attested with in custody, never released (D92).
+            acts: vec![
+                // A place's founding key and its members-only catalogue ids.
+                prefix("turnstone.place.founding.v1/"),
+                prefix("turnstone.place.protected-catalogue-id.v1/"),
                 // The shared-place writers Turnstone authors under.
                 prefix("mere.gemot.membership.v1/"),
                 prefix("mere.gemot.objects.v1/"),
@@ -107,14 +116,11 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 prefix("mere.commons.chat.writer.v1/"),
                 prefix("stickleback/group-key-writer/v1/"),
                 prefix("stickleback/group-prekey-identity/v1"),
-                // Delegations issued through a provider release their scope
+                // Delegations issued through a provider sign with their scope
                 // key: a Moot's, Knot's shares, and a place's Graphshell guests.
                 scope("moot"),
                 scope("mere.knot"),
                 scope("mere.graphshell"),
-            ],
-            // Signed or attested with in custody, never released (D92).
-            acts: vec![
                 // The key an associated-tier clip edition is signed under.
                 SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
                 // A projection endpoint's per-session subject.
@@ -353,9 +359,14 @@ mod tests {
         }
         assert!(!declaration.declares_route(&AppRouteId::new("reservoir").unwrap()));
         assert!(declaration.custody.epoch.is_empty(), "Turnstone asks for no epoch keys");
-        for prefix in ["mere.gemot.objects.v1/","gemot/catalogue-advertisement/v1/","turnstone.place."] {
-            assert!(declaration.custody.salts.iter().any(|use_|use_.name==ostiary::declaration::SaltPattern::Prefix(prefix.into())),"missing catalogue key namespace {prefix}");
+        let named = |uses: &[ostiary::declaration::SaltUse], prefix: &str| {
+            uses.iter().any(|use_| use_.name == ostiary::declaration::SaltPattern::Prefix(prefix.into()))
+        };
+        for prefix in ["mere.gemot.objects.v1/", "gemot/catalogue-advertisement/v1/", "turnstone.place.founding.v1/"] {
+            assert!(named(&declaration.custody.acts, prefix), "missing signing namespace {prefix}");
         }
+        assert!(named(&declaration.custody.secrets, "turnstone.place.secrets.v1/"));
+        assert!(declaration.custody.secrets.iter().all(|secret| !declaration.custody.acts.contains(secret)));
 
     }
 

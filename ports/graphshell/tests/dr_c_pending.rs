@@ -29,13 +29,10 @@ async fn dr_c_graphshell_identity_stays_pending() {
                 !client.roster().await.unwrap().entries.is_empty(),
                 "public roster remains readable"
             );
-            let result = graphshell_door::profile::GraphshellIdentity::from_djinn(
-                &mut client,
-                &["dr-c"],
-            )
-            .await;
+            // A locked custodian gives no identity to build the session keys on.
+            let identity = castellan_client::custody_identity::CustodyIdentity::connect("graphshell");
             assert!(
-                matches!(result, Err(error) if error.is_pending()),
+                matches!(identity, Err(error) if error.is_pending()),
                 "Graphshell must have no session key"
             );
         },
