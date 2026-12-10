@@ -60,6 +60,8 @@ pub struct ChromeSettings {
     browser_chords: crate::shell_services::BrowserChords,
     /// The stored drawer width and Stage floor, held to their ranges (D34).
     drawer: crate::panes::DrawerSettings,
+    /// The stored Map label limit; unset takes the shipped number.
+    map_label_limit: Option<u32>,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -131,6 +133,7 @@ impl ChromeSettings {
                 settings.drawer_width,
                 settings.stage_floor,
             ),
+            map_label_limit: settings.map_label_limit,
         }
     }
 
@@ -190,6 +193,10 @@ impl ChromeSettings {
         chrome.omnibar.search_template = self.omnibar_search_template.clone();
         chrome.browser_chords = self.browser_chords.clone();
         chrome.drawer = self.drawer;
+        chrome.map_label_limit = self.map_label_limit.map_or(
+            crate::settings_provider::MAP_LABEL_LIMIT_SHIPPED as usize,
+            |limit| limit as usize,
+        );
     }
 }
 

@@ -1,0 +1,41 @@
+# P5.2 density-adaptive labels: a fresh profile starts with twelve nodes; three
+# offline addresses make fifteen, well under the label limit (40), so the Map
+# should label every node that does not collide. Offline: mere:// fetches nothing.
+# New nodes come as in browser_chords.scn: Ctrl+L from the Map, then Ctrl+T twice
+# (each opens its own tile, which covers the Map until it is closed).
+settle 12
+key escape
+resize 1180 800
+assert nodes == 12
+capture map_labels_12_start
+
+key ctrl+l
+assert omnibar open
+type mere://labels/one
+key enter
+settle 10
+assert focused labels/one
+assert nodes == 13
+
+key ctrl+t
+assert omnibar open
+type mere://labels/two
+key enter
+settle 20
+assert nodes == 14
+key ctrl+t
+type mere://labels/three
+key enter
+settle 20
+assert nodes == 15
+assert pane orrery
+capture map_labels_15_tiles
+
+# Close both tiles; the nodes stay, and the Map is back on the Stage.
+key ctrl+w
+settle 10
+key ctrl+w
+settle 20
+assert nodes == 15
+capture map_labels_15_map
+log map labels scenario complete

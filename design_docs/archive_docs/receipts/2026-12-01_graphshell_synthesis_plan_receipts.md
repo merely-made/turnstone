@@ -78,3 +78,25 @@ Failures left, with what was found:
   window never presents on this machine, and a control script with no branch
   code in its path fails the same way.
 - `smolweb_input`: needs live network content that is no longer served.
+
+## 2026-12-10: Map labels, and checks on the three branches
+
+| Command | Result |
+| --- | --- |
+| Turnstone `cargo test --lib` | 1803 passed, 0 failed, 17 ignored |
+| Turnstone `cargo clippy --workspace --all-targets` (run before the Map label change) | exit 0, warnings only |
+| Graphshell `cargo test -p mere-cartography --lib --features canvas,physics-engine` | 773 passed, 0 failed, 17 ignored |
+| Graphshell `cargo test -p graphshell-host -p cambium -p mere-view -p incipit-session --no-fail-fast` | all targets pass but `incipit-session --test codicil`: 6 passed, 2 failed |
+| `responsa check` | manifest is current |
+
+The two `codicil` failures (`legacy_v1_codicil_loads_and_imports_its_inline_metadata`,
+`codicil_profiles_are_explicit_and_legacy_inputs_require_qualified_replay`) end in "is in an old
+form this build does not read (a bare snapshot, codicil version 1)". The branch's only change in
+that crate is `src/access.rs` and `tests/access_visited_address.rs`. Not run on `main` for
+comparison. The first run of this command failed to compile `graphshell-host` (`sign_derived` not
+found) because the worktree's untracked `host/Cargo.lock` was older than `main`'s; it was replaced
+with `main`'s copy.
+
+Headed, `map_labels` on a fresh `TURNSTONE_ROOT`: `RESULT ok`, 131 frames, 3 captures. The start
+frame shows twelve nodes each with a label under it; after three offline visits and closing their
+tiles, fifteen nodes, the three in view labelled.

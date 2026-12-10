@@ -132,6 +132,8 @@ pub struct ShellChromeConfig {
     pub browser_chords: BrowserChords,
     /// The Utility Drawer's width and the Stage's floor (D34).
     pub drawer: crate::panes::DrawerSettings,
+    /// Label every node on the Map while this many or fewer are in view.
+    pub map_label_limit: usize,
     pub shellbar: ShellbarConfig,
     /// Theme and UI scale consumed by the running host presentation.
     pub appearance: AppearanceConfig,

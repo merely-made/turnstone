@@ -345,7 +345,7 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 29);
+    assert_eq!(specs.len(), 30);
     // After the six application rows come the two drawer numbers (D34) and
     // the four placement rows that left the Panes menu, then the four Omnibar
     // rows (D22), then one row for each browser chord (D24).
@@ -357,7 +357,8 @@ fn application_projection_describes_owner_axes_and_controls() {
         ids(8..12),
         ["chrome.rail.visible", "chrome.tabs.visible", "chrome.toolbar.edge", "chrome.tabs.edge"]
     );
-    assert!(specs[16..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert!(specs[16..29].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert_eq!(specs[29].id, "chrome.map.label_limit", "the Map label limit closes the page");
     let omnibar = ids(12..16);
     assert_eq!(
         omnibar,
