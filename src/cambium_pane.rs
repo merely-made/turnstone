@@ -190,7 +190,7 @@ fn roster_grid(state: &RosterState) -> RosterView {
             };
             // `roster-cell` is the taproot hit target: a stable class whose
             // direct child text is the cell's, so `click-row` resolves a grid
-            // row the same way it resolves a Trail `list-row`. A block `div`
+            // row the same way it resolves an Overview `list-row`. A block `div`
             // (not an inline `span`) so it has a box `absolute_rect` resolves AND
             // fills the cell width, so the resolved centre lands on the
             // clickable rather than in empty space past short text. No sheet rule

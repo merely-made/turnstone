@@ -50,3 +50,15 @@ pub(crate) fn places_rows(app: &App) -> Vec<PlacesRow> {
     );
     rows
 }
+
+/// The pane's rows as plain text, so a scenario's `assert row` and `wait-row`
+/// can read them: a status line as worded, a revoke row by its button label.
+pub(crate) fn places_row_texts(app: &App) -> Vec<String> {
+    places_rows(app)
+        .into_iter()
+        .map(|row| match row {
+            PlacesRow::Status(line) => line,
+            PlacesRow::Revoke { name, .. } => name,
+        })
+        .collect()
+}

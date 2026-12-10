@@ -291,8 +291,6 @@ pub struct Shell {
     /// lives here rather than in App.
     /// The Gloss pane (minimap): the first pane whose cambium view carries a
     /// custom-paint leaf, so it owns a leaf registry beside its runner.
-    /// The Trail pane: the sectioned list's first consumer (the hand-DOM Trail
-    /// retired). Retained like the others.
     /// The Inspector pane: detail sections over app truth (inert content;
     /// the detail_panel's own contract). Retained like the others.
     /// The Workbench pane (rung 5 slice E): platen's tiling walked into cells

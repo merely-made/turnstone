@@ -77,6 +77,9 @@ pub struct Snapshot {
     /// When an Arrange pane is in the tree, its rows: the arrangement, the
     /// physics law, overlays, sources and profile as plain text.
     pub arrange_rows: Vec<String>,
+    /// When a Places pane is in the tree, its rows: the place's status lines
+    /// as worded, then a founder's revoke rows by their button labels.
+    pub places_rows: Vec<String>,
     /// The Roster's active tab label, mirrored out of the strip's own state.
     pub roster_tab: &'static str,
     /// The root split's ratio, when the pane tree is split at all. The divider
@@ -120,4 +123,29 @@ pub struct Snapshot {
     pub session: String,
     /// How many sessions the manifest set holds.
     pub session_count: usize,
+}
+
+impl Snapshot {
+    /// Every pane row a scenario's `assert row` and `wait-row` may match:
+    /// Overview, Roster, Inspector, Arrange, then Places.
+    pub fn pane_rows(&self) -> impl Iterator<Item = &String> {
+        self.overview_rows
+            .iter()
+            .chain(self.roster_rows.iter())
+            .chain(self.inspector_rows.iter())
+            .chain(self.arrange_rows.iter())
+            .chain(self.places_rows.iter())
+    }
+
+    /// The same rows, named by pane, for a failed assertion's message.
+    pub fn describe_pane_rows(&self) -> String {
+        format!(
+            "overview {:?} roster {:?} inspector {:?} arrange {:?} places {:?}",
+            self.overview_rows,
+            self.roster_rows,
+            self.inspector_rows,
+            self.arrange_rows,
+            self.places_rows
+        )
+    }
 }

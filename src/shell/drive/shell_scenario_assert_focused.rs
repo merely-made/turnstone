@@ -81,6 +81,7 @@ impl Shell {
                     .iter()
                     .chain(snap.roster_rows.iter())
                     .chain(snap.inspector_rows.iter())
+                    .chain(snap.places_rows.iter())
                     .find(|r| r.contains(substr));
                 if let Some(row) = hit {
                     return Err(format!(
@@ -90,17 +91,10 @@ impl Shell {
             },
             Step::AssertRow(substr) => {
                 let snap = crate::observe::snapshot(&self.app);
-                let hit = snap
-                    .overview_rows
-                    .iter()
-                    .chain(snap.roster_rows.iter())
-                    .chain(snap.inspector_rows.iter())
-                    .chain(snap.arrange_rows.iter())
-                    .any(|r| r.contains(substr));
-                if !hit {
+                if !snap.pane_rows().any(|r| r.contains(substr)) {
                     return Err(format!(
-                        "assert row '{substr}': overview {:?} roster {:?} inspector {:?} arrange {:?}",
-                        snap.overview_rows, snap.roster_rows, snap.inspector_rows, snap.arrange_rows
+                        "assert row '{substr}': {}",
+                        snap.describe_pane_rows()
                     ));
                 }
             },

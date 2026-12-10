@@ -34,6 +34,7 @@ use layout_dom_api::LayoutDom;
 
 use crate::action::Action;
 use crate::app::App;
+pub(crate) use rows::places_row_texts;
 use rows::{EMPTY, PlacesRow, places_rows};
 
 /// What a press in the pane asks the shell to do.

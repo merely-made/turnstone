@@ -367,7 +367,7 @@ pub struct App {
     /// The manifest trash, cached (overmap O3): each closed session's whole
     /// directory sits under `.trash/`, so the trash IS the removed-sessions
     /// record — derived, no parallel bin. Refreshed on adopt / close /
-    /// recover (list_trash reads the disk; the Trail renders per frame).
+    /// recover (list_trash reads the disk; Overview renders per frame).
     pub trash: Vec<pandect::GraphSessionManifest>,
     /// Next pane id to mint. Kept above every id in the layout so a summon after
     /// a restore never collides with a persisted pane.

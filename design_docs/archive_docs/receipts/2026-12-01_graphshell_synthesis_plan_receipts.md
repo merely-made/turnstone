@@ -100,3 +100,9 @@ with `main`'s copy.
 Headed, `map_labels` on a fresh `TURNSTONE_ROOT`: `RESULT ok`, 131 frames, 3 captures. The start
 frame shows twelve nodes each with a label under it; after three offline visits and closing their
 tiles, fifteen nodes, the three in view labelled.
+
+## Places rows in scenarios, and the codicil failures traced (2026-12-10)
+
+- `cargo test --lib -- places observe scenario` (same env and `--config` as above): 85 passed, 0 failed, among them `places_pane::tests::the_snapshot_carries_the_rows_while_the_pane_is_open`.
+- `cargo clippy --workspace --all-targets` after Map labels and the snapshot change: exit 0, warnings only.
+- `incipit-session --test codicil`, 2 failed: `git diff main HEAD -- host/crates/incipit/session/tests/codicil.rs` is empty; the refusal text (`a bare snapshot, codicil version 1`) is `pandect::graph_codicil_hook::BARE_SNAPSHOT`, added on Mere `main` by `6eb86c16f`. The Graphshell worktree builds against Mere `main` through its lock, so `main` has the same two failures with a current lock.

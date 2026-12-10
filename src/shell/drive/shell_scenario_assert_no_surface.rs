@@ -158,18 +158,13 @@ impl Shell {
             Step::WaitRow(frames, substr) => {
                 let ok = self.wait_frames(*frames, |shell| {
                     let snap = crate::observe::snapshot(&shell.app);
-                    snap.overview_rows
-                        .iter()
-                        .chain(snap.roster_rows.iter())
-                        .chain(snap.inspector_rows.iter())
-                        .chain(snap.arrange_rows.iter())
-                        .any(|r| r.contains(substr.as_str()))
+                    snap.pane_rows().any(|r| r.contains(substr.as_str()))
                 });
                 if !ok {
                     let snap = crate::observe::snapshot(&self.app);
                     return Err(format!(
-                        "wait-row '{substr}' after {frames} frames: overview {:?} roster {:?} inspector {:?} arrange {:?}",
-                        snap.overview_rows, snap.roster_rows, snap.inspector_rows, snap.arrange_rows
+                        "wait-row '{substr}' after {frames} frames: {}",
+                        snap.describe_pane_rows()
                     ));
                 }
             },

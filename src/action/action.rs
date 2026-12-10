@@ -554,7 +554,7 @@ pub enum Action {
         url: String,
         body: String,
     },
-    /// Restore a session from Trail’s Removed sessions list and switch to it.
+    /// Restore a session from Overview’s Removed sessions list and switch to it.
     /// The directory moved to `.trash/` intact, so it keeps its identity.
     RecoverSession(crate::panes::SessionId),
     /// Make `member`'s tab the active (visible) one in its workbench cell.

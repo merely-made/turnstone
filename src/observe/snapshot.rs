@@ -269,6 +269,14 @@ pub fn snapshot(app: &App) -> Snapshot {
             })
             .then(|| crate::arrange_pane::arrange_rows(app))
             .unwrap_or_default(),
+        places_rows: app
+            .frisket
+            .iter_leaves()
+            .any(|(_, c, _)| {
+                matches!(c, crate::panes::PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::PLACES)
+            })
+            .then(|| crate::places_pane::places_row_texts(app))
+            .unwrap_or_default(),
         roster_tab: crate::cambium_pane::tab_label(app.roster_tab),
         split_ratio: match &app.frisket.root {
             crate::panes::PaneNode::Split { ratio, .. } => Some(*ratio),

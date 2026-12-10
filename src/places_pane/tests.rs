@@ -331,3 +331,29 @@ fn the_omnibar_has_four_modes() {
     };
     assert_eq!(count(&OmnibarMode::default()), 4);
 }
+
+/// A scenario's `assert row` and `wait-row` read the pane's rows from the
+/// snapshot: nothing while no Places pane is open, then the status lines and
+/// a founder's revoke rows by their button labels.
+#[test]
+fn the_snapshot_carries_the_rows_while_the_pane_is_open() {
+    let mut app = App::test_stub();
+    let local = app.personae_root().unwrap();
+    app.place = offline(local, founder_members(local, Manage));
+    assert!(crate::observe::snapshot(&app).places_rows.is_empty());
+
+    app.update(Action::SummonPane(crate::panes::PaneKindId::new(
+        crate::panes::kind::PLACES,
+    )));
+    let snap = crate::observe::snapshot(&app);
+    assert_eq!(snap.places_rows, places_row_texts(&app));
+    for line in app.place.status_lines() {
+        assert!(snap.pane_rows().any(|row| row == &line), "{line}");
+    }
+    assert!(
+        snap.pane_rows()
+            .any(|row| row.starts_with("Revoke place member ")),
+        "{}",
+        snap.describe_pane_rows()
+    );
+}
