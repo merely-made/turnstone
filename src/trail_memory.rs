@@ -122,6 +122,11 @@ use access_store::AccessLog;
 pub(crate) mod device_id;
 #[path = "trail_memory/access_writer.rs"]
 pub(crate) mod access_writer;
+#[path = "trail_memory/held_visits.rs"]
+pub(crate) mod held_visits;
+#[cfg(test)]
+#[path = "trail_memory/held_visit_tests.rs"]
+mod held_visit_tests;
 pub(crate) use access_writer::{TrailFeed, Visit};
 
 pub enum TrailCommand {
@@ -196,6 +201,14 @@ pub enum TrailCommand {
     /// Save the records whose ids the history store does not hold: visits that
     /// synced in on node facets from another device.
     AdoptAccessRecords(Vec<pandect::access::AccessRecord>),
+    /// Save finished records, by id, to the history store at `directory`: the
+    /// held visits of another session, filed where they happened (D51). That
+    /// store is opened, appended to and closed without disturbing the open
+    /// one; a directory that is the open one's goes to the open store.
+    FileAccessRecords {
+        directory: PathBuf,
+        records: Vec<pandect::access::AccessRecord>,
+    },
     /// Legacy automatic-text command retained for compatibility with queued
     /// work. New commands are deliberately ignored under lifecycle ruling L1.
     RecordText {

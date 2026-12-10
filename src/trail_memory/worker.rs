@@ -347,6 +347,10 @@ pub(super) fn run(
                     Err(err) => tracing::warn!(%err, "trail memory: synced visits not saved"),
                 }
             },
+            TrailCommand::FileAccessRecords { directory, records } => {
+                let open = if directory == current_dir { state.as_mut() } else { None };
+                index_stale |= held_visits::file(&directory, records, &limits, open);
+            },
             TrailCommand::Recall {
                 query,
                 limit,

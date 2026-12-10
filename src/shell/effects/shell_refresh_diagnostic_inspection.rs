@@ -135,8 +135,11 @@ impl Shell {
                     // locked vault does not reveal (vault lock ruling 38).
                     // Hold the visit until the root is adopted.
                     None => {
-                        self.pending_trail
-                            .hold(visit, super::super::PENDING_TRAIL_CAP);
+                        self.pending_trail.hold(
+                            self.app.session_id,
+                            visit,
+                            super::super::PENDING_TRAIL_CAP,
+                        );
                     },
                 }
             }

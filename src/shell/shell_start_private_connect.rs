@@ -306,10 +306,8 @@ impl Shell {
         self.app.sync_research_context();
         if let Some(owner) = self.app.personae_root() {
             let owner: String = owner.iter().map(|b| format!("{b:02x}")).collect();
-            for visit in self.pending_trail.take_pending() {
-                self.pending_trail
-                    .submit(&mut self.app, &self.trail_handle, &owner, &visit);
-            }
+            self.pending_trail
+                .file_pending(&mut self.app, &self.trail_handle, &owner);
         }
         self.run_effects(effects);
         self.request_redraw();

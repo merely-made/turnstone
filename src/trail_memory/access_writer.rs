@@ -75,28 +75,107 @@ impl Visit {
     }
 }
 
+/// Each persona's last visit: the next one's referrer.
+type Chain = HashMap<String, (Uuid, String)>;
+
+/// The record for one visit by `persona`, chained to that persona's previous
+/// visit in `last`.
+fn chain_record(last: &mut Chain, persona: &str, device: &str, visit: &Visit) -> AccessRecord {
+    let container = visit
+        .node
+        .unwrap_or_else(|| address_container(&visit.url));
+    let referrer = last.insert(persona.to_owned(), (container, visit.url.clone()));
+    AccessRecord {
+        record_id: Uuid::new_v4(),
+        container_id: container,
+        address: visit.url.clone(),
+        action: AccessAction::Open,
+        persona: persona.to_owned(),
+        device: device.to_owned(),
+        application: APPLICATION.to_owned(),
+        at_ms: visit.at_ms,
+        handler: APPLICATION.to_owned(),
+        dwell_ms: None,
+        referring_container_id: referrer.as_ref().map(|(id, _)| *id),
+        referring_address: referrer.map(|(_, address)| address),
+        transition: access_transition(visit.transition),
+        capture_source: CAPTURE_SOURCE.to_owned(),
+        source_event_id: None,
+        privacy: PRIVACY,
+    }
+}
+
 /// The shell's side of the writer: visits held while the persona is not yet
 /// known, and each persona's last visit, which becomes the next one's referrer.
 #[derive(Default)]
 pub(crate) struct TrailFeed {
-    pending: Vec<Visit>,
-    last: HashMap<String, (Uuid, String)>,
+    /// Visits held while locked, each with the session it happened in (D51).
+    pending: Vec<(crate::panes::SessionId, Visit)>,
+    last: Chain,
     /// The id visits carry now (synthesis D43); see [`super::device_id`].
     device: Option<String>,
 }
 
 impl TrailFeed {
-    /// Hold a visit until the persona is known; false once `cap` are held.
-    pub(crate) fn hold(&mut self, visit: Visit, cap: usize) -> bool {
+    /// Hold a visit of `session` until the persona is known; false once `cap`
+    /// are held (one cap across sessions).
+    pub(crate) fn hold(
+        &mut self,
+        session: crate::panes::SessionId,
+        visit: Visit,
+        cap: usize,
+    ) -> bool {
         if self.pending.len() >= cap {
             return false;
         }
-        self.pending.push(visit);
+        self.pending.push((session, visit));
         true
     }
 
-    pub(crate) fn take_pending(&mut self) -> Vec<Visit> {
-        std::mem::take(&mut self.pending)
+    /// File every held visit where it happened (D51), once the persona is
+    /// known. The open session's go through [`Self::submit`]. Another
+    /// session's are chained among themselves (never to a visit of another
+    /// session) and written to that session's history store by the actor; its
+    /// node facets are not updated. A session that no longer exists loses its
+    /// held visits, with a warning.
+    pub(crate) fn file_pending(
+        &mut self,
+        app: &mut crate::app::App,
+        trail: &ActorHandle<TrailCommand>,
+        persona: &str,
+    ) {
+        let open = app.session_id;
+        let device = self.device(&app.data_root);
+        // Per other session, in order of first appearance: its chain and records.
+        type Elsewhere = (crate::panes::SessionId, Chain, Vec<AccessRecord>);
+        let mut elsewhere: Vec<Elsewhere> = Vec::new();
+        for (session, visit) in std::mem::take(&mut self.pending) {
+            if session == open {
+                self.submit(app, trail, persona, &visit);
+                continue;
+            }
+            let at = match elsewhere.iter().position(|(id, ..)| *id == session) {
+                Some(at) => at,
+                None => {
+                    elsewhere.push((session, Chain::new(), Vec::new()));
+                    elsewhere.len() - 1
+                },
+            };
+            let (_, chain, records) = &mut elsewhere[at];
+            records.push(chain_record(chain, persona, &device, &visit));
+        }
+        for (session, _, records) in elsewhere {
+            match super::held_visits::session_memory_dir(&app.data_root, session) {
+                Some(directory) => {
+                    trail.command(TrailCommand::FileAccessRecords { directory, records });
+                },
+                None => tracing::warn!(
+                    session = %session.as_uuid(),
+                    dropped = records.len(),
+                    "held visits dropped: their session no longer exists"
+                ),
+            }
+        }
     }
 
     /// The id visits carry: the one resolved so far, else the profile's saved
@@ -144,30 +223,7 @@ impl TrailFeed {
     /// The record for one visit by `persona`, chained to that persona's
     /// previous visit.
     pub(crate) fn record(&mut self, persona: &str, device: &str, visit: &Visit) -> AccessRecord {
-        let container = visit
-            .node
-            .unwrap_or_else(|| address_container(&visit.url));
-        let referrer = self
-            .last
-            .insert(persona.to_owned(), (container, visit.url.clone()));
-        AccessRecord {
-            record_id: Uuid::new_v4(),
-            container_id: container,
-            address: visit.url.clone(),
-            action: AccessAction::Open,
-            persona: persona.to_owned(),
-            device: device.to_owned(),
-            application: APPLICATION.to_owned(),
-            at_ms: visit.at_ms,
-            handler: APPLICATION.to_owned(),
-            dwell_ms: None,
-            referring_container_id: referrer.as_ref().map(|(id, _)| *id),
-            referring_address: referrer.map(|(_, address)| address),
-            transition: access_transition(visit.transition),
-            capture_source: CAPTURE_SOURCE.to_owned(),
-            source_event_id: None,
-            privacy: PRIVACY,
-        }
+        chain_record(&mut self.last, persona, device, visit)
     }
 
     /// Write one visit: append it to its node's facet when it has a node, and
