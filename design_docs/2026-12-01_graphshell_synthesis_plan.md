@@ -215,7 +215,7 @@ feature selections. This refines D32 for the invited graph's host dependencies.
 
 Mark was asked how the drawer docks, where the plan's `900px` keeps a `580px` Stage only with the Rail off (`536px` with the `44px` Rail on), and chose “Settings: width and Stage floor”. The drawer's width (default `320`) and the Stage floor (default `580`) are optional `ApplicationSettings` fields in pandect, unset meaning the host's default. The drawer docks while `window width - Rail - drawer width >= Stage floor` (900 with the Rail off, 944 with it on) and is an overlay below that. Cambium's `WorkbenchPresentation` carries the pixel width and the overlay; the saved tile tree is not rewritten. This rules one edit and push in Mere.
 
-  Links: area panes · draws on graphshell-synthesis D3 · applies graphshell-synthesis D22 · plans graphshell-synthesis P2 · summary the drawer docks while the Stage keeps a settable floor, and overlays below it
+  Links: area panes · draws on graphshell-synthesis D3 · draws on graphshell-synthesis D22 · plans graphshell-synthesis P2 · summary the drawer docks while the Stage keeps a settable floor, and overlays below it
 
 - **D35. Escape rejects an Ask only when the Ask has focus (Mark, 2026-12-08).**
 
@@ -245,43 +245,43 @@ Mark was told that “Sheet” already names the Cambium stylesheet (`cambium_sh
 
 Mark was asked where a visit lives when its page has no node of its own, since an `AccessRecord` is an access of a graph node and takes the node's current address while D13 and D27 leave a tile's earlier pages without a node, and chose “Every visit kept, nodes get theirs”. Every visit is saved as an `AccessRecord` with its real address in the session's history store, which is the authority recall and frecency read. A node's access facet holds the visits to that node and is the copy that syncs. This rules one `incipit-session` edit in Graphshell so a record keeps the visited address. Claude's readings, not ruled: recall lays access records out as events for Eidetic's existing mint rather than changing Eidetic; a synced-in facet record missing from the authority is copied in at session open.
 
-  Links: area trail · refines graphshell-synthesis D37 · draws on graphshell-synthesis D13 · plans graphshell-synthesis P5 · summary every visit is an AccessRecord in the session's history store; a node's facet holds its own visits and syncs
+  Links: area trail · amends graphshell-synthesis D37 · draws on graphshell-synthesis D13 · plans graphshell-synthesis P5 · summary every visit is an AccessRecord in the session's history store; a node's facet holds its own visits and syncs
 
 - **D40. Co-op guests see visits without who or which device (Mark, 2026-12-09).**
 
 Mark was asked what co-op guests see of access history on shared nodes, where each record carries a required persona and device and host writers mark records `LocalOnly`, and chose “Visits, without who or which device”. Access history syncs whole to the person's own devices. A co-op guest receives visit times on shared nodes with persona and device left out.
 
-  Links: area trail · refines graphshell-synthesis D37 · plans graphshell-synthesis P5 · summary own devices get whole access records; co-op guests get visits with persona and device removed
+  Links: area trail · amends graphshell-synthesis D37 · plans graphshell-synthesis P5 · summary own devices get whole access records; co-op guests get visits with persona and device removed
 
 - **D41. Dragging the docked drawer's divider sets Drawer width (Mark, 2026-12-09).**
 
 Mark was asked what dragging the docked drawer's divider does, where the width is a setting and a drag that moved the saved split share had no visible effect, and chose “It sets Drawer width”. A drag writes the Drawer width setting, within its bounds and the Stage floor, so the Settings row and the divider agree.
 
-  Links: area panes · refines graphshell-synthesis D34 · plans graphshell-synthesis P2 · summary the docked drawer's divider writes the Drawer width setting
+  Links: area panes · draws on graphshell-synthesis D34 · plans graphshell-synthesis P2 · summary the docked drawer's divider writes the Drawer width setting
 
 - **D42. The overlay drawer reopens from the bar, the palette and chords (Mark, 2026-12-09).**
 
 Mark was asked how the overlay drawer reopens with the Activity Rail off, and was offered a thin edge strip or a setting for one, and chose “Bar buttons, palette and chords”. With the Rail off the bar's `Inspect` and `Trail` buttons, the palette and `Ctrl+H` open the overlay; no strip is drawn.
 
-  Links: area panes · refines graphshell-synthesis D34 · plans graphshell-synthesis P2 · summary no edge strip; the bar, palette and chords reopen the overlay drawer
+  Links: area panes · draws on graphshell-synthesis D34 · plans graphshell-synthesis P2 · summary no edge strip; the bar, palette and chords reopen the overlay drawer
 
 - **D43. A visit's device id is the roster's, saved after the first unlock (Mark, 2026-12-10).**
 
 Mark was asked where an `AccessRecord`'s device id comes from, where the roster's device id is random and sealed in custody, Dramatis also derives a separate id from the machine name for SSH grants, and Turnstone held none, and chose “Roster device id, saved after unlock”. Turnstone reads the roster's device id once custody is unlocked and keeps the plain id in its profile, so later visits carry it while custody is locked. Visits written before a device is enrolled carry a placeholder.
 
-  Links: area trail · refines graphshell-synthesis D37 · plans graphshell-synthesis P5 · summary a visit's device is the roster's device id, kept in the profile after the first unlock
+  Links: area trail · draws on graphshell-synthesis D37 · plans graphshell-synthesis P5 · summary a visit's device is the roster's device id, kept in the profile after the first unlock
 
 - **D44. Guests receive no visits until a guest view shows them (Mark, 2026-12-10).**
 
 Mark was asked what a co-op guest receives for each visit, where guests get a node's id, address and title today and no guest view displays visits, and chose “Nothing until a guest view shows it”. Co-op data is unchanged. D40 stands as the rule for what a guest may see, and is built with the first guest view that displays visits.
 
-  Links: area trail · refines graphshell-synthesis D40 · plans graphshell-synthesis P5 · summary co-op data carries no visits until a guest view displays them
+  Links: area trail · amends graphshell-synthesis D40 · plans graphshell-synthesis P5 · summary co-op data carries no visits until a guest view displays them
 
 - **D45. Place status gets a Places pane (Mark, 2026-12-10).**
 
 Mark was asked where Place status lives until a Places view exists, and was offered read-only rows in Settings or keeping the Omnibar mode, and chose “Build a Places pane now”. A Places pane holds Place status, and the `PlaceStatus` Omnibar mode goes, which leaves the four lanes D36 names. What else the pane lists and whether it sits on the Rail are still to be ruled.
 
-  Links: area panes · refines graphshell-synthesis D36 · plans graphshell-synthesis P2 · summary Place status lives in a Places pane; the Omnibar keeps four modes
+  Links: area panes · draws on graphshell-synthesis D36 · plans graphshell-synthesis P2 · summary Place status lives in a Places pane; the Omnibar keeps four modes
 
 - **D46. A graph pane publishes its controls (Mark, 2026-12-10).**
 
@@ -293,19 +293,19 @@ Mark was asked how Arrange reaches a resident or invited graph, and was offered 
 
 Mark was asked whether to retire the Trail pane, where Trail lists Recent, This node and Removed and Overview already composes Recent and Removed from the same gathers, and chose “Retire Trail; Overview holds it”. Trail leaves the Rail, the drawer and the palette. Recent and Removed stay Overview sections, this-node history joins them, and a graph pane's kept-page search goes to the Omnibar. Mark also noted that Overview, with the minimap and history together, is the place for a timeline replay; that is an idea, not yet a plan item.
 
-  Links: area panes · refines graphshell-synthesis D42 · plans graphshell-synthesis P3 · summary the Trail pane is retired; Overview holds Recent, This node and Removed, and kept-page search goes to the Omnibar
+  Links: area panes · amends graphshell-synthesis D3 · plans graphshell-synthesis P3 · summary the Trail pane is retired; Overview holds Recent, This node and Removed, and kept-page search goes to the Omnibar
 
 - **D48. Places opens as a drawer tab with a Rail entry (Mark, 2026-12-10).**
 
 Mark was asked where the Places pane opens, and was offered a Stage view or a pane reached only by command, and chose “Drawer tab, with a Rail entry”. Places opens in the Utility Drawer beside Inspect and Arrange, in the slot Trail leaves, and has a Rail entry. This answers the open question of Places on the Rail; co-op is not part of it.
 
-  Links: area panes · refines graphshell-synthesis D45 · draws on graphshell-synthesis D3 · plans graphshell-synthesis P2 · summary Places is a Utility Drawer tab with a Rail entry
+  Links: area panes · draws on graphshell-synthesis D45 · draws on graphshell-synthesis D3 · plans graphshell-synthesis P2 · summary Places is a Utility Drawer tab with a Rail entry
 
 - **D49. Places holds what the Omnibar mode showed (Mark, 2026-12-10).**
 
 Mark was asked what the Places pane holds at first, and was offered adding the ways in (found, join, advertise) or listing co-op with places, and chose “What the Omnibar mode showed”. The same status rows move over, a founder's revoke rows included. Founding and joining stay the Place Ask.
 
-  Links: area panes · refines graphshell-synthesis D45 · plans graphshell-synthesis P2 · summary the Places pane starts with the status rows the Omnibar mode showed
+  Links: area panes · draws on graphshell-synthesis D45 · plans graphshell-synthesis P2 · summary the Places pane starts with the status rows the Omnibar mode showed
 
 - **D50. The paper fallback is one paper and ink pair in Tabard (Mark, 2026-12-10).**
 
@@ -317,7 +317,7 @@ Mark was asked what the paper fallback for unstyled pages is, where the base col
 
 Mark was asked what happens to visits held while custody is locked when the session changes, and was offered dropping them or leaving them to be filed under whichever session is open at unlock, and chose “File them where they happened”. Each held visit remembers its session and is written to that session's history on unlock, even if another session is open by then.
 
-  Links: area trail · refines graphshell-synthesis D39 · plans graphshell-synthesis P5 · summary a held visit is written to the history of the session it happened in
+  Links: area trail · draws on graphshell-synthesis D39 · plans graphshell-synthesis P5 · summary a held visit is written to the history of the session it happened in
 
 ## Structural diagnosis
 

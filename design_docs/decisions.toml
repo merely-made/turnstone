@@ -47,3 +47,144 @@ area = "panes"
 summary = "Desktop mods and invited graphs keep their default dependency paths"
 draws_on = ["graphshell-synthesis D32"]
 plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D34"]
+title = "The Utility Drawer docks by a rule over two settings (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the drawer docks while the Stage keeps a settable floor, and overlays below it"
+draws_on = ["graphshell-synthesis D3", "graphshell-synthesis D22"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D35"]
+title = "Escape rejects an Ask only when the Ask has focus (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Escape rejects a focused Ask; the Omnibar and Escape elsewhere leave it pending; closing the tile rejects"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D36"]
+title = "Rename and Place are window Asks; the two status modes become views (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "rename and Place are window Asks; place and pack status are read-only views"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D37"]
+title = "The history cutover runs now, with import, and access history syncs (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "AccessRecord is the live history writer, old traces import one way, and access history syncs"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D38"]
+title = "A surface-anchored prompt is an Ask (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a tile, pane or window prompt is called an Ask"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D39"]
+title = "Every visit is kept; a node's facet holds the visits to it (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "every visit is an AccessRecord in the session's history store; a node's facet holds its own visits and syncs"
+draws_on = ["graphshell-synthesis D13"]
+amends = ["graphshell-synthesis D37"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D40"]
+title = "Co-op guests see visits without who or which device (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "own devices get whole access records; co-op guests get visits with persona and device removed"
+amends = ["graphshell-synthesis D37"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D41"]
+title = "Dragging the docked drawer's divider sets Drawer width (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the docked drawer's divider writes the Drawer width setting"
+draws_on = ["graphshell-synthesis D34"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D42"]
+title = "The overlay drawer reopens from the bar, the palette and chords (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "no edge strip; the bar, palette and chords reopen the overlay drawer"
+draws_on = ["graphshell-synthesis D34"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D43"]
+title = "A visit's device id is the roster's, saved after the first unlock (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "a visit's device is the roster's device id, kept in the profile after the first unlock"
+draws_on = ["graphshell-synthesis D37"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D44"]
+title = "Guests receive no visits until a guest view shows them (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "co-op data carries no visits until a guest view displays them"
+amends = ["graphshell-synthesis D40"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D45"]
+title = "Place status gets a Places pane (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Place status lives in a Places pane; the Omnibar keeps four modes"
+draws_on = ["graphshell-synthesis D36"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D46"]
+title = "A graph pane publishes its controls (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "graph panes publish their controls through the surface contract; native panes show and submit them"
+draws_on = ["graphshell-synthesis D4", "graphshell-synthesis D7"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D47"]
+title = "Trail is retired; Overview holds history (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the Trail pane is retired; Overview holds Recent, This node and Removed, and kept-page search goes to the Omnibar"
+amends = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D48"]
+title = "Places opens as a drawer tab with a Rail entry (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Places is a Utility Drawer tab with a Rail entry"
+draws_on = ["graphshell-synthesis D3", "graphshell-synthesis D45"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D49"]
+title = "Places holds what the Omnibar mode showed (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the Places pane starts with the status rows the Omnibar mode showed"
+draws_on = ["graphshell-synthesis D45"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D50"]
+title = "The paper fallback is one paper and ink pair in Tabard (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "unstyled pages take one Tabard paper and ink pair through Genet's default; a separate plan"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D51"]
+title = "Visits held while locked are filed where they happened (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "a held visit is written to the history of the session it happened in"
+draws_on = ["graphshell-synthesis D39"]
+plans = ["graphshell-synthesis"]
