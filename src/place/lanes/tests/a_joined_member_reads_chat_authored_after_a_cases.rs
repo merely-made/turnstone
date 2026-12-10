@@ -25,7 +25,7 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
         std::fs::create_dir_all(directory).unwrap();
     }
     let founder = InMemoryProvider::from_seed([0xb4; 32]);
-    let joiner = InMemoryProvider::from_seed([0xb5; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xb5; 32]));
     let third = InMemoryProvider::from_seed([0xb6; 32]);
     let fixture_root = |seed: u8| Arc::new(RootIdentity::from_seed([seed; 32]));
 
@@ -248,7 +248,7 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     release(&guest_worker);
     let reopen_deadline = Instant::now() + Duration::from_secs(30);
     let (reopened, _) = loop {
-        match open_cached_place(&guest, &binding, &joiner, &settings()) {
+        match open_cached_place(&guest, &binding, &shared(&joiner), &settings()) {
             Ok(opened) => break opened,
             Err(error) if error.contains("already open") && Instant::now() < reopen_deadline => {
                 std::thread::sleep(Duration::from_millis(25));
@@ -297,10 +297,10 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
 #[test]
 fn the_group_key_overlay_names_the_topic_stickleback_stores_under() {
     use muniment::Backend;
-    let identity = InMemoryProvider::from_seed([0x5a; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([0x5a; 32]));
     let group = stickleback::GroupSessionId([0x5b; 32]);
     let lane =
-        stickleback::GroupKeyLane::for_identity(muniment::MemoryBackend::new(), group, &identity)
+        stickleback::GroupKeyLane::for_identity(muniment::MemoryBackend::new(), group, shared(&identity))
             .unwrap();
     let (mut session, _) = stickleback::GroupSession::new(group, &identity).unwrap();
     let founded = session.create(&[]).unwrap();

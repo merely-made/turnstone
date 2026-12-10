@@ -5,11 +5,11 @@ use identity::InMemoryProvider;
 #[test]
 fn catalogue_owner_roundtrip_reopen_withdraw_and_expiry_use_real_place_records() {
     let dir = tempfile::tempdir().unwrap();
-    let identity = InMemoryProvider::from_seed([67; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([67; 32]));
     let mut settings = PlaceWorkerSettings::default();
     settings.authority_clock = AuthorityClock::Fixed(100);
-    let binding = found_place(dir.path(), &identity, "public garden", &settings).unwrap();
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let binding = found_place(dir.path(), &shared(&identity), "public garden", &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     let draft = CatalogueSiteDraft {
         visibility: crate::place::catalogue::CatalogueVisibility::Public,
         address: "scroll://garden.test/".into(),
@@ -26,7 +26,7 @@ fn catalogue_owner_roundtrip_reopen_withdraw_and_expiry_use_real_place_records()
     );
     assert!(refresh(&open, rows[0].expires_at_ms).unwrap().is_empty());
     drop(open);
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     assert_eq!(refresh(&open, 103).unwrap(), rows);
     withdraw(&open, &identity, rows[0].collection, 104).unwrap();
     assert!(refresh(&open, 105).unwrap().is_empty());
@@ -35,13 +35,13 @@ fn catalogue_owner_roundtrip_reopen_withdraw_and_expiry_use_real_place_records()
 #[test]
 fn catalogue_refuses_standing_policy_without_amending_it() {
     let dir = tempfile::tempdir().unwrap();
-    let identity = InMemoryProvider::from_seed([69; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([69; 32]));
     let settings = PlaceWorkerSettings {
         founding_admission: mien::Policy::OpenWithFloor(Default::default()),
         ..Default::default()
     };
-    let binding = found_place(dir.path(), &identity, "garden", &settings).unwrap();
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let binding = found_place(dir.path(), &shared(&identity), "garden", &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     let before = pollster::block_on(open.moot.snapshot()).unwrap().governance;
     let draft = CatalogueSiteDraft {
         visibility: crate::place::catalogue::CatalogueVisibility::Public,
@@ -62,10 +62,10 @@ fn catalogue_refuses_standing_policy_without_amending_it() {
 #[test]
 fn malformed_catalogue_journal_refuses_before_changing_constitution() {
     let dir = tempfile::tempdir().unwrap();
-    let identity = InMemoryProvider::from_seed([68; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([68; 32]));
     let settings = PlaceWorkerSettings::default();
-    let binding = found_place(dir.path(), &identity, "garden", &settings).unwrap();
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let binding = found_place(dir.path(), &shared(&identity), "garden", &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     let before = pollster::block_on(open.moot.snapshot())
         .unwrap()
         .governance
@@ -97,13 +97,13 @@ fn malformed_catalogue_journal_refuses_before_changing_constitution() {
 #[test]
 fn protected_catalogue_encrypts_records_and_journal_then_reopens_and_withdraws() {
     let dir = tempfile::tempdir().unwrap();
-    let identity = InMemoryProvider::from_seed([81; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([81; 32]));
     let settings = PlaceWorkerSettings {
         authority_clock: AuthorityClock::Fixed(100),
         ..Default::default()
     };
-    let binding = found_place(dir.path(), &identity, "member room", &settings).unwrap();
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let binding = found_place(dir.path(), &shared(&identity), "member room", &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     let draft = CatalogueSiteDraft {
         visibility: CatalogueVisibility::Members,
         address: "scroll://private-catalogue.test/secret".into(),
@@ -128,7 +128,7 @@ fn protected_catalogue_encrypts_records_and_journal_then_reopens_and_withdraws()
             );
         }
     }
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     assert_eq!(refresh(&open, 102).unwrap()[0].digest, row.digest);
     advertise(&open, &identity, &draft, 103).unwrap();
     let revised = refresh(&open, 104).unwrap().remove(0);
@@ -162,10 +162,10 @@ fn collect_files(root: &Path, out: &mut Vec<PathBuf>) {
 #[test]
 fn protected_publication_missing_epoch_refuses_before_law_or_plaintext_writes() {
     let dir = tempfile::tempdir().unwrap();
-    let identity = InMemoryProvider::from_seed([82; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([82; 32]));
     let settings = PlaceWorkerSettings::default();
-    let binding = found_place(dir.path(), &identity, "member room", &settings).unwrap();
-    let (open, _) = open_cached_place(dir.path(), &binding, &identity, &settings).unwrap();
+    let binding = found_place(dir.path(), &shared(&identity), "member room", &settings).unwrap();
+    let (open, _) = open_cached_place(dir.path(), &binding, &shared(&identity), &settings).unwrap();
     let (unjoined, _) =
         stickleback::GroupSession::new(stickleback::GroupSessionId(binding.moot.0), &identity)
             .unwrap();

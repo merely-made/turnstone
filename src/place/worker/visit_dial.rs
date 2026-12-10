@@ -14,7 +14,7 @@ use super::*;
 pub(super) fn visit_dial(
     open: &OpenPlace,
     directory: &Path,
-    identity: &dyn IdentityProvider,
+    identity: &dyn crate::place::lanes::PlaceIdentity,
     holder_root: [u8; 32],
     settings: &PlaceWorkerSettings,
 ) -> Result<crate::place::lanes::HolderDial, String> {

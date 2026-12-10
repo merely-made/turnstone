@@ -153,12 +153,12 @@ fn mint_identity(
     origin: &str,
 ) -> Result<fetch::GeminiClientIdentity, String> {
     let salt = [SALT_DOMAIN, origin.as_bytes()].concat();
-    let derived = provider
-        .derive_keypair(&salt)
+    // A released secret, never a keypair (dramatis persona document D93).
+    let seed = provider
+        .derive_secret(&salt)
         .map_err(|error| format!("derive Gemini identity: {error}"))?;
-    let mut seed = derived.to_seed();
     let mut pkcs8 = ed25519_pkcs8_der(&seed);
-    seed.fill(0);
+    drop(seed);
     let key_pair = KeyPair::try_from(pkcs8.as_slice())
         .map_err(|error| format!("import Gemini identity key: {error}"))?;
     pkcs8.fill(0);

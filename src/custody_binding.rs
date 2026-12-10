@@ -260,6 +260,7 @@ impl Setup {
     pub fn connect(
         host: Arc<AtomicU64>,
         wake: Arc<dyn Fn() + Send + Sync>,
+        device_label: Option<String>,
     ) -> std::io::Result<(Self, mpsc::Receiver<SetupEvent>)> {
         let (tx, rx) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -274,7 +275,7 @@ impl Setup {
                     if host.load(Ordering::SeqCst) == 0 {
                         break SetupEvent::Refused;
                     }
-                    let Some(root) = crate::identity::bind_timeout(Duration::from_secs(2)) else {
+                    let Some(root) = crate::identity::bind_timeout(Duration::from_secs(2), device_label.clone()) else {
                         std::thread::sleep(Duration::from_millis(250));
                         continue;
                     };

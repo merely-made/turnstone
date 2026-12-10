@@ -51,7 +51,9 @@ const INFERENCE_ASK_ROUTE: &str = "inference.ask";
 /// What Turnstone declares to Djinn on every door connection: the resident
 /// routes it opens, and the custody calls and persona salts it needs. The
 /// resident owner's grant decides what Turnstone receives; anything not named
-/// here is refused. Salts are released unless listed under `acts`.
+/// here is refused. A salt under `secrets` is released as its bytes alone;
+/// one under `acts` is signed or attested with in custody (persona document
+/// D92, D93).
 pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
     use ostiary::declaration::{
         AppDeclaration, CustodyOperation, CustodyUse, NamePattern, SaltPattern, SaltUse,
@@ -75,24 +77,37 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::WatchLock,
                 CustodyOperation::Release,
                 CustodyOperation::Attest,
+                CustodyOperation::Sign,
                 CustodyOperation::Payload,
+                // An invited graph's carrier is this device's, listed in its
+                // documents under co-op's label (dramatis persona document D94).
+                CustodyOperation::DeviceCarrierKey,
+                CustodyOperation::Documents,
+                CustodyOperation::PublishDeviceEntries,
             ]
             .into(),
-            salts: vec![
-                // The peer contact and transport for an explicitly invited graph.
-                SaltUse::persona(SaltPattern::Exact(
-                    std::str::from_utf8(graphshell_host::coop::TRANSPORT_SALT)
-                        .expect("co-op transport salt is UTF-8")
-                        .into(),
-                )),
-                // A place's transport, sealed secrets and founding key.
-                prefix("turnstone.place."),
+            // A place's transport and a graph's Reticulum destination are
+            // this device's carriers per place (D96).
+            device_labels: vec![
+                NamePattern::exact(graphshell_host::coop::LABEL),
+                NamePattern::prefix("place-"),
+                NamePattern::prefix("reticulum-"),
+                // RETICULUM_NOISE_LABEL: a Reticulum contact's Noise key, listed (D101).
+                NamePattern::exact("reticulum"),
+                // Knot's KNOT_READER_CARRIER_LABEL: private shares are issued to it (D100).
+                NamePattern::exact("knot-reader"),
+            ],
+            secrets: vec![
+                // A place's sealed store.
+                prefix("turnstone.place.secrets.v1/"),
                 // Capsule-scoped Gemini client identities.
                 prefix("personae/gemini-client-identity/v1/"),
-                // The key an associated-tier clip edition is signed under.
-                SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
-                // The reader key Knot's published shares open with.
-                SaltUse::persona(SaltPattern::Exact("mere/knot-publish/reader/v1".into())),
+            ],
+            // Signed or attested with in custody, never released (D92).
+            acts: vec![
+                // A place's founding key and its members-only catalogue ids.
+                prefix("turnstone.place.founding.v1/"),
+                prefix("turnstone.place.protected-catalogue-id.v1/"),
                 // The shared-place writers Turnstone authors under.
                 prefix("mere.gemot.membership.v1/"),
                 prefix("mere.gemot.objects.v1/"),
@@ -101,11 +116,15 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 prefix("mere.commons.chat.writer.v1/"),
                 prefix("stickleback/group-key-writer/v1/"),
                 prefix("stickleback/group-prekey-identity/v1"),
-                // Delegations issued through a provider release their scope
+                // Delegations issued through a provider sign with their scope
                 // key: a Moot's, Knot's shares, and a place's Graphshell guests.
                 scope("moot"),
                 scope("mere.knot"),
                 scope("mere.graphshell"),
+                // The key an associated-tier clip edition is signed under.
+                SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
+                // A projection endpoint's per-session subject.
+                prefix("turnstone/projection-endpoint/"),
             ],
             ..CustodyUse::default()
         },
@@ -171,6 +190,20 @@ impl IdentityProvider for RootIdentity {
     fn attest_derived_key(&self, salt: &[u8]) -> Result<DerivedKeyAttestation, IdentityError> {
         self.provider().attest_derived_key(salt)
     }
+
+    // Forwarded so custody signs and releases secrets where it keeps the
+    // keys; the defaults would ask it for a keypair (persona document D92).
+    fn derived_public_key(&self, salt: &[u8]) -> Result<Ed25519PublicKey, IdentityError> {
+        self.provider().derived_public_key(salt)
+    }
+
+    fn sign_derived(&self, salt: &[u8], message: &[u8]) -> Result<([u8; 32], [u8; 64]), IdentityError> {
+        self.provider().sign_derived(salt, message)
+    }
+
+    fn derive_secret(&self, salt: &[u8]) -> Result<zeroize::Zeroizing<[u8; 32]>, IdentityError> {
+        self.provider().derive_secret(salt)
+    }
 }
 
 impl RootIdentity {
@@ -229,14 +262,18 @@ impl RootIdentity {
 
 /// Used only by the cancellable background binding task. No key or passphrase
 /// is read here, and the fresh connection has one deadline for its handshake.
-pub fn bind_timeout(timeout: std::time::Duration) -> Option<Arc<RootIdentity>> {
+/// `device_label` is the settings' name for this machine (D97).
+pub fn bind_timeout(
+    timeout: std::time::Duration,
+    device_label: Option<String>,
+) -> Option<Arc<RootIdentity>> {
     castellan_client::custody_identity::CustodyIdentity::connect_declared_timeout(
         CUSTODY_APP,
         app_declaration(),
         timeout,
     )
     .ok()
-    .map(|identity| Arc::new(RootIdentity::Custody(identity)))
+    .map(|identity| Arc::new(RootIdentity::Custody(identity.with_device_label(device_label))))
 }
 
 /// The custodian performs each operation. This adapter holds no epoch key.
@@ -322,9 +359,14 @@ mod tests {
         }
         assert!(!declaration.declares_route(&AppRouteId::new("reservoir").unwrap()));
         assert!(declaration.custody.epoch.is_empty(), "Turnstone asks for no epoch keys");
-        for prefix in ["mere.gemot.objects.v1/","gemot/catalogue-advertisement/v1/","turnstone.place."] {
-            assert!(declaration.custody.salts.iter().any(|use_|use_.name==ostiary::declaration::SaltPattern::Prefix(prefix.into())),"missing catalogue key namespace {prefix}");
+        let named = |uses: &[ostiary::declaration::SaltUse], prefix: &str| {
+            uses.iter().any(|use_| use_.name == ostiary::declaration::SaltPattern::Prefix(prefix.into()))
+        };
+        for prefix in ["mere.gemot.objects.v1/", "gemot/catalogue-advertisement/v1/", "turnstone.place.founding.v1/"] {
+            assert!(named(&declaration.custody.acts, prefix), "missing signing namespace {prefix}");
         }
+        assert!(named(&declaration.custody.secrets, "turnstone.place.secrets.v1/"));
+        assert!(declaration.custody.secrets.iter().all(|secret| !declaration.custody.acts.contains(secret)));
 
     }
 
@@ -347,19 +389,34 @@ mod tests {
 /// Clip editions sign under the tier the publisher chose (release log D3).
 #[cfg(feature = "authoring")]
 impl crate::knot_authoring::ClipKeySource for RootIdentity {
-    fn clip_seed(&self, tier: identity::KeyTier) -> Result<zeroize::Zeroizing<[u8; 32]>, String> {
-        match tier {
-            identity::KeyTier::Associated => self
-                .derived_keypair(CLIP_EDITION_SALT_TEXT.as_bytes())
-                .map(|key| zeroize::Zeroizing::new(key.to_seed()))
-                .map_err(|e| e.to_string()),
-            // The custodian mints and holds these (djinn-custodian's
-            // `unassociated` operation), but the app door has no call for them
-            // yet, so a default-tier clip stays unsigned rather than falling
-            // back to a key that links to the persona.
-            identity::KeyTier::Unassociated => {
-                Err("the custodian's unassociated key route is not open to apps yet".into())
-            },
-        }
+    fn clip_public(&self, tier: identity::KeyTier) -> Result<[u8; 32], String> {
+        clip_tier(tier)?;
+        (self.derived_public_key(CLIP_EDITION_SALT_TEXT.as_bytes()))
+            .map(|key| key.to_bytes())
+            .map_err(|e| e.to_string())
+    }
+
+    fn clip_sign(&self, tier: identity::KeyTier, bytes: &[u8]) -> Result<[u8; 64], String> {
+        clip_tier(tier)?;
+        (self.sign_derived(CLIP_EDITION_SALT_TEXT.as_bytes(), bytes))
+            .map(|(_, signature)| signature)
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// The tier a persona signs clips at: the associated tier, its key signed
+/// with in custody.
+#[cfg(feature = "authoring")]
+fn clip_tier(tier: identity::KeyTier) -> Result<(), String> {
+    match tier {
+        identity::KeyTier::Associated => Ok(()),
+        // The custodian mints and holds these (djinn-custodian's
+        // `unassociated` operation), but the app door has no call for them
+        // yet, so a default-tier clip stays unsigned rather than falling
+        // back to a key that links to the persona.
+        identity::KeyTier::Unassociated => {
+            Err("the custodian's unassociated key route is not open to apps yet".into())
+        },
+        identity::KeyTier::Device => Err("a clip is signed at the associated or unassociated tier".into()),
     }
 }

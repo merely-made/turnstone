@@ -14,7 +14,7 @@ use super::*;
 /// replica exists anywhere: the save is an intent the holder runs.
 #[test]
 fn a_writer_edits_the_document_its_founder_holds() {
-    let joiner = InMemoryProvider::from_seed([0xc2; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xc2; 32]));
     let founder = found_and_invite(
         "writer",
         0xc1,
@@ -143,7 +143,7 @@ fn a_writer_edits_the_document_its_founder_holds() {
 /// rises would leave the status claiming a visitor who left.
 #[test]
 fn a_projection_session_nudges_the_founder_the_way_a_lane_arrival_does() {
-    let joiner = InMemoryProvider::from_seed([0xf2; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xf2; 32]));
     let founder = found_and_invite(
         "nudge",
         0xf1,
@@ -224,7 +224,7 @@ fn a_projection_session_nudges_the_founder_the_way_a_lane_arrival_does() {
 /// budget can end the wait.
 #[test]
 fn a_visited_document_reports_unavailable_when_the_holder_dies_without_closing() {
-    let joiner = InMemoryProvider::from_seed([0xf4; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xf4; 32]));
     let founder = found_and_invite(
         "abrupt",
         0xf3,
@@ -287,7 +287,7 @@ fn a_visited_document_reports_unavailable_when_the_holder_dies_without_closing()
 /// watch removed.
 #[test]
 fn a_visited_document_reports_unavailable_when_the_holder_goes_silent() {
-    let joiner = InMemoryProvider::from_seed([0xf6; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xf6; 32]));
     let founder = found_and_invite(
         "silent",
         0xf5,
@@ -411,7 +411,7 @@ fn a_writer_invited_after_the_founder_is_already_live_is_admitted() {
     // the grant's `not_before_ms` — is minted.
     std::thread::sleep(Duration::from_millis(75));
 
-    let joiner = InMemoryProvider::from_seed([0xc7; 32]);
+    let joiner = Arc::new(InMemoryProvider::from_seed([0xc7; 32]));
     let prekey = prepare_group_identity(&guest, &joiner, binding.moot.0).unwrap();
     worker.command(PlaceWorkerCommand::Invite {
         session,
@@ -430,7 +430,7 @@ fn a_writer_invited_after_the_founder_is_already_live_is_admitted() {
 
     crate::place::worker::admit_invitation(&guest, &invite, &joiner, &clocked)
         .expect("the joiner is admitted");
-    let (open, _) = open_cached_place(&guest, &binding, &joiner, &clocked).unwrap();
+    let (open, _) = open_cached_place(&guest, &binding, &shared(&joiner), &clocked).unwrap();
     let lanes = super::super::join_live(
         &open,
         &binding,

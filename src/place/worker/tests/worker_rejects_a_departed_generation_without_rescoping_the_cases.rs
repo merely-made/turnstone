@@ -11,8 +11,8 @@ fn worker_rejects_a_departed_generation_without_rescoping_the_open_place() {
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x94; 32])));
     let first_binding = binding(0x47);
     let second_binding = binding(0x48);
-    seed_profile(&first_directory, identity.as_ref(), &first_binding, 0);
-    seed_profile(&second_directory, identity.as_ref(), &second_binding, 0);
+    seed_profile(&first_directory, &identity, &first_binding, 0);
+    seed_profile(&second_directory, &identity, &second_binding, 0);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_place_worker(wake, identity, settings());
@@ -87,7 +87,7 @@ fn worker_exact_collection_version_returns_only_its_ready_capture() {
     let binding = binding(0x44);
     let identity = Arc::new(RootIdentity::Local(founder_for(&binding)));
     let (settings, requested, selected_share) =
-        seed_exact_collection(&directory, identity.as_ref(), &binding);
+        seed_exact_collection(&directory, &identity, &binding);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_place_worker(wake, identity, settings);
@@ -210,7 +210,7 @@ fn worker_collection_save_failure_keeps_the_previous_scope() {
     let directory = root.path().join("profile");
     let binding = binding(0x4b);
     let identity = Arc::new(RootIdentity::Local(founder_for(&binding)));
-    let (settings, requested, _) = seed_exact_collection(&directory, identity.as_ref(), &binding);
+    let (settings, requested, _) = seed_exact_collection(&directory, &identity, &binding);
     let (worker, updates) = spawn_place_worker(Arc::new(|| {}), identity, settings);
     let session = SessionId::new();
     worker.command(PlaceWorkerCommand::Open {
@@ -260,7 +260,7 @@ fn worker_stale_collection_version_withholds_available_capture() {
     let founder = founder_for(&binding);
     let identity = Arc::new(RootIdentity::Local(founder_for(&binding)));
     let (settings, requested, selected_share) =
-        seed_exact_collection(&directory, identity.as_ref(), &binding);
+        seed_exact_collection(&directory, &identity, &binding);
 
     crate::session::save_place_collection(&directory, Some(&requested)).unwrap();
 
@@ -348,7 +348,7 @@ fn worker_authority_shrink_keeps_the_exact_version_and_withholds_its_share() {
     let binding = binding(0x46);
     let identity = Arc::new(RootIdentity::Local(founder_for(&binding)));
     let (settings, requested, selected_share) =
-        seed_exact_collection(&directory, identity.as_ref(), &binding);
+        seed_exact_collection(&directory, &identity, &binding);
 
     let wake: Wake = Arc::new(|| {});
     let (worker, updates) = spawn_place_worker(wake, identity, settings.clone());

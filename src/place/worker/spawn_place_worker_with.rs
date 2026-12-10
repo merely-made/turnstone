@@ -85,7 +85,7 @@ pub(super) fn spawn_place_worker_with(
                         lifecycle_generation = lifecycle_generation.max(generation);
                         live = None;
                         live_scope = None;
-                        match open_cached_place(&directory, &binding, identity.as_ref(), &settings)
+                        match open_cached_place(&directory, &binding, &shared(&identity), &settings)
                         {
                             Ok((opened, snapshot)) => {
                                 live_scope = Some((session, generation));
@@ -119,7 +119,7 @@ pub(super) fn spawn_place_worker_with(
                         let joined = open_joined_place(
                             &directory,
                             &invite,
-                            identity.as_ref(),
+                            &shared(&identity),
                             &settings,
                             (out.clone(), session, generation),
                         );
@@ -149,7 +149,7 @@ pub(super) fn spawn_place_worker_with(
                         lifecycle_generation = lifecycle_generation.max(generation);
                         live = None;
                         live_scope = None;
-                        let founded = found_place(&directory, identity.as_ref(), &name, &settings)
+                        let founded = found_place(&directory, &shared(&identity), &name, &settings)
                             .and_then(|binding| {
                                 crate::session::save_place_binding(&directory, &binding)
                                     .map_err(|error| format!("persist place binding: {error}"))?;
@@ -161,7 +161,7 @@ pub(super) fn spawn_place_worker_with(
                                 open_cached_place(
                                     &directory,
                                     &binding,
-                                    identity.as_ref(),
+                                    &shared(&identity),
                                     &settings,
                                 )
                                 .map(|(opened, snapshot)| (binding, opened, snapshot))
@@ -355,7 +355,7 @@ pub(super) fn spawn_place_worker_with(
                         let reconnected = reopen_connected_place(
                             &directory,
                             &binding,
-                            identity.as_ref(),
+                            &shared(&identity),
                             &settings,
                             contact.as_deref(),
                             (out.clone(), session, generation),

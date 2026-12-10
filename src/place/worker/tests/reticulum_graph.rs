@@ -107,7 +107,7 @@ fn reticulum_place_catches_up_across_rotation_and_refuses_the_removed_member() {
     charlie.release();
 
     let (reopened, _) =
-        open_cached_place(&bob.directory, &binding, bob_identity.as_ref(), &settings).unwrap();
+        open_cached_place(&bob.directory, &binding, &shared(&bob_identity), &settings).unwrap();
     let snapshot = pollster::block_on(reopened.moot.snapshot()).unwrap();
     let delegations = pollster::block_on(reopened.moot.delegations()).unwrap();
     assert!(
@@ -464,11 +464,11 @@ fn place_workers_catch_up_offline_graph_edits_over_reticulum_without_iroh() {
 fn enroll(
     alice_dir: &Path,
     bob_dir: &Path,
-    alice: &RootIdentity,
-    bob: &RootIdentity,
+    alice: &Arc<RootIdentity>,
+    bob: &Arc<RootIdentity>,
     settings: &PlaceWorkerSettings,
 ) -> (PlaceBindingV1, PlaceInviteV1) {
-    let binding = found_place(alice_dir, alice, "Reticulum Commons", settings).unwrap();
+    let binding = found_place(alice_dir, &shared(alice), "Reticulum Commons", settings).unwrap();
     let invite = invite_writer(alice_dir, bob_dir, alice, bob, &binding, settings);
     (binding, invite)
 }
@@ -476,13 +476,13 @@ fn enroll(
 fn invite_writer(
     alice_dir: &Path,
     bob_dir: &Path,
-    alice: &RootIdentity,
-    bob: &RootIdentity,
+    alice: &Arc<RootIdentity>,
+    bob: &Arc<RootIdentity>,
     binding: &PlaceBindingV1,
     settings: &PlaceWorkerSettings,
 ) -> PlaceInviteV1 {
-    let prekey = prepare_group_identity(bob_dir, bob, binding.moot.0).unwrap();
-    let (mut open, _) = open_cached_place(alice_dir, binding, alice, settings).unwrap();
+    let prekey = prepare_group_identity(bob_dir, bob.as_ref(), binding.moot.0).unwrap();
+    let (mut open, _) = open_cached_place(alice_dir, binding, &shared(alice), settings).unwrap();
     let now = settings.authority_clock.now_ms();
     admit_member(
         &open.moot,
@@ -536,4 +536,19 @@ fn send_catch_up(
         reply,
     });
     result
+}
+
+#[test]
+fn a_contact_carries_documents_and_a_version_one_contact_is_refused() {
+    let identity = InMemoryProvider::from_seed([0x54; 32]);
+    let container = crate::place::SharedContainerId([0x55; 32]);
+    let contact = ReticulumGraphContact::for_graph(&identity, container).unwrap();
+    let text = serde_json::to_string(&contact).unwrap();
+    let back: ReticulumGraphContact = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.root(), identity.master_public_key().to_bytes());
+    assert_eq!(back.carrier, contact.carrier);
+    let zero = [0u8; 32];
+    let v1 = serde_json::json!({"carrier": contact.carrier, "noise": {"derived": zero}});
+    let error = serde_json::from_value::<ReticulumGraphContact>(v1).unwrap_err();
+    assert!(error.to_string().contains("version 1"), "{error}");
 }

@@ -191,7 +191,7 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     drop(reopen_by_hand(
         &a_dir,
         &binding,
-        &InMemoryProvider::from_seed([A; 32]),
+        &Arc::new(InMemoryProvider::from_seed([A; 32])),
     ));
     let (a_worker, a_updates) = spawn_place_worker(
         Arc::new(|| {}),
@@ -227,8 +227,8 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     for worker in [&founder.0, &a_worker, &b_worker, &c_worker] {
         release(worker);
     }
-    let a_open = reopen_by_hand(&a_dir, &binding, &InMemoryProvider::from_seed([A; 32]));
-    let b_open = reopen_by_hand(&b_dir, &binding, &InMemoryProvider::from_seed([B; 32]));
+    let a_open = reopen_by_hand(&a_dir, &binding, &Arc::new(InMemoryProvider::from_seed([A; 32])));
+    let b_open = reopen_by_hand(&b_dir, &binding, &Arc::new(InMemoryProvider::from_seed([B; 32])));
     let a_bodies = chat_bodies(&a_open);
     let b_bodies = chat_bodies(&b_open);
     eprintln!("R2 retained bodies: A {a_bodies:?}; B {b_bodies:?}");
@@ -424,8 +424,8 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     for worker in [&founder.0, &a_worker, &b_worker, &c_worker] {
         release(worker);
     }
-    let a_open = reopen_by_hand(&a_dir, &binding, &InMemoryProvider::from_seed([A; 32]));
-    let b_open = reopen_by_hand(&b_dir, &binding, &InMemoryProvider::from_seed([B; 32]));
+    let a_open = reopen_by_hand(&a_dir, &binding, &Arc::new(InMemoryProvider::from_seed([A; 32])));
+    let b_open = reopen_by_hand(&b_dir, &binding, &Arc::new(InMemoryProvider::from_seed([B; 32])));
     let b_projection = pollster::block_on(b_open.graph.projection()).unwrap();
     let b_shared = crate::place::projection::SharedGraph::from_projection(&b_projection);
     assert_eq!(b_shared.addresses().collect::<Vec<_>>(), [BEFORE]);

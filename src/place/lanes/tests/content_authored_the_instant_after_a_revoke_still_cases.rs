@@ -166,8 +166,8 @@ fn content_authored_the_instant_after_a_revoke_still_reaches_the_remaining_membe
     for worker in [&founder.0, &a_worker, &b_worker] {
         release(worker);
     }
-    let a_open = reopen_by_hand(&a_dir, &binding, &InMemoryProvider::from_seed([A; 32]));
-    let b_open = reopen_by_hand(&b_dir, &binding, &InMemoryProvider::from_seed([B; 32]));
+    let a_open = reopen_by_hand(&a_dir, &binding, &Arc::new(InMemoryProvider::from_seed([A; 32])));
+    let b_open = reopen_by_hand(&b_dir, &binding, &Arc::new(InMemoryProvider::from_seed([B; 32])));
     let a_bodies = chat_bodies(&a_open);
     let b_bodies = chat_bodies(&b_open);
     eprintln!("R2b race retained bodies: A {a_bodies:?}; B {b_bodies:?}");
@@ -258,7 +258,7 @@ fn a_replayed_operation_adds_no_place_state() {
     // directly -- then feed each fact straight back into its own
     // accept.
     release(&w_worker);
-    let identity = InMemoryProvider::from_seed([W; 32]);
+    let identity = Arc::new(InMemoryProvider::from_seed([W; 32]));
     let open = reopen_by_hand(&w_dir, &binding, &identity);
 
     let chat_hit = pollster::block_on(open.chat.projection())

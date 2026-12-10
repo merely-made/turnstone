@@ -10,25 +10,25 @@ use super::*;
 fn a_place_with_only_a_plaintext_graph_is_refused_by_name() {
     let root = tempfile::tempdir().unwrap();
     let directory = root.path().join("profile");
-    let identity = RootIdentity::Local(InMemoryProvider::from_seed([0x84; 32]));
+    let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x84; 32])));
     let binding = binding(0x35);
     seed_profile(&directory, &identity, &binding, 1);
     // Positive control: the same profile opens while its store is encrypted.
-    let (open, snapshot) = open_cached_place(&directory, &binding, &identity, &settings()).unwrap();
+    let (open, snapshot) = open_cached_place(&directory, &binding, &shared(&identity), &settings()).unwrap();
     assert_eq!(snapshot.graph.nodes, 1);
     drop(open);
 
     let stores = place_store_dir(&directory);
     std::fs::remove_file(stores.join(GRAPH_STORE)).unwrap();
     let backend = RedbBackend::open(stores.join(LEGACY_GRAPH_STORE)).unwrap();
-    let mut plaintext = commons::Replica::for_identity(backend, binding.root.0, &identity).unwrap();
+    let mut plaintext = commons::Replica::for_identity(backend, binding.root.0, shared(&identity)).unwrap();
     pollster::block_on(plaintext.edit(|log| {
         log.insert_node(&Author::new("turnstone"), Container::new("plaintext"));
     }))
     .unwrap();
     drop(plaintext);
 
-    let Err(error) = open_cached_place(&directory, &binding, &identity, &settings()) else {
+    let Err(error) = open_cached_place(&directory, &binding, &shared(&identity), &settings()) else {
         panic!("a plaintext-only place opened");
     };
     assert_eq!(error, LEGACY_GRAPH_REFUSAL);
@@ -56,17 +56,17 @@ fn two_profiles_reopen_their_own_retained_place_state() {
     let _ = std::fs::remove_dir_all(&root);
     let first_dir = root.join("first");
     let second_dir = root.join("second");
-    let first_identity = RootIdentity::Local(InMemoryProvider::from_seed([0x81; 32]));
-    let second_identity = RootIdentity::Local(InMemoryProvider::from_seed([0x82; 32]));
+    let first_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x81; 32])));
+    let second_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x82; 32])));
     let first_binding = binding(0x21);
     let second_binding = binding(0x31);
     seed_profile(&first_dir, &first_identity, &first_binding, 1);
     seed_profile(&second_dir, &second_identity, &second_binding, 2);
 
     let (_, first) =
-        open_cached_place(&first_dir, &first_binding, &first_identity, &settings()).unwrap();
+        open_cached_place(&first_dir, &first_binding, &shared(&first_identity), &settings()).unwrap();
     let (_, second) =
-        open_cached_place(&second_dir, &second_binding, &second_identity, &settings()).unwrap();
+        open_cached_place(&second_dir, &second_binding, &shared(&second_identity), &settings()).unwrap();
     assert_eq!((first.graph.nodes, first.chat.messages), (1, 1));
     assert_eq!((second.graph.nodes, second.chat.messages), (2, 2));
     assert!(first.group.has_current_epoch);
@@ -186,7 +186,7 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
 fn an_authored_invitation_admits_on_the_other_side() {
     let root = std::env::temp_dir().join(format!("turnstone-place-author-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let founder = InMemoryProvider::from_seed([0xc1; 32]);
+    let founder = Arc::new(InMemoryProvider::from_seed([0xc1; 32]));
     let joiner = RootIdentity::Local(InMemoryProvider::from_seed([0xc2; 32]));
     let outsider = RootIdentity::Local(InMemoryProvider::from_seed([0xc3; 32]));
     let binding = binding(0x71);
@@ -218,7 +218,7 @@ fn an_authored_invitation_admits_on_the_other_side() {
     let error = author_invitation(
         &host,
         &binding,
-        &founder,
+        &shared(&founder),
         &outsider_prekey,
         AUTHORITY_AT_MS + 1_000,
         Vec::new(),
@@ -234,7 +234,7 @@ fn an_authored_invitation_admits_on_the_other_side() {
     let invite = author_invitation(
         &host,
         &binding,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         AUTHORITY_AT_MS + 1_000,
         Vec::new(),
@@ -267,13 +267,13 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     let guest = root.join("guest");
     std::fs::create_dir_all(&host).unwrap();
     std::fs::create_dir_all(&guest).unwrap();
-    let host_identity = RootIdentity::Local(InMemoryProvider::from_seed([0xd1; 32]));
-    let guest_identity = RootIdentity::Local(InMemoryProvider::from_seed([0xd2; 32]));
+    let host_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd1; 32])));
+    let guest_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd2; 32])));
     // The product clock, not a fixture's: the windows under test are the
     // ones a real founding opens.
     let settings = PlaceWorkerSettings::default();
 
-    let binding = found_place(&host, &host_identity, "Hearth", &settings).unwrap();
+    let binding = found_place(&host, &shared(&host_identity), "Hearth", &settings).unwrap();
     // Founding samples the parent's not-before bound. A later admission
     // must start after that bound, rather than reuse a pre-founding time.
     let now_ms = settings.authority_clock.now_ms();
@@ -284,7 +284,7 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
 
     // The founder's own writes read Effective against its own Moot; the
     // self-delegation is what makes that true.
-    let (opened, snapshot) = open_cached_place(&host, &binding, &host_identity, &settings).unwrap();
+    let (opened, snapshot) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
     let permissions = snapshot.permissions.clone().unwrap();
     assert!(permissions.message_write, "the founder may speak here");
     assert!(permissions.graph_write, "the founder may share here");
@@ -303,7 +303,7 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     let refused = author_invitation(
         &host,
         &binding,
-        &host_identity,
+        &shared(&host_identity),
         &prekey,
         now_ms + 60_000,
         Vec::new(),
@@ -351,7 +351,7 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
         projection_grant.is_some(),
         "a writer is admitted at the projection door as well as the Moot"
     );
-    let mut group = PlaceGroup::open(&host, &host_identity, binding.moot.0).unwrap();
+    let mut group = PlaceGroup::open(&host, &shared(&host_identity), binding.moot.0).unwrap();
     let (invite, _) = author_invitation_with(
         &moot,
         &mut group,
@@ -374,7 +374,7 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     // The admitted guest reopens through the ordinary path and holds the
     // capability the delegation granted.
     let (guest_open, guest_snapshot) =
-        open_cached_place(&guest, &binding, &guest_identity, &settings).unwrap();
+        open_cached_place(&guest, &binding, &shared(&guest_identity), &settings).unwrap();
     assert!(guest_snapshot.permissions.clone().unwrap().message_write);
     assert_eq!(guest_snapshot.personae_root, guest_root);
     // Two peers that have converged on nothing yet still agree on the

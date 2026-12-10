@@ -8,13 +8,11 @@ use super::*;
 pub(super) fn dial_without_a_grant(
     lanes: &super::super::LiveLanes,
     ticket: &str,
-    identity: &dyn IdentityProvider,
+    identity: &dyn super::super::PlaceIdentity,
 ) -> Result<(), String> {
     let moot = lanes.moot;
-    let derived = identity
-        .derive_keypair(&super::super::transport_salt(moot))
-        .unwrap();
-    let visitor = InMemoryProvider::from_seed(derived.to_seed());
+    let carrier = identity.carrier(&super::super::transport_label(moot)).unwrap();
+    let visitor = InMemoryProvider::from_seed(carrier.to_seed());
     let transport = Arc::clone(&lanes._transport);
     let hello = graphshell_host::admission::open_session(
         &visitor,

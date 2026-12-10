@@ -14,14 +14,14 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     let guest = root.path().join("guest");
     let b = binding(0x9c);
     let founder_seed = [b.moot.0[0].wrapping_add(40); 32];
-    let founder = InMemoryProvider::from_seed(founder_seed);
+    let founder = Arc::new(InMemoryProvider::from_seed(founder_seed));
     let joiner = RootIdentity::from_seed([0x9d; 32]);
 
     // Both profiles retain the same captured text up front. That lets the
     // receiver prove the selection filter, rather than merely showing
     // that a peer without the local document has no search result.
     let (host_settings, requested, selected_share) =
-        seed_exact_collection(&host, &RootIdentity::from_seed(founder_seed), &b);
+        seed_exact_collection(&host, &Arc::new(RootIdentity::from_seed(founder_seed)), &b);
     let (guest_settings, _, _) = seed_exact_collection_captures(&guest);
 
     // Invitation and group welcome require governed membership. The exact
@@ -56,7 +56,7 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     let invite = author_invitation(
         &host,
         &b,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         u64::MAX,
         vec![RendezvousV1 {
@@ -68,8 +68,12 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     )
     .unwrap();
 
-    let (host_open, _) = open_cached_place(&host, &b, &founder, &host_settings).unwrap();
-    let (endpoint, gossip) = host_transport.space_parts().unwrap();
+    let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &host_settings).unwrap();
+    // The space host spawns on the runtime it is started in (murm 348110d).
+    let (endpoint, gossip) = {
+        let _entered = runtime.enter();
+        host_transport.space_parts().unwrap()
+    };
     let host_lanes = runtime
         .block_on(host_open.moot.join_lanes(&endpoint, &gossip))
         .unwrap();
@@ -249,7 +253,7 @@ fn a_partition_heals_and_both_sides_converge() {
     let _ = std::fs::remove_dir_all(&root);
     let host = root.join("host");
     let guest = root.join("guest");
-    let founder = InMemoryProvider::from_seed([0xf1; 32]);
+    let founder = Arc::new(InMemoryProvider::from_seed([0xf1; 32]));
     let joiner = RootIdentity::from_seed([0xf2; 32]);
     let b = binding(0x7e);
     let joiner_root = joiner.master_public_key().to_bytes();
@@ -272,7 +276,7 @@ fn a_partition_heals_and_both_sides_converge() {
     let invite = author_invitation(
         &host,
         &b,
-        &founder,
+        &shared(&founder),
         &joiner_prekey,
         u64::MAX,
         vec![RendezvousV1 {
@@ -284,8 +288,12 @@ fn a_partition_heals_and_both_sides_converge() {
     )
     .unwrap();
 
-    let (host_open, _) = open_cached_place(&host, &b, &founder, &settings()).unwrap();
-    let (endpoint, gossip) = host_transport.space_parts().unwrap();
+    let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &settings()).unwrap();
+    // The space host spawns on the runtime it is started in (murm 348110d).
+    let (endpoint, gossip) = {
+        let _entered = runtime.enter();
+        host_transport.space_parts().unwrap()
+    };
     let host_lanes = runtime
         .block_on(async {
             let moot = host_open
@@ -358,7 +366,11 @@ fn a_partition_heals_and_both_sides_converge() {
     expect_authored(&updates, 2);
 
     // Heal: the host rejoins and catches up on what it missed.
-    let (endpoint, gossip) = host_transport.space_parts().unwrap();
+    // The space host spawns on the runtime it is started in (murm 348110d).
+    let (endpoint, gossip) = {
+        let _entered = runtime.enter();
+        host_transport.space_parts().unwrap()
+    };
     let rejoined = runtime
         .block_on(async {
             let moot = host_open

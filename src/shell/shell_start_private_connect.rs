@@ -25,6 +25,7 @@ impl Shell {
         match crate::custody_binding::Setup::connect(
             self.custody_generation.clone(),
             self.custody_wake.clone(),
+            self.custody_device_label.clone(),
         ) {
             Ok((setup, events)) => self.custody_setup = Some((setup, events)),
             Err(error) => {

@@ -105,7 +105,7 @@ fn board() -> JobBoard {
     .expect("W0 Chronicle fixture parses");
     JobBoard::fold_from_snapshot(
         [0; 32],
-        &JobBoardSnapshot { jobs: fixture.jobs },
+        &JobBoardSnapshot { jobs: fixture.jobs, devices: None },
         std::iter::empty(),
     )
 }

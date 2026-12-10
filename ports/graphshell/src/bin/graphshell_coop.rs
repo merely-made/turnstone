@@ -258,6 +258,8 @@ struct Args {
     invitation: PathBuf,
     contact: PathBuf,
     scenario: Option<PathBuf>,
+    /// This machine's name for custody (persona document D97).
+    device_label: Option<String>,
 }
 fn args() -> Result<Args, String> {
     let mut it = std::env::args().skip(1);
@@ -270,6 +272,7 @@ fn args() -> Result<Args, String> {
         invitation: PathBuf::new(),
         contact: PathBuf::new(),
         scenario: None,
+        device_label: None,
     };
     while let Some(k) = it.next() {
         let value = it.next().ok_or("option needs a value")?;
@@ -284,16 +287,17 @@ fn args() -> Result<Args, String> {
             "--invitation" => a.invitation = value.into(),
             "--contact" => a.contact = value.into(),
             "--scenario" => a.scenario = Some(value.into()),
+            "--device-label" => a.device_label = Some(value),
             _ => return Err(format!("unknown option {k}")),
         }
     }
     if !["owner", "guest", "contact", "new-graph", "list"].contains(&a.mode.as_str()) {
-        return Err("usage: graphshell-coop owner --store DB --graph UUID --handoff DIR | guest --invitation FILE --contact FILE --handoff DIR | contact --handoff DIR | new-graph|list --store DB".into());
+        return Err("usage: graphshell-coop owner --store DB --graph UUID --handoff DIR | guest --invitation FILE --contact FILE --handoff DIR | contact --handoff DIR | new-graph|list --store DB; any mode takes --device-label NAME".into());
     }
     Ok(a)
 }
 fn worker(a: Args, rx: mpsc::Receiver<Command>, tx: mpsc::Sender<Update>) -> Result<(), String> {
-    let identity = network::identity()?;
+    let identity = network::identity(a.device_label.clone())?;
     let root = coop::hex(&identity.master_public_key().to_bytes());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -516,7 +520,7 @@ fn main() {
 fn start() -> Result<(), String> {
     let a = args()?;
     if a.mode == "contact" {
-        let identity = network::identity()?;
+        let identity = network::identity(a.device_label.clone())?;
         network::write_json(
             &a.handoff.join("identity.json"),
             &Contact::create(&*identity, &coop::TERMS)?,
@@ -524,7 +528,7 @@ fn start() -> Result<(), String> {
         return Ok(());
     }
     if a.mode == "new-graph" || a.mode == "list" {
-        let identity = network::identity()?;
+        let identity = network::identity(a.device_label.clone())?;
         let backend = RedbBackend::open(&a.store).map_err(|e| e.to_string())?;
         let sessions = crate::MereSessions::new(backend);
         if a.mode == "list" {
