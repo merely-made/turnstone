@@ -132,6 +132,7 @@ mod peer_edition;
 mod personae_surface;
 pub mod place;
 mod place_service;
+mod places_pane;
 pub mod producer_retention;
 #[cfg(feature = "peers")]
 mod publish_pane;

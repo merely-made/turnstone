@@ -165,7 +165,6 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::BeginInviteToPlaceAsReader
         | Action::BeginJoinPlaceFile
         | Action::BeginSendPlaceMessage
-        | Action::ShowPlaceStatus
         | Action::ShowPackStatus
         | Action::ModProject(..)
         | Action::RunPackCommand { .. }

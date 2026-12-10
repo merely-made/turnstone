@@ -14,7 +14,4 @@ pub enum OmnibarMode {
     CatalogueSites {subject:Option<u8>},
     /// Search private source captures attached in the current session.
     SavedSources,
-    /// Filter the active place's local status observations. Still a mode:
-    /// the Places view D36 names for it does not exist yet.
-    PlaceStatus,
 }

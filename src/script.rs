@@ -305,6 +305,7 @@ fn pane_kind(pane: &str) -> Option<PaneKindId> {
         "workbench" => Some(PaneKindId::new(kind::WORKBENCH)),
         "settings" => Some(PaneKindId::new(kind::SETTINGS)),
         "arrange" => Some(PaneKindId::new(kind::ARRANGE)),
+        "places" => Some(PaneKindId::new(kind::PLACES)),
         "publishing" => Some(PaneKindId::new(kind::PUBLISHING)),
         "shared-knot" => Some(PaneKindId::new(kind::SHARED_KNOT)),
         _ => None,

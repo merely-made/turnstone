@@ -68,7 +68,6 @@ fn gate_management_resists_even_a_total_app_grant() {
         Action::LeavePlace,
         Action::ReconnectPlace,
         Action::RejoinPlace,
-        Action::ShowPlaceStatus,
         Action::ConfirmInstallDenizen,
         Action::OpenThemeWorkshop,
         Action::OpenAlembicWorkshop,

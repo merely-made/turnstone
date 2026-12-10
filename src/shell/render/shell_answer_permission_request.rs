@@ -369,6 +369,17 @@ impl Shell {
                 pane.sync(self.app.shell_transcript(), pw, ph);
                 pane.scene(rw, rh, scale)
             },
+            Some(PaneContent::Registered(kind)) if kind.as_str() == crate::panes::kind::PLACES => {
+                // Reads the place state each frame, so a refresh that lands
+                // while the tab is open is what the next frame shows.
+                let pane = self
+                    .renderers
+                    .places
+                    .entry(pane_id)
+                    .or_insert_with(|| crate::places_pane::PlacesPane::new_in(mount()));
+                pane.sync(&self.app, pw, ph);
+                pane.scene(rw, rh, scale)
+            },
             Some(PaneContent::Registered(kind)) if kind.as_str() == crate::panes::kind::ARRANGE => {
                 let pane = self
                     .renderers

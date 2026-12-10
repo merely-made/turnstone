@@ -49,7 +49,7 @@ settle 10
 # folded through resync after the lane watcher's nudge.
 wait-status 3000 Retained history: 0 shared nodes, 2 messages
 
-act Place status
+act Open Places pane
 settle 10
 capture founder_status
 record-place founder_phase1
@@ -116,9 +116,8 @@ wait-status 600 Retained history: 1 shared nodes
 # status refresh still retains exactly one shared node, and that resync would
 # have folded any operation that had actually left the reader.
 wait-file 6000 ${EXCHANGE}\reader.finished
-act Place status
+act Open Places pane
 settle 30
-key escape
 wait-status 60 Retained history: 1 shared nodes
 
 # Reading (mere design_docs/mere_docs/implementation_strategy/2026-09-16_
@@ -185,7 +184,7 @@ touch ${EXCHANGE}\founder.edited
 wait-file 6000 ${EXCHANGE}\knot.done
 wait-file 6000 ${EXCHANGE}\reader_knot.finished
 
-act Place status
+act Open Places pane
 settle 10
 capture founder_final
 record-place founder_final

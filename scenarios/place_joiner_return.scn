@@ -123,7 +123,7 @@ touch ${EXCHANGE}\knot.done
 wait-knot 6000 unavailable
 capture joiner_unavailable
 
-act Place status
+act Open Places pane
 settle 10
 capture joiner_return
 record-place joiner_return

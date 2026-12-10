@@ -45,6 +45,7 @@ pub mod kind {
     pub const FROZEN_PROJECTION: &str = "turnstone.frozen-projection";
     pub const SETTINGS: &str = "turnstone.settings";
     pub const ARRANGE: &str = "turnstone.arrange";
+    pub const PLACES: &str = "turnstone.places";
     pub const TRANSCRIPT: &str = "turnstone.transcript";
 }
 
@@ -142,6 +143,7 @@ pub enum PaneRenderer {
     Settings,
     Transcript,
     Arrange,
+    Places,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -536,6 +538,23 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Arrange pane")
         }),
         Some(|| PaneContent::Registered(PaneKindId::new(kind::ARRANGE)))
+    )),
+    // The place's status rows (D45, D49), in the slot Trail left (D48). One
+    // per space: the place is the session's, so a second copy adds nothing.
+    drawer(pane!(
+        kind::PLACES,
+        "Places",
+        PaneSourceShape::fixed(&[FixedSourceKind::Application]),
+        PaneMultiplicity::PerSpace,
+        capabilities(false, false, NONE),
+        "turnstone.places.config",
+        "turnstone.places.view",
+        PaneRenderer::Places,
+        Some(PanePaletteEntry {
+            order: 83,
+            label: Cow::Borrowed("Open Places pane")
+        }),
+        Some(|| PaneContent::Registered(PaneKindId::new(kind::PLACES)))
     )),
     pane!(
         kind::TRANSCRIPT,

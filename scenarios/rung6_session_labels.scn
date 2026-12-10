@@ -20,6 +20,7 @@ settle 5
 assert ask open
 assert ask-text Enter to rename this session
 assert omnibar closed
+capture 01b_rename_ask
 type Research
 key enter
 settle 5

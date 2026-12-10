@@ -91,6 +91,13 @@ impl Shell {
                         }
                     },
                     Some(PaneContent::Registered(kind))
+                        if kind.as_str() == crate::panes::kind::PLACES =>
+                    {
+                        if let Some(pane) = self.renderers.places.get(&id) {
+                            guards.push(("places", rect, pane.dom_ref()));
+                        }
+                    },
+                    Some(PaneContent::Registered(kind))
                         if kind.as_str() == crate::panes::kind::PUBLISHING =>
                     {
                         if let Some(pane) = self.renderers.publish.get(&id) {

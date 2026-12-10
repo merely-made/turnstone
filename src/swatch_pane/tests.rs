@@ -408,3 +408,25 @@ fn minimap_nodes_color_by_content_state() {
         .unwrap();
     assert_eq!(node.kind, NodeState::Open, "live content reads open");
 }
+
+/// D47: a wheel over a composed sections column scrolls it when it overflows,
+/// even with no neighborhood or linked records (the Overview's Removed rows).
+#[test]
+fn wheel_scrolls_an_overflowing_composed_sections_column() {
+    let (mut pane, app) = diagnostic_fixture();
+    let first = diagnostic_dom_node(&pane, "apparatus/fixture/record/0");
+    let before = pane.layout.visible_rect(&pane.dom.borrow(), first);
+    assert!(pane.runner.state().neighborhood.is_none());
+    assert!(
+        pane.scroll_inspection_at((20.0, 390.0), -60.0),
+        "a wheel over an overflowing sections column must scroll it"
+    );
+    pane.sync(&app, 480.0, 400.0);
+    pane.scene(480, 400, 1.0);
+    let after = pane.layout.visible_rect(&pane.dom.borrow(), first);
+    assert_ne!(before, after, "the rows moved");
+    assert!(
+        !pane.scroll_inspection_at((20.0, 5.0), -60.0),
+        "a wheel above the column (over the swatch) is not taken"
+    );
+}

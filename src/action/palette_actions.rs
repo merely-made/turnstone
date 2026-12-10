@@ -140,7 +140,6 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Leave place", Action::LeavePlace),
         ("Reconnect place", Action::ReconnectPlace),
         ("Rejoin place", Action::RejoinPlace),
-        ("Place status", Action::ShowPlaceStatus),
     ]);
 
     let mut rows: Vec<(String, Action)> = actions

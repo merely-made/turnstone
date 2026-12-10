@@ -13,6 +13,7 @@ pub(super) fn pane_selector_family(content: Option<&crate::panes::PaneContent>) 
             crate::panes::kind::TRANSCRIPT => "transcript",
             crate::panes::kind::SETTINGS => "settings",
             crate::panes::kind::ARRANGE => "arrange",
+            crate::panes::kind::PLACES => "places",
             crate::panes::kind::PUBLISHING => "publishing",
             crate::panes::kind::SHARED_KNOT => "shared-knot",
             crate::panes::kind::DEVICE_RECEIPTS => "device-receipts",

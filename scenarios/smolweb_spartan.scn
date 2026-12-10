@@ -11,8 +11,10 @@ assert content-live
 assert surface content
 capture 01_spartan_prompt
 
-# The prompt is the first content row in the retained Spartan document.
-click surface:content role:link Submit acceptance body
+# The prompt is the first content row in the retained Spartan document. A Spartan
+# prompt line (=:) is a submission, so the document exposes it as a button, not a link
+# (document-lanes smolweb/a11y/building.rs: Focus::Submit => Button).
+click surface:content role:button Submit acceptance body
 assert ask open
 assert event smolweb-submission-composed spartan://127.0.0.1:30001/submit
 insert Spartan acceptance

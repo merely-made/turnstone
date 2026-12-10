@@ -36,9 +36,15 @@ capture 01_removed
 # and centered; Removed derives away (the record is still staged). The drawer
 # is short and Recent comes first, so the Removed rows sit below the fold:
 # scroll the Overview down to them before the click.
-scroll 760 400 600
+scroll 760 400 -600
 settle 5
 capture 01b_scrolled_to_removed
+# A taller window shows Recent, This node and Removed together.
+resize 700 760
+settle 20
+scroll 1000 1200 1200
+settle 5
+capture 01c_overview_all_sections
 click-row Recover example
 settle 40
 assert event node-recovered

@@ -1,0 +1,42 @@
+# Copyright 2026 Mark Alan Boykin
+# SPDX-License-Identifier: MPL-2.0
+#
+# Drawer presentation, headed. A wide window docks Inspect beside the
+# Stage at the Drawer width; a narrow one opens it as an overlay whose close
+# button dismisses it; dragging the docked divider changes the width.
+# Coordinates are window pixels (scale 2: resize is in logical pixels).
+# Not asserted, because the runner has no snapshot field for it: the docked
+# flag and the saved Drawer width. The captures show both.
+settle 30
+key escape
+
+# Wide: 1100 logical px docks the drawer beside the Stage.
+resize 1100 700
+settle 20
+act Open Inspector pane
+settle 20
+assert node role:separator Resize panes at divider 1
+capture 01_docked_wide
+
+# Drag the docked divider 120 physical px left: the drawer gets wider.
+press-at 1560 700
+move-at 1500 700
+move-at 1440 700
+release-at 1440 700
+settle 20
+capture 02_docked_dragged_wider
+
+# Narrow: 800 logical px cannot dock, so the drawer is an overlay with a
+# close button at its header's right edge.
+resize 800 600
+settle 20
+capture 03_narrow_drawer_hidden
+act Open Inspector pane
+settle 20
+capture 04_overlay_open
+
+# The close row on top of the overlay dismisses it.
+click role:button Close Drawer
+settle 20
+capture 05_overlay_closed
+log drawer dock receipt complete

@@ -8,7 +8,7 @@
 //! input to the same retained layout that paints and hit-tests the furniture.
 use tabard::{FontRole, ThemePresentation, Typography};
 
-const INTERFACE: &str = ".frisket-tab,.frisket-label,.frisket-close";
+const INTERFACE: &str = ".frisket-tab,.frisket-label,.frisket-close,.frisket-panel-close";
 
 pub(crate) fn interface_font_properties(
     fonts: &tabard::FontPreferences,
@@ -76,6 +76,14 @@ pub(crate) fn stylesheet(
         20.0 * zoom,
         2.0 * zoom,
     );
+    // The overlay Drawer: a panel over the Stage with its close row on top.
+    sheet.push_str(&format!(
+        ".frisket-open-panel {{ box-sizing:border-box; background:var(--tabard-color-bg); border-left:1px solid var(--tabard-color-surface-2); }}\n\
+        .frisket-panel-close {{ box-sizing:border-box; padding:{:.2}px {:.2}px; text-align:right; font-size:{:.2}px; line-height:1.2; color:var(--tabard-color-text-dim); background:var(--tabard-color-surface); border:0; border-bottom:1px solid var(--tabard-color-surface-2); }}\n",
+        4.0 * zoom,
+        8.0 * zoom,
+        cambium::ShellMetrics::INTERFACE_FONT_SIZE * zoom,
+    ));
     sheet.push_str("[data-frame-focus=true]{outline:2px solid var(--tabard-color-primary);outline-offset:-2px;}\n");
     // Only Interface is adopted here. Reading/Code belong to pane bodies.
     // Keep all variables available to explicit CSS, but bind only Interface.

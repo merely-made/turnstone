@@ -283,6 +283,7 @@ pub(super) fn append_window_navigation(
             for (mark, label, id) in [
                 ("ⓘ", "Inspect", crate::panes::kind::INSPECTOR),
                 ("⊟", "Arrange", crate::panes::kind::ARRANGE),
+                ("⌂", "Places", crate::panes::kind::PLACES),
             ] {
                 let visible = tool_visible(state, id);
                 tools.push(activity_button(

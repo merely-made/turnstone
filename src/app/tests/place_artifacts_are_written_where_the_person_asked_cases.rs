@@ -413,31 +413,23 @@ fn a_profile_with_no_vault_still_registers_a_knot_engine() {
     );
 }
 
-/// Why run 23's reader could not click a Roster row (`click-row field.knot`
-/// and a coordinate click on the same pixels both left focus on reader.html).
-/// `Place status` opens the omnibar and leaves it open; `Shell::deliver_press`
-/// (src/shell/input.rs) consumes the next press to dismiss it, so the row
-/// never sees a click. The row path itself is sound — see
-/// `cambium_pane::tests::a_row_in_a_long_narrow_roster_navigates_to_its_own_url`.
-/// A scenario that has run `act Place status` must `key escape` before any
-/// click verb.
+/// Run 23's reader could not click a Roster row because `Place status` left
+/// the omnibar open, and the next press only dismissed it. Place status is
+/// the Places pane now, a drawer tab: summoning it never opens the omnibar, so
+/// no scenario step has to put it away before a click.
 #[test]
-fn place_status_leaves_the_omnibar_open_over_a_pane_open() {
+fn the_places_pane_opens_without_taking_the_omnibar() {
     let mut app = App::test_stub();
-    app.update(Action::ShowPlaceStatus);
-    assert!(app.omnibar.open, "Place status shows in the omnibar");
-
-    // Opening a pane afterwards does not put it away, so the omnibar is still
-    // standing when the next pointer press arrives.
-    let open_roster = app
-        .available_actions()
-        .into_iter()
-        .find(|(label, _)| label == "Open Roster pane")
-        .map(|(_, action)| action)
-        .expect("the Roster pane is in the palette");
-    app.update(open_roster);
+    app.update(Action::SummonPane(crate::panes::PaneKindId::new(
+        crate::panes::kind::PLACES,
+    )));
+    assert!(!app.omnibar.open, "Places is a pane, not an omnibar mode");
     assert!(
-        app.omnibar.open,
-        "opening a pane does not dismiss the omnibar; the next press does"
+        app.frisket.iter_leaves().any(|(_, content, _)| matches!(
+            content,
+            crate::panes::PaneContent::Registered(kind)
+                if kind.as_str() == crate::panes::kind::PLACES
+        )),
+        "the Places pane is open"
     );
 }

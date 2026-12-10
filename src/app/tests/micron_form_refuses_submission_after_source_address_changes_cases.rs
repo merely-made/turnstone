@@ -51,12 +51,13 @@ fn micron_form_refuses_submission_after_source_address_changes() {
 }
 
 #[test]
-fn place_status_refresh_is_local_filtered_and_generation_scoped() {
+fn place_status_refresh_is_local_and_generation_scoped() {
     use crate::place::{
         OfflinePlaceSnapshot, PlaceLaneSnapshot, PlacePermissionSnapshot, PlaceSyncSnapshot,
     };
     let mut app = App::test_stub();
-    let effects = app.update(Action::ShowPlaceStatus);
+    let places = || Action::SummonPane(crate::panes::PaneKindId::new(crate::panes::kind::PLACES));
+    let effects = app.update(places());
     assert!(
         !effects
             .iter()
@@ -79,7 +80,7 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
         generation: 8,
         snapshot: OfflinePlaceSnapshot::default(),
     };
-    let effects = app.update(Action::ShowPlaceStatus);
+    let effects = app.update(places());
     assert!(effects.contains(&Effect::ResyncPlace {
         session: app.session_id,
         generation: 8
@@ -90,7 +91,6 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
             .any(|effect| matches!(effect, Effect::ReconnectPlace { .. }))
     );
     assert!(crate::observe::snapshot(&app).place_status[0].contains("retained data only"));
-    app.update(Action::OmnibarInsert("flora".into()));
     let current = OfflinePlaceSnapshot {
         sync: Some(PlaceSyncSnapshot {
             lanes: vec![PlaceLaneSnapshot {
@@ -115,9 +115,12 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
         generation: 8,
         result: Ok(current),
     });
-    assert!(app.omnibar.suggestions.iter().any(|row| matches!(row,
-        crate::ui::Suggestion::Prompt(text) if text == "Flora: idle; 2 rounds; 3 accepted ops")));
     let observed = crate::observe::snapshot(&app).place_status;
+    assert!(
+        observed
+            .iter()
+            .any(|line| line == "Flora: idle; 2 rounds; 3 accepted ops")
+    );
     assert!(observed[0].contains("peer reachability unknown"));
     assert!(
         observed
@@ -144,9 +147,8 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
         result: Err("refresh failed".into()),
     });
     assert!(crate::observe::snapshot(&app).place_status[0].contains("refresh failed"));
-    app.update(Action::ShowPlaceStatus);
-    assert!(app.omnibar.suggestions.iter().any(|row| matches!(row,
-        crate::ui::Suggestion::Prompt(text) if text.contains("refresh failed"))));
+    // The Places pane reads the same lines, so it is a view, not a mode.
+    assert!(!app.omnibar.open);
 }
 
 #[test]

@@ -247,6 +247,15 @@ impl App {
     /// releasing the bin store (open files block the rename on Windows) and
     /// BEFORE adopting the next session. Returns whether the trash move ran.
     pub fn apply_trash(&mut self, closing: crate::panes::SessionId) -> bool {
+        // The closing session's writer lease holds `.turnstone-session-writer.lock`
+        // open inside the directory being renamed; release it first (the next
+        // session takes its own lease in `adopt_session`).
+        let root_graph = self.sessions.get(closing).map(|m| m.root_graph_id);
+        if let Some(runtime) = root_graph.and_then(|graph| self.graph_runtimes.get_mut(graph))
+            && runtime.session == Some(closing)
+        {
+            runtime.persistence.release_writer();
+        }
         match self.sessions.move_to_trash(closing) {
             Ok(true) => {
                 self.trash = self.sessions.list_trash();

@@ -320,8 +320,6 @@ pub enum Action {
     /// Reconnect a locally left place, clearing its left mark. Valid only
     /// from `PlaceState::Left`.
     RejoinPlace,
-    /// Inspect the current place and request fresh local sync observations.
-    ShowPlaceStatus,
     /// Run a command pack's command (command packs CP4). Its requests lower
     /// through this same spine, each checked against the pack's grants.
     RunPackCommand {

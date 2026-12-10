@@ -312,7 +312,6 @@ impl App {
             Action::LeavePlace => self.leave_place(),
             Action::ReconnectPlace => self.reconnect_place(),
             Action::RejoinPlace => self.rejoin_place(),
-            Action::ShowPlaceStatus => self.open_place_status(),
             Action::ShowPackStatus => self.open_pack_status(),
             Action::ModProject(step) => self.run_mod_project(step),
             Action::RunPackCommand { id } => self.run_pack_command(id),
@@ -461,7 +460,14 @@ impl App {
             // Pane tree ops (rung 5 slice C). Each mutates the frisket layout and
             // persists it (SaveSession writes frame.json), so the arrangement
             // survives a restart. Maximize is view state, not persisted.
-            Action::SummonPane(kind) => self.summon_pane(kind),
+            Action::SummonPane(kind) => {
+                let places = kind.as_str() == crate::panes::kind::PLACES;
+                let mut effects = self.summon_pane(kind);
+                if places {
+                    effects.extend(self.refresh_place_status());
+                }
+                effects
+            },
             Action::ShowDownloads => self.show_overview_section("downloads", &[]),
             // Overview at History (D47): Recent, this node's addresses, Removed.
             Action::ShowHistory => {

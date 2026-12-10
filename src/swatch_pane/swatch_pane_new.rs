@@ -124,15 +124,8 @@ impl SwatchPane {
     }
 
     fn inspection_scroll_root(&self, dom: &ScriptedDom) -> Option<NodeId> {
-        let state = self.runner.state();
-        if state.neighborhood.is_none()
-            && !state
-                .sections
-                .iter()
-                .any(|(id, _, _)| *id == "linked-records")
-        {
-            return None;
-        }
+        // The column exists only when sections are composed, so any pane that
+        // has one scrolls it (neighborhood, linked records, Overview sections).
         let root = self
             .mount
             .as_ref()

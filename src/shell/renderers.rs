@@ -70,6 +70,8 @@ pub(crate) struct PaneRenderers {
         HashMap<PaneId, crate::frozen_projection_pane::FrozenProjectionPane>,
     /// The Shell Transcript pane: the ledger's visible projection.
     pub(crate) transcript: HashMap<PaneId, crate::transcript_pane::TranscriptPane>,
+    /// The Places pane: the place's status rows and a founder's revoke rows.
+    pub(crate) places: HashMap<PaneId, crate::places_pane::PlacesPane>,
     /// The Overmap pane (O1): the switcher as a graph view.
     pub(crate) overmap: HashMap<PaneId, crate::swatch_pane::SwatchPane>,
 }
@@ -97,7 +99,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
     }
     pub(crate) fn blur_inline(&mut self, pane: PaneId) {
@@ -115,7 +118,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
     }
     pub(crate) fn inline_accepts_text(&self, pane: PaneId) -> bool {
@@ -133,7 +137,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         false
     }
@@ -152,7 +157,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         None
     }
@@ -173,7 +179,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         None
     }
@@ -194,7 +201,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         false
     }
@@ -219,7 +227,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         Ok(None)
     }
@@ -241,7 +250,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         roots
     }
@@ -264,7 +274,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
         None
     }
@@ -285,7 +296,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
     }
     pub(crate) fn unbind_inline(&mut self, pane: PaneId) {
@@ -305,7 +317,8 @@ impl PaneRenderers {
             shared_knot,
             device_receipts,
             frozen_projection,
-            transcript
+            transcript,
+            places
         );
     }
     /// Drop every renderer belonging to `pane`.
@@ -333,6 +346,7 @@ impl PaneRenderers {
             frozen_projection,
             overmap,
             transcript,
+            places,
         } = self;
         // Destructured on purpose: adding an eleventh map makes this fail to
         // compile until it is named here, which a list of `self.x.remove(..)`
@@ -351,6 +365,7 @@ impl PaneRenderers {
         frozen_projection.remove(&pane);
         overmap.remove(&pane);
         transcript.remove(&pane);
+        places.remove(&pane);
     }
 
     /// Deliver a wheel delta to whichever renderer holds `pane`.
@@ -390,6 +405,7 @@ impl PaneRenderers {
             publish,
             shared_knot,
             transcript,
+            places,
         );
         false
     }
@@ -419,6 +435,7 @@ impl PaneRenderers {
             publish,
             shared_knot,
             transcript,
+            places,
         );
         false
     }
@@ -445,7 +462,8 @@ impl PaneRenderers {
                 arrange,
                 publish,
                 shared_knot,
-                transcript
+                transcript,
+                places
             );
             false
         })
@@ -468,6 +486,7 @@ impl PaneRenderers {
             + self.frozen_projection.len()
             + self.overmap.len()
             + self.transcript.len()
+            + self.places.len()
     }
 }
 

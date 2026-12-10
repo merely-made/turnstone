@@ -129,6 +129,18 @@ impl<P: Copy> SessionPersistence<P> {
         Self::Refused { directory, reason }
     }
 
+    /// Drop this runtime's writer lease because its session directory is about
+    /// to move (closing a session). Open handles block that rename on Windows.
+    /// The runtime is left unbound, so it cannot write the moved directory; the
+    /// lease still guards every directory that is live. True if a lease was held.
+    pub(crate) fn release_writer(&mut self) -> bool {
+        let held = matches!(self, Self::Writable { _lease: Some(_), .. });
+        if held {
+            *self = Self::Unbound;
+        }
+        held
+    }
+
     pub(crate) fn owns_directory(&self, directory: &Path) -> bool {
         matches!(self, Self::Writable { directory: owner, _lease: Some(_), .. } if owner == directory)
     }
@@ -244,6 +256,18 @@ mod tests {
         drop(lease);
         assert!(SessionWriteLease::acquire(root.path()).is_err());
         drop(shared);
+        assert!(SessionWriteLease::acquire(root.path()).is_ok());
+    }
+
+    #[test]
+    fn releasing_the_writer_frees_the_directory_and_blocks_further_writes() {
+        let root = tempfile::tempdir().unwrap();
+        let mut persistence =
+            SessionPersistence::<u8>::writable(root.path().to_path_buf(), None).unwrap();
+        assert!(SessionWriteLease::acquire(root.path()).is_err());
+        assert!(persistence.release_writer());
+        assert!(!persistence.owns_directory(root.path()));
+        assert!(!persistence.release_writer(), "nothing left to release");
         assert!(SessionWriteLease::acquire(root.path()).is_ok());
     }
 

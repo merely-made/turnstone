@@ -250,7 +250,7 @@ pub fn drawer_presentation(
                 anchor: found.anchor,
                 min_width: 0.0,
                 collapsed: Some(CollapsedStack {
-                    label: "Tools".into(),
+                    label: "Drawer".into(),
                     rail_width: frame.overlay_rail.max(0.0),
                     open: frame.overlay_open,
                     drawer: Some(DrawerGeometry {

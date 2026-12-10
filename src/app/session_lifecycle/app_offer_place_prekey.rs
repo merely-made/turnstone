@@ -342,6 +342,19 @@ impl App {
         }]
     }
 
+    /// Revealing the Places pane asks for a fresh local snapshot of an open
+    /// place, as the retired status mode did: the rows are from the last
+    /// refresh, and nothing is dialled.
+    pub(crate) fn refresh_place_status(&mut self) -> Vec<Effect> {
+        match self.place {
+            crate::place::PlaceState::Offline { generation, .. } => vec![Effect::ResyncPlace {
+                session: self.session_id,
+                generation,
+            }],
+            _ => Vec::new(),
+        }
+    }
+
     /// Ask the worker to re-fold what the lanes have drained in.
     pub fn resync_place(&mut self) -> Vec<Effect> {
         let Some(generation) = self.place.generation() else {

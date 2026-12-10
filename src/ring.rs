@@ -355,7 +355,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | LeavePlace
         | ReconnectPlace
         | RejoinPlace
-        | ShowPlaceStatus
         | ShowPackStatus
         | ModProject(..)
         | RunPackCommand { .. }
@@ -419,7 +418,6 @@ pub fn emit_allowed(
             Action::LeavePlace => "leaving a place",
             Action::ReconnectPlace => "reconnecting a place",
             Action::RejoinPlace => "rejoining a left place",
-            Action::ShowPlaceStatus => "inspecting place status",
             Action::CopyLocalRendezvous => "copying the local rendezvous",
             Action::CopyText(_) => "copying to the clipboard",
             Action::SubscribeFocusedFeed { .. }
@@ -569,7 +567,6 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "leave-place" => Action::LeavePlace,
         "reconnect-place" => Action::ReconnectPlace,
         "rejoin-place" => Action::RejoinPlace,
-        "place-status" => Action::ShowPlaceStatus,
         "delete-focused-node" => Action::DeleteFocusedNode,
         "recover-deleted-node" => Action::RecoverDeletedNode(member(payload)?),
         "empty-recycle-bin" => Action::EmptyRecycleBin,

@@ -61,13 +61,12 @@ assert event place-refused
 # Still one shared node: the refused write added nothing.
 wait-status 60 Retained history: 1 shared nodes
 
-act Place status
+act Open Places pane
 settle 10
 capture reader_refused
 record-place reader
-# The status view stays open after its capture, and the next press only
-# dismisses it; close it before any row click below.
-key escape
+# Places is a drawer tab, not an omnibar mode: nothing is left open that a
+# later press would have to dismiss first.
 settle 5
 
 # Signal the founder that this leg is complete; the founder is waiting on

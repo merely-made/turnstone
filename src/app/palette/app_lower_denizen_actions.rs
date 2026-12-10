@@ -537,7 +537,7 @@ impl App {
 
     /// One revoke row per other member, offered only to a profile that
     /// manages the open place.
-    pub(in super::super) fn place_member_actions(&self) -> Vec<(String, Action)> {
+    pub(crate) fn place_member_actions(&self) -> Vec<(String, Action)> {
         use crate::place::{PlaceMemberAccess, PlaceState};
         let PlaceState::Offline { snapshot, .. } = &self.place else {
             return Vec::new();

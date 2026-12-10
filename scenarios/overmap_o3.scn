@@ -22,6 +22,10 @@ settle 15
 assert row Recover session
 capture 01_removed_session_row
 
+# Removed sits below Recent in the short drawer: wheel down to reach it.
+scroll 760 400 -600
+settle 5
+capture 01b_scrolled_to_removed
 click-row Recover session
 settle 40
 assert event session-recovered

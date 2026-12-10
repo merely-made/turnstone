@@ -259,6 +259,11 @@ impl Shell {
                     }
                 }
             },
+            PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::PLACES => {
+                if let Some(pane) = self.renderers.places.get_mut(&pane_id) {
+                    out.extend(input!(pane).into_iter().map(crate::places_pane::PlacesIntent::into_action));
+                }
+            },
             PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::TRANSCRIPT => {
                 if let Some(pane) = self.renderers.transcript.get_mut(&pane_id) {
                     for action in input!(pane) {
