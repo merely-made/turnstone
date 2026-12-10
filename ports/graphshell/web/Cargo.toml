@@ -87,6 +87,8 @@ kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.c
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas"] }
 pictograph = { git = "https://github.com/merely-made/emblem.git", branch = "main", default-features = false }
 incipit = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["graph"] }
+# Access records the history pane and capture query (`incipit_session::access`).
+incipit-session = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # The core profile's relation ids (`web_graphs`), as the canvas names them.
 mere = { git = "https://github.com/merely-made/mere.git", branch = "main", default-features = false }
 # `indexeddb` supplies the browser realization of muniment's byte-store seam,

@@ -63,12 +63,12 @@ pub(super) fn popup(page: &TreePage) -> Option<Child> {
             page.instrument.navigation.start,
             RELATIONSHIPS_PAGE_SIZE,
             |row| {
-                let target = row.target;
+                let target = row.target.clone();
                 shell_navigation_item(
                     row.title.clone(),
                     relationship_detail(row),
                     ShellControl::default(),
-                    move |page: &mut TreePage, _| { super::focus_card::related(page,target); },
+                    move |page: &mut TreePage, _| { super::focus_card::related(page, target.clone()); },
                 )
             },
             |page: &mut TreePage, start| {
