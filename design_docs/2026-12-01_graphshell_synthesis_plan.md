@@ -265,6 +265,36 @@ Mark was asked how the overlay drawer reopens with the Activity Rail off, and wa
 
   Links: area panes · refines graphshell-synthesis D34 · plans graphshell-synthesis P2 · summary no edge strip; the bar, palette and chords reopen the overlay drawer
 
+- **D43. A visit's device id is the roster's, saved after the first unlock (Mark, 2026-12-10).**
+
+Mark was asked where an `AccessRecord`'s device id comes from, where the roster's device id is random and sealed in custody, Dramatis also derives a separate id from the machine name for SSH grants, and Turnstone held none, and chose “Roster device id, saved after unlock”. Turnstone reads the roster's device id once custody is unlocked and keeps the plain id in its profile, so later visits carry it while custody is locked. Visits written before a device is enrolled carry a placeholder.
+
+  Links: area trail · refines graphshell-synthesis D37 · plans graphshell-synthesis P5 · summary a visit's device is the roster's device id, kept in the profile after the first unlock
+
+- **D44. Guests receive no visits until a guest view shows them (Mark, 2026-12-10).**
+
+Mark was asked what a co-op guest receives for each visit, where guests get a node's id, address and title today and no guest view displays visits, and chose “Nothing until a guest view shows it”. Co-op data is unchanged. D40 stands as the rule for what a guest may see, and is built with the first guest view that displays visits.
+
+  Links: area trail · refines graphshell-synthesis D40 · plans graphshell-synthesis P5 · summary co-op data carries no visits until a guest view displays them
+
+- **D45. Place status gets a Places pane (Mark, 2026-12-10).**
+
+Mark was asked where Place status lives until a Places view exists, and was offered read-only rows in Settings or keeping the Omnibar mode, and chose “Build a Places pane now”. A Places pane holds Place status, and the `PlaceStatus` Omnibar mode goes, which leaves the four lanes D36 names. What else the pane lists and whether it sits on the Rail are still to be ruled.
+
+  Links: area panes · refines graphshell-synthesis D36 · plans graphshell-synthesis P2 · summary Place status lives in a Places pane; the Omnibar keeps four modes
+
+- **D46. A graph pane publishes its controls (Mark, 2026-12-10).**
+
+Mark was asked how Arrange reaches a resident or invited graph, and was offered Turnstone calling the graph directly or keeping the pane's own toolbar, and chose “The graph pane publishes its controls”. A graph pane lists its controls through Cambium's surface contract, the way it publishes its record (D4, D7), and the native pane shows and submits them. The inner toolbar goes once its controls are published.
+
+  Links: area panes · draws on graphshell-synthesis D4 · draws on graphshell-synthesis D7 · plans graphshell-synthesis P3 · summary graph panes publish their controls through the surface contract; native panes show and submit them
+
+- **D47. Trail is retired; Overview holds history (Mark, 2026-12-10).**
+
+Mark was asked whether to retire the Trail pane, where Trail lists Recent, This node and Removed and Overview already composes Recent and Removed from the same gathers, and chose “Retire Trail; Overview holds it”. Trail leaves the Rail, the drawer and the palette. Recent and Removed stay Overview sections, this-node history joins them, and a graph pane's kept-page search goes to the Omnibar. Mark also noted that Overview, with the minimap and history together, is the place for a timeline replay; that is an idea, not yet a plan item.
+
+  Links: area panes · refines graphshell-synthesis D42 · plans graphshell-synthesis P3 · summary the Trail pane is retired; Overview holds Recent, This node and Removed, and kept-page search goes to the Omnibar
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
