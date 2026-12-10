@@ -381,7 +381,7 @@ mod tests {
         .expect("W0 Chronicle fixture parses");
         mesh::JobBoard::fold_from_snapshot(
             [0; 32],
-            &mesh::JobBoardSnapshot { jobs: fixture.jobs },
+            &mesh::JobBoardSnapshot { jobs: fixture.jobs, devices: None },
             std::iter::empty(),
         )
     }

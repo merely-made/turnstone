@@ -36,6 +36,9 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
         fn carrier(&self, label: &str) -> Result<identity::DeviceKeypair, String> {
             self.0.carrier(label)
         }
+        fn documents(&self, label: &str) -> Result<(String, String), String> {
+            self.0.documents(label)
+        }
     }
     let root = tempfile::tempdir().unwrap();
     let host = root.path().join("host");

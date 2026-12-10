@@ -419,7 +419,7 @@ fn distillery_chronicle_observer() -> Result<ChronicleObserver, Box<dyn std::err
     ))?;
     let board = mesh::JobBoard::fold_from_snapshot(
         [0; 32],
-        &mesh::JobBoardSnapshot { jobs: fixture.jobs },
+        &mesh::JobBoardSnapshot { jobs: fixture.jobs, devices: None },
         std::iter::empty(),
     );
     Ok(ChronicleObserver::new(

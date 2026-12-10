@@ -89,6 +89,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 NamePattern::exact(graphshell_host::coop::LABEL),
                 NamePattern::prefix("place-"),
                 NamePattern::prefix("reticulum-"),
+                // RETICULUM_NOISE_LABEL: a Reticulum contact's Noise key, listed (D101).
+                NamePattern::exact("reticulum"),
                 // Knot's KNOT_READER_CARRIER_LABEL: private shares are issued to it (D100).
                 NamePattern::exact("knot-reader"),
             ],

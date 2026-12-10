@@ -9,7 +9,6 @@ use std::time::{Duration, Instant};
 
 use gemot::moot::MootGroupExt;
 use gemot::moot::delegation::MootDelegationExt;
-use insigne::DerivedKeyAttestation;
 use murm_sync::sync_lane::{SyncLane, SyncLaneError};
 use murm_sync::{
     StreamSession, StreamSync, StreamSyncError, StreamSyncLimits, StreamSyncOutcome,
@@ -29,7 +28,10 @@ use super::{
 };
 use crate::place::SharedContainerId;
 
-const NOISE_SALT: &[u8] = b"turnstone.commons.noise.v1/";
+#[path = "reticulum_contact.rs"]
+mod contact;
+pub use contact::ReticulumGraphContact;
+
 const ACCEPT_DEADLINE: Duration = Duration::from_secs(10);
 const POLL_SETUP: Duration = Duration::from_secs(3);
 const TICK: Duration = Duration::from_millis(50);
@@ -105,32 +107,6 @@ impl ReticulumGraphConfig {
     }
 }
 
-/// Out-of-band routing hint and signed session identity for one graph.
-/// The carrier address helps locate the peer. Read admission uses the
-/// root that signed the Noise key and the place's retained membership.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct ReticulumGraphContact {
-    pub carrier: [u8; 32],
-    pub noise: DerivedKeyAttestation,
-}
-
-impl ReticulumGraphContact {
-    /// Build this profile's contact for exchange with an enrolled peer.
-    pub fn for_graph(
-        identity: &dyn crate::place::lanes::PlaceIdentity,
-        container: SharedContainerId,
-    ) -> Result<Self, String> {
-        let carrier = identity.carrier(&crate::place::lanes::reticulum_label(container.0))?;
-        let noise = identity
-            .attest_derived_key(&[NOISE_SALT, &container.0].concat())
-            .map_err(|error| error.to_string())?;
-        Ok(Self {
-            carrier: carrier.public_key().to_bytes(),
-            noise,
-        })
-    }
-}
-
 pub(super) fn catch_up(
     open: &mut OpenPlace,
     identity: &dyn crate::place::lanes::PlaceIdentity,
@@ -173,12 +149,6 @@ fn authorize(
     identity: &dyn crate::place::lanes::PlaceIdentity,
     peer: &ReticulumGraphContact,
 ) -> Result<PeerID, String> {
-    let container = open.binding.root.0;
-    let noise_salt = [NOISE_SALT, &container].concat();
-    let attestation = peer
-        .noise
-        .check(&noise_salt)
-        .map_err(|error| format!("verify peer's graph Noise key: {error}"))?;
     open.follow_group_keys(identity)?;
     let snapshot = pollster::block_on(open.moot.snapshot())
         .map_err(|error| format!("read graph membership: {error}"))?;
@@ -187,7 +157,7 @@ fn authorize(
         .session
         .members()
         .map_err(|error| format!("read graph group: {error}"))?;
-    for root in [open.subject, *attestation.master()] {
+    for root in [open.subject, peer.root()] {
         let can_read = snapshot
             .membership
             .members
@@ -202,14 +172,14 @@ fn authorize(
             return Err("graph catch-up requires both roots to be enrolled readers".into());
         }
     }
-    PeerID::from_bytes(attestation.derived())
+    PeerID::from_bytes(&peer.noise_peer())
         .map_err(|error| format!("read peer's graph Noise key: {error}"))
 }
 
 struct GraphTransport {
     transport: ReticulumTransport,
     runtime: tokio::runtime::Runtime,
-    noise: identity::DerivedKeypair,
+    noise: identity::DeviceKeypair,
     protocol: Alpn,
     destination: PeerID,
 }
@@ -221,9 +191,7 @@ impl GraphTransport {
         route: ReticulumGraphRoute,
         peer: &ReticulumGraphContact,
     ) -> Result<Self, String> {
-        let noise = identity
-            .derived_keypair(&[NOISE_SALT, &container.0].concat())
-            .map_err(|error| format!("derive graph Noise key: {error}"))?;
+        let noise = identity.carrier(crate::place::lanes::RETICULUM_NOISE_LABEL)?;
         let carrier = identity.carrier(&crate::place::lanes::reticulum_label(container.0))?;
         let destination = PeerID::from_bytes(&peer.carrier)
             .map_err(|error| format!("read Reticulum graph destination: {error}"))?;
