@@ -12,7 +12,7 @@ capture micron_document_a11y
 # The form is an Ask on the page's tile; the host line below the page's text owns editing.
 act Fill Micron form
 assert ask open
-assert node role:textbox name = seed · Enter to continue
+assert node role:textbox name · Enter to continue = seed
 assert ask-text Enter to continue
 key enter
 assert node role:passwordinput secret · input is hidden · Enter to continue

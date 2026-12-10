@@ -33,7 +33,12 @@ capture 01_removed
 
 # Recover from the Removed row (its affordance label, distinct from the
 # Recent row's plain url): the node re-mints under its original id, selected
-# and centered; Removed derives away (the record is still staged).
+# and centered; Removed derives away (the record is still staged). The drawer
+# is short and Recent comes first, so the Removed rows sit below the fold:
+# scroll the Overview down to them before the click.
+scroll 760 400 600
+settle 5
+capture 01b_scrolled_to_removed
 click-row Recover example
 settle 40
 assert event node-recovered
