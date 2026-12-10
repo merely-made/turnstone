@@ -74,3 +74,82 @@ fn a_guest_submission_against_older_controls_is_refused() {
     assert_eq!(state.model.layout, "grid.default");
     assert!(receiver.try_recv().is_err());
 }
+fn with_nodes(state: &mut State) {
+    state.size = (800, 600);
+    state.model.graph.nodes = ["a", "b", "c"]
+        .map(|key| mere_view::NodeEntry {
+            key: key.into(),
+            label: key.into(),
+            state: mere_view::NodeState::Available,
+        })
+        .into();
+}
+
+fn press(state: &State) -> cambium::SurfaceControlSubmission {
+    cambium::SurfaceControlSubmission {
+        revision: state.published_controls().unwrap().revision,
+        id: crate::resident_graph::FIT.into(),
+        value: String::new(),
+    }
+}
+
+fn camera(state: &State) -> cambium::scope_navigation::ScopeCamera {
+    state.view.camera_bookmark().expect("a mounted canvas")
+}
+
+#[test]
+fn a_guest_publishes_fit_after_the_layout_choice_and_alone_when_none_is_offered() {
+    let (mut state, _receiver) = state();
+    with_nodes(&mut state);
+    assert_eq!(
+        state.published_controls().unwrap().controls.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+        ["fit"]
+    );
+    let alone = state.published_controls().unwrap().revision;
+    state.layouts = offered();
+    let both = state.published_controls().unwrap();
+    assert_ne!(both.revision, alone);
+    assert_eq!(
+        both.controls.iter().map(|c| (c.id.as_str(), c.group.as_str())).collect::<Vec<_>>(),
+        [("layout", "layout"), ("fit", "layout")]
+    );
+}
+
+#[test]
+fn pressing_fit_refits_the_guests_camera_and_sends_nothing_to_the_host() {
+    let (mut state, receiver) = state();
+    with_nodes(&mut state);
+    state.view.lay_out(&state.model, 800, 600);
+    let _leaf = state.mere_view().paint_leaf(crate::resident_graph::node_color);
+    let fitted = camera(&state);
+    state.view.apply_and_lay_out(
+        mere_view::MereViewEvent::CameraZoom((80., 65.), -140.),
+        &state.model,
+        800,
+        600,
+    );
+    assert_ne!(camera(&state), fitted);
+    state.submit_control(press(&state)).unwrap();
+    assert_eq!(camera(&state), fitted);
+    assert!(receiver.try_recv().is_err());
+}
+
+#[test]
+fn a_stale_guest_fit_press_is_refused() {
+    let (mut state, _receiver) = state();
+    with_nodes(&mut state);
+    state.layouts = offered();
+    let old = press(&state);
+    state.model.layout = "grid.default".into();
+    assert_eq!(state.submit_control(old).unwrap_err(), cambium::STALE_CONTROLS);
+}
+
+#[test]
+fn a_guest_reading_draws_neither_layouts_nor_fit_in_the_bar() {
+    let (state, _receiver) = state();
+    let data = state.panel.as_ref().unwrap().update.data.clone().unwrap();
+    let (model, layouts, _cards) = surface_controls::reading(&data);
+    assert!(model.hide_fit);
+    assert!(model.layouts.is_empty());
+    let _ = layouts;
+}

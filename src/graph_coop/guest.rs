@@ -25,6 +25,9 @@ use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSc
 
 use super::{Child, controls, worker};
 
+#[path = "guest/surface_controls.rs"]
+mod surface_controls;
+
 pub(crate) const PANE_KIND: &str = "turnstone.invited-graph";
 pub(crate) const SOURCE_SCHEMA: &str = "turnstone.invited-graph.v1";
 pub(crate) const LABEL: &str = "Invited graph";
@@ -152,6 +155,7 @@ impl SurfaceProvider for Provider {
             model: MereViewModel {
                 title: LABEL.into(),
                 status,
+                hide_fit: true,
                 ..Default::default()
             },
             view: MereViewState::default(),
@@ -287,17 +291,6 @@ impl State {
         }
     }
 
-    fn published_controls(&self) -> Option<cambium::SurfaceControls> {
-        self.panel.as_ref()?.update.data.as_ref()?;
-        crate::resident_graph::layout_controls(&self.layouts, &self.model.layout, "guest")
-    }
-
-    fn submit_control(&mut self, submission: cambium::SurfaceControlSubmission) -> Result<(), String> {
-        let layout = crate::resident_graph::chosen_layout(self.published_controls(), &submission)?;
-        self.request(MereViewRequest::Layout(layout));
-        Ok(())
-    }
-
     fn refresh(&mut self) {
         let Some(panel) = self.panel.as_mut() else {
             return;
@@ -307,8 +300,8 @@ impl State {
         }
         let layout = self.model.layout.clone();
         if let Some(data) = &panel.update.data {
-            let (mut model, cards) = worker::guest_reading(data);
-            self.layouts = std::mem::take(&mut model.layouts);
+            let (model, layouts, cards) = surface_controls::reading(data);
+            self.layouts = layouts;
             self.model = model;
             self.cards = cards;
             if self

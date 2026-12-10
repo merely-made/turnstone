@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use cambium::{DomHandle, GenetAppRunner, SurfaceControlKind};
 use genet_scripted_dom::ScriptedDom;
-use layout_dom_api::LayoutDom;
-use mere_view::MereViewModel;
+use layout_dom_api::{LayoutDom, NodeKind};
+use mere_view::{MereViewEvent, MereViewModel, NodeEntry, NodeState};
 use tokio::sync::{mpsc, watch};
 
 use super::super::{GraphView, LinkedRoutes, actions, coop, history, kept, view};
@@ -185,4 +185,150 @@ fn the_bar_draws_no_layout_button_once_the_layouts_are_published() {
     assert!(state.model.layouts.is_empty());
     assert!(state.published_controls().is_some());
     assert_eq!(layout_buttons(state), 0);
+}
+fn with_nodes(state: &mut State) {
+    state.size = (800, 600);
+    state.model.graph.nodes = ["a", "b", "c"]
+        .map(|key| NodeEntry {
+            key: key.into(),
+            label: key.into(),
+            state: NodeState::Available,
+        })
+        .into();
+}
+
+fn press(_state: &State, revision: String) -> SurfaceControlSubmission {
+    SurfaceControlSubmission {
+        revision,
+        id: FIT.into(),
+        value: String::new(),
+    }
+}
+
+fn camera(state: &State) -> cambium::scope_navigation::ScopeCamera {
+    state.view.camera_bookmark().expect("a mounted canvas")
+}
+
+fn mount(state: &mut State) {
+    state.view.lay_out(&state.model, state.size.0, state.size.1);
+    let _leaf = state.mere_view().paint_leaf(crate::resident_graph::node_color);
+}
+
+fn drawn_fit_buttons(state: State) -> usize {
+    fn count(dom: &ScriptedDom, node: genet_scripted_dom::NodeId) -> usize {
+        let own = usize::from(
+            dom.kind(node) == NodeKind::Text && dom.text(node).as_deref() == Some("Fit graph"),
+        );
+        own + dom.dom_children(node).map(|child| count(dom, child)).sum::<usize>()
+    }
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let runner = GenetAppRunner::new(dom.clone(), view::view as fn(&State) -> GraphView, state);
+    let dom = dom.borrow();
+    count(&dom, runner.root())
+}
+
+#[test]
+fn fit_graph_is_published_after_the_layout_choice_when_the_graph_has_nodes() {
+    let (mut state, _incoming) = state();
+    let without = state.published_controls().unwrap();
+    with_nodes(&mut state);
+    let with = state.published_controls().unwrap();
+    assert_ne!(with.revision, without.revision);
+    let [layout, fit] = with.controls.as_slice() else {
+        panic!("layout then fit");
+    };
+    assert_eq!(layout.id, LAYOUT);
+    assert_eq!(
+        (fit.id.as_str(), fit.label.as_str(), fit.group.as_str(), &fit.kind),
+        (FIT, "Fit graph", LAYOUT, &SurfaceControlKind::Action)
+    );
+}
+
+#[test]
+fn a_graph_with_no_layouts_publishes_only_fit() {
+    let (mut state, _incoming) = state();
+    state.layouts.clear();
+    assert_eq!(state.published_controls(), None);
+    with_nodes(&mut state);
+    let controls = state.published_controls().unwrap();
+    let [fit] = controls.controls.as_slice() else {
+        panic!("fit only");
+    };
+    assert_eq!(fit.id, FIT);
+    state.model.hide_graph = true;
+    assert_eq!(state.published_controls(), None);
+}
+
+#[test]
+fn pressing_fit_refits_this_panes_camera_and_asks_the_resident_for_nothing() {
+    let (mut state, mut incoming) = state();
+    with_nodes(&mut state);
+    mount(&mut state);
+    let fitted = camera(&state);
+    state
+        .view
+        .apply_and_lay_out(MereViewEvent::CameraZoom((80., 65.), -140.), &state.model, 800, 600);
+    assert_ne!(camera(&state), fitted);
+    // Even while the resident is busy: the bar's button never asked it.
+    state.requested = 1;
+    let revision = state.published_controls().unwrap().revision;
+    state.submit_control(press(&state, revision)).unwrap();
+    assert_eq!(camera(&state), fitted);
+    assert_eq!(asked(&mut incoming), None);
+}
+
+#[test]
+fn a_stale_fit_press_is_refused_and_leaves_the_camera_alone() {
+    let (mut state, _incoming) = state();
+    with_nodes(&mut state);
+    mount(&mut state);
+    let old = press(&state, state.published_controls().unwrap().revision);
+    state.model.layout = GRID.into();
+    state
+        .view
+        .apply_and_lay_out(MereViewEvent::CameraZoom((80., 65.), -140.), &state.model, 800, 600);
+    let zoomed = camera(&state);
+    assert_eq!(state.submit_control(old).unwrap_err(), STALE_CONTROLS);
+    assert_eq!(camera(&state), zoomed);
+    // Pressed with a value, or with no graph to fit, it is refused too.
+    let mut with_value = press(&state, state.published_controls().unwrap().revision);
+    with_value.value = "now".into();
+    assert!(state.submit_control(with_value).is_err());
+    state.model.graph.nodes.clear();
+    let revision = state.published_controls().unwrap().revision;
+    assert!(state.submit_control(press(&state, revision)).is_err());
+}
+
+#[test]
+fn a_layout_choice_still_works_beside_fit() {
+    let (mut state, mut incoming) = state();
+    with_nodes(&mut state);
+    state.submit_control(submission(&state, GRID)).unwrap();
+    assert_eq!(asked(&mut incoming).as_deref(), Some(GRID));
+}
+
+#[test]
+fn the_drawn_model_withholds_fit_graph_from_the_bar() {
+    let (mut drawn, _incoming) = state();
+    with_nodes(&mut drawn);
+    assert_eq!(drawn_fit_buttons(drawn), 1, "the bar draws it unless withheld");
+
+    let (mut state, _incoming) = state();
+    with_nodes(&mut state);
+    let mut model = state.model.clone();
+    model.layouts = layouts();
+    state.update_model(worker::Update::Read(Box::new(worker::Reading {
+        model,
+        focused: None,
+        record: None,
+        completed: 0,
+        kept: None,
+        offers: None,
+        offer_generation: uuid::Uuid::new_v4(),
+        action: None,
+        history: Default::default(),
+    })));
+    assert!(state.model.hide_fit);
+    assert!(state.published_controls().unwrap().controls.iter().any(|c| c.id == FIT));
+    assert_eq!(drawn_fit_buttons(state), 0);
 }

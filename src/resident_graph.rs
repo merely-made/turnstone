@@ -41,8 +41,8 @@ pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
 pub(crate) use linked::{LinkedRoutes, Share};
 #[cfg(test)]
-pub(crate) use controls::LAYOUT;
-pub(crate) use controls::{chosen_layout, layout_controls};
+pub(crate) use controls::{FIT, LAYOUT};
+pub(crate) use controls::{Submitted, fit_offered, graph_controls, submitted};
 pub(crate) use record::surface_record;
 use source::ResidentSource;
 pub(crate) use source::{addressed, source, source_at};
@@ -161,6 +161,7 @@ impl SurfaceProvider for ResidentGraphProvider {
             connection: None,
             model: MereViewModel {
                 title: format!("Resident graph: {}", source.domain),
+                hide_fit: true,
                 ..Default::default()
             },
             view: MereViewState::default(),
@@ -341,6 +342,8 @@ impl State {
                 }
                 let mut model = read.model;
                 self.layouts = std::mem::take(&mut model.layouts);
+                // Arrange presses Fit graph; the bar does not draw it.
+                model.hide_fit = true;
                 self.model = model;
                 if self.focused != read.focused {
                     self.view.focused.clone_from(&read.focused);
@@ -455,6 +458,7 @@ impl RetainedSurfaceSession for GraphSession {
         let mut result = Err("Graph unavailable.".into());
         self.runner
             .update(|state| result = state.submit_control(submission));
+        self.leaf_dirty = true;
         result
     }
     fn dom(&self) -> DomHandle {
