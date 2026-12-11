@@ -149,8 +149,10 @@ pub fn capture_host_dataset<B: Backend>(
                 .clone()
                 .filter(|title| !title.trim().is_empty())
                 .unwrap_or_else(|| url.clone());
+            // The address stays in `page_url`; prose next to it would run
+            // its punctuation into the link a reader or scanner extracts.
             let summary = format!(
-                "{url}. Visited {} time{} in this capture.",
+                "Visited {} time{} in this capture.",
                 facet.visit_count,
                 if facet.visit_count == 1 { "" } else { "s" }
             );
