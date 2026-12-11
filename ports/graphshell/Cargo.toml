@@ -38,6 +38,9 @@ required-features = ["moot-resources"]
 
 [features]
 link-inspection = ["graphshell-host/link-inspection"]
+# Replay a browser capture delivery into a fresh in-memory host and print the
+# captured graph as a host dataset (`browsing-host-dataset`).
+browsing-dataset = ["web", "dep:pollster"]
 # One holder-owned graph with an explicitly invited guest.
 coop = ["native", "web", "muniment/redb", "dep:pollster", "graphshell-client/pump", "graphshell-host/coop"]
 coop-window = ["coop", "dep:cambium-desktop", "dep:mien", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
@@ -456,6 +459,11 @@ required-features = ["native"]
 [[test]]
 name = "c4_host_signaling"
 required-features = ["webrtc-session"]
+
+[[bin]]
+name = "browsing-host-dataset"
+path = "src/bin/browsing_host_dataset.rs"
+required-features = ["browsing-dataset"]
 
 [[bin]]
 name = "graphshell-coop"

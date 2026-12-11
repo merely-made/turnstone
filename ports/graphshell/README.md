@@ -94,6 +94,7 @@ Under `web` (portable, builds for `wasm32-unknown-unknown`):
 | `product` | Graph-product operations and facets: `TransferScope`, `RelationFamilyFilter`, `EditableRelation` |
 | `retained_content` | Pelt-backed held HTML/text/image/selected-clip sessions, portable content input and a shared-device texture/scene producer |
 | `capture` | `HistoryCapturePolicy`, `BrowserVisit`, `NormalizedVisit`, `CaptureBackend` |
+| `capture_dataset` | `capture_host_dataset`: captured pages and the links followed between them as a `scenomise.host-dataset/v1` for the read-only viewer. `cargo run -p graphshell --no-default-features --features browsing-dataset --bin browsing-host-dataset -- DELIVERY.json RESOURCE` replays a Companion delivery into a fresh in-memory host and prints it. |
 | `browser_storage` | `StoragePersistence`, `decide`, `status_line` |
 | `transfer` | `prepare_transfer`, `apply_transfer`, `TransferRequest`, `TransferAuthorization`, the content facet; the records are `pandect::transfer` (engine split D70) |
 | `transfer_endpoint` | `TransferSourceEndpoint`, `TransferBeginV1` |

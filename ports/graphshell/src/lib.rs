@@ -85,6 +85,8 @@ pub mod canvas_reader;
 pub mod capsule_applet;
 #[cfg(feature = "web")]
 pub mod capture;
+#[cfg(feature = "web")]
+pub mod capture_dataset;
 #[cfg(all(test, feature = "web"))]
 mod capture_resources;
 #[cfg(all(test, feature = "web", feature = "goal-surface"))]
