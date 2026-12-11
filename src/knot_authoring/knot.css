@@ -1,0 +1,49 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+.knot-root { background-color: var(--turnstone-knot-root-background); color: var(--turnstone-knot-root-text); }
+.knot-toolbar { display: flex; background-color: var(--turnstone-knot-toolbar-background); padding: var(--turnstone-knot-toolbar-padding); }
+.knot-title { color: var(--turnstone-knot-title-text); font-size: var(--turnstone-knot-title-font-size); width: 35%; white-space: nowrap; overflow: hidden; }
+.knot-status { color: var(--turnstone-knot-status-text); font-size: var(--turnstone-knot-status-font-size); width: 20%; white-space: nowrap; }
+.knot-save { color: var(--turnstone-knot-save-text); background-color: var(--turnstone-knot-save-background); border: 1px solid var(--turnstone-knot-save-border); padding: var(--turnstone-knot-save-padding); }
+.knot-effect { color: var(--turnstone-knot-effect-text); background-color: var(--turnstone-knot-effect-background); border: 1px solid var(--turnstone-knot-effect-border); padding: var(--turnstone-knot-effect-padding); }
+.knot-citations { padding: var(--turnstone-knot-citations-padding); font-size: var(--turnstone-knot-citations-font-size); }
+.knot-citation-toggle { color: var(--turnstone-knot-citation-toggle-text); background-color: var(--turnstone-knot-citation-toggle-background); padding: var(--turnstone-knot-citation-toggle-padding); margin-bottom: 3px; border: 1px solid var(--turnstone-knot-citation-toggle-border); }
+.knot-quote-views { display: flex; gap: var(--turnstone-knot-quote-views-gap); }
+.knot-citations.compact .knot-quote-views { flex-direction: column; gap: var(--turnstone-knot-quote-views-compact-gap); }
+.knot-quote-column { flex: 1 1 0px; min-width: 0; }
+.knot-quote-heading { margin: 2px 0 4px; font-weight: bold; }
+.knot-quote-tiles { display: flex; height: 74px; background-color: var(--turnstone-knot-quote-tiles-background); }
+.knot-quote-share { display: block; min-width: 0; flex-basis: 0px; border: 0; padding: 0; background-color: var(--turnstone-knot-quote-share-background); color: var(--turnstone-knot-quote-share-text); box-shadow: inset 0 0 0 1px var(--turnstone-knot-quote-share-outline); }
+.knot-quote-share[aria-pressed=true] { background-color: var(--turnstone-knot-quote-share-pressed-background); }
+.knot-quote-source-title, .knot-quote-share-count { display: block; margin: 2px 5px; white-space: nowrap; overflow: hidden; }
+.knot-quote-share-count { color: var(--turnstone-knot-quote-share-count-text); }
+.knot-quote-wire { display: flex; align-items: center; text-align: left; gap: var(--turnstone-knot-quote-wire-gap); width: 100%; padding: var(--turnstone-knot-quote-wire-padding); border: 0; background-color: var(--turnstone-knot-quote-wire-background); color: var(--turnstone-knot-quote-wire-text); white-space: nowrap; }
+.knot-quote-wire[data-reverse-match=true] { color: var(--turnstone-knot-quote-wire-reverse-match-text); background-color: var(--turnstone-knot-quote-wire-reverse-match-background); }
+.knot-quote-wire[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--turnstone-knot-quote-wire-pressed-outline); }
+.knot-wire-track { display: block; flex: 1 1 0px; height: 1px; background-color: currentColor; }
+.knot-wire-end { position: relative; margin-right: 3px; }
+.knot-wire-end::after { content: ''; position: absolute; width: 5px; height: 5px; right: 0; top: -2px; border: solid currentColor; border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.knot-wire-destination { width: 48%; min-width: 0; }
+.knot-wire-title { display: block; overflow: hidden; text-overflow: ellipsis; }
+.knot-citation-range { color: var(--turnstone-knot-citation-range-text); font-size: var(--turnstone-knot-citation-range-font-size); }
+.knot-wire-destination .knot-citation-range { display: block; white-space: normal; }
+.knot-quote-passages { margin-top: 5px; }
+.knot-quote-passage-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--turnstone-knot-quote-passage-row-gap); margin-bottom: 2px; }
+.knot-passage-range { padding-inline: var(--turnstone-knot-passage-range-padding-inline); }
+.knot-quote-reverse, .knot-quote-backlink { color: var(--turnstone-knot-quote-link-text); background-color: var(--turnstone-knot-quote-link-background); padding: var(--turnstone-knot-quote-link-padding); border: 1px solid var(--turnstone-knot-quote-link-border); }
+.knot-saved-citation { min-width: 0; max-width: 100%; padding: var(--turnstone-knot-saved-citation-padding); border: 0; color: var(--turnstone-knot-saved-citation-text); background-color: transparent; text-align: left; text-decoration: underline; overflow-wrap: anywhere; cursor: pointer; }
+.knot-quote-reverse { flex: 0 0 auto; max-width: 100%; padding: var(--turnstone-knot-quote-reverse-padding); }
+.knot-quote-backlinks { display: flex; flex-wrap: wrap; gap: var(--turnstone-knot-quote-backlinks-gap); margin: 3px 0 5px 6px; }
+.knot-quote-backlink[aria-disabled=true] { opacity: 0.55; }
+.knot-quote-reverse[aria-expanded=true], .knot-quote-backlink[aria-pressed=true] { color: var(--turnstone-knot-quote-link-active-text); }
+.knot-body { display: flex; }
+.knot-editor-wrap { width: 70%; min-width: 0; box-sizing: border-box; padding: var(--turnstone-knot-editor-wrap-padding); overflow: hidden; }
+.knot-editor-wrap textarea, .knot-editor-wrap [role=textbox][data-cambium-text-value] { color: var(--turnstone-knot-editor-text); background-color: var(--turnstone-knot-editor-background); font-size: var(--turnstone-knot-editor-font-size); white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--turnstone-knot-editor-padding); border: 1px solid var(--turnstone-knot-editor-border); }
+.knot-readout { width: 30%; min-width: 0; box-sizing: border-box; padding: var(--turnstone-knot-readout-padding); color: var(--turnstone-knot-readout-text); font-size: var(--turnstone-knot-readout-font-size); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
+.syntax-heading { color: var(--turnstone-syntax-heading-text); }
+.syntax-link { color: var(--turnstone-syntax-link-text); }
+.syntax-strong { color: var(--turnstone-syntax-strong-text); }
+.syntax-emphasis { color: var(--turnstone-syntax-emphasis-text); }
+.syntax-codeblock, .syntax-verbatim { color: var(--turnstone-syntax-code-text); }
+.knot-selection { background-color: var(--turnstone-knot-selection-background); color: var(--turnstone-knot-selection-text); }

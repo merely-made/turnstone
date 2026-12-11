@@ -1,0 +1,33 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+.grid { background-color: var(--turnstone-grid-background); color: var(--turnstone-grid-text); font-size: var(--turnstone-grid-font-size); }
+.grid-header { background-color: var(--turnstone-grid-header-background); }
+.grid-header-cell { color: var(--turnstone-grid-header-cell-text); font-size: var(--turnstone-grid-header-cell-font-size); padding: var(--turnstone-grid-header-cell-padding); white-space: nowrap; overflow: hidden; }
+.grid-row-odd { background-color: var(--turnstone-grid-row-odd-background); }
+.grid-row-selected { background-color: var(--turnstone-grid-row-selected-background); }
+.grid-cell { color: var(--turnstone-grid-cell-text); padding: var(--turnstone-grid-cell-padding); white-space: nowrap; overflow: hidden; }
+.grid-row-selected .grid-cell { color: var(--turnstone-grid-row-selected-cell-text); }
+.pane { background-color: var(--turnstone-pane-background); }
+.tablist { display: flex; height: 26px; background-color: var(--turnstone-tablist-background); }
+.tab { color: var(--turnstone-tab-text); font-size: var(--turnstone-tab-font-size); padding: 4px 9px; white-space: nowrap; }
+.wb-tabs-vertical .tablist { flex-direction: column; width: 100%; height: 100%; }
+.wb-tabs-vertical .tab { flex-shrink: 0; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; }
+.tab.selected { color: var(--turnstone-tab-selected-text); background-color: var(--turnstone-tab-selected-background); }
+.pane-empty { color: var(--turnstone-pane-empty-text); font-size: var(--turnstone-pane-empty-font-size); padding: var(--turnstone-pane-empty-padding); }
+.list-section-title { color: var(--turnstone-list-section-title-text); font-size: var(--turnstone-list-section-title-font-size); padding: var(--turnstone-list-section-title-padding); white-space: nowrap; }
+.list-row { color: var(--turnstone-list-row-text); font-size: var(--turnstone-list-row-font-size); padding: var(--turnstone-list-row-padding); white-space: nowrap; overflow: hidden; }
+.list-row.muted { color: var(--turnstone-list-row-muted-text); }
+.list-row.action { color: var(--turnstone-list-row-action-text); }
+.detail-section-title { color: var(--turnstone-detail-section-title-text); font-size: var(--turnstone-detail-section-title-font-size); padding: var(--turnstone-detail-section-title-padding); white-space: nowrap; }
+.detail-row { display: flex; padding: var(--turnstone-detail-row-padding); }
+.detail-key { color: var(--turnstone-detail-key-text); font-size: var(--turnstone-detail-key-font-size); width: 130px; flex-shrink: 0; white-space: nowrap; overflow: hidden; }
+.detail-value { color: var(--turnstone-detail-value-text); font-size: var(--turnstone-detail-value-font-size); flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.wb-body { color: var(--turnstone-wb-body-text); font-size: var(--turnstone-wb-body-font-size); padding: var(--turnstone-wb-body-padding); width: 100%; box-sizing: border-box; background-color: var(--turnstone-wb-body-background); white-space: normal; overflow-wrap: anywhere; overflow-y: auto; }
+.graph-canvas-swatch { background-color: var(--turnstone-graph-canvas-swatch-background); border: 1px solid var(--turnstone-graph-canvas-swatch-border); border-radius: var(--turnstone-graph-canvas-swatch-radius); }
+.graph-canvas-swatch-node { background-color: transparent; border: 0; padding: 0; }
+.graph-canvas-swatch-label { color: var(--turnstone-graph-canvas-swatch-label-text); font-size: var(--turnstone-graph-canvas-swatch-label-font-size); }
+.graph-canvas-swatch-expand { color: var(--turnstone-graph-canvas-swatch-expand-text); font-size: var(--turnstone-graph-canvas-swatch-expand-font-size); background-color: var(--turnstone-graph-canvas-swatch-expand-background); border: 0; border-radius: var(--turnstone-graph-canvas-swatch-expand-radius); padding: var(--turnstone-graph-canvas-swatch-expand-padding); }
+.radio { color: var(--turnstone-radio-text); font-size: var(--turnstone-radio-font-size); }
+.toggle { color: var(--turnstone-toggle-text); font-size: var(--turnstone-toggle-font-size); }
+.radio.selected { color: var(--turnstone-radio-selected-text); }

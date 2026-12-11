@@ -35,12 +35,35 @@ fn live_appearance_changes_chrome_and_settings_paint_styles() {
     assert!(cambium.contains(".setting-danger { color: var(--tabard-color-danger);"));
     assert!(chrome.contains(".browser-button-disabled { color: var(--tabard-color-text-disabled);"));
     assert!(
-        !cambium.contains("--tabard-color-bg,") && !chrome.contains("--tabard-color-text,"),
-        "role rules read tabard's properties with no second fallback palette"
+        cambium.contains(
+            "var(--turnstone-grid-background, var(--tabard-color-bg, rgb(22, 27, 40)))"
+        ),
+        "a base rule reads its control token, then tabard, then the literal it had"
+    );
+    // The base sheets carry the token chain; what the host writes on top of
+    // them must not bring a palette of its own.
+    let own_rules = |sheet: &str, bases: &[&str]| {
+        bases
+            .iter()
+            .fold(sheet.to_owned(), |rest, base| rest.replace(base, ""))
+    };
+    let cambium_own = own_rules(&cambium, &[cambium_pane_sheet(), cambium::SHELL_CSS]);
+    let chrome_own = own_rules(
+        &chrome,
+        &[
+            cambium::TITLE_BAR_CSS,
+            CHROME_SHEET,
+            cambium::SHELL_CSS,
+            cambium::GRAPH_CANVAS_SWATCH_CSS,
+        ],
+    );
+    assert!(
+        !cambium_own.contains("--tabard-color-bg,") && !chrome_own.contains("--tabard-color-text,"),
+        "role rules read tabard properties with no fallback palette of their own"
     );
     assert!(cambium.contains("19.50px"), "13px settings text at 1.5x");
     assert!(
-        CAMBIUM_SHEET.contains(".radio { color: rgb(220, 226, 238)"),
+        CAMBIUM_SHEET.contains(".radio { color: var(--turnstone-radio-text, var(--tabard-color-text, rgb(220, 226, 238)))"),
         "the shared dark sheet gives controls an explicit readable foreground"
     );
 }

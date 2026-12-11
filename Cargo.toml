@@ -39,6 +39,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
 murm-sync = { version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main", optional = true }
 async-trait = "0.1.92"
@@ -380,6 +381,9 @@ wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main
 graft-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
 grafting-servo = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["wgpu-30", "servo"], optional = true }
 grafting = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["wgpu-30"], optional = true }
+
+[build-dependencies]
+control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 
 [dev-dependencies]
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }

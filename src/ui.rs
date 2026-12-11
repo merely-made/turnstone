@@ -58,71 +58,10 @@ pub use omnibar_state::{AddressPage, ContextPalette, OmnibarState};
 
 /// The chrome stylesheet: the palette card, its input line, and the
 /// suggestion rows. Accent values quote the node palette (selection amber)
-/// so a highlighted row reads as the thing it commits to.
-pub(crate) const CHROME_SHEET: &str = "\
-    .omni { position: absolute; background-color: rgb(24, 30, 44); \
-            border: 1px solid rgb(70, 82, 110); border-radius: 8px; \
-            padding: 8px; } \
-    .omni-input { color: rgb(238, 242, 250); font-size: 16px; \
-                  padding: 6px 8px; background-color: rgb(15, 19, 30); \
-                  border-radius: 6px; white-space: nowrap; overflow: hidden; } \
-    .omni-input .field-preedit { color: rgb(180, 200, 255); \
-                    text-decoration: underline; } \
-    .omni-row { color: rgb(216, 222, 234); font-size: 14px; \
-                padding: 5px 8px; white-space: nowrap; overflow: hidden; } \
-    .omni-row-sel { color: rgb(28, 22, 10); font-size: 14px; \
-                    padding: 5px 8px; white-space: nowrap; overflow: hidden; \
-                    background-color: rgb(232, 150, 40); border-radius: 6px; } \
-    .omni-row-review, .omni-row-research { white-space: normal; overflow-wrap: anywhere; } \
-    .omni-row-command { display: flex; align-items: center; } \
-    .omni-row-label { flex-grow: 1; flex-shrink: 1; white-space: nowrap; overflow: hidden; } \
-    .omni-keep { flex-shrink: 0; margin-left: 8px; padding: 1px 6px; font-size: 11px; \
-                 border: 1px solid rgb(70, 82, 110); border-radius: 4px; } \
-    .omni-row-muted { color: rgb(140, 148, 165); font-size: 14px; \
-                      padding: 5px 8px; white-space: nowrap; } \
-    .whereami { position: absolute; color: rgb(170, 178, 195); \
-                background-color: rgb(20, 25, 38); font-size: 12px; \
-                box-sizing: border-box; padding: 2px 12px; border-radius: 0; overflow: hidden; \
-                border: 0; white-space: nowrap; } \
-    .browser-strip { position: absolute; display: flex; align-items: center; \
-                      gap: 5px; box-sizing: border-box; color: rgb(216, 222, 234); \
-                      background-color: rgb(20, 25, 38); border: 1px solid rgb(52, 62, 86); \
-                      border-radius: 0; padding: 3px 12px; overflow: visible; } \
-    .browser-loading { border-bottom: 2px solid rgb(206, 84, 47); } \
-    .browser-button, .browser-button-disabled { flex-shrink: 0; font-size: 12px; padding: 4px 8px; \
-                      border-radius: 6px; white-space: nowrap; } \
-    .browser-button { color: rgb(238, 242, 250); background-color: rgb(36, 44, 62); \
-                      border: 1px solid rgb(70, 82, 110); } \
-    .browser-button-disabled { color: rgb(104, 112, 130); background-color: rgb(25, 30, 43); \
-                      border: 1px solid rgb(45, 53, 71); } \
-    .browser-status { flex: 1 1 0; min-width: 0; color: rgb(170, 178, 195); font-size: 12px; padding: 4px 7px; \
-                      white-space: nowrap; overflow: hidden; } \
-    .document-find { position: absolute; display: flex; align-items: center; gap: 5px; \
-                     box-sizing: border-box; color: rgb(216, 222, 234); \
-                     background-color: rgb(20, 25, 38); border: 1px solid rgb(70, 82, 110); \
-                     border-radius: 9px; padding: 5px 7px; } \
-    .document-find .read-query { color: rgb(238, 242, 250); font-size: 13px; padding: 4px 7px; \
-                           width: 220px; background-color: rgb(15, 19, 30); border-radius: 6px; \
-                           white-space: nowrap; overflow: hidden; } \
-    .document-find .read-result { color: rgb(170, 178, 195); font-size: 12px; padding: 4px 7px; \
-                             width: 170px; white-space: nowrap; overflow: hidden; } \
-    .decision-card { position: absolute; display: flex; flex-direction: column; gap: 7px; \
-                     box-sizing: border-box; color: rgb(216, 222, 234); \
-                     background-color: rgb(20, 25, 38); border: 1px solid rgb(70, 82, 110); \
-                     border-radius: 9px; padding: 10px 12px; } \
-    .decision-prompt { color: rgb(238, 242, 250); font-size: 14px; \
-                       white-space: normal; overflow-wrap: anywhere; } \
-    .decision-status { color: rgb(170, 178, 195); font-size: 12px; } \
-    .decision-error { color: rgb(244, 142, 132); font-size: 12px; } \
-    .decision-fields, .decision-actions { display: flex; align-items: center; gap: 7px; } \
-    .decision-input { color: rgb(238, 242, 250); font-size: 13px; padding: 5px 7px; \
-                      width: 278px; background-color: rgb(15, 19, 30); \
-                      border: 1px solid rgb(52, 62, 86); border-radius: 6px; \
-                      white-space: nowrap; overflow: hidden; } \
-    .decision-input-active { border-color: rgb(232, 150, 40); } \
-    .pane { position: absolute; background-color: rgb(22, 27, 40); } \
-    .pane-label { position: absolute; color: rgb(190, 198, 214); \
-                  font-size: 14px; padding: 10px 14px; white-space: nowrap; }";
+/// so a highlighted row reads as the thing it commits to. Its colours and
+/// sizes are control tokens, `--turnstone-<control>-<part>`, listed in
+/// `control_sheets/chrome.rs` and expanded by the build script.
+pub(crate) const CHROME_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/chrome.css"));
 
 /// One pane's retained scroll: how far it is scrolled, and the clock that
 /// auto-hides its bars.
@@ -277,44 +216,10 @@ pub(crate) enum ElementScroll {
 /// the rows/cells are absolutely placed inside it by `Placement`. A host rule
 /// that sets `position` overrides that structure — it still paints, but the
 /// fragment tree Livery hit-tests goes with it, and every pane click
-/// misses. Colour, type, padding, and fills only.
-pub const CAMBIUM_SHEET: &str = "\
-    .grid { background-color: rgb(22, 27, 40); color: rgb(210, 216, 230); \
-            font-size: 13px; } \
-    .grid-header { background-color: rgb(28, 34, 50); } \
-    .grid-header-cell { color: rgb(150, 160, 180); font-size: 12px; \
-                        padding: 6px 10px; white-space: nowrap; overflow: hidden; } \
-    .grid-row-odd { background-color: rgb(25, 30, 44); } \
-    .grid-row-selected { background-color: rgb(232, 150, 40); } \
-    .grid-cell { color: rgb(200, 208, 224); padding: 5px 10px; \
-                 white-space: nowrap; overflow: hidden; } \
-    .grid-row-selected .grid-cell { color: rgb(28, 22, 10); } \
-    .pane { background-color: rgb(22, 27, 40); } \n    .tablist { display: flex; height: 26px; background-color: rgb(18, 22, 33); } \
-    .tab { color: rgb(150, 160, 180); font-size: 12px; padding: 4px 9px; \
-           white-space: nowrap; } \
-    .wb-tabs-vertical .tablist { flex-direction: column; width: 100%; height: 100%; } \
-    .wb-tabs-vertical .tab { flex-shrink: 0; overflow: hidden; width: 100%; min-width: 0; box-sizing: border-box; } \
-    .tab.selected { color: rgb(232, 150, 40); \
-                    background-color: rgb(22, 27, 40); } \
-    .pane-empty { color: rgb(120, 130, 150); font-size: 12px; padding: 12px; } \
-    .list-section-title { color: rgb(150, 160, 180); font-size: 12px;                           padding: 10px 14px 4px 14px; white-space: nowrap; }     .list-row { color: rgb(200, 208, 224); font-size: 13px;                 padding: 5px 14px; white-space: nowrap; overflow: hidden; }     .list-row.muted { color: rgb(120, 130, 150); }     .list-row.action { color: rgb(232, 150, 40); }     .detail-section-title { color: rgb(150, 160, 180); font-size: 12px; \
-                            padding: 10px 14px 4px 14px; white-space: nowrap; } \
-    .detail-row { display: flex; padding: 3px 14px; } \
-    .detail-key { color: rgb(150, 160, 180); font-size: 12px; width: 130px; flex-shrink: 0; \
-                  white-space: nowrap; overflow: hidden; } \
-    .detail-value { color: rgb(200, 208, 224); font-size: 12px; flex: 1; min-width: 0; \
-                    white-space: normal; overflow-wrap: anywhere; } \
-    .wb-body { color: rgb(120, 130, 150); font-size: 12px; padding: 12px; width: 100%; box-sizing: border-box; \
-               background-color: rgb(25, 30, 44); white-space: normal; overflow-wrap: anywhere; overflow-y: auto; } \
-    .graph-canvas-swatch { background-color: rgb(18, 22, 33); \
-                           border: 1px solid rgb(52, 62, 86); border-radius: 7px; } \
-    .graph-canvas-swatch-node { background-color: transparent; border: 0; padding: 0; }     .graph-canvas-swatch-label { color: rgb(196, 204, 220); font-size: 10px; } \
-    .graph-canvas-swatch-expand { color: rgb(150, 160, 180); font-size: 10px; \
-                                  background-color: rgb(28, 34, 50); border: 0; \
-                                  border-radius: 4px; padding: 2px 5px; } \
-    .radio { color: rgb(220, 226, 238); font-size: 14px; } \
-    .toggle { color: rgb(220, 226, 238); font-size: 14px; } \
-    .radio.selected { color: rgb(232, 150, 40); }";
+/// misses. Colour, type, padding, and fills only. Its colours and sizes are
+/// control tokens, `--turnstone-<control>-<part>`, listed in
+/// `control_sheets/cambium_host.rs` and expanded by the build script.
+pub const CAMBIUM_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/cambium_host.css"));
 
 /// The divider band's clear colour: the chrome border tone (rgb(52, 62, 86)),
 /// srgb-to-linear'd for the wgpu clear. An empty scene over this clear IS the
