@@ -1480,7 +1480,7 @@ pub(super) fn workbench(page: &TreePage) -> Option<Child> {
                     let links =
                         if canvas.suggestion_settings().on && !canvas.has_offered_links(member) {
                             node.body.as_deref().map(|body| {
-                                fleece::page_links::html_links(
+                                gather::page_links::html_links(
                                     address,
                                     node.media_type.as_deref(),
                                     body,

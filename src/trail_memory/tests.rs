@@ -345,11 +345,11 @@ fn explicit_source_capture_keeps_exact_bytes_and_reopens_annotation() {
 
     let mut reopened = FjallStore::open(&dir).unwrap();
     let manifests = pollster::block_on(
-        eidetic::typed::list_typed::<fleece::FleeceAnnotationRecord>(&mut reopened),
+        eidetic::typed::list_typed::<gather::FleeceAnnotationRecord>(&mut reopened),
     )
     .unwrap();
     assert_eq!(manifests.len(), 1);
-    let record = pollster::block_on(fleece::load_fleece_annotation(
+    let record = pollster::block_on(gather::load_fleece_annotation(
         &mut reopened,
         manifests[0].id,
     ))

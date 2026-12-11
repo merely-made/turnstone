@@ -158,7 +158,7 @@ impl Shell {
                     (export, None, None, format!("redshank:{digest}"))
                 },
             };
-            let context = fleece::portable_clip::CaptureContext {
+            let context = gather::portable_clip::CaptureContext {
                 source: eidetic::clip_profile::ClipSourceV1 {
                     owner: None,
                     entity: choice.address.clone(),

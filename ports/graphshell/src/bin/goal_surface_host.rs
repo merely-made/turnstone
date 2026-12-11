@@ -198,7 +198,7 @@ fn main() {
                             },
                             "traversal_receipt": app.surface.receipt,
                             "source_profile": "synthetic fixture: page text in PageTextStore (two versions of one page), links in a real Mere graph",
-                            "provider": "lexical (eidetic_search::goal::GoalAssessor under fleece::retained_traversal); no model",
+                            "provider": "lexical (eidetic_search::goal::GoalAssessor under gather::retained_traversal); no model",
                             "input": "goal buffer filled and Find clicked through Genet DOM callbacks by the finite host harness; no physical pointer/keyboard qualification",
                             "network": false,
                             "graph_writes": false,
@@ -207,7 +207,7 @@ fn main() {
                         if with_model {
                             use goal_surface::model_path::ModelState;
                             let ModelState::Ready(loaded) = &app.surface.model.state else { panic!("model not ready") };
-                            result["provider"] = "eidetic_search::goal_model::ModelGoalAssessor (S1 plus all-MiniLM-L6-v2 via ESP/Burn CPU) under fleece::retained_traversal::run_retained_traversal_with".into();
+                            result["provider"] = "eidetic_search::goal_model::ModelGoalAssessor (S1 plus all-MiniLM-L6-v2 via ESP/Burn CPU) under gather::retained_traversal::run_retained_traversal_with".into();
                             result["model"] = serde_json::json!({
                                 "dir": app.surface.model.dir,
                                 "artifacts_sha256": loaded.digests,

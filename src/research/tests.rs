@@ -140,7 +140,7 @@ fn sealed_knot_and_redshank_bodies_reopen_without_sources_or_private_backing() {
         1_000_000,
     )
     .unwrap();
-    let capture = fleece::portable_clip::CaptureContext {
+    let capture = gather::portable_clip::CaptureContext {
         source: eidetic::clip_profile::ClipSourceV1 {
             owner: None,
             entity: "producer absent".into(),

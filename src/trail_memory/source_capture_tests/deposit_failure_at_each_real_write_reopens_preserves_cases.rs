@@ -46,7 +46,7 @@ fn deposit_failure_at_each_real_write_reopens_preserves_and_retries() {
         verify_source_document(&mut fresh, &retried).unwrap();
         verify_source_document(&mut fresh, &previous).unwrap();
         let annotations = pollster::block_on(eidetic::typed::list_typed::<
-            fleece::FleeceAnnotationRecord,
+            gather::FleeceAnnotationRecord,
         >(&mut fresh))
         .unwrap();
         assert_eq!(
@@ -177,7 +177,7 @@ fn rehashed_annotation_cannot_bypass_fleece_fact_validation() {
                 .unwrap()
                 .unwrap();
         let mut record =
-            pollster::block_on(fleece::load_fleece_annotation(&mut store, annotation_id))
+            pollster::block_on(gather::load_fleece_annotation(&mut store, annotation_id))
                 .unwrap()
                 .unwrap();
         match changed_fact {

@@ -42,7 +42,7 @@ pub async fn import_clip<B: muniment::Backend + Clone>(
     app: &mut crate::app::GraphshellApp<B>,
     bytes: &[u8],
     limits: mere_document_lanes::retained_clip::ClipLimits,
-    context: &fleece::portable_clip::CaptureContext,
+    context: &gather::portable_clip::CaptureContext,
 ) -> Result<Uuid, String> {
     let wire_limit = limits
         .max_bytes
@@ -52,11 +52,11 @@ pub async fn import_clip<B: muniment::Backend + Clone>(
     if bytes.len() as u64 > wire_limit {
         return Err("Clip package exceeds its configured wire budget".into());
     }
-    let package: fleece::portable_clip::ClipPackageV1 =
+    let package: gather::portable_clip::ClipPackageV1 =
         serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     let mut staging = eidetic::MemoryBackend::new();
     let staged =
-        fleece::portable_clip::import_clip_package(&mut staging, None, &package, context, limits)
+        gather::portable_clip::import_clip_package(&mut staging, None, &package, context, limits)
             .await
             .map_err(|e| e.to_string())?;
     mere_document_lanes::retained_clip::read_store(&mut staging, None, staged, limits)
@@ -64,7 +64,7 @@ pub async fn import_clip<B: muniment::Backend + Clone>(
         .map_err(|error| format!("Could not verify imported retained clip: {error}"))?;
     let mut store = app.host.store();
     let id =
-        fleece::portable_clip::import_clip_package(&mut store, None, &package, context, limits)
+        gather::portable_clip::import_clip_package(&mut store, None, &package, context, limits)
             .await
             .map_err(|e| e.to_string())?;
     let address = mere_document_lanes::retained_clip::address(id);

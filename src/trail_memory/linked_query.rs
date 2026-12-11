@@ -224,7 +224,7 @@ fn index(
     let address = url::Url::parse(&evidence.final_source).map_err(|e| e.to_string())?;
     let dom = genet_static_dom::StaticDocument::parse(html);
     let base = crate::swatch_pane::document_base(&dom, &address);
-    let blocks = fleece::extract_json_ld_blocks(&dom);
+    let blocks = gather::extract_json_ld_blocks(&dom);
     if blocks.is_empty() {
         return Err("This kept HTML contains no JSON-LD blocks.".into());
     }

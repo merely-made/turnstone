@@ -34,7 +34,7 @@ fn package(voice: bool) -> ClipPackageV1 {
                 "../../scenarios/fixtures/retained_clips/redshank.json"
             ))
             .unwrap();
-            fleece::portable_clip::retain_redshank_export(
+            gather::portable_clip::retain_redshank_export(
                 &mut source,
                 None,
                 &export,
@@ -49,7 +49,7 @@ fn package(voice: bool) -> ClipPackageV1 {
                 "../../scenarios/fixtures/retained_clips/knot.json"
             ))
             .unwrap();
-            fleece::portable_clip::retain_knot_export(
+            gather::portable_clip::retain_knot_export(
                 &mut source,
                 None,
                 &export,
@@ -60,7 +60,7 @@ fn package(voice: bool) -> ClipPackageV1 {
             .await
             .unwrap()
         };
-        fleece::portable_clip::export_selected_clip(
+        gather::portable_clip::export_selected_clip(
             &mut source,
             None,
             id,
@@ -269,7 +269,7 @@ fn onward_export_omits_private_backing_and_unselected_material() {
         "../../scenarios/fixtures/retained_clips/knot.json"
     ))
     .unwrap();
-    let id = pollster::block_on(fleece::portable_clip::retain_knot_export(
+    let id = pollster::block_on(gather::portable_clip::retain_knot_export(
         &mut store,
         None,
         &native,

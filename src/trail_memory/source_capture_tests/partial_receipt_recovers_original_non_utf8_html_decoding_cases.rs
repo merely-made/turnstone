@@ -76,8 +76,8 @@ fn annotation_deposit_cannot_replace_an_existing_captured_raw_payload() {
 fn schema_role_collision_refuses_in_fresh_and_existing_stores_without_replacement() {
     let schema_fixture = tempfile::tempdir().unwrap();
     let mut fixture = FjallStore::open(schema_fixture.path()).unwrap();
-    pollster::block_on(fleece::bootstrap_fleece_annotation_schema(&mut fixture)).unwrap();
-    let schema_id = fleece::FLEECE_ANNOTATION_SCHEMA_REF.0;
+    pollster::block_on(gather::bootstrap_fleece_annotation_schema(&mut fixture)).unwrap();
+    let schema_id = gather::FLEECE_ANNOTATION_SCHEMA_REF.0;
     let schema_before = manifest_bytes(&mut fixture, &schema_id.to_string());
     let schema_bytes = pollster::block_on(fixture.get(&format!("blob:{}", schema_id.0.to_hex())))
         .unwrap()
@@ -98,7 +98,7 @@ fn schema_role_collision_refuses_in_fresh_and_existing_stores_without_replacemen
     .unwrap();
     assert_eq!(
         schema.schema_id,
-        fleece::eidetic_bridge::FLEECE_ANNOTATION_SCHEMA_ID
+        gather::eidetic_bridge::FLEECE_ANNOTATION_SCHEMA_ID
     );
 
     let fresh_root = tempfile::tempdir().unwrap();
@@ -120,8 +120,8 @@ fn schema_role_collision_refuses_in_fresh_and_existing_stores_without_replacemen
 fn incompatible_existing_schema_role_is_preserved_and_refused_before_deposit() {
     let fixture_root = tempfile::tempdir().unwrap();
     let mut fixture = FjallStore::open(fixture_root.path()).unwrap();
-    pollster::block_on(fleece::bootstrap_fleece_annotation_schema(&mut fixture)).unwrap();
-    let schema_id = fleece::FLEECE_ANNOTATION_SCHEMA_REF.0;
+    pollster::block_on(gather::bootstrap_fleece_annotation_schema(&mut fixture)).unwrap();
+    let schema_id = gather::FLEECE_ANNOTATION_SCHEMA_REF.0;
     let schema_bytes = pollster::block_on(fixture.get(&format!("blob:{}", schema_id.0.to_hex())))
         .unwrap()
         .unwrap();

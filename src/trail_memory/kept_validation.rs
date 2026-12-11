@@ -368,7 +368,7 @@ struct ReportInput<'a> {
     pack_label: Option<String>,
     origin: &'a str,
     capture: &'a str,
-    blocks: Vec<fleece::EmbeddedJsonLdBlock>,
+    blocks: Vec<gather::EmbeddedJsonLdBlock>,
     historical: Option<Uuid>,
     revisions: Vec<crate::swatch_pane::validation::RevisionChoice>,
     shapes: &'a oxrdf::Graph,

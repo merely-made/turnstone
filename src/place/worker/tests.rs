@@ -4,9 +4,9 @@
 use super::*;
 use periplus::{Author, Container};
 use commons::chat::{Channel, ChatEvent, Message};
-use fleece::FleeceAnnotationRecord;
-use fleece::eidetic_bridge::{CaptureIdentity, FLEECE_ANNOTATION_SCHEMA_ID};
-use fleece::{TextPositionSelector, anchor_for_range, extract_document};
+use gather::FleeceAnnotationRecord;
+use gather::eidetic_bridge::{CaptureIdentity, FLEECE_ANNOTATION_SCHEMA_ID};
+use gather::{TextPositionSelector, anchor_for_range, extract_document};
 use gemot::moot::constitution::{CapabilityGrant, ConstitutionRules};
 use gemot::moot::{
     CollectionChange, ContributionRef, MOOT_ACT_ACTION, MOOT_DELEGATION_DOMAIN, MootAccessLevel,

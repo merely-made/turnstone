@@ -165,7 +165,7 @@ fn legacy_unsealed_content_requires_migration_for_private_reads_and_exports() {
     .unwrap();
     let mut memory = eidetic::MemoryBackend::new();
     let package = pollster::block_on(async {
-        let id = fleece::portable_clip::retain_knot_export(
+        let id = gather::portable_clip::retain_knot_export(
             &mut memory,
             None,
             &export,
@@ -175,7 +175,7 @@ fn legacy_unsealed_content_requires_migration_for_private_reads_and_exports() {
         )
         .await
         .unwrap();
-        fleece::portable_clip::export_selected_clip(
+        gather::portable_clip::export_selected_clip(
             &mut memory,
             None,
             id,

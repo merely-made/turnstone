@@ -19,7 +19,7 @@ pub(super) struct Sources {
 }
 
 impl Sources {
-    pub fn new(blocks: &[fleece::EmbeddedJsonLdBlock], schemas: &[schema::Evidence]) -> Self {
+    pub fn new(blocks: &[gather::EmbeddedJsonLdBlock], schemas: &[schema::Evidence]) -> Self {
         let mut result = Self::default();
         let mut next = blocks
             .iter()

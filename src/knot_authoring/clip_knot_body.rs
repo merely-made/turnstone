@@ -6,7 +6,7 @@ use super::*;
 /// The receiving Knot endpoint owns provenance and records it from the typed
 /// clip intent. Inserting semantic blocks alone avoids a second document header
 /// in an existing note. Formatting is an authoring concern of this consumer.
-pub(super) fn clip_knot_body(fragment: &fleece::clip::ClipFragment) -> String {
+pub(super) fn clip_knot_body(fragment: &gather::clip::ClipFragment) -> String {
     let mut body = String::new();
     inker::EngineDocument {
         address: fragment.source_url.clone(),
@@ -17,7 +17,7 @@ pub(super) fn clip_knot_body(fragment: &fleece::clip::ClipFragment) -> String {
         trust: inker::DocumentTrustState::Unknown,
         diagnostics: Vec::new(),
         navigation: Default::default(),
-        blocks: fleece::clip::fragment_blocks(fragment),
+        blocks: gather::clip::fragment_blocks(fragment),
     }
     .write_knot_body(&mut body);
     if fragment.source_url.starts_with("mere://saved-source/") {

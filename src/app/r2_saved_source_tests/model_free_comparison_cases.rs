@@ -15,7 +15,7 @@ fn model_free_comparison_side_opens_and_stale_results_are_refused() {
     let mut app = app_at(root.path());
     let custody = crate::trail_memory::custody_test_fixture::custody();
     let epoch = Arc::new(AtomicU64::new(1));
-    let capture_context = fleece::portable_clip::CaptureContext {
+    let capture_context = gather::portable_clip::CaptureContext {
         source: eidetic::clip_profile::ClipSourceV1 {
             owner: None,
             entity: "origin absent".into(),

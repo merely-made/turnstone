@@ -51,7 +51,7 @@ query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
 # Goal-directed traversal over retained page text and the graph's links: the
 # native goal surface (`goal_surface`). Lexical, model-free; reads, never fetches.
-goal-surface = ["web", "dep:cambium", "dep:fleece", "fleece/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
+goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
 # Opt-in model assessor (Eidetic S3 over ESP/Burn, CPU) for the goal surface on
 # native hosts. Off by default and not part of any web build: the browser
 # executor for the model is an open question. The model folder is local and
@@ -73,7 +73,7 @@ document-layout = ["dep:platen", "platen/document-layout"]
 workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor", "scenograph/editor"]
 # Retained document sessions belong to the application host, not the read-only
 # graph viewer. Product web builds opt in explicitly; native defaults retain it.
-retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:fleece", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
+retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:gather", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
 # Forwards genet-livery's image decoding (mer3ly Ruling 111); on by default.
 image-decode = ["cambium-rootstock?/image-decode", "cartography?/image-decode", "pelt-core?/image-decode"]
 # Existing admitted sessions, transports, Personae composition, and receipt
@@ -227,7 +227,7 @@ illume = { workspace = true, optional = true }
 genet-presenter = { workspace = true, optional = true }
 cambium = { workspace = true, optional = true }
 moot = { package = "mere-moot", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["resource-view", "presentation"], optional = true }
-fleece = { workspace = true, features = ["portable-clip", "page-links"], optional = true }
+gather = { workspace = true, features = ["portable-clip", "page-links"], optional = true }
 eidetic-search = { workspace = true, optional = true }
 esp = { workspace = true, optional = true }
 wgpu = { workspace = true, optional = true }

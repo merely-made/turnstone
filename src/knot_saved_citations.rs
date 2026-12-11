@@ -230,7 +230,7 @@ fn authored_note_range(
         return None;
     }
     let body = source[fence.end..].strip_prefix("\n\n")?;
-    let fragment = fleece::clip::fragment_from_text(
+    let fragment = gather::clip::fragment_from_text(
         &citation.source_url,
         citation.title.clone(),
         exact,
@@ -246,7 +246,7 @@ fn authored_note_range(
         trust: inker::DocumentTrustState::Unknown,
         diagnostics: Vec::new(),
         navigation: Default::default(),
-        blocks: fleece::clip::fragment_blocks(&fragment),
+        blocks: gather::clip::fragment_blocks(&fragment),
     };
     let paragraph = document.blocks.pop()?;
     let mut heading = String::new();

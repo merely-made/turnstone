@@ -9,7 +9,7 @@
 
 fn main() {
     use eidetic::clip_profile::ClipSourceV1;
-    use fleece::portable_clip::{CaptureContext, ClipLimits};
+    use gather::portable_clip::{CaptureContext, ClipLimits};
     let directory = std::path::PathBuf::from(std::env::args().nth(1).expect("output directory"));
     assert!(!directory.exists(), "package output must be new");
     std::fs::create_dir_all(&directory).unwrap();
@@ -59,7 +59,7 @@ fn main() {
                 captured_at: eidetic::Timestamp(7),
             };
             let id = if name == "knot" {
-                fleece::portable_clip::retain_knot_export(
+                gather::portable_clip::retain_knot_export(
                     &mut source,
                     None,
                     export,
@@ -70,7 +70,7 @@ fn main() {
                 .await
                 .unwrap()
             } else {
-                fleece::portable_clip::retain_redshank_export(
+                gather::portable_clip::retain_redshank_export(
                     &mut source,
                     None,
                     export,
@@ -81,7 +81,7 @@ fn main() {
                 .await
                 .unwrap()
             };
-            let package = fleece::portable_clip::export_selected_clip(
+            let package = gather::portable_clip::export_selected_clip(
                 &mut source,
                 None,
                 id,

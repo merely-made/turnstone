@@ -48,7 +48,7 @@ pub(super) fn prepare(
         budget: limits.budget(),
     };
     read_store(&mut store, sealer, id, policy).map_err(|error| error.to_string())?;
-    let package = pollster::block_on(fleece::portable_clip::export_selected_clip(
+    let package = pollster::block_on(gather::portable_clip::export_selected_clip(
         &mut store,
         sealer,
         id,

@@ -221,7 +221,7 @@ fn click_citation(note: &mut KnotDocumentSession, selector: &taproot::Selector) 
 
 #[test]
 fn semantic_clip_body_omits_document_frontmatter() {
-    let fragment = fleece::clip::fragment_from_text(
+    let fragment = gather::clip::fragment_from_text(
         "https://example.test/post",
         Some("Interesting bit".into()),
         "A useful paragraph.",
@@ -244,7 +244,7 @@ fn knot_clip_preserves_micron_local_jump_as_label_text() {
     }
     let mut policy = inker::EngineRoutePolicy::default();
     policy.fallback.engine_id = nematic::micron::ENGINE_MICRON.into();
-    let fragment = fleece::clip::fragment_from_body(
+    let fragment = gather::clip::fragment_from_body(
         "0123456789abcdef0123456789abcdef:/page/index.mu",
         None,
         Some("text/x-micron"),

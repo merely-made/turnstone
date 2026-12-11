@@ -64,15 +64,15 @@ pub(crate) enum JsonLdHtmlError {
 }
 
 pub(crate) struct JsonLdHtmlResult {
-    pub blocks: Vec<fleece::EmbeddedJsonLdBlock>,
+    pub blocks: Vec<gather::EmbeddedJsonLdBlock>,
     pub claims: page_claims::PageClaims,
 }
 
 pub(crate) fn extract_json_ld_blocks(
     document: &StaticDocument,
     selection: &JsonLdScriptSelection,
-) -> Result<Vec<fleece::EmbeddedJsonLdBlock>, JsonLdScriptSelectionError> {
-    let blocks = fleece::extract_json_ld_blocks(document);
+) -> Result<Vec<gather::EmbeddedJsonLdBlock>, JsonLdScriptSelectionError> {
+    let blocks = gather::extract_json_ld_blocks(document);
     match selection {
         JsonLdScriptSelection::All => Ok(blocks),
         JsonLdScriptSelection::First => blocks
@@ -102,7 +102,7 @@ pub(crate) fn process_html_json_ld(
     if strictness == JsonLdProcessingStrictness::Strict {
         if let Some(block) = blocks
             .iter()
-            .find(|block| matches!(block.parse, fleece::JsonLdParseStatus::InvalidJson))
+            .find(|block| matches!(block.parse, gather::JsonLdParseStatus::InvalidJson))
         {
             return Err(JsonLdHtmlError::InvalidScriptElement {
                 order: block.document_order,
@@ -191,7 +191,7 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
     }
     let dom = StaticDocument::parse(&document.body);
     let base = document_base(&dom, &address);
-    page.label = fleece::extract_title(&dom);
+    page.label = gather::extract_title(&dom);
     let extracted = process_html_json_ld(
         &dom,
         &base,
@@ -212,7 +212,7 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
     } else {
         MAX_CLAIMS / 2
     };
-    for occurrence in fleece::extract_link_occurrences(&dom) {
+    for occurrence in gather::extract_link_occurrences(&dom) {
         if page.claims.len() == max_links {
             page.partial = true;
             break;
@@ -233,7 +233,7 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
 }
 
 pub(crate) fn interpret_blocks(
-    blocks: &[fleece::EmbeddedJsonLdBlock],
+    blocks: &[gather::EmbeddedJsonLdBlock],
     base: &Url,
 ) -> page_claims::PageClaims {
     page_claims::interpret(
@@ -298,7 +298,7 @@ fn project_structured_claims(page: &mut Page, hash: &str, structured: &page_clai
 }
 
 pub(super) fn link_claim(
-    occurrence: fleece::LinkOccurrence,
+    occurrence: gather::LinkOccurrence,
     base: &Url,
     source: &str,
     capture: &str,

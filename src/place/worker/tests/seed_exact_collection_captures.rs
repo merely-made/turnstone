@@ -57,10 +57,10 @@ pub(crate) fn seed_exact_collection_captures(
     .unwrap();
     let (manifest, other_manifest) = {
         let mut store = FjallStore::open(&capture_directory).unwrap();
-        pollster::block_on(fleece::bootstrap_fleece_annotation_schema(&mut store)).unwrap();
+        pollster::block_on(gather::bootstrap_fleece_annotation_schema(&mut store)).unwrap();
         (
-            pollster::block_on(fleece::save_fleece_annotation(&mut store, &record, 20)).unwrap(),
-            pollster::block_on(fleece::save_fleece_annotation(
+            pollster::block_on(gather::save_fleece_annotation(&mut store, &record, 20)).unwrap(),
+            pollster::block_on(gather::save_fleece_annotation(
                 &mut store,
                 &other_record,
                 21,

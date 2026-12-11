@@ -240,7 +240,7 @@ fn model_free_search_action_opens_the_exact_sealed_clip_reader() {
         1_000_000,
     )
     .unwrap();
-    let context = fleece::portable_clip::CaptureContext {
+    let context = gather::portable_clip::CaptureContext {
         source: eidetic::clip_profile::ClipSourceV1 {
             owner: None,
             entity: "producer absent".into(),

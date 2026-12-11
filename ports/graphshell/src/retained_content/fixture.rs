@@ -9,7 +9,7 @@ pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     app: &mut crate::app::GraphshellApp<B>,
     limits: mere_document_lanes::retained_clip::ClipLimits,
 ) -> Result<(), String> {
-    let context = fleece::portable_clip::CaptureContext {
+    let context = gather::portable_clip::CaptureContext {
         source: eidetic::clip_profile::ClipSourceV1 {
             owner: Some("source-app".into()),
             entity: "selected".into(),
@@ -23,7 +23,7 @@ pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     let mut source = eidetic::MemoryBackend::new();
     let text = serde_json::from_str(include_str!("../../tests/fixtures/portable_clip/knot.json"))
         .map_err(|e| e.to_string())?;
-    let text_id = fleece::portable_clip::retain_knot_export(
+    let text_id = gather::portable_clip::retain_knot_export(
         &mut source,
         None,
         &text,
@@ -37,7 +37,7 @@ pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
         "../../tests/fixtures/portable_clip/redshank.json"
     ))
     .map_err(|e| e.to_string())?;
-    let voice_id = fleece::portable_clip::retain_redshank_export(
+    let voice_id = gather::portable_clip::retain_redshank_export(
         &mut source,
         None,
         &voice,
@@ -48,7 +48,7 @@ pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     .await
     .map_err(|e| e.to_string())?;
     for id in [text_id, voice_id] {
-        let package = fleece::portable_clip::export_selected_clip(
+        let package = gather::portable_clip::export_selected_clip(
             &mut source,
             None,
             id,

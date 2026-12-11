@@ -10,7 +10,7 @@
 
 use eidetic::clip_profile::ClipSourceV1;
 use eidetic::{Hash, ManifestId, ProvenanceRecord, Timestamp, TrustEnvelope, TypedPayload};
-use fleece::portable_clip::{CaptureContext, ClipLimits, ClipPackageV1};
+use gather::portable_clip::{CaptureContext, ClipLimits, ClipPackageV1};
 use std::{
     fs::File,
     io::{Read, Write},
@@ -94,7 +94,7 @@ async fn retain_native_into(
 ) -> eidetic::Result<ManifestId> {
     match source {
         NativeClip::Knot { export, backing } => {
-            fleece::portable_clip::retain_knot_export(
+            gather::portable_clip::retain_knot_export(
                 store,
                 Some(sealer),
                 export,
@@ -105,7 +105,7 @@ async fn retain_native_into(
             .await
         },
         NativeClip::Redshank { export, voice_body } => {
-            fleece::portable_clip::retain_redshank_export(
+            gather::portable_clip::retain_redshank_export(
                 store,
                 Some(sealer),
                 export,
@@ -310,7 +310,7 @@ fn stage_import(
         captured_at: Timestamp(now_ms),
     };
     let mut staging = eidetic::MemoryBackend::new();
-    let id = pollster::block_on(fleece::portable_clip::import_clip_package(
+    let id = pollster::block_on(gather::portable_clip::import_clip_package(
         &mut staging,
         sealer,
         &package,
@@ -343,7 +343,7 @@ fn import_staged(
         )
         .map_err(|error| error.to_string())?;
     }
-    let received = pollster::block_on(fleece::portable_clip::import_clip_package(
+    let received = pollster::block_on(gather::portable_clip::import_clip_package(
         &mut store, sealer, &package, &context, policy,
     ))
     .map_err(|e| e.to_string())?;

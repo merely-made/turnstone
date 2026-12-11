@@ -254,7 +254,7 @@ fn selected_clip_admission_survives_owner_reopen_and_uses_verified_custody() {
             max_bytes: 1024 * 1024,
             max_record_bytes: 128 * 1024,
         };
-        let context = fleece::portable_clip::CaptureContext {
+        let context = gather::portable_clip::CaptureContext {
             source: eidetic::clip_profile::ClipSourceV1 {
                 owner: Some("source-app".into()),
                 entity: "selected".into(),
@@ -269,7 +269,7 @@ fn selected_clip_admission_survives_owner_reopen_and_uses_verified_custody() {
         let selected =
             serde_json::from_str(include_str!("../../tests/fixtures/portable_clip/knot.json"))
                 .unwrap();
-        let id = fleece::portable_clip::retain_knot_export(
+        let id = gather::portable_clip::retain_knot_export(
             &mut source,
             None,
             &selected,
@@ -279,7 +279,7 @@ fn selected_clip_admission_survives_owner_reopen_and_uses_verified_custody() {
         )
         .await
         .unwrap();
-        let package = fleece::portable_clip::export_selected_clip(
+        let package = gather::portable_clip::export_selected_clip(
             &mut source,
             None,
             id,

@@ -17,7 +17,7 @@ use crate::source_capture::{CaptureRequest, DepositReceipt, SourceIdentity};
 use eidetic::capture as core;
 use eidetic::capture::{AcquisitionEvidence, CaptureError, SourceAnnotator};
 use eidetic::{Hash, ManifestId, Store, Timestamp};
-use fleece::eidetic_bridge::{CaptureDomMode, CaptureEvidenceV1};
+use gather::eidetic_bridge::{CaptureDomMode, CaptureEvidenceV1};
 
 /// Whether a response's media type is HTML.
 fn is_html(content_type: &str) -> bool {
@@ -25,15 +25,15 @@ fn is_html(content_type: &str) -> bool {
     matches!(essence.as_str(), "text/html" | "application/xhtml+xml")
 }
 
-/// The annotation seam over `fleece::FleeceAnnotationRecord`.
+/// The annotation seam over `gather::FleeceAnnotationRecord`.
 pub(crate) struct FleeceAnnotator;
 
 #[async_trait::async_trait(?Send)]
 impl SourceAnnotator for FleeceAnnotator {
-    type Record = fleece::FleeceAnnotationRecord;
+    type Record = gather::FleeceAnnotationRecord;
 
     fn schema_manifest(&self) -> ManifestId {
-        fleece::FLEECE_ANNOTATION_SCHEMA_REF.0
+        gather::FLEECE_ANNOTATION_SCHEMA_REF.0
     }
 
     fn annotate(&self, document: &core::FetchedDocument) -> Result<Self::Record, CaptureError> {
@@ -47,10 +47,10 @@ impl SourceAnnotator for FleeceAnnotator {
             return Err("capture skipped: the body is not HTML".into());
         }
         let parsed = genet_static_dom::StaticDocument::parse(&document.body);
-        let extracted = fleece::extract_document(&parsed);
-        let anchor = fleece::anchor_for_range(
+        let extracted = gather::extract_document(&parsed);
+        let anchor = gather::anchor_for_range(
             &extracted.page.text,
-            fleece::TextPositionSelector {
+            gather::TextPositionSelector {
                 start: 0,
                 end: extracted.page.text.chars().count() as u64,
             },
@@ -68,8 +68,8 @@ impl SourceAnnotator for FleeceAnnotator {
             None,
         )
         .map_err(|error| format!("capture evidence: {error}"))?;
-        fleece::FleeceAnnotationRecord::from_fleece(
-            fleece::CaptureIdentity::from_evidence(evidence)
+        gather::FleeceAnnotationRecord::from_fleece(
+            gather::CaptureIdentity::from_evidence(evidence)
                 .map_err(|error| format!("capture identity: {error}"))?,
             &extracted,
             &anchor,
@@ -101,7 +101,7 @@ impl SourceAnnotator for FleeceAnnotator {
     }
 
     async fn bootstrap_schema(&self, store: &mut dyn Store) -> Result<(), CaptureError> {
-        fleece::bootstrap_fleece_annotation_schema(store)
+        gather::bootstrap_fleece_annotation_schema(store)
             .await
             .map_err(Into::into)
     }
@@ -112,7 +112,7 @@ impl SourceAnnotator for FleeceAnnotator {
         record: &Self::Record,
         at_ms: u64,
     ) -> Result<(), CaptureError> {
-        fleece::save_fleece_annotation(store, record, at_ms)
+        gather::save_fleece_annotation(store, record, at_ms)
             .await
             .map(|_| ())
             .map_err(Into::into)
@@ -123,7 +123,7 @@ impl SourceAnnotator for FleeceAnnotator {
         store: &mut dyn Store,
         id: ManifestId,
     ) -> Result<Option<Self::Record>, CaptureError> {
-        fleece::load_fleece_annotation(store, id)
+        gather::load_fleece_annotation(store, id)
             .await
             .map_err(Into::into)
     }

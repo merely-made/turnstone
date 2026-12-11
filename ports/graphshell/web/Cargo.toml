@@ -56,7 +56,7 @@ without-table-layout = ["genet-render/without-table-layout"]
 # retained product panes and the practice workspace.
 # The product build keeps the force engine: the projection editor previews a
 # recipe's dynamics in process (`ProjectionDynamics`), which runs a simulation.
-product = ["physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "dep:mere-lanes", "dep:fleece"]
+product = ["physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "dep:mere-lanes", "dep:gather"]
 applets = ["graphshell/applets", "muniment/indexeddb"]
 # The WebRTC door and the remote board: `web_remote`, `web_rtc_link`, the tree's
 # remote board.
@@ -74,7 +74,7 @@ mere-overmap = { git = "https://github.com/merely-made/graphshell.git", branch =
 # The saved-scene shapes the scene page reads (`pandect::saved_scene`).
 pandect = { git = "https://github.com/merely-made/mere.git", branch = "main", optional = true }
 mere-lanes = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["retained-clips"], optional = true }
-fleece = { package = "mere-fleece", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["portable-clip", "page-links"], optional = true }
+gather = { package = "mere-gather", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["portable-clip", "page-links"], optional = true }
 eidetic = { default-features = false, features = ["product"], git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 moot = { package = "mere-moot", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["presentation"], optional = true }
 # `webrtc-browser` is the C4 door's peer half (`webrtc_browser`, `webrtc_join`)
