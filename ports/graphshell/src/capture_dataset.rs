@@ -66,10 +66,10 @@ fn kind_slug(kind: BrowserRelationKind) -> &'static str {
 
 fn kind_label(kind: BrowserRelationKind) -> &'static str {
     match kind {
-        BrowserRelationKind::BrowserReferrer => "Referred",
-        BrowserRelationKind::FollowedLink => "Followed a link to",
-        BrowserRelationKind::Redirect => "Redirected to",
-        BrowserRelationKind::Reload => "Reloaded",
+        BrowserRelationKind::BrowserReferrer => "Referrer",
+        BrowserRelationKind::FollowedLink => "Followed link",
+        BrowserRelationKind::Redirect => "Redirect",
+        BrowserRelationKind::Reload => "Reload",
     }
 }
 
@@ -95,7 +95,7 @@ pub fn capture_host_dataset<B: Backend>(
 
     // One relationship per (from, to, kind), counting its encounters. Both
     // ends must be disclosed pages; a relation to a forgotten page is dropped.
-    let mut pairs: BTreeMap<(String, String, &'static str), (BrowserRelationKind, u64, u64)> =
+    let mut pairs: BTreeMap<(String, String, &'static str), (BrowserRelationKind, u64)> =
         BTreeMap::new();
     for facet in pages.values() {
         for relation in &facet.relations {
@@ -111,9 +111,8 @@ pub fn capture_host_dataset<B: Backend>(
                     relation.to_url.clone(),
                     kind_slug(relation.kind),
                 ))
-                .or_insert((relation.kind, 0, relation.at_ms));
+                .or_insert((relation.kind, 0));
             entry.1 += 1;
-            entry.2 = entry.2.min(relation.at_ms);
         }
     }
 
@@ -176,15 +175,9 @@ pub fn capture_host_dataset<B: Backend>(
             )
         })
         .collect();
-    let label = |url: &str| {
-        pages[url]
-            .latest_title
-            .clone()
-            .unwrap_or_else(|| url.to_owned())
-    };
     let relationships = pairs
         .into_iter()
-        .map(|((from, to, _), (kind, count, first_ms))| {
+        .map(|((from, to, _), (kind, count))| {
             let id = format!(
                 "{}:{}:{}",
                 kind_slug(kind),
@@ -197,11 +190,10 @@ pub fn capture_host_dataset<B: Backend>(
                 to_occurrence: occurrence_id(&to),
                 kind: kind_slug(kind).into(),
                 label: kind_label(kind).into(),
+                // The viewer prints the label and both ends beside this.
                 explanation: format!(
-                    "Turnstone's browser capture recorded {count} encounter{} from {} to {}, first at {first_ms} ms.",
+                    "Turnstone's browser capture recorded {count} encounter{}.",
                     if count == 1 { "" } else { "s" },
-                    label(&from),
-                    label(&to),
                 ),
                 provenance: RelationshipProvenance {
                     source: source.clone(),
