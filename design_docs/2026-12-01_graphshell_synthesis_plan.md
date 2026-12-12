@@ -319,6 +319,30 @@ Mark was asked what happens to visits held while custody is locked when the sess
 
   Links: area trail · draws on graphshell-synthesis D39 · plans graphshell-synthesis P5 · summary a held visit is written to the history of the session it happened in
 
+- **D52. An Ask whose page has no open tile shows as a window Ask (Mark, 2026-12-12).**
+
+Mark was asked where an Ask shows when its page has no open tile (a Titan upload started from Map showed nothing), and was offered opening the page in a tile or a waiting mark in the bar, and chose “Window Ask under the bar”. A protocol input for a node with no tile shows in the band under the bar, as rename and Place do, and the layout stays as it is.
+
+  Links: area chrome · draws on graphshell-synthesis D36 · draws on graphshell-synthesis D35 · plans graphshell-synthesis P2 · summary an Ask for a page with no open tile shows as a window Ask under the bar
+
+- **D53. Overview opens in the drawer, with a setting for the Stage (Mark, 2026-12-12).**
+
+Mark was asked where history and downloads open (`Ctrl+H`, `Ctrl+J`), since retiring Trail made `Ctrl+H` halve the Stage, and was offered keeping Overview on the Stage or a separate History drawer tab, and chose “Overview in the drawer, as a setting”. Overview becomes a Utility Drawer tab by default, and a setting opens it on the Stage instead.
+
+  Links: area panes · amends graphshell-synthesis D3 · draws on graphshell-synthesis D47 · draws on graphshell-synthesis D15 · plans graphshell-synthesis P2 · summary Overview is a drawer tab by default, with a setting to open it on the Stage
+
+- **D54. The narrow bar keeps one Drawer button (Mark, 2026-12-12).**
+
+Mark was asked whether the bar keeps a drawer button at narrow widths, where the compact bar had dropped `Inspect` and `History` exactly where the drawer is an overlay, and was offered the palette and chords only, and chose “One Drawer button”. The compact bar keeps a single button that reopens the overlay drawer at its last tab.
+
+  Links: area chrome · draws on graphshell-synthesis D42 · plans graphshell-synthesis P2 · summary the compact bar keeps one button that reopens the overlay drawer at its last tab
+
+- **D55. Arrange shows only the published controls while a pane publishes them (Mark, 2026-12-12).**
+
+Mark was asked which rows Arrange shows while a graph pane publishes controls, and was offered both with the published group first, and chose “Only the published controls”. While Arrange follows a pane that publishes controls, its own rows for Turnstone's graph are hidden.
+
+  Links: area panes · draws on graphshell-synthesis D46 · plans graphshell-synthesis P3 · summary Arrange hides its own rows while it follows a pane that publishes controls
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -467,10 +491,6 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 ## Open questions
 
 - **P2 — `ActivityRail` default vs. existing layout tests:** Unified UI §2 specifies `ActivityRail` (`44px` left) as default on, whereas `ChromeLayout::default().activity_rail` in [src/chrome_layout.rs](../src/chrome_layout.rs) is `false` and `field_preview_is_attached_to_its_measured_graph_cases.rs` asserts `!activity_rail` on default/legacy configs. Flip `ChromeLayout::default().activity_rail` to `true` and update those assertions in P2, or keep `false` for legacy/test config deserialization and enable on fresh interactive profiles?
-- **P2 — an Ask whose page has no open tile:** a protocol input for a node with no tile open (a Titan upload started from Map) has no band to show in, so nothing appears until the page is opened. Fall back to a window Ask under the bar (as D36 does for rename and Place), open the page in a tile, or mark it in the bar?
-- **P2 — where history opens:** `Ctrl+H` and `History` reveal or summon Overview, which is a Stage view, so with no Overview open the Stage splits in half where Trail was a drawer tab. Make Overview a Utility Drawer kind, keep it a Stage view, or let the chord open a drawer tab that holds only the history sections?
-- **P2 — bar buttons at overlay widths:** D42 reopens the overlay drawer from the bar, the palette and chords, but the compact bar that overlay widths get has dropped the `Inspect` and `History` buttons, so only the palette and chords are left there.
-- **P3 — Arrange beside published controls:** while a followed graph pane publishes controls (D46), `Arrange` shows that group above its own rows for Turnstone's graph. Hide its own rows then, or keep both?
 - **P3 — the kept-page panel's move (D47):** the resident graph pane's `Kept pages` panel ([kept.rs](../src/resident_graph/kept.rs)) holds five things, and D47 rules only the search. (1) How the Omnibar reaches a pane's search: a published search in Cambium's surface contract beside records and controls (the pane answers a query with rows and takes the activation back), or Turnstone reading the resident pane's state directly. (2) What a hit opens: the kept text in a `Read` tile marked as a kept copy, in the graph pane as now, or as an `Inspect` section. (3) The keeping switch, `Refresh` and `Keep this page's text`: published controls shown in `Arrange` (a toggle and two actions, the capture taking the focused node's address), or left in the pane. (4) `Follow kept links` (`goal_surface` traversal): its own drawer tab, a `Resource neighborhood` section, or left in the pane.
 - **P3 — a held visit and the node facet:** a visit filed at unlock into a session that is not open (D51) reaches that session's store and not its node's facet, which only an open session writes. Copy store to facet when the session next opens (the reverse of the existing copy-in), or leave the facet to visits made while open?
 - **D43 — which id is the device's:** on the machine that holds the seed, the roster record's id and `local-device.json`'s id differ; asked as RD-D1 in Dramatis's `2026-12-10_roster_device_id_plan.md`.

@@ -188,3 +188,36 @@ area = "trail"
 summary = "a held visit is written to the history of the session it happened in"
 draws_on = ["graphshell-synthesis D39"]
 plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D52"]
+title = "An Ask whose page has no open tile shows as a window Ask (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "an Ask for a page with no open tile shows as a window Ask under the bar"
+draws_on = ["graphshell-synthesis D35", "graphshell-synthesis D36"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D53"]
+title = "Overview opens in the drawer, with a setting for the Stage (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Overview is a drawer tab by default, with a setting to open it on the Stage"
+draws_on = ["graphshell-synthesis D15", "graphshell-synthesis D47"]
+amends = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D54"]
+title = "The narrow bar keeps one Drawer button (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the compact bar keeps one button that reopens the overlay drawer at its last tab"
+draws_on = ["graphshell-synthesis D42"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D55"]
+title = "Arrange shows only the published controls while a pane publishes them (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Arrange hides its own rows while it follows a pane that publishes controls"
+draws_on = ["graphshell-synthesis D46"]
+plans = ["graphshell-synthesis"]
