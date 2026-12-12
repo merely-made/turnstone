@@ -42,6 +42,10 @@ pub(super) fn hold_flags(shared: &Shared) {
         canvas.set_grammar_labels_at_rest(at_rest);
         shared.dirty.set(true);
     }
+    // A host chasing captions it cannot see asks with `data-probe`.
+    if root.has_attribute("data-probe") {
+        let _ = root.set_attribute("data-probe-out", &canvas.caption_report());
+    }
 }
 
 /// What the host last heard, so the event fires on change only.
