@@ -245,6 +245,9 @@ fn rail_tabs_project_each_tile_and_keep_native_content_outside_the_rail() {
 
 #[test]
 fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_widths() {
+    // A left inset is the macOS window controls; elsewhere the caption
+    // buttons sit on the right and the title row reserves room for them.
+    let left = if cfg!(target_os = "macos") { 156.0 } else { 0.0 };
     for width in [320, 420, 800, 1024, 1400] {
         let mut app = App::test_stub();
         app.update(Action::OpenAddress("https://example.test/reading".into()));
@@ -252,7 +255,7 @@ fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_width
         config.titlebar_insets.insert(
             0,
             cambium_rootstock::TitlebarInsets {
-                left: 156.0,
+                left,
                 right: 0.0,
                 height: 56.0,
             },
@@ -261,7 +264,7 @@ fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_width
         let mut chrome = ChromeSurfaces::new();
         chrome.sync(&app, &[(0, width as f32, 600.0)]);
         let point = toolbar_point(&chrome, "Address:", width, 600);
-        assert!(point.0 >= 156.0 && point.0 < width as f32);
+        assert!(point.0 >= left && point.0 < width as f32);
         assert!(point.1 <= 56.0);
         assert_eq!(
             chrome.app_region_at(0, point.0, point.1, width, 600),
