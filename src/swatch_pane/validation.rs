@@ -215,7 +215,7 @@ pub struct FindingView {
 pub struct Report {
     pub id: Uuid,
     pub origin: String,
-    pub blocks: Vec<fleece::EmbeddedJsonLdBlock>,
+    pub blocks: Vec<gather::EmbeddedJsonLdBlock>,
     pub conforms: bool,
     pub projection: graphshell_host::pinned_shacl::PinnedValidation,
     pub historical: Option<Uuid>,
@@ -231,7 +231,7 @@ pub struct Report {
 pub(crate) struct SchemaBlock {
     pub source: KeptSource,
     pub origin: String,
-    pub block: fleece::EmbeddedJsonLdBlock,
+    pub block: gather::EmbeddedJsonLdBlock,
 }
 
 pub struct RevisionChoice {

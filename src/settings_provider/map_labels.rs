@@ -1,9 +1,11 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Map's label limit: label every node while no more than this many are in
-//! view (P5.2). It is stored as unset while it is the shipped number, so a
-//! change to what Turnstone ships reaches a person who never chose.
+//! The Map's label limit: how many captions the Map shows at once (P5.2).
+//! With this many nodes or fewer in view, every one is captioned; with more,
+//! the Map's own rule picks which. It is stored as unset while it is the
+//! shipped number, so a change to what Turnstone ships reaches a person who
+//! never chose.
 
 use super::*;
 
@@ -11,9 +13,9 @@ use super::*;
 pub(crate) const LIMIT: &str = "chrome.map.label_limit";
 
 /// What Turnstone ships: the number the canvas itself defaults to.
-pub(crate) const SHIPPED: u32 = cartography::canvas::Canvas::DEFAULT_LABEL_LIMIT as u32;
+pub(crate) const SHIPPED: u32 = cartography::canvas::Canvas::DEFAULT_LABEL_BUDGET as u32;
 
-/// The numbers the row accepts; zero never labels every node.
+/// The numbers the row accepts; zero shows no caption.
 pub(crate) const RANGE: (u32, u32) = (0, 500);
 
 /// Whether two settings differ in the Map label limit.
@@ -25,7 +27,7 @@ impl ApplicationSettingsProvider {
     pub(super) fn map_label_specs(&self) -> Vec<SettingSpec> {
         vec![SettingSpec {
             id: LIMIT.into(),
-            label: "Label every node up to (0 = never)".into(),
+            label: "Labels shown at once (0 = none)".into(),
             scope: SettingScope::Application,
             movement: SettingMovement::LocalOnly,
             mutability: SettingMutability::Live,

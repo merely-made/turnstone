@@ -19,7 +19,7 @@ use std::sync::{
     atomic::{AtomicU64, Ordering},
 };
 
-use fleece::FleeceAnnotationRecord;
+use gather::FleeceAnnotationRecord;
 #[cfg(feature = "peers")]
 use moot_port::captured_web::{CapturedCollectionProjection, RejectedCaptureReason};
 use servitor::AuthorityProvider;
@@ -284,7 +284,7 @@ pub(crate) fn refresh_local_capture_library(
     for manifest in manifests {
         let id = manifest.id;
         let key = *id.0.as_bytes();
-        match pollster::block_on(fleece::load_fleece_annotation(store, id)) {
+        match pollster::block_on(gather::load_fleece_annotation(store, id)) {
             Ok(Some(record)) => {
                 ready.records.insert(key, record);
             },

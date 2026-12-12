@@ -382,7 +382,7 @@ pub(super) fn inspect_exited_structured_copy() {
     let package_bytes =
         std::fs::read(std::env::var_os("TURNSTONE_M5_SELECTED_PACKAGE").expect("selected package"))
             .unwrap();
-    let package: fleece::portable_clip::ClipPackageV1 =
+    let package: gather::portable_clip::ClipPackageV1 =
         serde_json::from_slice(&package_bytes).expect("invalid package");
     assert_eq!(package.clip.clip_id, view.clip.clip_id);
     assert_eq!(package.clip.anchors, view.clip.anchors);

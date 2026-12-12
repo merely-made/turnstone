@@ -3,8 +3,8 @@
 
 use super::*;
 use eidetic::{ManifestId, TypedPayload};
-use fleece::eidetic_bridge::{CaptureIdentity, FLEECE_ANNOTATION_SCHEMA_ID};
-use fleece::{TextPositionSelector, anchor_for_range, extract_document};
+use gather::eidetic_bridge::{CaptureIdentity, FLEECE_ANNOTATION_SCHEMA_ID};
+use gather::{TextPositionSelector, anchor_for_range, extract_document};
 use genet_static_dom::StaticDocument;
 use muniment::FjallStore;
 use servitor::{Cap, Mode, Subject};
@@ -131,8 +131,8 @@ fn empty_roster(fauna: Vec<gemot::moot::FaunaEntry>) -> gemot::moot::MootRoster 
 }
 
 fn save(store: &mut FjallStore, record: &FleeceAnnotationRecord, at_ms: u64) -> ManifestId {
-    pollster::block_on(fleece::bootstrap_fleece_annotation_schema(store)).unwrap();
-    pollster::block_on(fleece::save_fleece_annotation(store, record, at_ms)).unwrap()
+    pollster::block_on(gather::bootstrap_fleece_annotation_schema(store)).unwrap();
+    pollster::block_on(gather::save_fleece_annotation(store, record, at_ms)).unwrap()
 }
 
 #[test]

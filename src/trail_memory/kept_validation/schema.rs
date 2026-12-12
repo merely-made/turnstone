@@ -46,7 +46,7 @@ pub(super) enum Evidence {
     Kept {
         source: KeptSource,
         origin: String,
-        blocks: Vec<fleece::EmbeddedJsonLdBlock>,
+        blocks: Vec<gather::EmbeddedJsonLdBlock>,
         claims: KeptPageClaims,
     },
     File {

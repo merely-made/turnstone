@@ -73,7 +73,7 @@ mod tests {
                 max_bytes: 1024 * 1024,
                 max_record_bytes: 128 * 1024,
             };
-            let context = fleece::portable_clip::CaptureContext {
+            let context = gather::portable_clip::CaptureContext {
                 source: eidetic::clip_profile::ClipSourceV1 {
                     owner: Some("export-test".into()),
                     entity: "selected".into(),
@@ -88,7 +88,7 @@ mod tests {
             let selected =
                 serde_json::from_str(include_str!("../../tests/fixtures/portable_clip/knot.json"))
                     .unwrap();
-            let clip = fleece::portable_clip::retain_knot_export(
+            let clip = gather::portable_clip::retain_knot_export(
                 &mut store, None, &selected, None, &context, limits,
             )
             .await

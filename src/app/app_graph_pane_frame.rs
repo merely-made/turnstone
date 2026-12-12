@@ -50,7 +50,7 @@ impl App {
         let result = self.with_graph_pane(pane, |canvas| {
             // Each pane stages its own node texture under its own key.
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
-            canvas.set_label_limit(label_limit);
+            canvas.set_label_budget(label_limit);
             #[cfg(feature = "canvas-gpu")]
             canvas.set_gpu_node_tier(node_tier);
             if let Some(theme) = &theme {

@@ -157,7 +157,7 @@ fn load_content(
         return Err(error.clone().into());
     }
     let annotation_id = parse_manifest(&admission.key.annotation_manifest)?;
-    let record = pollster::block_on(fleece::load_fleece_annotation(store, annotation_id))?
+    let record = pollster::block_on(gather::load_fleece_annotation(store, annotation_id))?
         .ok_or_else(|| "saved source annotation is unavailable".to_string())?;
     let evidence = record
         .extraction

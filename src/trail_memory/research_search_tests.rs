@@ -45,7 +45,7 @@ fn model_free_mixed_producers_scope_coverage_and_stale_revision() {
         1_000_000,
     )
     .unwrap();
-    let capture_context = fleece::portable_clip::CaptureContext {
+    let capture_context = gather::portable_clip::CaptureContext {
         source: eidetic::clip_profile::ClipSourceV1 {
             owner: None,
             entity: "producer absent".into(),

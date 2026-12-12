@@ -10,7 +10,7 @@ impl Default for ShellChromeConfig {
             omnibar: OmnibarConfig::default(),
             browser_chords: BrowserChords::default(),
             drawer: crate::panes::DrawerSettings::default(),
-            map_label_limit: cartography::canvas::Canvas::DEFAULT_LABEL_LIMIT,
+            map_label_limit: cartography::canvas::Canvas::DEFAULT_LABEL_BUDGET,
             overview_on_stage: false,
             shellbar: ShellbarConfig::default(),
             appearance: AppearanceConfig::default(),

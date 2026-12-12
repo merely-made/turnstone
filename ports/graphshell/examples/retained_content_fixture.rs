@@ -38,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             max_bytes: 1024 * 1024,
             max_record_bytes: 128 * 1024,
         };
-        let context = fleece::portable_clip::CaptureContext {
+        let context = gather::portable_clip::CaptureContext {
             source: eidetic::clip_profile::ClipSourceV1 {
                 owner: Some("source-app".into()),
                 entity: "selected".into(),
@@ -54,7 +54,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "../tests/fixtures/portable_clip/redshank.json"
             ))
             .unwrap();
-            fleece::portable_clip::retain_redshank_export(
+            gather::portable_clip::retain_redshank_export(
                 &mut store,
                 None,
                 &selected,
@@ -67,7 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let selected =
                 serde_json::from_str(include_str!("../tests/fixtures/portable_clip/knot.json"))
                     .unwrap();
-            fleece::portable_clip::retain_knot_export(
+            gather::portable_clip::retain_knot_export(
                 &mut store,
                 None,
                 &selected,
@@ -77,7 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
             .await?
         };
-        fleece::portable_clip::export_selected_clip(&mut store, None, id, &["body".into()], limits)
+        gather::portable_clip::export_selected_clip(&mut store, None, id, &["body".into()], limits)
             .await
     })?;
     println!("{}", serde_json::to_string(&package)?);

@@ -103,7 +103,7 @@ pub(super) fn content_for_open(
     let title = if peer {
         // The graph node's title can already describe a newer version of its name.
         let body = std::str::from_utf8(&raw_bytes).map_err(|error| error.to_string())?;
-        fleece::extract_title(&genet_static_dom::StaticDocument::parse(body))
+        gather::extract_title(&genet_static_dom::StaticDocument::parse(body))
             .unwrap_or_else(|| evidence.final_source.clone())
     } else {
         admission.title.clone()
@@ -142,7 +142,7 @@ pub(super) fn verified_response(
     store: &mut dyn eidetic::Store,
     sealer: &dyn PayloadSealer,
     admission: &crate::saved_sources::Admission,
-) -> Result<(fleece::FleeceAnnotationRecord, eidetic::ManifestId, Vec<u8>), HostError> {
+) -> Result<(gather::FleeceAnnotationRecord, eidetic::ManifestId, Vec<u8>), HostError> {
     if admission.error.is_some() {
         return Err("sealed source admission refused".into());
     }
@@ -153,7 +153,7 @@ pub(super) fn verified_response(
             .strip_prefix(sealed::SEALED_TAG)
             .ok_or("sealed source marker missing")?,
     )?;
-    let record: fleece::FleeceAnnotationRecord =
+    let record: gather::FleeceAnnotationRecord =
         pollster::block_on(sealed::load(store, sealer, id))?;
     record
         .validate_integrity()
@@ -169,7 +169,7 @@ pub(super) fn verified_response(
         .ok_or("sealed source raw identity missing")?;
     if evidence.capture_hash != raw.0
         || !evidence.has_authoritative_acquisition_context()
-        || evidence.dom_mode != fleece::eidetic_bridge::CaptureDomMode::Source
+        || evidence.dom_mode != gather::eidetic_bridge::CaptureDomMode::Source
         || evidence.replay_manifest.is_some()
         || !evidence.response_content_type.as_deref().is_some_and(|v| {
             v.split(';')

@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, RunnerSurfaceSession, el};
-use fleece::EmbeddedJsonLdBlock;
+use gather::EmbeddedJsonLdBlock;
 use mere_surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
     SurfaceSourceShape, SurfaceUnavailableReason,

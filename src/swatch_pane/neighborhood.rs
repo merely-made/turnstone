@@ -133,7 +133,7 @@ impl Passage {
         }
         let dom = StaticDocument::parse(html);
         let base = document_base(&dom, &source);
-        let claims = fleece::extract_link_occurrences(&dom)
+        let claims = gather::extract_link_occurrences(&dom)
             .into_iter()
             .filter(|occurrence| {
                 orders.contains(&occurrence.document_order)

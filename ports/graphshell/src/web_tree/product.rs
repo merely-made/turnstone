@@ -1176,7 +1176,7 @@ impl SavedProduct {
         self.status = "Importing selected retained clip".into();
         let completed = self.completed.clone();
         let clip_member = self.clip_member.clone();
-        let context = fleece::portable_clip::CaptureContext {
+        let context = gather::portable_clip::CaptureContext {
             source: eidetic::clip_profile::ClipSourceV1 {
                 owner: Some(app.host.selected_persona().persona.clone()),
                 entity: "selected-package-import".into(),

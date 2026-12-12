@@ -97,7 +97,7 @@ impl KnotClipHandle {
                 relation: "link".into(),
             })
             .collect();
-        let fragment = fleece::clip::fragment_from_text(
+        let fragment = gather::clip::fragment_from_text(
             clip.source_url.clone(),
             clip.title.clone(),
             clip.text,

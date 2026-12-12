@@ -39,6 +39,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
 murm-sync = { version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main", optional = true }
 async-trait = "0.1.92"
@@ -265,7 +266,7 @@ app-host = { git = "https://github.com/merely-made/graphshell.git", branch = "ma
 # Store limits for a component instance (the same wasmtime the host uses).
 wasmtime = { version = "51", optional = true }
 # Clip/capture capability, with lightweight Genet extraction reexported.
-fleece = { package = "mere-fleece", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["clip", "eidetic-bridge", "portable-clip"] }
+gather = { package = "mere-gather", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["clip", "eidetic-bridge", "portable-clip"] }
 genet-static-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 # Turnstone owns pane retention and composition; Genet supplies the clean-room
 # Livery cascade/Buckram layout state.
@@ -380,6 +381,9 @@ wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main
 graft-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
 grafting-servo = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["wgpu-30", "servo"], optional = true }
 grafting = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["wgpu-30"], optional = true }
+
+[build-dependencies]
+control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 
 [dev-dependencies]
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
@@ -672,7 +676,7 @@ dramatis-surface = { version = ">=0.0.1", git = "https://github.com/merely-made/
 eidetic = { version = ">=0.0.3", git = "https://github.com/merely-made/eidetic.git", branch = "main", default-features = false, features = ["product"] }
 eidetic-search = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 esp = { version = "0.1.0", git = "https://github.com/merely-made/distillery.git", branch = "main" }
-fleece = { package = "mere-fleece", version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
+gather = { package = "mere-gather", version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 gemot = { version = "0.1.1", git = "https://github.com/merely-made/gemot.git", branch = "main" }
 genet-scripted-dom = { version = ">=0.1.2", git = "https://github.com/merely-made/genet.git", branch = "main" }
 graphshell-client = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main" }

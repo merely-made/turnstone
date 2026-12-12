@@ -1,7 +1,7 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-use fleece::JsonLdParseStatus;
+use gather::JsonLdParseStatus;
 use layout_dom_api::LayoutDom;
 
 use super::*;

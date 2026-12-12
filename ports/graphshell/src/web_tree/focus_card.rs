@@ -79,10 +79,10 @@ fn valid(page: &TreePage, t: &Target) -> bool {
             .get_node_by_id(t.member.unwrap())
             .is_some_and(|(_, n)| n.url() == t.address)
         && t.source.is_none_or(|s| graph.get_node_by_id(s).is_some())
-        && t.relation.is_none_or(|r| {
+        && t.relation.as_ref().is_none_or(|r| {
             relationships(t.owner, graph, r.source)
                 .iter()
-                .any(|row| row.target == r)
+                .any(|row| row.target == *r)
         })
 }
 fn show(page: &mut TreePage, t: Target) {
@@ -529,10 +529,10 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
         };
         let context = if let Some(place) = &t.scope {
             format!("Scope below · {}", place.level.label())
-        } else if let Some(r) = t.relation {
+        } else if let Some(r) = &t.relation {
             relationships(t.owner, graph, r.source)
                 .into_iter()
-                .find(|row| row.target == r)
+                .find(|row| row.target == *r)
                 .map(|r| r.relationship)
                 .unwrap_or_default()
         } else if let Some(source) = t.source {
