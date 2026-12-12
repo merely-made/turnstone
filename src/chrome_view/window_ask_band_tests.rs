@@ -55,3 +55,26 @@ fn a_click_on_a_window_ask_gives_it_the_keys() {
         "{intents:?}"
     );
 }
+
+#[test]
+fn an_input_for_a_page_with_no_tile_paints_as_a_window_ask() {
+    let mut app = App::test_stub();
+    let node = uuid::Uuid::new_v4();
+    let anchor = app.member_ask_anchor(node);
+    assert_eq!(anchor, AskAnchor::Window(0));
+    app.open_ask(
+        anchor,
+        AskKind::SmolwebInput(crate::ui::SmolwebInputPrompt {
+            node,
+            requested_url: "gemini://capsule.test/search".into(),
+            input_url: "gemini://capsule.test/search".into(),
+            prompt: "Search for".into(),
+            sensitive: false,
+        }),
+    );
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 1024.0, 600.0)]);
+    assert_eq!(window_asks(&chrome, "window-ask"), 1);
+    assert_eq!(window_asks(&chrome, "ask-line"), 1, "it takes a typed line");
+    assert_eq!(chrome.runner.state().window_asks[&0].name, "input");
+}

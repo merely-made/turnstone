@@ -134,6 +134,9 @@ pub struct ShellChromeConfig {
     pub drawer: crate::panes::DrawerSettings,
     /// Label every node on the Map while this many or fewer are in view.
     pub map_label_limit: usize,
+    /// Whether a newly opened Overview goes on the Stage; false opens it in
+    /// the Utility Drawer (D53).
+    pub overview_on_stage: bool,
     pub shellbar: ShellbarConfig,
     /// Theme and UI scale consumed by the running host presentation.
     pub appearance: AppearanceConfig,

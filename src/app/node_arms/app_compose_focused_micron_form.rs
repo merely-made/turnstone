@@ -67,8 +67,9 @@ impl App {
                 .unwrap_or_default(),
             _ => String::new(),
         };
+        let anchor = self.member_ask_anchor(source);
         let id = self.open_ask(
-            AskAnchor::Tile(source),
+            anchor,
             AskKind::MicronForm(crate::ui::MicronFormPrompt {
                 source,
                 source_url: url,
@@ -329,10 +330,11 @@ impl App {
                 return vec![Effect::Redraw];
             },
         };
-        // A submission composed from a page sits on that page's tile; one
+        // A submission composed from a page sits on that page's tile while
+        // one shows it, else under the bar of the primary window (D52); one
         // with no page (a dropped file) sits under the bar of the window
         // that took it (the primary window until the action names one).
-        let anchor = source.map_or(AskAnchor::Window(0), AskAnchor::Tile);
+        let anchor = AskAnchor::for_member(source, |member| self.member_tile_open(member), 0);
         self.open_ask(
             anchor,
             AskKind::SmolwebSubmission(crate::ui::SmolwebSubmissionPrompt {

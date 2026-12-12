@@ -31,6 +31,8 @@ impl ChromeSurfaces {
             map_active: false,
             territory: false,
             tools: Vec::new(),
+            drawer_tabs: false,
+            drawer_shown: false,
             connections: Vec::new(),
             documents: Vec::new(),
             reading_stacks: Vec::new(),

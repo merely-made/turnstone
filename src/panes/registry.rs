@@ -301,7 +301,8 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
             label: Cow::Borrowed("Open Overview")
         }),
         Some(|| PaneContent::Gloss(PaneComposition {
-            sections: vec!["downloads".into()]
+            sections: vec!["downloads".into()],
+            in_drawer: false
         }))
     ),
     drawer(pane!(

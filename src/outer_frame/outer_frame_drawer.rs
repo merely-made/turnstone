@@ -123,9 +123,10 @@ impl OuterFrame {
         size: (u32, u32),
     ) {
         let is_drawer = |id: TileId| {
-            frame.panes.get(&id.0).is_some_and(|(content, _)| {
-                crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
-            })
+            frame
+                .panes
+                .get(&id.0)
+                .is_some_and(|(content, _)| content.is_drawer_tool())
         };
         let area = self.workspace_area.unwrap_or(Rect::full(size.0, size.1));
         let scale = self.scale;
@@ -142,18 +143,32 @@ impl OuterFrame {
         if !state.is_docked() && summoned && current.is_some_and(is_drawer) {
             self.controls.set_overlay_open(true);
         }
-        let mut presentation = drawer_presentation(
-            workspace.tiled(),
-            &is_drawer,
-            state,
-            DrawerFrame {
-                area: (width, height),
-                divider: 1.0,
-                overlay_open: self.controls.overlay_open(),
-                overlay_rail: 0.0,
-            },
-        );
+        let present = |overlay_open: bool| {
+            drawer_presentation(
+                workspace.tiled(),
+                &is_drawer,
+                state,
+                DrawerFrame {
+                    area: (width, height),
+                    divider: 1.0,
+                    overlay_open,
+                    overlay_rail: 0.0,
+                },
+            )
+        };
+        let mut presentation = present(self.controls.overlay_open());
         let anchor = presentation.stacks.first().map(|stack| stack.anchor);
+        // The bar's Drawer button shows or hides the overlay (D54). The stack
+        // keeps its active tab while hidden, so a reopen is at the last tab.
+        // A frame with no drawer leaves it for one that has; a docked one has
+        // no overlay to show, so the request ends there.
+        if anchor.is_some()
+            && let Some(open) = crate::panes::take_drawer_overlay_request()
+            && !state.is_docked()
+        {
+            self.controls.set_overlay_open(open);
+            presentation = present(open);
+        }
         let tiles = anchor.map_or_else(Vec::new, |id| stack_tiles(workspace.tiled(), id));
         self.overlay_panel = None;
         match state {
@@ -180,5 +195,8 @@ impl OuterFrame {
                     .set_drawer(presentation, tiles, dividers, false);
             },
         }
+        crate::panes::note_drawer_overlay(
+            (!state.is_docked() && anchor.is_some()).then(|| self.controls.overlay_open()),
+        );
     }
 }

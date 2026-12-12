@@ -141,9 +141,10 @@ fn a_smolweb_input_ask_commits_its_line_as_the_page_query() {
     // The address line, opened over it, leaves the Ask and its line alone.
     app.update(Action::OmnibarOpen { command: false });
     app.update(Action::OmnibarClose);
-    assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+    // The page has no tile, so its Ask waits under the bar (D52).
+    assert_eq!(app.asks.queued(AskAnchor::Window(0)), 1);
 
-    app.update(Action::Ask(AskAction::Focus(AskAnchor::Tile(node))));
+    app.update(Action::Ask(AskAction::Focus(AskAnchor::Window(0))));
     let effects = app.update(Action::Ask(AskAction::Commit));
     let target = "gemini://capsule.test/search?two%20words";
     assert!(effects.iter().any(|effect| matches!(
@@ -192,16 +193,20 @@ fn a_titan_submission_follows_its_stages_on_one_ask_and_ends_in_a_result_there()
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("titan://capsule.test/up".into()));
     let node = app.graph_runtimes.focused_member().unwrap();
-    let id = app.asks.active(AskAnchor::Tile(node)).unwrap().id;
+    // No tile shows the page (as when started from the Map), so the Ask is a
+    // window Ask (D52) and answers to the same page.
+    assert!(!app.member_tile_open(node));
+    let anchor = AskAnchor::Window(0);
+    let id = app.asks.active(anchor).unwrap().id;
 
     for text in ["body", "text/gemini", "", "send"] {
         app.update(Action::Ask(AskAction::Insert(text.into())));
         app.update(Action::Ask(AskAction::Commit));
-        assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
-        assert_eq!(app.asks.active(AskAnchor::Tile(node)).unwrap().id, id);
+        assert_eq!(app.asks.queued(anchor), 1);
+        assert_eq!(app.asks.active(anchor).unwrap().id, id);
     }
     assert!(matches!(
-        app.asks.active(AskAnchor::Tile(node)).map(|ask| &ask.kind),
+        app.asks.active(anchor).map(|ask| &ask.kind),
         Some(AskKind::SmolwebSubmissionResult(_))
     ));
 

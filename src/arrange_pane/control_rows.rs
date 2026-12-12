@@ -98,6 +98,42 @@ fn row(followed: &FollowedControls, control: &SurfaceControl) -> ArrangeView {
     }
 }
 
+/// A published control as one plain-text row: `Label: selected option` for a
+/// choice, `Label: on|off` for a toggle, the bare label for an action.
+fn row_text(control: &SurfaceControl) -> String {
+    match &control.kind {
+        SurfaceControlKind::Choice { options, selected } => {
+            let shown = selected
+                .as_ref()
+                .map(|id| {
+                    options
+                        .iter()
+                        .find(|option| &option.id == id)
+                        .map_or_else(|| id.clone(), |option| option.label.clone())
+                })
+                .unwrap_or_else(|| "none".to_string());
+            format!("{}: {shown}", control.label)
+        },
+        SurfaceControlKind::Toggle { on } => {
+            format!("{}: {}", control.label, if *on { "on" } else { "off" })
+        },
+        SurfaceControlKind::Action => control.label.clone(),
+    }
+}
+
+/// The plain-text rows of the controls an Arrange pane follows, or `None`
+/// when no Arrange pane follows a pane that publishes any (plan D55).
+pub(super) fn published_rows(app: &App) -> Option<Vec<String>> {
+    app.frisket.iter_leaves().find_map(|(pane, content, _)| {
+        let is_arrange = matches!(content,
+            crate::panes::PaneContent::Registered(kind)
+                if kind.as_str() == crate::panes::kind::ARRANGE);
+        let (_, _, controls) = app.followed_controls(pane).filter(|_| is_arrange)?;
+        (!controls.controls.is_empty())
+            .then(|| controls.controls.iter().map(row_text).collect())
+    })
+}
+
 /// The followed pane's groups, or nothing when it published no control.
 pub(super) fn control_views(state: &ArrangeState) -> Option<ArrangeView> {
     let followed = state.followed.as_ref()?;

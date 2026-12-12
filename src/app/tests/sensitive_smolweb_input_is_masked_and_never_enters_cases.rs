@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
-use crate::ask::{AskAction, AskAnchor, AskKind};
+use crate::ask::{AskAction, AskKind};
 
 fn ask_insert(app: &mut App, text: &str) {
     app.update(Action::Ask(AskAction::Insert(text.into())));
@@ -13,7 +13,7 @@ fn ask_commit(app: &mut App) -> Vec<Effect> {
 }
 
 fn active_kind(app: &App, node: uuid::Uuid) -> Option<&AskKind> {
-    app.asks.active(AskAnchor::Tile(node)).map(|ask| &ask.kind)
+    app.asks.active(app.member_ask_anchor(node)).map(|ask| &ask.kind)
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn sensitive_smolweb_input_is_masked_and_never_enters_graph_or_events() {
     ask_insert(&mut app, "hunter 2");
     let snapshot = crate::observe::snapshot(&app);
     assert_eq!(
-        app.asks.active(AskAnchor::Tile(node)).unwrap().presented_line(),
+        app.asks.active(app.member_ask_anchor(node)).unwrap().presented_line(),
         "\u{2022}".repeat(8)
     );
     assert!(!format!("{snapshot:?}").contains("hunter"));
@@ -199,7 +199,7 @@ fn changed_gemini_certificate_requires_an_explicit_trust_commit_before_refetch()
 
     let effects = ask_commit(&mut app);
     assert_eq!(effects, vec![Effect::Redraw]);
-    assert_eq!(app.asks.queued(AskAnchor::Tile(node)), 1);
+    assert_eq!(app.asks.queued(app.member_ask_anchor(node)), 1);
     assert!(matches!(
         app.content.get(node),
         Some(crate::content::NodeContent::AwaitingTrust)
@@ -277,7 +277,7 @@ fn titan_composer_stages_body_mime_hidden_token_and_literal_confirmation() {
     ));
     ask_commit(&mut app);
     ask_insert(&mut app, "private-token");
-    let ask = app.asks.active(AskAnchor::Tile(node)).unwrap();
+    let ask = app.asks.active(app.member_ask_anchor(node)).unwrap();
     assert!(ask.kind.masked());
     assert!(!ask.presented_line().contains("private-token"));
     assert!(!format!("{:?}", app.asks).contains("private-token"));
@@ -483,7 +483,7 @@ fn micron_form_editor_is_explicit_redacts_masked_input_and_emits_one_request() {
         app.update(Action::Ask(AskAction::Backspace));
     }
     ask_insert(&mut app, "not-for-debug");
-    assert!(app.asks.active(AskAnchor::Tile(node)).unwrap().kind.masked());
+    assert!(app.asks.active(app.member_ask_anchor(node)).unwrap().kind.masked());
     assert!(!format!("{:?}", app.asks).contains("not-for-debug"));
     ask_commit(&mut app); // masked
     ask_insert(&mut app, "send");

@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::app::App;
-use crate::ask::{AskAction, AskAnchor, AskKind};
+use crate::ask::{AskAction, AskKind};
 use crate::ui::MicronFormStage;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -112,7 +112,7 @@ fn accept(app: &mut App, spawn: &(Uuid, String), opened: &mut OpenedContentContr
 
 fn assert_stage(app: &App, expected: MicronFormStage) {
     let member = app.graph_runtimes.focused_member().expect("a focused member");
-    match app.asks.active(AskAnchor::Tile(member)).map(|ask| &ask.kind) {
+    match app.asks.active(app.member_ask_anchor(member)).map(|ask| &ask.kind) {
         Some(AskKind::MicronForm(prompt)) => assert_eq!(prompt.stage, expected),
         other => panic!("expected editor {expected:?}, got {other:?}"),
     }

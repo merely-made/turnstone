@@ -427,7 +427,7 @@ fn ordinary_smolweb_input_navigates_and_refetches_with_a_percent_encoded_query()
         )
     );
     assert!(matches!(
-        app.asks.active(crate::ask::AskAnchor::Tile(node)).map(|ask| &ask.kind),
+        app.asks.active(app.member_ask_anchor(node)).map(|ask| &ask.kind),
         Some(crate::ask::AskKind::SmolwebInput(input))
             if input.prompt == "Search terms" && !input.sensitive
     ));

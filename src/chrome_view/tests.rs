@@ -428,3 +428,5 @@ fn narrow_research_card_fits_window_and_keeps_rows_clickable() {
 mod omnibar_card_hangs_from_inline_field_cases;
 #[path = "tests/places_rail_entry_cases.rs"]
 mod places_rail_entry_cases;
+#[path = "tests/drawer_button_cases.rs"]
+mod drawer_button_cases;

@@ -25,9 +25,9 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 30);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 30);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 32);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 31);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 31);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 33);
     // UI zoom, cascade budget, drawer width, Stage floor (D34) and the Map label
     // limit are number controls.
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 5);
@@ -36,8 +36,9 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     // Six shared built-ins plus the Turnstone default, five mode choices,
     // and four shellbar edges are controlled choices in the actual pane; the
     // placement rows add two toolbar edges and four tab edges; the Omnibar
-    // adds two Enter choices twice and seven provider choices (D22).
-    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 33);
+    // adds two Enter choices twice and seven provider choices (D22); Overview
+    // opens in the Drawer or the Stage (D53).
+    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 35);
 }
 
 #[test]

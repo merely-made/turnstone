@@ -178,6 +178,7 @@ mod tests {
         *layout.content_mut(PaneId(1)).unwrap() =
             PaneContent::Gloss(super::super::PaneComposition {
                 sections: vec!["recent".into(), "downloads".into(), "removed".into()],
+                in_drawer: true,
             });
         save_frisket_layout(&dir, &layout).unwrap();
         save_lens_spaces(&dir, &[Some(layout.clone())]).unwrap();

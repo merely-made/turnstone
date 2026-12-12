@@ -4,6 +4,21 @@
 use super::*;
 
 pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
+    // While the followed pane publishes controls, those are the whole pane
+    // (plan D55): Arrange's own rows for Turnstone's graph are hidden.
+    if let Some(published) = control_rows::control_views(state) {
+        return Box::new(
+            el::<_, ArrangeState, ArrangeIntent>("div", published)
+                .attr("class", "pane arrange-pane")
+                .attr(
+                    "style",
+                    format!(
+                        "width: {}px; height: {}px;",
+                        state.viewport_w, state.viewport_h
+                    ),
+                ),
+        );
+    }
     let choice = &state.choice;
     let mut layouts = vec![(
         FREE_LAYOUT_ID.to_string(),
@@ -52,7 +67,6 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                 el::<_, ArrangeState, ArrangeIntent>(
                     "div",
                     (
-                        control_rows::control_views(state),
                         section("Arrangement"),
                         choice_row(
                             "arrangement",

@@ -5,7 +5,13 @@ use super::*;
 
 /// The pane's rows as plain text, for the observe snapshot and `assert row`:
 /// what a person reads off the pane, without rendering it.
+///
+/// While a pane that publishes controls is followed (plan D55) the rows are
+/// those controls and none of Arrange's own.
 pub fn arrange_rows(app: &App) -> Vec<String> {
+    if let Some(published) = control_rows::published_rows(app) {
+        return published;
+    }
     let choice = Choice::of(app);
     let label = |catalog: &[(&str, &str)], id: &str| -> String {
         catalog

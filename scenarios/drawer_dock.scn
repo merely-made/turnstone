@@ -39,4 +39,18 @@ capture 04_overlay_open
 click role:button Close Drawer
 settle 20
 capture 05_overlay_closed
+
+# The compact bar keeps one Drawer button (D54). 700 logical px is a compact
+# bar. The button reopens the overlay at the tab it last showed, and closes it
+# while it shows. The frame has its own Open Drawer and Close Drawer controls
+# (the overlay's zero-height trigger and its close row), so the bar's are
+# picked by surface.
+resize 700 600
+settle 20
+click surface:chrome role:button Open Drawer
+settle 20
+capture 06_overlay_reopened_by_button
+click surface:chrome role:button Close Drawer
+settle 20
+capture 07_overlay_closed_by_button
 log drawer dock receipt complete

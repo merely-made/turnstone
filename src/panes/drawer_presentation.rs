@@ -340,6 +340,38 @@ pub fn note_drawer_summoned() {
     DRAWER_SUMMONS.with(|count| count.set(count.get().wrapping_add(1)));
 }
 
+thread_local! {
+    static OVERLAY_REQUEST: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static OVERLAY_SHOWN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Ask the overlay drawer to show (`true`) or hide (`false`) on the next
+/// frame, the compact bar's Drawer button (D54). The tab it shows is the one
+/// its stack last showed: the stack keeps it while the overlay is hidden. A
+/// frame that is docked, or has no drawer, drops the request. The shown state
+/// reads back at once, so the bar's name does not wait a frame.
+pub fn request_drawer_overlay(open: bool) {
+    OVERLAY_REQUEST.with(|request| request.set(Some(open)));
+    OVERLAY_SHOWN.with(|shown| shown.set(Some(open)));
+    note_drawer_summoned();
+}
+
+/// Take the pending overlay request, if any.
+pub fn take_drawer_overlay_request() -> Option<bool> {
+    OVERLAY_REQUEST.with(std::cell::Cell::take)
+}
+
+/// Record whether the overlay drawer shows: `None` while the drawer is docked
+/// or there is none to show.
+pub fn note_drawer_overlay(shown: Option<bool>) {
+    OVERLAY_SHOWN.with(|cell| cell.set(shown));
+}
+
+/// Whether the overlay drawer shows now; `None` while docked or absent.
+pub fn drawer_overlay_shown() -> Option<bool> {
+    OVERLAY_SHOWN.with(std::cell::Cell::get)
+}
+
 /// How many times a drawer tool has been shown on this thread.
 pub fn drawer_summons() -> u64 {
     DRAWER_SUMMONS.with(std::cell::Cell::get)

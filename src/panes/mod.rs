@@ -55,7 +55,8 @@ pub use blueprint::*;
 pub use drawer_presentation::{
     ACTIVITY_RAIL_WIDTH, DRAWER_WIDTH, DRAWER_WIDTH_RANGE, DrawerDivider, DrawerFrame, DrawerSettings,
     DrawerState, STAGE_FLOOR, STAGE_FLOOR_RANGE, dock_shares, drawer_presentation, drawer_state,
-    drawer_dividers, drawer_state_in, drawer_summons, note_drawer_summoned,
+    drawer_dividers, drawer_overlay_shown, drawer_state_in, drawer_summons, note_drawer_overlay,
+    note_drawer_summoned, request_drawer_overlay, take_drawer_overlay_request,
 };
 pub use drawer_width::{drawer_far_edge, drag_drawer_width, nudge_drawer_width};
 pub(crate) use layout::path_for_pane_id;
@@ -122,6 +123,12 @@ pub enum SplitAxis {
 pub struct PaneComposition {
     #[serde(default)]
     pub sections: Vec<String>,
+    /// Whether this Overview sits in the Utility Drawer instead of on the
+    /// Stage (D53). It rides the leaf because the setting only decides where a
+    /// new Overview opens: one already open, or saved before the drawer held
+    /// Overviews (absent reads false), stays where it is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub in_drawer: bool,
 }
 
 /// What a leaf pane shows. Extension point: `Custom` carries a
@@ -191,6 +198,15 @@ impl PaneContent {
             PaneContent::Tile(_) => kind::TILE,
         };
         PaneKindId::new(id)
+    }
+
+    /// Whether this leaf is a tool of the Utility Drawer: its kind opens there,
+    /// or it is an Overview that was opened there (D53).
+    pub fn is_drawer_tool(&self) -> bool {
+        match self {
+            PaneContent::Gloss(cfg) => cfg.in_drawer,
+            other => registry::is_utility_drawer_kind(other.kind_id().as_str()),
+        }
     }
 
     /// Compact tag suitable for tracing fields and accessible names.

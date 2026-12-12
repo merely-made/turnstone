@@ -1,0 +1,33 @@
+# Copyright 2026 Mark Alan Boykin
+# SPDX-License-Identifier: MPL-2.0
+#
+# Overview opens in the Utility Drawer (synthesis D53), headed. Ctrl+H and
+# Ctrl+J reveal it as a drawer tab: docked beside the Stage on a wide window,
+# as the overlay on a narrow one. The Stage is not split.
+# Scale 2: resize is in logical pixels.
+settle 30
+key escape
+
+open mere://alpha
+settle 10
+open mere://beta
+settle 30
+
+resize 1100 700
+settle 20
+key ctrl+h
+settle 20
+assert pane gloss
+capture 01_history_docked
+key ctrl+j
+settle 20
+assert pane gloss
+capture 02_downloads_docked
+
+resize 700 600
+settle 20
+capture 03_narrow_drawer_hidden
+key ctrl+h
+settle 20
+capture 04_history_overlay
+log overview drawer receipt complete

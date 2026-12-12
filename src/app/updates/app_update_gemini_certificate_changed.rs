@@ -39,8 +39,9 @@ impl App {
                         state: "awaiting-trust".to_string(),
                     });
                 }
+                let anchor = self.member_ask_anchor(node);
                 self.open_ask(
-                    crate::ask::AskAnchor::Tile(node),
+                    anchor,
                     crate::ask::AskKind::GeminiTrust(crate::ui::GeminiTrustPrompt {
                         node,
                         requested_url: url,

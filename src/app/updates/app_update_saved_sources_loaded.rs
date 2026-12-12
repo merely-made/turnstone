@@ -311,8 +311,9 @@ impl App {
                         state: "awaiting-input".to_string(),
                     });
                 }
+                let anchor = self.member_ask_anchor(node);
                 self.open_ask(
-                    crate::ask::AskAnchor::Tile(node),
+                    anchor,
                     crate::ask::AskKind::SmolwebInput(crate::ui::SmolwebInputPrompt {
                         node,
                         requested_url: url,
@@ -366,8 +367,9 @@ impl App {
                 }
                 let origin = crate::gemini_identity::capsule_origin(&identity_url)
                     .unwrap_or_else(|_| identity_url.clone());
+                let anchor = self.member_ask_anchor(node);
                 self.open_ask(
-                    crate::ask::AskAnchor::Tile(node),
+                    anchor,
                     crate::ask::AskKind::GeminiIdentity(crate::ui::GeminiIdentityPrompt {
                         node,
                         requested_url: url,

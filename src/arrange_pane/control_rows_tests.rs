@@ -135,6 +135,111 @@ fn a_followed_pane_that_publishes_none_leaves_the_pane_as_it_was() {
     assert!(found(&dom, &taproot::Selector::class("arrange-followed-controls")).is_empty());
 }
 
+fn own_sections(dom: &Rc<RefCell<ScriptedDom>>) -> usize {
+    ["Arrangement", "Physics", "Overlays", "Sources"]
+        .into_iter()
+        .map(|title| found(dom, &taproot::Selector::class("list-section-title").containing(title)).len())
+        .sum()
+}
+
+#[test]
+fn following_published_controls_hides_arranges_own_sections_and_verbs() {
+    let (_runner, dom) = runner(Some(followed(controls())));
+    assert_eq!(own_sections(&dom), 0);
+    assert!(found(&dom, &taproot::Selector::class("pack-switch-row")).is_empty());
+    assert_eq!(found(&dom, &taproot::Selector::class("arrange-followed-controls")).len(), 1);
+    let heading = taproot::Selector::class("list-section-title").containing("Layout · Resident graph");
+    assert_eq!(found(&dom, &heading).len(), 1);
+}
+
+#[test]
+fn own_sections_return_when_nothing_is_published() {
+    let (_runner, dom) = runner(None);
+    assert_eq!(own_sections(&dom), 4);
+    assert!(!found(&dom, &taproot::Selector::class("pack-switch-row")).is_empty());
+    let (mut live, dom) = runner(Some(followed(controls())));
+    live.update(|state| state.followed = None);
+    assert_eq!(own_sections(&dom), 4);
+    let (_runner, dom) = runner(Some(followed(SurfaceControls {
+        revision: "r1".into(),
+        controls: Vec::new(),
+    })));
+    assert_eq!(own_sections(&dom), 4);
+}
+
+fn app_following_published_controls() -> (App, PaneId) {
+    use crate::panes::{PaneContent, PaneKindId, kind};
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://resident/notes".into()));
+    let resident = app
+        .frisket
+        .iter_leaves()
+        .find_map(|(id, content, _)| {
+            (content.kind_id().as_str() == crate::resident_graph::PANE_KIND).then_some(id)
+        })
+        .expect("resident graph pane");
+    app.update(Action::SummonPane(PaneKindId::new(kind::ARRANGE)));
+    let arrange = app
+        .frisket
+        .iter_leaves()
+        .find_map(|(id, content, _)| {
+            matches!(content, PaneContent::Registered(k) if k.as_str() == kind::ARRANGE)
+                .then_some(id)
+        })
+        .expect("Arrange pane");
+    app.active_pane = Some(resident);
+    let record = crate::resident_graph::surface_record(
+        crate::resident_graph::LABEL,
+        "Resident graph: notes",
+        &mere_view::ViewStatus::Ready,
+        None,
+        None,
+    );
+    assert!(app.publish_surface_record(resident, Some(record)));
+    let mut published = controls();
+    published.controls.push(SurfaceControl {
+        id: "labels".into(),
+        label: "Labels".into(),
+        group: "layout".into(),
+        kind: SurfaceControlKind::Toggle { on: true },
+    });
+    assert!(app.publish_surface_controls(resident, Some(published)));
+    (app, arrange)
+}
+
+#[test]
+fn arrange_rows_read_the_published_controls_and_none_of_its_own() {
+    let (mut app, arrange) = app_following_published_controls();
+    assert!(app.followed_controls(arrange).is_some());
+    assert_eq!(
+        crate::arrange_pane::arrange_rows(&app),
+        vec!["Pane layout: Alpha order", "Fit the pane", "Labels: on"]
+    );
+    let resident = app.followed_controls(arrange).unwrap().0;
+    assert!(app.publish_surface_controls(resident, None));
+    let rows = crate::arrange_pane::arrange_rows(&app);
+    assert!(rows.iter().any(|row| row.starts_with("Arrangement:")), "{rows:?}");
+    assert!(!rows.iter().any(|row| row.starts_with("Pane layout")), "{rows:?}");
+}
+
+#[test]
+fn the_drawn_pane_follows_the_published_controls_through_sync_for_pane() {
+    let (mut app, arrange) = app_following_published_controls();
+    let mut pane = ArrangePane::new();
+    pane.sync_for_pane(&app, arrange, 480.0, 400.0);
+    let dom = pane.dom_ref();
+    let own = taproot::Selector::class("list-section-title").containing("Arrangement");
+    assert!(taproot::matching_estimated_fixture(&*dom, &own).is_empty());
+    let group = taproot::Selector::class("list-section-title").containing("Layout ·");
+    assert_eq!(taproot::matching_estimated_fixture(&*dom, &group).len(), 1);
+    drop(dom);
+    let resident = app.followed_controls(arrange).unwrap().0;
+    app.publish_surface_controls(resident, None);
+    pane.sync_for_pane(&app, arrange, 480.0, 400.0);
+    let dom = pane.dom_ref();
+    assert_eq!(taproot::matching_estimated_fixture(&*dom, &own).len(), 1);
+}
+
 #[test]
 fn a_refusal_is_shown_in_the_pane() {
     let (mut runner, dom) = runner(Some(followed(controls())));

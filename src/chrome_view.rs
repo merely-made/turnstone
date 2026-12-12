@@ -67,6 +67,9 @@ pub enum ChromeIntent {
     Address,
     WorkspaceMap(bool),
     Tool(String),
+    /// The compact bar's Drawer button: show (`true`) or hide (`false`) the
+    /// overlay drawer at its last tab (D54).
+    DrawerOverlay(bool),
     ResourceNeighborhood,
     Downloads,
     History,
@@ -137,6 +140,10 @@ struct ChromeState {
     map_active: bool,
     territory: bool,
     tools: Vec<(String, String, bool)>,
+    /// Whether any Utility Drawer tool is open, and whether the overlay
+    /// drawer shows: what the compact bar's Drawer button reads (D54).
+    drawer_tabs: bool,
+    drawer_shown: bool,
     connections: Vec<crate::relationship_navigation::RelationshipRow>,
     documents: Vec<(uuid::Uuid, String, bool)>,
     reading_stacks: Vec<Vec<(uuid::Uuid, String, bool)>>,

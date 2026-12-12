@@ -8,9 +8,7 @@ impl App {
     /// reader. Focus still belongs to the destination's graph or pane surface.
     pub(crate) fn reveal_pane(&mut self, pane: PaneId) {
         // Showing a drawer tool opens the overlay when the window is too narrow to dock it.
-        if self.pane_content(pane).is_some_and(|content| {
-            crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
-        }) {
+        if self.pane_content(pane).is_some_and(PaneContent::is_drawer_tool) {
             crate::panes::note_drawer_summoned();
         }
         if let Some(space) = self.space_of(pane)
@@ -377,13 +375,18 @@ impl App {
         if let Some(source) = definition.default_source.clone() {
             return self.open_contributed_pane(kind, source);
         }
-        let Some(content) = crate::panes::legacy_pane_content(&kind) else {
+        let Some(mut content) = crate::panes::legacy_pane_content(&kind) else {
             self.events.push(AppEvent::InteractionMissed {
                 what: "summon-pane",
                 target: definition.display_name.to_string(),
             });
             return vec![Effect::Redraw];
         };
+        // A new Overview opens in the drawer unless the setting puts it on the
+        // Stage (D53); where one already sits is never changed.
+        if let PaneContent::Gloss(cfg) = &mut content {
+            cfg.in_drawer = !self.shell_chrome_config().overview_on_stage;
+        }
         let id = PaneId(self.next_pane_id);
         // Anchor on the active pane IN ITS OWN SPACE (a pane torn out
         // to a lens summons its neighbors there — the window as pane
@@ -435,7 +438,8 @@ impl App {
             })
             .unwrap_or_else(GraphId::nil);
         let drawer_target = (definition.default_placement
-            == crate::panes::PlacementPolicy::UtilityDrawer)
+            == crate::panes::PlacementPolicy::UtilityDrawer
+            || content.is_drawer_tool())
             .then(|| self.utility_drawer_tile(space, None))
             .flatten();
         let Some(layout) = self.space_mut(space) else {
@@ -480,9 +484,7 @@ impl App {
                         && stack.tabs.iter().all(|tile| {
                             panes
                                 .get(&tile.id.0)
-                                .is_some_and(|(content, _)| {
-                                    crate::panes::is_utility_drawer_kind(content.kind_id().as_str())
-                                })
+                                .is_some_and(|(content, _)| content.is_drawer_tool())
                         });
                     if !all_drawer {
                         return None;

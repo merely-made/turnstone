@@ -35,6 +35,12 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::Tool(kind) => {
             Action::ToggleToolPane(crate::panes::PaneKindId::new(kind))
         },
+        // The compact bar's Drawer button shows or hides the overlay (D54).
+        crate::chrome_view::ChromeIntent::DrawerOverlay(open) => {
+            crate::panes::request_drawer_overlay(open);
+            host.pointer_redraw();
+            return true;
+        },
         // Downloads are a section of Overview, as `Ctrl+J` (D15).
         crate::chrome_view::ChromeIntent::Downloads => Action::ShowDownloads,
         // History is a section of Overview too (D47).

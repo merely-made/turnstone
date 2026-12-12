@@ -173,3 +173,105 @@ fn show_downloads_reuses_an_overview_that_composes_downloads_and_marks_the_revea
     assert_eq!(app.frisket.iter_leaves().count(), count);
     assert_eq!(app.section_reveal(overview), Some("downloads"));
 }
+
+/// The tabs of the Utility Drawer stack (the right-hand stack), by pane id.
+fn drawer_tabs(app: &App) -> Vec<u64> {
+    let frame = app.frisket.outer_workspace().unwrap();
+    let workbench::TileTree::Split { children, .. } = frame.workspace.tiled() else {
+        return Vec::new();
+    };
+    match &children[children.len() - 1].tree {
+        workbench::TileTree::Stack(stack) => stack.tabs.iter().map(|tab| tab.id.0).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn overview_on_stage(app: &mut App, on_stage: bool) {
+    let mut chrome = app.shell_chrome_config().clone();
+    chrome.overview_on_stage = on_stage;
+    app.set_shell_chrome_config(chrome);
+}
+
+#[test]
+fn overview_opens_as_a_drawer_tab_by_default_and_a_second_summon_reveals_it() {
+    let mut app = App::test_stub();
+    assert!(!app.shell_chrome_config().overview_on_stage);
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    let inspector = app.active_pane.unwrap();
+    app.update(Action::ShowHistory);
+    let overview = app.active_pane.expect("Ctrl+H opens Overview");
+    assert!(app.pane_content(overview).is_some_and(PaneContent::is_drawer_tool));
+    assert_eq!(drawer_tabs(&app), vec![inspector.0, overview.0], "beside Inspect");
+    let frame = app.frisket.outer_workspace().unwrap();
+    assert_eq!(frame.active_ids().len(), 2, "Stage + one drawer, the Stage is not split");
+
+    app.update(Action::ShowDownloads);
+    assert_eq!(app.active_pane, Some(overview), "a second summon reveals the first");
+    assert_eq!(drawer_tabs(&app), vec![inspector.0, overview.0]);
+    assert_eq!(app.section_reveal(overview), Some("downloads"));
+}
+
+#[test]
+fn the_first_drawer_tool_may_be_an_overview() {
+    let mut app = App::test_stub();
+    app.update(Action::ShowDownloads);
+    let overview = app.active_pane.unwrap();
+    assert_eq!(drawer_tabs(&app), vec![overview.0]);
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    let inspector = app.active_pane.unwrap();
+    assert_eq!(drawer_tabs(&app), vec![overview.0, inspector.0]);
+}
+
+#[test]
+fn with_the_stage_setting_overview_opens_on_the_stage_as_before() {
+    let mut app = App::test_stub();
+    overview_on_stage(&mut app, true);
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    app.update(Action::ShowHistory);
+    let overview = app.active_pane.unwrap();
+    assert!(!app.pane_content(overview).is_some_and(PaneContent::is_drawer_tool));
+    let frame = app.frisket.outer_workspace().unwrap();
+    assert_eq!(frame.active_ids().len(), 3, "the Stage splits for Overview");
+    assert!(
+        frame.panes.get(&overview.0).is_some_and(|(content, _)| !content.is_drawer_tool()),
+        "and Inspect stays the only tool its stack holds as a drawer"
+    );
+}
+
+#[test]
+fn changing_the_setting_leaves_an_open_overview_where_it_is() {
+    let mut app = App::test_stub();
+    app.update(Action::ShowHistory);
+    let in_drawer = app.active_pane.unwrap();
+    overview_on_stage(&mut app, true);
+    app.update(Action::ShowHistory);
+    assert_eq!(app.active_pane, Some(in_drawer), "the open Overview is reused");
+    assert!(app.pane_content(in_drawer).is_some_and(PaneContent::is_drawer_tool));
+
+    let mut app = App::test_stub();
+    overview_on_stage(&mut app, true);
+    app.update(Action::ShowHistory);
+    let on_stage = app.active_pane.unwrap();
+    overview_on_stage(&mut app, false);
+    app.update(Action::ShowHistory);
+    assert_eq!(app.active_pane, Some(on_stage));
+    assert!(!app.pane_content(on_stage).is_some_and(PaneContent::is_drawer_tool));
+}
+
+#[test]
+fn a_layout_saved_before_the_drawer_held_overviews_loads_as_saved_on_the_stage() {
+    let saved: PaneContent =
+        serde_json::from_value(serde_json::json!({ "Gloss": { "sections": ["recent"] } })).unwrap();
+    assert!(!saved.is_drawer_tool());
+    let stage = serde_json::to_string(&saved).unwrap();
+    assert!(!stage.contains("in_drawer"), "a Stage Overview saves as it always did");
+    let kept: PaneContent = serde_json::from_str(
+        &serde_json::to_string(&PaneContent::Gloss(crate::panes::PaneComposition {
+            sections: vec!["recent".into()],
+            in_drawer: true,
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(kept.is_drawer_tool());
+}

@@ -62,6 +62,8 @@ pub struct ChromeSettings {
     drawer: crate::panes::DrawerSettings,
     /// The stored Map label limit; unset takes the shipped number.
     map_label_limit: Option<u32>,
+    /// Whether a new Overview opens on the Stage; unset means the drawer (D53).
+    overview_on_stage: bool,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -134,6 +136,7 @@ impl ChromeSettings {
                 settings.stage_floor,
             ),
             map_label_limit: settings.map_label_limit,
+            overview_on_stage: settings.overview_on_stage,
         }
     }
 
@@ -197,6 +200,7 @@ impl ChromeSettings {
             crate::settings_provider::MAP_LABEL_LIMIT_SHIPPED as usize,
             |limit| limit as usize,
         );
+        chrome.overview_on_stage = self.overview_on_stage;
     }
 }
 

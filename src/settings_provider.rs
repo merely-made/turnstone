@@ -31,6 +31,7 @@ mod chrome_placement;
 mod drawer;
 mod map_labels;
 mod omnibar;
+mod overview_placement;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
 mod receiving_tests;
@@ -101,6 +102,7 @@ fn shell_chrome_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> boo
         || omnibar::differs(a, b)
         || drawer::differs(a, b)
         || map_labels::differs(a, b)
+        || overview_placement::differs(a, b)
 }
 
 /// Adapts Turnstone's application settings store to the host projection.
@@ -435,6 +437,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         specs.extend(self.omnibar_specs());
         specs.extend(self.chord_specs());
         specs.extend(self.map_label_specs());
+        specs.extend(self.overview_placement_specs());
         Ok(specs)
     }
 
@@ -455,6 +458,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_drawer(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_map_labels(&mut candidate, setting_id, &value))
+            .or_else(|| Self::apply_overview_placement(&mut candidate, setting_id, &value))
         {
             result?;
             self.save_candidate(&candidate)?;

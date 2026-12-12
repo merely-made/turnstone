@@ -17,13 +17,18 @@ act Close session
 settle 40
 assert event session-closed
 
+# Show history opens Overview as a Utility Drawer tab (D53). A wide window docks
+# the drawer at its right edge (scale 2: resize is in logical pixels).
+resize 1100 700
+settle 20
 act Show history
 settle 15
 assert row Recover session
 capture 01_removed_session_row
 
-# Removed sits below Recent in the short drawer: wheel down to reach it.
-scroll 760 400 -600
+# Removed sits below Recent in the short drawer: wheel down to reach it, with
+# the pointer inside the docked drawer (physical x from 1560 at this width).
+scroll 1900 700 -600
 settle 5
 capture 01b_scrolled_to_removed
 click-row Recover session

@@ -24,6 +24,14 @@ impl App {
         id
     }
 
+    /// Where an Ask for `member`'s page opens (D52): on the tile showing it,
+    /// else under the bar of the primary window. Decided here, when the Ask
+    /// opens, and never moved afterwards; the Ask still answers to `member`
+    /// either way, because its kind names the member, not its anchor.
+    pub(crate) fn member_ask_anchor(&self, member: Uuid) -> AskAnchor {
+        AskAnchor::for_member(Some(member), |member| self.member_tile_open(member), 0)
+    }
+
     /// The person asked for this prompt just now, so it takes the keys (an
     /// Ask a page opens never does). It opens under the bar of the primary
     /// window: the action names no window (Claude's reading, not ruled).
@@ -357,3 +365,7 @@ mod openers_tests;
 #[cfg(test)]
 #[path = "ask_arms_window_tests.rs"]
 mod window_tests;
+
+#[cfg(test)]
+#[path = "ask_arms_member_tests.rs"]
+mod member_tests;
