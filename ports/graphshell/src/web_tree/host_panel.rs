@@ -42,6 +42,19 @@ pub(super) fn hold_flags(shared: &Shared) {
         canvas.set_grammar_labels_at_rest(at_rest);
         shared.dirty.set(true);
     }
+    // The web has no system fonts: captions shape with the page's sans face.
+    if !canvas.has_node_font() {
+        if let Some(font) = super::page_fonts().into_iter().next() {
+            canvas.set_node_font(font.bytes);
+            shared.dirty.set(true);
+        }
+    }
+    // Captions at rest stay readable when the fit zooms far out.
+    let min_px = at_rest.then_some(12.0);
+    if canvas.caption_min_px() != min_px {
+        canvas.set_caption_min_px(min_px);
+        shared.dirty.set(true);
+    }
     // A host chasing captions it cannot see asks with `data-probe`.
     if root.has_attribute("data-probe") {
         let _ = root.set_attribute("data-probe-out", &canvas.caption_report());
