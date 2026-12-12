@@ -96,7 +96,14 @@ fn dump(store: &MemoryBackend) -> Kv {
         .collect()
 }
 
+/// The Fleece release that wrote the fixtures. The annotation record stamps
+/// the release that built it, so a newer Fleece changes that one field and
+/// with it the record's address. The stored format is what these tests hold,
+/// so they write with the fixtures' stamp.
+const GOLDEN_FLEECE_VERSION: &str = "0.5.0";
+
 fn golden() -> (FetchedDocument, CaptureRequest, StoredSourceDocument) {
+    super::capture_core::PINNED_FLEECE_VERSION.set(Some(GOLDEN_FLEECE_VERSION));
     let meta = json("sealed_meta.json");
     let doc = &meta["document"];
     let body = doc["body"].as_str().unwrap().to_owned();
