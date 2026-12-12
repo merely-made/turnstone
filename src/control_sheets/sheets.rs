@@ -19,8 +19,19 @@ pub const DRAWN_SELECTORS: [&str; 0] = [];
 
 /// Selectors whose padding, gap and minimum height Rust code lays out with.
 /// `.tablist` is the strip `TABLIST_HEIGHT` accounts for, and `.tab` (also
-/// matching `.tab.selected`) is what fills it.
-pub const MEASURED_SELECTORS: [&str; 2] = [".tablist", ".tab"];
+/// matching `.tab.selected`) is what fills it. The omnibar card's row budget
+/// (`ROW_TEXT_BUDGET`, `ordinary_chrome_row_metrics`) is worked out from the
+/// card's and its rows' padding, so those stay as written.
+pub const MEASURED_SELECTORS: [&str; 8] = [
+    ".tablist",
+    ".tab",
+    ".omni",
+    ".omni-input",
+    ".omni-row",
+    ".omni-row-sel",
+    ".omni-row-muted",
+    ".omni-keep",
+];
 
 include!("chrome.rs");
 include!("cambium_host.rs");

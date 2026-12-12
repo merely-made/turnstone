@@ -37,6 +37,6 @@ mod tests {
                 assert!(seen.insert(token.name), "{} is declared twice", token.name);
             }
         }
-        assert_eq!(seen.len(), 235);
+        assert_eq!(seen.len(), 229);
     }
 }
