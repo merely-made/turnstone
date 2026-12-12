@@ -30,10 +30,18 @@ fn live_appearance_changes_chrome_and_settings_paint_styles() {
     };
     assert!(chrome.contains(&palette.css_custom_properties()));
     assert!(chrome.contains("24.00px"), "16px chrome input at 1.5x");
-    assert!(cambium.contains("var(--tabard-color-bg)"));
-    assert!(cambium.contains(".grid-header, .grid-row-odd, .tablist"));
-    assert!(cambium.contains(".setting-danger { color: var(--tabard-color-danger);"));
-    assert!(chrome.contains(".browser-button-disabled { color: var(--tabard-color-text-disabled);"));
+    assert!(cambium.contains(
+        ".pane { background-color: var(--turnstone-pane-background, var(--tabard-color-bg, "
+    ));
+    assert!(cambium.contains(
+        ".tablist { background-color: var(--turnstone-tablist-background, var(--tabard-color-surface, "
+    ));
+    assert!(cambium.contains(
+        ".setting-danger { color: var(--turnstone-setting-danger-text, var(--tabard-color-danger));"
+    ));
+    assert!(chrome.contains(
+        ".browser-button-disabled { color: var(--turnstone-browser-button-disabled-text, var(--tabard-color-text-disabled, "
+    ));
     assert!(
         cambium.contains(
             "var(--turnstone-grid-background, var(--tabard-color-bg, rgb(22, 27, 40)))"
@@ -59,7 +67,7 @@ fn live_appearance_changes_chrome_and_settings_paint_styles() {
     );
     assert!(
         !cambium_own.contains("--tabard-color-bg,") && !chrome_own.contains("--tabard-color-text,"),
-        "role rules read tabard properties with no fallback palette of their own"
+        "what the host writes over the base sheets brings no palette of its own"
     );
     assert!(cambium.contains("19.50px"), "13px settings text at 1.5x");
     assert!(

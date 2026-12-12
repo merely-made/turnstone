@@ -12,8 +12,12 @@
 //! size. The design is in Graphshell's
 //! `design_docs/cambium_docs/technical_architecture/control-tokens.md`.
 //!
-//! The role rules in `ui/chrome_sheet.rs` and `ui/cambium_sheet.rs` are built
-//! at run time and are not control sheets.
+//! `ui/chrome_sheet.rs` and `ui/cambium_sheet.rs` add what depends on the
+//! zoom at run time: font sizes and layout. They set no colour over these
+//! sheets, so a colour token always takes effect; a font-size token does not
+//! yet, because the zoomed size comes later in the cascade. The shell control
+//! block in `chrome_sheet.rs` (menus, the address pill) still reads Tabard
+//! directly: it has to follow Cambium's shell sheet in the cascade.
 
 use control_tokens::control_tokens;
 pub use control_tokens::{ControlSheet, ControlToken, ControlTokenKind};
@@ -33,6 +37,6 @@ mod tests {
                 assert!(seen.insert(token.name), "{} is declared twice", token.name);
             }
         }
-        assert_eq!(seen.len(), 207);
+        assert_eq!(seen.len(), 235);
     }
 }

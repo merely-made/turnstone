@@ -71,5 +71,23 @@ pub const CAMBIUM_HOST: ControlSheet = ControlSheet {
         Color "toggle-text" [] => "var(--tabard-color-text, rgb(220, 226, 238))";
         Length "toggle-font-size" [] => "var(--tabard-font-interface-size, 14px)";
         Color "radio-selected-text" [] => "var(--tabard-color-primary, rgb(232, 150, 40))";
+        Color "pane-text" [] => "var(--tabard-color-text)";
+        Color "setting-label-text" [] => "var(--tabard-color-text-dim)";
+        Color "setting-row-text" [] => "var(--tabard-color-text)";
+        Color "setting-unsupported-text" [] => "var(--tabard-color-text-dim)";
+        Color "setting-apply-text" [] => "var(--tabard-color-text-header)";
+        Color "setting-apply-background" [] => "var(--tabard-color-surface)";
+        Color "setting-apply-border" [] => "var(--tabard-color-text-dim)";
+        Color "setting-reload-text" [] => "var(--tabard-color-text-header)";
+        Color "setting-reload-background" [] => "var(--tabard-color-surface)";
+        Color "setting-reload-border" [] => "var(--tabard-color-text-dim)";
+        Color "setting-danger-text" [] => "var(--tabard-color-danger)";
+        Color "setting-danger-border" [] => "var(--tabard-color-danger)";
+        Color "pack-switch-pressed-text" [] => "var(--tabard-color-text-header)";
+        Color "pack-switch-pressed-background" [] => "var(--tabard-color-surface-2)";
+        Color "pack-switch-pressed-border" [] => "var(--tabard-color-primary)";
+        Color "slider-track-background" [] => "var(--tabard-color-text-dim)";
+        Color "slider-thumb-background" [] => "var(--tabard-color-primary)";
+        Color "slider-thumb-border" [] => "var(--tabard-color-text-dim)";
     ],
 };

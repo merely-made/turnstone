@@ -22,33 +22,26 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
     let sheet = format!(
         "{title_bar} {CHROME_SHEET} \
         .turnstone-title-frame .window-caption-controls button {{ box-sizing:border-box; flex:none; width:var(--turnstone-caption-width); min-width:0; padding:0; color:inherit; background:transparent; }} \
-        .turnstone-title-frame {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface); font-size: {z13:.2}px; }} \
+        .turnstone-title-frame {{ font-size: {z13:.2}px; }} \
         .cambium-title-bar {{ height:100%; overflow:hidden; }} \
         .turnstone-title-identity {{ display:flex; align-items:center; gap:10px; min-width:0; overflow:hidden; white-space:nowrap; }} \
         .turnstone-title-name {{ font-weight:600; }} \
-        .turnstone-title-context {{ color: var(--tabard-color-text-dim); font-size:{z11:.2}px; }} \
-        .turnstone-stone {{ display:block; position:relative; box-sizing:border-box; width:22px; height:18px; border:2px solid var(--tabard-color-primary); border-radius:7px 5px 8px 4px; transform:rotate(-16deg); }} \
-        .turnstone-stone-vein {{ display:block; position:absolute; left:3px; top:6px; width:12px; height:2px; background-color:var(--tabard-color-text-dim); }} \
-        .omni {{ background-color: var(--tabard-color-bg); border-color: var(--tabard-color-text-dim); }} \
-        .omni-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); font-size: {z16:.2}px; }} \
-        .omni-input .field-preedit {{ color: var(--tabard-color-secondary); }} \
-        .omni-input .omni-selected {{ color: var(--tabard-color-on-primary); background-color: var(--tabard-color-primary); }} \
-        .omni-row {{ color: var(--tabard-color-text); font-size: {z14:.2}px; }} \
-        .omni-row-sel {{ color: var(--tabard-color-on-primary); background-color: var(--tabard-color-primary); font-size: {z14:.2}px; }} \
-        .omni-keep {{ color: var(--tabard-color-text-dim); border-color: var(--tabard-color-text-dim); font-size: {z11:.2}px; }} \
-        .omni-row-muted {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }} \
-        .whereami {{ color: var(--tabard-color-text-dim); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .browser-strip, .document-find, .decision-card {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-text-dim); }} \
-        .browser-loading {{ border-bottom-color: var(--tabard-color-primary); }} \
-        .browser-button {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .browser-button-disabled {{ color: var(--tabard-color-text-disabled); background-color: var(--tabard-color-surface); border-color: var(--tabard-color-surface-2); font-size: {z12:.2}px; }} \
-        .browser-status, .document-find .read-result, .decision-status {{ color: var(--tabard-color-text-dim); font-size: {z12:.2}px; }} \
-        .decision-error {{ color: var(--tabard-color-danger); font-size: {z12:.2}px; }} \
-        .document-find .read-query, .decision-input {{ color: var(--tabard-color-text-header); background-color: var(--tabard-color-surface-2); border-color: var(--tabard-color-surface-2); font-size: {z13:.2}px; }} \
-        .decision-prompt {{ color: var(--tabard-color-text-header); font-size: {z14:.2}px; }} \
-        .decision-input-active {{ border-color: var(--tabard-color-primary); }} \
-        .pane {{ background-color: var(--tabard-color-bg); }} \
-        .pane-label {{ color: var(--tabard-color-text-dim); font-size: {z14:.2}px; }}"
+        .turnstone-title-context {{ font-size: {z11:.2}px; }} \
+        .turnstone-stone {{ display: block; position: relative; box-sizing: border-box; width: 22px; height: 18px; border-radius: 7px 5px 8px 4px; transform: rotate(-16deg); }} \
+        .turnstone-stone-vein {{ display: block; position: absolute; left: 3px; top: 6px; width: 12px; height: 2px; }} \
+        .omni-input {{ font-size: {z16:.2}px; }} \
+        .omni-row {{ font-size: {z14:.2}px; }} \
+        .omni-row-sel {{ font-size: {z14:.2}px; }} \
+        .omni-keep {{ font-size: {z11:.2}px; }} \
+        .omni-row-muted {{ font-size: {z14:.2}px; }} \
+        .whereami {{ font-size: {z12:.2}px; }} \
+        .browser-button {{ font-size: {z12:.2}px; }} \
+        .browser-button-disabled {{ font-size: {z12:.2}px; }} \
+        .browser-status, .document-find .read-result, .decision-status {{ font-size: {z12:.2}px; }} \
+        .decision-error {{ font-size: {z12:.2}px; }} \
+        .document-find .read-query, .decision-input {{ font-size: {z13:.2}px; }} \
+        .decision-prompt {{ font-size: {z14:.2}px; }} \
+        .pane-label {{ font-size: {z14:.2}px; }}"
     );
     let controls = format!(
         ".turnstone-stone-hidden {{ display:none; }}

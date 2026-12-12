@@ -100,5 +100,15 @@ pub const CHROME: ControlSheet = ControlSheet {
         Color "pane-label-text" [] => "var(--tabard-color-text-dim, rgb(190, 198, 214))";
         Length "pane-label-font-size" [] => "var(--tabard-font-interface-size, 14px)";
         Length "pane-label-padding" [] => "var(--tabard-space-5, 10px) var(--tabard-space-6, 14px)";
+        Color "title-frame-text" [] => "var(--tabard-color-text-header)";
+        Color "title-frame-background" [] => "var(--tabard-color-surface)";
+        Color "title-context-text" [] => "var(--tabard-color-text-dim)";
+        Color "stone-border" [] => "var(--tabard-color-primary)";
+        Color "stone-vein-background" [] => "var(--tabard-color-text-dim)";
+        Color "omni-input-selected-text" [] => "var(--tabard-color-on-primary)";
+        Color "omni-input-selected-background" [] => "var(--tabard-color-primary)";
+        Color "omni-keep-text" [] => "var(--tabard-color-text-dim)";
+        Color "whereami-border" [] => "var(--tabard-color-text-dim)";
+        Color "document-find-read-query-border" [] => "var(--tabard-color-surface-2)";
     ],
 };
