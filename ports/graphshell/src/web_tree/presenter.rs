@@ -90,7 +90,7 @@ pub(super) fn requested(root: &Element) -> Result<Option<Options>, String> {
 }
 
 pub(super) fn docked(page: &TreePage) -> bool {
-    page.presenter.is_some() && page.size.0 >= 860
+    page.presenter.is_some() && page.size.0 >= 860 && !super::host_panel::active(page)
 }
 
 fn bindings(canvas: &Canvas) -> BTreeMap<String, uuid::Uuid> {
@@ -207,6 +207,9 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
 }
 
 pub(super) fn panel(page: &TreePage) -> Option<Child> {
+    if super::host_panel::active(page) {
+        return None;
+    }
     let pane = page.presenter.as_ref()?;
     let p = &pane.model;
     // Keep subject details ahead of an expanded roster, so choosing a project

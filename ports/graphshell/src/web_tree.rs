@@ -774,12 +774,16 @@ impl TreePage {
             );
         }
         if let Some(pane) = &self.presenter {
-            return format!(
-                "{} visible of {} disclosed · {} selected",
+            let (shown, total) = (
                 pane.model.visible.len(),
                 pane.model.envelope.dataset.occurrences.len(),
-                pane.model.selected.len()
             );
+            let shown = if shown == total {
+                format!("{total} shown")
+            } else {
+                format!("{shown} of {total} shown")
+            };
+            return format!("{shown} · {} selected", pane.model.selected.len());
         }
         let selected = self.shared.canvas.borrow().selected_members().len();
         #[cfg(feature = "product")]
@@ -1102,7 +1106,10 @@ fn view(page: &TreePage) -> Child {
                     )
                     .attr(
                         "class",
-                        if page.presenter.is_some() && !presenter::docked(page) {
+                        if page.presenter.is_some()
+                            && !presenter::docked(page)
+                            && !host_panel::active(page)
+                        {
                             "tree-body tree-presenter-stacked"
                         } else {
                             "tree-body"
@@ -2215,6 +2222,11 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                     page.capture_host_selection();
                 });
             }
+            host_panel::hold_flags(&frame_shared);
+            if let Some(request) = host_panel::take(&frame_shared.root) {
+                ctx.runner.update(|page| host_panel::apply(page, &request));
+            }
+            host_panel::publish(ctx.runner.state());
             #[cfg(feature = "applets")]
             {
                 let (version, generation) = {
@@ -2728,6 +2740,7 @@ mod gestures;
 mod grouping;
 mod history;
 mod host_boundary;
+mod host_panel;
 #[cfg(feature = "product")]
 mod inspection;
 #[cfg(feature = "product")]
