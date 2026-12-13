@@ -55,12 +55,17 @@ claim. Derive a separately filtered export and qualify it against the
 redaction checks below. Count surviving checkpoint dependencies among O3's
 live roots even after the original capture is removed.
 
-For checkpoint D7, retain the selected result itself, its method, settings
+For checkpoint D7 and D12, apply the capture-time profile and overrides. Retain the selected result itself, its method, settings
 and exact inputs as evidence. A retained verification is what was checked
 then, not a current trust verdict. Reopen after changing the verifier and
 withdrawing an input from live use. Distinguish the old result from a new
 check and respect current access. Do not restore retired attachments or
 publish the evidence simply by restoring the document.
+
+D10–D11: O3 must count pending capture holds as well as admitted versions.
+Release of one automatic claim cannot reap a shared source, retained input
+or a manual version's base. Test an offline peer receiving the release after
+the original page is gone. Verify local eviction remains distinct from release.
 
 Engram export of a node with captures and a note carries neither unless chosen and states what it redacted; a chosen attachment goes through place authority as its own durable operation; capture envelopes and annotation facets join `RedactionPolicy` as default-off fields in Mere, not a Turnstone-side filter (L265-278, L968-973, L1157-1160). `RedactionPolicy` and `graph_codicil` do not appear in `src/`. A private capture list is not a shared collection.
 

@@ -362,6 +362,14 @@ review. Test an external edit during review, a removed incoming link and
 restart during restore. A new link or changed neighbor is never overwritten
 merely because the old value is in the historical Inspector.
 
+Under D9–D12 keep open observational. Share the first accepted edit's
+identity across showings. Save As creates a descendant; Export file does
+not. Show pending retention only after durable capture, and distinguish it
+from completion and failure. Test immediate exit, restart and late results
+after navigation. Keep manual versions outside automatic thinning. Expose
+the domain's thinning and interpretation settings, per-user overrides and
+explicit additions. A later change of settings cannot change a pending job.
+
 Align both address selection and surface admission for local Djot and
 Markdown. Retire `.knot` and its MIME routes with explicit refusal. Keep
 application and action identities separate from file type. This does not
