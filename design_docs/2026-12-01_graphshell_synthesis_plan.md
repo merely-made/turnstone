@@ -368,7 +368,17 @@ not. Show pending retention only after durable capture, and distinguish it
 from completion and failure. Test immediate exit, restart and late results
 after navigation. Keep manual versions outside automatic thinning. Expose
 the domain's thinning and interpretation settings, per-user overrides and
-explicit additions. A later change of settings cannot change a pending job.
+explicit additions. A later change of settings cannot change a pending job. An
+explicit Keep before editing establishes identity without a source write.
+
+D13–D16: show held proposals on the person's paired devices and revalidate
+before applying once. Keep the queue out of shared document history. A grant
+to current group content does not automatically unlock earlier versions.
+Present native effect declarations without transferring consent. Offer
+RDF export of a disclosed kept selection separately from source or bundle
+export. Reopen on a fresh host and verify named graph scope, a passage join,
+two asserters and independent withdrawal. Reject a lossy format choice;
+the existing workspace trail receipt does not qualify this new path.
 
 Align both address selection and surface admission for local Djot and
 Markdown. Retire `.knot` and its MIME routes with explicit refusal. Keep
