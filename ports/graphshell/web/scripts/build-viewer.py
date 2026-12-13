@@ -70,7 +70,7 @@ ENGINE = ["physics-engine"]
 # Binaryen's size pass over each bound module (`--wasm-opt`, from the pinned
 # scripts/package-lock.json). The features match what rustc 1.99 emits for
 # wasm32-unknown-unknown, so the pass rewrites nothing it cannot read.
-WASM_OPT_FLAGS = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
+WASM_OPT_FLAGS = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
                   "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types",
                   "--enable-multivalue"]
 
