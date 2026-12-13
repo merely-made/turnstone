@@ -373,6 +373,30 @@ Mark was asked how the Omnibar shows a pane's published search, and was offered 
 
   Links: area chrome · draws on graphshell-synthesis D56 · draws on graphshell-synthesis D47 · plans graphshell-synthesis P3 · summary a pane's published search shows as its own Omnibar lane, opened by a command
 
+- **D61. A kept copy tile reads its text again from the resident (Mark, 2026-12-13).**
+
+Mark was asked how a kept copy reopens after a restart, where its text was held for the session only, and was offered leaving the one-line notice or saving the text with the session, and chose “Read it again from the resident”. The tile remembers its graph, page and version, and asks the resident for the text when it reopens. It says so when the resident cannot be reached.
+
+  Links: area panes · draws on graphshell-synthesis D57 · draws on graphshell-synthesis D56 · plans graphshell-synthesis P3 · summary a kept copy tile remembers its graph, page and version and reads its text again from the resident
+
+- **D62. The Regular bar gets the Drawer button and the Tiny bar does not (Mark, 2026-12-13).**
+
+Mark was asked whether the Regular and Tiny bars get the Drawer button the compact bar has, and was offered both or neither, and chose “Regular gets it, Tiny does not”. The Regular bar (540 to 700 px) gains the button, since its drawer can be an overlay. The Tiny bar (under 300 px) keeps `Panes` and leaves the drawer to the palette and chords.
+
+  Links: area chrome · draws on graphshell-synthesis D54 · plans graphshell-synthesis P2 · summary the Regular bar gains the Drawer button and the Tiny bar leaves the drawer to the palette and chords
+
+- **D63. One Overview per space (Mark, 2026-12-13).**
+
+Mark was asked whether a space may hold more than one Overview now that it is a drawer tab, and was offered keeping many, and chose “One per space”. `Show history` and `Show downloads` focus the Overview that is open and scroll it to that section, adding the section if it was hidden. No second Overview opens.
+
+  Links: area panes · draws on graphshell-synthesis D53 · draws on graphshell-synthesis D47 · plans graphshell-synthesis P2 · summary a space holds one Overview, and Show history and Show downloads reveal their section in it
+
+- **D64. A background tab's permission or sign-in Ask waits on its tab with a mark (Mark, 2026-12-13).**
+
+Mark was asked where a permission or sign-in request from a background tab shows, since it was not drawn and could still take typing, and was offered showing it under the bar right away or bringing the asking tab forward, and chose “On its tab, with a waiting mark”. The Ask waits on its tile and shows when that tab comes forward. The tab gets a mark, and a hidden Ask never takes the keys.
+
+  Links: area chrome · draws on graphshell-synthesis D36 · draws on graphshell-synthesis D52 · plans graphshell-synthesis P2 · summary a background tab's permission or sign-in Ask waits on its tab with a mark and never takes the keys while hidden
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -578,10 +602,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 ## Open questions
 
 - **P2 — `ActivityRail` default vs. existing layout tests:** Unified UI §2 specifies `ActivityRail` (`44px` left) as default on, whereas `ChromeLayout::default().activity_rail` in [src/chrome_layout.rs](../src/chrome_layout.rs) is `false` and `field_preview_is_attached_to_its_measured_graph_cases.rs` asserts `!activity_rail` on default/legacy configs. Flip `ChromeLayout::default().activity_rail` to `true` and update those assertions in P2, or keep `false` for legacy/test config deserialization and enable on fresh interactive profiles?
-- **P2 — the Drawer button below and above the compact bar (D54):** the Tiny bar has no room for it beside `Panes` without a shorter label or dropping another control, and the Regular bar has no drawer button at all while its drawer can be an overlay. Give both the button, or leave them to the palette and chords?
-- **P2 — a decision Ask with no tile (D52):** web permission and sign-in Asks need buttons and fields the window band does not draw. Build them into the band, or leave decisions tile-only, since a web page with no tile rarely asks? Found 2026-12-13 by reading the code, not yet shown by a test: a decision Ask opens on `AskAnchor::Tile(node)` whether or not a tile shows the node, a band is drawn only for a stack's front tab (`cell.active_member()`), and `open_ask` gives the keys to a new Ask when no other holds them and the address line is closed. So a request from a background tab, or from a page with no tile, is not drawn and can still take typed keys until Escape. The background tab case went to Mark as its own card on 2026-12-13; whether a live web page can exist with no tile at all is not yet established.
-- **P2 — one Overview per space (D53):** Overview can be opened many times, and `Show history` opens a second one when the open one has no Recent section. Keep that, or make it one per space now that it is a drawer tab?
-- **P3 — a kept copy after a restart (D57):** built as session-only text with a one-line notice in a restored tile. The alternatives are not saving kept copy tiles at all, or saving the text with the session, which is a custody question.
+- **P2 — a decision Ask with no tile (D52):** web permission and sign-in Asks need buttons and fields the window band does not draw. Build them into the band, or leave decisions tile-only, since a web page with no tile rarely asks? Found 2026-12-13 by reading the code, not yet shown by a test: a decision Ask opens on `AskAnchor::Tile(node)` whether or not a tile shows the node, a band is drawn only for a stack's front tab (`cell.active_member()`), and `open_ask` gives the keys to a new Ask when no other holds them and the address line is closed. So a request from a background tab, or from a page with no tile, is not drawn and can still take typed keys until Escape. The background tab case is ruled (D64). The page with no tile is still open, and whether a live web page can exist with no tile at all is not yet established.
 - **P3 — where the kept pages are seen headed (D56 to D60):** the resident graph pane needs a running Djinn. The only harness that starts one, `support/graphshell-coop`, runs on a Linux or macOS desktop (its README; `resident.py` waits on a pipe with `select`), and the Windows machine this branch is built on has none. Extend the co-op baseline script to open the resident graph, search kept pages, open a kept copy and follow kept links, and run it on the Mac; or build a Windows harness for Djinn and its fixture custodian; or stand a fixture resident inside the test build? Until one is chosen these are lib-tested only.
 - **P3 — a held visit and the node facet:** a visit filed at unlock into a session that is not open (D51) reaches that session's store and not its node's facet, which only an open session writes. Copy store to facet when the session next opens (the reverse of the existing copy-in), or leave the facet to visits made while open?
 - **D43 — which id is the device's:** on the machine that holds the seed, the roster record's id and `local-device.json`'s id differ; asked as RD-D1 in Dramatis's `2026-12-10_roster_device_id_plan.md`.

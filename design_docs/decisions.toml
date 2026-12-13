@@ -262,6 +262,38 @@ summary = "a pane's published search shows as its own Omnibar lane, opened by a 
 draws_on = ["graphshell-synthesis D47", "graphshell-synthesis D56"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D61"]
+title = "A kept copy tile reads its text again from the resident (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a kept copy tile remembers its graph, page and version and reads its text again from the resident"
+draws_on = ["graphshell-synthesis D56", "graphshell-synthesis D57"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D62"]
+title = "The Regular bar gets the Drawer button and the Tiny bar does not (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the Regular bar gains the Drawer button and the Tiny bar leaves the drawer to the palette and chords"
+draws_on = ["graphshell-synthesis D54"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D63"]
+title = "One Overview per space (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a space holds one Overview, and Show history and Show downloads reveal their section in it"
+draws_on = ["graphshell-synthesis D47", "graphshell-synthesis D53"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D64"]
+title = "A background tab's permission or sign-in Ask waits on its tab with a mark (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a background tab's permission or sign-in Ask waits on its tab with a mark and never takes the keys while hidden"
+draws_on = ["graphshell-synthesis D36", "graphshell-synthesis D52"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
