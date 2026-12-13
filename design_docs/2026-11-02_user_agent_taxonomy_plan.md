@@ -396,3 +396,17 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 - 2026-12-12: D18 to D25 recorded, closing product forks O8(i)-(ii) and F4 to
   F8; O10 to O22 owners and baselines reconciled against `genet`, `inker`,
   `graphshell` and `dramatis`.
+- 2026-12-13: Turnstone `3d28ae09` with Graphshell `5e7afcec` resolved
+  Incipit and Servo 0.9 to one upstream Taffy 0.16.1. Genet kept
+  `genet-taffy` 0.16.2. Incipit passed 164 tests. The three-engine
+  Windows library run passed 1,661, with 17 ignored.
+  - D17: `python scripts/build_servo_windows.py --features weld,scry`
+    staged both DLLs beside `turnstone.exe`. Their SHA-256 hashes matched
+    the same invocation's `mozangle` 0.7.1 outputs. All six staging tests
+    passed, including rollback after a failed second replacement.
+  - The first native run missed both link offers and Weld's selection
+    change despite zero process exit codes. Those scenarios passed on
+    retry and all six passed in a full repeat with the unchanged binary.
+    Check `scenario.done`, not just process exit. Both 26-byte downloads
+    matched, neither link offer fetched its target, and Servo passed all
+    seven Intl checks and exited. The initial misses remain unexplained.
