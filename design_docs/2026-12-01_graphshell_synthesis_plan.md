@@ -380,6 +380,15 @@ export. Reopen on a fresh host and verify named graph scope, a passage join,
 two asserters and independent withdrawal. Reject a lossy format choice;
 the existing workspace trail receipt does not qualify this new path.
 
+D17–D22: follow proven moves and ask about ambiguous history. If the
+native write succeeds at retention quota, show “Saved, version not kept”
+and recovery, not a pending upload. Show the affected claimant on release.
+Exercise equal and opposing decisions from offline devices, including
+reconciliation after an edit has landed. Use the domain's configurable
+trigger and thinning defaults; a dirty close captures without writing the
+file. Retain completed signature checks and passage resolutions as evidence
+by default, with lexical lookups only on request.
+
 Align both address selection and surface admission for local Djot and
 Markdown. Retire `.knot` and its MIME routes with explicit refusal. Keep
 application and action identities separate from file type. This does not

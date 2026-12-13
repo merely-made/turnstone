@@ -67,6 +67,12 @@ Release of one automatic claim cannot reap a shared source, retained input
 or a manual version's base. Test an offline peer receiving the release after
 the original page is gone. Verify local eviction remains distinct from release.
 
+D19–D22: retain independent citation, publication and manual holds after
+automatic thinning. Test two claimants of the same capture, release by one
+and a rejected cross-owner release. A failed new capture at quota does not
+authorize removing the surviving hold. Preserve historical verification
+evidence without automatically repeating the check.
+
 D14 and D16: check current authority and historical grants before exporting
 the selected RDF. Compare the fresh import with the disclosed dataset. Test
 that private queue contents, unselected attachments and withheld evidence
