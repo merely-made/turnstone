@@ -67,6 +67,11 @@ Release of one automatic claim cannot reap a shared source, retained input
 or a manual version's base. Test an offline peer receiving the release after
 the original page is gone. Verify local eviction remains distinct from release.
 
+D14 and D16: check current authority and historical grants before exporting
+the selected RDF. Compare the fresh import with the disclosed dataset. Test
+that private queue contents, unselected attachments and withheld evidence
+do not reappear through graph names, nested triple terms or provenance.
+
 Engram export of a node with captures and a note carries neither unless chosen and states what it redacted; a chosen attachment goes through place authority as its own durable operation; capture envelopes and annotation facets join `RedactionPolicy` as default-off fields in Mere, not a Turnstone-side filter (L265-278, L968-973, L1157-1160). `RedactionPolicy` and `graph_codicil` do not appear in `src/`. A private capture list is not a shared collection.
 
 **Done when:** the L-P5 done-condition (L265-278) holds with reader refusal and withdrawal qualified.
