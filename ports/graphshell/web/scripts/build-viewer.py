@@ -75,6 +75,24 @@ WASM_OPT_FLAGS = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrap
                   "--enable-multivalue"]
 
 
+# The read-only viewer ships no pattern-constrained forms, so Genet links no
+# regex engine for it (`genet_no_form_patterns`, about 115 KB gzip). Appended to
+# the web port's configured target rustflags, or to CARGO_ENCODED_RUSTFLAGS when
+# a caller replaces those.
+VIEWER_CFG = ["--cfg", "genet_no_form_patterns"]
+
+
+def viewer_rustflags():
+    """The environment and extra cargo arguments that add VIEWER_CFG once."""
+    env = dict(os.environ)
+    encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
+    if encoded is not None:
+        if "genet_no_form_patterns" not in encoded.split("\x1f"):
+            env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(filter(None, [encoded, *VIEWER_CFG]))
+        return env, []
+    return env, ["--config", "target.wasm32-unknown-unknown.rustflags=" + json.dumps(VIEWER_CFG)]
+
+
 def optimize(args, wasm):
     """Run wasm-opt over a bound module in place, when the build asks for it."""
     if not args.wasm_opt:
@@ -168,7 +186,9 @@ def main():
                    "--target-dir", str(target), "-j1"]
         if args.offline:
             command.append("--offline")
-        subprocess.run(command, cwd=web, check=True)
+        env, extra = viewer_rustflags()
+        command += extra
+        subprocess.run(command, cwd=web, env=env, check=True)
         commands[artifact] = command
         raw = target / "wasm32-unknown-unknown/viewer/graphshell_web.wasm"
         artifact_out = out / artifact
@@ -202,6 +222,7 @@ def main():
               "minifier_version": subprocess.check_output([args.terser, "--version"], text=True).strip(),
               "wasm_opt": ({"command": WASM_OPT_FLAGS, "version": subprocess.check_output(
                   [args.wasm_opt, "--version"], text=True).strip()} if args.wasm_opt else None),
+              "viewer_cfg": VIEWER_CFG,
               "sizes": rows, "all_caps_pass": all(r["cap_pass"] for r in rows.values())}
     (out / "viewer-delivery.json").write_text(json.dumps(report, indent=2) + "\n")
     require_budget(rows)
