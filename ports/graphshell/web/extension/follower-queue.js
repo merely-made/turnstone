@@ -41,10 +41,9 @@
   // once. When the last wait runs out the request is answered as refused.
   function createSender({ post, schedule, cancel, deliver }) {
     const open = new Map();
-    let writers = 0;
+    let remounting = false;
 
     function send(entry) {
-      entry.sentAt = writers;
       post({ type: "edit", request: entry.request });
     }
     function wait(entry, ms) {
@@ -56,13 +55,13 @@
       if (!entry) return;
       if (entry.timer) cancel(entry.timer);
       open.delete(id);
-      deliver(reply);
+      deliver(reply, entry.request);
     }
     function expire(id) {
       const entry = open.get(id);
       if (!entry) return;
       entry.timer = null;
-      if (!entry.timeoutResent) {
+      if (!remounting && !entry.timeoutResent) {
         entry.timeoutResent = true;
         send(entry);
         wait(entry, REPLY_MS);
@@ -74,10 +73,10 @@
     return {
       submit(request) {
         if (open.has(request.id)) return;
-        const entry = { request, timeoutResent: false, sentAt: writers, timer: null };
+        const entry = { request, timeoutResent: false, timer: null };
         open.set(request.id, entry);
-        send(entry);
-        wait(entry, ACK_MS);
+        if (!remounting) send(entry);
+        wait(entry, remounting ? REPLY_MS : ACK_MS);
       },
       onMessage(data) {
         if (data?.type === "edit-received") {
@@ -86,21 +85,18 @@
         } else if (data?.type === "edit-reply" && data.reply) {
           finish(data.reply.id, data.reply);
         } else if (data?.type === "writer-ready") {
-          writers += 1;
+          remounting = false;
           for (const entry of open.values()) {
             send(entry);
             wait(entry, REPLY_MS);
           }
         }
       },
-      // This view stops following (it took the writer): nothing more is sent.
-      // Answers the number of edits left unanswered, which this view's new
-      // writer cannot admit: they were made against the old writer's session.
-      abandon() {
-        const left = open.size;
-        for (const entry of open.values()) if (entry.timer) cancel(entry.timer);
-        open.clear();
-        return left;
+      // Keep the original requests until our own writer announces readiness.
+      // Bound the wait even if the replacement mount fails.
+      beginRemount() {
+        remounting = true;
+        for (const entry of open.values()) wait(entry, REPLY_MS);
       },
       pending: () => open.size,
     };

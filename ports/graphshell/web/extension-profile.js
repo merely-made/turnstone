@@ -407,7 +407,7 @@ function serveViews() {
     if (data?.type === "show") {
       focusThisView(channel).catch((error) => console.error("Graphshell focus", error));
     } else if (data?.type === "edit") {
-      receiver.onMessage(data);
+      if (root.dataset.ready === "true") receiver.onMessage(data);
     } else if (data?.type === "handover") {
       // An edit being admitted is unsaved work, as a save in progress is.
       if (graphshellRoot()?.dataset.writerBusy === "true" || receiver.busy()) {
@@ -427,7 +427,18 @@ function serveViews() {
     busy = now;
   }).observe(root, { attributes: true, attributeFilter: ["data-writer-busy"] });
   // Followers with an edit unanswered send it again to a new writer.
-  receiver.announce();
+  // Reconnecting the element starts an asynchronous mount. Until Rust has
+  // installed its admission listener, acknowledging an edit would lose it.
+  if (root.dataset.ready === "true") {
+    receiver.announce();
+  } else {
+    const ready = new MutationObserver(() => {
+      if (root.dataset.ready !== "true") return;
+      ready.disconnect();
+      receiver.announce();
+    });
+    ready.observe(root, { attributes: true, attributeFilter: ["data-ready"] });
+  }
 }
 
 // Drop the observing mount and mount again as the writer, keeping the lock
@@ -457,21 +468,41 @@ function follow() {
   let holdUntil = 0;
   // Edits made here go to the writer; the Rust app queues them by event.
   globalThis.graphshellViewId = globalThis.crypto?.randomUUID?.() ?? `view-${Math.random().toString(36).slice(2)}`;
+  const results = document.querySelector("#handover-results");
+  const dismiss = document.querySelector("#handover-dismiss");
+  dismiss.addEventListener("click", () => {
+    results.hidden = dismiss.hidden = true;
+    results.textContent = "";
+  });
+  let takingOver = false;
+  let detached = false;
   const sender = globalThis.GraphshellFollowerQueue.createSender({
     post: (message) => channel.postMessage(message),
     schedule: (run, ms) => setTimeout(run, ms),
     cancel: (handle) => clearTimeout(handle),
-    deliver: (reply) => document.dispatchEvent(new CustomEvent("graphshell-edit-reply", { detail: JSON.stringify(reply) })),
+    deliver(reply, original) {
+      if (takingOver) {
+        // The follower's Rust inbox went away with its mount.
+        const subject = original.edit.address || original.edit.title || original.edit.member;
+        const reason = reply.reason ? `: ${reply.reason}` : "";
+        results.textContent += `${subject} · ${reply.status}${reason}\n`;
+        results.hidden = dismiss.hidden = false;
+        if (detached && !sender.pending()) channel.close();
+      }
+      document.dispatchEvent(new CustomEvent("graphshell-edit-reply", { detail: JSON.stringify(reply) }));
+    },
   });
-  document.addEventListener("graphshell-edit-submit", (event) => {
+  const submit = (event) => {
     try {
       sender.submit(JSON.parse(event.detail));
     } catch (error) {
       console.error("Graphshell edit", error);
     }
-  });
+  };
+  document.addEventListener("graphshell-edit-submit", submit);
   channel.onmessage = ({ data }) => {
     sender.onMessage(data);
+    if (takingOver) return;
     if (data?.type === "committed") {
       document.dispatchEvent(new Event("graphshell-committed"));
     } else if (data?.type === "shown") {
@@ -498,12 +529,17 @@ function follow() {
   const granted = (lock) => {
     if (!lock) return null;
     clearInterval(vacancy);
-    const left = sender.abandon();
-    if (left) console.warn(`Graphshell: ${left} queued edit(s) were unanswered when this view took the writer; check the graph`);
-    channel.close();
+    // Keep a separate sending endpoint: BroadcastChannel never echoes to
+    // itself, but it does reach the new writer channel in this document.
+    takingOver = true;
+    sender.beginRemount();
     becomeWriter(bar).catch((error) => {
       bar.hidden = false;
       status.textContent = `Could not start editing here · ${error}`;
+    }).finally(() => {
+      document.removeEventListener("graphshell-edit-submit", submit);
+      detached = true;
+      if (!sender.pending()) channel.close();
     });
     return new Promise(() => {});
   };
