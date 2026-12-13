@@ -156,3 +156,8 @@ tiles, fifteen nodes, the three in view labelled.
 - As written, the click meant for the floated Overview (`800 100`) lands about 7 px above its title bar, so Overview is not raised and `floats == roster,gloss` fails. Moved to `800 122` in the scenario. With that, float, raise and both dock steps pass (`01_gloss_float`, `02_gloss_raised`, `03_gloss_docked_nested` captured, no failed assert).
 - The tear-out half stops at "no successful window presentation for ten seconds", the second-window fault this machine has for every `rung7_*` run. Not verified here: tear out, return, and the last dock.
 - Not established: whether the 7 px came from the branch's bar or from `main`.
+
+## Viewer budget gate (2026-12-13)
+
+- `python -m unittest test_viewer_budget -v` in `ports/graphshell/web/scripts` on the merged branch (`ea7971dc`, Python 3.11.14): 7 tests, OK. The cap it pins is 3,670,016 bytes gzip.
+- These tests check the gate, not the viewer. `build-viewer.py` was not run, so the branch's real viewer size is not measured.
