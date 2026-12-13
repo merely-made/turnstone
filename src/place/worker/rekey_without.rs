@@ -30,17 +30,34 @@ pub(super) fn rekey_without(
         return Ok(Vec::new());
     }
     let mut next = open.group.copy()?;
-    let removal = next
-        .remove(recipient)
-        .map_err(|error| format!("remove the member from the group: {error}"))?;
-    let rotation = next
-        .update()
-        .map_err(|error| format!("rotate the group: {error}"))?;
+    let dispatches = rotate_without(&mut next, [recipient])?;
     let authored = open
         .group
-        .commit(&open.directory, identity, next, &[removal, rotation])?;
+        .commit(&open.directory, identity, next, &dispatches)?;
     // A key-handle refresh: what the rotation makes readable is re-admitted
     // before the caller's snapshot folds.
     open.readmit_parked()?;
     Ok(authored)
+}
+
+/// Compute removal and rotation on the caller's isolated, uncommitted session.
+/// The selected group's owner persists it and decides when old epochs can go.
+pub(super) fn rotate_without(
+    session: &mut GroupSession,
+    recipients: impl IntoIterator<Item = stickleback::GroupRecipientId>,
+) -> Result<Vec<GroupSessionDispatch>, String> {
+    let mut dispatches = Vec::new();
+    for recipient in recipients {
+        dispatches.push(
+            session
+                .remove(recipient)
+                .map_err(|error| format!("remove the member from the group: {error}"))?,
+        );
+    }
+    dispatches.push(
+        session
+            .update()
+            .map_err(|error| format!("rotate the group: {error}"))?,
+    );
+    Ok(dispatches)
 }

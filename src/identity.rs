@@ -125,6 +125,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 // The key an associated-tier clip edition is signed under.
                 SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
                 SaltUse::persona(SaltPattern::Exact(DOCUMENT_SALT.into())),
+                #[cfg(feature = "authoring")]
+                prefix(pandect::document::review::signed::CUSTODY_SALT_PREFIX),
                 // A projection endpoint's per-session subject.
                 prefix("turnstone/projection-endpoint/"),
             ],

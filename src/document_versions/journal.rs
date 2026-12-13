@@ -7,6 +7,7 @@
 //! Owner-local recovery and signed C8 events. Only the event is shareable;
 //! paths, active handles and pending intents remain in personal custody.
 use super::*;
+mod facets;
 mod locator;
 mod release;
 use identity::IdentityProvider;
@@ -15,7 +16,7 @@ use std::sync::MutexGuard;
 
 #[derive(Clone)]
 pub(super) struct Keys {
-    root: Arc<RootIdentity>,
+    pub(super) root: Arc<RootIdentity>,
     pub(super) bound: Arc<BoundSealer>,
     principal: [u8; 32],
     pub settings: pandect::document::Settings,
@@ -265,7 +266,7 @@ impl Keys {
 }
 
 impl Journal<'_> {
-    fn read<T: DeserializeOwned>(&self, k: &str) -> Result<Option<T>, String> {
+    pub(super) fn read<T: DeserializeOwned>(&self, k: &str) -> Result<Option<T>, String> {
         let db =
             sporran::WalletSealedBackend::with_sealer(&self.storage.db, self.keys.bound.clone());
         block_on(db.get(k))
@@ -273,7 +274,7 @@ impl Journal<'_> {
             .map(|bytes| serde_json::from_slice(&bytes).map_err(err))
             .transpose()
     }
-    fn write(&self, k: &str, value: &impl Serialize) -> Result<(), String> {
+    pub(super) fn write(&self, k: &str, value: &impl Serialize) -> Result<(), String> {
         if !self.keys.live() {
             return Err(LOCKED.into());
         }

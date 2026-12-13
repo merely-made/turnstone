@@ -478,6 +478,28 @@ native file; “Saved, keeping version” means a capture is pending. Check
 retained text and its RDF context together, then return to live editing.
 **Compare with live** checks the current draft, saved base, disk and owned
 facets. It lists removed and added context separately, without applying edits.
+**Restore to draft** is available after comparing a compatible version.
+It replaces the text and the document's own facets together. Ctrl+Z reverses
+both. Ctrl+Shift+Z reapplies them. If the draft, showing, disk or authority
+changes, compare again. This does not rerun code or apply relationship changes.
+**Save** writes the file separately. Undo after saving still edits only the draft.
+Save publishes the document's owned facet edit even if on-save version
+keeping is off. If personal history is locked, a successful file save leaves
+an unpublished facet change dirty. Unlock and save again. Reopening the
+document loads its last accepted profile, including an explicit removal.
+
+From a kept version, **Export file** writes the retained working text,
+including unsaved edits, as native Markdown or Djot. **Export TriG** and
+**Export N-Quads** show the exact historical RDF, which can identify local
+files. **Portable with context** creates a new identity and keeps the native text
+and recognized note profile. The preview lists omitted relationships, saved
+base, interpretation inputs, attachments and other facets. Check the text
+itself for personal information. **Exact with context** reviews a public
+bundle, including the original identifiers, any distinct saved base and
+retained inputs. Review the selection before confirming. Choose
+a new name, not an existing file or directory. A complete bundle has a
+`root` marker and a `members` store. Keep them together. Exports do not grant
+access to your live document.
 **Release version** gives up your claim to that version, not the source file.
 
 In an embedded file pane, **Save As** creates a new same-format file and
@@ -503,7 +525,51 @@ periodically. The default is off. If a finite quota blocks retention, free
 space by releasing versions and reconnect to retry the original inputs.
 Enabling an evidence kind does not grant permission to run code or fetch data.
 
+### Reviewing a proposed edit
+
+Your own trusted edits still go directly into the draft. For another writer,
+open the review controls on the owning native tile. Enter that person's
+public key, choose **Grant review for this draft** and give the resulting
+grant to that person. They can paste it alongside their proposed text and
+choose **Sign proposal from this draft**. Return the signed proposal to the
+reviewer, who uses **Import signed proposal**. Treat both packets as private.
+
+Paired devices may decide the proposal. **Accepted, awaiting owner** means
+the decision is recorded but the document has not yet changed. On the owning
+device open the matching file and choose **Compare with live draft**, then
+**Apply to live draft**. This is one undoable edit. Save separately. If the
+writer, grant, base, file, or draft changed, review a fresh proposal. A
+conflicting vote needs a decision that resolves the competing votes.
+**Resend local edit receipt** reports an already applied change; it does
+not run the edit again.
+
+### Sharing a kept version with a Place reader
+
+Open **Place version access** in a peers build. Each version has an
+isolated reader group, independent of the Place's chat and graph history.
+See [Kept versions in a Place](2026-07-28_turnstone_peer_web_reframe.md#kept-versions-in-a-place)
+for the exact grant, offer, reader prekey, sealed delivery and withdrawal
+steps. Review the source, identifiers, saved base, facets and recorded
+evidence before sharing. Withdrawal cannot recall exported plaintext.
+
 ### Checking the authoring tiles
+
+For kept versions, run `cargo test --lib --features authoring -- document_versions:: knot_authoring::tests::kept_version_cases::`.
+The tile case uses a disposable epoch sealer and checks the actual buttons
+and keyboard history, then saves both unlocked and locked. Set
+`TURNSTONE_REVIEW_CAPTURE_DIR` to an existing evidence directory to read
+back both native comparison scenes with wgpu. This is an offscreen render
+of the tile, distinct from the window scenarios below. The export test
+opens a separate public store after locking the local history.
+
+With `--features peers`, the same tile test also renders the Place access
+controls. The review field check clicks the packet box and types into it
+without changing the draft. For the isolated key check, run
+`cargo test --lib --features peers -- kept_version_exchange`.
+It uses three local identities, live authority replication and file
+exchange. The separate two-resident check runs from Graphshell's `host/`
+with `cargo test -p mere-resident --lib --features test-fixtures paired_review_crosses_listed_devices_and_reopens_without_the_origin`.
+These checks use disposable local identities, not a physical device pair.
 
 With the checkout's normal Cargo target directory set, run
 `cargo build --bin turnstone --features authoring`, then

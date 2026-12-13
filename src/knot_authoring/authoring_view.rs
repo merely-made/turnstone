@@ -10,49 +10,130 @@ pub(super) use citation_view::CitationSelection;
 pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
     if let Some((id, label, source, context)) = &state.opened_version {
         let selected = id.clone();
+        let restore_target = id.clone();
+        let export_button = |label: &'static str, kind: &'static str| {
+            let id = id.clone();
+            button(label, move |state: &mut AuthoringState, _: PointerClick| {
+                state.requests.push(AuthoringRequest::ReviewExport {
+                    id: id.clone(),
+                    kind,
+                });
+            })
+        };
+        let confirm_target = id.clone();
         let comparison_target = id.clone();
         return Box::new(
             el(
                 "section",
                 (
-                    el("div", format!("{label} · read-only")),
-                    button(
-                        "Return to live document",
-                        |state: &mut AuthoringState, _: PointerClick| {
-                            state.opened_version = None;
-                            state.kept_comparison = None;
-                        },
-                    ),
-                    state.checkpoint_can_release.then(|| {
-                        button(
-                            "Release version",
-                            move |state: &mut AuthoringState, _: PointerClick| {
-                                state.requests.push(AuthoringRequest::ReleaseVersion {
-                                    id: selected.clone(),
-                                });
-                            },
-                        )
-                    }),
-                    button(
-                        "Compare with live",
-                        move |state: &mut AuthoringState, _: PointerClick| {
-                            state.requests.push(AuthoringRequest::CompareVersion {
-                                id: comparison_target.clone(),
-                            });
-                        },
-                    ),
+                    el(
+                        "div",
+                        (
+                            el("div", label.clone()).attr("class", "knot-title"),
+                            el("div", "Read-only").attr("class", "knot-status"),
+                            state.checkpoint_can_release.then(|| {
+                                button(
+                                    "Release version",
+                                    move |state: &mut AuthoringState, _: PointerClick| {
+                                        state.requests.push(AuthoringRequest::ReleaseVersion {
+                                            id: selected.clone(),
+                                        });
+                                    },
+                                )
+                                .attr("class", "knot-effect")
+                            }),
+                        ),
+                    )
+                    .attr("class", "knot-heading"),
+                    el(
+                        "div",
+                        (
+                            button(
+                                "Return to live document",
+                                |state: &mut AuthoringState, _: PointerClick| {
+                                    state.opened_version = None;
+                                    state.review = Default::default();
+                                },
+                            ),
+                            button(
+                                "Compare with live",
+                                move |state: &mut AuthoringState, _: PointerClick| {
+                                    state.requests.push(AuthoringRequest::CompareVersion {
+                                        id: comparison_target.clone(),
+                                    });
+                                },
+                            ),
+                            state.review.restore_guard.as_ref().map(|_| {
+                                button(
+                                    "Restore to draft",
+                                    move |state: &mut AuthoringState, _: PointerClick| {
+                                        state.requests.push(AuthoringRequest::RestoreVersion {
+                                            id: restore_target.clone(),
+                                        });
+                                    },
+                                )
+                                .attr("class", "knot-restore knot-save")
+                            }),
+                        ),
+                    )
+                    .attr("class", "knot-toolbar"),
                     state
                         .checkpoint_status
                         .as_ref()
                         .map(|status| el("div", status.clone()).attr("aria-live", "polite")),
-                    el("pre", String::from_utf8_lossy(source).into_owned())
-                        .attr("aria-label", "Kept document source"),
-                    el("pre", context.clone()).attr("aria-label", "Kept document context"),
-                    state.kept_comparison.as_ref().map(|comparison| {
+                    el(
+                        "div",
+                        (
+                            export_button("Export file", "file"),
+                            export_button("Export TriG", "trig"),
+                            export_button("Export N-Quads", "nquads"),
+                            export_button("Portable with context", "portable"),
+                            export_button("Exact with context", "context"),
+                        ),
+                    )
+                    .attr("class", "knot-toolbar"),
+                    state.review.export_review.as_ref().map(|(_, text, _)| {
+                        el(
+                            "div",
+                            (
+                                el("pre", text.clone()).attr("aria-label", "Review export"),
+                                el(
+                                    "div",
+                                    (
+                                        button(
+                                            "Choose destination and export",
+                                            move |state: &mut AuthoringState, _: PointerClick| {
+                                                state.requests.push(
+                                                    AuthoringRequest::WriteExport {
+                                                        id: confirm_target.clone(),
+                                                    },
+                                                );
+                                            },
+                                        ),
+                                        button(
+                                            "Cancel export",
+                                            |state: &mut AuthoringState, _: PointerClick| {
+                                                state.review.export_review = None;
+                                            },
+                                        ),
+                                    ),
+                                )
+                                .attr("class", "knot-toolbar"),
+                            ),
+                        )
+                    }),
+                    #[cfg(feature = "peers")]
+                    group_versions::view(state),
+                    state.review.kept_comparison.as_ref().map(|comparison| {
                         el("pre", comparison.clone())
                             .attr("aria-label", "Comparison with live document")
                             .attr("aria-live", "polite")
                     }),
+                    el("div", "Kept source").attr("class", "knot-heading"),
+                    el("pre", String::from_utf8_lossy(source).into_owned())
+                        .attr("aria-label", "Kept document source"),
+                    el("div", "Recorded context").attr("class", "knot-heading"),
+                    el("pre", context.clone()).attr("aria-label", "Kept document context"),
                 ),
             )
             .attr("class", "knot-root"),
@@ -295,7 +376,9 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             ),
         )
     });
-    let editor = el::<_, AuthoringState, ()>("div", field).attr("class", "knot-editor-wrap");
+    let editor = el::<_, AuthoringState, ()>("div", field)
+        .attr("class", "knot-editor-wrap")
+        .attr("data-knot-source", "");
     let readout = el::<_, AuthoringState, ()>(
         "div",
         format!("Outline\n{outline}\n\nFolds: {fold_count}\n\nPreview\n{preview}"),
@@ -311,6 +394,11 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                     .checkpoint_status
                     .as_ref()
                     .map(|status| el("div", status.clone()).attr("aria-live", "polite")),
+                review_view::view(state),
+                #[cfg(feature = "peers")]
+                state
+                    .checkpoint_enabled
+                    .then(|| group_versions::view(state)),
                 versions,
                 intent_receipt,
                 citations,

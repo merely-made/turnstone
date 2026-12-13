@@ -26,7 +26,7 @@ impl KnotAuthoringEngine {
 
     pub(crate) fn set_checkpoint_hooks(
         &mut self,
-        hooks: Arc<dyn crate::knot_document_surface::DocumentCheckpointHooks>,
+        hooks: Arc<crate::document_versions::Bridge>,
     ) {
         if let Some(hub) = &self.hub
             && let Ok(mut current) = hub.checkpoint_hooks.lock()

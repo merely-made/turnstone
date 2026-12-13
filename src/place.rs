@@ -27,6 +27,8 @@ pub(crate) mod projection_host;
 pub(crate) mod protocol;
 pub(crate) mod rendezvous;
 #[cfg(feature = "peers")]
+pub mod version;
+#[cfg(feature = "peers")]
 pub mod worker;
 #[cfg(not(feature = "peers"))]
 #[path = "disabled/place_worker.rs"]

@@ -4,17 +4,25 @@
 //! Checkpoint admission for the normal endpoint-backed authoring tile.
 
 use super::*;
+use knot_document::DocumentCheckpointHooks;
 use knot_document::{KnotDocumentCheckpointBaselineV1, KnotDocumentCheckpointSourceV1};
 
 pub(super) struct AuthoringCheckpoints {
     path: PathBuf,
-    hooks: Arc<dyn crate::knot_document_surface::DocumentCheckpointHooks>,
-    pending: Option<String>,
+    pub(super) hooks: Arc<crate::document_versions::Bridge>,
+    pending: Option<(String, Option<Vec<u8>>)>,
+    facet_acks: std::collections::VecDeque<(String, Option<Vec<u8>>)>,
     enrolled: bool,
     history_generation: Option<u64>,
+    #[cfg(feature = "peers")]
+    pub(super) group: group_requests::GroupRequests,
 }
 
 impl AuthoringCheckpoints {
+    pub(super) fn initialize(&self, editor: &mut KnotEditor) -> Result<(), String> {
+        editor.initialize_saved_facets(self.hooks.initial_draft_facets(&self.path)?)
+    }
+
     pub(super) fn can_release(&self) -> bool {
         self.hooks.can_release_versions()
     }
@@ -29,8 +37,11 @@ impl AuthoringCheckpoints {
             path,
             hooks,
             pending: None,
+            facet_acks: Default::default(),
             enrolled: false,
             history_generation: None,
+            #[cfg(feature = "peers")]
+            group: Default::default(),
         })
     }
 
@@ -41,9 +52,35 @@ impl AuthoringCheckpoints {
 }
 
 impl KnotDocumentSession {
-    pub(crate) fn poll_checkpoint_clock(&mut self) -> bool {
-        let Some(checkpoint) = &self.checkpoint else {
+    pub(super) fn review_wake(&self) -> Wake {
+        self.hub.review_wake.clone()
+    }
+    fn acknowledge_facets(&mut self) -> bool {
+        let Some(checkpoint) = self.checkpoint.as_mut() else {
             return false;
+        };
+        let mut changed = false;
+        while let Some((ticket, _)) = checkpoint.facet_acks.front() {
+            let Some(saved) = checkpoint.hooks.saved_draft_facets(ticket) else {
+                break;
+            };
+            let (_, submitted) = checkpoint.facet_acks.pop_front().unwrap();
+            if saved {
+                self.runner
+                    .update(|state| state.editor.accept_saved_facets(submitted));
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    pub(crate) fn poll_checkpoint_clock(&mut self) -> bool {
+        let reviewed = self.poll_review();
+        #[cfg(feature = "peers")]
+        let reviewed = self.poll_group_version() || reviewed;
+        let acknowledged = self.acknowledge_facets() || reviewed;
+        let Some(checkpoint) = &self.checkpoint else {
+            return acknowledged;
         };
         let state = self.runner.state();
         if (state.opened_version.is_some() || state.kept_versions.is_some())
@@ -51,7 +88,7 @@ impl KnotDocumentSession {
         {
             self.runner.update(|state| {
                 state.opened_version = None;
-                state.kept_comparison = None;
+                state.review = Default::default();
                 state.kept_versions = None;
                 state.checkpoint_status = Some("Version history is unavailable".into());
             });
@@ -60,7 +97,7 @@ impl KnotDocumentSession {
         let previous = self.runner.state().checkpoint_status.clone();
         self.capture_periodic_if_due();
         self.refresh_checkpoint_status();
-        self.runner.state().checkpoint_status != previous
+        acknowledged || self.runner.state().checkpoint_status != previous
     }
 
     fn capture_periodic_if_due(&mut self) {
@@ -92,6 +129,9 @@ impl KnotDocumentSession {
             |index| index.snapshot(&self.address, &working),
         );
         Ok(KnotDocumentCheckpointSourceV1 {
+            draft_facets: state.editor.draft_facets(),
+            saved_facets: state.editor.saved_facets(),
+            draft_facets_dirty: state.editor.draft_facets_dirty(),
             address: self.address.clone(),
             format,
             working,
@@ -106,7 +146,11 @@ impl KnotDocumentSession {
         }
         let source = self.checkpoint_source()?;
         let checkpoint = self.checkpoint.as_mut().expect("checkpoint configured");
-        checkpoint.pending = Some(checkpoint.hooks.prepare_save(&checkpoint.path, source)?);
+        let facets = source.draft_facets.clone();
+        checkpoint.pending = Some((
+            checkpoint.hooks.prepare_save(&checkpoint.path, source)?,
+            facets,
+        ));
         Ok(())
     }
 
@@ -114,13 +158,17 @@ impl KnotDocumentSession {
         let Some(checkpoint) = self.checkpoint.as_mut() else {
             return;
         };
-        let Some(ticket) = checkpoint.pending.take() else {
+        let Some((ticket, facets)) = checkpoint.pending.take() else {
             return;
         };
         let status = checkpoint
             .hooks
             .finish_save(&ticket, written)
             .unwrap_or_else(|error| error);
+        if written {
+            checkpoint.facet_acks.push_back((ticket, facets));
+            self.acknowledge_facets();
+        }
         self.runner
             .update(|state| state.checkpoint_status = Some(status));
     }
@@ -188,7 +236,7 @@ impl KnotDocumentSession {
                 checkpoint.history_generation = Some(generation);
                 self.runner.update(|state| {
                     state.opened_version = None;
-                    state.kept_comparison = None;
+                    state.review = Default::default();
                     state.kept_versions = Some(versions);
                 });
             },
@@ -208,7 +256,8 @@ impl KnotDocumentSession {
         match checkpoint.hooks.open_version(id) {
             Ok((source, context)) if checkpoint.history_current() => self.runner.update(|state| {
                 state.opened_version = Some((id.to_owned(), label, source, context));
-                state.kept_comparison = None;
+                state.checkpoint_status = None;
+                state.review = Default::default();
             }),
             Ok(_) => self.runner.update(|state| {
                 state.checkpoint_status = Some("Version history is unavailable".into());
@@ -232,18 +281,232 @@ impl KnotDocumentSession {
         {
             return;
         }
-        let comparison = self
+        let (comparison, guard) = self
             .checkpoint_source()
             .and_then(|source| {
                 checkpoint
                     .hooks
-                    .compare_version(id, &checkpoint.path, source)
+                    .review_version(id, &checkpoint.path, source)
             })
-            .unwrap_or_else(|error| error);
+            .unwrap_or_else(|error| (error, None));
         if checkpoint.history_current() {
-            self.runner
-                .update(|state| state.kept_comparison = Some(comparison));
+            self.runner.update(|state| {
+                state.review.kept_comparison = Some(comparison);
+                state.review.restore_guard = guard;
+                state.review.export_review = None;
+            });
         }
+    }
+
+    pub(super) fn restore_checkpoint(&mut self, id: &str) {
+        let state = self.runner.state();
+        let Some(guard) = state.review.restore_guard.clone() else {
+            return;
+        };
+        if !state
+            .opened_version
+            .as_ref()
+            .is_some_and(|(selected, ..)| selected == id)
+        {
+            return;
+        }
+        let result = (|| {
+            let checkpoint = self
+                .checkpoint
+                .as_ref()
+                .filter(|c| c.history_current())
+                .ok_or("Version history is unavailable")?;
+            if !matches!(state.status, AuthoringStatus::Current)
+                || state.editor.input().composition().is_some()
+            {
+                return Err(
+                    "Finish the current edit or resolve the file conflict before restoring"
+                        .to_owned(),
+                );
+            }
+            let prepared = checkpoint.hooks.restore_version(
+                id,
+                &checkpoint.path,
+                self.checkpoint_source()?,
+                &guard,
+            )?;
+            if !checkpoint.history_current() {
+                return Err("Version history is unavailable".to_owned());
+            }
+            Ok(prepared)
+        })();
+        self.runner.update(|state| {
+            state.review.restore_guard = None;
+            state.review.export_review = None;
+            state.review.kept_comparison = None;
+            match result.and_then(|(source, facets)| state.editor.restore_draft(source, facets)) {
+                Err(e) => state.checkpoint_status = Some(e),
+                Ok(()) => {
+                    state.opened_version = None;
+                    state.kept_versions = None;
+                    state.citations = None;
+                    state.derived = None;
+                    state.last_intent = None;
+                    state.checkpoint_status =
+                        Some("Restored to draft. Undo to revert or Save to write the file.".into());
+                },
+            }
+        });
+        if self.runner.state().opened_version.is_none() {
+            self.text_drag = None;
+            self.runner.set_focus(self.source_control());
+            self.observe_checkpoint_edit();
+        }
+    }
+
+    pub(super) fn review_inputs(
+        &self,
+    ) -> Result<
+        (
+            Arc<crate::document_versions::Bridge>,
+            PathBuf,
+            KnotDocumentCheckpointSourceV1,
+        ),
+        String,
+    > {
+        let checkpoint = self
+            .checkpoint
+            .as_ref()
+            .ok_or("Only an owning local tile can apply this proposal")?;
+        let state = self.runner.state();
+        if state.opened_version.is_some()
+            || !matches!(state.status, AuthoringStatus::Current)
+            || state.editor.input().composition().is_some()
+            || !checkpoint.hooks.history_available()
+        {
+            return Err(
+                "Unlock the owning tile and resolve any edit or conflict before review".into(),
+            );
+        }
+        Ok((
+            checkpoint.hooks.clone(),
+            checkpoint.path.clone(),
+            self.checkpoint_source()?,
+        ))
+    }
+
+    pub(super) fn apply_review(
+        &mut self,
+        review: &pandect::document::review::Review,
+        audience: pandect::document::review::signed::Audience,
+        local: pandect::document::review::signed::Actor,
+    ) -> Result<pandect::document::review::Applied, String> {
+        let (bridge, path, source) = self.review_inputs()?;
+        let mut applied = false;
+        let receipt = crate::document_versions::paired::apply(
+            &bridge,
+            &path,
+            source,
+            review,
+            audience,
+            local,
+            |working, facets| {
+                let mut result = Err("Document edit was not applied".into());
+                self.runner.update(|state| {
+                    result = state.editor.restore_draft(working, facets);
+                    if result.is_ok() {
+                        applied = true;
+                        state.review = Default::default();
+                        state.kept_versions = None;
+                        state.citations = None;
+                        state.derived = None;
+                        state.last_intent = None;
+                        state.checkpoint_status =
+                            Some("Accepted edit applied to draft. Save separately.".into());
+                    }
+                });
+                result
+            },
+        );
+        if applied {
+            self.runner.set_focus(self.source_control());
+            self.observe_checkpoint_edit();
+        }
+        receipt
+    }
+
+    pub(super) fn review_export(&mut self, id: &str, kind: &'static str) {
+        let Some(c) = self.checkpoint.as_ref().filter(|c| c.history_current()) else {
+            return;
+        };
+        if !self
+            .runner
+            .state()
+            .opened_version
+            .as_ref()
+            .is_some_and(|(selected, ..)| selected == id)
+        {
+            return;
+        }
+        let review = c.hooks.preview_export(id, kind);
+        if !c.history_current() {
+            return;
+        }
+        self.runner.update(|state| {
+            state.review.restore_guard = None;
+            state.review.kept_comparison = None;
+            state.review.export_review = None;
+            match review {
+                Ok((text, guard)) => {
+                    state.review.export_review = Some((kind, text, guard));
+                    state.checkpoint_status = None;
+                },
+                Err(e) => state.checkpoint_status = Some(e),
+            }
+        });
+    }
+
+    pub(super) fn write_export(&mut self, id: &str) {
+        let Some(c) = self.checkpoint.as_ref().filter(|c| c.history_current()) else {
+            return;
+        };
+        let state = self.runner.state();
+        if !state
+            .opened_version
+            .as_ref()
+            .is_some_and(|(selected, ..)| selected == id)
+        {
+            return;
+        }
+        let Some((kind, _, guard)) = &state.review.export_review else {
+            return;
+        };
+        let file = match *kind {
+            "file" if state.format == Some(knot_document::DocumentFormat::Markdown) => "version.md",
+            "file" => "version.djot",
+            "trig" => "context.trig",
+            "nquads" => "context.nq",
+            "context" | "portable" => "version-bundle",
+            _ => return,
+        };
+        let title = if matches!(*kind, "context" | "portable") {
+            "Name a new folder for the public bundle"
+        } else {
+            "Export to a new file"
+        };
+        let Some(destination) = rfd::FileDialog::new()
+            .set_title(title)
+            .set_file_name(file)
+            .save_file()
+        else {
+            return;
+        };
+        if !c.history_current() {
+            return;
+        }
+        let status = c
+            .hooks
+            .export_version(id, &destination, kind, guard)
+            .unwrap_or_else(|e| e);
+        self.runner.update(|state| {
+            state.review.export_review = None;
+            state.checkpoint_status = Some(status);
+        });
     }
 
     pub(super) fn release_checkpoint(&mut self, id: &str) {
@@ -253,7 +516,7 @@ impl KnotDocumentSession {
         match checkpoint.hooks.release_version(id) {
             Ok(()) => self.runner.update(|state| {
                 state.opened_version = None;
-                state.kept_comparison = None;
+                state.review = Default::default();
                 state.kept_versions = None;
                 state.checkpoint_status = Some("Version released".into());
             }),

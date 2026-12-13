@@ -43,6 +43,12 @@
 .knot-quote-reverse[aria-expanded=true], .knot-quote-backlink[aria-pressed=true] { color: var(--turnstone-knot-quote-link-active-text); }
 .knot-body { display: flex; }
 .knot-editor-wrap { width: 70%; min-width: 0; box-sizing: border-box; padding: var(--turnstone-knot-editor-wrap-padding); overflow: hidden; }
+.knot-access-fields { gap: var(--turnstone-knot-quote-views-gap); }
+.knot-access-fields label { display: block; flex: 1 1 14em; min-width: 0; }
+.knot-access-label { display: block; color: var(--turnstone-knot-readout-text); font-size: var(--turnstone-knot-readout-font-size); }
+.knot-access-panel { padding: var(--turnstone-knot-toolbar-padding); }
+.knot-access-panel [role=textbox] { display: block; min-height: var(--turnstone-knot-access-field-min-height); box-sizing: border-box; width: 100%; background-color: var(--turnstone-knot-editor-background); color: var(--turnstone-knot-editor-text); padding: var(--turnstone-knot-toolbar-padding); border: 1px solid var(--turnstone-knot-editor-border); }
+.knot-access-panel [role=textbox]:focus { border-color: var(--turnstone-knot-effect-text); }
 .knot-editor-wrap textarea, .knot-editor-wrap [role=textbox][data-cambium-text-value] { color: var(--turnstone-knot-editor-text); background-color: var(--turnstone-knot-editor-background); font-size: var(--turnstone-knot-editor-font-size); white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--turnstone-knot-editor-padding); border: 1px solid var(--turnstone-knot-editor-border); }
 .knot-readout { width: 30%; min-width: 0; box-sizing: border-box; padding: var(--turnstone-knot-readout-padding); color: var(--turnstone-knot-readout-text); font-size: var(--turnstone-knot-readout-font-size); white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden; }
 .syntax-heading { color: var(--turnstone-syntax-heading-text); }

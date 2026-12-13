@@ -134,10 +134,11 @@ struct Subscriber {
 }
 
 pub(crate) struct KnotHub {
+    review_wake: Wake,
     directory: Option<PathBuf>,
     evidence_root: Option<PathBuf>,
     effect_checkpoints: Option<knot::KnotEffectCheckpointIndex>,
-    checkpoint_hooks: Mutex<Option<Arc<dyn crate::knot_document_surface::DocumentCheckpointHooks>>>,
+    checkpoint_hooks: Mutex<Option<Arc<crate::document_versions::Bridge>>>,
     commands: HubSender,
     next_registration: AtomicU64,
 }
@@ -304,12 +305,32 @@ enum AuthoringRequest {
     CompareVersion {
         id: String,
     },
+    Review(crate::document_review::Action),
+    #[cfg(feature = "peers")]
+    GroupVersion(group_versions::Action),
+    RestoreVersion {
+        id: String,
+    },
+    ReviewExport {
+        id: String,
+        kind: &'static str,
+    },
+    WriteExport {
+        id: String,
+    },
     ReleaseVersion {
         id: String,
     },
     Resolve,
     Run,
     Reload,
+}
+
+#[derive(Default)]
+struct HistoryReview {
+    kept_comparison: Option<String>,
+    restore_guard: Option<String>,
+    export_review: Option<(&'static str, String, String)>,
 }
 
 struct AuthoringState {
@@ -330,7 +351,10 @@ struct AuthoringState {
     checkpoint_status: Option<String>,
     kept_versions: Option<Vec<(String, String)>>,
     opened_version: Option<(String, String, Vec<u8>, String)>,
-    kept_comparison: Option<String>,
+    review: HistoryReview,
+    petitions: crate::document_review::Panel,
+    #[cfg(feature = "peers")]
+    group_versions: group_versions::Panel,
     resolve_available: bool,
     run_available: bool,
     derived: Option<DerivedTextV1>,
@@ -371,6 +395,14 @@ mod authoring_citation_context;
 use authoring_citation_context::CachedCitationInventory;
 #[path = "knot_authoring/authoring_checkpoints.rs"]
 mod authoring_checkpoints;
+#[cfg(feature = "peers")]
+#[path = "knot_authoring/group_requests.rs"]
+mod group_requests;
+#[cfg(feature = "peers")]
+#[path = "knot_authoring/group_versions.rs"]
+mod group_versions;
+#[path = "knot_authoring/review_view.rs"]
+mod review_view;
 
 #[cfg(test)]
 #[path = "knot_authoring/tests.rs"]

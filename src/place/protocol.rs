@@ -123,6 +123,16 @@ pub enum PlaceWorkerCommand {
         request: u64,
         command: PlaceCommand,
     },
+    /// Run one protected version action on the matching active Place.
+    #[cfg(feature = "peers")]
+    KeptVersion {
+        session: SessionId,
+        generation: u64,
+        moot: super::PlaceId,
+        action: super::version::KeptVersionAction,
+        reply: std::sync::mpsc::Sender<Result<super::version::KeptVersionResult, String>>,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    },
     /// Prepare a dial to the mere holding a place-held Knot document.
     ///
     /// Answered with [`Update::PlaceDocumentVisit`]. The worker only prepares

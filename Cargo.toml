@@ -481,6 +481,8 @@ download-cef = { path = "vendor/download-cef" }
 # The custody contract and resident use the same OS peer fact types.
 peer-facts = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 genet-events = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+# Keep Servo's parser identical to the one in the selected Genet DOMs.
+html5ever = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 # Producer contracts use the same Mere source as the host.
 sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }

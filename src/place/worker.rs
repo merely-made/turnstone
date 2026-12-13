@@ -297,6 +297,16 @@ use local_standing::local_standing;
 #[path = "worker/revoke_member.rs"]
 mod revoke_member;
 use revoke_member::revoke_member;
+#[path = "worker/version_authority.rs"]
+pub(crate) mod version_authority;
+#[path = "worker/version_wire.rs"]
+mod version_wire;
+#[path = "worker/version_store.rs"]
+mod version_store;
+#[path = "worker/version_transfer.rs"]
+mod version_transfer;
+#[path = "worker/version_actions.rs"]
+mod version_actions;
 #[path = "worker/rekey_without.rs"]
 mod rekey_without;
 use rekey_without::rekey_without;

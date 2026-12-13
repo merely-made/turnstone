@@ -250,6 +250,19 @@ impl Shell {
     /// mounted docks issued, apply it through the app's one listening
     /// authority, then show every dock what the model and runtime now say.
     pub(in super::super) fn pump_research(&mut self) {
+        #[cfg(feature = "peers")]
+        self.app.document_versions.pump_version_group(
+            self.app.session_id,
+            &self.app.place,
+            &self.place_handle,
+        );
+        if let Err(error) = self
+            .app
+            .document_versions
+            .publish_owned_facets(&mut self.app.graph_runtimes)
+        {
+            tracing::warn!(%error,"document facet publication deferred");
+        }
         self.app.sync_research_context();
         for intent in self.app.research.drain() {
             let effects = match intent {

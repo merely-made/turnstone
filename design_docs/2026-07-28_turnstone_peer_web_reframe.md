@@ -220,6 +220,67 @@ render-free two-peer receipts in `src/place/lanes/` (join and catch-up,
 partition and heal, restart, unauthorized and revoked writes). See the
 [place-port plan](archive_docs/2026-11-02/2026-07-28_turnstone_place_port_plan.md), T3c.
 
+#### Kept versions in a Place
+
+Rules D32 and D33 of the document checkpoint contract
+(`mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md`)
+apply here. A current Moot membership with Read access
+and a signed, unexpired exact person-and-version grant are both required.
+An ordinary Place invitation, broad capability prefix or earlier grant
+does not cover a historical copy. The grant binds the Moot, kept event,
+exact disclosure digest and recipient's Personae root. Approval uses the
+reviewed constitutional predecessor and accepts the Moot's existing quorum;
+it does not replace its rules or approve a pending proposal.
+The existing Gemot constitution lane carries the signed amendment to
+connected peers independently of the version's protected delivery.
+
+The Place worker uses a separate Stickleback group and sealed custody
+record for each kept event and disclosure digest. Neither its reader
+prekeys nor its ciphertext is admitted through the chat or graph group.
+Signed offer, prekey, delivery and verification receipts can travel as
+files. Only the addressed reader can use the welcome. Opening checks the
+current signed Moot fold, authenticates the new ciphertext and compares
+the reconstructed copy to the reviewed digest. The reader sees native
+source, owned facets, RDF and interpretation context read-only; an
+authority, identity or epoch change invalidates the displayed copy.
+
+**Share a kept version.** In Turnstone built with `peers`, open your
+Place under unlocked custody, then open a kept version in the authoring
+tile. Expand **Place version access**, enter the active Place ID and the
+reader's Personae root, and choose **Review kept version for reader**.
+Read the exact members and any private identifiers before proceeding.
+The publisher and reader each need an exact grant, so an authorized Moot
+signer reviews and confirms the grant for each as needed. Set a duration
+in hours if desired. The reader's Place must receive that authority before
+it can accept the offer. Saving the offer creates a new file; it does not
+send it. Retain the signed offer while the reader's grant is active. The
+reader opens the panel in the same Place, uses the offer as
+input and saves a new prekey file with **Prepare version prekey**. Return
+only that prekey to the publisher. The publisher uses it as input and
+chooses **Seal and save for reader** to create a new delivery file.
+The reader uses the delivery as input to **Open shared version**.
+
+**Withdraw access.** Review the version and reader, choose **Review
+withdrawal**, and confirm after checking the exact binding. If there are
+surviving readers, use a new directory for their addressed replacement
+deliveries. The Place rotates the selected version with the same
+remove-and-update machinery as an ordinary Place rotation; its chat and
+graph membership and keys stay unchanged. A surviving reader opens their
+replacement with a new optional receipt path. The publisher uses
+**Verify replacement receipt** for each surviving reader. Old version
+keys and ciphertext remain sealed until every surviving seat has proved
+it holds the verified replacement; failed writes can be retried at a new
+destination. This removes access to new deliveries, not bytes an earlier
+authorized reader already copied.
+
+If you already released the personal kept version, open the same Place
+under the publishing identity. Enter the reader's root, use your original
+signed offer as input, and choose **Review withdrawal from signed offer**.
+Check the Place, person, version and capture in the preview before
+confirming. The offer can locate an existing grant for withdrawal; it
+cannot restore the released history, admit another reader or disclose
+document bytes.
+
 ### P3. Headed product receipt - DONE 2026-09-15
 
 Bind existing surfaces instead of founding a new shell:
