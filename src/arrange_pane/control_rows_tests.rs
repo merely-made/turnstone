@@ -249,6 +249,31 @@ fn a_refusal_is_shown_in_the_pane() {
 }
 
 #[test]
+fn the_kept_group_shows_as_a_toggle_and_two_bare_labels_and_each_use_is_submitted() {
+    use crate::resident_graph::{KEEP_PAGE, KEPT, REFRESH, with_kept};
+    let on = chirograph::RetainedKeeping::On;
+    let mut published = with_kept(None, "epoch", Some(&on), Some("https://example.org/a"));
+    assert!(published.controls.iter().all(|control| control.group == KEPT));
+    assert_eq!(
+        published.controls.iter().map(row_text).collect::<Vec<_>>(),
+        ["Keep page text: on", "Refresh kept pages", "Keep this page's text"]
+    );
+    published.revision = "r1".into();
+    let (mut runner, dom) = runner(Some(followed(published)));
+    let heading = taproot::Selector::class("list-section-title").containing("Kept · Resident graph");
+    assert_eq!(found(&dom, &heading).len(), 1);
+    for (label, id) in [("Refresh kept pages", REFRESH), ("Keep this page's text", KEEP_PAGE)] {
+        let button = found(&dom, &taproot::Selector::class("setting-apply").containing(label))[0];
+        assert_eq!(
+            runner.dispatch_click(button, PointerClick::at((0.0, 0.0))),
+            vec![control("", id)]
+        );
+    }
+    let toggle = found(&dom, &taproot::Selector::class("setting-label").containing("Keep page text"));
+    assert!(!toggle.is_empty());
+}
+
+#[test]
 fn a_control_never_lowers_to_a_palette_action() {
     assert_eq!(control("beta", "layout").into_action(), None);
 }

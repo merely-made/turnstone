@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use cambium::{
     DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, TextInput,
+    SurfaceViewport,
 };
 use chirograph::PortableCardV1;
 use genet_scripted_dom::NodeId;
@@ -30,6 +30,8 @@ mod controls;
 mod coop;
 mod history;
 mod kept;
+mod kept_controls;
+mod kept_links;
 mod linked;
 mod record;
 mod source;
@@ -39,13 +41,16 @@ mod worker;
 #[cfg(test)]
 pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
+pub(crate) use kept_links::{KIND as KEPT_LINKS_KIND, KeptLinksProvider, LABEL as KEPT_LINKS_LABEL};
 pub(crate) use linked::{LinkedRoutes, Share};
 #[cfg(test)]
 pub(crate) use controls::{FIT, LAYOUT};
+#[cfg(test)]
+pub(crate) use kept_controls::{KEEP_PAGE, KEPT, REFRESH, with_kept};
 pub(crate) use controls::{Submitted, fit_offered, graph_controls, submitted};
 pub(crate) use record::surface_record;
 use source::ResidentSource;
-pub(crate) use source::{addressed, source, source_at};
+pub(crate) use source::{addressed, domain_of, source, source_at};
 
 pub(crate) const ADDRESS_PREFIX: &str = "mere://resident/";
 pub(crate) const PANE_KIND: &str = "turnstone.resident-graph";
@@ -96,10 +101,9 @@ impl ResidentGraphProvider {
                 accepted_source: SurfaceSourceShape::One(SourceKindId::from(SOURCE_SCHEMA)),
             },
             stylesheet: format!(
-                "{} {} {CSS} {} {} {} {} {}",
+                "{} {} {CSS} {} {} {} {}",
                 cambium::GRAPH_CANVAS_SWATCH_CSS,
                 mere_view::MERE_VIEW_CSS,
-                graphshell_host::goal_surface::CSS,
                 kept::CSS,
                 actions::CSS,
                 crate::graph_coop::controls::CSS,
@@ -297,16 +301,9 @@ impl State {
 
     fn toggle_kept(&mut self) {
         if self.kept.open {
-            self.kept = kept::Panel::default();
+            self.kept.close();
         } else if self.send(worker::Request::Kept(kept::Request::Refresh)) {
             self.kept.open = true;
-            if let Some(address) = self
-                .record
-                .as_ref()
-                .and_then(|card| card.values.iter().find(|field| field.label == "Address"))
-            {
-                self.kept.address = TextInput::new(&address.value);
-            }
         }
     }
 
@@ -360,14 +357,14 @@ impl State {
                     }
                     self.actions.finish(reply.notice);
                 }
-                if self.kept.open
-                    && !scope_changed
+                if !scope_changed
                     && self.completed != read.completed
                     && let Some(reply) = read.kept
                 {
                     self.kept.apply(&reply);
                 }
                 self.completed = read.completed;
+                self.read_keeping();
             },
         }
     }

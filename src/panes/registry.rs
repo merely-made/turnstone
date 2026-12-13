@@ -498,6 +498,19 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None,
         None
     ),
+    // D59: the link-following view over a resident graph's kept pages.
+    drawer(pane!(
+        crate::resident_graph::KEPT_LINKS_KIND,
+        crate::resident_graph::KEPT_LINKS_LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(crate::resident_graph::SOURCE_SCHEMA)]),
+        PaneMultiplicity::PerSpaceAndSource,
+        capabilities(false, false, NONE),
+        "turnstone.kept-links.config",
+        "turnstone.kept-links.view",
+        PaneRenderer::Contributed,
+        None,
+        None
+    )),
     pane!(
         crate::graph_coop::guest::PANE_KIND,
         crate::graph_coop::guest::LABEL,

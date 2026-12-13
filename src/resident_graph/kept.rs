@@ -11,9 +11,7 @@ use chirograph::{
 use eidetic::kept_text::{KEEP_PAGES_INTENT, KeepPagesV1};
 use eidetic_search::{DocumentHit, DocumentIndex, SearchDocument};
 use graphshell_door::projection::AppBrokerClient;
-use graphshell_host::goal_surface::{
-    self, GoalSurface, RetainedPage, RetainedPages, Start, door, source_id,
-};
+use graphshell_host::goal_surface::{GoalSurface, RetainedPage, RetainedPages, Start, door, source_id};
 use sceno::InstanceId;
 use scenotime::{Revision, SceneEpoch};
 use std::rc::Rc;
@@ -30,14 +28,12 @@ pub(super) const CSS: &str = "
 .resident-kept .kept-input { display: block; min-height: 25px; width: 100%; background: var(--tabard-color-surface, #22262c); border: 1px solid #6d7783; }
 .resident-kept p, .resident-kept pre { overflow-wrap: anywhere; white-space: pre-wrap; }
 .resident-kept ul { padding-left: 0; }
-.resident-kept .goal-input { min-width: 0; max-width: 100%; box-sizing: border-box; background: var(--tabard-color-surface, #22262c); color: inherit; }
-.resident-kept .goal-cite { background: var(--tabard-color-surface, #22262c); }
-.resident-kept .goal-meta { color: inherit; }
-.resident-kept .goal-notice, .resident-kept .goal-step-failed { color: var(--tabard-color-text, rgb(220, 226, 238)); }
 ";
 
 pub(super) enum Request {
     Refresh,
+    /// Read the keeping state without a notice; the pane asks this when it opens.
+    Read,
     SetKeep(bool),
     Capture(String),
 }
@@ -45,6 +41,32 @@ pub(super) enum Request {
 pub(super) struct Reply {
     pages: Result<KeptReading, String>,
     notice: Option<String>,
+}
+
+impl Reply {
+    /// What the pane's notice line says of this reply, when it says anything:
+    /// the request's own result, or why keeping is paused or the pages
+    /// unavailable.
+    /// The kept pages a reply carries: none while keeping is paused, or why
+    /// there are none.
+    pub(super) fn pages(&self) -> Result<Option<&RetainedPages>, &str> {
+        self.pages
+            .as_ref()
+            .map(|reading| reading.pages.as_ref())
+            .map_err(String::as_str)
+    }
+
+    pub(super) fn message(&self) -> Option<String> {
+        match &self.pages {
+            Err(reason) => Some(reason.clone()),
+            Ok(reading) => self.notice.clone().or_else(|| match &reading.keeping {
+                RetainedKeeping::Paused { reason } => {
+                    Some(format!("Keeping page text is paused. {reason}"))
+                },
+                _ => None,
+            }),
+        }
+    }
 }
 
 struct KeptReading {
@@ -80,7 +102,7 @@ pub(super) async fn run(
         };
     };
     let notice = match request {
-        Request::Refresh => None,
+        Request::Refresh | Request::Read => None,
         Request::SetKeep(enabled) => {
             let payload =
                 chirograph::wire::encode(&KeepEnabledV1 { enabled }).expect("keep setting encodes");
@@ -190,16 +212,68 @@ async fn send(
     }
 }
 
+/// Show `pages` in the link-following view held in `slot`: a fresh view, or
+/// the one there with its chosen starting page kept where that page is still
+/// kept, and what it last found dropped.
+pub(super) fn replace_surface(slot: &mut Option<GoalSurface>, pages: &RetainedPages) {
+    let Some(surface) = slot.as_mut() else {
+        let mut surface = GoalSurface::new(Rc::new(pages.clone()));
+        surface.heading = false;
+        *slot = Some(surface);
+        return;
+    };
+    if pages == surface.pages() {
+        return;
+    }
+
+    if let Start::Source(index) = surface.start {
+        let old_sources = surface.pages().sources();
+        surface.start = old_sources
+            .get(index)
+            .and_then(|(chosen, _)| {
+                pages
+                    .sources()
+                    .iter()
+                    .position(|(source, _)| source == chosen)
+            })
+            .map_or(Start::All, Start::Source);
+    }
+    surface.run = None;
+    surface.receipt = None;
+    surface.replace_pages(Rc::new(pages.clone()));
+}
+
+#[cfg(test)]
+pub(super) fn reply_from_wire(wire: RetainedPagesResponse) -> Reply {
+    Reply {
+        pages: KeptReading::from_wire(wire),
+        notice: None,
+    }
+}
+
+#[cfg(test)]
+pub(super) fn reply_of(keeping: RetainedKeeping, notice: Option<&str>) -> Reply {
+    Reply {
+        pages: Ok(KeptReading {
+            pages: None,
+            keeping,
+            partial: false,
+        }),
+        notice: notice.map(str::to_owned),
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Panel {
     pub open: bool,
-    pub address: TextInput,
+    /// Whether the keeping state has been asked for since the pane's scope
+    /// last changed; the controls it feeds are published without the panel.
+    pub read_asked: bool,
     query: TextInput,
     submitted: String,
     hits: Vec<DocumentHit<String>>,
     selected: Option<(String, String)>,
     traversal: Option<GoalSurface>,
-    follow_links: bool,
     keeping: Option<RetainedKeeping>,
     partial: bool,
     notice: String,
@@ -234,6 +308,15 @@ impl Panel {
         }
     }
 
+    /// Close the panel: what was searched and read goes, keeping state stays.
+    pub(super) fn close(&mut self) {
+        *self = Self {
+            keeping: self.keeping.take(),
+            read_asked: self.read_asked,
+            ..Self::default()
+        };
+    }
+
     pub(super) fn reset_scope(&mut self) {
         *self = Self {
             open: self.open,
@@ -242,31 +325,7 @@ impl Panel {
     }
 
     fn replace_pages(&mut self, pages: &RetainedPages) {
-        let Some(surface) = &mut self.traversal else {
-            let mut surface = GoalSurface::new(Rc::new(pages.clone()));
-            surface.heading = false;
-            self.traversal = Some(surface);
-            return;
-        };
-        if pages == surface.pages() {
-            return;
-        }
-
-        if let Start::Source(index) = surface.start {
-            let old_sources = surface.pages().sources();
-            surface.start = old_sources
-                .get(index)
-                .and_then(|(chosen, _)| {
-                    pages
-                        .sources()
-                        .iter()
-                        .position(|(source, _)| source == chosen)
-                })
-                .map_or(Start::All, Start::Source);
-        }
-        surface.run = None;
-        surface.receipt = None;
-        surface.replace_pages(Rc::new(pages.clone()));
+        replace_surface(&mut self.traversal, pages);
     }
 
     fn pages(&self) -> Option<&RetainedPages> {
@@ -284,8 +343,13 @@ impl Panel {
         Some((page, page.versions.get(version)?))
     }
 
-    fn keeping(&self) -> Option<&RetainedKeeping> {
+    pub(super) fn keeping(&self) -> Option<&RetainedKeeping> {
         self.keeping.as_ref()
+    }
+
+    #[cfg(test)]
+    pub(super) fn set_keeping(&mut self, keeping: Option<RetainedKeeping>) {
+        self.keeping = keeping;
     }
 
     fn status(&self) -> String {
@@ -415,28 +479,7 @@ pub(super) fn view(state: &State) -> GraphView {
             .attr("class", "resident-kept"),
         );
     }
-    let can_set = matches!(
-        panel.keeping(),
-        Some(RetainedKeeping::On | RetainedKeeping::Off)
-    );
-    let on = matches!(panel.keeping(), Some(RetainedKeeping::On));
     let busy = state.requested != state.completed;
-    let finding: Option<GraphView> = if panel.follow_links {
-        panel.traversal.is_some().then(|| {
-            Box::new(lens(
-                |surface: &mut GoalSurface| goal_surface::view(surface),
-                |state: &mut State| {
-                    state
-                        .kept
-                        .traversal
-                        .as_mut()
-                        .expect("visible kept traversal")
-                },
-            )) as GraphView
-        })
-    } else {
-        Some(search_view(state))
-    };
     Box::new(
         el::<_, State, ()>(
             "section",
@@ -445,64 +488,6 @@ pub(super) fn view(state: &State) -> GraphView {
                 el("p", panel.status())
                     .attr("role", "status")
                     .attr("aria-label", "Keeping state"),
-                el(
-                    "nav",
-                    (
-                        button("Refresh kept pages", |state: &mut State, _| {
-                            state.send(worker::Request::Kept(Request::Refresh));
-                        }),
-                        can_set.then(|| {
-                            button(
-                                if on {
-                                    "Stop keeping page text"
-                                } else {
-                                    "Keep page text"
-                                },
-                                move |state: &mut State, _| {
-                                    state.send(worker::Request::Kept(Request::SetKeep(!on)));
-                                },
-                            )
-                        }),
-                    ),
-                ),
-                el(
-                    "label",
-                    (
-                        "Page address",
-                        lens(
-                            |input: &mut TextInput| {
-                                text_field_typed(input)
-                                    .attr("aria-label", "Page address")
-                                    .attr("class", "kept-input")
-                            },
-                            |state: &mut State| &mut state.kept.address,
-                        ),
-                    ),
-                ),
-                on.then(|| {
-                    button("Keep this page's text", |state: &mut State, _| {
-                        let address = state.kept.address.text().trim().to_owned();
-                        if address.is_empty() {
-                            state.kept.notice = "Enter a page address.".into();
-                        } else {
-                            state.send(worker::Request::Kept(Request::Capture(address)));
-                        }
-                    })
-                }),
-                el(
-                    "nav",
-                    (
-                        button("Search text", |state: &mut State, _| {
-                            state.kept.follow_links = false;
-                        })
-                        .attr("aria-pressed", (!panel.follow_links).to_string()),
-                        button("Follow kept links", |state: &mut State, _| {
-                            state.kept.follow_links = true;
-                        })
-                        .attr("aria-pressed", panel.follow_links.to_string()),
-                    ),
-                )
-                .attr("aria-label", "Find kept pages"),
                 panel.partial.then(|| {
                     el(
                         "p",
@@ -519,7 +504,7 @@ pub(super) fn view(state: &State) -> GraphView {
                 )
                 .attr("role", "status")
                 .attr("aria-label", "Kept page status"),
-                finding,
+                search_view(state),
             ),
         )
         .attr("class", "resident-kept"),

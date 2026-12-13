@@ -221,3 +221,35 @@ area = "panes"
 summary = "Arrange hides its own rows while it follows a pane that publishes controls"
 draws_on = ["graphshell-synthesis D46"]
 plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D56"]
+title = "A pane publishes a search and the Omnibar reads it (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a pane publishes a search through Cambium's surface contract and the Omnibar reads it"
+draws_on = ["graphshell-synthesis D46", "graphshell-synthesis D47"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D57"]
+title = "A kept-page hit opens a Read tile marked as a kept copy (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a kept-page hit opens the kept text in a Read tile marked as a kept copy"
+draws_on = ["graphshell-synthesis D9", "graphshell-synthesis D47"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D58"]
+title = "The keeping controls are published controls in Arrange (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the keeping switch, Refresh and Keep this page's text are published controls shown in Arrange"
+draws_on = ["graphshell-synthesis D46", "graphshell-synthesis D55"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D59"]
+title = "Follow kept links is its own drawer tab (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Follow kept links opens as its own Utility Drawer tab"
+draws_on = ["graphshell-synthesis D45", "graphshell-synthesis D47"]
+plans = ["graphshell-synthesis"]

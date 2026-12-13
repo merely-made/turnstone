@@ -343,6 +343,30 @@ Mark was asked which rows Arrange shows while a graph pane publishes controls, a
 
   Links: area panes · draws on graphshell-synthesis D46 · plans graphshell-synthesis P3 · summary Arrange hides its own rows while it follows a pane that publishes controls
 
+- **D56. A pane publishes a search and the Omnibar reads it (Mark, 2026-12-13).**
+
+Mark was asked how the Omnibar reaches a pane's kept-page search (D47), and was offered Turnstone reading the resident graph pane's state directly, and chose “Panes publish a search”. Cambium's surface contract gains a search beside records and controls: the pane answers a query with rows and takes the activation back, so any pane can offer one.
+
+  Links: area panes · draws on graphshell-synthesis D47 · draws on graphshell-synthesis D46 · plans graphshell-synthesis P3 · summary a pane publishes a search through Cambium's surface contract and the Omnibar reads it
+
+- **D57. A kept-page hit opens a Read tile marked as a kept copy (Mark, 2026-12-13).**
+
+Mark was asked where a kept-page search hit opens, and was offered the graph pane as now or an Inspect section, and chose “Read tile, marked kept copy”. The kept text opens in a Read tile whose identity bar says it is a kept copy and not the live page.
+
+  Links: area panes · draws on graphshell-synthesis D47 · draws on graphshell-synthesis D9 · plans graphshell-synthesis P3 · summary a kept-page hit opens the kept text in a Read tile marked as a kept copy
+
+- **D58. The keeping controls are published controls in Arrange (Mark, 2026-12-13).**
+
+Mark was asked where the keeping switch, `Refresh` and `Keep this page's text` go, and was offered leaving them in the pane, and chose “Arrange, as published controls”. The pane publishes a toggle and two actions, and Arrange shows them while it follows that pane. `Keep this page's text` acts on the focused node's address.
+
+  Links: area panes · draws on graphshell-synthesis D46 · draws on graphshell-synthesis D55 · plans graphshell-synthesis P3 · summary the keeping switch, Refresh and Keep this page's text are published controls shown in Arrange
+
+- **D59. Follow kept links is its own drawer tab (Mark, 2026-12-13).**
+
+Mark was asked where `Follow kept links` goes, and was offered a `Resource neighborhood` section or leaving it in the pane, and chose “Its own drawer tab”. The link-following view opens as a Utility Drawer tab, summoned from the palette.
+
+  Links: area panes · draws on graphshell-synthesis D47 · draws on graphshell-synthesis D45 · plans graphshell-synthesis P3 · summary Follow kept links opens as its own Utility Drawer tab
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -494,7 +518,6 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - **P2 — the Drawer button below and above the compact bar (D54):** the Tiny bar has no room for it beside `Panes` without a shorter label or dropping another control, and the Regular bar has no drawer button at all while its drawer can be an overlay. Give both the button, or leave them to the palette and chords?
 - **P2 — a decision Ask with no tile (D52):** web permission and sign-in Asks need buttons and fields the window band does not draw. Build them into the band, or leave decisions tile-only, since a web page with no tile rarely asks?
 - **P2 — one Overview per space (D53):** Overview can be opened many times, and `Show history` opens a second one when the open one has no Recent section. Keep that, or make it one per space now that it is a drawer tab?
-- **P3 — the kept-page panel's move (D47):** the resident graph pane's `Kept pages` panel ([kept.rs](../src/resident_graph/kept.rs)) holds five things, and D47 rules only the search. (1) How the Omnibar reaches a pane's search: a published search in Cambium's surface contract beside records and controls (the pane answers a query with rows and takes the activation back), or Turnstone reading the resident pane's state directly. (2) What a hit opens: the kept text in a `Read` tile marked as a kept copy, in the graph pane as now, or as an `Inspect` section. (3) The keeping switch, `Refresh` and `Keep this page's text`: published controls shown in `Arrange` (a toggle and two actions, the capture taking the focused node's address), or left in the pane. (4) `Follow kept links` (`goal_surface` traversal): its own drawer tab, a `Resource neighborhood` section, or left in the pane.
 - **P3 — a held visit and the node facet:** a visit filed at unlock into a session that is not open (D51) reaches that session's store and not its node's facet, which only an open session writes. Copy store to facet when the session next opens (the reverse of the existing copy-in), or leave the facet to visits made while open?
 - **D43 — which id is the device's:** on the machine that holds the seed, the roster record's id and `local-device.json`'s id differ; asked as RD-D1 in Dramatis's `2026-12-10_roster_device_id_plan.md`.
 - **P4 — what Arrange's remaining controls act on (item 3):** assessed against the tree 2026-12-10 (`Code/testing/turnstone/synthesis/lane/lane-21-arrange-assessment.md`, thirteen questions). Projection compile and compare, Crystal, Partition zoom, context rules and the web port's `Swatch axes` all work on a compiled projection of a loaded product (`SavedProduct` over a host dataset), which native Turnstone does not hold; its only dataset is the Roster Table's three text columns. That is one prerequisite, not six: build a native draft and dataset from the live graph, load a `HostDatasetV1`, or defer with the `Subgraphs` question below. Then: whether a projection result previews or applies to the live Map. Two parts need no projection. The content backdrop is one flag on the `Canvas` (session-only, saved with the scene, or a setting?). The dynamics readout answers for one selected member after a canvas write that arms a trace window, with wording that lives in `ports/graphshell`: show it for the selection automatically or behind the web port's `Explain selected dynamics` button, what to show with none or several selected, and whether the wording is lifted into `graphshell-host` first. `scene marks` is not a control in the web port; say what item 3 means by it.

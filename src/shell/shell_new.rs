@@ -309,7 +309,7 @@ impl Shell {
             .register_provider(proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()))
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
-        builtin_surfaces::register(&mut surface_providers, &structured_source);
+        builtin_surfaces::register(&mut surface_providers, &structured_source, &actor_wake);
         let mod_viewer = crate::mod_viewer::Handles::default();
         // Redshank's own compact dock, admitted rather than copied. The shell
         // holds the dock handles; the app holds the one listening authority,

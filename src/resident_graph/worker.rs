@@ -262,12 +262,21 @@ async fn run(
                                 panel.show_notice(reason);
                             }
                         },
-                        Request::Kept(request) => kept = Some(Arc::new(tokio::select! {
-                            _ = outgoing.closed() => return Ok(()),
-                            result = tokio::time::timeout(DEADLINE, kept::run(&mut client, graph.as_ref(), request)) => {
-                                result.map_err(|_| "The kept-page request timed out.".to_owned())?
+                        Request::Kept(request) => {
+                            let quiet = matches!(request, kept::Request::Read);
+                            let reply = Arc::new(tokio::select! {
+                                _ = outgoing.closed() => return Ok(()),
+                                result = tokio::time::timeout(DEADLINE, kept::run(&mut client, graph.as_ref(), request)) => {
+                                    result.map_err(|_| "The kept-page request timed out.".to_owned())?
+                                }
+                            });
+                            // Published controls carry no text: the result of
+                            // a keeping request shows on the pane's notice line.
+                            if !quiet {
+                                panel.show_notice(reply.message().unwrap_or_default());
                             }
-                        })),
+                            kept = Some(reply);
+                        },
                         Request::History(request) => match tokio::time::timeout(
                             DEADLINE, history::invoke(&mut client, &mut panel, request),
                         ).await {
@@ -348,7 +357,7 @@ fn resident_graph_updates_ignore_notes_notices_only() {
     }
 }
 
-fn open_error(error: AppClientError) -> String {
+pub(super) fn open_error(error: AppClientError) -> String {
     match error {
         AppClientError::Admission(AppAdmissionError::RouteNotGranted { .. }) => {
             "Djinn has no grant for Turnstone on this graph, or the graph is not served.".into()

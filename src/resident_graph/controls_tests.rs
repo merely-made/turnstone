@@ -11,6 +11,7 @@ use layout_dom_api::{LayoutDom, NodeKind};
 use mere_view::{MereViewEvent, MereViewModel, NodeEntry, NodeState};
 use tokio::sync::{mpsc, watch};
 
+use super::super::kept_controls::{KEPT, REFRESH};
 use super::super::{GraphView, LinkedRoutes, actions, coop, history, kept, view};
 use super::*;
 
@@ -93,9 +94,10 @@ fn layout_buttons(state: State) -> usize {
 fn the_resident_publishes_its_layout_as_one_choice_with_the_current_one_selected() {
     let (state, _incoming) = state();
     let controls = state.published_controls().unwrap();
-    let [layout] = controls.controls.as_slice() else {
-        panic!("one control");
+    let [layout, refresh] = controls.controls.as_slice() else {
+        panic!("the layout choice, then the kept group's refresh");
     };
+    assert_eq!((refresh.id.as_str(), refresh.group.as_str()), (REFRESH, KEPT));
     assert_eq!((layout.id.as_str(), layout.group.as_str()), (LAYOUT, LAYOUT));
     let SurfaceControlKind::Choice { options, selected } = &layout.kind else {
         panic!("a choice");
@@ -146,7 +148,7 @@ fn an_option_that_is_not_offered_and_a_busy_resident_are_refused_and_nothing_is_
 }
 
 #[test]
-fn a_resident_that_is_not_ready_publishes_nothing() {
+fn a_resident_that_is_not_ready_publishes_nothing_and_a_ready_one_with_no_layouts_only_the_kept_group() {
     let (mut state, _incoming) = state();
     state.model.status = ViewStatus::Building(mere_view::StatusNote {
         message: "Opening".into(),
@@ -155,7 +157,11 @@ fn a_resident_that_is_not_ready_publishes_nothing() {
     assert_eq!(state.published_controls(), None);
     state.model.status = ViewStatus::Ready;
     state.layouts.clear();
-    assert_eq!(state.published_controls(), None);
+    let controls = state.published_controls().unwrap();
+    let [refresh] = controls.controls.as_slice() else {
+        panic!("only the kept group's refresh");
+    };
+    assert_eq!(refresh.id, REFRESH);
 }
 
 #[test]
@@ -234,8 +240,8 @@ fn fit_graph_is_published_after_the_layout_choice_when_the_graph_has_nodes() {
     with_nodes(&mut state);
     let with = state.published_controls().unwrap();
     assert_ne!(with.revision, without.revision);
-    let [layout, fit] = with.controls.as_slice() else {
-        panic!("layout then fit");
+    let [layout, fit, _refresh] = with.controls.as_slice() else {
+        panic!("layout, fit, then the kept group");
     };
     assert_eq!(layout.id, LAYOUT);
     assert_eq!(
@@ -245,18 +251,17 @@ fn fit_graph_is_published_after_the_layout_choice_when_the_graph_has_nodes() {
 }
 
 #[test]
-fn a_graph_with_no_layouts_publishes_only_fit() {
+fn a_graph_with_no_layouts_publishes_fit_and_the_kept_group() {
     let (mut state, _incoming) = state();
     state.layouts.clear();
-    assert_eq!(state.published_controls(), None);
-    with_nodes(&mut state);
-    let controls = state.published_controls().unwrap();
-    let [fit] = controls.controls.as_slice() else {
-        panic!("fit only");
+    let ids = |state: &State| -> Vec<String> {
+        state.published_controls().unwrap().controls.into_iter().map(|c| c.id).collect()
     };
-    assert_eq!(fit.id, FIT);
+    assert_eq!(ids(&state), [REFRESH]);
+    with_nodes(&mut state);
+    assert_eq!(ids(&state), [FIT, REFRESH]);
     state.model.hide_graph = true;
-    assert_eq!(state.published_controls(), None);
+    assert_eq!(ids(&state), [REFRESH]);
 }
 
 #[test]

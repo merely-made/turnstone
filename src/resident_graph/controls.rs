@@ -3,8 +3,9 @@
 
 //! The controls a resident or invited graph publishes to the panes that
 //! follow it (synthesis plan D46): its layout mode, as one choice, and `Fit
-//! graph`, as one button after it. The Arrange pane shows them; the graph's
-//! own bar draws neither. A submission does what the bar's button did, and
+//! graph`, as one button after it, then the `kept` group (D58, in
+//! `kept_controls`). The Arrange pane shows them; the graph's own bar draws
+//! neither. A submission does what the bar's button did, and
 //! is refused when the controls it was made against are no longer the ones
 //! on offer.
 
@@ -14,7 +15,7 @@ use cambium::{
 };
 use mere_view::{DEFAULT_LAYOUT, MereViewEvent, MereViewModel, MereViewRequest, ViewStatus};
 
-use super::{State, worker};
+use super::{State, kept_controls, worker};
 
 /// The layout choice's id, and its group.
 pub(crate) const LAYOUT: &str = "layout";
@@ -101,12 +102,19 @@ impl State {
         if self.connection.is_none() || !matches!(self.model.status, ViewStatus::Ready) {
             return None;
         }
-        graph_controls(
+        let epoch = self.layout_epoch.to_string();
+        let layout = graph_controls(
             &self.layouts,
             &self.model.layout,
-            &self.layout_epoch.to_string(),
+            &epoch,
             fit_offered(&self.model),
-        )
+        );
+        Some(kept_controls::with_kept(
+            layout,
+            &epoch,
+            self.kept.keeping(),
+            self.kept_address().as_deref(),
+        ))
     }
 
     /// Do what the bar's button did: ask the resident for the layout, or
@@ -115,7 +123,11 @@ impl State {
         &mut self,
         submission: SurfaceControlSubmission,
     ) -> Result<(), String> {
-        match submitted(self.published_controls(), &submission)? {
+        let published = self.published_controls();
+        if let Some(usage) = kept_controls::admitted(published.as_ref(), &submission)? {
+            return self.submit_kept(usage);
+        }
+        match submitted(published, &submission)? {
             Submitted::Fit => {
                 self.view.apply_and_lay_out(
                     MereViewEvent::Fit,

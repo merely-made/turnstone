@@ -78,7 +78,6 @@ async fn paused_unavailable_and_changed_scope_clear_kept_material() {
         let mut panel = Panel {
             open: true,
             submitted: "refrigerate".into(),
-            follow_links: true,
             ..Default::default()
         };
         apply_wire(&mut panel, wire(&pages, RetainedKeeping::On));

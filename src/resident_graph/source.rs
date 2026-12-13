@@ -82,6 +82,17 @@ pub(crate) fn addressed(tail: &str) -> Result<PaneSource, String> {
     }))
 }
 
+/// The domain a resident graph pane's source names; none for another kind of source.
+pub(crate) fn domain_of(source: &PaneSource) -> Option<String> {
+    let PaneSource::Fixed(SourceRef::External { schema, payload }) = source else {
+        return None;
+    };
+    (schema.as_str() == SOURCE_SCHEMA)
+        .then(|| serde_json::from_value::<ResidentSource>(payload.payload.clone()).ok())
+        .flatten()
+        .map(|source| source.domain)
+}
+
 pub(crate) fn source(domain: &str) -> PaneSource {
     source_at(domain, None)
 }

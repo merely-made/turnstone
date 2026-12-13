@@ -11,6 +11,7 @@ use crate::contributed_surface::SurfaceProviderRegistry;
 pub(super) fn register(
     registry: &mut SurfaceProviderRegistry,
     structured_source: &structured_source::Reader,
+    wake: &armillary::Wake,
 ) {
     registry
         .register_provider(crate::knot_document_surface::KnotDocumentProvider::default())
@@ -18,6 +19,9 @@ pub(super) fn register(
     registry
         .register_provider(structured_source::Provider::new(structured_source.clone()))
         .expect("the source block reader provider is unique");
+    registry
+        .register_provider(crate::resident_graph::KeptLinksProvider::new(wake.clone()))
+        .expect("the kept links provider is unique");
     #[cfg(feature = "sky")]
     registry
         .register_provider(crate::sky_surface::SkySurfaceProvider::default())
