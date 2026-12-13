@@ -346,13 +346,21 @@ Render sealed citations and saved-source links as human provenance chips with ex
   5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import.
 - **Done when:** reader/note citations display human provenance chips with digests collapsed by default, a 15-node `Map` labels every non-overlapping node, split and singleton `Read` tiles display per-tile identity bars and paper fallback, native Turnstone edits and previews a Djot guest block, and `BrowsingTrace/v1` is import-only.
 
-#### P5 document actions (2026-12-12, open)
+#### P5 document actions (2026-12-13, open)
 
 Receive `mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P1–P5
-and Graphshell engine binding E6. Offer Save, Checkpoint, inspect, edit from
+and Graphshell engine binding E6. Offer Save, Keep version, inspect, edit from
 history, restore and the two export choices through the document owner.
 Match the tile and Inspector to one retained revision. Distinguish unavailable
 bodies from a lost binding and a saved file from successful retention.
+
+Under D6–D8 label a digest-only observation separately from a kept version
+that needs fetching. In the Inspector, distinguish recorded interpretations
+from current evaluations. Restore the document and its own facets together
+through E6. Show incoming, outgoing and passage differences in a separate
+review. Test an external edit during review, a removed incoming link and
+restart during restore. A new link or changed neighbor is never overwritten
+merely because the old value is in the historical Inspector.
 
 Align both address selection and surface admission for local Djot and
 Markdown. Retire `.knot` and its MIME routes with explicit refusal. Keep
