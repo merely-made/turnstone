@@ -149,3 +149,10 @@ tiles, fifteen nodes, the three in view labelled.
 - Mere at the merged tree (`238384e88`): `cargo test -p pandect` exit 0 (113 passed in the lib), after its untracked lock was refreshed from the main checkout; with the stale lock it failed to compile against an older `eidetic`.
 - Headed on the merged app, scratch profiles: `drawer_dock` RESULT ok (7 captures), `overview_drawer` RESULT ok (4), `overmap_o3` RESULT ok (3), `facet_fork` RESULT ok (1). `07_overlay_closed_by_button.png` read by eye: bar with `Keep`, `Drawer`, `Panes`, twelve captioned nodes.
 - Not rerun: `incipit-session --test codicil`, `map_labels` and `browser_chords` (the `accesskit_consumer` crash above). No scenario shows a sign-in Ask, so `Ask each time` is lib-tested only.
+
+## `a5_floating_pane` on the branch (2026-12-13)
+
+- The scenario's `click-at` points assume a 1x display. This display is 1.5x (a `resize 1024 600` window captures at 1536 x 900), so it was run as a scratch copy with `resize 1024 600` and every point multiplied by 1.5 (`lane\a5_15y.scn`).
+- As written, the click meant for the floated Overview (`800 100`) lands about 7 px above its title bar, so Overview is not raised and `floats == roster,gloss` fails. Moved to `800 122` in the scenario. With that, float, raise and both dock steps pass (`01_gloss_float`, `02_gloss_raised`, `03_gloss_docked_nested` captured, no failed assert).
+- The tear-out half stops at "no successful window presentation for ten seconds", the second-window fault this machine has for every `rung7_*` run. Not verified here: tear out, return, and the last dock.
+- Not established: whether the 7 px came from the branch's bar or from `main`.

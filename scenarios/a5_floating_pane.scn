@@ -26,7 +26,7 @@ click-at 800 450
 act Float pane
 settle 5
 assert snap floats ~ roster
-click-at 800 100
+click-at 800 122
 settle 5
 assert snap floats == roster,gloss
 capture 02_gloss_raised
@@ -37,7 +37,7 @@ click-at 180 140
 act Dock pane
 settle 5
 assert event pane-docked roster
-click-at 800 100
+click-at 800 122
 act Dock pane
 settle 5
 assert event pane-docked gloss
