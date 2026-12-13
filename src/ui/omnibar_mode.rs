@@ -14,4 +14,7 @@ pub enum OmnibarMode {
     CatalogueSites {subject:Option<u8>},
     /// Search private source captures attached in the current session.
     SavedSources,
+    /// Search a pane's published search (D60): the rows come from the pane,
+    /// not from the app.
+    PaneSearch,
 }

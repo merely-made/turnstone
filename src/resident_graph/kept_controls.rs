@@ -146,7 +146,7 @@ impl State {
     }
 
     /// Ask for the keeping state once per scope, so the controls above can
-    /// say what is on offer before the Kept pages panel is ever opened.
+    /// say what is on offer before anyone searches the kept pages.
     pub(super) fn read_keeping(&mut self) {
         if !self.kept.read_asked
             && matches!(self.model.status, mere_view::ViewStatus::Ready)

@@ -4,17 +4,15 @@
 use cambium::{button, el};
 use mere_view::ViewStatus;
 
-use super::{GraphView, State, actions, coop, history, kept};
+use super::{GraphView, State, actions, coop, history};
 
 pub(super) fn view(state: &State) -> GraphView {
     let toolbar = matches!(state.model.status, ViewStatus::Ready).then(|| {
-        let buttons: Vec<GraphView> = if state.kept.open || state.actions.open {
+        let buttons: Vec<GraphView> = if state.actions.open {
             vec![Box::new(button(
                 "Back to resident graph",
                 |state: &mut State, _| {
-                    if state.kept.open {
-                        state.toggle_kept();
-                    } else if state.requested == state.completed {
+                    if state.requested == state.completed {
                         let offers = state.actions.offers.take();
                         state.actions = actions::Panel::default();
                         state.actions.offers = offers;
@@ -30,9 +28,6 @@ pub(super) fn view(state: &State) -> GraphView {
                     state.history.toggle()
                 })));
             }
-            buttons.push(Box::new(button("Kept pages", |state: &mut State, _| {
-                state.toggle_kept()
-            })));
             buttons.push(coop::toggle_button(state));
             if state.actions.has_offers() {
                 buttons.push(Box::new(button(
@@ -47,14 +42,9 @@ pub(super) fn view(state: &State) -> GraphView {
         el("nav", buttons).attr("class", "resident-graph-toolbar")
     });
     let observation = coop::observation(state);
-    if state.kept.open || state.actions.open {
-        let part = if state.kept.open {
-            kept::view(state)
-        } else {
-            actions::view(state)
-        };
+    if state.actions.open {
         return Box::new(
-            el("div", (toolbar, part))
+            el("div", (toolbar, actions::view(state)))
                 .attr("class", "resident-graph")
                 .attr("data-coop-observation", observation),
         );

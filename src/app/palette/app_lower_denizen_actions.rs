@@ -289,6 +289,7 @@ impl App {
             rows.push(("Keep page".to_string(), Action::KeepNode { member }));
         }
         rows.extend(self.follow_kept_links_row());
+        rows.extend(self.pane_search_row());
         if self.browser_command_target().is_some_and(|(member, _)| {
             matches!(
                 self.content.get(member),

@@ -319,17 +319,19 @@ fn summoning_the_pane_refreshes_an_open_place_only() {
     );
 }
 
-/// The Omnibar keeps the four lanes D36 names.
+/// The Omnibar keeps the four lanes D36 names and the one D60 adds, a pane's
+/// own search.
 #[test]
-fn the_omnibar_has_four_modes() {
+fn the_omnibar_has_five_modes() {
     use crate::ui::OmnibarMode;
     let count = |mode: &OmnibarMode| match mode {
         OmnibarMode::Address
         | OmnibarMode::CapturedPages
         | OmnibarMode::SavedSources
-        | OmnibarMode::CatalogueSites { .. } => 4,
+        | OmnibarMode::PaneSearch
+        | OmnibarMode::CatalogueSites { .. } => 5,
     };
-    assert_eq!(count(&OmnibarMode::default()), 4);
+    assert_eq!(count(&OmnibarMode::default()), 5);
 }
 
 /// A scenario's `assert row` and `wait-row` read the pane's rows from the

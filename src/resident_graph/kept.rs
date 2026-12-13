@@ -3,7 +3,6 @@
 
 //! Kept text on the graph projection of the pane's admitted resident route.
 
-use cambium::{TextInput, button, el, lens, text_field_typed};
 use chirograph::{
     CarrierRequestBody, CarrierResponseBody, IntentInvocation, IntentResult, KEEP_ENABLED_INTENT,
     KeepEnabledV1, ProjectionSession, RetainedKeeping, RetainedPagesRequest, RetainedPagesResponse,
@@ -16,19 +15,8 @@ use sceno::InstanceId;
 use scenotime::{Revision, SceneEpoch};
 use std::rc::Rc;
 
-use super::{GraphView, State, worker};
-
 pub(super) const RESULT_LIMIT: usize = 20;
 const SNAPSHOT_OWNER: &str = "turnstone-resident";
-
-pub(super) const CSS: &str = "
-.resident-kept { box-sizing: border-box; padding: 8px; }
-.resident-kept h2, .resident-kept h3, .resident-kept p { margin: 4px 0; }
-.resident-kept label, .resident-kept li { display: block; margin: 6px 0; }
-.resident-kept .kept-input { display: block; min-height: 25px; width: 100%; background: var(--tabard-color-surface, #22262c); border: 1px solid #6d7783; }
-.resident-kept p, .resident-kept pre { overflow-wrap: anywhere; white-space: pre-wrap; }
-.resident-kept ul { padding-left: 0; }
-";
 
 pub(super) enum Request {
     Refresh,
@@ -265,13 +253,9 @@ pub(super) fn reply_of(keeping: RetainedKeeping, notice: Option<&str>) -> Reply 
 
 #[derive(Default)]
 pub(super) struct Panel {
-    pub open: bool,
     /// Whether the keeping state has been asked for since the pane's scope
     /// last changed; the controls it feeds are published without the panel.
     pub read_asked: bool,
-    query: TextInput,
-    submitted: String,
-    hits: Vec<DocumentHit<String>>,
     /// Changes when the held pages do, so a published search can tell a
     /// follower its results went stale (D56).
     generation: u64,
@@ -280,12 +264,10 @@ pub(super) struct Panel {
     traversal: Option<GoalSurface>,
     keeping: Option<RetainedKeeping>,
     partial: bool,
-    notice: String,
 }
 
 impl Panel {
     pub(super) fn apply(&mut self, reply: &Reply) {
-        self.notice = reply.notice.clone().unwrap_or_default();
         self.keeping = None;
         self.partial = false;
         match &reply.pages {
@@ -298,30 +280,12 @@ impl Panel {
                     self.drop_pages();
                 }
             },
-            Err(reason) => {
-                self.drop_pages();
-                self.notice = reason.clone();
-            },
+            Err(_) => self.drop_pages(),
         }
-
-        self.hits = self
-            .pages()
-            .map_or_else(Vec::new, |pages| search(pages, &self.submitted));
-    }
-
-    /// Close the panel: what was searched and read goes, keeping state stays.
-    pub(super) fn close(&mut self) {
-        *self = Self {
-            keeping: self.keeping.take(),
-            read_asked: self.read_asked,
-            generation: self.generation + u64::from(self.traversal.is_some()),
-            ..Self::default()
-        };
     }
 
     pub(super) fn reset_scope(&mut self) {
         *self = Self {
-            open: self.open,
             generation: self.generation + 1,
             ..Self::default()
         };
@@ -358,19 +322,19 @@ impl Panel {
     }
 
     #[cfg(test)]
+    pub(super) fn set_partial(&mut self, partial: bool) {
+        self.partial = partial;
+    }
+
+    #[cfg(test)]
     pub(super) fn set_keeping(&mut self, keeping: Option<RetainedKeeping>) {
         self.keeping = keeping;
     }
 
-    fn status(&self) -> String {
-        match self.keeping() {
-            Some(RetainedKeeping::On) => "Keeping page text is on.".into(),
-            Some(RetainedKeeping::Off) => "Keeping page text is off.".into(),
-            Some(RetainedKeeping::Paused { reason }) => {
-                format!("Keeping page text is paused. {reason}")
-            },
-            None => "Kept pages are unavailable.".into(),
-        }
+    /// Whether the resident's read limit left some kept material out of what
+    /// is held.
+    pub(super) fn partial(&self) -> bool {
+        self.partial
     }
 }
 
@@ -404,105 +368,6 @@ pub(super) fn summary(count: usize, more: bool, held: bool) -> String {
         count if more || count == RESULT_LIMIT => format!("Showing {count} matches"),
         count => format!("{count} matches"),
     }
-}
-
-fn search_view(state: &State) -> GraphView {
-    let panel = &state.kept;
-    let busy = state.requested != state.completed;
-    let rows: Vec<GraphView> = panel
-        .hits
-        .iter()
-        .filter_map(|hit| {
-            let page = panel.page(&hit.key)?;
-            let copy = super::kept_search::copy_of(page, &state.domain)?;
-            let title = page.title.clone().unwrap_or_else(|| page.url.clone());
-            Some(Box::new(el(
-                "li",
-                (
-                    button(
-                        format!("Read kept page: {title}"),
-                        move |state: &mut State, _| (state.open_kept)(copy.clone()),
-                    )
-                    .attr("data-kept-page", hit.key.clone()),
-                    page.title
-                        .as_ref()
-                        .filter(|title| *title != &page.url)
-                        .map(|_| el("p", page.url.clone())),
-                ),
-            )) as GraphView)
-        })
-        .collect();
-    let summary = if panel.submitted.is_empty() || busy {
-        String::new()
-    } else {
-        summary(rows.len(), false, panel.pages().is_some())
-    };
-    Box::new(el(
-        "div",
-        (
-            el(
-                "label",
-                (
-                    "Search query",
-                    lens(
-                        |input: &mut TextInput| {
-                            text_field_typed(input)
-                                .attr("aria-label", "Search query")
-                                .attr("class", "kept-input")
-                        },
-                        |state: &mut State| &mut state.kept.query,
-                    ),
-                ),
-            ),
-            button("Search kept pages", |state: &mut State, _| {
-                let query = state.kept.query.text().trim().to_owned();
-                if query.is_empty() {
-                    state.kept.notice = "Enter a search query.".into();
-                } else if state.send(worker::Request::Kept(Request::Refresh)) {
-                    state.kept.submitted = query;
-                    state.kept.hits.clear();
-                }
-            }),
-            el("p", summary)
-                .attr("role", "status")
-                .attr("aria-label", "Kept page matches"),
-            el("ul", rows),
-        ),
-    ))
-}
-
-pub(super) fn view(state: &State) -> GraphView {
-    let panel = &state.kept;
-    let busy = state.requested != state.completed;
-    Box::new(
-        el::<_, State, ()>(
-            "section",
-            (
-                el("h2", "Kept pages"),
-                el("p", panel.status())
-                    .attr("role", "status")
-                    .attr("aria-label", "Keeping state"),
-                panel.partial.then(|| {
-                    el(
-                        "p",
-                        "The resident's read limit excluded some kept material.",
-                    )
-                }),
-                el(
-                    "p",
-                    if busy {
-                        "Waiting for the resident…".into()
-                    } else {
-                        panel.notice.clone()
-                    },
-                )
-                .attr("role", "status")
-                .attr("aria-label", "Kept page status"),
-                search_view(state),
-            ),
-        )
-        .attr("class", "resident-kept"),
-    )
 }
 
 #[cfg(test)]

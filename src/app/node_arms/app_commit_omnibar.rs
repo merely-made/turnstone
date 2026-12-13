@@ -6,6 +6,9 @@ use super::*;
 impl App {
     pub(in super::super) fn commit_omnibar(&mut self) -> Vec<Effect> {
         // Search terms and value prompts stay out of ordinary command history.
+        if matches!(self.omnibar.mode, crate::ui::OmnibarMode::PaneSearch) {
+            return self.commit_pane_search();
+        }
         if matches!(self.omnibar.mode, crate::ui::OmnibarMode::SavedSources) {
             if matches!(self.research_search.view, crate::app::research_search_state::View::Structured) {
                 if matches!(self.research_search.structured.view, crate::app::research_structured_state::View::Input(_)) {
@@ -152,7 +155,9 @@ impl App {
                     fx
                 };
             },
-            Some(Suggestion::Hint(_) | Suggestion::Prompt(_)) | None => vec![Effect::Redraw],
+            // A pane's rows are committed by their own lane, above.
+            Some(Suggestion::Hint(_) | Suggestion::Prompt(_) | Suggestion::PaneRow { .. })
+            | None => vec![Effect::Redraw],
         };
         self.omnibar = OmnibarState::default();
         self.shell.close_omnibar();

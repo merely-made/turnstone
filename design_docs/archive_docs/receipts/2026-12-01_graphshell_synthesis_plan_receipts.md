@@ -129,4 +129,12 @@ tiles, fifteen nodes, the three in view labelled.
 - Turnstone after D58 and D59 (`219372f6`): `cargo check --lib --tests` exit 0; `cargo test --lib -- resident_graph arrange_pane panes palette` 193 passed after three test fixes (a selector, a fixture's request counter, and a comparison that included the fixture's owner name).
 - Turnstone after the pane side of D56 and D57: `cargo clippy --workspace --all-targets` exit 0; `cargo test --lib` 1885 passed, 0 failed, 17 ignored. `house line-ceiling` exit 0 on both trees.
 - Not seen headed: no scenario opens a resident graph, so the Arrange `Kept` group, the `Kept links` tab and the kept copy tile are covered by lib tests only. The three `Shell` search wrappers and the spawn branch that builds the kept copy document have no test of their own.
+- Headed smoke after `bf8163e5`, scratch profiles: `drawer_dock` RESULT ok (7 captures), `overview_drawer` RESULT ok (4).
 - The machine held four to nine other cargo builds from 02:50 to 04:44 ET, over the cap of three; the first compile of this work ran at 04:44.
+
+## D60 and the end of the Kept pages panel (2026-12-13)
+
+- `cargo test --lib -- omnibar surface_search resident_graph palette a11y observe app_commit pane_search kept`: 223 passed, 0 failed, 4 ignored.
+- One chained run, exit 0: `cargo clippy --workspace --all-targets`, `cargo test --lib`, `cargo build --bin turnstone`. The chain kept only the last command's output, so the full lib count is not recorded here; the run before it was 1885 passed.
+- Headed smoke on that build, scratch profiles: `drawer_dock` RESULT ok (7 captures), `overview_drawer` RESULT ok (4).
+- Not seen headed: the search lane, the kept copy tile, the `Kept` group in Arrange and the `Kept links` tab, since no scenario opens a resident graph. The shell's `effect_pane_search` and `resync_pane_search` have no test of their own; the app's half and `surface_search::*` do.

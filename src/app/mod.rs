@@ -69,6 +69,7 @@ mod resident_graph_arms;
 mod resident_run_tests;
 mod runtime_pool;
 mod kept_copy_arms;
+mod pane_search_arms;
 mod saved_source_arms;
 mod scene_arms;
 #[cfg(test)]
@@ -173,6 +174,8 @@ pub struct App {
     pub(crate) identity_inspections:
         HashMap<(PaneId, uuid::Uuid), crate::identity_inspection::Report>,
     pub(crate) saved_sources: saved_source_arms::SavedSourcesState,
+    /// The open pane-search lane's offer and last answer (D60).
+    pub(crate) pane_search: pane_search_arms::PaneSearchState,
     /// Kept copies opened this session (synthesis plan D57); never saved.
     pub(crate) kept_copies: crate::kept_copies::KeptCopies,
     pub(crate) research: crate::research::Bridge,

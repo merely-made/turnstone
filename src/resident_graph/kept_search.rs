@@ -20,6 +20,17 @@ use super::{State, kept, worker};
 
 const LABEL: &str = "Kept pages";
 const PROMPT: &str = "Search kept pages";
+/// Said after the summary when the held pages are not all there is.
+const PARTIAL: &str = "The resident's read limit excluded some kept material.";
+
+/// `summary`, with the read-limit sentence after it when `partial`.
+fn with_partial(summary: String, partial: bool) -> String {
+    match (summary.is_empty(), partial) {
+        (_, false) => summary,
+        (true, true) => PARTIAL.into(),
+        (false, true) => format!("{summary} {PARTIAL}"),
+    }
+}
 
 /// One kept page at one version, as the pane hands it to the host to open:
 /// what the page's tile needs and nothing to fetch.
@@ -76,7 +87,7 @@ impl State {
         published.admit(&query)?;
         let text = query.text.trim();
         let revision = format!("{}|{text}", published.revision);
-        let rows = if text.is_empty() {
+        let mut rows = if text.is_empty() {
             if self.requested == self.completed {
                 self.send(worker::Request::Kept(kept::Request::Read));
             }
@@ -118,6 +129,7 @@ impl State {
                 summary,
             }
         };
+        rows.summary = with_partial(rows.summary, self.kept.partial());
         self.kept.answered = Some((published.revision, rows.clone()));
         Ok(rows)
     }

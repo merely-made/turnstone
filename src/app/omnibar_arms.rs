@@ -80,6 +80,12 @@ impl App {
                 .note_suggestions(started.elapsed(), false);
             return;
         }
+        if matches!(self.omnibar.mode, OmnibarMode::PaneSearch) {
+            self.recompute_pane_search_suggestions(row_limit);
+            self.frame_timings
+                .note_suggestions(started.elapsed(), false);
+            return;
+        }
         if matches!(self.omnibar.mode, OmnibarMode::CapturedPages) {
             self.recompute_captured_page_suggestions(row_limit);
             self.frame_timings
@@ -227,6 +233,9 @@ impl App {
     /// changed. Cached hits keep showing until the answer lands, so the lane
     /// does not flicker empty between keystrokes.
     pub(super) fn refresh_omnibar(&mut self) -> Vec<Effect> {
+        if self.omnibar.open && matches!(self.omnibar.mode, OmnibarMode::PaneSearch) {
+            return self.refresh_pane_search();
+        }
         if self.omnibar.open && matches!(self.omnibar.mode, OmnibarMode::SavedSources) {
             let mut effects = if matches!(
                 self.research_search.view,
@@ -327,6 +336,7 @@ impl App {
         let mut effects = Vec::new();
         let focus = self.focus_after_omnibar();
         self.omnibar = OmnibarState::default();
+        self.pane_search = Default::default();
         // Drop the recall cache with the line it answered; a reopened omnibar
         // must not flash the last search's pages before its own answer lands.
         self.recall.clear();

@@ -71,8 +71,11 @@ impl App {
         }
         if matches!(
             self.omnibar.mode,
-            crate::ui::OmnibarMode::SavedSources | crate::ui::OmnibarMode::CapturedPages
+            crate::ui::OmnibarMode::SavedSources
+                | crate::ui::OmnibarMode::CapturedPages
+                | crate::ui::OmnibarMode::PaneSearch
         ) {
+            self.pane_search.forget_answer();
             self.omnibar.suggestions.clear();
             self.omnibar.selected = 0;
         }

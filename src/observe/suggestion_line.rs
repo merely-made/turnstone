@@ -18,6 +18,12 @@ pub fn suggestion_line(s: &Suggestion) -> String {
         } => format!("web {}", target.url),
         Suggestion::Web { query, target: None } => format!("web {query} (no provider)"),
         Suggestion::Act { label, .. } => format!("\u{203a} {label}"),
+        Suggestion::PaneRow {
+            title,
+            detail: Some(detail),
+            ..
+        } => format!("{title} \u{00b7} {detail}"),
+        Suggestion::PaneRow { title, .. } => title.clone(),
         Suggestion::Hint(h) => h.to_string(),
         Suggestion::Prompt(prompt) => prompt.clone(),
     }

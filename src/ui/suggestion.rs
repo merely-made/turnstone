@@ -35,6 +35,13 @@ pub enum Suggestion {
         query: String,
         target: Option<super::web_search::WebTarget>,
     },
+    /// One row of a pane's published search (D60). The pane owns what it
+    /// means; committing hands its id back to the pane.
+    PaneRow {
+        id: String,
+        title: String,
+        detail: Option<String>,
+    },
     /// A muted hint row (empty states).
     Hint(&'static str),
     /// A protocol prompt. Dynamic text, but never a committable suggestion.

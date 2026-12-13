@@ -362,6 +362,9 @@ pub enum Action {
     SetPlaceCollection(Option<crate::place::PlaceCollectionVersion>),
     /// Open the local captured-page search field for the active place.
     SearchCapturedPages,
+    /// Open the Omnibar on the search the pane in focus, or the pane it
+    /// follows, publishes (D60). Its palette row is worded by that pane.
+    SearchPane,
     /// Open or close the focused node's document session through its content port.
     ToggleNodeContent,
     /// Summon the omnibar (`command` pre-seeds the `>` actions lane).

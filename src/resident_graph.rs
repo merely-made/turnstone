@@ -105,10 +105,9 @@ impl ResidentGraphProvider {
                 accepted_source: SurfaceSourceShape::One(SourceKindId::from(SOURCE_SCHEMA)),
             },
             stylesheet: format!(
-                "{} {} {CSS} {} {} {} {}",
+                "{} {} {CSS} {} {} {}",
                 cambium::GRAPH_CANVAS_SWATCH_CSS,
                 mere_view::MERE_VIEW_CSS,
-                kept::CSS,
                 actions::CSS,
                 crate::graph_coop::controls::CSS,
                 history::CSS,
@@ -304,14 +303,6 @@ impl State {
         self.requested += 1;
         self.model.notice = None;
         true
-    }
-
-    fn toggle_kept(&mut self) {
-        if self.kept.open {
-            self.kept.close();
-        } else if self.send(worker::Request::Kept(kept::Request::Refresh)) {
-            self.kept.open = true;
-        }
     }
 
     fn update_model(&mut self, update: worker::Update) {

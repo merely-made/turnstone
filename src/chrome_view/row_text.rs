@@ -25,6 +25,12 @@ pub(crate) fn row_text(s: &Suggestion) -> String {
             format!("\u{2315} search the web for {query}  \u{00b7}  choose a provider in Settings")
         },
         Suggestion::Act { label, .. } => format!("\u{203a} {label}"),
+        Suggestion::PaneRow {
+            title,
+            detail: Some(detail),
+            ..
+        } => format!("{title}  \u{00b7}  {detail}"),
+        Suggestion::PaneRow { title, .. } => title.clone(),
         Suggestion::Hint(hint) => (*hint).to_string(),
         Suggestion::Prompt(prompt) => prompt.clone(),
     }

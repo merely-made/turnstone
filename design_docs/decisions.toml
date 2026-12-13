@@ -253,3 +253,11 @@ area = "panes"
 summary = "Follow kept links opens as its own Utility Drawer tab"
 draws_on = ["graphshell-synthesis D45", "graphshell-synthesis D47"]
 plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D60"]
+title = "A pane's search is its own Omnibar lane, opened by a command (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a pane's published search shows as its own Omnibar lane, opened by a command"
+draws_on = ["graphshell-synthesis D47", "graphshell-synthesis D56"]
+plans = ["graphshell-synthesis"]

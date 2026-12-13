@@ -174,6 +174,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::SetCommandPackLevel { .. }
         | Action::SetPlaceCollection(..)
         | Action::SearchCapturedPages
+        | Action::SearchPane
         | Action::Catalogue(SiteAction::BeginProtectedSite { .. })
         | Action::Catalogue(SiteAction::BeginAdvertiseSite { .. })
         | Action::Catalogue(SiteAction::BrowseSites { .. })

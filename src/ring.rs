@@ -196,6 +196,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | ToggleSizeByRecency
         | ToggleNodeContent
         | SearchCapturedPages
+        | SearchPane
         | Catalogue(SiteAction::BrowseSites {..})
         | FocusCard(_)
         | Scope(_)

@@ -280,3 +280,18 @@ async fn a_pick_is_refused_when_nothing_was_answered_the_row_is_unknown_or_the_p
     );
     assert!(sink.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn partial_held_pages_say_so_after_the_summary() {
+    let (mut state, _incoming, _pages) = holding().await;
+    state.kept.set_partial(true);
+    let answer = state.search(query(&state, "refrigerate", 8)).unwrap();
+    assert!(answer.summary.ends_with(PARTIAL), "{}", answer.summary);
+    assert!(answer.summary.len() > PARTIAL.len(), "{}", answer.summary);
+    // With nothing typed there is no summary, so the sentence stands alone.
+    let empty = state.search(query(&state, "", 8)).unwrap();
+    assert_eq!(empty.summary, PARTIAL);
+    state.kept.set_partial(false);
+    let whole = state.search(query(&state, "refrigerate", 8)).unwrap();
+    assert!(!whole.summary.contains(PARTIAL), "{}", whole.summary);
+}

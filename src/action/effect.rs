@@ -326,6 +326,21 @@ pub enum Effect {
         pane: crate::panes::PaneId,
         target: crate::swatch_pane::validation::EvidenceTarget,
     },
+    /// Ask the pane that made `offer` for the rows matching `text` (D60). The
+    /// answer comes back through `App::accept_pane_search_answer`, tagged
+    /// with `ask` so a late one is dropped.
+    SearchPane {
+        ask: u64,
+        offer: crate::surface_search::SearchOffer,
+        text: String,
+        limit: usize,
+    },
+    /// Give the pane that made `offer` the row a person picked; the verdict
+    /// comes back through `App::accept_pane_pick`.
+    PickPaneRow {
+        offer: crate::surface_search::SearchOffer,
+        activation: cambium::SurfaceSearchActivation,
+    },
     LoadSavedSources {
         generation: uuid::Uuid,
         request: uuid::Uuid,

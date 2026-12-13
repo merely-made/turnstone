@@ -469,6 +469,9 @@ impl Shell {
                 Effect::SpawnContent { .. } | Effect::UpdateContent { .. } => {
                     self.effect_spawn_content(effect)
                 },
+                Effect::SearchPane { .. } | Effect::PickPaneRow { .. } => {
+                    self.effect_pane_search(effect)
+                },
                 Effect::ControlContent { .. }
                 | Effect::ScaleContent { .. }
                 | Effect::PageMedia { .. }

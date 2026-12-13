@@ -297,7 +297,7 @@ fn reading(state: &State, completed: u64, kept: Option<kept::Reply>) -> worker::
 }
 
 #[test]
-fn a_ready_pane_asks_for_the_keeping_state_once_and_a_reply_is_kept_with_the_panel_closed() {
+fn a_ready_pane_asks_for_the_keeping_state_once_and_a_reply_is_kept() {
     let (mut state, mut incoming) = state();
     let update = reading(&state, 0, None);
     state.update_model(update);
@@ -307,7 +307,6 @@ fn a_ready_pane_asks_for_the_keeping_state_once_and_a_reply_is_kept_with_the_pan
     state.update_model(update);
     assert_eq!(sent(&mut state, &mut incoming), None, "once per scope");
 
-    assert!(!state.kept.open);
     let update = reading(&state, 1, Some(kept::reply_of(RetainedKeeping::On, None)));
     // The read is still out: `sent` marked it answered to free the next send.
     state.requested = 1;
@@ -318,16 +317,6 @@ fn a_ready_pane_asks_for_the_keeping_state_once_and_a_reply_is_kept_with_the_pan
         state.published_controls().unwrap().controls[0].kind,
         SurfaceControlKind::Toggle { on: true }
     );
-}
-
-#[test]
-fn closing_the_panel_forgets_the_search_and_keeps_the_keeping_state() {
-    let (mut state, _incoming) = state();
-    state.kept.open = true;
-    state.kept.set_keeping(Some(RetainedKeeping::On));
-    state.toggle_kept();
-    assert!(!state.kept.open);
-    assert!(matches!(state.kept.keeping(), Some(RetainedKeeping::On)));
 }
 
 #[test]
@@ -371,9 +360,8 @@ fn texts(state: State) -> Vec<String> {
 }
 
 #[test]
-fn the_panel_no_longer_draws_the_controls_that_moved_to_arrange() {
+fn the_pane_draws_no_kept_pages_panel_and_none_of_the_controls_that_moved_to_arrange() {
     let (mut state, _incoming) = state();
-    state.kept.open = true;
     state.kept.set_keeping(Some(RetainedKeeping::On));
     state.record = Some(card(PAGE));
     let shown = texts(state);
@@ -385,16 +373,16 @@ fn the_panel_no_longer_draws_the_controls_that_moved_to_arrange() {
         "Keep this page's text",
         "Follow kept links",
         "Search text",
+        "Kept pages",
+        "Search kept pages",
+        "Search query",
+        "Keeping page text is on.",
     ] {
         assert!(!shown.iter().any(|text| text == gone), "{gone}: {shown:?}");
     }
     assert!(
-        shown.iter().any(|text| text == "Keeping page text is on."),
-        "{shown:?}"
-    );
-    assert!(
-        shown.iter().any(|text| text == "Search kept pages"),
-        "{shown:?}"
+        shown.iter().any(|text| text == "Co-op"),
+        "the rest of the bar is still drawn: {shown:?}"
     );
 }
 

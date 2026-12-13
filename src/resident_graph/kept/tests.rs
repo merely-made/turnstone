@@ -1,6 +1,8 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
+use cambium::TextInput;
+
 use super::*;
 use chirograph::RetainedPagesLimits;
 use graphshell_host::goal_surface::fixture::{self, INDEX, STARTER};
@@ -39,12 +41,10 @@ fn choose_start(panel: &mut Panel) -> &mut GoalSurface {
 #[tokio::test]
 async fn kept_search_and_goal_follow_the_same_admitted_pages() {
     let pages = fixture::pages().await;
-    let mut panel = Panel {
-        submitted: "refrigerate".into(),
-        ..Default::default()
-    };
+    let mut panel = Panel::default();
     apply_wire(&mut panel, wire(&pages, RetainedKeeping::On));
-    let hit = panel.hits.first().expect("kept text search found the page");
+    let hits = search(panel.pages().expect("held pages"), "refrigerate");
+    let hit = hits.first().expect("kept text search found the page");
     let page = panel.page(&hit.key).expect("the search hit is readable");
     assert_eq!(page.url, STARTER);
     assert!(page.versions[&page.current].contains("refrigerate"));
@@ -74,13 +74,10 @@ async fn kept_search_and_goal_follow_the_same_admitted_pages() {
 async fn paused_unavailable_and_changed_scope_clear_kept_material() {
     let pages = fixture::pages().await;
     for change in ["paused", "unavailable", "scope"] {
-        let mut panel = Panel {
-            open: true,
-            submitted: "refrigerate".into(),
-            ..Default::default()
-        };
+        let mut panel = Panel::default();
         apply_wire(&mut panel, wire(&pages, RetainedKeeping::On));
-        assert!(!panel.hits.is_empty(), "kept text search found the page");
+        let held = panel.pages().expect("held pages");
+        assert!(!search(held, "refrigerate").is_empty(), "{change}");
         let surface = choose_start(&mut panel);
         surface.run();
         assert!(surface.receipt.is_some(), "{change}");
@@ -96,7 +93,10 @@ async fn paused_unavailable_and_changed_scope_clear_kept_material() {
                         },
                     ),
                 );
-                assert!(panel.status().contains("custody locked"));
+                assert!(matches!(
+                    panel.keeping(),
+                    Some(RetainedKeeping::Paused { reason }) if reason == "custody locked"
+                ));
             },
             "unavailable" => panel.apply(&Reply {
                 pages: Err("The resident stopped serving this route.".into()),
@@ -106,9 +106,8 @@ async fn paused_unavailable_and_changed_scope_clear_kept_material() {
             _ => unreachable!(),
         }
 
-        assert!(panel.open, "{change}");
         assert!(panel.traversal.is_none(), "{change}");
-        assert!(panel.hits.is_empty(), "{change}");
+        assert!(panel.pages().is_none(), "{change}");
         assert!(panel.answered.is_none(), "{change}");
     }
 }

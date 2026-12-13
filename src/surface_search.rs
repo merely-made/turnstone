@@ -20,7 +20,7 @@ use crate::panes::PaneId;
 
 /// A search on offer, with who offered it and to whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SearchOffer {
+pub struct SearchOffer {
     /// The pane the person is in, the one that follows or is the source.
     pub requester: PaneId,
     /// The pane that publishes the search and answers it.
@@ -33,7 +33,11 @@ impl App {
     /// The search on offer in the current context: the active pane's own, or
     /// the one it follows.
     pub(crate) fn search_offer(&self) -> Option<SearchOffer> {
-        let requester = self.active_pane?;
+        self.offer_for(self.active_pane?)
+    }
+
+    /// The search `requester` is offered now: its own, or the one it follows.
+    pub(crate) fn offer_for(&self, requester: PaneId) -> Option<SearchOffer> {
         let (source, admission, search) = self.followed_search(requester)?;
         Some(SearchOffer {
             requester,
@@ -95,8 +99,6 @@ pub(crate) fn activate_search_row(
 }
 
 /// The one line to show for an answer: its summary, or why there is none.
-// Read by the Omnibar once it shows a pane's search; until then only tests call it.
-#[allow(dead_code)]
 pub(crate) fn status_line(answer: &Result<SurfaceSearchRows, String>) -> String {
     match answer {
         Ok(rows) => rows.summary.clone(),

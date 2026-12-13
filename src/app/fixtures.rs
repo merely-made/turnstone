@@ -103,6 +103,7 @@ impl App {
             source_capture_generation: uuid::Uuid::new_v4(),
             identity_inspections: Default::default(),
             saved_sources: Default::default(),
+            pane_search: Default::default(),
             kept_copies: Default::default(),
             research: Default::default(),
             research_search: Default::default(),

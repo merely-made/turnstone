@@ -209,6 +209,7 @@ impl Shell {
         // now; the flush is dirty-gated, so a quiet drain writes nothing.
         self.cookie_custody.flush();
         self.refresh_followed_surface_actions();
+        self.resync_pane_search();
         self.drain_surface_web_events();
         self.drain_surface_accessibility();
         // Semantic callbacks publish on their own wake, before any pixel
