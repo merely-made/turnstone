@@ -13,7 +13,7 @@ members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pel
     # The reference app from Mere (engine split D23, D104): Mere's subpaths kept.
     "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
-exclude = ["vendor/mozjs-icu-collator", "vendor/mozjs-icu-normalizer",
+exclude = ["vendor/mozjs-icu-collator",
     # Its own lock root (wasm32); the empty [workspace] in its manifest is what keeps it out.
     "ports/graphshell/web"]
 
@@ -174,7 +174,7 @@ knot = { package = "knot-editor", git = "https://github.com/merely-made/knot-edi
 knot-composition = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 # The reusable one-document product surface. This stays separate from the
 # broad Knot port graph used by publishing and endpoint composition above.
-knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["engine"] }
+knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["engine", "highlight"] }
 # The installed Distillery projection surface: the independent second provider
 # proving the contributed-surface seam (Knot shared-surface plan P0).
 distillery = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false, optional = true, features = ["inference-wire"] }
@@ -330,6 +330,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # workspace ids its leaves carry. Both arrived with the folded frisket crate,
 # which had carried them itself.
 serde = { version = "1", features = ["derive"] }
+same-file = "1"
+ed25519-dalek = { version = "3", default-features = false }
 # `view`: the scene's ViewIntent left pandect for incipit (Mere engine split D78).
 incipit = { version = ">=0.2.2", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["view", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -455,6 +457,7 @@ toml = "1"
 similar = ">=2.7.0"
 
 [target.'cfg(windows)'.dependencies]
+winapi-util = "0.1"
 # ANGLE EGL DLL selection is Windows-only; macOS uses Surfman CGL. The adapter
 # forwards `no-wgl` to Servo, so no Servo row (or revision) lives here.
 grafting-servo = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["no-wgl"], optional = true }
@@ -469,8 +472,8 @@ windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 # Registry patches mirrored from mere's workspace manifest: a `[patch]` lives
 # in the top-level manifest of whoever builds, so a standalone consumer of
 # mere must restate them. Owned sources are pinned to immutable revisions or
-# release tags. The two vendored Mozilla ICU patches below are self-contained
-# source copies, so a clean checkout does not require sibling paths.
+# release tags. The vendored Mozilla ICU collator is a self-contained
+# source copy, so a clean checkout does not require sibling paths.
 [patch.crates-io]
 # ureq 3.5.2 limits response bodies after decoding, so cef-dll-sys's build script cannot
 # read CEF's 10.6 MiB index.json. Retire this patch when download-cef raises the limit.
@@ -531,12 +534,10 @@ muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main"
 # family from Genet/Vano's required registry ICU >=2.2. No ICU Rust types cross
 # that C-facing boundary; combined linking and native Intl remain required.
 icu_capi = { git = "https://github.com/unicode-org/icu4x", rev = "30120d6a07fc5bb03a6c7647077bd2658b2559de", version = "=2.1.2" }
-# Mozilla's unchanged private ICU source, with three production ranges widened
-# to share Genet's registry ICU family. Provenance and qualification are recorded
-# in Code/testing/turnstone/receipts/browser_family_20261007/icu-manifest-compat/
-# (outside the repository).
+# Mozilla's 153.8 collator still uses ~2.1.1 for icu_locale and icu_properties.
+# Widen those two production ranges to share Genet's registry ICU family.
+# See vendor/mozjs-icu-collator/VENDOR_README.md for the source and checksum.
 mozjs_icu_collator = { path = "vendor/mozjs-icu-collator" }
-mozjs_icu_normalizer = { path = "vendor/mozjs-icu-normalizer" }
 # Match Distillery's stable Burn graph; root patches are not inherited.
 gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 # No Stylo-family patch: Genet's live route is Livery/Buckram. The surviving

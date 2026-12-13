@@ -39,6 +39,9 @@ impl Shell {
             },
         };
         let device_label = initial_provider.settings().device_label.clone();
+        if let Some(history) = initial_provider.settings().document_history.get("turnstone.personal") {
+            app.document_versions.configure(history.triggers.clone());
+        }
         let live_settings = LiveSettingsHandle::from_provider(initial_provider);
         app.apply_chrome_settings_snapshot(&live_settings.snapshot());
         let policy_path = crate::web_policy::default_policy_path(&app.data_root);
@@ -211,7 +214,9 @@ impl Shell {
             proxy.clone(),
         );
         smolweb_pack.register(&mut content_engines);
-        content_engines.register(Box::new(crate::mod_parser::ModParserEngine::new(app.mods.clone())));
+        content_engines.register(Box::new(crate::mod_parser::ModParserEngine::new(
+            app.mods.clone(),
+        )));
         let route_policy = standard_route_policy();
         #[cfg(feature = "scripted-webgl")]
         let route_policy = {
@@ -233,6 +238,7 @@ impl Shell {
         });
         let mut knot_clip = None;
         let mut knot_notes_root = None;
+        let mut knot_evidence_root = None;
         let mut publish_service = None;
         let shared_knot_service = app
             .identity
@@ -255,6 +261,7 @@ impl Shell {
             &app.data_root,
         ) {
             Ok(Some(mut engine)) => {
+                engine.set_checkpoint_hooks(Arc::new(app.document_versions.clone()));
                 knot_clip = engine
                     .clip_handle()
                     .map(|handle| match app.identity.clone() {
@@ -264,6 +271,8 @@ impl Shell {
                         None => handle,
                     });
                 knot_notes_root = engine.notes_root();
+                knot_evidence_root = engine.evidence_root();
+                app.document_versions.set_evidence_root(knot_evidence_root.clone());
                 if let Some(source) = engine.take_publish_source() {
                     match app.identity.clone() {
                         Some(root) if !network_offline => {
@@ -306,10 +315,12 @@ impl Shell {
             )))
             .expect("the Personae provider is unique");
         surface_providers
-            .register_provider(proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()))
+            .register_provider(
+                proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()),
+            )
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
-        builtin_surfaces::register(&mut surface_providers, &structured_source, &actor_wake);
+        builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions, &actor_wake);
         let mod_viewer = crate::mod_viewer::Handles::default();
         // Redshank's own compact dock, admitted rather than copied. The shell
         // holds the dock handles; the app holds the one listening authority,
@@ -469,6 +480,13 @@ impl Shell {
             #[cfg(not(feature = "scripted-webgl"))]
             cue_frames: Default::default(),
             surface_engines: inker::SurfaceEngineRegistry::new(),
+            #[cfg(all(feature = "weld", windows))]
+            weld_runtime: None,
+            #[cfg(all(
+                feature = "servo",
+                any(windows, target_os = "macos", target_os = "linux")
+            ))]
+            servo_recovery: None,
             surface_poll_clock: surface_poll::SurfacePollClock::new(
                 surface_poll_interval_from_env(),
             ),
@@ -500,6 +518,7 @@ impl Shell {
             knot_visit_refusals: Vec::new(),
             knot_clip,
             knot_notes_root,
+            knot_evidence_root,
             clip_offers: HashMap::new(),
             reader_quotes: Default::default(),
             #[cfg(feature = "authoring")]
@@ -559,40 +578,5 @@ impl Shell {
             });
         }
         shell
-    }
-
-    pub(super) fn has_live_content(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.contains_key(node)
-    }
-
-    pub(super) fn has_independent_reader_appearance(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.session(node).is_some_and(|session| {
-            session
-                .as_any_ref()
-                .is::<mere_document_lanes::ReaderDocumentSession>()
-        })
-    }
-
-    pub(super) fn clear_surface_content(&mut self) {
-        self.retire_all_page_drags();
-        self.cancel_content_pointer();
-        self.cue_frames.clear();
-        self.content_sessions.retain_appearances(|_, _| false);
-        self.clear_surface_semantics();
-        self.content_sessions
-            .retain(|_, content| content.lane() != pelt_core::PeltLane::Surface);
-        self.surface_find_requests.clear();
-        self.page_captures.clear_surfaces();
-        #[cfg(any(
-            all(feature = "weld", target_os = "macos"),
-            all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
-        ))]
-        self.surface_frames.clear();
-        #[cfg(all(feature = "scry", windows))]
-        self.scry_frame_importers.clear();
-    }
-
-    pub(super) fn clear_reader_appearances(&mut self, node: uuid::Uuid) {
-        self.content_sessions.clear_appearances(node);
     }
 }

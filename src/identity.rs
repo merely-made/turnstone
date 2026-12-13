@@ -43,6 +43,7 @@ pub const CUSTODY_APP: &str = "turnstone";
 
 /// The salt of the key an associated-tier clip edition is signed under.
 const CLIP_EDITION_SALT_TEXT: &str = "turnstone.clip-edition.v1";
+pub(crate) const DOCUMENT_SALT: &str = "turnstone.document-retention.v1";
 
 /// The resident inference lane's route, named without the optional
 /// `inference` feature's dependency.
@@ -123,6 +124,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 scope("mere.graphshell"),
                 // The key an associated-tier clip edition is signed under.
                 SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
+                SaltUse::persona(SaltPattern::Exact(DOCUMENT_SALT.into())),
                 // A projection endpoint's per-session subject.
                 prefix("turnstone/projection-endpoint/"),
             ],

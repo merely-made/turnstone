@@ -139,21 +139,53 @@ fn scry_keyboard_queue_waits_for_each_completion_before_next_command() {
         .unwrap();
     let now = Instant::now();
     let mut submitted = Vec::new();
-    submitted.push(command_json(&queue.next(now).unwrap().unwrap())["type"].clone());
+    submitted.push(command_json(queue.next(now).unwrap().unwrap().params())["type"].clone());
     // Repeated host polls cannot send char or keyUp before rawKeyDown's
     // completion. Completion itself does not dispatch anything.
     assert!(queue.next(now).unwrap().is_none());
     assert_eq!(queue.pending.len(), 2);
     queue.complete(Ok(()));
     assert_eq!(queue.pending.len(), 2);
-    submitted.push(command_json(&queue.next(now).unwrap().unwrap())["type"].clone());
+    submitted.push(command_json(queue.next(now).unwrap().unwrap().params())["type"].clone());
     assert!(queue.next(now).unwrap().is_none());
     queue.complete(Ok(()));
-    submitted.push(command_json(&queue.next(now).unwrap().unwrap())["type"].clone());
+    submitted.push(command_json(queue.next(now).unwrap().unwrap().params())["type"].clone());
     assert!(queue.next(now).unwrap().is_none());
     queue.complete(Ok(()));
     assert!(queue.next(now).unwrap().is_none());
     assert_eq!(submitted, vec!["rawKeyDown", "char", "keyUp"]);
+}
+
+#[test]
+fn scry_navigation_drops_pending_keys_and_text_and_rejects_old_completions() {
+    use inker::SurfaceImeEvent as Ime;
+    for late in [Ok(()), Err("old page closed".to_owned())] {
+        let mut queue = KeyboardDispatchQueue::default();
+        let now = Instant::now();
+        let old = queue.document.clone();
+        queue.enqueue(vec!["down".into(), "char".into()]).unwrap();
+        assert_eq!(queue.next(now).unwrap().unwrap().params(), "down");
+        queue.pending.push_back(
+            InputCommand::ime(Ime::Preedit {
+                text: "候".into(),
+                selection: None,
+            })
+            .unwrap(),
+        );
+        queue
+            .pending
+            .push_back(InputCommand::ime(Ime::Commit("候補".into())).unwrap());
+        queue.navigation_started();
+        assert!(queue.pending.is_empty());
+        assert!(queue.next(now).unwrap().is_none());
+        queue.enqueue(vec!["new".into(), "next".into()]).unwrap();
+        assert_eq!(queue.next(now).unwrap().unwrap().params(), "new");
+        queue.complete_in_document(&old, late);
+        assert!(queue.next(now).unwrap().is_none());
+        let current = queue.document.clone();
+        queue.complete_in_document(&current, Ok(()));
+        assert_eq!(queue.next(now).unwrap().unwrap().params(), "next");
+    }
 }
 
 #[test]
@@ -336,13 +368,36 @@ fn scry_host_capabilities_refuse_unforwarded_adapter_commands() {
     caps.accessibility = WebFeatureStatus::Supported;
     caps.script.result = WebFeatureStatus::Supported;
     caps.cookie.read = WebFeatureStatus::Supported;
-    let caps = host_capabilities(caps);
-    for status in [
+    let unavailable = host_capabilities(caps.clone(), false, false, false);
+    assert!(matches!(
+        unavailable.document.find_in_page,
+        WebFeatureStatus::Unsupported { .. }
+    ));
+    assert!(matches!(
+        unavailable.auth,
+        WebFeatureStatus::Unsupported { .. }
+    ));
+    assert!(matches!(
+        unavailable.permissions,
+        WebFeatureStatus::Unsupported { .. }
+    ));
+    let caps = host_capabilities(caps, true, true, true);
+    assert!(
+        matches!(caps.auth, WebFeatureStatus::Partial { detail } if detail.contains("one-use"))
+    );
+    assert!(
+        matches!(caps.permissions, WebFeatureStatus::Partial { detail } if detail.contains("profile"))
+    );
+    assert!(matches!(
         caps.document.find_in_page,
+        WebFeatureStatus::Partial { .. }
+    ));
+    assert!(matches!(
         caps.document.page_zoom,
+        WebFeatureStatus::Partial { .. }
+    ));
+    for status in [
         caps.document.page_capture,
-        caps.auth,
-        caps.permissions,
         caps.pdf,
         caps.ime_observability,
         caps.accessibility,
@@ -362,7 +417,9 @@ fn scry_host_capabilities_preserve_refusal_and_partial_event_limits() {
         detail: "backend popup limit".into(),
     };
     caps.context_menus = WebFeatureStatus::Supported;
-    let caps = host_capabilities(caps);
+    let caps = host_capabilities(caps, false, true, false);
+    assert!(matches!(caps.auth, WebFeatureStatus::Unsupported { .. }));
+    assert!(matches!(caps.permissions, WebFeatureStatus::Partial { .. }));
     assert!(
         matches!(caps.downloads, WebFeatureStatus::Unsupported { reason }
             if reason == "backend denied downloads")

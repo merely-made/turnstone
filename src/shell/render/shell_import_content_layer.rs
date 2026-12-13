@@ -38,7 +38,7 @@ impl Shell {
                 return Err(format!("browser resize/capture failed: {error}"));
             },
         }
-        Ok(self
+        let mut page = self
             .surface_frames
             .get(&node)
             .and_then(|cached| cached.as_ref())
@@ -56,7 +56,21 @@ impl Shell {
                 // just as the shared staging lane does.
                 placement: ExternalTexturePlacement::new(surface.rect.dest())
                     .with_alpha(netrender::SourceAlpha::Premultiplied),
-            }))
+            });
+        #[cfg(feature = "weld")]
+        {
+            if let (Some(layer), Some(host), Some(popup)) = (
+                page.as_mut(),
+                self.host.as_ref(),
+                self.content_sessions
+                    .hosted
+                    .get(&node)
+                    .and_then(|state| state.popup.as_ref()),
+            ) {
+                popup.composite(host, layer);
+            }
+        }
+        Ok(page)
     }
 
     /// Acquisition/import refusal withdraws content custody in either window.
@@ -72,11 +86,7 @@ impl Shell {
             return false;
         }
         for (node, error) in failures {
-            self.run_effects(vec![crate::action::Effect::CloseContent { node }]);
-            let effects = self
-                .app
-                .apply_update(crate::action::Update::ContentFailed { node, error });
-            self.run_effects(effects);
+            self.retire_failed_page(node, &error);
         }
         self.request_redraw();
         true
@@ -232,8 +242,15 @@ impl Shell {
                 }
             }
         }
-        for (node, event) in pending {
-            self.consume_surface_web_event(node, event);
+        // A terminal event may retire a producer and change its admission.
+        let pending: Vec<_> = pending
+            .into_iter()
+            .map(|(node, event)| (node, self.content_sessions.admission(node), event))
+            .collect();
+        for (node, admission, event) in pending {
+            if admission.is_some() && self.content_sessions.admission(node) == admission {
+                self.consume_surface_web_event(node, event);
+            }
         }
         self.expire_user_agent_requests();
         self.apply_pending_surface_cursor();
@@ -246,10 +263,13 @@ impl Shell {
     ) {
         match event {
             inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { .. }) => {
+                if let Some(state) = self.content_sessions.hosted.get_mut(&node) {
+                    state.navigation_started();
+                }
                 self.resync_surface_accessibility(node);
                 self.retire_page_drag_for_document(node);
                 self.page_captures.advance_document(node);
-                #[cfg(all(windows,feature="scry"))]
+                #[cfg(all(windows, feature = "scry"))]
                 self.forget_page_media(node);
                 self.withdraw_user_agent_requests(node, "navigation-started");
                 self.app.content.note_surface_started(node);
@@ -305,6 +325,25 @@ impl Shell {
                     },
                 }
             },
+            inker::WebSurfaceEvent::DocumentFindFailed { query, reason } => {
+                if self
+                    .surface_find_requests
+                    .get(&node)
+                    .is_some_and(|(_, text)| *text == query.text)
+                    && let Some((request, query)) = self.surface_find_requests.remove(&node)
+                {
+                    let effects =
+                        self.app
+                            .apply_update(crate::action::Update::DocumentFindChanged {
+                                node,
+                                request,
+                                query,
+                                result: Err(reason),
+                            });
+                    self.run_effects(effects);
+                }
+            },
+            inker::WebSurfaceEvent::Download(event) => self.hosted_download(node, event),
             inker::WebSurfaceEvent::DocumentFindChanged(state) => {
                 let Some((request, query)) = self.surface_find_requests.get(&node).cloned() else {
                     return;
@@ -325,13 +364,22 @@ impl Shell {
                     });
                 self.run_effects(effects);
             },
+            inker::WebSurfaceEvent::ContextMenuRequested { x, y, link_url, .. } => {
+                if x.is_finite() && y.is_finite() {
+                    self.offer_hosted_link(node, Some((x, y)), link_url);
+                }
+            },
             inker::WebSurfaceEvent::NewWindowRequested { url } => {
                 self.app
-                    .note(crate::observe::AppEvent::AuxiliaryNavigableRequested { node, url });
+                    .note(crate::observe::AppEvent::AuxiliaryNavigableRequested {
+                        node,
+                        url: url.clone(),
+                    });
                 // This event observes a request rather than lowering a graph
                 // mutation. Publish it now so its order against adjacent
                 // producer events is retained.
                 self.run_effects(Vec::new());
+                self.offer_hosted_link(node, None, Some(url));
             },
             inker::WebSurfaceEvent::PageDragStarted {
                 data_transfer,
@@ -422,8 +470,11 @@ impl Shell {
                 self.request_redraw();
             },
             inker::WebSurfaceEvent::ProcessCrashed { reason } => {
-                self.withdraw_user_agent_requests(node, "surface-crashed");
                 tracing::warn!(%node, %reason, "surface content process crashed");
+                self.retire_failed_page(
+                    node,
+                    "Page process stopped. Reload this page to reopen it.",
+                );
             },
             inker::WebSurfaceEvent::BackendDiagnostic { severity, message } => {
                 tracing::debug!(%node, %severity, %message, "surface backend diagnostic");

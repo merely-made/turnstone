@@ -78,8 +78,8 @@ wait-status 6000 Retained history: 2 shared nodes
 wait-status 6000 Retained history: 2 shared nodes, 5 messages
 act Open Roster pane
 settle 5
-wait-row 600 field.knot
-click-row field.knot
+wait-row 600 field.djot
+click-row field.djot
 settle 20
 act Toggle live content
 wait

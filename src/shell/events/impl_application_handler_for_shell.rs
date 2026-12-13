@@ -33,12 +33,13 @@ impl ApplicationHandler for Shell {
             || self.native_frames.active();
         let surface_due = self.surface_poll_clock.poll_due(active, now);
         if surface_due {
+            let dirty = self.poll_hosted_frames();
             // The mailbox clock belongs to native producers. Requeuing a
             // quiet component lens every overdue interval can repeatedly
             // service that window before another window receives its paint.
             // Shared state/input/theme invalidation still requests all windows.
             if (self.shared_scenario.is_some()
-                || self.content_sessions.pool.window_has_surface(0)
+                || dirty.contains(&0)
                 || self
                     .window
                     .as_ref()
@@ -50,10 +51,7 @@ impl ApplicationHandler for Shell {
             for (id, lens) in &self.lens_windows {
                 if self.native_frames.wants(*id)
                     || self.pending_lens_capture_window == Some(*id)
-                    || self
-                        .content_sessions
-                        .pool
-                        .window_has_surface(lens.ordinal as u64 + 1)
+                    || dirty.contains(&(lens.ordinal as u64 + 1))
                 {
                     lens.window.request_redraw();
                 }

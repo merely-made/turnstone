@@ -183,6 +183,7 @@ impl App {
             return rows;
         }
         let mut rows = self.session_actions();
+        self.origin_viewer_rows(&mut rows);
         if let Some(target) = self.forme_card_target() {
             rows.push((
                 "Preview reading layout".into(),
@@ -194,8 +195,7 @@ impl App {
             ));
         }
         #[cfg(all(windows, feature = "scry"))]
-        if let Some(member) = self.page_practice_target()
-        {
+        if let Some(member) = self.page_practice_target() {
             use crate::action::PageMediaCommand::*;
             for (label, command) in [
                 ("Mark in on playing media", MarkIn),
@@ -210,12 +210,17 @@ impl App {
         if let Some(member) = self.web_page_member()
             && self.page_practice_target().is_none()
             && self.engine_inventory.iter().any(|engine| {
-                engine.id == inker::routing::ENGINE_SCRYING_WEB && engine.availability.is_selectable()
+                engine.id == inker::routing::ENGINE_SCRYING_WEB
+                    && engine.availability.is_selectable()
             })
         {
-            rows.push(("Open page with System webview".into(), Action::SetViewerOverride {
-                member, viewer: Some(inker::routing::ENGINE_SCRYING_WEB.into()),
-            }));
+            rows.push((
+                "Open page with System webview".into(),
+                Action::SetViewerOverride {
+                    member,
+                    viewer: Some(inker::routing::ENGINE_SCRYING_WEB.into()),
+                },
+            ));
         }
         if let Some(action) = self.producer_retention_action() {
             rows.push(action);

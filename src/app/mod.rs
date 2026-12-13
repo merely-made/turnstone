@@ -179,6 +179,7 @@ pub struct App {
     /// Kept copies opened this session (synthesis plan D57); never saved.
     pub(crate) kept_copies: crate::kept_copies::KeptCopies,
     pub(crate) research: crate::research::Bridge,
+    pub(crate) document_versions: crate::document_versions::Bridge,
     pub(crate) research_search: research_search_state::State,
     pub(crate) saved_readers: HashMap<uuid::Uuid, saved_source_arms::SavedReader>,
     pub(crate) research_clip_readers: HashMap<uuid::Uuid, crate::research::ClipReader>,
@@ -438,5 +439,6 @@ pub(crate) use app_graph_pane_frame::node_texture_key;
 mod app_shell_chrome_config;
 #[path = "app_write_note.rs"]
 mod app_write_note;
+mod origin_viewer;
 
 mod catalogue;

@@ -9,6 +9,8 @@ act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=weld.chromium
 settle 160
 act Close pane

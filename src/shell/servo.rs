@@ -23,11 +23,11 @@ use graft_engine::servo::{A11yFocusPolicy, ServoGraftFactory, ServoProducerConfi
 use inker::SurfaceError;
 use std::{path::PathBuf, sync::Arc};
 
-pub(crate) use graft_engine::servo::{FRAME_KIND, active_views, pump, shutdown};
 #[cfg(target_os = "linux")]
 pub(crate) use graft_engine::servo::GraftDmaBufFrame as ServoDmaBufFrame;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use graft_engine::servo::GraftImportedFrame as ServoImportedFrame;
+pub(crate) use graft_engine::servo::{FRAME_KIND, active_views, pump, shutdown};
 
 pub(crate) type TurnstoneServoFactory = ServoGraftFactory;
 
@@ -46,12 +46,39 @@ impl ServoHostOptions {
         queue: wgpu::Queue,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<TurnstoneServoFactory, SurfaceError> {
+        #[cfg(windows)]
+        check_angle().map_err(spawn_error)?;
         // Refuse unknown settings before touching upstream process globals.
         let mut config = ServoProducerConfig::new(self.profile_name, self.profile_dir);
         config.a11y_focus = requested_a11y_focus_policy()?;
         config.gpu_sync = requested_gpu_sync()?;
         ServoGraftFactory::new(config, device, queue, wake)
     }
+}
+
+// surfman's ANGLE initialization can panic when the Windows runtime is
+// missing. Check at inventory projection and again at actual construction.
+#[cfg(windows)]
+pub(crate) fn check_angle() -> Result<(), String> {
+    let exe = std::env::current_exe()
+        .map_err(|error| format!("Cannot locate Turnstone for Servo: {error}"))?;
+    check_angle_beside(&exe)
+}
+
+#[cfg(windows)]
+fn check_angle_beside(exe: &std::path::Path) -> Result<(), String> {
+    for dll in ["libEGL.dll", "libGLESv2.dll"] {
+        let present = exe
+            .with_file_name(dll)
+            .metadata()
+            .is_ok_and(|meta| meta.is_file() && meta.len() > 0);
+        if !present {
+            return Err(format!(
+                "Servo requires its matching ANGLE pair beside Turnstone ({dll} is missing, unreadable or empty)."
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn spawn_error(detail: impl Into<String>) -> SurfaceError {
@@ -68,9 +95,8 @@ fn env_option(name: &str) -> Result<Option<String>, SurfaceError> {
 
 fn requested_a11y_focus_policy() -> Result<A11yFocusPolicy, SurfaceError> {
     let value = env_option("TURNSTONE_SERVO_A11Y_FOCUS")?;
-    A11yFocusPolicy::parse(value.as_deref()).map_err(|_| {
-        spawn_error("TURNSTONE_SERVO_A11Y_FOCUS must be upstream or document-root")
-    })
+    A11yFocusPolicy::parse(value.as_deref())
+        .map_err(|_| spawn_error("TURNSTONE_SERVO_A11Y_FOCUS must be upstream or document-root"))
 }
 
 fn requested_gpu_sync() -> Result<graft_engine::servo::grafting::DiagnosticGpuSync, SurfaceError> {
@@ -90,9 +116,7 @@ fn requested_gpu_sync() -> Result<graft_engine::servo::grafting::DiagnosticGpuSy
         std::time::Duration::from_millis(timeout),
     )
     .map_err(|_| {
-        spawn_error(
-            "TURNSTONE_SERVO_GPU_SYNC must be existing, producer, normalization or both",
-        )
+        spawn_error("TURNSTONE_SERVO_GPU_SYNC must be existing, producer, normalization or both")
     })
 }
 
@@ -101,6 +125,29 @@ mod tests {
     use super::*;
     use accesskit::{Action, Node, NodeId, Rect, Role, TreeId, TreeInfo, Uuid};
     use graft_engine::servo::servo::accesskit as servo_ak;
+
+    #[cfg(windows)]
+    #[test]
+    fn angle_requires_both_runtime_files_next_to_the_executable() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = dir.path().join("turnstone.exe");
+        assert!(check_angle_beside(&exe).unwrap_err().contains("libEGL.dll"));
+        std::fs::write(dir.path().join("libEGL.dll"), b"egl").unwrap();
+        assert!(
+            check_angle_beside(&exe)
+                .unwrap_err()
+                .contains("libGLESv2.dll")
+        );
+        let gles = dir.path().join("libGLESv2.dll");
+        std::fs::write(&gles, []).unwrap();
+        assert!(
+            check_angle_beside(&exe)
+                .unwrap_err()
+                .contains("libGLESv2.dll")
+        );
+        std::fs::write(&gles, b"gles").unwrap();
+        check_angle_beside(&exe).unwrap();
+    }
 
     /// Servo's AccessKit and the surface contract's differ in version; the
     /// serialized form must cross unchanged.

@@ -159,7 +159,7 @@ pub enum Update {
         port: u16,
         realm: Option<String>,
         scheme: String,
-        is_proxy: bool,
+        is_proxy: Option<bool>,
     },
     PermissionRequestFinished {
         request: crate::user_agent_decision::UserAgentRequestKey,

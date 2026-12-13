@@ -12,7 +12,7 @@ use graphshell_endpoint::{IntentSink, PresentationSource, ProjectionCatalog, Pro
 use knot::{FileClipEvidenceStore, KnotEndpoint, KnotWriteGrant};
 
 use super::super::{Admission, Content, FjallStore, Target, resolve_with_budget};
-use crate::knot_saved_citations::inventory;
+use crate::knot_saved_citations::inventory_with_context;
 use crate::panes::{GraphId, SessionId};
 use crate::research_storage::StorageLimits;
 use crate::saved_sources::{Key, Selector, clip, parse_address, validate_selector};
@@ -72,7 +72,7 @@ fn retain_passage(
     admission: &Admission,
     content: &Content,
     exact: &str,
-) {
+) -> String {
     let byte_start = content.text.find(exact).unwrap();
     let start = content.text[..byte_start].chars().count();
     let end = start + exact.chars().count();
@@ -144,6 +144,7 @@ fn retain_passage(
         })
         .unwrap();
     assert_eq!(result, IntentResult::Accepted);
+    editable.address
 }
 
 #[test]
@@ -154,7 +155,7 @@ fn saved_note_citations_and_distinct_passage_shares_reopen_offline() {
     let notes_path = root.path().join("notes");
     let evidence_path = root.path().join("evidence");
     fs::create_dir(&notes_path).unwrap();
-    let note_path = notes_path.join("field.knot");
+    let note_path = notes_path.join("field.djot");
     fs::write(&note_path, "# Field observations\n").unwrap();
     let sealer = sporran::WalletEpochSealer::from_epoch(
         pandect::PersonaId(uuid::Uuid::from_u128(27)),
@@ -163,7 +164,7 @@ fn saved_note_citations_and_distinct_passage_shares_reopen_offline() {
     );
     let session = SessionId::new();
     let graph = GraphId::new();
-    let (a, b) = {
+    let (a, b, note_address) = {
         let mut sealed = FjallStore::open(&sealed_path).unwrap();
         let (a, content_a) = keep_source(
             &mut sealed,
@@ -187,23 +188,31 @@ fn saved_note_citations_and_distinct_passage_shares_reopen_offline() {
         retain_passage(&mut endpoint, &b, &content_b, QUOTE);
         retain_passage(&mut endpoint, &b, &content_b, QUOTE);
         retain_passage(&mut endpoint, &a, &content_a, QUOTE);
-        retain_passage(&mut endpoint, &b, &content_b, OTHER);
-        (a, b)
+        let note_address = retain_passage(&mut endpoint, &b, &content_b, OTHER);
+        (a, b, note_address)
     };
 
     let limits = StorageLimits::default();
     let legacy = FjallStore::open_with_limits(&legacy_path, limits.owner()).unwrap();
     let sealed = FjallStore::open_with_limits(&sealed_path, limits.owner()).unwrap();
     let note = fs::read_to_string(&note_path).unwrap();
-    let reading = inventory(&note).unwrap();
-    let citations = knot::clip_citations(note.as_bytes()).unwrap();
+    assert!(knot::clip_citations(note.as_bytes()).unwrap().is_empty());
+    let records = knot::KnotClipCitationIndex::new(&evidence_path)
+        .citations(&note_address, &note)
+        .unwrap();
+    let reading = inventory_with_context(&note, blake3::hash(note.as_bytes()), records.clone()).unwrap();
     assert_eq!(reading.occurrences.len(), 4);
     assert_ne!(reading.occurrences[0].id, reading.occurrences[1].id);
     assert_eq!(reading.groups.len(), 2);
     let expected = [(&b, QUOTE, 2), (&b, OTHER, 1), (&a, QUOTE, 1)];
     let passages = reading.groups.iter().flat_map(|group| &group.passages);
     assert_eq!(passages.clone().count(), expected.len());
-    for (passage, (admission, exact, count)) in passages.zip(expected) {
+    // Ambiguous duplicates have no current position. Their groups are
+    // identified by target rather than an invented document ordering.
+    for (admission, exact, count) in expected {
+        let passage = passages.clone().find(|p| {
+            p.target.key == admission.key && p.excerpt.as_deref() == Some(exact)
+        }).unwrap();
         let member_target = parse_address(&passage.address).unwrap().unwrap();
         assert_eq!(member_target, passage.target);
         assert_eq!(member_target.key, admission.key);
@@ -234,7 +243,7 @@ fn saved_note_citations_and_distinct_passage_shares_reopen_offline() {
             let source = open(&wire_target);
             assert_eq!(source.origin, member.origin);
             assert_eq!(source.text, member.text);
-            let citation = &citations[wire.ordinal - 1];
+            let citation = &records[wire.ordinal - 1].citation;
             let artifact = &citation.evidence[0];
             let bytes = fs::read(evidence_path.join("blake3").join(&artifact.digest)).unwrap();
             assert_eq!(bytes.as_slice(), source.text.as_bytes());

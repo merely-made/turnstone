@@ -3,17 +3,26 @@
 
 use super::*;
 
-pub(super) fn host_capabilities(mut caps: WebSurfaceCapabilities) -> WebSurfaceCapabilities {
+pub(super) fn host_capabilities(
+    mut caps: WebSurfaceCapabilities,
+    find_available: bool,
+    permissions_available: bool,
+    authentication_available: bool,
+) -> WebSurfaceCapabilities {
     caps.pointer.mouse = projected_event_capability(
         caps.pointer.mouse,
         "mouse buttons and Shift/Control are forwarded; WebView2 MouseVirtualKeys has no Alt/Meta state",
     );
-    caps.document.find_in_page = WebFeatureStatus::unsupported(
-        "Scry's Inker adapter does not forward document find commands or results",
-    );
-    caps.document.page_zoom = WebFeatureStatus::unsupported(
-        "Scry's Inker adapter forwards legacy zoom settings but not typed page zoom or its outcome",
-    );
+    caps.document.find_in_page = if find_available {
+        WebFeatureStatus::Partial {
+            detail: "WebView2 text search, previous/next and count; no match rectangles".into(),
+        }
+    } else {
+        WebFeatureStatus::unsupported("this WebView2 runtime does not provide Find")
+    };
+    caps.document.page_zoom = WebFeatureStatus::Partial {
+        detail: "WebView2 controller zoom and immediate readback on the 25% to 500% ladder".into(),
+    };
     caps.document.page_capture = WebFeatureStatus::unsupported(
         "Scry's Inker adapter does not implement correlated page capture",
     );
@@ -26,18 +35,26 @@ pub(super) fn host_capabilities(mut caps: WebSurfaceCapabilities) -> WebSurfaceC
     );
     caps.downloads = projected_event_capability(
         caps.downloads,
-        "download requests are projected; destination decisions, lifecycle and controls are not",
+        "the host chooses a folder and reports transfer outcomes; pause and resume are unavailable",
     );
     caps.popups = projected_event_capability(
         caps.popups,
         "new-window requests are projected; popup-widget surfaces are not",
     );
-    caps.permissions = WebFeatureStatus::unsupported(
-        "Scry's Inker adapter does not retain permission requests or forward their answers",
-    );
-    caps.auth = WebFeatureStatus::unsupported(
-        "Scry's Inker adapter emits authentication diagnostics but does not forward credential answers",
-    );
+    caps.permissions = if permissions_available {
+        WebFeatureStatus::Partial {
+            detail: "WebView2 deferred decisions for named permissions when profile saving can be disabled".into(),
+        }
+    } else {
+        WebFeatureStatus::unsupported("deferred WebView2 permission decisions unavailable")
+    };
+    caps.auth = if authentication_available {
+        WebFeatureStatus::Partial {
+            detail: "deferred WebView2 challenge; server or proxy not distinguished, one-use answers only".into(),
+        }
+    } else {
+        WebFeatureStatus::unsupported("deferred WebView2 authentication unavailable")
+    };
     caps.context_menus = projected_event_capability(
         caps.context_menus,
         "context-menu position and link/image targets are projected; menu items and decisions are not",
@@ -53,7 +70,7 @@ pub(super) fn host_capabilities(mut caps: WebSurfaceCapabilities) -> WebSurfaceC
         "winit 0.30 does not identify pen versus touch in Turnstone's native input path",
     );
     caps.degradation_reasons.push(
-        "Turnstone uses captured textures on an owned offscreen HWND; keyboard/text is forwarded through CDP, native OS IME and native rehosting are not integrated".into(),
+        "Turnstone uses captured textures on an owned offscreen HWND; keyboard, preedit and commits use CDP; candidate geometry and native rehosting remain unavailable".into(),
     );
     caps
 }

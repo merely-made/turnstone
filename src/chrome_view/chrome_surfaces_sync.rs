@@ -28,8 +28,8 @@ impl ChromeSurfaces {
         let chrome = app.shell_chrome_config();
         let pointer_card = PointerCard::of(omnibar, chrome);
         // Only the `>` lane's command rows carry Keep/Drop.
-        let keep_states = (omnibar.open && omnibar.command_query().is_some())
-            .then(|| app.command_keep_states());
+        let keep_states =
+            (omnibar.open && omnibar.command_query().is_some()).then(|| app.command_keep_states());
         let rows: Vec<RowView> = omnibar
             .suggestions
             .iter()

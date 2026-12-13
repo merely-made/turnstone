@@ -1,0 +1,21 @@
+# Same loopback server, fresh profile and variables as browser_hosted_windows.
+# A URL-only target must not create another producer or fetch index.html.
+settle 24
+key escape
+open ${HOSTED_BASE}/link.html
+settle 60
+act Open in tile
+settle 60
+act Always open with ${HOSTED_LABEL}: ${HOSTED_BASE}
+settle 110
+assert snap browser-current-engine == ${HOSTED_ENGINE}
+click-at 320 305
+settle 65
+capture 01_offer
+assert snap suggestions ~ Keep link on Map
+assert snap suggestions ~ Open link in a new tile
+assert snap browser-current ~ /link.html
+assert snap browser-downloads-completed == 0
+assert snap host-surface-producers == 1
+key escape
+settle 10

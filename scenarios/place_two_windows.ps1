@@ -32,7 +32,7 @@
 # founder, joiner (phase 1), joiner-return and reader all read RESULT ok.
 #
 # T5c (reframe step 5, shared Knot document by projection): the founder is
-# given a one-document Knot vault (${Out}\founder\vault\field.knot) and
+# given a one-document Knot vault (${Out}\founder\vault\field.djot) and
 # TURNSTONE_KNOT_ROOT pointed at it FOR THE FOUNDER PROCESS ONLY, so only the
 # founder serves it on the place transport. ${FOUNDER_VAULT_URL} (a
 # file:///C:/... address with forward slashes, naming the vault DIRECTORY,
@@ -82,7 +82,7 @@ $founderDir = Join-Path $Out "founder"
 # before any process launches, same as the exchange pages below.
 $founderVaultDir = Join-Path $founderDir "vault"
 New-Item -ItemType Directory -Force -Path $founderVaultDir | Out-Null
-$founderVaultDocPath = Join-Path $founderVaultDir "field.knot"
+$founderVaultDocPath = Join-Path $founderVaultDir "field.djot"
 Set-Content -Path $founderVaultDocPath -NoNewline -Value @"
 # Shared field notes
 

@@ -20,18 +20,21 @@ use inker::{
     WebFeatureStatus, WebRequestId, WebSurfaceCapabilities, WebSurfaceEvent,
 };
 use weld_engine::{WeldFrame, WeldProducerFactory, WeldSurface};
-use welding::{CefRuntime, CefRuntimeConfig, CefSandboxMode, CefSurfaceConfig, CefSurfaceProducer};
-#[cfg(windows)]
 use welding::{
-    HostWgpuContext, PlatformCefConfig as WindowsCefConfig,
-    PlatformCefProducer as WindowsCefProducer,
+    CefRuntime, CefRuntimeConfig, CefSandboxMode, CefSurfaceConfig, CefSurfaceProducer,
+    HostWgpuContext,
 };
+#[cfg(windows)]
+use welding::{PlatformCefConfig as WindowsCefConfig, PlatformCefProducer as WindowsCefProducer};
+mod encoded;
+pub(super) mod popup;
+pub(super) use encoded::encoded_frame;
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub(super) use windows::initialize_runtime;
 #[cfg(windows)]
-pub(crate) use windows::{WeldSandboxRoute, set_sandbox_route};
+pub(crate) use windows::{WeldSandboxRoute, runtime_path, set_sandbox_route};
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -44,8 +47,8 @@ use winit::dpi::PhysicalSize;
 
 pub(super) struct TurnstoneWeldFactory {
     runtime: Arc<CefRuntime>,
-    #[cfg(windows)]
     host: HostWgpuContext,
+    download_dir: PathBuf,
 }
 
 impl TurnstoneWeldFactory {
@@ -53,10 +56,11 @@ impl TurnstoneWeldFactory {
         runtime: Arc<CefRuntime>,
         _device: wgpu::Device,
         _queue: wgpu::Queue,
+        download_dir: PathBuf,
     ) -> Self {
         Self {
             runtime,
-            #[cfg(windows)]
+            download_dir,
             host: HostWgpuContext::new(_device, _queue),
         }
     }
@@ -67,9 +71,9 @@ impl WeldProducerFactory for TurnstoneWeldFactory {
         &self,
         request: &inker::SurfaceSpawnRequest,
     ) -> Result<Box<dyn WeldSurface>, SurfaceError> {
-        let surface = weld_surface_config(request);
+        let surface = weld_surface_config(request, &self.download_dir);
         #[cfg(target_os = "macos")]
-        return macos::start_surface(&self.runtime, surface);
+        return macos::start_surface(&self.runtime, surface, self.host.clone());
         #[cfg(windows)]
         {
             let profile_dir = PathBuf::from(&request.profile.user_data_dir);
@@ -83,24 +87,32 @@ impl WeldProducerFactory for TurnstoneWeldFactory {
             let mut producer = WindowsCefProducer::new(
                 self.runtime.as_ref(),
                 WindowsCefConfig {
-                    surface: weld_surface_config(request),
+                    surface: weld_surface_config(request, &self.download_dir),
                 },
                 &self.host,
             )
             .map_err(weld_spawn_error)?;
             producer.set_visible(true).map_err(weld_spawn_error)?;
             Ok(Box::new(TurnstoneWeldSurface {
-                inner: Some(weld_engine::WeldingSurface::new(
-                    Box::new(producer),
-                    &surface,
-                )),
+                inner: Some(
+                    weld_engine::WeldingSurface::new(Box::new(producer), &surface)
+                        .with_popup_host(self.host.clone()),
+                ),
             }))
         }
     }
 }
 
-fn weld_surface_config(request: &inker::SurfaceSpawnRequest) -> CefSurfaceConfig {
+fn weld_surface_config(
+    request: &inker::SurfaceSpawnRequest,
+    download_dir: &Path,
+) -> CefSurfaceConfig {
     let mut surface = CefSurfaceConfig::default();
+    if let Err(error) = std::fs::create_dir_all(download_dir) {
+        tracing::warn!(%error, "could not prepare Weld download folder");
+    }
+    // Never silently substitute a different destination on failure.
+    surface.download_dir = Some(download_dir.to_path_buf());
     surface.initial_url = request.url.clone();
     surface.initial_size = PhysicalSize::new(request.width.max(1), request.height.max(1));
     surface.handle_permission_requests = true;
@@ -320,6 +332,48 @@ impl WeldSurface for TurnstoneWeldSurface {
         self.ready()?.finish_drag_source(position, operation)
     }
 
+    fn accepts_ime(&self) -> bool {
+        // The macOS pending producer has no browser to receive text yet.
+        self.inner.as_ref().is_some_and(WeldSurface::accepts_ime)
+    }
+
+    fn notify_ime(&mut self, event: inker::SurfaceImeEvent) -> Result<(), SurfaceError> {
+        self.ready()?.notify_ime(event)
+    }
+
+    fn poll_ime_composition(&mut self) -> Option<inker::SurfaceImeComposition> {
+        self.inner.as_mut()?.poll_ime_composition()
+    }
+
+    fn set_scale_factor(&mut self, scale: f32) -> Result<(), SurfaceError> {
+        #[cfg(target_os = "macos")]
+        if let Some(pending) = &mut self.pending {
+            pending.scale = Some(scale);
+            return Ok(());
+        }
+        self.ready()?.set_scale_factor(scale)
+    }
+
+    fn set_visible(&mut self, visible: bool) -> Result<(), SurfaceError> {
+        #[cfg(target_os = "macos")]
+        if let Some(pending) = &mut self.pending {
+            pending.visible = visible;
+            return Ok(());
+        }
+        self.ready()?.set_visible(visible)
+    }
+
+    fn acquire_popup(&mut self) -> Result<Option<inker::SurfacePopupFrame>, SurfaceError> {
+        match self.inner.as_mut() {
+            Some(surface) => surface.acquire_popup(),
+            None => Ok(None),
+        }
+    }
+
+    fn popup_rect(&self) -> Option<inker::SurfaceRect> {
+        self.inner.as_ref()?.popup_rect()
+    }
+
     fn notify_keyboard(&mut self, event: KeyboardEvent) -> Result<(), SurfaceError> {
         self.ready()?.notify_keyboard(event)
     }
@@ -420,7 +474,7 @@ fn host_capabilities(mut capabilities: WebSurfaceCapabilities) -> WebSurfaceCapa
     };
     capabilities
         .degradation_reasons
-        .push("popups, downloads and correlated snapshots await product controls".into());
+        .push("live child windows and correlated snapshots await product controls".into());
     capabilities
 }
 

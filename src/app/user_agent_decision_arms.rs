@@ -138,12 +138,17 @@ impl App {
         if !self.begin_decision(request, true) {
             return Vec::new();
         }
-        let Some(draft) = self
+        let Some((draft, may_remember)) = self
             .asks
             .request_id(request)
             .and_then(|id| self.asks.get(id))
             .and_then(|ask| ask.kind.decision())
-            .map(|decision| decision.authentication.clone())
+            .map(|decision| {
+                (
+                    decision.authentication.clone(),
+                    decision.may_remember_credentials(),
+                )
+            })
         else {
             return Vec::new();
         };
@@ -151,7 +156,7 @@ impl App {
             Effect::AnswerAuthenticationRequest {
                 request,
                 credentials: Some((draft.username, draft.password)),
-                remember_for_process: draft.remember_for_process,
+                remember_for_process: may_remember && draft.remember_for_process,
             },
             Effect::Redraw,
         ]
@@ -219,7 +224,7 @@ impl App {
         port: u16,
         realm: Option<String>,
         scheme: String,
-        is_proxy: bool,
+        is_proxy: Option<bool>,
     ) -> Vec<Effect> {
         let request = UserAgentRequestKey::new(node, id);
         let host = host.to_ascii_lowercase();
@@ -406,6 +411,51 @@ mod tests {
     }
 
     #[test]
+    fn ambiguous_authentication_shows_authority_and_refuses_process_memory() {
+        let mut app = App::test_stub();
+        let node = uuid::Uuid::new_v4();
+        let id = inker::UserAgentRequestId::new(12);
+        app.apply_update(Update::AuthenticationRequested {
+            node,
+            id,
+            host: "secure.example".into(),
+            port: 443,
+            realm: None,
+            scheme: "basic".into(),
+            is_proxy: None,
+        });
+        let request = UserAgentRequestKey::new(node, id);
+        let ask = app.asks.request_id(request).unwrap();
+        let decision = |app: &App| app.asks.get(ask).unwrap().kind.decision().unwrap().clone();
+        let prompt = decision(&app).decision.prompt();
+        assert!(prompt.contains("server or proxy secure.example:443"));
+        app.update(Action::ToggleAuthenticationMemory);
+        assert!(!decision(&app).authentication.remember_for_process);
+        let band = app.asks.band(AskAnchor::Tile(node)).unwrap();
+        let remember = band
+            .buttons
+            .iter()
+            .find(|button| button.control == DecisionControl::Remember)
+            .unwrap();
+        assert_eq!(remember.label, "Ask each time");
+        assert!(!remember.enabled);
+        app.asks
+            .get_mut(ask)
+            .and_then(|ask| ask.kind.decision_mut())
+            .unwrap()
+            .authentication
+            .remember_for_process = true;
+        let effects = app.update(Action::SubmitAuthentication { request });
+        assert!(matches!(
+            effects[0],
+            Effect::AnswerAuthenticationRequest {
+                remember_for_process: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
     fn authentication_secrets_are_redacted_and_absent_from_observation() {
         let mut app = App::test_stub();
         let node = uuid::Uuid::new_v4();
@@ -417,7 +467,7 @@ mod tests {
             port: 443,
             realm: Some("private".into()),
             scheme: "basic".into(),
-            is_proxy: false,
+            is_proxy: Some(false),
         });
         app.update(Action::InsertAuthentication("private-user".into()));
         app.update(Action::FocusAuthenticationField(

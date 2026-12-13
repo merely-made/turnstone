@@ -60,7 +60,14 @@ impl Shell {
                 owned_family = true;
                 match knot.selector_point(selector) {
                     Ok(Some(local)) => {
-                        let point = (surface.rect.x + local.0, surface.rect.y + local.1);
+                        // Unlike ordinary panes, the content pool supplies the
+                        // session a logical viewport. Invert the conversion in
+                        // HostPlacement before routing this primary window hit.
+                        let scale = self.app.shell_chrome_config().layout_scale(0);
+                        let point = (
+                            surface.rect.x + local.0 * scale,
+                            surface.rect.y + local.1 * scale,
+                        );
                         if found.is_some()
                             || crate::surface::hit_test(&plan, self.app.focus, point.0, point.1)
                                 .is_none_or(|hit| hit.id != surface.id)

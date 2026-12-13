@@ -50,6 +50,7 @@ pub(super) struct TurnstoneScryFactory {
     id: u64,
     owner: ThreadId,
     host: HostWgpuContext,
+    download_dir: PathBuf,
     fences: Mutex<HashMap<PathBuf, Weak<Dx12FenceSynchronizer>>>,
 }
 
@@ -60,7 +61,12 @@ pub(super) struct TurnstoneScryEngine {
 }
 
 struct TurnstoneScryProducer {
+    // Unsubscribe before releasing the input queue or the native controller.
+    _input_navigation: shared_native_producer_new::InputNavigation,
     inner: ScryingProducer,
+    input: SharedNativeProducer,
+    find: scrying_engine::webview2::WebViewFind,
+    prompts: scrying_engine::webview2::WebViewPrompts,
     producer: Rc<RefCell<PlatformWebSurfaceProducer>>,
     // Keep the outer SurfaceFrame's borrowed fence handle valid as well as
     // the native producer's own retain. Importers retain their own clone.
@@ -70,6 +76,7 @@ struct TurnstoneScryProducer {
 /// Share only the owner-thread native producer. Keep the pinned adapter's
 /// forwarding, with a completion-driven keyboard queue for host event loops.
 /// Other native APIs retain trait defaults.
+#[derive(Clone)]
 struct SharedNativeProducer(
     Rc<RefCell<PlatformWebSurfaceProducer>>,
     Rc<RefCell<KeyboardDispatchQueue>>,
@@ -82,7 +89,10 @@ const KEYBOARD_COMPLETION_TIMEOUT: Duration = Duration::from_secs(2);
 /// the callback. Waiting for completion preserves rawKeyDown/char/keyUp order.
 #[derive(Default)]
 struct KeyboardDispatchQueue {
-    pending: VecDeque<String>,
+    // The token holds no text, native view or queue. Late CDP callbacks
+    // identify their original document even after its commands are discarded.
+    document: Rc<()>,
+    pending: VecDeque<InputCommand>,
     in_flight: Option<Instant>,
     failure: Option<String>,
 }
@@ -116,11 +126,11 @@ mod spawn_error;
 use spawn_error::spawn_error;
 #[path = "scry/impl_surface_engine_for_turnstone_scry.rs"]
 mod impl_surface_engine_for_turnstone_scry;
-pub(super) mod page_media;
 #[path = "scry/impl_surface_producer_for_turnstone_scry.rs"]
 mod impl_surface_producer_for_turnstone_scry;
 #[path = "scry/mouse_pointer_input.rs"]
 mod mouse_pointer_input;
+pub(super) mod page_media;
 #[path = "scry/turnstone_scry_engine_new.rs"]
 mod turnstone_scry_engine_new;
 use mouse_pointer_input::mouse_pointer_input;
@@ -131,8 +141,10 @@ mod keyboard_dispatch_queue_enqueue;
 #[path = "scry/shared_native_producer_new.rs"]
 mod shared_native_producer_new;
 use keyboard_completion::keyboard_completion;
+mod ime;
 #[path = "scry/keyboard_commands.rs"]
 mod keyboard_commands;
+use ime::InputCommand;
 use keyboard_commands::keyboard_commands;
 #[path = "scry/keyboard_params.rs"]
 mod keyboard_params;

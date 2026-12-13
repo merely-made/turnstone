@@ -1,0 +1,11 @@
+# Authoring receipt
+
+{include="./included.md"}
+```
+The authored fallback remains visible if resolution is unavailable.
+```
+
+{eval="true"}
+```lua
+return 40 + 2
+```

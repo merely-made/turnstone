@@ -1,9 +1,0 @@
-# Authoring receipt
-
-```include file://fixture/included.md
-The authored fallback remains visible if resolution is unavailable.
-```
-
-```lua eval
-40 + 2
-```

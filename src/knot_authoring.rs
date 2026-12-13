@@ -135,6 +135,9 @@ struct Subscriber {
 
 pub(crate) struct KnotHub {
     directory: Option<PathBuf>,
+    evidence_root: Option<PathBuf>,
+    effect_checkpoints: Option<knot::KnotEffectCheckpointIndex>,
+    checkpoint_hooks: Mutex<Option<Arc<dyn crate::knot_document_surface::DocumentCheckpointHooks>>>,
     commands: HubSender,
     next_registration: AtomicU64,
 }
@@ -292,6 +295,18 @@ enum AuthoringRequest {
         expected_source: blake3::Hash,
     },
     Save,
+    KeepVersion,
+    ListVersions,
+    OpenVersion {
+        id: String,
+        label: String,
+    },
+    CompareVersion {
+        id: String,
+    },
+    ReleaseVersion {
+        id: String,
+    },
     Resolve,
     Run,
     Reload,
@@ -308,40 +323,19 @@ struct AuthoringState {
     requests: Vec<AuthoringRequest>,
     citations: Option<authoring_view::CitationSelection>,
     citation_inventory: std::cell::RefCell<CachedCitationInventory>,
+    citation_context: Option<(knot::KnotClipCitationIndex, String)>,
+    format: Option<knot_document::DocumentFormat>,
+    checkpoint_enabled: bool,
+    checkpoint_can_release: bool,
+    checkpoint_status: Option<String>,
+    kept_versions: Option<Vec<(String, String)>>,
+    opened_version: Option<(String, String, Vec<u8>, String)>,
+    kept_comparison: Option<String>,
     resolve_available: bool,
     run_available: bool,
     derived: Option<DerivedTextV1>,
     width: u32,
     height: u32,
-}
-
-struct CachedCitationInventory {
-    revision: blake3::Hash,
-    parsed: Result<crate::knot_saved_citations::Inventory, String>,
-}
-
-impl CachedCitationInventory {
-    fn parse(source: &str, revision: blake3::Hash) -> Self {
-        Self {
-            revision,
-            parsed: crate::knot_saved_citations::inventory_at_revision(source, revision),
-        }
-    }
-}
-
-impl AuthoringState {
-    fn with_citation_inventory<T>(
-        &self,
-        read: impl FnOnce(blake3::Hash, Result<&crate::knot_saved_citations::Inventory, &str>) -> T,
-    ) -> T {
-        let source = self.editor.source();
-        let revision = blake3::hash(source.as_bytes());
-        let mut cached = self.citation_inventory.borrow_mut();
-        if cached.revision != revision {
-            *cached = CachedCitationInventory::parse(source, revision);
-        }
-        read(revision, cached.parsed.as_ref().map_err(String::as_str))
-    }
 }
 
 type AuthoringView = Box<dyn AnyView<AuthoringState, (), GenetCtx, GenetElement>>;
@@ -369,7 +363,14 @@ pub struct KnotDocumentSession {
     layout: crate::ui::RetainedLayout,
     scroll: crate::ui::PaneScroll,
     text_drag: Option<genet_scripted_dom::NodeId>,
+    checkpoint: Option<authoring_checkpoints::AuthoringCheckpoints>,
 }
+
+#[path = "knot_authoring/authoring_citation_context.rs"]
+mod authoring_citation_context;
+use authoring_citation_context::CachedCitationInventory;
+#[path = "knot_authoring/authoring_checkpoints.rs"]
+mod authoring_checkpoints;
 
 #[cfg(test)]
 #[path = "knot_authoring/tests.rs"]

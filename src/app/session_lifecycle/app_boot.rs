@@ -84,6 +84,7 @@ impl App {
             pane_search: Default::default(),
             kept_copies: Default::default(),
             research: Default::default(),
+            document_versions: Default::default(),
             research_search: Default::default(),
             saved_readers: Default::default(),
             research_clip_readers: Default::default(),

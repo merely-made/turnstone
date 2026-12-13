@@ -192,6 +192,14 @@ pub struct Shell {
     /// the producer; each node's content holds its non-Send live handle, and
     /// the shell keeps the imported frame cache.
     pub(super) surface_engines: inker::SurfaceEngineRegistry,
+    // Process owners outlive device generations. Neither token holds a wgpu device.
+    #[cfg(all(feature = "weld", windows))]
+    pub(super) weld_runtime: Option<Arc<welding::CefRuntime>>,
+    #[cfg(all(
+        feature = "servo",
+        any(windows, target_os = "macos", target_os = "linux")
+    ))]
+    pub(super) servo_recovery: Option<graft_engine::servo::ServoRecoveryHandle>,
     /// Mailbox fallback cadence until producers expose an event-loop wake hook.
     pub(super) surface_poll_clock: surface_poll::SurfacePollClock,
     pub(super) document_clock: content_pool::DocumentClock,
@@ -240,6 +248,7 @@ pub struct Shell {
     /// neither file authority nor vault keys; it only queues endpoint intents.
     pub(super) knot_clip: Option<crate::knot_authoring::KnotClipHandle>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
+    pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,
     pub(super) reader_quotes: saved_reader_quotes::SavedReaderQuotes,
     #[cfg(feature = "authoring")]

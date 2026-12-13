@@ -26,7 +26,7 @@ fn closed_note_lookup_uses_only_admitted_files_and_the_full_target() {
     fs::create_dir(&root).unwrap();
     let (fixture, target) = crate::knot_saved_citations::tests::fixture();
     let first = root.join("first custom name.djot");
-    let second = root.join("second.knot");
+    let second = root.join("second.djot");
     let same_words = root.join("same words, other range.djot");
     let foreign = directory.path().join("outside.djot");
     let detached = root.join("not attached.djot");
@@ -58,6 +58,7 @@ fn closed_note_lookup_uses_only_admitted_files_and_the_full_target() {
         graph_instance,
         65536,
         &AtomicBool::new(false),
+        None,
     );
     assert_eq!(result.skipped, 0);
     assert!(!result.interrupted);
@@ -89,6 +90,7 @@ fn closed_note_lookup_uses_only_admitted_files_and_the_full_target() {
         graph_instance,
         65536,
         &AtomicBool::new(false),
+        None,
     );
     assert!(result.rows.is_empty());
     assert_eq!(result.skipped, 0);
@@ -102,7 +104,7 @@ fn lookup_marks_skipped_admitted_documents_without_counting_out_of_scope_paths()
     let (fixture, target) = crate::knot_saved_citations::tests::fixture();
     let saved = root.join("saved.djot");
     let malformed = root.join("malformed.djot");
-    let oversized = root.join("oversized.knot");
+    let oversized = root.join("oversized.djot");
     let max_bytes = fixture.len();
     fs::write(&saved, &fixture).unwrap();
     fs::write(&malformed, "```knot.clip.provenance\n{").unwrap();
@@ -126,6 +128,7 @@ fn lookup_marks_skipped_admitted_documents_without_counting_out_of_scope_paths()
         uuid::Uuid::new_v4(),
         max_bytes as u64,
         &AtomicBool::new(false),
+        None,
     );
     assert!(!result.interrupted);
     assert_eq!(result.skipped, 3);
@@ -142,7 +145,9 @@ fn hosted_file_urls_and_sizes_are_checked_as_bytes() {
     assert!(local_document_path(&format!("{address}?x=1")).is_none());
     assert!(local_document_path("https://example.test/note.djot").is_none());
     let markdown = Url::from_file_path(directory.path().join("a note.md")).unwrap();
-    assert!(local_document_path(markdown.as_str()).is_none());
+    assert_eq!(local_document_path(markdown.as_str()), Some(directory.path().join("a note.md")));
+    let retired = Url::from_file_path(directory.path().join("a note.knot")).unwrap();
+    assert!(local_document_path(retired.as_str()).is_none());
     assert!(read_note(&path, 4).is_none());
     assert_eq!(read_note(&path, 5).as_deref(), Some("café"));
 }

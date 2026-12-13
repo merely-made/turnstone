@@ -22,6 +22,7 @@ impl WebSurfaceProducer for SharedNativeProducer {
     }
     forward_native!(restart_capture_after_stall() -> Result<(), native::WebSurfaceError>);
     forward_native!(resize(size: PhysicalSize<u32>) -> Result<(), native::WebSurfaceError>);
+    forward_native!(set_visible(visible: bool) -> Result<(), native::WebSurfaceError>);
     forward_native!(set_offset(x: f32, y: f32) -> Result<(), native::WebSurfaceError>);
     forward_native!(
         send_mouse_input(event: native::MouseInput) -> Result<(), native::WebSurfaceError>

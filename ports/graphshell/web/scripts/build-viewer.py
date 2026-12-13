@@ -67,6 +67,41 @@ WEBGPU_COMPARISON = {
 ENGINE = ["physics-engine"]
 
 
+# Binaryen's size pass over each bound module (`--wasm-opt`, from the pinned
+# scripts/package-lock.json). The features match what rustc 1.99 emits for
+# wasm32-unknown-unknown, so the pass rewrites nothing it cannot read.
+WASM_OPT_FLAGS = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
+                  "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types",
+                  "--enable-multivalue"]
+
+
+# The read-only viewer ships no pattern-constrained forms, so Genet links no
+# regex engine for it (`genet_no_form_patterns`, about 115 KB gzip). Appended to
+# the web port's configured target rustflags, or to CARGO_ENCODED_RUSTFLAGS when
+# a caller replaces those.
+VIEWER_CFG = ["--cfg", "genet_no_form_patterns"]
+
+
+def viewer_rustflags():
+    """The environment and extra cargo arguments that add VIEWER_CFG once."""
+    env = dict(os.environ)
+    encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
+    if encoded is not None:
+        if "genet_no_form_patterns" not in encoded.split("\x1f"):
+            env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(filter(None, [encoded, *VIEWER_CFG]))
+        return env, []
+    return env, ["--config", "target.wasm32-unknown-unknown.rustflags=" + json.dumps(VIEWER_CFG)]
+
+
+def optimize(args, wasm):
+    """Run wasm-opt over a bound module in place, when the build asks for it."""
+    if not args.wasm_opt:
+        return None
+    command = [args.wasm_opt, *WASM_OPT_FLAGS, str(wasm), "-o", str(wasm)]
+    subprocess.run(command, check=True)
+    return command
+
+
 def build_physics_worker(args, web, target, out, assets, commands):
     """Build the physics Worker's wasm (seiche's engine, no actor) and package it
     with `physics/worker.js` as `<out>/physics/`, beside the route artifacts."""
@@ -83,6 +118,7 @@ def build_physics_worker(args, web, target, out, assets, commands):
     subprocess.run([args.wasm_bindgen, "--target", "web", "--remove-name-section",
                     "--out-name", "graphshell_physics", "--out-dir", str(physics_out), str(raw)],
                    check=True)
+    optimize(args, physics_out / "graphshell_physics_bg.wasm")
     glue = physics_out / "graphshell_physics.js"
     compact = physics_out / "graphshell_physics.min.js"
     subprocess.run([args.terser, str(glue), "--module", "--compress", "--mangle",
@@ -122,6 +158,8 @@ def main():
     parser.add_argument("--cargo", default="cargo")
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")
     parser.add_argument("--terser", default="terser", help="Terser CLI; install pinned scripts/package-lock.json dependencies")
+    parser.add_argument("--wasm-opt", help="Binaryen wasm-opt CLI (pinned in scripts/package-lock.json); "
+                             "runs its size pass over each bound module")
     parser.add_argument("--target-dir", type=Path)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--with-webgpu", action="store_true",
@@ -148,7 +186,9 @@ def main():
                    "--target-dir", str(target), "-j1"]
         if args.offline:
             command.append("--offline")
-        subprocess.run(command, cwd=web, check=True)
+        env, extra = viewer_rustflags()
+        command += extra
+        subprocess.run(command, cwd=web, env=env, check=True)
         commands[artifact] = command
         raw = target / "wasm32-unknown-unknown/viewer/graphshell_web.wasm"
         artifact_out = out / artifact
@@ -156,6 +196,7 @@ def main():
         subprocess.run([args.wasm_bindgen, "--target", "web", "--remove-name-section",
                         "--out-name", "graphshell_web", "--out-dir", str(artifact_out), str(raw)],
                        check=True)
+        optimize(args, artifact_out / "graphshell_web_bg.wasm")
         glue = artifact_out / "graphshell_web.js"
         glue_input_sha256 = hashlib.sha256(glue.read_bytes()).hexdigest()
         compact = artifact_out / "graphshell_web.min.js"
@@ -179,6 +220,9 @@ def main():
               "manifest_sha256": hashlib.sha256((web / "Cargo.toml").read_bytes()).hexdigest(),
               "minifiers": minifiers,
               "minifier_version": subprocess.check_output([args.terser, "--version"], text=True).strip(),
+              "wasm_opt": ({"command": WASM_OPT_FLAGS, "version": subprocess.check_output(
+                  [args.wasm_opt, "--version"], text=True).strip()} if args.wasm_opt else None),
+              "viewer_cfg": VIEWER_CFG,
               "sizes": rows, "all_caps_pass": all(r["cap_pass"] for r in rows.values())}
     (out / "viewer-delivery.json").write_text(json.dumps(report, indent=2) + "\n")
     require_budget(rows)

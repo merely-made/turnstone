@@ -19,7 +19,7 @@ fn editable_projection_fixture(
 ) -> EditableTextV1 {
     EditableTextV1 {
         address: address.to_owned(),
-        media_type: "text/vnd.knot".to_owned(),
+        media_type: "text/vnd.djot".to_owned(),
         encoding: chirograph::TextEncoding::Utf8,
         source: "# Field\n".to_owned(),
         base_token,
@@ -82,6 +82,28 @@ fn file_address(path: &Path) -> String {
     #[cfg(not(windows))]
     {
         format!("file://{}", path.to_string_lossy())
+    }
+}
+
+#[test]
+fn guarded_save_without_a_change_does_not_wait_for_a_revision_bell() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("field.djot");
+    fs::write(&path, "Same").unwrap();
+    let (hub, _) = KnotHub::host(
+        HostedKnot::Directory {
+            root: temp.path().to_owned(),
+        },
+        None,
+        None,
+        65536,
+        Arc::new(|| {}),
+    )
+    .unwrap();
+    let mut probe = HubProbe::open(hub, &file_address(&path)).unwrap();
+    for source in ["Same", "Changed", "Changed"] {
+        assert_eq!(probe.save(source).unwrap(), source);
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
     }
 }
 
@@ -228,3 +250,6 @@ mod saved_selection_from_embedded_pool_pointer_gesture_cases;
 mod sharing_rewrites_a_locally_held_document_to_its_cases;
 #[path = "tests/note_scroll_cases.rs"]
 mod note_scroll_cases;
+#[cfg(feature = "authoring")]
+#[path = "tests/kept_version_cases.rs"]
+mod kept_version_cases;

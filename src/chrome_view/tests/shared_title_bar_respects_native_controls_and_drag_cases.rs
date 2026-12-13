@@ -324,7 +324,10 @@ fn active_fetch_switches_reload_to_stop_and_projects_link_preview() {
         );
         // The hovered link's target reads in the status row (D10).
         let status = dom.all_with_class(dom.document(), "whereami");
-        assert!(dom.outer_html(status[0]).contains("gemini://capsule.test/prospective"));
+        assert!(
+            dom.outer_html(status[0])
+                .contains("gemini://capsule.test/prospective")
+        );
     }
     assert_eq!(
         browser_button_intents(&mut chrome),

@@ -141,8 +141,20 @@ impl DecisionAsk {
         self.authentication.active_mut().pop().is_some()
     }
 
+    /// Whether a sign-in may be remembered until the app closes: only when
+    /// the engine said whether a server or a proxy is asking.
+    pub fn may_remember_credentials(&self) -> bool {
+        matches!(
+            self.decision,
+            PendingUserAgentDecision::Authentication {
+                is_proxy: Some(_),
+                ..
+            }
+        )
+    }
+
     pub fn toggle_remember(&mut self) -> bool {
-        if !self.accepts_text() {
+        if !self.accepts_text() || !self.may_remember_credentials() {
             return false;
         }
         self.authentication.remember_for_process = !self.authentication.remember_for_process;

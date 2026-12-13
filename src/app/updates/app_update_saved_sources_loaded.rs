@@ -111,6 +111,13 @@ impl App {
                 if !current {
                     return browse::apply_page(&mut self.graph_runtimes, node, url, result);
                 }
+                // A document fetch can race a switch to an engine that owns
+                // navigation and downloads. Its network error cannot close that
+                // producer, nor may its attachment replace the referring page.
+                let hosted = self.node_uses_web_surface(node);
+                if hosted && result.is_err() {
+                    return Vec::new();
+                }
                 // Use this request's progress for acquisition context the
                 // terminal response does not supply.
                 let observed = matches!(
@@ -136,6 +143,9 @@ impl App {
                     let base = effective_url.unwrap_or(&url);
                     crate::download::page_disposition(fetched, Some(base))
                 }) {
+                    Some(crate::download::PageDisposition::Download) if hosted => {
+                        return Vec::new();
+                    },
                     Some(crate::download::PageDisposition::Download) => {
                         return self.begin_download(node, url, result.expect("checked success"));
                     },

@@ -8,7 +8,10 @@ impl Shell {
         &mut self,
         node: uuid::Uuid,
         url: &str,
-        OpenedContentController { mut controller, source }: OpenedContentController,
+        OpenedContentController {
+            mut controller,
+            source,
+        }: OpenedContentController,
         route: pelt_core::PeltRoute,
         fetch_subresources: bool,
     ) -> Update {
@@ -25,15 +28,16 @@ impl Shell {
         // is reported, not synthesized).
         let report = session.inspect();
         let lineage = report.as_ref().and_then(|report| {
-            report.lineage.as_ref().map(|lineage| {
-                crate::content::ExtractionLineageFacts {
+            report
+                .lineage
+                .as_ref()
+                .map(|lineage| crate::content::ExtractionLineageFacts {
                     tool: lineage.tool.clone(),
                     version: lineage.version.clone(),
                     selector: lineage.selector.clone(),
                     score: lineage.score,
                     block_count: lineage.block_count,
-                }
-            })
+                })
         });
         let facts = crate::content::ContentFacts {
             engine: route.decision.engine_id.clone(),
@@ -69,6 +73,8 @@ impl Shell {
         // node's one content entry, so what the shell
         // kept beside the surface retires with it.
         if self.content_sessions.has_surface(&node) {
+            self.withdraw_user_agent_requests(node, "surface-replaced");
+            self.interrupt_hosted_downloads(node);
             self.retire_surface_semantics(node);
             self.surface_find_requests.remove(&node);
             self.retire_surface_extras(node);
@@ -92,6 +98,19 @@ impl Shell {
     pub(super) fn effect_spawn_content(&mut self, effect: Effect) {
         match effect {
             Effect::SpawnContent { node, url } => {
+                let content_type = self
+                    .app
+                    .content
+                    .fetched(node, &url)
+                    .and_then(|document| document.content_type.as_deref());
+                if inker::engine::is_retired_knot_format(&url, content_type) {
+                    let effects = self.app.apply_update(Update::ContentFailed {
+                        node,
+                        error: inker::engine::RETIRED_KNOT_FORMAT.into(),
+                    });
+                    self.run_effects(effects);
+                    return;
+                }
                 // Resolve private saved-source addresses before the ordinary
                 // host visit, retained-clip, or fetch paths can claim them.
                 let saved_source_namespace = url::Url::parse(&url).ok().is_some_and(|parsed| {
@@ -241,12 +260,7 @@ impl Shell {
                 } else {
                     clip.as_ref()
                         .map(|_| crate::retained_clip::ENGINE_ID.to_string())
-                        .or_else(|| {
-                            self.app
-                                .browser
-                                .get(node)
-                                .and_then(|b| b.viewer_override.clone())
-                        })
+                        .or_else(|| self.app.page_or_origin_viewer(node, &url))
                         .or_else(|| {
                             crate::nomadnet::is_micron_address(&url)
                                 .then(|| crate::nomadnet::ENGINE_ID.to_string())
@@ -298,10 +312,10 @@ impl Shell {
                 let route_source = if mod_pin.is_none()
                     && request.pinned_engine.as_deref() == Some(decision.engine_id.as_str())
                 {
-                        pelt_core::PeltRouteSource::UserOverride
-                    } else {
-                        pelt_core::PeltRouteSource::Automatic
-                    };
+                    pelt_core::PeltRouteSource::UserOverride
+                } else {
+                    pelt_core::PeltRouteSource::Automatic
+                };
                 #[cfg(feature = "scripted-webgl")]
                 if let Some(scripted) = &self.scripted_webgl
                     && super::super::scripted_webgl::is_scripted_engine(&decision.engine_id)

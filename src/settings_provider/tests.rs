@@ -345,10 +345,11 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 31);
+    assert_eq!(specs.len(), 40);
     // After the six application rows come the two drawer numbers (D34) and
     // the four placement rows that left the Panes menu, then the four Omnibar
-    // rows (D22), then one row for each browser chord (D24).
+    // rows (D22), the nine document history rows, then one row for each
+    // browser chord (D24).
     let ids = |range: std::ops::Range<usize>| -> Vec<&str> {
         specs[range].iter().map(|spec| spec.id.as_str()).collect()
     };
@@ -357,9 +358,20 @@ fn application_projection_describes_owner_axes_and_controls() {
         ids(8..12),
         ["chrome.rail.visible", "chrome.tabs.visible", "chrome.toolbar.edge", "chrome.tabs.edge"]
     );
-    assert!(specs[16..29].iter().all(|spec| spec.id.starts_with("chords.browser.")));
-    assert_eq!(specs[29].id, "chrome.map.label_limit");
-    assert_eq!(specs[30].id, "chrome.overview.opens_in", "the Overview placement closes the page");
+    let history = &specs[16..25];
+    assert_eq!(
+        history.iter().map(|spec| spec.id.as_str()).collect::<Vec<_>>(),
+        [
+            "history.save", "history.macro", "history.batch", "history.close",
+            "history.citations", "history.verification", "history.computations",
+            "history.includes", "history.lookups",
+        ]
+    );
+    assert!(history.iter().all(|spec| spec.control == SettingControl::Toggle
+        && spec.movement == SettingMovement::LocalOnly));
+    assert!(specs[25..38].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert_eq!(specs[38].id, "chrome.map.label_limit");
+    assert_eq!(specs[39].id, "chrome.overview.opens_in", "the Overview placement closes the page");
     let omnibar = ids(12..16);
     assert_eq!(
         omnibar,

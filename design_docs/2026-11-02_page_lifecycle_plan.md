@@ -43,6 +43,41 @@ One named recipient, one chosen document, individually chosen saved-source attac
 
 ### O2. L-P5 and deliberate attachment sharing
 
+**Document checkpoints (2026-12-13, in progress):** apply
+`mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P2–P4.
+A private checkpoint is not a shared attachment. Bind clip provenance and
+passage selectors to the retained source revision rather than relying on a
+`knot.clip.provenance` block in the author's file. When claiming offline
+interpretation, include the capture, schema digests and actual required
+vocabulary/context bytes under [kept-source D7 and D8](2026-12-02_kept_source_interpretation_plan.md).
+Verify with live services stopped. A missing dependency must block that
+claim. Derive a separately filtered export and qualify it against the
+redaction checks below. Count surviving checkpoint dependencies among O3's
+live roots even after the original capture is removed.
+
+For checkpoint D7 and D12, apply the capture-time profile and overrides. Retain the selected result itself, its method, settings
+and exact inputs as evidence. A retained verification is what was checked
+then, not a current trust verdict. Reopen after changing the verifier and
+withdrawing an input from live use. Distinguish the old result from a new
+check and respect current access. Do not restore retired attachments or
+publish the evidence simply by restoring the document.
+
+D10–D11: O3 must count pending capture holds as well as admitted versions.
+Release of one automatic claim cannot reap a shared source, retained input
+or a manual version's base. Test an offline peer receiving the release after
+the original page is gone. Verify local eviction remains distinct from release.
+
+D19–D22: retain independent citation, publication and manual holds after
+automatic thinning. Test two claimants of the same capture, release by one
+and a rejected cross-owner release. A failed new capture at quota does not
+authorize removing the surviving hold. Preserve historical verification
+evidence without automatically repeating the check.
+
+D14 and D16: check current authority and historical grants before exporting
+the selected RDF. Compare the fresh import with the disclosed dataset. Test
+that private queue contents, unselected attachments and withheld evidence
+do not reappear through graph names, nested triple terms or provenance.
+
 Engram export of a node with captures and a note carries neither unless chosen and states what it redacted; a chosen attachment goes through place authority as its own durable operation; capture envelopes and annotation facets join `RedactionPolicy` as default-off fields in Mere, not a Turnstone-side filter (L265-278, L968-973, L1157-1160). `RedactionPolicy` and `graph_codicil` do not appear in `src/`. A private capture list is not a shared collection.
 
 **Done when:** the L-P5 done-condition (L265-278) holds with reader refusal and withdrawal qualified.

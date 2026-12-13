@@ -397,7 +397,7 @@ Mark was asked how the Omnibar shows a pane's published search, and was offered 
 | Resident and co-op graphs (`Chirograph` / `Djinn`) | Native Turnstone `Map` + `Inspect` + `Arrange` + `Trail` over a `Chirograph` / `MereRouteSession` adapter publishing `GRAPH \| MEMBER` to `ContextIndex`. | `PortableCardV1` detail rows, `chirograph` JSON-Schema `Record actions` forms, and `coop::OwnerPanel` / `Invited graph` handshake from [src/resident_graph.rs](../src/resident_graph.rs). | Mounting `MereView`'s inner toolbar, layout buttons, and `104px` detail slab inside Turnstone (`mere-view` stays a CLI/host test fixture in `graphshell/host`). |
 | Capture, history, and goal traversal (`Keep` + `Trail`) | Eidetic `capture` (sealed bytes/claims) + `incipit_session::access::AccessRecord` and `graphshell_rdf_trail` (`H-A`). | `goal_surface` and `link_inspection` lifted across local and resident graphs; `ports/graphshell/src/capture.rs` retained solely as the Companion extension batch-intake adapter writing `AccessRecord`s. | `BrowsingTrace/v1` as a live parallel history store (keep import-only migration); resident-only lock-in of `goal_surface`. |
 | Theme and stylesheet pipeline (`Tabard`) | Turnstone `ApplicationSettingsProvider` + `LiveSettingsHandle` + `themed_sheet` ([src/ui/cambium_sheet.rs](../src/ui/cambium_sheet.rs)). | `ports/graphshell/src/appearance.rs` CSS-role fallback and custom-mode resolution rules merged into `tabard` / `cambium` where missing. | Static `cambium_shell_sheet()` on live `Roster`/`Inspector`/`Arrange` panes; hardcoded dark RGBs in `ui.rs`; `ports/graphshell/src/appearance.rs`. |
-| Djot guest blocks and Alembic workshop | `block_pane.rs` + `block_editing.rs` (`PaneHost` trait lifted to `graphshell/host`) for Djot blocks; [src/alembic_workshop.rs](../src/alembic_workshop.rs) for Alembic. | `woodshed_passage` block integration, `vector-sheet` `SheetLeaf` painting in Turnstone's Djot/Knot lane, and any missing sealed-epoch lease test from `GraphshellWorkshop`. | Standalone `graphshell-alembic` binary and `ports/graphshell/src/alembic_workshop.rs`. |
+| Djot guest blocks and Alembic workshop | `block_pane.rs` + `block_editing.rs` (`PaneHost` trait lifted to `graphshell/host`) for Djot blocks; [src/alembic_workshop.rs](../src/alembic_workshop.rs) for Alembic. | `woodshed_passage` block integration, `vector-sheet` `SheetLeaf` painting in Turnstone's Djot lane, and any missing sealed-epoch lease test from `GraphshellWorkshop`. | Standalone `graphshell-alembic` binary and `ports/graphshell/src/alembic_workshop.rs`. |
 
 ## Module disposition for `ports/graphshell`
 
@@ -500,15 +500,71 @@ Wire `incipit::roster` (`build_link_rows`, `build_subgraph_rows`, `build_field_r
 - **Done when:** all `Roster` tabs (`Nodes`, `Links`, `Subgraphs`, `Fields`, and `Query`/`Table`) render live graph data with working column sorting and zero horizontal clipping across `320px`–`1200px`, and `Arrange` applies backdrops, context rules, Crystal/Partition zoom, and live dynamics/refusal readouts.
 
 ### P5. Progressive provenance, canvas/tile legibility, and Djot guest blocks
-Render sealed citations and saved-source links as human provenance chips with expandable `Evidence & Digests` disclosures, hide `: none` Inspector rows behind `Show empty fields`, enable density-adaptive canvas labels (`<= 40` visible nodes), add persistent Tile Identity Bars and warm paper fallback in `Read`, mount `block_pane` (`vector-sheet`, `block-adapter`, `woodshed_passage`) in Turnstone's Djot/Knot lane, and complete `AccessRecord` chronology unification (`H-A`).
+Render sealed citations and saved-source links as human provenance chips with expandable `Evidence & Digests` disclosures, hide `: none` Inspector rows behind `Show empty fields`, enable density-adaptive canvas labels (`<= 40` visible nodes), add persistent Tile Identity Bars and warm paper fallback in `Read`, mount `block_pane` (`vector-sheet`, `block-adapter`, `woodshed_passage`) in Turnstone's Djot lane, and complete `AccessRecord` chronology unification (`H-A`).
 - **Built so far:** `InspectorPane` collapses secondary `: none` rows behind `"Show N empty fields"` (`aria-expanded`) while keeping empty-state `"Focused node"` / `"Content state"` visible (`dbaa31d9`).
 - **Still owed:**
   1. **Human provenance chips & `Evidence & Digests` disclosure:** format sealed citations ([src/shell/reader_note_citations.rs](../src/shell/reader_note_citations.rs)), `mere://saved-source/sealed-v1/...` links, and raw digests (`ni:///sha-256`, `blake3`, UUIDs) across reader, Knot notes, and Inspector as human provenance chips (`title · host · timestamp · badge`) with digests collapsed behind `Evidence & Digests` + one-click citation copy.
   2. **Density-adaptive `Map` node labels:** built 2026-12-10 (see Progress). Left: labels scale with the node's zoom, so a zoomed-out Map shows them very small.
   3. **Persistent Tile Identity Bars & warm paper fallback in `Read`:** replace bare singleton headers in `WorkbenchPane` with persistent `[emblem] Title · host  [Aa] [Find] [×]` identity bars (updating `singleton_cells_hide_strips_and_keep_one_header_close_per_reading` to the new contract) and supply a warm-neutral paper/ink fallback for unstyled `genet.livery` pages. The paper fallback is its own plan (D50); a draft with its open forks is at `Code/testing/turnstone/synthesis/lane/d50_paper_fallback_plan_draft.md`, not yet filed.
-  4. **Djot guest blocks (`vector-sheet`, `block-adapter`, `woodshed_passage`):** integrate lifted guest-block editing and `SheetLeaf` rendering with Turnstone's Djot/Knot authoring path (see Open question on `knot_document` integration vs. standalone `block_pane`).
+  4. **Djot guest blocks (`vector-sheet`, `block-adapter`, `woodshed_passage`):** integrate lifted guest-block editing and `SheetLeaf` rendering with Turnstone's Djot authoring path (see Open question on `knot_document` integration vs. standalone `block_pane`).
   5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import.
 - **Done when:** reader/note citations display human provenance chips with digests collapsed by default, a 15-node `Map` labels every non-overlapping node, split and singleton `Read` tiles display per-tile identity bars and paper fallback, native Turnstone edits and previews a Djot guest block, and `BrowsingTrace/v1` is import-only.
+
+#### P5 document actions (2026-12-13, in progress)
+
+Receive `mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P1–P5
+and Graphshell engine binding E6. Offer Save, Keep version, inspect, edit from
+history, restore and the two export choices through the document owner.
+Match the tile and Inspector to one retained revision. Distinguish unavailable
+bodies from a lost binding and a saved file from successful retention.
+
+Under D6–D8 label a digest-only observation separately from a kept version
+that needs fetching. In the Inspector, distinguish recorded interpretations
+from current evaluations. Restore the document and its own facets together
+through E6. Show incoming, outgoing and passage differences in a separate
+review. Test an external edit during review, a removed incoming link and
+restart during restore. A new link or changed neighbor is never overwritten
+merely because the old value is in the historical Inspector.
+
+Under D9–D12 keep open observational. Share the first accepted edit's
+identity across showings. Save As creates a descendant; Export file does
+not. Show pending retention only after durable capture, and distinguish it
+from completion and failure. Test immediate exit, restart and late results
+after navigation. Keep manual versions outside automatic thinning. Expose
+the domain's thinning and interpretation settings, per-user overrides and
+explicit additions. A later change of settings cannot change a pending job. An
+explicit Keep before editing establishes identity without a source write.
+
+D13–D16: show held proposals on the person's paired devices and revalidate
+before applying once. Keep the queue out of shared document history. A grant
+to current group content does not automatically unlock earlier versions.
+Present native effect declarations without transferring consent. Offer
+RDF export of a disclosed kept selection separately from source or bundle
+export. Reopen on a fresh host and verify named graph scope, a passage join,
+two asserters and independent withdrawal. Reject a lossy format choice;
+the existing workspace trail receipt does not qualify this new path.
+
+D17–D22: follow proven moves and ask about ambiguous history. If the
+native write succeeds at retention quota, show “Saved, version not kept”
+and recovery, not a pending upload. Show the affected claimant on release.
+Exercise equal and opposing decisions from offline devices, including
+reconciliation after an edit has landed. Use the domain's configurable
+trigger and thinning defaults; a dirty close captures without writing the
+file. Retain completed signature checks and passage resolutions as evidence
+by default, with lexical lookups only on request.
+
+Align both address selection and surface admission for local Djot and
+Markdown. Retire `.knot` and its MIME routes with explicit refusal. Keep
+application and action identities separate from file type. This does not
+decide the guest-block host question below. Replace the old `field.knot`
+scenario with a native fixture and actual native effect dispatch; changing
+the extension alone misses parser and dispatch differences.
+
+**Done when:** exercise both formats through real local tiles on the pinned
+dependencies. Verify exact saved bytes, dirty checkpoint and base after
+restart, rejection of stale completions, independent historical Inspector
+and safe return to live. Require actual included and evaluated output with
+consent, denial without execution, and a legacy file left untouched.
 
 ### P6. Shrink `ports/graphshell` to thin web presenter and Companion extension
 Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.rs`, remaining superseded native desktop binaries, and the duplicated `web_tree` chrome/panel modules superseded by `graphshell/host`, leaving `ports/graphshell/web` as the WebGL2 site viewer (`T7`) and `Turnstone Companion` extension (`H5r`).
@@ -531,7 +587,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - **P4 — what Arrange's remaining controls act on (item 3):** assessed against the tree 2026-12-10 (`Code/testing/turnstone/synthesis/lane/lane-21-arrange-assessment.md`, thirteen questions). Projection compile and compare, Crystal, Partition zoom, context rules and the web port's `Swatch axes` all work on a compiled projection of a loaded product (`SavedProduct` over a host dataset), which native Turnstone does not hold; its only dataset is the Roster Table's three text columns. That is one prerequisite, not six: build a native draft and dataset from the live graph, load a `HostDatasetV1`, or defer with the `Subgraphs` question below. Then: whether a projection result previews or applies to the live Map. Two parts need no projection. The content backdrop is one flag on the `Canvas` (session-only, saved with the scene, or a setting?). The dynamics readout answers for one selected member after a canvas write that arms a trace window, with wording that lives in `ports/graphshell`: show it for the selection automatically or behind the web port's `Explain selected dynamics` button, what to show with none or several selected, and whether the wording is lifted into `graphshell-host` first. `scene marks` is not a control in the web port; say what item 3 means by it.
 - **P4 — promoted links on Roster's link rows (item 2):** `graphshell_host::promoted_links` reads any graph, but native Turnstone has no command that promotes a link, so rows would show only for graphs that arrive with promoted links. Show drift as a column, a mark on the row, or an `Inspect` section, and does Turnstone get the promote and withdraw commands?
 - **P4 — Fold sources in `Subgraphs` (D5), and `Query` vs. `Table` tab in `Roster`:** Turnstone already persists native selection folds on `Canvas::fold_records()` ([src/app/fold_arms.rs](../src/app/fold_arms.rs), `view-intent.json`), while `ports/graphshell/src/web_tree/grouping.rs` renders relation-membership folds from `scenomise::host_dataset::folds::FoldViewState` over a `HostDatasetV1`. Should `Subgraphs` list `Canvas::fold_records()` on live Turnstone graphs (plus relation-membership folds when active) ahead of `SubgraphRef` rows? And should `Query` (`mere_view::query`) mount as a sixth `Roster` tab beside `Table` (`ProjectionTable`), or merge with `Table`?
-- **P5 — Djot guest blocks (`block_pane` vs. `turnstone.knot-document`):** Turnstone already ships Djot/Markdown/Knot editing via [src/knot_document_surface.rs](../src/knot_document_surface.rs) (`knot_document`) and [src/knot_authoring.rs](../src/knot_authoring.rs), while `ports/graphshell/src/block_pane.rs` (2,048 lines) is a separate Djot editor + Wasm `block-adapter` + `vector-sheet` `SheetLeaf` + `woodshed_passage` surface. Should guest-block adapters (`block-adapter`, `SheetLeaf`, `woodshed_passage`) embed into `knot_document` / `knot_authoring` so Turnstone keeps a single Djot authoring surface, or mount `block_pane` as a separate pane kind? **Undecided (2026-12-04):** no ruling recorded. Until Mark rules, neither surface is the settled home for guest blocks, and work that assumes Knot hosts guest blocks (or that `block_pane` does) should wait on this question.
+- **P5 — Djot guest blocks (`block_pane` vs. `turnstone.knot-document`):** The local route currently admits Djot and legacy `.knot`, but omits Markdown (see [the suffix check](../src/knot_authoring/is_knot_address.rs)); editing runs via [src/knot_document_surface.rs](../src/knot_document_surface.rs) (`knot_document`) and [src/knot_authoring.rs](../src/knot_authoring.rs), while `ports/graphshell/src/block_pane.rs` (2,048 lines) is a separate Djot editor + Wasm `block-adapter` + `vector-sheet` `SheetLeaf` + `woodshed_passage` surface. Should guest-block adapters (`block-adapter`, `SheetLeaf`, `woodshed_passage`) embed into `knot_document` / `knot_authoring` so Turnstone keeps a single Djot authoring surface, or mount `block_pane` as a separate pane kind? **Undecided (2026-12-04):** no ruling recorded. Until Mark rules, neither surface is the settled home for guest blocks, and work that assumes Knot hosts guest blocks (or that `block_pane` does) should wait on this question.
 - **P6 — Headless protocol peer/probe binaries in `ports/graphshell/src/bin/`:** Alongside `graphshell_coop.rs` and five standalone GUI fixture bins (`goal_surface_host`, `moot_resources_host`, `g1_receipt`, `g4_sessions`, `personae_vault`), `ports/graphshell/src/bin/` holds six headless protocol peer/probe binaries (`g5_peer`, `h6_transfer_peer`, `h7_sync_peer`, `c4_webrtc_host`, `h4f_agent_probe`, `n4_policy_receipt`). Should P6 relocate those headless peer/probe harnesses into `graphshell/host` test/example targets, or leave them in `ports/graphshell` until their `H6`/`H7`/`N4` gates in [the Graphshell host plan](2026-10-28_graphshell_host_plan.md) close while retiring all GUI binaries?
 
 ## Findings
@@ -548,7 +604,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-01: Turnstone already persists native selection folds on `cartography::canvas::Canvas::fold_records()` ([src/app/fold_arms.rs](../src/app/fold_arms.rs), [src/scene_state.rs](../src/scene_state.rs), `view-intent.json`), while the relation-membership fold state in `ports/graphshell/src/host_dataset_view.rs` comes from `scenomise::host_dataset::folds::FoldViewState` (already in `graphshell/crates/scenomise`).
 - 2026-12-01: `mere_view::query` (`QueryViewSpec`, `QueryProjection`, `save_spec`, `freeze_view`) already lives in `graphshell/host/crates/cambium/mere-view`; `ports/graphshell/src/query_views.rs` holds only `save_with_access`, `QueryFreezeCorrelation`, and projection mark application over `GraphshellApp<B>`.
 - 2026-12-01: [src/ui/omnibar_mode.rs](../src/ui/omnibar_mode.rs) defines twelve `OmnibarMode` variants: four navigation/recall lanes (`Address`, `CapturedPages`, `SavedSources`, `CatalogueSites`), two status filters (`PlaceStatus`, `PackStatus`), two free-text prompts (`RenameSession`, `Place`), and six smolweb/Gemini protocol and trust ceremonies (`SmolwebInput`, `SmolwebSubmission`, `MicronForm`, `SmolwebSubmissionResult`, `GeminiIdentity`, `GeminiTrust`).
-- 2026-12-01: Turnstone already mounts Djot/Markdown/Knot authoring through [src/knot_document_surface.rs](../src/knot_document_surface.rs) (`knot_document`) and [src/knot_authoring.rs](../src/knot_authoring.rs), separate from the 2,048-line Djot + `block-adapter` + `SheetLeaf` editor in `ports/graphshell/src/block_pane.rs`.
+- 2026-12-01 (routing corrected 2026-12-12): Turnstone mounts local Djot and legacy `.knot` authoring through [src/knot_document_surface.rs](../src/knot_document_surface.rs) (`knot_document`) and [src/knot_authoring.rs](../src/knot_authoring.rs), separate from the 2,048-line Djot + `block-adapter` + `SheetLeaf` editor in `ports/graphshell/src/block_pane.rs`.
 - 2026-12-01: [src/trail_memory.rs](../src/trail_memory.rs) and [src/trail_memory/recall_index_mint.rs](../src/trail_memory/recall_index_mint.rs) still consume `eidetic::BrowsingTrace` segments for live BM25/phrase recall minting, which `H-A` in P5 must decouple before `BrowsingTrace/v1` becomes import-only.
 - 2026-12-01: After retiring `graphshell_alembic`, `ports/graphshell/src/bin/` retains twelve binaries: `graphshell_coop.rs`, five standalone GUI fixture hosts (`goal_surface_host`, `moot_resources_host`, `g1_receipt`, `g4_sessions`, `personae_vault`), and six headless protocol peer/probe harnesses (`g5_peer`, `h6_transfer_peer`, `h7_sync_peer`, `c4_webrtc_host`, `h4f_agent_probe`, `n4_policy_receipt`), alongside 48 `.rs` files directly under `ports/graphshell/src/web_tree/`.
 - 2026-12-02: browser basics as built, read from the code and two headed frames (`1024px`, `2200px`), not from a run. The bar shows title crumbs and the address sits in the bottom row. `normalize_address` opens only address-shaped text, so plain text never reaches the web. `Reload/Stop`, `Keep`, `Documents` and `Related` leave the bar at compact width, while `Peek` and `Layout` sit beside the arrows at wide width. Tiles are headed `Aa Find ×` with no title or host. A right-click outside Map opens the command palette ([dispatch_primary_context_press.rs](../src/shell/input/dispatch_primary_context_press.rs)). The chords are `Ctrl+L/K/R/F`, zoom, `Alt+←/→`, `Ctrl+Shift+T`, `/` and `>`, written twice ([canvas_shortcut_action.rs](../src/shell/keys/canvas_shortcut_action.rs) and the page-focus arm of [shell_on_key_in_window.rs](../src/shell/keys/shell_on_key_in_window.rs)). No connection-state mark, downloads indicator, print, view source or private session was found.
@@ -559,6 +615,80 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-13: Both local authoring routes use the personal document owner.
+  The owner stages source, the editor's accepted baseline, the local RDF
+  selection and selected Directory citation records. Admission, signed
+  releases and history are separate from the file write. D27 preserves
+  guarded writes while locked and refuses manual retention. Both Djot and
+  Markdown passed the Windows tile run below. The content pool takes input
+  in layout pixels, so the probe now converts document targets back to window
+  pixels. A guarded Save of unchanged bytes waits for acceptance but not a
+  revision notice: the endpoint does not publish a change in that case.
+  Compare is read-only. Applying a restore, personal replication, paired
+  petition review and a disclosed export on a fresh receiver remain open.
+- 2026-12-13: The authoring library run passed 1,688 tests (27 ignored).
+  The two-format tile test used a test identity and wallet epoch sealer. It
+  kept a dirty draft, removed the live profile, reopened the draft with its
+  original profile, compared the changes, then retired access without
+  writing the file. The settings owner now guards the nine history rows
+  under their own revision. A separate 14-test run with `peers,endpoint-process`
+  included the five external endpoint checks: stale writes, two clip routes,
+  consented effects and explicit confirmation of received code. The
+  external endpoint was built from Knot 4801de1, which only changes the
+  executable's received-document fixture relative to library f391008.
+
+### Using local document history
+
+Open a native file and edit normally. **Keep version** retains the draft
+and its last saved source without writing the file. **Save** writes the
+native file; “Saved, keeping version” means a capture is pending. Check
+**Version history** for completed versions. Select a version to inspect the
+retained text and its RDF context together, then return to live editing.
+**Compare with live** checks the current draft, saved base, disk and owned
+facets. It lists removed and added context separately, without applying edits.
+**Release version** gives up your claim to that version, not the source file.
+
+In an embedded file pane, **Save As** creates a new same-format file and
+records its parent when personal custody is available. **Export file** in
+history copies the exact source to a fresh destination without enrolling
+it. Tags and links appear in the retained RDF. The native note profile is
+shown alongside it when the showing had one at capture.
+
+With personal custody locked, a permitted Save can still write the native
+file. “Saved, version not kept” is a partial result. Unlock and use Keep
+version to capture the current revision. It cannot recover an earlier draft
+whose bytes were never held.
+
+Application settings expose automatic capture and evidence selection. Changes
+take effect on restart. Advanced local settings live in
+`application/settings.json`, under `document_history.turnstone.personal`
+(the domain name `turnstone.personal` is one JSON key). `quota_bytes` limits
+retained copies. `thinning.bands` is an ordered list of pairs of minimum age
+in milliseconds and interval: `Every`, `Hour`, `Day`, `Week`, or `Month`.
+Manual versions are exempt. All calendar boundaries are UTC, Monday for weeks.
+Set `triggers.periodic_ms` to a positive interval to keep dirty drafts
+periodically. The default is off. If a finite quota blocks retention, free
+space by releasing versions and reconnect to retry the original inputs.
+Enabling an evidence kind does not grant permission to run code or fetch data.
+
+### Checking the authoring tiles
+
+With the checkout's normal Cargo target directory set, run
+`cargo build --bin turnstone --features authoring`, then
+`pwsh -File scenarios/run_knot_authoring.ps1`. Each window uses a fresh
+profile, a disconnected custody endpoint and copies of the fixtures. The
+scenarios exercise consented Resolve and Run, refusal of Keep and history,
+a text edit, Save, Reload and a second unchanged Save. The script checks
+the on-disk edit against the original, including Markdown frontmatter.
+This proves the locked file route, not an unlocked resident.
+
+For the external process checks, build `knot_endpoint` with Knot's `peers`
+feature. Point `KNOT_ENDPOINT_TEST_BIN` at that executable, then run
+`cargo test --lib --features peers,endpoint-process -- --ignored knot_authoring::`.
+The default in-process build cannot spawn that test peer.
+
+### Earlier progress
 
 - 2026-12-01: Approved synthesis and UI consolidation plan added and indexed in `DOC_README.md`.
 - 2026-12-01: P1 landed. Human `display_label` lookup for `PaneContent::Registered` (`Settings`, `Arrange`), narrow-viewport `Omnibar` / `DecisionCard` / `ChromeMenu` clamping, `.frisket-tabbar` divider rule, viewport-proportional `Roster` columns, and full `--tabard-color-*` coverage + container padding + destructive button styling across chrome and Cambium panes (`1563` lib tests green).
@@ -620,3 +750,11 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
   - **The search lane (D60).** `Search kept pages` is a palette row worded by the pane's offer and shown only while the active pane publishes a search or follows one that does. It opens an Omnibar lane (`OmnibarMode::PaneSearch`) that asks the pane on every change of the text and lists its rows (`Suggestion::PaneRow`: title, and the address under it) under one status line: the answer's summary, or the refusal. Enter or a click activates the row, and the lane closes when the pane accepts. Once per wake the shell checks the offer: a changed revision is adopted and the same text asked again. When the pane closes the lane stays open with `The pane closed.` and no rows, as the Captured pages lane does when its source goes. Text typed in the lane stays out of command history ([pane_search_arms.rs](../src/app/pane_search_arms.rs)).
   - **The Kept pages panel is gone.** Its view, its button in the graph pane's bar, `toggle_kept` and its stylesheet are removed; what is left of `kept::Panel` holds the pages and the keeping state for the controls and the search. Of the inner toolbar, `Graph history`, the co-op toggle and `Record actions` remain.
   - **More readings built and not ruled.** With an empty summary the lane's status line shows the offer's label (`Kept pages`). `The resident's read limit excluded some kept material.` rides on the search summary. Locking the profile clears the lane's rows and leaves it open. A pane that comes back does not revive a lane that lost it.
+- 2026-12-13: Merged with `main` a second time.
+  - **What the branches hold.** `synthesis-merge` holds Turnstone `main` at `f50a8ea2`, `synthesis-lifts` holds Graphshell `main` at `ad38bfa1`, `synthesis-drawer` holds Mere `main` at `3def854ec`. Turnstone `main`'s lock now names those two commits, so the two-version split of `mere-surface-api` from 2026-12-12 is gone.
+  - **Sign-in memory.** `main` ruled that a sign-in is remembered until close only when the engine says whether a server or a proxy asked (`is_proxy` is now `Option<bool>`). The rule lives in the Ask: `DecisionAsk::may_remember_credentials`, the band's button reads `Ask each time` and is disabled, the toggle refuses, and the answer sends `remember_for_process: false`. `main`'s edits to `UserAgentDecisionState` and the decision card are dropped with those types, which Asks retired.
+  - **Typed text.** `main` moved text input routing to `src/shell/text_input.rs`; it reads the focused Ask where it read `user_agent_decision`.
+  - **Settings.** 40 rows. `main`'s nine document history rows sit after the Omnibar rows; the drawer, Map label and Overview rows are kept.
+  - **Cambium.** `main` gave retained surfaces `poll`; `ContainedSession` forwards it like the other calls.
+  - **Map captions.** `main`'s `set_grammar_labels_at_rest` is a switch a host sets (the viewer's host panel does). The branch's few-in-view rule is a different rule and stays; native Turnstone does not set the switch.
+  - **Checks on the merged trees.** Turnstone lib tests 1913 passed, 0 failed, 17 ignored. Graphshell: `cambium` 508 passed, `mere-cartography` 770 passed and 17 ignored, `control-tokens` and `mere-view` pass. Clippy, the app build and the headed runs are in the receipts.

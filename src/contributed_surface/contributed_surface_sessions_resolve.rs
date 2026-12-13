@@ -4,6 +4,14 @@
 use super::*;
 
 impl ContributedSurfaceSessions {
+    pub(crate) fn poll(&mut self) -> bool {
+        let mut redraw = false;
+        for pane in self.panes.values_mut() {
+            redraw |= pane.poll();
+        }
+        redraw
+    }
+
     pub fn resolve(
         &mut self,
         spec: &PaneSpec,

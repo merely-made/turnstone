@@ -2,11 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 .knot-root { background-color: var(--turnstone-knot-root-background); color: var(--turnstone-knot-root-text); }
-.knot-toolbar { display: flex; background-color: var(--turnstone-knot-toolbar-background); padding: var(--turnstone-knot-toolbar-padding); }
-.knot-title { color: var(--turnstone-knot-title-text); font-size: var(--turnstone-knot-title-font-size); width: 35%; white-space: nowrap; overflow: hidden; }
-.knot-status { color: var(--turnstone-knot-status-text); font-size: var(--turnstone-knot-status-font-size); width: 20%; white-space: nowrap; }
+.knot-heading { display: flex; align-items: center; padding: var(--turnstone-knot-toolbar-padding); }
+.knot-toolbar { display: flex; flex-wrap: wrap; background-color: var(--turnstone-knot-toolbar-background); padding: var(--turnstone-knot-toolbar-padding); }
+.knot-toolbar button { flex: 0 0 auto; white-space: nowrap; }
+.knot-root pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--turnstone-knot-editor-padding); }
+.knot-root [aria-live=polite] { padding: var(--turnstone-knot-toolbar-padding); overflow-wrap: anywhere; }
+.knot-title { color: var(--turnstone-knot-title-text); font-size: var(--turnstone-knot-title-font-size); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.knot-status { color: var(--turnstone-knot-status-text); font-size: var(--turnstone-knot-status-font-size); max-width: 65%; overflow-wrap: anywhere; }
 .knot-save { color: var(--turnstone-knot-save-text); background-color: var(--turnstone-knot-save-background); border: 1px solid var(--turnstone-knot-save-border); padding: var(--turnstone-knot-save-padding); }
-.knot-effect { color: var(--turnstone-knot-effect-text); background-color: var(--turnstone-knot-effect-background); border: 1px solid var(--turnstone-knot-effect-border); padding: var(--turnstone-knot-effect-padding); }
+.knot-toolbar button:not(.knot-save), .knot-effect { color: var(--turnstone-knot-effect-text); background-color: var(--turnstone-knot-effect-background); border: 1px solid var(--turnstone-knot-effect-border); padding: var(--turnstone-knot-effect-padding); }
 .knot-citations { padding: var(--turnstone-knot-citations-padding); font-size: var(--turnstone-knot-citations-font-size); }
 .knot-citation-toggle { color: var(--turnstone-knot-citation-toggle-text); background-color: var(--turnstone-knot-citation-toggle-background); padding: var(--turnstone-knot-citation-toggle-padding); margin-bottom: 3px; border: 1px solid var(--turnstone-knot-citation-toggle-border); }
 .knot-quote-views { display: flex; gap: var(--turnstone-knot-quote-views-gap); }
@@ -46,4 +50,8 @@
 .syntax-strong { color: var(--turnstone-syntax-strong-text); }
 .syntax-emphasis { color: var(--turnstone-syntax-emphasis-text); }
 .syntax-codeblock, .syntax-verbatim { color: var(--turnstone-syntax-code-text); }
+.syntax-keyword { color: var(--turnstone-syntax-strong-text); font-weight: 600; }
+.syntax-stringlit { color: var(--turnstone-syntax-link-text); }
+.syntax-number { color: var(--turnstone-syntax-code-text); }
+.syntax-comment { color: var(--turnstone-syntax-emphasis-text); font-style: italic; }
 .knot-selection { background-color: var(--turnstone-knot-selection-background); color: var(--turnstone-knot-selection-text); }

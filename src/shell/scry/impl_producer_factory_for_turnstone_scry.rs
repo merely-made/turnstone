@@ -8,6 +8,10 @@ impl ProducerFactory for TurnstoneScryFactory {
         &self,
         request: &SurfaceSpawnRequest,
     ) -> Result<Box<dyn WebSurfaceProducer>, SurfaceError> {
-        Ok(Box::new(self.build_native(request)?))
+        let producer = self.build_native(request)?;
+        producer
+            .load_url(&request.url)
+            .map_err(|error| spawn_error("start initial navigation", error))?;
+        Ok(Box::new(producer))
     }
 }

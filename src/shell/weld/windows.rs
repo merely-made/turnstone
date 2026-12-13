@@ -30,6 +30,23 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
 }
 
+/// Keep direct launch, engine inventory, runtime creation and subprocesses
+/// on the same CEF distribution. Only the executable directory counts as
+/// bundled. Never search the current directory or PATH.
+pub(crate) fn runtime_path() -> Option<PathBuf> {
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+        .filter(|path| path.join("libcef.dll").is_file());
+    if SANDBOX_ROUTE.with(|s| matches!(*s.borrow(), Some(WeldSandboxRoute::Bootstrap(_)))) {
+        return bundled;
+    }
+    std::env::var_os("TURNSTONE_CEF_PATH")
+        .or_else(|| std::env::var_os("CEF_PATH"))
+        .map(PathBuf::from)
+        .or(bundled)
+}
+
 /// Record which entry point this process launched through. Called once, by
 /// `crate::launch::run_direct` or `crate::launch::run_bootstrap`, before the
 /// event loop starts.

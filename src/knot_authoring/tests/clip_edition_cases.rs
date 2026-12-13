@@ -60,15 +60,15 @@ fn a_clip_becomes_an_edition_that_opens_by_address_and_republishes_as_a_fork() {
 #[test]
 fn old_place_held_addresses_still_parse_and_pins_are_dropped() {
     let root = [0x5a; 32];
-    let plain = place_held_address(&root, "notes/my field note.knot");
+    let plain = place_held_address(&root, "notes/my field note.djot");
     assert_eq!(
         parse_place_held_address(&plain),
-        Some((root, "notes/my field note.knot".to_string()))
+        Some((root, "notes/my field note.djot".to_string()))
     );
     let pinned = format!("{plain}@{}", "ab".repeat(32));
     assert_eq!(
         parse_place_held_address(&pinned),
-        Some((root, "notes/my field note.knot".to_string()))
+        Some((root, "notes/my field note.djot".to_string()))
     );
     assert_eq!(parse_place_held_address("knot://vault/field-note"), None);
     assert_eq!(

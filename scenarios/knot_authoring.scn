@@ -3,28 +3,52 @@
 settle 30
 key escape
 settle 3
-open scenarios/fixtures/knot_authoring/field.knot
+open ${KNOT_FIXTURE_BASE}/field.djot
 settle 5
 act Toggle live content
 wait
 assert content-live
-assert snap focused ~ field.knot
+assert snap focused ~ field.djot
 assert snap surfaces ~ content
 assert text Authoring receipt
 assert text Resolve
-# Address the projected document by its DOM-carried InstanceId. Its visible
-# name and screen position are irrelevant to the probe resolver.
-click .knot-resolve @data-projection-instance=1
+# Opening the file can assign a different instance on each run.
+settle 15
+click .knot-resolve Resolve
+settle 15
 wait
-assert text Projection intent 1: knot.transclusion.resolve accepted
+assert text knot.transclusion.resolve accepted
 assert text resolved 1; denied 0; failed 0
 assert text Included through Knot
-click .knot-effect Run
+click .knot-run Run
+settle 15
 wait
 assert text ran 1; denied 0; failed 0
 assert text 42
-# Keep the headed result visible long enough for an independent OS-window
-# observation; the scenario's own assertions have already completed.
-settle 300
 capture knot_authoring
-log Knot authoring, Resolve, and Run crossed one headed Genet Probe lane
+# Locked history must refuse Keep but leave the existing file grant intact.
+click .knot-keep-version Keep version
+settle 8
+assert text Personal custody is locked
+click .knot-version-history Version history
+settle 8
+assert text Version history is unavailable
+click surface:knot role:textbox
+settle 5
+insert EditedNote
+settle 10
+assert text EditedNote
+click .knot-save Save
+settle 25
+wait
+assert text Saved, version not kept
+capture guarded_save
+click .knot-reload Reload
+settle 25
+wait
+assert text EditedNote
+# A repeat Save receives no endpoint change notice.
+click .knot-save Save
+settle 25
+wait
+assert text Saved, version not kept

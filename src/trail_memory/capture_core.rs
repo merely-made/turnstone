@@ -25,6 +25,15 @@ fn is_html(content_type: &str) -> bool {
     matches!(essence.as_str(), "text/html" | "application/xhtml+xml")
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The Fleece release a test wants stamped into the record. The record
+    /// carries the release that wrote it, so tests that hold capture to frozen
+    /// bytes name the release those bytes were written by.
+    pub(crate) static PINNED_FLEECE_VERSION: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
 /// The annotation seam over `gather::FleeceAnnotationRecord`.
 pub(crate) struct FleeceAnnotator;
 
@@ -47,7 +56,12 @@ impl SourceAnnotator for FleeceAnnotator {
             return Err("capture skipped: the body is not HTML".into());
         }
         let parsed = genet_static_dom::StaticDocument::parse(&document.body);
-        let extracted = gather::extract_document(&parsed);
+        #[cfg_attr(not(test), allow(unused_mut))]
+        let mut extracted = gather::extract_document(&parsed);
+        #[cfg(test)]
+        if let Some(version) = PINNED_FLEECE_VERSION.get() {
+            extracted.contract.fleece_version = version.to_string();
+        }
         let anchor = gather::anchor_for_range(
             &extracted.page.text,
             gather::TextPositionSelector {

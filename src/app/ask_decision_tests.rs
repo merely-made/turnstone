@@ -33,7 +33,7 @@ fn sign_in(app: &mut App, node: Uuid, id: u64) -> UserAgentRequestKey {
         port: 443,
         realm: Some("private".into()),
         scheme: "basic".into(),
-        is_proxy: false,
+        is_proxy: Some(false),
     });
     key(node, id)
 }

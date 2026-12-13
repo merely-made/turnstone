@@ -113,7 +113,7 @@
 //!                            # `crate::observe::KnotDocumentFacts` (from
 //!                            # `App::knot_documents()`), each entry read as
 //!                            # "<status> <address>" (e.g. "visiting
-//!                            # knot://<root>/field.knot")
+//!                            # knot://<root>/field.djot")
 //! record-place <name>        # write crate::observe::place_record(..), pretty
 //!                            # printed, to <name>.json in the capture dir
 //! record-source-captures <name> # write current-session capture request facts

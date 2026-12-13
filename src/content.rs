@@ -205,6 +205,9 @@ struct AdmittedResponse {
 
 #[derive(Debug, Default)]
 pub struct ContentStates {
+    /// Only the current engine admission can attest to a running download.
+    /// A saved progress facet is not a surviving transfer after restart.
+    pub(crate) hosted_downloads: std::collections::HashSet<Uuid>,
     states: HashMap<Uuid, NodeContent>,
     facts: HashMap<Uuid, ContentFacts>,
     cue_reports: HashMap<Uuid, inker::webcue::CapabilityReport>,

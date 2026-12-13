@@ -102,7 +102,7 @@ fn a_sign_in_ask_exposes_its_fields_and_withholds_the_credentials() {
         port: 443,
         realm: Some("private".into()),
         scheme: "basic".into(),
-        is_proxy: false,
+        is_proxy: Some(false),
     });
     app.update(Action::InsertAuthentication("private-user".into()));
     app.update(Action::FocusAuthenticationField(

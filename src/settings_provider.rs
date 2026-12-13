@@ -28,6 +28,7 @@ pub use owner::SharedApplicationSettingsOwner;
 mod binding;
 mod chords;
 mod chrome_placement;
+mod document_history;
 mod drawer;
 mod map_labels;
 mod omnibar;
@@ -435,6 +436,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         specs.extend(self.drawer_specs());
         specs.extend(self.chrome_placement_specs());
         specs.extend(self.omnibar_specs());
+        specs.extend(self.document_specs());
         specs.extend(self.chord_specs());
         specs.extend(self.map_label_specs());
         specs.extend(self.overview_placement_specs());
@@ -455,6 +457,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         let mut candidate = self.current_write_base()?;
 
         if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
+            .or_else(|| Self::apply_document(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_drawer(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_map_labels(&mut candidate, setting_id, &value))

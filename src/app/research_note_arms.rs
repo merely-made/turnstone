@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn opening_a_quote_use_selects_its_member_when_two_notes_share_an_address() {
         let mut app = App::test_stub();
-        let address = "file:///notes/shared.knot";
+        let address = "file:///notes/shared.djot";
         app.update(Action::OpenAddress(address.into()));
         let first = app.graph_runtimes.focused_member().unwrap();
         let second = uuid::Uuid::new_v4();
@@ -264,14 +264,14 @@ mod tests {
     #[test]
     fn research_note_choice_is_owned_address_bound_and_rejects_stale_generation() {
         let mut app = App::test_stub();
-        app.update(Action::OpenAddress("file:///notes/A.knot".into()));
+        app.update(Action::OpenAddress("file:///notes/A.djot".into()));
         let first = app.graph_runtimes.focused_member().unwrap();
         let a = app.note_choice(first).unwrap();
         assert!(
             app.commit_research_note(a.clone())
                 .contains(&Effect::SaveSession)
         );
-        app.update(Action::OpenAddress("file:///notes/B.knot".into()));
+        app.update(Action::OpenAddress("file:///notes/B.djot".into()));
         let second = app.graph_runtimes.focused_member().unwrap();
         let b = app.note_choice(second).unwrap();
         app.commit_research_note(b.clone());

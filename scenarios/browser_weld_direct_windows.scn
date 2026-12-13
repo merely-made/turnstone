@@ -17,6 +17,8 @@ act Open Inspector pane
 settle 10
 assert row URL: ${SCRY_FIXTURE_BASE}/page-a.html
 assert text ${SCRY_FIXTURE_BASE}/page-a.html
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=weld.chromium
 settle 160
 assert row URL: ${SCRY_FIXTURE_BASE}/page-a.html
@@ -44,6 +46,8 @@ settle 10
 assert row URL: ${SCRY_FIXTURE_BASE}/page-b.html
 assert text ${SCRY_FIXTURE_BASE}/page-b.html
 capture 00_b_inspector_before_pin
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=weld.chromium
 settle 160
 capture 00_b_inspector_after_pin

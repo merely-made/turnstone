@@ -4,6 +4,24 @@
 use super::*;
 
 impl Shell {
+    fn withdraw_consumed_deferral(
+        &mut self,
+        node: uuid::Uuid,
+        request: crate::web_policy::PendingRequest,
+    ) {
+        // Scry completes WebView2 deferrals fail-closed on a setter error.
+        // Retrying that same callback is impossible.
+        if self
+            .app
+            .content
+            .facts(node)
+            .is_some_and(|facts| facts.engine == inker::routing::ENGINE_SCRYING_WEB)
+        {
+            self.web_policy.withdraw_one(&request, "answer-failed");
+            self.project_policy_summary(node);
+        }
+    }
+
     /// Answer a prompt after host UI or automation has made the decision.
     /// The backend is answered first; only successful answers enter retained
     /// profile policy.
@@ -17,7 +35,13 @@ impl Shell {
         if self.web_policy.permission_request(node, id).is_none() {
             return Err("permission request is no longer pending".into());
         }
-        self.answer_surface_permission(node, id, answer)?;
+        if let Err(error) = self.answer_surface_permission(node, id, answer) {
+            self.withdraw_consumed_deferral(
+                node,
+                crate::web_policy::PendingRequest::Permission { node, id },
+            );
+            return Err(error);
+        }
         let result = self
             .web_policy
             .complete_permission(node, id, answer, retention)
@@ -39,7 +63,13 @@ impl Shell {
         if self.web_policy.authentication_challenge(node, id).is_none() {
             return Err("authentication request is no longer pending".into());
         }
-        self.answer_surface_authentication(node, id, &answer)?;
+        if let Err(error) = self.answer_surface_authentication(node, id, &answer) {
+            self.withdraw_consumed_deferral(
+                node,
+                crate::web_policy::PendingRequest::Authentication { node, id },
+            );
+            return Err(error);
+        }
         self.web_policy
             .complete_authentication(node, id, &answer, remember_for_process)
             .map_err(|error| error.to_string())?;

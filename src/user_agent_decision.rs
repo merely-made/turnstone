@@ -61,7 +61,7 @@ pub enum PendingUserAgentDecision {
         port: u16,
         realm: Option<String>,
         scheme: String,
-        is_proxy: bool,
+        is_proxy: Option<bool>,
     },
 }
 
@@ -101,7 +101,7 @@ impl PendingUserAgentDecision {
                 is_proxy,
                 ..
             } => {
-                let authority = if *port == 80 || *port == 443 {
+                let authority = if is_proxy.is_some() && matches!(*port, 80 | 443) {
                     host.clone()
                 } else {
                     format!("{host}:{port}")
@@ -111,7 +111,11 @@ impl PendingUserAgentDecision {
                     .filter(|realm| !realm.trim().is_empty())
                     .map(|realm| format!(" for {realm}"))
                     .unwrap_or_default();
-                let proxy = if *is_proxy { "proxy " } else { "" };
+                let proxy = match is_proxy {
+                    Some(true) => "proxy ",
+                    Some(false) => "",
+                    None => "server or proxy ",
+                };
                 format!("Sign in to {proxy}{authority}{realm} with {scheme}")
             },
         }

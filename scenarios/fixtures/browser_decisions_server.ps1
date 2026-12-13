@@ -137,7 +137,39 @@ try {
                 continue
             }
             $path = ($request.Target -split "\?", 2)[0]
-            if ($path -eq "/permission") {
+            if ($path -eq "/challenge") {
+                Write-HttpResponse -Stream $stream -Status "401 Unauthorized" -ContentType "text/plain" -Body @() -Headers @{
+                    "WWW-Authenticate" = 'Basic realm="loopback"'
+                }
+            }
+            elseif ($path -eq "/decisions") {
+                $permissionResponses += 1
+                $html = @"
+<!doctype html>
+<meta charset="utf-8">
+<title>Prompt check</title>
+<p>Awaiting decision</p>
+<script>
+fetch('/challenge').finally(() => {
+  document.title = 'Authentication finished';
+  navigator.geolocation.getCurrentPosition(
+    () => document.title = 'Allowed',
+    e => {
+      if (e.code !== 1) {
+        document.title = 'Location failed';
+        return;
+      }
+      document.title = 'Permission denied';
+      fetch('/permission-result');
+    }
+  );
+});
+</script>
+"@
+                [byte[]] $body = [System.Text.Encoding]::UTF8.GetBytes($html)
+                Write-HttpResponse -Stream $stream -Status "200 OK" -ContentType "text/html; charset=utf-8" -Body $body
+            }
+            elseif ($path -eq "/permission") {
                 $permissionResponses += 1
                 $html = @"
 <!doctype html>

@@ -60,13 +60,19 @@ The writer posts `committed` on the views channel whenever `data-writer-busy`
 returns to false. Followers read the store again then, and whenever they are
 shown again.
 
-A follower offers nothing that stores a change. Its details are text, and
-its command menu lists storing commands disabled with the reason. Its bar,
+A follower sends **Add an object** and title/tag changes to the writer.
+Other storing commands stay disabled with the reason. Its bar,
 at the bottom of the page, offers **Show that view** and **Edit here**. The writer
 hands over by reloading, only when nothing is being saved or awaiting retry,
 and comes back as a follower. The view taking over keeps the lock and remounts
-its element as the writer. If the writing view closes, a follower takes the
-lock within about 2 s. A follower hidden in a background tab catches up when
+its element as the writer. If the writing view closes, followers allow
+3 seconds for a reload before taking the vacant lock on a poll.
+
+If this view takes over while your edit is waiting, it resends the original
+request when the writer is ready. A dismissible notice shows each answer.
+A changed session or epoch can cause a stale refusal. Check the current
+graph before retrying, since the previous writer may already have saved it.
+A follower hidden in a background tab catches up when
 shown, because hidden tabs run no frames. `graph.html` also opens as the Chrome
 side panel and the Firefox sidebar.
 

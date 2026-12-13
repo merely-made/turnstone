@@ -58,10 +58,10 @@ function openPage() {
     return { hidden: true, textContent: "", handlers,
       addEventListener: (name, handler) => { handlers[name] = handler; } };
   };
-  const elements = { "#writer-standby": element(), "#writer-standby-status": element(),
+  const elements = { "#handover-results": element(), "#handover-dismiss": element(), "#writer-standby": element(), "#writer-standby-status": element(),
     "#writer-show": element(), "#writer-take": element() };
   const bus = {};
-  const root = { dataset: {}, parentNode: { insertBefore() {} }, nextSibling: null, remove() {} };
+  const root = page.root = { dataset: { ready: "true" }, parentNode: { insertBefore() {} }, nextSibling: null, remove() {} };
   page.elements = elements;
   page.context = null;
   const context = vm.createContext({
@@ -82,7 +82,13 @@ function openPage() {
     Event: class { constructor(type) { this.type = type; } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
     addEventListener: (name, handler) => { if (name === "pagehide") page.unloaders.push(handler); },
-    MutationObserver: class { observe() {} },
+    MutationObserver: class {
+      constructor(run) { this.run = run; }
+      observe(root, options) {
+        if (options.attributeFilter.includes("data-ready")) page.ready = this.run;
+      }
+      disconnect() { delete page.ready; }
+    },
     location: { search: "", reload: () => { page.reloaded = true; world.reloadRequests.push(page); } },
     chrome: { runtime: { sendMessage: async () => ({ policy: { enabled: false }, visits: [], ids: [] }) } },
     GraphshellCaptureModel: { defaultPolicy: () => ({ enabled: false }), historyFilterFromControls: () => ({}) },
@@ -92,6 +98,7 @@ function openPage() {
       querySelector: (selector) => elements[selector]
         ?? (selector === "graphshell-view, graphshell-tree" ? root : null),
       addEventListener: (type, handler) => { (bus[type] ??= []).push(handler); },
+      removeEventListener: (type, handler) => { bus[type] = bus[type].filter(h => h !== handler); },
       dispatchEvent: (event) => { for (const handler of bus[event.type] ?? []) handler(event); return true; },
     },
     navigator: { locks: {
@@ -131,6 +138,12 @@ function openPage() {
   const dispatch = (type, detail) => context.document.dispatchEvent(new context.CustomEvent(type, { detail }));
   context.document.addEventListener("graphshell-edit-admit", (event) => {
     const request = JSON.parse(event.detail);
+    if (request.id === page.app.stale) {
+      dispatch("graphshell-edit-admitted", JSON.stringify({
+        id: request.id, view: request.view, status: "refused", reason: "stale: reread and try again",
+      }));
+      return;
+    }
     if (page.app.silent) return;
     if (page.app.hold) { page.app.held.push(event); return; }
     let reply = page.app.ledger.get(request.id);
@@ -296,6 +309,64 @@ assert.equal(edits("d"), 2, "sent once more to the new writer, not repeatedly");
 await world.advance(60000);
 assert.equal(edits("d"), 2);
 assert.ok(follower.app.replies.every((r) => r.status === "admitted"));
+
+// The submitting tab itself inherits the lock. Its old mount goes away;
+// the replacement must decide the original requests, including stale bases.
+fresh();
+writer = openPage();
+await writer.claim();
+writer.app.silent = true;
+follower = openPage();
+await follower.claim();
+follower.app.stale = "stale";
+follower.queue("own");
+follower.queue("stale");
+await settle();
+const originals = world.log.filter(m => m.type === "edit");
+follower.root.dataset.ready = "false";
+writer.unload();
+await settle();
+await world.advance(5000);
+assert.equal(follower.role(), "writer");
+assert.equal(edits("own"), 1, "wait for the remounted app");
+follower.root.dataset.ready = "true";
+follower.ready?.();
+await settle();
+assert.deepEqual(world.log.filter(m => m.type === "edit").slice(2), originals);
+assert.deepEqual(follower.app.admitted, ["own"]);
+assert.deepEqual(follower.app.replies.map(r => [r.id, r.status]), [
+  ["own", "admitted"], ["stale", "refused"],
+]);
+const results = follower.elements["#handover-results"];
+assert.equal(results.hidden, false);
+assert.match(results.textContent, /admitted/i);
+assert.match(results.textContent, /stale: reread and try again/);
+await world.advance(60000);
+assert.equal(edits("own"), 2);
+assert.equal(edits("stale"), 2);
+assert.equal(follower.app.replies.length, 2);
+assert.equal(world.channels.size, 1, "only the writer channel remains");
+
+follower.elements["#handover-dismiss"].handlers.click();
+assert.equal(results.hidden, true);
+
+// An unanswered edit cannot stay pending forever if the remount fails.
+fresh();
+writer = openPage();
+await writer.claim();
+writer.app.silent = true;
+follower = openPage();
+await follower.claim();
+follower.queue("failed-mount");
+await settle();
+follower.root.dataset.ready = "false";
+writer.unload();
+await settle();
+await world.advance(60000);
+assert.equal(follower.app.replies.length, 1);
+assert.equal(follower.app.replies[0].status, "refused");
+assert.match(follower.elements["#handover-results"].textContent, /No answer/);
+assert.equal(world.channels.size, 1);
 
 // A writer admitting an edit does not hand over until it has answered.
 fresh();

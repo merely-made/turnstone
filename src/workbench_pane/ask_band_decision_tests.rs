@@ -25,7 +25,7 @@ fn sign_in(member: Uuid, id: u64) -> AskKind {
         port: 443,
         realm: Some("private".into()),
         scheme: "basic".into(),
-        is_proxy: false,
+        is_proxy: Some(false),
     }))
 }
 

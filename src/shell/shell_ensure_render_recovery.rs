@@ -209,30 +209,11 @@ impl Shell {
             if let Some(scripted) = &self.scripted_webgl {
                 can_replace &= scripted.detach_if_idle();
             }
-            #[cfg(any(
-                all(feature = "weld", target_os = "macos"),
-                all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
-            ))]
-            {
-                can_replace &= ![
-                    inker::routing::ENGINE_WELD_CHROMIUM,
-                    inker::routing::ENGINE_SCRYING_WEB,
-                    inker::routing::ENGINE_GRAFT_SERVO,
-                ]
-                .iter()
-                .any(|engine| self.surface_engines.contains(engine));
-                // These caches detach, but registered factories/live native
-                // producers still retain Device/Queue. Do not acknowledge them.
-                self.surface_frames.clear();
-                #[cfg(feature = "scry")]
-                self.scry_frame_importers.clear();
-            }
-            #[cfg(all(feature = "servo", any(target_os = "macos", target_os = "linux")))]
-            {
-                can_replace &= self.servo_factory.is_none();
-            }
+            self.retire_hosted_device();
             if !can_replace && self.render_recovery_blocked.is_none() {
-                let error = "device-loss recovery refused: registered native producers require explicit device rebinding".to_owned();
+                let error =
+                    "device-loss recovery refused: scripted WebGL is still using the lost device"
+                        .to_owned();
                 tracing::warn!(%error);
                 self.main_receipt.errors.push(error.clone());
                 self.render_recovery_blocked = Some(error);

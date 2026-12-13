@@ -118,10 +118,10 @@ fn physical_ime_scenarios_use_valid_native_harness_grammar() {
 
 #[test]
 fn wait_knot_is_a_typed_step() {
-    let steps = parse("wait-knot 600 visiting knot://abcd/field.knot").unwrap();
+    let steps = parse("wait-knot 600 visiting knot://abcd/field.djot").unwrap();
     assert!(matches!(
         steps.as_slice(),
-        [Step::WaitKnot(600, substr)] if substr == "visiting knot://abcd/field.knot"
+        [Step::WaitKnot(600, substr)] if substr == "visiting knot://abcd/field.djot"
     ));
 }
 

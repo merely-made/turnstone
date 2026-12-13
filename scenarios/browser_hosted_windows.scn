@@ -1,0 +1,34 @@
+# Serve scenarios/fixtures/browser_hosted on a loopback HTTP origin.
+# Use a fresh TURNSTONE_ROOT and TURNSTONE_DOWNLOAD_DIR for each run.
+# HOSTED_BASE = origin without trailing slash; HOSTED_LABEL / HOSTED_ENGINE
+# = System webview / scrying.web or Chromium / weld.chromium.
+# Compare the downloaded file to transfer.txt after the run.
+settle 30
+key escape
+open ${HOSTED_BASE}/index.html
+settle 80
+act Open in tile
+settle 80
+assert snap browser-current-engine == genet.livery
+assert snap browser-downloads-completed == 0
+act Always open with ${HOSTED_LABEL}: ${HOSTED_BASE}
+settle 180
+assert snap browser-current-engine == ${HOSTED_ENGINE}
+assert snap browser-current-content == live
+assert snap browser-current ~ Hosted transfer ready
+assert snap browser-downloads-completed == 1
+assert snap host-surface-producers == 1
+act Zoom in
+settle 20
+assert snap browser-page-zoom-requested == 110
+key ctrl+f
+type Needlepoint
+settle 60
+assert snap document-find-count == 1
+capture 01_hosted_transfer_find
+key escape
+act Forget ${HOSTED_LABEL} for ${HOSTED_BASE}
+settle 80
+assert snap browser-current-engine == genet.livery
+assert snap host-surface-producers == 0
+assert snap browser-downloads-completed == 1

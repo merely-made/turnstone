@@ -165,6 +165,11 @@ impl ContributedSurfacePane {
         self.sync_viewport()
     }
 
+    pub(crate) fn poll(&mut self) -> bool {
+        let effects = self.session.poll();
+        matches!(self.apply(effects), SurfaceRequest::Redraw)
+    }
+
     fn sync_viewport(&mut self) -> bool {
         let (width, height, scale_factor) = self.viewport;
         if width == 0 || height == 0 {

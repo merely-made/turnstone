@@ -8,9 +8,62 @@ mod citation_view;
 pub(super) use citation_view::CitationSelection;
 
 pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
-    let mut styles = state
-        .editor
-        .highlights()
+    if let Some((id, label, source, context)) = &state.opened_version {
+        let selected = id.clone();
+        let comparison_target = id.clone();
+        return Box::new(
+            el(
+                "section",
+                (
+                    el("div", format!("{label} · read-only")),
+                    button(
+                        "Return to live document",
+                        |state: &mut AuthoringState, _: PointerClick| {
+                            state.opened_version = None;
+                            state.kept_comparison = None;
+                        },
+                    ),
+                    state.checkpoint_can_release.then(|| {
+                        button(
+                            "Release version",
+                            move |state: &mut AuthoringState, _: PointerClick| {
+                                state.requests.push(AuthoringRequest::ReleaseVersion {
+                                    id: selected.clone(),
+                                });
+                            },
+                        )
+                    }),
+                    button(
+                        "Compare with live",
+                        move |state: &mut AuthoringState, _: PointerClick| {
+                            state.requests.push(AuthoringRequest::CompareVersion {
+                                id: comparison_target.clone(),
+                            });
+                        },
+                    ),
+                    state
+                        .checkpoint_status
+                        .as_ref()
+                        .map(|status| el("div", status.clone()).attr("aria-live", "polite")),
+                    el("pre", String::from_utf8_lossy(source).into_owned())
+                        .attr("aria-label", "Kept document source"),
+                    el("pre", context.clone()).attr("aria-label", "Kept document context"),
+                    state.kept_comparison.as_ref().map(|comparison| {
+                        el("pre", comparison.clone())
+                            .attr("aria-label", "Comparison with live document")
+                            .attr("aria-live", "polite")
+                    }),
+                ),
+            )
+            .attr("class", "knot-root"),
+        );
+    }
+    let highlights = if state.format == Some(knot_document::DocumentFormat::Markdown) {
+        state.editor.markdown_highlights()
+    } else {
+        state.editor.highlights()
+    };
+    let mut styles = highlights
         .into_iter()
         .map(|span| StyleRange {
             range: span.range,
@@ -77,22 +130,44 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
         .next()
         .unwrap_or("Knot document")
         .to_string();
+    let render = |source: &str| -> Result<inker::EngineDocument, String> {
+        if state.format == Some(knot_document::DocumentFormat::Markdown) {
+            use inker::Engine;
+            nematic::MarkdownEngine::new()
+                .render(&inker::EngineInput::new("knot:preview", source))
+                .map_err(|error| error.to_string())
+        } else {
+            KnotEditor::scratch("knot:preview", source)
+                .preview()
+                .map_err(|error| error.to_string())
+        }
+    };
     let preview = match &state.derived {
-        Some(derived) => KnotEditor::scratch("knot:derived", derived.source.clone())
-            .preview()
+        Some(derived) => render(&derived.source)
             .map(|document| format!("{}\n\n{}", derived_status(derived), document.to_markdown()))
             .unwrap_or_else(|error| format!("Derived preview unavailable: {error}")),
+        None if state.format == Some(knot_document::DocumentFormat::Markdown) => {
+            render(state.editor.source())
+                .map(|document| document.to_markdown())
+                .unwrap_or_else(|error| format!("Preview unavailable: {error}"))
+        },
         None => state
             .editor
             .preview()
             .map(|document| document.to_markdown())
             .unwrap_or_else(|error| format!("Preview unavailable: {error}")),
     };
-    let toolbar = el::<_, AuthoringState, ()>(
+    let heading = el::<_, AuthoringState, ()>(
         "div",
         (
             el("div", title).attr("class", "knot-title"),
             el("div", status).attr("class", "knot-status"),
+        ),
+    )
+    .attr("class", "knot-heading");
+    let toolbar = el::<_, AuthoringState, ()>(
+        "div",
+        (
             button(
                 "Save",
                 |state: &mut AuthoringState, _click: PointerClick| {
@@ -163,6 +238,24 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                 },
             )
             .attr("class", "knot-reload"),
+            state.checkpoint_enabled.then(|| {
+                button(
+                    "Keep version",
+                    |state: &mut AuthoringState, _: PointerClick| {
+                        state.requests.push(AuthoringRequest::KeepVersion);
+                    },
+                )
+                .attr("class", "knot-keep-version")
+            }),
+            state.checkpoint_enabled.then(|| {
+                button(
+                    "Version history",
+                    |state: &mut AuthoringState, _: PointerClick| {
+                        state.requests.push(AuthoringRequest::ListVersions);
+                    },
+                )
+                .attr("class", "knot-version-history")
+            }),
         ),
     )
     .attr("class", "knot-toolbar");
@@ -174,6 +267,34 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             .attr("data-intent-result", receipt.result_word())
     });
     let citations = citation_view::view(state);
+    let versions = state.kept_versions.as_ref().map(|entries| {
+        let rows: Vec<AuthoringView> = entries
+            .iter()
+            .map(|(id, label)| {
+                let request = AuthoringRequest::OpenVersion {
+                    id: id.clone(),
+                    label: label.clone(),
+                };
+                Box::new(button(
+                    format!("Open kept version: {label}"),
+                    move |state: &mut AuthoringState, _: PointerClick| {
+                        state.requests.push(request.clone());
+                    },
+                )) as AuthoringView
+            })
+            .collect();
+        el(
+            "div",
+            (
+                entries.is_empty().then(|| el("div", "No kept versions")),
+                rows,
+                button(
+                    "Close version history",
+                    |state: &mut AuthoringState, _: PointerClick| state.kept_versions = None,
+                ),
+            ),
+        )
+    });
     let editor = el::<_, AuthoringState, ()>("div", field).attr("class", "knot-editor-wrap");
     let readout = el::<_, AuthoringState, ()>(
         "div",
@@ -184,7 +305,13 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
         el::<_, AuthoringState, ()>(
             "div",
             (
+                heading,
                 toolbar,
+                state
+                    .checkpoint_status
+                    .as_ref()
+                    .map(|status| el("div", status.clone()).attr("aria-live", "polite")),
+                versions,
                 intent_receipt,
                 citations,
                 el("div", (editor, readout)).attr("class", "knot-body"),

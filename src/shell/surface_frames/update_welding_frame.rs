@@ -11,12 +11,20 @@ pub(super) fn update_welding_frame(
     queue: &wgpu::Queue,
 ) -> Result<(), SurfaceError> {
     let (native, identity) = prepare_welding_frame(frame)?;
+    // Presentation uses encoded bytes without hardware sRGB decoding.
+    let identity = FrameIdentity {
+        format: identity.format.remove_srgb_suffix(),
+        ..identity
+    };
     reuse_allocation(cached.as_ref().map(|existing| existing.identity), identity)?;
     // Callback handoff requires Weld's cache-visible read on every paint,
     // including another write to the same allocation epoch.
     let host = welding::HostWgpuContext::new(device.clone(), queue.clone());
     #[cfg(windows)]
     let imported = match native {
+        welding::NativeFrame::HostImportedTexture { .. } => {
+            welding::WgpuTextureImporter::import(native, &host)
+        },
         welding::NativeFrame::Dx12SharedTexture(native) => {
             welding::WgpuTextureImporter::import_owned_dx12_callback_frame(native, &host)
         },
@@ -27,7 +35,10 @@ pub(super) fn update_welding_frame(
         },
     };
     #[cfg(target_os = "macos")]
-    let imported = if matches!(native, welding::NativeFrame::MetalTextureRef(_)) {
+    let imported = if matches!(
+        native,
+        welding::NativeFrame::MetalTextureRef(_) | welding::NativeFrame::HostImportedTexture { .. }
+    ) {
         welding::WgpuTextureImporter::import(native, &host)
     } else {
         return Err(SurfaceError::Unsupported(
@@ -37,6 +48,7 @@ pub(super) fn update_welding_frame(
     let imported = imported.map_err(|error| {
         SurfaceError::FrameAcquisitionFailed(format!("Weld frame import failed: {error}"))
     })?;
+    let imported = super::super::weld::encoded_frame(imported, device, queue)?;
     *cached = Some(ImportedSurfaceFrame {
         resource_epoch: identity.epoch,
         identity,

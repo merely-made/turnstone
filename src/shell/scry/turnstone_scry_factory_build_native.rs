@@ -30,16 +30,12 @@ impl TurnstoneScryFactory {
             PhysicalSize::new(request.width.max(1), request.height.max(1)),
             &profile,
         )
+        .with_download_dir(&self.download_dir)
         .with_dx12_fence_synchronizer(fence.clone());
         // SAFETY: root owns the live offscreen HWND, every attached producer
         // retains it, and this factory rejects construction off its UI thread.
         let producer = unsafe { PlatformWebSurfaceProducer::new_attached(&root, config) }
             .map_err(|error| spawn_error("construct WebView2 capture producer", error))?;
-        // Start the requested URL promptly. Completion belongs to the ordered
-        // event stream, rather than a blocking navigation wait in spawn.
-        producer
-            .load_url(&request.url)
-            .map_err(|error| spawn_error("start initial navigation", error))?;
         let mut fences = self.fences.lock().map_err(|_| {
             SurfaceError::SpawnFailed("Scry producer-fence lookup was poisoned".into())
         })?;

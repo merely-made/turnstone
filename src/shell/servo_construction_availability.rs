@@ -10,6 +10,10 @@ pub(super) fn servo_construction_availability() -> crate::content::EngineAvailab
         any(windows, target_os = "macos", target_os = "linux")
     ))]
     {
+        #[cfg(windows)]
+        if let Err(reason) = servo::check_angle() {
+            return EngineAvailability::Unavailable { reason };
+        }
         EngineAvailability::OnDemand {
             detail: "upstream Servo shares the configured named profile across this process's views; native construction is checked when selected".into(),
         }

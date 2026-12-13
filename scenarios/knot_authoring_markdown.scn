@@ -1,0 +1,49 @@
+# Same native effect path as the Djot scenario, with an ordinary Markdown code example.
+settle 30
+key escape
+settle 3
+open ${KNOT_FIXTURE_BASE}/field.md
+settle 5
+act Toggle live content
+wait
+assert content-live
+assert snap focused ~ field.md
+assert text Markdown authoring receipt
+settle 15
+click .knot-resolve Resolve
+settle 15
+wait
+assert text resolved 1; denied 0; failed 0
+assert text Included through Knot
+click .knot-run Run
+settle 15
+wait
+assert text ran 1; denied 0; failed 0
+assert text 42
+capture knot_authoring_markdown
+# Locked history must refuse Keep but leave the existing file grant intact.
+click .knot-keep-version Keep version
+settle 8
+assert text Personal custody is locked
+click .knot-version-history Version history
+settle 8
+assert text Version history is unavailable
+click surface:knot role:textbox
+settle 5
+insert EditedNote
+settle 10
+assert text EditedNote
+click .knot-save Save
+settle 25
+wait
+assert text Saved, version not kept
+capture guarded_save
+click .knot-reload Reload
+settle 25
+wait
+assert text EditedNote
+# A repeat Save receives no endpoint change notice.
+click .knot-save Save
+settle 25
+wait
+assert text Saved, version not kept

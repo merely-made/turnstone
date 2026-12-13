@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hosted transfer fixture</title>
+<style>
+  body { margin: 8%; background: #f6f5ef; color: #213a36; font: 20px/1.5 system-ui; }
+  h1 { font-size: 1.5em; }
+  select, a { font: inherit; color: #095c58; }
+</style>
+<h1>Hosted transfer</h1>
+<p id="state">Waiting for a browser engine.</p>
+<label>Edition <select><option>Original</option><option>Revised</option></select></label>
+<p><a id="file" href="transfer.txt" download="turnstone-transfer.txt">Download the text file</a></p>
+<script>
+  document.getElementById('state').textContent = 'The page stays open. Needlepoint.';
+  document.title = 'Hosted transfer ready';
+  document.querySelector('select').onchange = (event) => {
+    document.title = 'Edition: ' + event.target.value;
+  };
+  document.getElementById('file').click();
+</script>

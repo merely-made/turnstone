@@ -130,6 +130,7 @@ fn decision_controls(
 ) -> (Option<UserAgentRequestKey>, Vec<AskField>, Vec<AskButton>) {
     let selected = ask.selected();
     let enabled = !ask.submitting;
+    let may_remember = ask.may_remember_credentials();
     let mut fields = Vec::new();
     let mut buttons = Vec::new();
     for control in ask.controls() {
@@ -138,6 +139,7 @@ fn decision_controls(
             DecisionControl::Choice(PermissionChoice::AlwaysAllow) => "Always allow",
             DecisionControl::Choice(PermissionChoice::Deny) => "Deny",
             DecisionControl::Choice(PermissionChoice::Dismiss) => "Dismiss",
+            DecisionControl::Remember if !may_remember => "Ask each time",
             DecisionControl::Remember if ask.authentication.remember_for_process => {
                 "Remember until close: on"
             },
@@ -166,7 +168,7 @@ fn decision_controls(
             control: *control,
             label: label.to_string(),
             selected: selected == Some(*control),
-            enabled,
+            enabled: enabled && (may_remember || *control != DecisionControl::Remember),
         });
     }
     (Some(ask.decision.request()), fields, buttons)

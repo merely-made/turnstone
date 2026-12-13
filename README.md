@@ -73,6 +73,46 @@ Services are also explicit build selections:
 `cargo run --release --features audio,authoring` composes those two services;
 `full-services` admits all eight. It does not enable the optional engines.
 
+### Browsing with a hosted engine
+
+For Servo on Windows, run the build helper from the repository root:
+
+```powershell
+python scripts/build_servo_windows.py                       # Servo
+python scripts/build_servo_windows.py --features weld,scry  # all three browsers
+```
+
+Add `--release` for a release build. The helper builds `turnstone.exe`,
+then copies `libEGL.dll` and `libGLESv2.dll` from that Cargo invocation's
+`mozangle` output beside the executable. Run it again after updating Servo
+or if Inspector reports missing ANGLE files. Plain `cargo build` does not
+stage those DLLs. Weld recognizes a CEF distribution beside the executable.
+If CEF ships a different ANGLE pair, keep CEF in a separate directory and
+set `TURNSTONE_CEF_PATH` to it for direct development launches.
+
+Ordinary HTML opens with Livery. For a site that needs scripts, focus its
+page and search the palette for **Always open**. Pick an available engine
+for that origin. The choice follows the session across restarts and covers
+other paths on the same scheme, host and port. Subdomains have their own
+choices. **Forget** removes the site choice. A page viewer chosen in the
+Inspector still wins. **Use site default for this page** clears that override.
+If a remembered site engine is unavailable, automatic routing applies.
+
+Right-click a link to **Keep link on Map** or **Open link in a new tile**.
+Where the engine supplies a link and its click modifiers, Shift-click keeps it
+and Ctrl-click opens it in a tile. A new-window request carrying only a web
+address offers these actions on the focused page. Opening that address does
+not preserve a popup's JavaScript opener or sign-in state.
+
+When Scry says **server or proxy**, check the requesting host and port
+before signing in. Turnstone asks each time and does not remember that login.
+
+Weld and Scry use the configured Downloads folder. Check Downloads for
+the transfer's status, bytes and destination or failure. The page stays open.
+An interrupted result means Turnstone lost contact before the engine reported
+an outcome. After device loss or a page process crash, focus the affected
+page and use **Reload** to reopen it. Unsaved form state may be lost.
+
 ## Status
 
 Working reference host.
@@ -80,8 +120,8 @@ Working reference host.
 What runs today: the graph canvas (pan / zoom / isometric, deterministic
 layout strategies); a summonable omnibar (find / go / actions lanes);
 back, forward, reload; clean-room `genet.livery`, Reader and native smolweb
-document lanes, plus optional Windows `weld.chromium`, with a per-node viewer
-override; retargeting panes (Roster, Trail, Gloss and Inspector) and a
+document lanes, plus optional hosted engines, with site and page viewer
+choices; retargeting panes (Roster, Trail, Gloss and Inspector) and a
 platen-tiled Workbench; multi-window lenses with identity-preserving pane and
 tile tear-out; and multi-session (`sessions/<id>/` with a switcher and
 restart restore). Dated scenario receipts record their exact native behavior

@@ -7,8 +7,7 @@ pub(super) fn weld_construction_availability() -> crate::content::EngineAvailabi
     use crate::content::EngineAvailability;
     #[cfg(all(feature = "weld", windows))]
     {
-        let path = std::env::var_os("TURNSTONE_CEF_PATH").or_else(|| std::env::var_os("CEF_PATH"));
-        match path.map(std::path::PathBuf::from) {
+        match weld::runtime_path() {
             Some(path) if path.is_dir() => EngineAvailability::OnDemand {
                 detail:
                     "CEF runtime directory is configured; construction is checked when selected"
