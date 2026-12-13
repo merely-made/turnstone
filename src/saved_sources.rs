@@ -259,7 +259,7 @@ fn parse_hex_hash(hex: &str) -> Result<eidetic::Hash, String> {
 // This is presentation segmentation only: hashes and selectors keep using the
 // complete canonical stream, and concatenating the parts reproduces every byte.
 const DISPLAY_BLOCK_BYTES: usize = 4096;
-fn display_parts(mut text: &str) -> Vec<&str> {
+pub(crate) fn display_parts(mut text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
     while !text.is_empty() {
         let mut end = text.len().min(DISPLAY_BLOCK_BYTES);

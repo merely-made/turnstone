@@ -55,6 +55,7 @@ mod render;
 mod renderers;
 mod research_notes;
 mod retained_clips;
+mod kept_copies;
 mod saved_reader_quotes;
 mod saved_sources;
 #[cfg(all(feature = "scry", windows))]
@@ -262,6 +263,8 @@ mod shell_push_primary_a11y_tree;
 mod shell_scenario_pump;
 #[path = "shell_surface_plan.rs"]
 mod shell_surface_plan;
+#[path = "shell_surface_search.rs"]
+mod shell_surface_search;
 use primary_content_plan::primary_content_plan;
 #[path = "primary_content_plan_with_rects.rs"]
 mod primary_content_plan_with_rects;
@@ -322,6 +325,8 @@ pub enum ShellEvent {
     NativeFrameReady,
     ResidentAddressAccepted(String),
     SaveResidentRevision(crate::panes::PaneSource),
+    /// A resident pane's kept page, picked in its search, to open as a kept copy.
+    OpenKeptCopy(crate::resident_graph::KeptCopy),
 }
 
 #[cfg(all(test, feature = "peers", windows))]

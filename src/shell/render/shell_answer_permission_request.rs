@@ -229,6 +229,7 @@ impl Shell {
                     let record = pane.session().published_record();
                     let actions = pane.session().published_actions();
                     let controls = pane.session().published_controls();
+                    let search = pane.session().published_search();
                     // Followers painted earlier this frame read the old record.
                     if self.app.publish_surface_record(pane_id, record) {
                         self.request_redraw();
@@ -237,6 +238,9 @@ impl Shell {
                         self.request_redraw();
                     }
                     if self.app.publish_surface_controls(pane_id, controls) {
+                        self.request_redraw();
+                    }
+                    if self.app.publish_surface_search(pane_id, search) {
                         self.request_redraw();
                     }
                     scene

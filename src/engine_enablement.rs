@@ -21,6 +21,7 @@ impl EngineEnableSet {
                 | crate::shell::routing::ENGINE_LINKED_DATA_INGEST
                 | inker::routing::ENGINE_EXTERNAL_PROTOCOL
                 | crate::saved_sources::ENGINE_ID
+                | crate::kept_copies::ENGINE_ID
                 | crate::retained_clip::ENGINE_ID
         ) || !self.0.contains(engine)
     }

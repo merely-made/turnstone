@@ -23,6 +23,8 @@ pub struct ContextIndex {
     actions: HashMap<PaneId, cambium::SurfaceActions>,
     /// The controls a contributed surface offers to following panes (D46).
     controls: HashMap<PaneId, cambium::SurfaceControls>,
+    /// The search a contributed surface offers to read (D56).
+    searches: HashMap<PaneId, cambium::SurfaceSearch>,
     action_followers: RefCell<HashMap<PaneId, (ContextBinding, Option<PaneId>, uuid::Uuid)>>,
     space_of: HashMap<PaneId, SpaceId>,
     focus_history: HashMap<SpaceId, Vec<PaneId>>,
@@ -46,12 +48,14 @@ impl ContextIndex {
             || self.published.keys().any(|pane| !live.contains(pane))
             || self.records.keys().any(|pane| !live.contains(pane))
             || self.actions.keys().any(|pane| !live.contains(pane))
-            || self.controls.keys().any(|pane| !live.contains(pane));
+            || self.controls.keys().any(|pane| !live.contains(pane))
+            || self.searches.keys().any(|pane| !live.contains(pane));
         self.space_of.retain(|pane, _| live.contains(pane));
         self.published.retain(|pane, _| live.contains(pane));
         self.records.retain(|pane, _| live.contains(pane));
         self.actions.retain(|pane, _| live.contains(pane));
         self.controls.retain(|pane, _| live.contains(pane));
+        self.searches.retain(|pane, _| live.contains(pane));
         self.action_followers
             .get_mut()
             .retain(|pane, _| live.contains(pane));
@@ -178,6 +182,34 @@ impl ContextIndex {
         let source = self.resolve_record_source(requester, binding)?;
         let admission = self.follower_admission(requester, binding, source);
         Some((source, admission, self.controls.get(&source)?))
+    }
+
+    /// Returns whether the pane's offered search changed.
+    pub fn publish_search(&mut self, pane: PaneId, search: Option<cambium::SurfaceSearch>) -> bool {
+        if self.searches.get(&pane) == search.as_ref() {
+            return false;
+        }
+        match search {
+            Some(search) => {
+                self.searches.insert(pane, search);
+            },
+            None => {
+                self.searches.remove(&pane);
+            },
+        }
+        true
+    }
+
+    /// The search the pane requester follows offers, with the follower's
+    /// admission token (the one controls use) and the source pane.
+    pub fn resolve_search(
+        &self,
+        requester: PaneId,
+        binding: &ContextBinding,
+    ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceSearch)> {
+        let source = self.resolve_record_source(requester, binding)?;
+        let admission = self.follower_admission(requester, binding, source);
+        Some((source, admission, self.searches.get(&source)?))
     }
 
     fn follower_admission(&self, requester: PaneId, binding: &ContextBinding, source: PaneId) -> uuid::Uuid {
@@ -448,5 +480,40 @@ mod tests {
         index.publish_controls(surface, Some(controls));
         index.retain_panes(&[arrange].into_iter().collect());
         assert_eq!(index.resolve_controls(arrange, &ContextBinding::Follow(surface)), None);
+    }
+
+    #[test]
+    fn a_follower_reads_the_search_of_the_pane_it_follows_and_loses_it_with_it() {
+        let (surface, arrange) = (PaneId(2), PaneId(3));
+        let space = SpaceId::new("primary");
+        let mut index = ContextIndex::default();
+        for pane in [surface, arrange] {
+            index.place(pane, space.clone());
+        }
+        let record = cambium::SurfaceRecord {
+            id: None,
+            title: "Notes".into(),
+            sections: Vec::new(),
+        };
+        let search = cambium::SurfaceSearch {
+            revision: "r1".into(),
+            label: "Kept pages".into(),
+            prompt: "Search kept pages".into(),
+        };
+        let own_space = ContextBinding::FocusedInOwnSpace;
+        index.publish_record(surface, Some(record));
+        assert!(index.publish_search(surface, Some(search.clone())));
+        assert!(!index.publish_search(surface, Some(search.clone())));
+        index.focus(surface);
+        index.focus(arrange);
+        let (source, admission, offered) = index.resolve_search(arrange, &own_space).unwrap();
+        assert_eq!((source, offered), (surface, &search));
+        assert_eq!(index.resolve_search(arrange, &own_space).unwrap().1, admission);
+        assert_eq!(index.resolve_search(surface, &ContextBinding::Own).unwrap().0, surface);
+        assert!(index.publish_search(surface, None));
+        assert_eq!(index.resolve_search(arrange, &own_space), None);
+        index.publish_search(surface, Some(search));
+        index.retain_panes(&[arrange].into_iter().collect());
+        assert_eq!(index.resolve_search(arrange, &ContextBinding::Follow(surface)), None);
     }
 }

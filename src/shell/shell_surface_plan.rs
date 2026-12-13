@@ -90,13 +90,15 @@ impl Shell {
                     pane.session().published_record(),
                     pane.session().published_actions(),
                     pane.session().published_controls(),
+                    pane.session().published_search(),
                     redraw,
                 )
             });
-            if let Some((record, actions, controls, redraw)) = refreshed {
+            if let Some((record, actions, controls, search, redraw)) = refreshed {
                 changed |= self.app.publish_surface_record(source, record);
                 changed |= self.app.publish_surface_actions(source, actions);
                 changed |= self.app.publish_surface_controls(source, controls);
+                changed |= self.app.publish_surface_search(source, search);
                 changed |= redraw;
             }
         }

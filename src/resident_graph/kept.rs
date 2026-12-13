@@ -18,7 +18,7 @@ use std::rc::Rc;
 
 use super::{GraphView, State, worker};
 
-const RESULT_LIMIT: usize = 20;
+pub(super) const RESULT_LIMIT: usize = 20;
 const SNAPSHOT_OWNER: &str = "turnstone-resident";
 
 pub(super) const CSS: &str = "
@@ -272,7 +272,11 @@ pub(super) struct Panel {
     query: TextInput,
     submitted: String,
     hits: Vec<DocumentHit<String>>,
-    selected: Option<(String, String)>,
+    /// Changes when the held pages do, so a published search can tell a
+    /// follower its results went stale (D56).
+    generation: u64,
+    /// The rows last answered to a follower's search.
+    pub(super) answered: Option<super::kept_search::Answered>,
     traversal: Option<GoalSurface>,
     keeping: Option<RetainedKeeping>,
     partial: bool,
@@ -291,11 +295,11 @@ impl Panel {
                 if let Some(pages) = &reading.pages {
                     self.replace_pages(pages);
                 } else {
-                    self.traversal = None;
+                    self.drop_pages();
                 }
             },
             Err(reason) => {
-                self.traversal = None;
+                self.drop_pages();
                 self.notice = reason.clone();
             },
         }
@@ -303,9 +307,6 @@ impl Panel {
         self.hits = self
             .pages()
             .map_or_else(Vec::new, |pages| search(pages, &self.submitted));
-        if self.reading().is_none() {
-            self.selected = None;
-        }
     }
 
     /// Close the panel: what was searched and read goes, keeping state stays.
@@ -313,6 +314,7 @@ impl Panel {
         *self = Self {
             keeping: self.keeping.take(),
             read_asked: self.read_asked,
+            generation: self.generation + u64::from(self.traversal.is_some()),
             ..Self::default()
         };
     }
@@ -320,27 +322,35 @@ impl Panel {
     pub(super) fn reset_scope(&mut self) {
         *self = Self {
             open: self.open,
+            generation: self.generation + 1,
             ..Self::default()
         };
     }
 
     fn replace_pages(&mut self, pages: &RetainedPages) {
+        if self.pages() != Some(pages) {
+            self.generation += 1;
+        }
         replace_surface(&mut self.traversal, pages);
     }
 
-    fn pages(&self) -> Option<&RetainedPages> {
+    fn drop_pages(&mut self) {
+        if self.traversal.take().is_some() {
+            self.generation += 1;
+        }
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    pub(super) fn pages(&self) -> Option<&RetainedPages> {
         self.traversal.as_ref().map(GoalSurface::pages)
     }
 
-    fn page(&self, id: &str) -> Option<&RetainedPage> {
+    pub(super) fn page(&self, id: &str) -> Option<&RetainedPage> {
         let pages = self.pages()?;
         pages.page(&source_id(pages.owner(), id.parse().ok()?))
-    }
-
-    fn reading(&self) -> Option<(&RetainedPage, &str)> {
-        let (id, version) = self.selected.as_ref()?;
-        let page = self.page(id)?;
-        Some((page, page.versions.get(version)?))
     }
 
     pub(super) fn keeping(&self) -> Option<&RetainedKeeping> {
@@ -364,7 +374,7 @@ impl Panel {
     }
 }
 
-fn search(pages: &RetainedPages, query: &str) -> Vec<DocumentHit<String>> {
+pub(super) fn search(pages: &RetainedPages, query: &str) -> Vec<DocumentHit<String>> {
     if query.trim().is_empty() {
         return Vec::new();
     }
@@ -384,6 +394,18 @@ fn search(pages: &RetainedPages, query: &str) -> Vec<DocumentHit<String>> {
     .search(query, RESULT_LIMIT)
 }
 
+/// What the search says of count rows shown: more when the rows were cut
+/// short, held when there are pages to search at all.
+pub(super) fn summary(count: usize, more: bool, held: bool) -> String {
+    match count {
+        0 if !held => String::new(),
+        0 => "No kept pages matched.".into(),
+        1 => "1 match".into(),
+        count if more || count == RESULT_LIMIT => format!("Showing {count} matches"),
+        count => format!("{count} matches"),
+    }
+}
+
 fn search_view(state: &State) -> GraphView {
     let panel = &state.kept;
     let busy = state.requested != state.completed;
@@ -392,18 +414,14 @@ fn search_view(state: &State) -> GraphView {
         .iter()
         .filter_map(|hit| {
             let page = panel.page(&hit.key)?;
-            let chosen = (hit.key.clone(), page.current.clone());
+            let copy = super::kept_search::copy_of(page, &state.domain)?;
             let title = page.title.clone().unwrap_or_else(|| page.url.clone());
             Some(Box::new(el(
                 "li",
                 (
                     button(
                         format!("Read kept page: {title}"),
-                        move |state: &mut State, _| {
-                            if state.requested == state.completed {
-                                state.kept.selected = Some(chosen.clone());
-                            }
-                        },
+                        move |state: &mut State, _| (state.open_kept)(copy.clone()),
                     )
                     .attr("data-kept-page", hit.key.clone()),
                     page.title
@@ -414,13 +432,10 @@ fn search_view(state: &State) -> GraphView {
             )) as GraphView)
         })
         .collect();
-    let summary = match rows.len() {
-        _ if panel.submitted.is_empty() || busy => String::new(),
-        0 if panel.pages().is_none() => String::new(),
-        0 => "No kept pages matched.".into(),
-        1 => "1 match".into(),
-        count if count == RESULT_LIMIT => format!("Showing {count} matches"),
-        count => format!("{count} matches"),
+    let summary = if panel.submitted.is_empty() || busy {
+        String::new()
+    } else {
+        summary(rows.len(), false, panel.pages().is_some())
     };
     Box::new(el(
         "div",
@@ -446,7 +461,6 @@ fn search_view(state: &State) -> GraphView {
                 } else if state.send(worker::Request::Kept(Request::Refresh)) {
                     state.kept.submitted = query;
                     state.kept.hits.clear();
-                    state.kept.selected = None;
                 }
             }),
             el("p", summary)
@@ -459,26 +473,6 @@ fn search_view(state: &State) -> GraphView {
 
 pub(super) fn view(state: &State) -> GraphView {
     let panel = &state.kept;
-    if let Some((page, text)) = panel.reading() {
-        return Box::new(
-            el::<_, State, ()>(
-                "article",
-                (
-                    button("Back to kept pages", |state: &mut State, _| {
-                        state.kept.selected = None;
-                    }),
-                    el("h2", page.title.clone().unwrap_or_else(|| page.url.clone())),
-                    page.title
-                        .as_ref()
-                        .filter(|title| *title != &page.url)
-                        .map(|_| el("p", page.url.clone())),
-                    el("pre", text.to_owned()),
-                ),
-            )
-            .attr("aria-label", "Kept page text")
-            .attr("class", "resident-kept"),
-        );
-    }
     let busy = state.requested != state.completed;
     Box::new(
         el::<_, State, ()>(

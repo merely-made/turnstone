@@ -192,6 +192,13 @@ impl App {
             Ok(target) => target,
             Err(error) => return self.saved_source_refusal(error),
         };
+        let kept_copy = match crate::kept_copies::parse_address(&url) {
+            Ok(target) => target,
+            Err(reason) => {
+                self.refuse_kept_copy(reason);
+                return vec![Effect::Redraw];
+            },
+        };
         if let Some(effects) = self.retained_clip_control(&url) {
             return effects;
         }
@@ -237,6 +244,7 @@ impl App {
         let landing = match landing {
             Landing::Replace { .. }
                 if saved.is_some()
+                    || kept_copy.is_some()
                     || local_recording
                     || clip_read
                     || titan
@@ -272,6 +280,31 @@ impl App {
             self.reveal_pane(pane);
             self.focus = FocusTarget::Graph(pane);
             effects.extend(self.open_in_workbench());
+            return effects;
+        }
+        if let Some(kept) = kept_copy {
+            // A kept copy is the text the resident kept, shown at its own
+            // internal address. Nothing is fetched; the same page at the same
+            // version is the same node and so the same tile (D57).
+            let title = self
+                .kept_copies
+                .get(&url)
+                .and_then(|copy| copy.title.clone())
+                .unwrap_or(kept.address);
+            self.with_graph_pane(pane, |canvas| canvas.set_node_title_for(node, title));
+            self.reveal_pane(pane);
+            self.focus = FocusTarget::Graph(pane);
+            if !matches!(
+                self.content.get(node),
+                Some(crate::content::NodeContent::Live | crate::content::NodeContent::Requested)
+            ) {
+                self.browser.entry(node).content_on = true;
+                self.content.note_requested(node);
+                effects.push(Effect::CloseContent { node });
+                effects.push(Effect::SpawnContent { node, url });
+            }
+            effects.extend(self.open_in_workbench());
+            effects.push(Effect::SaveSession);
             return effects;
         }
         if saved.is_some() {

@@ -263,6 +263,14 @@ impl ApplicationHandler for Shell {
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
                     self.act(Action::OpenAddress(address));
                 },
+                crate::shell::ShellEvent::OpenKeptCopy(copy) => {
+                    match self.app.hold_kept_copy(copy) {
+                        Ok(address) => {
+                            self.act(Action::OpenAddress(address));
+                        },
+                        Err(reason) => self.app.refuse_kept_copy(reason),
+                    }
+                },
                 crate::shell::ShellEvent::SaveResidentRevision(source) => {
                     self.act(Action::SummonContributedPane {
                         kind: crate::panes::PaneKindId::new(crate::resident_graph::PANE_KIND),

@@ -111,6 +111,8 @@ mod knot_authoring;
 #[cfg(not(feature = "authoring"))]
 #[path = "disabled/knot_authoring.rs"]
 mod knot_authoring;
+mod kept_copies;
+mod surface_search;
 mod kept_signature;
 pub mod knot_document_surface;
 #[cfg(feature = "authoring")]

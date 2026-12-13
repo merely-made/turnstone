@@ -74,6 +74,7 @@ fn both_providers_register_beside_each_other_and_a_wrong_source_is_refused() {
             Arc::new(|| {}),
             Arc::new(|_| {}),
             Arc::new(|_| {}),
+            Arc::new(|_| {}),
             super::super::LinkedRoutes::default(),
         ))
         .unwrap();

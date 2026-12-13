@@ -122,3 +122,11 @@ tiles, fifteen nodes, the three in view labelled.
 - Turnstone at the merged tree, with `control-tokens` added to the `--config` patch: `cargo test --lib` 1837 passed, 0 failed, 17 ignored; `cargo clippy --workspace --all-targets` exit 0; `cargo build --bin turnstone` exit 0.
 - Headed, scratch profiles: `drawer_dock` RESULT ok (7 captures), `overview_drawer` RESULT ok (4), `overmap_o3` RESULT ok (3), `facet_fork` RESULT ok (1). `map_labels`: `map_labels_12_start.png` shows twelve nodes, each captioned under its body; the app then exits at the `accesskit_consumer` panic recorded above.
 - Not rerun after the merge: `cargo test -p pandect` (Mere unchanged) and `incipit-session --test codicil` (two failures `main` has too).
+
+## D56 to D59 (2026-12-13)
+
+- Graphshell (`c561ec12`, Cambium's published search): `cargo test -p cambium` 499 passed, 0 failed; `cargo clippy -p cambium --all-targets` exit 0.
+- Turnstone after D58 and D59 (`219372f6`): `cargo check --lib --tests` exit 0; `cargo test --lib -- resident_graph arrange_pane panes palette` 193 passed after three test fixes (a selector, a fixture's request counter, and a comparison that included the fixture's owner name).
+- Turnstone after the pane side of D56 and D57: `cargo clippy --workspace --all-targets` exit 0; `cargo test --lib` 1885 passed, 0 failed, 17 ignored. `house line-ceiling` exit 0 on both trees.
+- Not seen headed: no scenario opens a resident graph, so the Arrange `Kept` group, the `Kept links` tab and the kept copy tile are covered by lib tests only. The three `Shell` search wrappers and the spawn branch that builds the kept copy document have no test of their own.
+- The machine held four to nine other cargo builds from 02:50 to 04:44 ET, over the cap of three; the first compile of this work ran at 04:44.

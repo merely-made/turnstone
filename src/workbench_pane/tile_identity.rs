@@ -10,6 +10,9 @@ use crate::browse::TrustMark;
 /// address's scheme, a warning where the pill would warn (D20). A page without
 /// a title is named by its address, which already carries the host.
 pub(super) fn tile_identity(title: &str, address: &str) -> cambium::ReadIdentity {
+    if let Ok(Some(kept)) = crate::kept_copies::parse_address(address) {
+        return kept_identity(title, &kept.address);
+    }
     let emblem = address
         .split_once(':')
         .map(|(scheme, _)| scheme.to_ascii_lowercase())
@@ -39,6 +42,20 @@ pub(super) fn tile_identity(title: &str, address: &str) -> cambium::ReadIdentity
     }
 }
 
+/// A kept copy says so, and describes none of the live page's transport: no
+/// warning, and the host is where the page was kept from.
+fn kept_identity(title: &str, original: &str) -> cambium::ReadIdentity {
+    let title = title.trim();
+    cambium::ReadIdentity {
+        emblem: Some(crate::kept_copies::EMBLEM.into()),
+        warns: false,
+        title: if title.is_empty() { original } else { title }.to_owned(),
+        host: url::Url::parse(original)
+            .ok()
+            .and_then(|parsed| parsed.host_str().map(str::to_owned)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::tile_identity;
@@ -57,6 +74,17 @@ mod tests {
         let local = tile_identity("Settings", "mere://settings");
         assert_eq!(local.emblem.as_deref(), Some("mere"));
         assert!(!local.warns);
+    }
+
+    #[test]
+    fn a_kept_copy_says_so_and_never_warns_of_the_live_pages_transport() {
+        let address = crate::kept_copies::address("http://old.example/notes", "ab12").unwrap();
+        let identity = tile_identity(" Old notes ", &address);
+        assert_eq!(identity.emblem.as_deref(), Some("kept copy"));
+        assert!(!identity.warns);
+        assert_eq!(identity.line(), "Old notes · old.example");
+        let untitled = tile_identity("", &address);
+        assert_eq!(untitled.title, "http://old.example/notes");
     }
 
     #[test]

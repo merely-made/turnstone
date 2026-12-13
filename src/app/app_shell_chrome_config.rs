@@ -302,6 +302,33 @@ impl App {
         self.pane_context.publish_controls(pane, controls)
     }
 
+    /// The search of the surface pane is, or follows, offers (D56), with the
+    /// admission token and the source pane. A pane that publishes a search
+    /// of its own is its own source; otherwise the pane it follows is.
+    pub fn followed_search(
+        &self,
+        pane: PaneId,
+    ) -> Option<(PaneId, uuid::Uuid, &cambium::SurfaceSearch)> {
+        self.pane_context
+            .resolve_search(pane, &crate::panes::ContextBinding::Own)
+            .or_else(|| {
+                let binding = self
+                    .pane_binding_spec(pane)
+                    .map_or(crate::panes::ContextBinding::FocusedInOwnSpace, |spec| {
+                        spec.context
+                    });
+                self.pane_context.resolve_search(pane, &binding)
+            })
+    }
+
+    pub fn publish_surface_search(
+        &mut self,
+        pane: PaneId,
+        search: Option<cambium::SurfaceSearch>,
+    ) -> bool {
+        self.pane_context.publish_search(pane, search)
+    }
+
     /// Publish what a contributed surface presents. Returns whether it changed.
     pub fn publish_surface_record(
         &mut self,

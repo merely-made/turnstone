@@ -68,6 +68,7 @@ mod resident_graph_arms;
 #[cfg(test)]
 mod resident_run_tests;
 mod runtime_pool;
+mod kept_copy_arms;
 mod saved_source_arms;
 mod scene_arms;
 #[cfg(test)]
@@ -172,6 +173,8 @@ pub struct App {
     pub(crate) identity_inspections:
         HashMap<(PaneId, uuid::Uuid), crate::identity_inspection::Report>,
     pub(crate) saved_sources: saved_source_arms::SavedSourcesState,
+    /// Kept copies opened this session (synthesis plan D57); never saved.
+    pub(crate) kept_copies: crate::kept_copies::KeptCopies,
     pub(crate) research: crate::research::Bridge,
     pub(crate) research_search: research_search_state::State,
     pub(crate) saved_readers: HashMap<uuid::Uuid, saved_source_arms::SavedReader>,

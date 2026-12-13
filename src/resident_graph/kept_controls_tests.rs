@@ -28,6 +28,7 @@ fn state() -> (State, mpsc::Receiver<worker::Request>) {
         saved_revision: None,
         wake: Arc::new(|| {}),
         open_address: Arc::new(|_| {}),
+        open_kept: Arc::new(|_| {}),
         save_revision: Arc::new(|_| {}),
         connection: Some(worker::Connection { requests, updates }),
         model: MereViewModel {

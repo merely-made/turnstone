@@ -47,8 +47,7 @@ async fn kept_search_and_goal_follow_the_same_admitted_pages() {
     let hit = panel.hits.first().expect("kept text search found the page");
     let page = panel.page(&hit.key).expect("the search hit is readable");
     assert_eq!(page.url, STARTER);
-    panel.selected = Some((hit.key.clone(), page.current.clone()));
-    assert!(panel.reading().unwrap().1.contains("refrigerate"));
+    assert!(page.versions[&page.current].contains("refrigerate"));
 
     let surface = choose_start(&mut panel);
     surface.max_depth = TextInput::new("0");
@@ -81,9 +80,7 @@ async fn paused_unavailable_and_changed_scope_clear_kept_material() {
             ..Default::default()
         };
         apply_wire(&mut panel, wire(&pages, RetainedKeeping::On));
-        let hit = panel.hits.first().expect("kept text search found the page");
-        let page = panel.page(&hit.key).expect("the search hit is readable");
-        panel.selected = Some((hit.key.clone(), page.current.clone()));
+        assert!(!panel.hits.is_empty(), "kept text search found the page");
         let surface = choose_start(&mut panel);
         surface.run();
         assert!(surface.receipt.is_some(), "{change}");
@@ -112,6 +109,6 @@ async fn paused_unavailable_and_changed_scope_clear_kept_material() {
         assert!(panel.open, "{change}");
         assert!(panel.traversal.is_none(), "{change}");
         assert!(panel.hits.is_empty(), "{change}");
-        assert!(panel.selected.is_none(), "{change}");
+        assert!(panel.answered.is_none(), "{change}");
     }
 }

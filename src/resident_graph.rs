@@ -32,6 +32,7 @@ mod history;
 mod kept;
 mod kept_controls;
 mod kept_links;
+mod kept_search;
 mod linked;
 mod record;
 mod source;
@@ -41,6 +42,7 @@ mod worker;
 #[cfg(test)]
 pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
+pub(crate) use kept_search::{KeptCopy, OpenKept};
 pub(crate) use kept_links::{KIND as KEPT_LINKS_KIND, KeptLinksProvider, LABEL as KEPT_LINKS_LABEL};
 pub(crate) use linked::{LinkedRoutes, Share};
 #[cfg(test)]
@@ -80,6 +82,7 @@ pub(crate) struct ResidentGraphProvider {
     stylesheet: String,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
+    open_kept: OpenKept,
     save_revision: SaveRevision,
 }
 
@@ -87,6 +90,7 @@ impl ResidentGraphProvider {
     pub(crate) fn new(
         wake: armillary::Wake,
         open_address: actions::OpenAddress,
+        open_kept: OpenKept,
         save_revision: SaveRevision,
         linked_routes: LinkedRoutes,
     ) -> Self {
@@ -111,6 +115,7 @@ impl ResidentGraphProvider {
             ),
             wake,
             open_address,
+            open_kept,
             save_revision,
         }
     }
@@ -161,6 +166,7 @@ impl SurfaceProvider for ResidentGraphProvider {
             saved_revision: source.revision,
             wake: self.wake.clone(),
             open_address: self.open_address.clone(),
+            open_kept: self.open_kept.clone(),
             save_revision: self.save_revision.clone(),
             connection: None,
             model: MereViewModel {
@@ -201,6 +207,7 @@ struct State {
     saved_revision: Option<scenotime::EngineRevision>,
     wake: armillary::Wake,
     open_address: actions::OpenAddress,
+    open_kept: OpenKept,
     save_revision: SaveRevision,
     connection: Option<worker::Connection>,
     model: MereViewModel,
@@ -456,6 +463,26 @@ impl RetainedSurfaceSession for GraphSession {
         self.runner
             .update(|state| result = state.submit_control(submission));
         self.leaf_dirty = true;
+        result
+    }
+    fn published_search(&self) -> Option<cambium::SurfaceSearch> {
+        self.runner.state().published_search()
+    }
+    fn search(
+        &mut self,
+        query: cambium::SurfaceSearchQuery,
+    ) -> Result<cambium::SurfaceSearchRows, String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner.update(|state| result = state.search(query));
+        result
+    }
+    fn activate_search_row(
+        &mut self,
+        activation: cambium::SurfaceSearchActivation,
+    ) -> Result<(), String> {
+        let mut result = Err("Graph unavailable.".into());
+        self.runner
+            .update(|state| result = state.activate_search_row(activation));
         result
     }
     fn dom(&self) -> DomHandle {

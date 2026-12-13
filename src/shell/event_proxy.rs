@@ -25,10 +25,14 @@ impl ShellEventProxy {
 
         let address_proxy = self.clone();
         let revision_proxy = self.clone();
+        let kept_proxy = self.clone();
         crate::resident_graph::ResidentGraphProvider::new(
             wake,
             Arc::new(move |address| {
                 let _ = address_proxy.send_event(ShellEvent::ResidentAddressAccepted(address));
+            }),
+            Arc::new(move |copy| {
+                let _ = kept_proxy.send_event(ShellEvent::OpenKeptCopy(copy));
             }),
             Arc::new(move |source| {
                 let _ = revision_proxy.send_event(ShellEvent::SaveResidentRevision(source));

@@ -146,14 +146,30 @@ impl Shell {
                 } else {
                     None
                 };
+                // A kept copy (D57) is built from the text held this session, or
+                // says it is not loaded; nothing is fetched or dialed for it.
+                let kept_copy = match crate::kept_copies::parse_address(&url) {
+                    Ok(target) => target.map(|_| {
+                        crate::kept_copies::document(&url, self.app.kept_copies.get(&url))
+                    }),
+                    Err(error) => {
+                        let effects = self.app.apply_update(Update::ContentFailed { node, error });
+                        self.run_effects(effects);
+                        return;
+                    },
+                };
+                let is_kept_copy = kept_copy.is_some();
                 // A document another mere holds is dialed before it is
                 // opened. The visit is one place-worker round trip; the
                 // spawn waits for it and then runs unchanged, so the
                 // authoring engine never learns that anything was dialed.
-                if saved_target.is_none() && self.request_visit_if_held_elsewhere(node, &url) {
+                if saved_target.is_none()
+                    && !is_kept_copy
+                    && self.request_visit_if_held_elsewhere(node, &url)
+                {
                     return;
                 }
-                let clip = if let Some(document) = saved_source_document {
+                let clip = if let Some(document) = saved_source_document.or(kept_copy) {
                     Some(document)
                 } else {
                     match crate::retained_clip::request(&url) {
@@ -220,6 +236,8 @@ impl Shell {
                     Some(inker::routing::ENGINE_GENET_LIVERY.to_owned())
                 } else if saved_target.is_some() {
                     Some(crate::saved_sources::ENGINE_ID.to_string())
+                } else if is_kept_copy {
+                    Some(crate::kept_copies::ENGINE_ID.to_string())
                 } else {
                     clip.as_ref()
                         .map(|_| crate::retained_clip::ENGINE_ID.to_string())
