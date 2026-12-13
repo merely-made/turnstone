@@ -43,6 +43,18 @@ One named recipient, one chosen document, individually chosen saved-source attac
 
 ### O2. L-P5 and deliberate attachment sharing
 
+**Document checkpoints (2026-12-12, open):** apply
+`mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P2–P4.
+A private checkpoint is not a shared attachment. Bind clip provenance and
+passage selectors to the retained source revision rather than relying on a
+`knot.clip.provenance` block in the author's file. When claiming offline
+interpretation, include the capture, schema digests and actual required
+vocabulary/context bytes under [kept-source D7 and D8](2026-12-02_kept_source_interpretation_plan.md).
+Verify with live services stopped. A missing dependency must block that
+claim. Derive a separately filtered export and qualify it against the
+redaction checks below. Count surviving checkpoint dependencies among O3's
+live roots even after the original capture is removed.
+
 Engram export of a node with captures and a note carries neither unless chosen and states what it redacted; a chosen attachment goes through place authority as its own durable operation; capture envelopes and annotation facets join `RedactionPolicy` as default-off fields in Mere, not a Turnstone-side filter (L265-278, L968-973, L1157-1160). `RedactionPolicy` and `graph_codicil` do not appear in `src/`. A private capture list is not a shared collection.
 
 **Done when:** the L-P5 done-condition (L265-278) holds with reader refusal and withdrawal qualified.
