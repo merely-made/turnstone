@@ -419,6 +419,8 @@ fn setting_domains(setting_id: &str) -> &'static [&'static str] {
         &["shell-chrome"]
     } else if setting_id.starts_with("behaviors.") {
         &["behaviors"]
+    } else if setting_id.starts_with("history.") {
+        &["document-history"]
     } else {
         &[]
     }

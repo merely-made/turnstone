@@ -346,7 +346,7 @@ Render sealed citations and saved-source links as human provenance chips with ex
   5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import.
 - **Done when:** reader/note citations display human provenance chips with digests collapsed by default, a 15-node `Map` labels every non-overlapping node, split and singleton `Read` tiles display per-tile identity bars and paper fallback, native Turnstone edits and previews a Djot guest block, and `BrowsingTrace/v1` is import-only.
 
-#### P5 document actions (2026-12-13, open)
+#### P5 document actions (2026-12-13, in progress)
 
 Receive `mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P1–P5
 and Graphshell engine binding E6. Offer Save, Keep version, inspect, edit from
@@ -446,6 +446,80 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-13: Both local authoring routes use the personal document owner.
+  The owner stages source, the editor's accepted baseline, the local RDF
+  selection and selected Directory citation records. Admission, signed
+  releases and history are separate from the file write. D27 preserves
+  guarded writes while locked and refuses manual retention. Both Djot and
+  Markdown passed the Windows tile run below. The content pool takes input
+  in layout pixels, so the probe now converts document targets back to window
+  pixels. A guarded Save of unchanged bytes waits for acceptance but not a
+  revision notice: the endpoint does not publish a change in that case.
+  Compare is read-only. Applying a restore, personal replication, paired
+  petition review and a disclosed export on a fresh receiver remain open.
+- 2026-12-13: The authoring library run passed 1,688 tests (27 ignored).
+  The two-format tile test used a test identity and wallet epoch sealer. It
+  kept a dirty draft, removed the live profile, reopened the draft with its
+  original profile, compared the changes, then retired access without
+  writing the file. The settings owner now guards the nine history rows
+  under their own revision. A separate 14-test run with `peers,endpoint-process`
+  included the five external endpoint checks: stale writes, two clip routes,
+  consented effects and explicit confirmation of received code. The
+  external endpoint was built from Knot 4801de1, which only changes the
+  executable's received-document fixture relative to library f391008.
+
+### Using local document history
+
+Open a native file and edit normally. **Keep version** retains the draft
+and its last saved source without writing the file. **Save** writes the
+native file; “Saved, keeping version” means a capture is pending. Check
+**Version history** for completed versions. Select a version to inspect the
+retained text and its RDF context together, then return to live editing.
+**Compare with live** checks the current draft, saved base, disk and owned
+facets. It lists removed and added context separately, without applying edits.
+**Release version** gives up your claim to that version, not the source file.
+
+In an embedded file pane, **Save As** creates a new same-format file and
+records its parent when personal custody is available. **Export file** in
+history copies the exact source to a fresh destination without enrolling
+it. Tags and links appear in the retained RDF. The native note profile is
+shown alongside it when the showing had one at capture.
+
+With personal custody locked, a permitted Save can still write the native
+file. “Saved, version not kept” is a partial result. Unlock and use Keep
+version to capture the current revision. It cannot recover an earlier draft
+whose bytes were never held.
+
+Application settings expose automatic capture and evidence selection. Changes
+take effect on restart. Advanced local settings live in
+`application/settings.json`, under `document_history.turnstone.personal`
+(the domain name `turnstone.personal` is one JSON key). `quota_bytes` limits
+retained copies. `thinning.bands` is an ordered list of pairs of minimum age
+in milliseconds and interval: `Every`, `Hour`, `Day`, `Week`, or `Month`.
+Manual versions are exempt. All calendar boundaries are UTC, Monday for weeks.
+Set `triggers.periodic_ms` to a positive interval to keep dirty drafts
+periodically. The default is off. If a finite quota blocks retention, free
+space by releasing versions and reconnect to retry the original inputs.
+Enabling an evidence kind does not grant permission to run code or fetch data.
+
+### Checking the authoring tiles
+
+With the checkout's normal Cargo target directory set, run
+`cargo build --bin turnstone --features authoring`, then
+`pwsh -File scenarios/run_knot_authoring.ps1`. Each window uses a fresh
+profile, a disconnected custody endpoint and copies of the fixtures. The
+scenarios exercise consented Resolve and Run, refusal of Keep and history,
+a text edit, Save, Reload and a second unchanged Save. The script checks
+the on-disk edit against the original, including Markdown frontmatter.
+This proves the locked file route, not an unlocked resident.
+
+For the external process checks, build `knot_endpoint` with Knot's `peers`
+feature. Point `KNOT_ENDPOINT_TEST_BIN` at that executable, then run
+`cargo test --lib --features peers,endpoint-process -- --ignored knot_authoring::`.
+The default in-process build cannot spawn that test peer.
+
+### Earlier progress
 
 - 2026-12-01: Approved synthesis and UI consolidation plan added and indexed in `DOC_README.md`.
 - 2026-12-01: P1 landed. Human `display_label` lookup for `PaneContent::Registered` (`Settings`, `Arrange`), narrow-viewport `Omnibar` / `DecisionCard` / `ChromeMenu` clamping, `.frisket-tabbar` divider rule, viewport-proportional `Roster` columns, and full `--tabard-color-*` coverage + container padding + destructive button styling across chrome and Cambium panes (`1563` lib tests green).

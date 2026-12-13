@@ -8,7 +8,7 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
     let mut app = crate::app::App::test_stub();
     let pane = app.default_graph_pane();
     let reference = "https://reference.test/";
-    app.update(Action::OpenAddress("file:///research.knot".into()));
+    app.update(Action::OpenAddress("file:///research.djot".into()));
     let note = app.graph_pane_focused_member(pane).unwrap();
     let mut passage = crate::saved_sources::Target {
         key: crate::saved_sources::Key {

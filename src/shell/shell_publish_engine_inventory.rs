@@ -77,8 +77,35 @@ impl Shell {
             return;
         }
         self.engine_pack_poll = now + std::time::Duration::from_secs(1);
-        if self.refresh_engine_pack() {
+        let contributed_changed = self.renderers.contributed.poll();
+        #[cfg(feature = "authoring")]
+        self.poll_local_document_versions();
+        if self.refresh_engine_pack() || contributed_changed {
             self.request_redraw();
+        }
+    }
+
+    #[cfg(feature = "authoring")]
+    fn poll_local_document_versions(&mut self) {
+        use crate::knot_authoring::KnotDocumentSession;
+
+        let nodes: Vec<_> = self.content_sessions.iter().map(|(node, _)| *node).collect();
+        let mut changed = false;
+        for node in nodes {
+            let redraw = self
+                .content_sessions
+                .session_mut(&node)
+                .and_then(|session| session.as_any().downcast_mut::<KnotDocumentSession>())
+                .is_some_and(KnotDocumentSession::poll_checkpoint_clock);
+            if redraw {
+                self.content_sessions
+                    .pool
+                    .invalidate_paint(&content_pool::ContentKey::Node(node));
+                changed = true;
+            }
+        }
+        if changed {
+            self.request_pending_document_redraws();
         }
     }
 

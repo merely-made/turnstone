@@ -140,7 +140,7 @@ wait-status 3000 Retained history: 1 shared nodes, 5 messages
 # this founder's own Knot vault directory (set by scenarios/
 # place_two_windows.ps1, which also points TURNSTONE_KNOT_ROOT at it for
 # this process only).
-open ${FOUNDER_VAULT_URL}/field.knot
+open ${FOUNDER_VAULT_URL}/field.djot
 settle 20
 act Toggle live content
 wait

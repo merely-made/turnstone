@@ -64,6 +64,29 @@ fn make_owner(root: &Path) -> SharedApplicationSettingsOwner {
 }
 
 #[test]
+fn history_settings_bind_to_an_independent_durable_revision() {
+    let temporary = tempfile::tempdir().unwrap();
+    let mut owner = make_owner(temporary.path());
+    let before = settings_snapshot(&owner);
+    let guard = spec_guard(&before, "history.save");
+    assert_eq!(guard.domain.0, "document-history");
+    assert_eq!(spec_guard(&before, "history.includes"), guard);
+    let outcome = owner.apply_revisioned(write_request(
+        &before,
+        "history-1",
+        "history.save",
+        SettingValue::Boolean(false),
+    ));
+    assert!(matches!(outcome, RevisionedWriteOutcome::Committed(_)));
+    let after = settings_snapshot(&owner);
+    assert_eq!(spec_guard(&after, "history.save").revision, guard.revision + 1);
+    assert_eq!(spec_guard(&after, "ui.zoom"), spec_guard(&before, "ui.zoom"));
+    let reopened = settings_snapshot(&make_owner(temporary.path()));
+    let save = reopened.specs.iter().find(|s| s.spec.id == "history.save").unwrap();
+    assert_eq!(save.spec.value, SettingValue::Boolean(false));
+}
+
+#[test]
 fn owner_clones_share_committed_values_and_guards() {
     let temporary = tempfile::tempdir().unwrap();
     let mut owner = make_owner(temporary.path());

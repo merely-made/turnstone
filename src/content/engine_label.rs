@@ -23,8 +23,6 @@ pub fn engine_label(id: &str) -> String {
         "nematic.markdown" => "Markdown",
         "nematic.djot" => "Djot",
         "nematic.text" => "Plain text",
-        "nematic.knot" => "Knot",
-        "nematic.knot-djot" => "Djot",
         "nematic.file" => "Local file",
         "nematic.finger" => "Finger",
         "nematic.scroll" => "Scroll",

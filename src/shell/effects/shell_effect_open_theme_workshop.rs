@@ -80,7 +80,7 @@ impl Shell {
             Effect::ChooseKnotDocumentFile { read_only } => {
                 if let Some(path) = rfd::FileDialog::new()
                     .add_filter(
-                        "Djot, Scrolltext, Gemtext, Micron, or legacy .knot",
+                        "Djot, Markdown, Scrolltext, Gemtext, or Micron",
                         &["knot", "djot", "scroll", "gmi", "gemini", "mu", "micron"],
                     )
                     .pick_file()

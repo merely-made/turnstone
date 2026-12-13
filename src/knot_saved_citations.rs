@@ -66,7 +66,15 @@ pub(crate) fn inventory_at_revision(
     source: &str,
     revision: blake3::Hash,
 ) -> Result<Inventory, String> {
-    let occurrences = saved_occurrences(source, revision)?;
+    inventory_with_context(source, revision, Vec::new())
+}
+
+pub(crate) fn inventory_with_context(
+    source: &str,
+    revision: blake3::Hash,
+    context: Vec<knot::ResolvedClipCitation>,
+) -> Result<Inventory, String> {
+    let occurrences = saved_occurrences(source, revision, context)?;
     let mut groups: Vec<SourceGroup> = Vec::new();
     let mut group_indexes = HashMap::new();
     let mut passage_indexes = HashMap::new();
@@ -115,15 +123,30 @@ pub(crate) fn inventory_at_revision(
     })
 }
 
-fn saved_occurrences(source: &str, revision: blake3::Hash) -> Result<Vec<Occurrence>, String> {
+fn saved_occurrences(
+    source: &str,
+    revision: blake3::Hash,
+    context: Vec<knot::ResolvedClipCitation>,
+) -> Result<Vec<Occurrence>, String> {
     let mut occurrences = Vec::new();
     let revision = revision.to_hex();
-    let mut ordinal = 0;
+    let mut citations = Vec::new();
     for fence in citation_fences(source)? {
         let Some(citation) = knot::clip_citations(&source.as_bytes()[fence.clone()])?.pop() else {
             continue;
         };
-        ordinal += 1;
+        let body_start = (source[fence.end..].starts_with("\n\n")
+            && (fence.start == 0 || source.as_bytes()[fence.start - 1] == b'\n'))
+            .then_some(fence.end + 2);
+        citations.push((citation, body_start));
+    }
+    citations.extend(
+        context
+            .into_iter()
+            .map(|resolved| (resolved.citation, resolved.range.map(|range| range.start))),
+    );
+    for (index, (citation, body_start)) in citations.into_iter().enumerate() {
+        let ordinal = index + 1;
         if !citation.source_url.starts_with("mere://saved-source/") {
             continue;
         }
@@ -167,8 +190,9 @@ fn saved_occurrences(source: &str, revision: blake3::Hash) -> Result<Vec<Occurre
             return Err("The saved citation's scalar range differs from its reader target.".into());
         }
         let quote = recorded_quote(&citation, range.end - range.start);
-        let note_range =
-            quote.and_then(|exact| authored_note_range(source, &fence, &citation, exact));
+        let note_range = body_start.and_then(|start| {
+            quote.and_then(|exact| authored_note_range(source, start, &citation, exact))
+        });
         let excerpt = quote.map(str::to_owned);
         occurrences.push(Occurrence {
             id: format!("{revision}-{ordinal}"),
@@ -222,14 +246,14 @@ fn recorded_quote(citation: &knot::KnotClipCitation, scalar_len: usize) -> Optio
 
 fn authored_note_range(
     source: &str,
-    fence: &Range<usize>,
+    body_start: usize,
     citation: &knot::KnotClipCitation,
     exact: &str,
 ) -> Option<Range<usize>> {
-    if fence.start != 0 && source.as_bytes()[fence.start - 1] != b'\n' {
+    if body_start != 0 && source.as_bytes().get(body_start - 1) != Some(&b'\n') {
         return None;
     }
-    let body = source[fence.end..].strip_prefix("\n\n")?;
+    let body = source.get(body_start..)?;
     let fragment = gather::clip::fragment_from_text(
         &citation.source_url,
         citation.title.clone(),
@@ -240,7 +264,7 @@ fn authored_note_range(
     let mut document = inker::EngineDocument {
         address: fragment.source_url.clone(),
         title: None,
-        content_type: "text/x-knot".into(),
+        content_type: "text/markdown".into(),
         lang: None,
         provenance: Default::default(),
         trust: inker::DocumentTrustState::Unknown,
@@ -249,17 +273,15 @@ fn authored_note_range(
         blocks: gather::clip::fragment_blocks(&fragment),
     };
     let paragraph = document.blocks.pop()?;
-    let mut heading = String::new();
-    document.write_knot_body(&mut heading);
+    let heading = document.to_markdown();
     document.blocks = vec![paragraph];
-    let mut rendered = String::new();
-    document.write_knot_body(&mut rendered);
+    let rendered = document.to_markdown();
     let rendered = rendered.trim_end();
     let suffix = body.strip_prefix(&heading)?.strip_prefix(rendered)?;
     if !suffix.is_empty() && suffix != "\n" && !suffix.starts_with("\n\n") {
         return None;
     }
-    let start = fence.end + 2 + heading.len();
+    let start = body_start + heading.len();
     Some(start..start + rendered.len())
 }
 

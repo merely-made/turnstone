@@ -8,7 +8,7 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
     let temp = tempfile::tempdir().unwrap();
     let vault = temp.path().join("vault");
     std::fs::create_dir_all(vault.join("notes")).unwrap();
-    let document = vault.join("notes").join("field.knot");
+    let document = vault.join("notes").join("field.djot");
     std::fs::write(&document, "# Field\n").unwrap();
     let root = [0x11; 32];
 
@@ -16,7 +16,7 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
         .expect("a document inside the vault rewrites");
     assert_eq!(
         parse_place_held_address(&rewritten),
-        Some((root, "notes/field.knot".to_string()))
+        Some((root, "notes/field.djot".to_string()))
     );
     // The resident vault form rewrites by the same rule.
     assert_eq!(
@@ -27,7 +27,7 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
     // somebody else's document to whoever passed it along.
     assert_eq!(place_held_rewrite(&rewritten, &vault, &root), None);
     // Outside the vault: not this mere's to offer.
-    let outside = temp.path().join("elsewhere.knot");
+    let outside = temp.path().join("elsewhere.djot");
     std::fs::write(&outside, "# Elsewhere\n").unwrap();
     assert_eq!(
         place_held_rewrite(&file_address(&outside), &vault, &root),
@@ -37,18 +37,18 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
 
 #[test]
 fn a_place_held_address_matches_the_holder_own_disclosed_address() {
-    let requested = place_held_address(&[0x22; 32], "notes/field.knot");
+    let requested = place_held_address(&[0x22; 32], "notes/field.djot");
     // The holder discloses its own local path, which the visitor has no
     // way to know; the path inside the vault is what both ends agree on.
     assert!(address_matches(
         &requested,
-        "file:///C:/someone-else/vault/notes/field.knot"
+        "file:///C:/someone-else/vault/notes/field.djot"
     ));
     assert!(!address_matches(
         &requested,
-        "file:///C:/vault/other/field.knot"
+        "file:///C:/vault/other/field.djot"
     ));
-    assert!(!address_matches(&requested, "notes/field.knot"));
+    assert!(!address_matches(&requested, "notes/field.djot"));
     // An ordinary address is still matched exactly and nothing else.
     assert!(address_matches("knot://vault/one", "knot://vault/one"));
     assert!(!address_matches("knot://vault/one", "knot://vault/one-two"));
@@ -94,14 +94,14 @@ fn dom_ranges_only_name_an_observed_representation() {
 }
 
 #[test]
-#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to a built Mere knot_endpoint"]
+#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to the built knot_endpoint executable"]
 fn real_knot_consumer_saves_rejects_stale_and_reopens() {
     let program = std::env::var_os("KNOT_ENDPOINT_TEST_BIN")
         .expect("KNOT_ENDPOINT_TEST_BIN must name the real Knot endpoint");
     let root =
         std::env::temp_dir().join(format!("turnstone-knot-authoring-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&root).unwrap();
-    let path = root.join("field.knot");
+    let path = root.join("field.djot");
     fs::write(&path, "# Field\n").unwrap();
     let address = file_address(&path);
 
@@ -167,7 +167,7 @@ fn real_knot_consumer_saves_rejects_stale_and_reopens() {
         focus_editor(second);
         type_text(second, " after churn");
         let previous_refreshes = second.revision_refreshes;
-        fs::write(root.join("other.knot"), "# Other\n").unwrap();
+        fs::write(root.join("other.djot"), "# Other\n").unwrap();
         wait_for_refresh(second, previous_refreshes);
         assert_eq!(
             second.status(),
@@ -200,13 +200,13 @@ fn real_knot_consumer_saves_rejects_stale_and_reopens() {
 }
 
 #[test]
-#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to a built Mere knot_endpoint"]
+#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to the built knot_endpoint executable"]
 fn inspector_clip_crosses_the_typed_endpoint_action() {
     let program = std::env::var_os("KNOT_ENDPOINT_TEST_BIN")
         .expect("KNOT_ENDPOINT_TEST_BIN must name the real Knot endpoint");
     let root = std::env::temp_dir().join(format!("turnstone-knot-clip-{}", uuid::Uuid::new_v4()));
     fs::create_dir(&root).unwrap();
-    let path = root.join("field.knot");
+    let path = root.join("field.djot");
     fs::write(&path, "# Field\n").unwrap();
     let address = file_address(&path);
 
@@ -234,8 +234,7 @@ fn inspector_clip_crosses_the_typed_endpoint_action() {
     wait_for_clip_status(&handle, KnotClipStatus::Saved);
 
     let saved = fs::read_to_string(&path).unwrap();
-    assert!(saved.contains("```knot.clip.provenance"));
-    assert!(saved.contains(r#""source_url":"https://example.test/report""#));
+    assert!(!saved.contains("```knot.clip.provenance"));
     assert!(saved.contains("# The report"));
     assert!(saved.contains("A useful finding."));
     assert!(saved.contains("https://example.test/source"));
@@ -245,7 +244,7 @@ fn inspector_clip_crosses_the_typed_endpoint_action() {
 
 #[cfg(feature = "peers")]
 #[test]
-#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to a built Mere knot_endpoint"]
+#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to the built knot_endpoint executable"]
 fn inspector_clip_retains_livery_source_evidence_end_to_end() {
     let program = std::env::var_os("KNOT_ENDPOINT_TEST_BIN")
         .expect("KNOT_ENDPOINT_TEST_BIN must name the real Knot endpoint");
@@ -279,7 +278,7 @@ fn inspector_clip_retains_livery_source_evidence_end_to_end() {
             .hub
             .clone()
             .expect("a connected fixture has a local hub"),
-        target: address,
+        target: address.clone(),
         status: Arc::new(Mutex::new(KnotClipStatus::Ready)),
         signing: None,
     };
@@ -287,11 +286,11 @@ fn inspector_clip_retains_livery_source_evidence_end_to_end() {
     wait_for_clip_status(&handle, KnotClipStatus::Saved);
 
     let saved = fs::read_to_string(&path).unwrap();
-    assert!(saved.contains(r#""schema":"knot.clip.insert/v2""#));
-    assert!(saved.contains(&chirograph::Sha256NamedInformation::of(&bytes).to_string()));
-    assert!(saved.contains(&format!("blake3:{digest}")));
-    assert!(!saved.contains("urn:blake3:"));
+    assert!(!saved.contains("knot.clip.provenance"));
+    assert!(!saved.contains(&digest));
     assert!(!saved.contains("<article>"));
+    let context = knot::KnotClipCitationIndex::new(&evidence).citations(&address, &saved).unwrap();
+    assert!(context.iter().any(|record| record.citation.evidence.iter().any(|reference| reference.digest == digest)));
 
     drop(handle);
     drop(engine);
@@ -314,7 +313,7 @@ fn inspector_clip_retains_livery_source_evidence_end_to_end() {
 }
 
 #[test]
-#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to a built Mere knot_endpoint"]
+#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to the built knot_endpoint executable"]
 fn resolve_and_run_cross_the_consented_authoring_path() {
     let program = std::env::var_os("KNOT_ENDPOINT_TEST_BIN")
         .expect("KNOT_ENDPOINT_TEST_BIN must name the real Knot endpoint");
@@ -323,9 +322,9 @@ fn resolve_and_run_cross_the_consented_authoring_path() {
     fs::create_dir(&root).unwrap();
     let included = root.join("included.md");
     fs::write(&included, "## Included\n\nFetched text.\n").unwrap();
-    let path = root.join("field.knot");
+    let path = root.join("field.djot");
     let authored = format!(
-        "# Field\n\n```include {}\nFallback.\n```\n\n```lua eval\n40 + 2\n```\n",
+        "# Field\n\n{{include=\"{}\"}}\n```\nFallback.\n```\n\n{{eval=\"true\"}}\n```lua\nreturn 40 + 2\n```\n",
         file_address(&included)
     );
     fs::write(&path, &authored).unwrap();
@@ -352,7 +351,7 @@ fn resolve_and_run_cross_the_consented_authoring_path() {
         session.invoke_effect(KnotEffectKind::Resolve);
         let resolved = wait_for_derived(session, "resolved 1");
         assert!(resolved.source.contains("Included"));
-        assert!(resolved.source.contains("lua eval"));
+        assert!(resolved.source.contains("{eval=\"true\"}\n```lua"));
         assert_eq!(fs::read_to_string(&path).unwrap(), authored);
 
         session.invoke_effect(KnotEffectKind::Run);
@@ -389,7 +388,7 @@ fn resolve_and_run_cross_the_consented_authoring_path() {
 }
 
 #[test]
-#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to a built Mere knot_endpoint"]
+#[ignore = "receipt: set KNOT_ENDPOINT_TEST_BIN to the built knot_endpoint executable"]
 fn received_communal_auto_run_waits_for_explicit_confirmation() {
     let program = std::env::var_os("KNOT_ENDPOINT_TEST_BIN")
         .expect("KNOT_ENDPOINT_TEST_BIN must name the real Knot endpoint");
@@ -399,8 +398,9 @@ fn received_communal_auto_run_waits_for_explicit_confirmation() {
     let authored = "\
 # Received calculation
 
-```lua eval
-40 + 2
+{eval=\"true\"}
+```lua
+return 40 + 2
 ```
 ";
 

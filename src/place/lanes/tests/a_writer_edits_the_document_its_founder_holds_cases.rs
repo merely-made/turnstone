@@ -53,7 +53,7 @@ fn a_writer_edits_the_document_its_founder_holds() {
         .expect("resolve the projection")
         .into_iter()
         .find_map(|(target, presentation)| match presentation.content {
-            ResolvedContent::EditableText(editable) if editable.address.ends_with("field.knot") => {
+            ResolvedContent::EditableText(editable) if editable.address.ends_with("field.djot") => {
                 Some((
                     target,
                     editable.source,
@@ -123,7 +123,7 @@ fn a_writer_edits_the_document_its_founder_holds() {
         "the holder own file is what changed; the writer holds no replica"
     );
     assert!(
-        founder.vault.join("field.knot").exists(),
+        founder.vault.join("field.djot").exists(),
         "and it is still the same vault"
     );
 
@@ -234,7 +234,7 @@ fn a_visited_document_reports_unavailable_when_the_holder_dies_without_closing()
     let holder_root = InMemoryProvider::from_seed([0xf3; 32])
         .master_public_key()
         .to_bytes();
-    let address = crate::knot_authoring::place_held_address(&holder_root, "field.knot");
+    let address = crate::knot_authoring::place_held_address(&holder_root, "field.djot");
 
     let lanes = joiner_lanes(&founder, &joiner);
     let grant = crate::place::rendezvous::load_projection_grant(&founder.guest)
@@ -297,7 +297,7 @@ fn a_visited_document_reports_unavailable_when_the_holder_goes_silent() {
     let holder_root = InMemoryProvider::from_seed([0xf5; 32])
         .master_public_key()
         .to_bytes();
-    let address = crate::knot_authoring::place_held_address(&holder_root, "field.knot");
+    let address = crate::knot_authoring::place_held_address(&holder_root, "field.djot");
 
     let lanes = joiner_lanes(&founder, &joiner);
     let grant = crate::place::rendezvous::load_projection_grant(&founder.guest)
@@ -362,7 +362,7 @@ fn a_writer_invited_after_the_founder_is_already_live_is_admitted() {
     for directory in [&host, &guest, &vault] {
         std::fs::create_dir_all(directory).unwrap();
     }
-    std::fs::write(vault.join("field.knot"), "# Field\n").unwrap();
+    std::fs::write(vault.join("field.djot"), "# Field\n").unwrap();
 
     let clocked = crate::place::worker::PlaceWorkerSettings {
         authority_clock: crate::place::worker::AuthorityClock::SystemTime,

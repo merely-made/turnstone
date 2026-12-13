@@ -17,12 +17,15 @@ impl KnotHub {
         source: HostedKnot,
         effects: Option<HostedEffects>,
         evidence: Option<HostedEvidence>,
+        effect_checkpoints: Option<knot::KnotEffectCheckpointIndex>,
         max_source_bytes: u64,
         wake: Wake,
     ) -> Result<(Arc<Self>, Option<crate::publish_service::PublishSource>), String> {
         let directory = match &source {
             HostedKnot::Directory { root } => Some(root.clone()),
         };
+        let evidence_root = evidence.as_ref().map(|evidence| evidence.root.clone());
+        let endpoint_snapshots = effect_checkpoints.clone();
         let (commands, receiver) = mpsc::channel();
         let (ready_send, ready_receive) =
             mpsc::sync_channel::<Result<Option<crate::publish_service::PublishSource>, String>>(1);
@@ -33,6 +36,9 @@ impl KnotHub {
                     PresentationCapability::EditableText,
                     PresentationCapability::PortableCard,
                 ]);
+                let effect_root = match &source {
+                    HostedKnot::Directory { root } => root.clone(),
+                };
                 let grant = knot::KnotWriteGrant::new(max_source_bytes);
                 let opened = match source {
                     HostedKnot::Directory { root } => {
@@ -45,8 +51,18 @@ impl KnotHub {
                 };
                 let retained = opened
                     .and_then(|(mut endpoint, publish_source)| {
+                        if let Some(index) = endpoint_snapshots {
+                            endpoint.observe_effects_for_checkpoints(index);
+                        }
                         if let Some(hosted) = effects {
-                            endpoint.grant_effects(knot::KnotEffectAuthority::new(hosted.policy));
+                            let max_bytes = usize::try_from(max_source_bytes).map_err(|_| {
+                                "Knot include byte limit does not fit this platform".to_owned()
+                            })?;
+                            endpoint.grant_effects(knot::effect_fetchers::rooted_effect_authority(
+                                hosted.policy,
+                                Some(&effect_root),
+                                max_bytes,
+                            )?);
                         }
                         if let Some(hosted) = evidence {
                             endpoint.grant_clip_evidence(knot::BlobClipEvidenceStore::open(
@@ -90,6 +106,9 @@ impl KnotHub {
                 commands: commands.into(),
                 next_registration: AtomicU64::new(1),
                 directory,
+                evidence_root,
+                effect_checkpoints,
+                checkpoint_hooks: Mutex::new(None),
             }),
             publish_source,
         ))
@@ -141,6 +160,9 @@ impl KnotHub {
             commands: commands.into(),
             next_registration: AtomicU64::new(1),
             directory: None,
+            evidence_root: None,
+            effect_checkpoints: None,
+            checkpoint_hooks: Mutex::new(None),
         }))
     }
 
@@ -150,6 +172,7 @@ impl KnotHub {
         args: Vec<OsString>,
         wake: Wake,
     ) -> Result<Arc<Self>, String> {
+        let (directory, evidence_root) = super::lazy_hub::child_directory_config(&args);
         let (commands, receiver) = mpsc::channel();
         let (ready_send, ready_receive) = mpsc::sync_channel(1);
         std::thread::Builder::new()
@@ -181,7 +204,10 @@ impl KnotHub {
         Ok(Arc::new(Self {
             commands: commands.into(),
             next_registration: AtomicU64::new(1),
-            directory: None,
+            directory,
+            evidence_root,
+            effect_checkpoints: None,
+            checkpoint_hooks: Mutex::new(None),
         }))
     }
 
@@ -227,6 +253,9 @@ impl KnotHub {
             commands: commands.into(),
             next_registration: AtomicU64::new(1),
             directory: None,
+            evidence_root: None,
+            effect_checkpoints: None,
+            checkpoint_hooks: Mutex::new(None),
         }))
     }
 
@@ -246,7 +275,7 @@ impl KnotHub {
                 events: events_send,
                 reply: reply_send,
             })
-            .map_err(|_| "Knot authoring worker is unavailable".to_string())?;
+            .map_err(|error| format!("Knot authoring worker is unavailable: {error}"))?;
         let (confirmed_registration, binding) = reply
             .recv()
             .map_err(|_| "Knot authoring worker stopped while opening".to_string())??;

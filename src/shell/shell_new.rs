@@ -39,6 +39,9 @@ impl Shell {
             },
         };
         let device_label = initial_provider.settings().device_label.clone();
+        if let Some(history) = initial_provider.settings().document_history.get("turnstone.personal") {
+            app.document_versions.configure(history.triggers.clone());
+        }
         let live_settings = LiveSettingsHandle::from_provider(initial_provider);
         app.apply_chrome_settings_snapshot(&live_settings.snapshot());
         let policy_path = crate::web_policy::default_policy_path(&app.data_root);
@@ -231,6 +234,7 @@ impl Shell {
         });
         let mut knot_clip = None;
         let mut knot_notes_root = None;
+        let mut knot_evidence_root = None;
         let mut publish_service = None;
         let shared_knot_service = app
             .identity
@@ -253,6 +257,7 @@ impl Shell {
             &app.data_root,
         ) {
             Ok(Some(mut engine)) => {
+                engine.set_checkpoint_hooks(Arc::new(app.document_versions.clone()));
                 knot_clip = engine
                     .clip_handle()
                     .map(|handle| match app.identity.clone() {
@@ -262,6 +267,8 @@ impl Shell {
                         None => handle,
                     });
                 knot_notes_root = engine.notes_root();
+                knot_evidence_root = engine.evidence_root();
+                app.document_versions.set_evidence_root(knot_evidence_root.clone());
                 if let Some(source) = engine.take_publish_source() {
                     match app.identity.clone() {
                         Some(root) if !network_offline => {
@@ -309,7 +316,7 @@ impl Shell {
             )
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
-        builtin_surfaces::register(&mut surface_providers, &structured_source);
+        builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions);
         let mod_viewer = crate::mod_viewer::Handles::default();
         // Redshank's own compact dock, admitted rather than copied. The shell
         // holds the dock handles; the app holds the one listening authority,
@@ -507,6 +514,7 @@ impl Shell {
             knot_visit_refusals: Vec::new(),
             knot_clip,
             knot_notes_root,
+            knot_evidence_root,
             clip_offers: HashMap::new(),
             reader_quotes: Default::default(),
             #[cfg(feature = "authoring")]

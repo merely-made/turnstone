@@ -12,6 +12,9 @@ impl SessionEngine<Scene> for KnotAuthoringEngine {
         &self,
         request: &SessionSpawnRequest,
     ) -> Result<Box<dyn DocumentSession<Scene>>, SessionError> {
+        if inker::engine::is_retired_knot_format(&request.address, None) {
+            return Err(SessionError::Unsupported(inker::engine::RETIRED_KNOT_FORMAT.into()));
+        }
         if !is_knot_address(&request.address) {
             return Err(SessionError::Unsupported(format!(
                 "{} is not a Knot document",

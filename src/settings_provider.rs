@@ -27,6 +27,7 @@ pub use owner::SharedApplicationSettingsOwner;
 
 mod binding;
 mod chords;
+mod document_history;
 mod omnibar;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
@@ -424,6 +425,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
             },
         ]);
         specs.extend(self.omnibar_specs());
+        specs.extend(self.document_specs());
         specs.extend(self.chord_specs());
         Ok(specs)
     }
@@ -438,6 +440,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         let mut candidate = self.current_write_base()?;
 
         if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
+            .or_else(|| Self::apply_document(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
         {
             result?;

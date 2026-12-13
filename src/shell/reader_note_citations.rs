@@ -117,6 +117,10 @@ impl Shell {
         let cancelled = Arc::new(AtomicBool::new(false));
         let worker_cancelled = cancelled.clone();
         let worker_target = target.clone();
+        let citation_index = self
+            .knot_evidence_root
+            .as_ref()
+            .map(knot::KnotClipCitationIndex::new);
         let wake = self.fetch_wake.clone();
         std::thread::Builder::new()
             .name("turnstone-note-citations".into())
@@ -129,6 +133,7 @@ impl Shell {
                         graph_instance,
                         max_bytes,
                         &worker_cancelled,
+                        citation_index.as_ref(),
                     )
                 })
                 .unwrap_or_else(|_| ReaderNoteResult::interrupted());
@@ -209,6 +214,7 @@ fn saved_note_citations(
     graph_instance: uuid::Uuid,
     max_bytes: u64,
     cancelled: &AtomicBool,
+    citation_index: Option<&knot::KnotClipCitationIndex>,
 ) -> ReaderNoteResult {
     let Ok(configured_root) = std::path::absolute(root) else {
         return ReaderNoteResult::interrupted();
@@ -238,8 +244,12 @@ fn saved_note_citations(
             continue;
         };
         let revision = blake3::hash(source.as_bytes());
-        let Ok(inventory) = crate::knot_saved_citations::inventory_at_revision(&source, revision)
-        else {
+        let context = citation_index.map_or(Ok(Vec::new()), |index| {
+            index.citations(&candidate.note.address, &source)
+        });
+        let Ok(inventory) = context.and_then(|context| {
+            crate::knot_saved_citations::inventory_with_context(&source, revision, context)
+        }) else {
             result.skipped += 1;
             continue;
         };
@@ -292,7 +302,7 @@ fn hidden_note_path(relative: &Path) -> bool {
 fn is_native_note_file(path: &Path) -> bool {
     matches!(
         DocumentFormat::from_path(path),
-        Some(DocumentFormat::Knot | DocumentFormat::Djot)
+        Some(DocumentFormat::Markdown | DocumentFormat::Djot)
     )
 }
 

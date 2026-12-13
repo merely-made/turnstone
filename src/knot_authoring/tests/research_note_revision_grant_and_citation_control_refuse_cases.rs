@@ -8,7 +8,7 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     let temp = tempfile::tempdir().unwrap();
     let notes = temp.path().join("notes");
     fs::create_dir(&notes).unwrap();
-    let path = notes.join("field.knot");
+    let path = notes.join("field.djot");
     let (passage, target) = crate::knot_saved_citations::tests::fixture();
     let earlier = passage
         .replace("start=11&end=15", "start=0&end=4")
@@ -345,7 +345,7 @@ fn synced_knot_head_becomes_public_scenograph_revision_without_save_token() {
 #[test]
 fn unversioned_knot_source_requires_a_runtime_witness_without_durable_token() {
     let editable = editable_projection_fixture(
-        "file:///C:/notes/field.knot",
+        "file:///C:/notes/field.djot",
         None,
         vec![0xde, 0xad, 0xbe, 0xef],
     );
@@ -420,6 +420,14 @@ fn projected_action_is_probe_drivable_by_instance_identity() {
             detail: String::new(),
             requests: Vec::new(),
             citations: None,
+            citation_context: None,
+            format: Some(knot_document::DocumentFormat::Djot),
+            checkpoint_enabled: false,
+            checkpoint_can_release: false,
+            checkpoint_status: None,
+            kept_versions: None,
+            opened_version: None,
+            kept_comparison: None,
             citation_inventory: std::cell::RefCell::new(CachedCitationInventory::parse(
                 "# Test",
                 blake3::hash(b"# Test"),
@@ -487,21 +495,22 @@ fn marked_div_text_control_is_discovered_without_a_native_tag() {
 #[test]
 fn knot_addresses_are_selected_without_claiming_other_files() {
     assert!(is_knot_address("file:///C:/notes/one.djot"));
-    assert!(is_knot_address("file:///C:/notes/one.knot"));
+    assert!(!is_knot_address("file:///C:/notes/one.knot"));
     assert!(is_knot_address("KNOT:vault/document"));
     assert!(is_knot_address("file:///tmp/one.DJOT?mode=edit"));
-    assert!(is_knot_address("file:///tmp/one.KNOT#heading"));
-    assert!(!is_knot_address("file:///tmp/one.md"));
+    assert!(!is_knot_address("file:///tmp/one.KNOT#heading"));
+    assert!(is_knot_address("file:///tmp/one.md"));
+    assert!(!is_knot_address("https://example.test/one.md"));
     assert!(!is_knot_address("https://example.test/"));
 }
 
 #[test]
 fn a_place_held_address_names_its_holder_and_stays_a_knot_address() {
     let root = [0xab; 32];
-    let address = place_held_address(&root, "notes/field.knot");
+    let address = place_held_address(&root, "notes/field.djot");
     assert_eq!(
         address,
-        format!("knot://{}/notes/field.knot", "ab".repeat(32))
+        format!("knot://{}/notes/field.djot", "ab".repeat(32))
     );
     assert!(
         is_knot_address(&address),
@@ -509,7 +518,7 @@ fn a_place_held_address_names_its_holder_and_stays_a_knot_address() {
     );
     assert_eq!(
         parse_place_held_address(&address),
-        Some((root, "notes/field.knot".to_string()))
+        Some((root, "notes/field.djot".to_string()))
     );
 }
 
@@ -522,7 +531,7 @@ fn a_place_held_address_names_its_holder_and_stays_a_knot_address() {
 fn a_member_with_no_vault_visits_but_holds_nothing() {
     let engine = KnotAuthoringEngine::visit_only(KnotVisits::default(), None);
 
-    let local = "file:///C:/vault/field.knot";
+    let local = "file:///C:/vault/field.djot";
     assert!(is_knot_address(local));
     let refusal = engine
         .spawn(&SessionSpawnRequest::new(local))
@@ -537,7 +546,7 @@ fn a_member_with_no_vault_visits_but_holds_nothing() {
     // The place-held address takes the VISITING branch. No visit is open in
     // this test, so it fails there — and that failure, naming the visit, is
     // the proof it never reached the local-vault branch.
-    let held = place_held_address(&[0x5b; 32], "field.knot");
+    let held = place_held_address(&[0x5b; 32], "field.djot");
     let visiting = engine
         .spawn(&SessionSpawnRequest::new(held.clone()))
         .err()
@@ -565,7 +574,7 @@ fn a_member_with_no_vault_visits_but_holds_nothing() {
 /// names as the target.
 #[test]
 fn a_visit_only_engine_offers_no_clip_target() {
-    let engine = KnotAuthoringEngine::visit_only(KnotVisits::default(), Some("field.knot".into()));
+    let engine = KnotAuthoringEngine::visit_only(KnotVisits::default(), Some("field.djot".into()));
     assert!(engine.clip_handle().is_none());
 }
 
@@ -575,11 +584,11 @@ fn only_a_personae_root_is_read_as_a_holder() {
     // path are all Knot addresses and none of them names a holder.
     for address in [
         "knot://vault/field",
-        "knot://abcd/field.knot",
-        &format!("knot://{}/field.knot", "zz".repeat(32)),
+        "knot://abcd/field.djot",
+        &format!("knot://{}/field.djot", "zz".repeat(32)),
         &format!("knot://{}", "ab".repeat(32)),
         &format!("knot://{}/", "ab".repeat(32)),
-        "file:///C:/vault/field.knot",
+        "file:///C:/vault/field.djot",
     ] {
         assert_eq!(
             parse_place_held_address(address),

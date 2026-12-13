@@ -247,6 +247,7 @@ pub struct Shell {
     /// neither file authority nor vault keys; it only queues endpoint intents.
     pub(super) knot_clip: Option<crate::knot_authoring::KnotClipHandle>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
+    pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,
     pub(super) reader_quotes: saved_reader_quotes::SavedReaderQuotes,
     #[cfg(feature = "authoring")]

@@ -78,12 +78,18 @@ impl KnotDocumentSession {
                     address,
                     expected_source,
                 } => {
-                    let current = self.runner.state().with_citation_inventory(|revision, parsed| {
-                        revision == expected_source
-                            && parsed.is_ok_and(|inventory| {
-                                inventory.occurrences.iter().any(|item| item.address == address)
-                            })
-                    });
+                    let current =
+                        self.runner
+                            .state()
+                            .with_citation_inventory(|revision, parsed| {
+                                revision == expected_source
+                                    && parsed.is_ok_and(|inventory| {
+                                        inventory
+                                            .occurrences
+                                            .iter()
+                                            .any(|item| item.address == address)
+                                    })
+                            });
                     if current {
                         navigation = Some(address);
                         continue;
@@ -101,11 +107,20 @@ impl KnotDocumentSession {
                     self.jump_to_citation(&id, expected_source);
                 },
                 AuthoringRequest::Save => self.save(),
+                AuthoringRequest::KeepVersion => self.keep_checkpoint("manual"),
+                AuthoringRequest::ListVersions => self.list_checkpoints(),
+                AuthoringRequest::OpenVersion { id, label } => self.open_checkpoint(&id, label),
+                AuthoringRequest::CompareVersion { id } => self.compare_checkpoint(&id),
+                AuthoringRequest::ReleaseVersion { id } => self.release_checkpoint(&id),
                 AuthoringRequest::Resolve => self.invoke_effect(KnotEffectKind::Resolve),
-                AuthoringRequest::Run => self.invoke_effect(KnotEffectKind::Run),
+                AuthoringRequest::Run => {
+                    self.keep_checkpoint("pre-macro");
+                    self.invoke_effect(KnotEffectKind::Run);
+                },
                 AuthoringRequest::Reload => self.reload(),
             }
         }
+        self.observe_checkpoint_edit();
         navigation
     }
 
@@ -118,14 +133,25 @@ impl KnotDocumentSession {
         visiting: bool,
     ) -> Self {
         let address = opened.binding.editable.address.clone();
+        let format =
+            knot_document::DocumentFormat::from_media_type(&opened.binding.editable.media_type);
+        let checkpoint =
+            super::authoring_checkpoints::AuthoringCheckpoints::local(&hub, &address, visiting);
         let base_token = opened.binding.editable.base_token.clone();
         let projection_input = knot_projection_input_binding(&opened.binding.editable);
         let resolve_available = opened.binding.resolve_action.is_some();
         let run_available = opened.binding.run_action.is_some();
         let dom: DomHandle = Rc::new(std::cell::RefCell::new(ScriptedDom::new()));
         let source = &opened.binding.editable.source;
-        let citation_inventory =
-            CachedCitationInventory::parse(source, blake3::hash(source.as_bytes()));
+        let citation_context = hub
+            .evidence_root
+            .as_ref()
+            .map(|root| (knot::KnotClipCitationIndex::new(root), address.clone()));
+        let citation_inventory = CachedCitationInventory::parse_with_context(
+            source,
+            blake3::hash(source.as_bytes()),
+            citation_context.as_ref(),
+        );
         let state = AuthoringState {
             editor: KnotEditor::scratch(&address, opened.binding.editable.source),
             projection_target: opened.binding.target,
@@ -135,6 +161,16 @@ impl KnotDocumentSession {
             requests: Vec::new(),
             citations: None,
             citation_inventory: std::cell::RefCell::new(citation_inventory),
+            citation_context,
+            format,
+            checkpoint_enabled: checkpoint.is_some(),
+            checkpoint_can_release: checkpoint
+                .as_ref()
+                .is_some_and(|checkpoint| checkpoint.can_release()),
+            checkpoint_status: None,
+            kept_versions: None,
+            opened_version: None,
+            kept_comparison: None,
             resolve_available,
             run_available,
             derived: opened.binding.editable.derived,
@@ -161,6 +197,7 @@ impl KnotDocumentSession {
             layout: crate::ui::RetainedLayout::new(),
             scroll: crate::ui::PaneScroll::new(),
             text_drag: None,
+            checkpoint,
         };
         if auto_resolve && resolve_available {
             let _ = session.hub.commands.send(HubCommand::Effect {
@@ -193,6 +230,8 @@ impl KnotDocumentSession {
         self.runner.dispatch_key(event);
         if self.runner.state().editor.source() != before {
             self.runner.update(|state| state.derived = None);
+            // Text and IME commits do not pass through the toolbar drain.
+            self.observe_checkpoint_edit();
         }
         true
     }
@@ -327,6 +366,9 @@ impl KnotDocumentSession {
     }
 
     pub(super) fn save(&mut self) {
+        if self.runner.state().opened_version.is_some() {
+            return;
+        }
         if matches!(
             self.runner.state().status,
             AuthoringStatus::Saving
@@ -335,8 +377,13 @@ impl KnotDocumentSession {
                 | AuthoringStatus::Reloading
                 | AuthoringStatus::Revoked
                 | AuthoringStatus::Unavailable
-        ) || !self.runner.state().editor.is_dirty()
+        ) || (!self.runner.state().editor.is_dirty() && self.checkpoint.is_none())
         {
+            return;
+        }
+        if let Err(error) = self.prepare_checkpoint_save() {
+            self.runner
+                .update(|state| state.checkpoint_status = Some(error));
             return;
         }
         let source = self.runner.state().editor.source().to_string();
@@ -351,6 +398,7 @@ impl KnotDocumentSession {
                 state.detail.clear();
             });
         } else {
+            self.finish_checkpoint_save(false);
             self.runner.update(|state| {
                 state.status = AuthoringStatus::Rejected;
                 state.detail = "Knot worker stopped".into();
@@ -369,6 +417,9 @@ impl KnotDocumentSession {
                 | AuthoringStatus::Unavailable
         ) {
             return;
+        }
+        if self.runner.state().editor.is_dirty() {
+            self.keep_checkpoint("pre-destructive");
         }
         if self
             .hub

@@ -170,6 +170,7 @@ pub struct App {
         HashMap<(PaneId, uuid::Uuid), crate::identity_inspection::Report>,
     pub(crate) saved_sources: saved_source_arms::SavedSourcesState,
     pub(crate) research: crate::research::Bridge,
+    pub(crate) document_versions: crate::document_versions::Bridge,
     pub(crate) research_search: research_search_state::State,
     pub(crate) saved_readers: HashMap<uuid::Uuid, saved_source_arms::SavedReader>,
     pub(crate) research_clip_readers: HashMap<uuid::Uuid, crate::research::ClipReader>,

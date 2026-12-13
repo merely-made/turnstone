@@ -23,7 +23,7 @@ pub(super) fn found_and_invite_with(
     for directory in [&host, &guest, &vault] {
         std::fs::create_dir_all(directory).unwrap();
     }
-    let document = vault.join("field.knot");
+    let document = vault.join("field.djot");
     std::fs::write(&document, "# Field\n").unwrap();
 
     let founder = RootIdentity::from_seed([seed; 32]);

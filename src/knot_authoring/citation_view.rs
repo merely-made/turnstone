@@ -72,11 +72,13 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
             .attr("class", "knot-citation-toggle")
             .attr("aria-expanded", word(expanded))
             .attr("data-key", "quote-panel-toggle");
+            let unlocated = expanded && inventory.occurrences.iter().any(|occurrence| occurrence.note_range.is_none());
             Some(Box::new(
                 el(
                     "section",
                     (
                         toggle,
+                        unlocated.then(|| el("div", "Some saved citations no longer have a unique passage in this revision.")),
                         expanded.then(|| render(inventory, selection, revision)),
                     ),
                 )

@@ -90,7 +90,7 @@ wait-status 6000 Retained history: 2 shared nodes
 # trail/roster/inspector/arrange all reporting empty with no list pane open).
 act Open Roster pane
 settle 20
-wait-row 600 field.knot
+wait-row 600 field.djot
 # Both `click-row field.knot` (DOM class-selector) and a coordinate `click-at`
 # read off an actual capture of this exact state (run 20's `reader_knot_debug`,
 # which shows the row rendered at this position) missed identically: focus
@@ -99,9 +99,9 @@ wait-row 600 field.knot
 # inserted row extra settle time between wait-row's success and the click, in
 # case the DOM has not caught up with the observation the same frame.
 settle 20
-click-row field.knot
+click-row field.djot
 settle 20
-assert focused field.knot
+assert focused field.djot
 capture reader_knot_debug
 # Merely opening/selecting the node does not by itself attempt the dial
 # (run 18 found this: no toggle meant no dial, so `knot_documents` stayed

@@ -43,7 +43,7 @@ One named recipient, one chosen document, individually chosen saved-source attac
 
 ### O2. L-P5 and deliberate attachment sharing
 
-**Document checkpoints (2026-12-13, open):** apply
+**Document checkpoints (2026-12-13, in progress):** apply
 `mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P2–P4.
 A private checkpoint is not a shared attachment. Bind clip provenance and
 passage selectors to the retained source revision rather than relying on a

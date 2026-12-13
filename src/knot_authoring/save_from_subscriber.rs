@@ -4,7 +4,6 @@
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 pub(super) fn save_from_subscriber(
     retained: &mut RetainedEndpointSession,
     session: Option<&ProjectionSession>,
@@ -35,6 +34,7 @@ pub(super) fn save_from_subscriber(
         );
         return;
     };
+    let unchanged = binding.editable.source == source && binding.editable.base_token == base_token;
     let result = retained.invoke(
         session,
         binding.target,
@@ -46,9 +46,16 @@ pub(super) fn save_from_subscriber(
     );
     match result {
         Ok(IntentResult::Accepted) => {
-            let refresh = retained
-                .wait_for_change()
-                .and_then(|_| resolve_binding(retained, session, &subscriber.address));
+            // A guarded, identical Save is accepted without publishing a
+            // revision. Waiting for a notice would either reject that success
+            // or consume the next unrelated writer's notice.
+            let refresh = if unchanged {
+                Ok(binding)
+            } else {
+                retained
+                    .wait_for_change()
+                    .and_then(|_| resolve_binding(retained, session, &subscriber.address))
+            };
             match refresh {
                 Ok(binding) => {
                     bindings.insert(subscriber.address.clone(), binding.clone());

@@ -51,6 +51,15 @@ impl KnotDocumentSession {
 
     pub(super) fn drain_events(&mut self) {
         while let Ok(event) = self.events.try_recv() {
+            if matches!(
+                &event,
+                HubEvent::Stale
+                    | HubEvent::Rejected(_)
+                    | HubEvent::Unavailable(_)
+                    | HubEvent::Revoked(_)
+            ) {
+                self.finish_checkpoint_save(false);
+            }
             if let HubEvent::Remote(binding)
             | HubEvent::Reloaded(binding)
             | HubEvent::Saved { binding, .. } = &event
@@ -132,6 +141,7 @@ impl KnotDocumentSession {
                     });
                 },
                 HubEvent::Saved { source, binding } => {
+                    self.finish_checkpoint_save(true);
                     let target = binding.target;
                     self.projection_input = Some(knot_projection_input_binding(&binding.editable));
                     self.base_token = binding.editable.base_token;
@@ -184,5 +194,6 @@ impl KnotDocumentSession {
                 },
             }
         }
+        self.poll_checkpoint_clock();
     }
 }

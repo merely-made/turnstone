@@ -32,7 +32,8 @@ const APPEARANCE: &str = "appearance-choice";
 const SHELL_CHROME: &str = "shell-chrome";
 const BEHAVIORS: &str = "behaviors";
 const THEME_CATALOG: &str = "theme-catalog";
-const DOMAINS: [&str; 4] = [APPEARANCE, SHELL_CHROME, BEHAVIORS, THEME_CATALOG];
+const HISTORY: &str = "document-history";
+const DOMAINS: [&str; 5] = [APPEARANCE, SHELL_CHROME, BEHAVIORS, THEME_CATALOG, HISTORY];
 
 /// A shared in-process authority for Turnstone's application settings.
 ///
@@ -158,6 +159,7 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
         SHELL_CHROME => Some(2),
         BEHAVIORS => Some(3),
         THEME_CATALOG => Some(4),
+        HISTORY => Some(5),
         _ => None,
     }
 }
@@ -512,6 +514,8 @@ fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
         Some(SHELL_CHROME)
     } else if setting_id.starts_with("behaviors.") {
         Some(BEHAVIORS)
+    } else if setting_id.starts_with("history.") {
+        Some(HISTORY)
     } else {
         None
     }
@@ -526,6 +530,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
         (APPEARANCE, cached.theme != durable.theme),
         (SHELL_CHROME, super::shell_chrome_differs(cached, &durable)),
         (BEHAVIORS, cached.cascade_budget != durable.cascade_budget),
+        (HISTORY, cached.document_history != durable.document_history),
     ];
     let mut updates = Vec::new();
     for (domain, differs) in changed {

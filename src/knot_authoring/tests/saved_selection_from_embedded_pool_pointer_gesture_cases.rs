@@ -389,7 +389,7 @@ fn saved_selection_from_neutral_keyboard_input_keeps_exact_unicode_bytes() {
 #[test]
 fn retained_selection_is_bound_to_the_saved_editor_offer() {
     let root = tempfile::tempdir().unwrap();
-    let path = root.path().join("selection.knot");
+    let path = root.path().join("selection.djot");
     let source = "private café source";
     fs::write(&path, source).unwrap();
     let (hub, _) = KnotHub::host(

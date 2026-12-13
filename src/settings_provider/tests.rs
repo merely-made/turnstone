@@ -345,10 +345,19 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 23);
-    // The four Omnibar rows follow the six application rows (D22), then one
-    // row for each browser chord (D24).
-    assert!(specs[10..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert_eq!(specs.len(), 32);
+    let history = &specs[10..19];
+    assert_eq!(
+        history.iter().map(|spec| spec.id.as_str()).collect::<Vec<_>>(),
+        [
+            "history.save", "history.macro", "history.batch", "history.close",
+            "history.citations", "history.verification", "history.computations",
+            "history.includes", "history.lookups",
+        ]
+    );
+    assert!(history.iter().all(|spec| spec.control == SettingControl::Toggle
+        && spec.movement == SettingMovement::LocalOnly));
+    assert!(specs[19..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
     let omnibar: Vec<&str> = specs[6..10].iter().map(|spec| spec.id.as_str()).collect();
     assert_eq!(
         omnibar,

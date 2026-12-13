@@ -20,6 +20,21 @@ impl KnotAuthoringEngine {
         self.hub.as_ref().and_then(|hub| hub.directory.clone())
     }
 
+    pub(crate) fn evidence_root(&self) -> Option<PathBuf> {
+        self.hub.as_ref().and_then(|hub| hub.evidence_root.clone())
+    }
+
+    pub(crate) fn set_checkpoint_hooks(
+        &mut self,
+        hooks: Arc<dyn crate::knot_document_surface::DocumentCheckpointHooks>,
+    ) {
+        if let Some(hub) = &self.hub
+            && let Ok(mut current) = hub.checkpoint_hooks.lock()
+        {
+            *current = Some(hooks);
+        }
+    }
+
     pub(super) fn from_env_in(
         wake: Wake,
         visits: KnotVisits,

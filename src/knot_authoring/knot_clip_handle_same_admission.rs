@@ -124,7 +124,7 @@ impl KnotClipHandle {
                 clip: pending,
                 status: self.status.clone(),
             })
-            .map_err(|_| "Knot authoring worker is unavailable".to_string())
+            .map_err(|error| format!("Knot authoring worker is unavailable: {error}"))
     }
 
     pub fn status(&self) -> KnotClipStatus {

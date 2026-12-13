@@ -323,6 +323,8 @@ impl App {
             }
     }
     pub(crate) fn sync_research_context(&self) {
+        self.document_versions
+            .project(*self.session_id.as_uuid(), self.graph_runtimes.graph());
         if !self.research.is_available() {
             return;
         }

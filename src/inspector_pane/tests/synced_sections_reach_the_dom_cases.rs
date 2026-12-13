@@ -17,7 +17,7 @@ fn synced_sections_reach_the_dom() {
             title: "Node".to_string(),
             rows: vec![("URL".to_string(), "https://example.test/".to_string())],
         }];
-        state.clip_target = Some("file:///notes/field.knot".into());
+        state.clip_target = Some("file:///notes/field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.clip_status = "ready".into();
         state.viewport_w = 400.0;
@@ -44,7 +44,7 @@ fn clip_button_bubbles_a_typed_inspector_intent() {
         state.research_expanded = true;
     });
     pane.runner.update(|state| {
-        state.clip_target = Some("file:///notes/field.knot".into());
+        state.clip_target = Some("file:///notes/field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.viewport_w = 400.0;
         state.viewport_h = 600.0;
@@ -84,7 +84,7 @@ fn probe_resolved_clip_button_reaches_the_pane_at_receipt_size() {
                 .map(|index| (format!("Field {index}"), format!("Value {index}")))
                 .collect(),
         }];
-        state.clip_target = Some("clip_target_receipt.knot".into());
+        state.clip_target = Some("clip_target_receipt.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.clip_status = "ready".into();
         state.viewport_w = 509.0;
@@ -499,7 +499,7 @@ fn long_inspector_value_wraps_and_later_controls_remain_reachable() {
         }];
         state.viewer_expanded = true;
         state.research_expanded = true;
-        state.clip_target = Some("field.knot".into());
+        state.clip_target = Some("field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.viewport_w = 400.0;
         state.viewport_h = 300.0;

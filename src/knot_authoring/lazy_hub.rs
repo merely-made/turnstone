@@ -26,12 +26,17 @@ impl HubSender {
 impl KnotHub {
     fn configured(
         directory: Option<PathBuf>,
+        evidence_root: Option<PathBuf>,
+        effect_checkpoints: Option<knot::KnotEffectCheckpointIndex>,
         factory: impl FnOnce() -> Result<Arc<KnotHub>, String> + Send + 'static,
     ) -> Arc<Self> {
         Arc::new(Self {
             commands: HubSender::Deferred(crate::service_init::ServiceInit::new(Box::new(factory))),
             next_registration: AtomicU64::new(1),
             directory,
+            evidence_root,
+            effect_checkpoints,
+            checkpoint_hooks: Mutex::new(None),
         })
     }
     pub(super) fn host(
@@ -44,25 +49,51 @@ impl KnotHub {
         let directory = match &source {
             HostedKnot::Directory { root } => Some(root.clone()),
         };
+        let evidence_root = evidence.as_ref().map(|evidence| evidence.root.clone());
+        let effect_checkpoints = effects
+            .as_ref()
+            .map(|_| knot::KnotEffectCheckpointIndex::default());
+        let hosted_snapshots = effect_checkpoints.clone();
         Ok((
-            Self::configured(directory, move || {
-                Self::start_host(source, effects, evidence, limit, wake).map(|(hub, _)| hub)
+            Self::configured(directory, evidence_root, effect_checkpoints, move || {
+                Self::start_host(source, effects, evidence, hosted_snapshots, limit, wake)
+                    .map(|(hub, _)| hub)
             }),
             None,
         ))
     }
     pub(super) fn resident(wake: Wake) -> Result<Arc<Self>, String> {
-        Ok(Self::configured(None, move || Self::start_resident(wake)))
+        Ok(Self::configured(None, None, None, move || {
+            Self::start_resident(wake)
+        }))
     }
     pub(super) fn connect(
         path: PathBuf,
         args: Vec<OsString>,
         wake: Wake,
     ) -> Result<Arc<Self>, String> {
-        Ok(Self::configured(None, move || {
-            Self::start_connect(path, args, wake)
-        }))
+        let (directory, evidence_root) = child_directory_config(&args);
+        Ok(Self::configured(
+            directory,
+            evidence_root,
+            None,
+            move || Self::start_connect(path, args, wake),
+        ))
     }
+}
+
+pub(super) fn child_directory_config(args: &[OsString]) -> (Option<PathBuf>, Option<PathBuf>) {
+    let mode = args.first().and_then(|arg| arg.to_str());
+    let directory = mode
+        .filter(|mode| mode.starts_with("directory-write"))
+        .and_then(|_| args.get(1))
+        .map(PathBuf::from);
+    let evidence_root = match mode {
+        Some("directory-write-evidence") => args.get(3).map(PathBuf::from),
+        Some("directory-write-effects-evidence") => args.get(9).map(PathBuf::from),
+        _ => None,
+    };
+    (directory, evidence_root)
 }
 
 #[cfg(test)]

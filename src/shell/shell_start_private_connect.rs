@@ -276,6 +276,7 @@ impl Shell {
         }
         self.custody_trail_ready = Some(ready_rx);
 
+        let document_owner = principal.1;
         self.custody_expected_principal = Some(principal);
         let effects = self.app.adopt_profile_root(root.clone());
         let _ = self
@@ -295,6 +296,14 @@ impl Shell {
         }
         self.renderers.publish.clear();
         self.renderers.shared_knot.clear();
+        if let Err(e) = self.app.document_versions.unlock(
+            &self.app.data_root,
+            root.clone(),
+            bound.clone(),
+            document_owner,
+        ) {
+            tracing::warn!(%e, "Document version storage unavailable");
+        }
         self.custody_binding = Some(PrivateBinding {
             root,
             bound,
@@ -329,6 +338,7 @@ impl Shell {
         {
             self.custody_expected_principal = Some(principal);
         }
+        self.app.document_versions.lock();
         if let Some(binding) = self.custody_binding.take() {
             // Retire through the same atomic state used by publication claim.
             binding.bound.retire();

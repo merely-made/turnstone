@@ -18,7 +18,7 @@ pub(super) fn visit(
         generation: 1,
         directory: directory.to_path_buf(),
         holder_root,
-        path: "field.knot".into(),
+        path: "field.djot".into(),
         request,
     });
     let deadline = Instant::now() + Duration::from_secs(30);

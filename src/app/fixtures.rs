@@ -104,6 +104,7 @@ impl App {
             identity_inspections: Default::default(),
             saved_sources: Default::default(),
             research: Default::default(),
+            document_versions: Default::default(),
             research_search: Default::default(),
             saved_readers: Default::default(),
             research_clip_readers: Default::default(),

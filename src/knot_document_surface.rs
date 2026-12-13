@@ -8,13 +8,15 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use cambium::{DomHandle, RetainedSurfaceSession};
+use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, RunnerSurfaceSession};
+pub use knot_document::DocumentCheckpointHooks;
 use knot_document::{
     DocumentFormat, KNOT_DOCUMENT_CSS, KnotDocumentSession, KnotDocumentSurfaceState,
-    knot_document_descriptor, knot_document_surface,
+    knot_document_descriptor, knot_document_view_with_highlighting,
 };
-use mere_surface_api::{SurfaceDescriptor, SurfaceUnavailableReason};
+use mere_surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
 use serde::{Deserialize, Serialize};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
@@ -69,6 +71,7 @@ pub struct KnotDocumentProvider {
     pane_kind: PaneKindId,
     source_schema: SourceSchemaId,
     descriptor: SurfaceDescriptor,
+    checkpoint_hooks: Option<Arc<dyn DocumentCheckpointHooks>>,
 }
 
 impl Default for KnotDocumentProvider {
@@ -77,7 +80,15 @@ impl Default for KnotDocumentProvider {
             pane_kind: PaneKindId::new(PANE_KIND),
             source_schema: SourceSchemaId::new(SOURCE_SCHEMA),
             descriptor: knot_document_descriptor(),
+            checkpoint_hooks: None,
         }
+    }
+}
+
+impl KnotDocumentProvider {
+    pub fn with_checkpoint_hooks(mut self, hooks: Arc<dyn DocumentCheckpointHooks>) -> Self {
+        self.checkpoint_hooks = Some(hooks);
+        self
     }
 }
 
@@ -124,11 +135,27 @@ impl SurfaceProvider for KnotDocumentProvider {
         let source: KnotDocumentFileSourceV1 = serde_json::from_value(payload.payload.clone())
             .map_err(|error| invalid_payload(error.to_string()))?;
         admit_file(&source.path)?;
-        let session = open_session(&source)?;
-        Ok(knot_document_surface(
+        let mut state = KnotDocumentSurfaceState::new(open_session(&source)?);
+        if let Some(hooks) = &self.checkpoint_hooks {
+            state = state.with_checkpoint_hooks(hooks.clone());
+        }
+        let runner = GenetAppRunner::new(
             dom,
-            KnotDocumentSurfaceState::new(session),
-        ))
+            |state| knot_document_view_with_highlighting(state, true),
+            state,
+        );
+        let session = RunnerSurfaceSession::new(
+            self.descriptor.clone(),
+            runner,
+            |_| SurfaceAvailability::Available,
+            |_, _| {},
+            |()| Vec::new(),
+        )
+        .with_poll(
+            KnotDocumentSurfaceState::checkpoint_poll_due,
+            KnotDocumentSurfaceState::poll_checkpoints,
+        );
+        Ok(Box::new(session))
     }
 }
 
@@ -152,11 +179,16 @@ fn invalid_payload(message: String) -> SurfaceAdmissionError {
 }
 
 fn admit_file(path: &Path) -> Result<(), SurfaceAdmissionError> {
+    if knot_document::is_retired_knot_path(path) {
+        return Err(SurfaceAdmissionError::Unavailable {
+            reason: SurfaceUnavailableReason::Other(knot_document::RETIRED_KNOT_FORMAT.into()),
+        });
+    }
     if !matches!(
         DocumentFormat::from_path(path),
         Some(
             DocumentFormat::Djot
-                | DocumentFormat::Knot
+                | DocumentFormat::Markdown
                 | DocumentFormat::Scroll
                 | DocumentFormat::Gemtext
                 | DocumentFormat::Micron

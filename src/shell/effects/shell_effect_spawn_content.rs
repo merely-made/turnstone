@@ -98,6 +98,19 @@ impl Shell {
     pub(super) fn effect_spawn_content(&mut self, effect: Effect) {
         match effect {
             Effect::SpawnContent { node, url } => {
+                let content_type = self
+                    .app
+                    .content
+                    .fetched(node, &url)
+                    .and_then(|document| document.content_type.as_deref());
+                if inker::engine::is_retired_knot_format(&url, content_type) {
+                    let effects = self.app.apply_update(Update::ContentFailed {
+                        node,
+                        error: inker::engine::RETIRED_KNOT_FORMAT.into(),
+                    });
+                    self.run_effects(effects);
+                    return;
+                }
                 // Resolve private saved-source addresses before the ordinary
                 // host visit, retained-clip, or fetch paths can claim them.
                 let saved_source_namespace = url::Url::parse(&url).ok().is_some_and(|parsed| {

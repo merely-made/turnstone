@@ -383,7 +383,7 @@ fn a_held_document_is_refused_outside_a_place_and_its_node_stays() {
     // node is kept: the person asked for this document, and it opens the
     // moment they are in the place that can reach it.
     let mut app = App::test_stub();
-    let address = crate::knot_authoring::place_held_address(&[0x7c; 32], "field.knot");
+    let address = crate::knot_authoring::place_held_address(&[0x7c; 32], "field.djot");
     assert!(crate::knot_authoring::is_knot_address(&address));
 
     let before = app.graph_runtimes.graph().nodes().count();
@@ -421,8 +421,8 @@ fn a_shared_knot_address_needs_no_path_of_its_own() {
     let shared = crate::place::projection::SharedGraph {
         nodes: vec![
             crate::place::projection::SharedNode {
-                id: "file:///vault/minutes.knot".into(),
-                address: "file:///vault/minutes.knot".into(),
+                id: "file:///vault/minutes.djot".into(),
+                address: "file:///vault/minutes.djot".into(),
             },
             crate::place::projection::SharedNode {
                 id: "https://example.test/page".into(),
@@ -435,13 +435,13 @@ fn a_shared_knot_address_needs_no_path_of_its_own() {
     let knot = app
         .graph_runtimes
         .graph()
-        .get_node_by_url("file:///vault/minutes.knot");
+        .get_node_by_url("file:///vault/minutes.djot");
     assert!(knot.is_some(), "the Knot address reconciled like any other");
 
     // And it is recognizable as Knot, so the existing OpenAddress route sends
     // it to the authoring engine without the place port routing anything.
     assert!(crate::knot_authoring::is_knot_address(
-        "file:///vault/minutes.knot"
+        "file:///vault/minutes.djot"
     ));
     assert!(!crate::knot_authoring::is_knot_address(
         "https://example.test/page"

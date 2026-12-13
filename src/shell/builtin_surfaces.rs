@@ -11,9 +11,13 @@ use crate::contributed_surface::SurfaceProviderRegistry;
 pub(super) fn register(
     registry: &mut SurfaceProviderRegistry,
     structured_source: &structured_source::Reader,
+    documents: &crate::document_versions::Bridge,
 ) {
     registry
-        .register_provider(crate::knot_document_surface::KnotDocumentProvider::default())
+        .register_provider(
+            crate::knot_document_surface::KnotDocumentProvider::default()
+                .with_checkpoint_hooks(std::sync::Arc::new(documents.clone())),
+        )
         .expect("the built-in Knot document provider is unique");
     registry
         .register_provider(structured_source::Provider::new(structured_source.clone()))

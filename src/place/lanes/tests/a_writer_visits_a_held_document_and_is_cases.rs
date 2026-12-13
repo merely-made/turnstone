@@ -25,7 +25,7 @@ fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
     let holder_root = InMemoryProvider::from_seed([0xe1; 32])
         .master_public_key()
         .to_bytes();
-    let address = crate::knot_authoring::place_held_address(&holder_root, "field.knot");
+    let address = crate::knot_authoring::place_held_address(&holder_root, "field.djot");
 
     let lanes = joiner_lanes(&founder, &joiner);
     let grant = crate::place::rendezvous::load_projection_grant(&founder.guest)
@@ -45,7 +45,7 @@ fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
         probe.disclosed_address()
     );
     assert!(
-        probe.disclosed_address().ends_with("field.knot") && probe.disclosed_address() != address,
+        probe.disclosed_address().ends_with("field.djot") && probe.disclosed_address() != address,
         "the holder discloses its own local address, not the shared one"
     );
     assert_eq!(probe.source(), "# Field\n");

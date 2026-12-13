@@ -314,9 +314,9 @@ fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
     let mut rows = vec![row("Reader page"), row("shared.html")];
     rows.push(RosterGridRow {
         member: uuid::Uuid::new_v4(),
-        title: "field.knot".into(),
+        title: "field.djot".into(),
         kind: "text/djot".into(),
-        url: "knot://ff23f774bd2cb1adfe0887e3f8701ab195e925c0e9082573fb3f1d2e60070fb6/field.knot"
+        url: "knot://ff23f774bd2cb1adfe0887e3f8701ab195e925c0e9082573fb3f1d2e60070fb6/field.djot"
             .into(),
         selected: false,
     });
@@ -331,7 +331,7 @@ fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
 
     let point = g
         .resolve(
-            &taproot::Selector::class("roster-cell").containing("field.knot"),
+            &taproot::Selector::class("roster-cell").containing("field.djot"),
             [0.0, 0.0, PANE_W, PANE_H],
         )
         .expect("the row resolves through taproot");
