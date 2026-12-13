@@ -121,6 +121,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::DockActivePane
         | Action::ReturnActivePaneToPrimary
         | Action::SetViewerOverride { .. }
+        | Action::SetOriginViewer { .. }
         | Action::ReseedLayout
         | Action::ResetToSeed
         | Action::SetSeed

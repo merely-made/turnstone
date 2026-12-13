@@ -140,10 +140,7 @@ impl Shell {
                         }
                         continue;
                     }
-                    match super::super::render::lens_content_frame(
-                        &mut self.content_sessions.pool,
-                        &surface.id,
-                    ) {
+                    match self.content_sessions.paint_frame(node, &surface.id) {
                         Some(pelt_core::PeltLayer::Document(scene)) => (scene, wgpu::Color::WHITE),
                         Some(pelt_core::PeltLayer::Surface(result)) => {
                             #[cfg(any(
@@ -165,8 +162,6 @@ impl Shell {
                                     Ok(None) => {},
                                     Err(error) => surface_failures.push((node, error)),
                                 }
-                                // Browser capture is asynchronous, as in the primary.
-                                animating = true;
                             }
                             // No native frame importer is registered on other platforms.
                             #[cfg(not(any(

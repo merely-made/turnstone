@@ -199,3 +199,111 @@ use modal_touch_delivery::modal_touch_delivery;
 #[path = "window_input_tests/modal_touch_terminal.rs"]
 mod modal_touch_terminal;
 use modal_touch_terminal::modal_touch_terminal;
+
+#[test]
+fn hosted_input_and_visibility_follow_one_live_admission_across_windows() {
+    use super::super::content_pool::NodeDocuments;
+    let node = uuid::Uuid::new_v4();
+    let calls = Calls::default();
+    let mut pages = NodeDocuments::default();
+    pages.insert(node, hosted(&calls));
+    let id = SurfaceId(81);
+    let focus = FocusTarget::Content {
+        node,
+        appearance: id,
+    };
+    let mut lens = placed(ContentKey::Node(node), 2, 10., true);
+    lens.scale_factor = 2.;
+    let plan = [
+        (SurfaceId(9), placed(ContentKey::Node(node), 0, 1., false)),
+        (id, lens),
+    ];
+    pages.sync_hosted(&plan);
+    pages.pool.set_placements(plan.clone());
+    assert_eq!(pages.hosted_ime_target(focus, 2), Some(node));
+    assert!(pages.hosted_ime_target(focus, 0).is_none());
+    assert!(!pages.deliver_hosted_ime(focus, 0, inker::SessionIme::Commit("wrong".into())));
+    assert!(pages.deliver_hosted_ime(
+        focus,
+        2,
+        inker::SessionIme::Preedit {
+            text: "a🎵中".into(),
+            selection: Some((1, 5)),
+        }
+    ));
+    pages.sync_hosted(&plan[1..]);
+    pages.sync_hosted(&[]);
+    pages.sync_hosted(&[]);
+    assert!(pages.hosted_ime_target(focus, 2).is_none());
+    pages.insert(node, hosted(&calls));
+    assert!(pages.hosted_ime_target(focus, 2).is_none());
+    let calls = calls.lock().unwrap();
+    assert_eq!(calls.iter().filter(|c| *c == "visible true").count(), 1);
+    assert_eq!(calls.iter().filter(|c| *c == "visible false").count(), 1);
+    assert_eq!(calls.iter().filter(|c| *c == "scale 2").count(), 1);
+    assert!(calls.iter().any(|c| c.contains("Some((1, 2))")));
+    assert!(calls.iter().any(|c| c == "ime Cancel"));
+    assert!(calls.iter().all(|c| !c.contains("wrong")));
+}
+
+#[test]
+fn two_windows_present_the_same_mailbox_without_resizing_on_redraw() {
+    use super::super::content_pool::NodeDocuments;
+    let node = uuid::Uuid::new_v4();
+    let calls = Calls::default();
+    let acquisitions = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let mut pages = NodeDocuments::default();
+    pages.insert(
+        node,
+        PeltContent::from_surface(
+            Box::new(Page {
+                calls: calls.clone(),
+                pointers: Default::default(),
+                acquisitions: acquisitions.clone(),
+                fail_offset: None,
+                title: None,
+            }),
+            (640, 480),
+            route(),
+        ),
+    );
+    let key = ContentKey::Node(node);
+    let main = SurfaceId(11);
+    let lens = SurfaceId(12);
+    let mut focused = placed(key.clone(), 2, 12., true);
+    focused.scale_factor = 2.;
+    let mut plan = vec![(main, placed(key, 0, 1., false)), (lens, focused)];
+    pages.sync_hosted(&plan);
+    pages.pool.set_placements(plan.clone());
+    assert!(pages.acquire_direct(node).unwrap().is_none());
+    for id in [main, lens, main] {
+        assert!(matches!(
+            pages.paint_frame(node, &id),
+            Some(pelt_core::PeltLayer::Surface(Ok(None)))
+        ));
+    }
+    assert_eq!(acquisitions.load(std::sync::atomic::Ordering::Relaxed), 1);
+    let before = calls.lock().unwrap().clone();
+    assert!(before.iter().any(|s| s == "resize 200x200"), "{before:?}");
+    assert!(!before.iter().any(|s| s == "resize 100x100"), "{before:?}");
+    let focus = FocusTarget::Content {
+        node,
+        appearance: lens,
+    };
+    assert!(pages.deliver_hosted_ime(
+        focus,
+        2,
+        inker::SessionIme::Preedit {
+            text: "試".into(),
+            selection: None,
+        }
+    ));
+    // The host opens Find without receiving an OS Disabled event.
+    plan[1].1.focused = false;
+    pages.sync_hosted(&plan);
+    assert!(pages.hosted_ime_target(focus, 2).is_none());
+    assert!(calls.lock().unwrap().iter().any(|s| s == "ime Cancel"));
+    plan[1].1.focused = true;
+    pages.sync_hosted(&plan);
+    assert_eq!(pages.hosted_ime_target(focus, 2), Some(node));
+}

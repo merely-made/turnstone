@@ -52,9 +52,25 @@ pub const WEB_CONTENT: &str = "web.content";
 /// default scale). See [`BrowserNodeState::page_scale`] for the contract.
 pub const WEB_PAGE_SCALE: &str = "web.page_scale";
 
-/// The six `web.*` facet ids, the set this module owns (used by the rewrite
+/// Origin subjects have their own identities, even if the root page is closed.
+pub const WEB_ORIGIN_VIEWER: &str = "web.origin_viewer";
+
+pub(crate) fn web_origin(address: &str) -> Option<String> {
+    let url = url::Url::parse(address).ok()?;
+    matches!(url.scheme(), "http" | "https").then(|| url.origin().ascii_serialization())
+}
+
+fn origin_id(origin: &str) -> Uuid {
+    let key = blake3::derive_key("Turnstone web origin node v1", origin.as_bytes());
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&key[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid()
+}
+
+/// The seven `web.*` facet ids, the set this module owns (used by the rewrite
 /// to clear stale fields).
-const WEB_FACETS: [&str; 6] = [
+const WEB_FACETS: [&str; 7] = [
+    WEB_ORIGIN_VIEWER,
     WEB_SCROLL,
     WEB_FORM_DRAFT,
     WEB_VIEWER,
@@ -79,6 +95,14 @@ pub fn write_web_states(store: &mut NodeFacetStore, states: &BrowserNodeStates) 
         for facet in &facets {
             store.remove(&id, facet);
         }
+    }
+    for (origin, viewer) in &states.origin_viewers {
+        let _ = store.set(
+            origin_id(origin),
+            FacetId::new(WEB_ORIGIN_VIEWER),
+            json!({"origin": origin, "viewer": viewer}),
+            &AcceptAll,
+        );
     }
     for (id, state) in &states.nodes {
         write_web_state(store, *id, state);
@@ -123,7 +147,17 @@ pub fn read_web_states(store: &NodeFacetStore) -> BrowserNodeStates {
     let compat = FacetId::new(WEB_COMPAT);
     let content = FacetId::new(WEB_CONTENT);
     let scale = FacetId::new(WEB_PAGE_SCALE);
+    let origin_viewer = FacetId::new(WEB_ORIGIN_VIEWER);
     for (id, facets) in store.iter() {
+        if let Some(value) = facets.get(&origin_viewer)
+            && let Some(origin) = value.get("origin").and_then(Value::as_str)
+            && web_origin(origin).as_deref() == Some(origin)
+            && *id == origin_id(origin)
+            && let Some(engine) = value.get("viewer").and_then(Value::as_str)
+            && !engine.is_empty()
+        {
+            states.origin_viewers.insert(origin.into(), engine.into());
+        }
         let state = BrowserNodeState {
             scroll: facets.get(&scroll).and_then(|v| {
                 let x = v.get("x")?.as_f64()? as f32;

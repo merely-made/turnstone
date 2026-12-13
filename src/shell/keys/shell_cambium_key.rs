@@ -155,6 +155,13 @@ impl Shell {
         let Some(event) = super::super::controller_input::session_ime(ime) else {
             return false;
         };
+        if self.content_sessions.has_surface(&node) {
+            return self.content_sessions.deliver_hosted_ime(
+                self.app.focus,
+                self.input_window,
+                event,
+            );
+        }
         self.document_input(node, inker::SessionInput::Ime(event))
             .unwrap_or(false)
     }

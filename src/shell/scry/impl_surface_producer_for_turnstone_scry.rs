@@ -16,6 +16,14 @@ impl SurfaceProducer for TurnstoneScryProducer {
         self.inner.acquire_frame()
     }
 
+    fn set_page_zoom(&mut self, factor: f32) -> Result<inker::DocumentZoomState, SurfaceError> {
+        scrying_engine::webview2::set_page_zoom(&self.producer.borrow(), factor)
+    }
+
+    fn send_wheel_input(&mut self, event: inker::SurfaceWheelEvent) -> Result<(), SurfaceError> {
+        self.inner.send_wheel_input(event)
+    }
+
     fn send_mouse_input(&mut self, ev: MouseEvent) -> Result<(), SurfaceError> {
         self.inner.send_mouse_input(ev)
     }
@@ -40,6 +48,28 @@ impl SurfaceProducer for TurnstoneScryProducer {
 
     fn send_keyboard_input(&mut self, ev: KeyboardEvent) -> Result<(), SurfaceError> {
         self.inner.send_keyboard_input(ev)
+    }
+
+    fn accepts_ime(&self) -> bool {
+        true
+    }
+
+    fn send_ime_input(&mut self, event: inker::SurfaceImeEvent) -> Result<(), SurfaceError> {
+        let command = InputCommand::ime(event)?;
+        {
+            let mut queue = self.input.1.borrow_mut();
+            queue
+                .check_failure()
+                .map_err(scrying_engine::translation::map_error)?;
+            queue.pending.push_back(command);
+        }
+        self.input
+            .drive_keyboard()
+            .map_err(scrying_engine::translation::map_error)
+    }
+
+    fn set_visible(&mut self, visible: bool) -> Result<(), SurfaceError> {
+        self.inner.set_visible(visible)
     }
 
     fn move_focus(&mut self, reason: FocusReason) -> Result<(), SurfaceError> {

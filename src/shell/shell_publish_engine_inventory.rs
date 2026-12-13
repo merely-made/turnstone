@@ -111,20 +111,28 @@ impl Shell {
             .as_ref()
             .ok_or_else(|| "the Turnstone wgpu host is not ready".to_string())?;
         #[cfg(windows)]
-        let cef_path = std::env::var_os("TURNSTONE_CEF_PATH")
-            .or_else(|| std::env::var_os("CEF_PATH"))
-            .map(std::path::PathBuf::from)
-            .ok_or_else(|| {
-                "set TURNSTONE_CEF_PATH (or CEF_PATH) before selecting weld.chromium".to_string()
-            })?;
+        let cef_path = weld::runtime_path().ok_or_else(|| {
+            "set TURNSTONE_CEF_PATH (or CEF_PATH) before selecting weld.chromium".to_string()
+        })?;
         #[cfg(windows)]
         let cache_root = self.app.data_root.join("weld").join("cef-cache");
         #[cfg(windows)]
-        let runtime = weld::initialize_runtime(cef_path, &cache_root)?;
+        let runtime = match &self.weld_runtime {
+            Some(runtime) => runtime.clone(),
+            None => {
+                let runtime = weld::initialize_runtime(cef_path, &cache_root)?;
+                self.weld_runtime = Some(runtime.clone());
+                runtime
+            },
+        };
         #[cfg(target_os = "macos")]
         let runtime = weld::runtime()?;
-        let factory =
-            weld::TurnstoneWeldFactory::new(runtime, host.device().clone(), host.queue().clone());
+        let factory = weld::TurnstoneWeldFactory::new(
+            runtime,
+            host.device().clone(),
+            host.queue().clone(),
+            crate::download::configured_download_dir(&self.app.data_root),
+        );
         self.surface_engines
             .register(Box::new(weld_engine::WeldEngine::new(Arc::new(factory))));
         self.publish_engine_inventory();
@@ -151,6 +159,7 @@ impl Shell {
         let factory = Arc::new(scry::TurnstoneScryFactory::new(
             host.device().clone(),
             host.queue().clone(),
+            crate::download::configured_download_dir(&self.app.data_root),
         ));
         self.surface_engines
             .register(Box::new(scry::TurnstoneScryEngine::new(factory.clone())));
@@ -176,6 +185,20 @@ impl Shell {
             .host
             .as_ref()
             .ok_or_else(|| "the Turnstone wgpu host is not ready".to_owned())?;
+        if let Some(recovery) = &self.servo_recovery {
+            let factory = Arc::new(
+                recovery
+                    .rebind(host.device().clone(), host.queue().clone())
+                    .map_err(|error| error.to_string())?,
+            );
+            let profile = factory.profile_dir().to_owned();
+            self.surface_engines
+                .register(Box::new(graft_engine::GraftEngine::new(factory.clone())));
+            self.servo_factory = Some(factory);
+            self.servo_recovery = None;
+            self.publish_engine_inventory();
+            return Ok(profile);
+        }
         let profile_name = match std::env::var("TURNSTONE_SERVO_PROFILE") {
             Ok(name) => name,
             Err(std::env::VarError::NotPresent) => "Default".into(),
@@ -327,125 +350,6 @@ impl Shell {
         outcome
     }
 
-    pub(super) fn accepts_controlled_text(&self) -> bool {
-        if self.outer_focus.is_some()
-            && !self.app.omnibar.open
-            && !self.app.document_find.open
-            && !self.app.user_agent_decision.is_open()
-        {
-            return false;
-        }
-        self.pane_text_in_window(0)
-            || window_input::document_accepts_ime(&self.content_sessions.pool, self.app.focus, 0)
-            || self.app.omnibar.open
-            || self.app.document_find.open
-            || self.app.user_agent_decision.accepts_text()
-    }
-
-    pub(super) fn sync_ime_allowed(&self) {
-        if let Some(window) = self.window.as_ref() {
-            window.set_ime_allowed(self.accepts_controlled_text());
-        }
-        for lens in self.lens_windows.values() {
-            let window = lens.ordinal as u64 + 1;
-            let host_editor = self.app.omnibar.open
-                || self.app.document_find.open
-                || self.app.user_agent_decision.is_open();
-            lens.window.set_ime_allowed(
-                !host_editor
-                    && (self.pane_text_in_window(window)
-                        || window_input::document_accepts_ime(
-                            &self.content_sessions.pool,
-                            self.app.focus,
-                            window,
-                        )),
-            );
-        }
-    }
-
-    pub(super) fn inline_text_in_window(&self, window: u64) -> bool {
-        if frame_keys::header_focus_in_window(
-            self.outer_focus.as_ref(),
-            window,
-            self.app.session_id.as_uuid(),
-        ) {
-            return false;
-        }
-        match self.app.focus {
-            crate::surface::FocusTarget::Pane(pane) => {
-                self.focus_in_window(window, self.app.focus)
-                    && self.renderers.inline_accepts_text(pane)
-            },
-            _ => false,
-        }
-    }
-
-    pub(super) fn pane_text_in_window(&self, window: u64) -> bool {
-        if frame_keys::header_focus_in_window(
-            self.outer_focus.as_ref(),
-            window,
-            self.app.session_id.as_uuid(),
-        ) {
-            return false;
-        }
-        let crate::surface::FocusTarget::Pane(pane) = self.app.focus else {
-            return false;
-        };
-        self.focus_in_window(window, self.app.focus)
-            && (self.renderers.inline_accepts_text(pane)
-                || self
-                    .renderers
-                    .contributed
-                    .get(pane)
-                    .is_some_and(|view| view.accepts_text()))
-    }
-
-    pub(super) fn document_ime_cursor_area(&self, window: u64) -> Option<crate::surface::Rect> {
-        if self.app.omnibar.open
-            || self.app.document_find.open
-            || self.app.user_agent_decision.is_open()
-            || frame_keys::header_focus_in_window(
-                self.outer_focus.as_ref(),
-                window,
-                self.app.session_id.as_uuid(),
-            )
-        {
-            return None;
-        }
-        window_input::document_text_input_area(&self.content_sessions.pool, self.app.focus, window)
-    }
-
-    pub(super) fn pane_ime_cursor_area(&self, window: u64) -> Option<crate::surface::Rect> {
-        if !self.pane_text_in_window(window) {
-            return None;
-        }
-        let crate::surface::FocusTarget::Pane(pane) = self.app.focus else {
-            return None;
-        };
-        let plan = if window == 0 {
-            self.surface_plan()
-        } else {
-            let lens = self
-                .lens_windows
-                .values()
-                .find(|lens| lens.ordinal as u64 + 1 == window)?;
-            self.lens_plan(lens.ordinal, lens.width, lens.height)
-        };
-        let surface = plan
-            .iter()
-            .find(|s| s.kind == crate::surface::SurfaceKind::Pane(pane))?;
-        let (x, y, width, height) = self
-            .renderers
-            .inline_cursor_area(pane)
-            .or_else(|| self.renderers.contributed.get(pane)?.ime_cursor_area())?;
-        Some(crate::surface::Rect::new(
-            surface.rect.x + x,
-            surface.rect.y + y,
-            width.max(1.0),
-            height.max(1.0),
-        ))
-    }
-
     pub(super) fn evict_pane_renderer(&mut self, pane: crate::panes::PaneId) {
         if self.pointer_capture == Some(crate::surface::SurfaceKind::Pane(pane))
             || self.contributed_pointer.is_some_and(|admitted| {
@@ -483,7 +387,17 @@ impl Shell {
     pub(super) fn sync_content_placements(&mut self) {
         use content_pool::HostPlacement;
         self.retain_reading_positions();
-        let focus = self.app.focus;
+        // Find and the decision UI deliberately retain the document command
+        // target, but while editing they own keyboard and IME focus exclusively.
+        let focus = if self.app.omnibar.open
+            || self.app.document_find.open
+            || self.app.user_agent_decision.is_open()
+            || self.outer_focus.is_some()
+        {
+            crate::surface::FocusTarget::Chrome
+        } else {
+            self.app.focus
+        };
         let color_mode = self
             .app
             .shell_chrome_config()
@@ -543,6 +457,16 @@ impl Shell {
             self.epoch,
         );
         self.cue_frames.retain(&self.content_sessions.pool);
+        if self
+            .content_sessions
+            .hosted
+            .values_mut()
+            .fold(false, |any, state| {
+                std::mem::take(&mut state.ime_changed) || any
+            })
+        {
+            self.sync_ime_allowed();
+        }
         if let Some(admitted) = self.contributed_pointer
             && !self.contributed_pointer_is_current(admitted)
         {

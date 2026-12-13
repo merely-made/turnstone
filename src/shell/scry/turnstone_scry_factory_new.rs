@@ -6,11 +6,16 @@ use super::*;
 impl TurnstoneScryFactory {
     /// Construct on the UI thread that will spawn and drive all producers.
     /// Device/backend and WebView2 runtime failures are returned by `build`.
-    pub(in super::super) fn new(device: wgpu::Device, queue: wgpu::Queue) -> Self {
+    pub(in super::super) fn new(
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        download_dir: PathBuf,
+    ) -> Self {
         Self {
             id: NEXT_FACTORY_ID.fetch_add(1, Ordering::Relaxed),
             owner: std::thread::current().id(),
             host: HostWgpuContext::new(device, queue),
+            download_dir,
             fences: Mutex::new(HashMap::new()),
         }
     }

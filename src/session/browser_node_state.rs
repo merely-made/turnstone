@@ -73,6 +73,10 @@ impl BrowserNodeState {
 pub struct BrowserNodeStates {
     #[serde(default)]
     pub nodes: BTreeMap<Uuid, BrowserNodeState>,
+    /// Projection of web.origin_viewer on origin subjects, scoped like the
+    /// rest of the session's web facets. Never keyed by a page UUID or host.
+    #[serde(default)]
+    pub(crate) origin_viewers: BTreeMap<String, String>,
 }
 
 impl BrowserNodeStates {
@@ -98,7 +102,7 @@ impl BrowserNodeStates {
 
     /// True when no node carries persistable state.
     pub fn is_empty(&self) -> bool {
-        self.nodes.values().all(BrowserNodeState::is_empty)
+        self.origin_viewers.is_empty() && self.nodes.values().all(BrowserNodeState::is_empty)
     }
 }
 

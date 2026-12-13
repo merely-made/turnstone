@@ -1,0 +1,25 @@
+# Serve fixtures/browser_decisions_server.ps1 on a fresh loopback port.
+# HOSTED_BASE = http://127.0.0.1:<port>. Use a fresh TURNSTONE_ROOT.
+# Cancel a real HTTP challenge, then deny location without an OS location fix.
+settle 30
+key escape
+open ${HOSTED_BASE}/decisions
+settle 70
+act Open in tile
+settle 70
+act Always open with System webview: ${HOSTED_BASE}
+settle 120
+assert snap browser-current-engine == scrying.web
+assert snap decision-kind == authentication
+assert snap decision-prompt ~ server or proxy 127.0.0.1:
+assert snap decision-process-memory == false
+capture 01_auth
+click surface:chrome role:button Cancel
+settle 90
+assert snap decision-kind == permission
+assert snap decision-prompt ~ location
+capture 02_permission
+click surface:chrome role:button Deny
+settle 90
+assert snap browser-current ~ Permission denied
+capture 03_denied

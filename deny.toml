@@ -14,8 +14,8 @@
 # - support/graphshell-coop/relay_server: the co-op harness's relay
 #   (design_docs/2026-11-11_coop_harness_plan.md), its own workspace.
 # Exempt:
-# - vendor/mozjs-icu-collator, vendor/mozjs-icu-normalizer: vendored trees,
-#   excluded from this workspace and not workspaces of their own.
+# - vendor/mozjs-icu-collator: vendored tree,
+#   excluded from this workspace and not a workspace of its own.
 #
 # One rule, the custody boundary (dramatis repo plan, rulings D4 and D16):
 # castellan keeps every secret at rest and in hand. Its independently launched

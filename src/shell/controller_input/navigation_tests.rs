@@ -47,9 +47,7 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
         (true, whole.as_str()),
         (false, exact.as_str()),
     ] {
-        assert!(
-            content_navigation(&mut app, note, from_knot, address.into(), link()).is_none()
-        );
+        assert!(content_navigation(&mut app, note, from_knot, address.into(), link()).is_none());
         assert_eq!(
             app.reading
                 .cards
@@ -89,4 +87,37 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
         matches!(content_navigation(&mut app, note, true, "https://form.test/".into(), pelt_core::PeltNavigationCause::FormGet),
         Some(Action::OpenAddress(url)) if url == "https://form.test/")
     );
+}
+
+#[test]
+fn modified_web_links_keep_or_open_but_never_launch_privileged_targets() {
+    let mut app = crate::app::App::test_stub();
+    let source = uuid::Uuid::new_v4();
+    let link = |shift, control| pelt_core::PeltNavigationCause::Link {
+        modifiers: inker::SessionModifiers {
+            shift,
+            control,
+            ..Default::default()
+        },
+    };
+    let url = "https://example.test/page";
+    assert!(
+        matches!(content_navigation(&mut app, source, false, url.into(), link(true,false)),
+        Some(Action::KeepLink { source: node, .. }) if node == source)
+    );
+    assert!(matches!(
+        content_navigation(&mut app, source, false, url.into(), link(false, true)),
+        Some(Action::FollowContentLink {
+            new_surface: true,
+            ..
+        })
+    ));
+    for url in [
+        "file:///private",
+        "javascript:alert(1)",
+        "mere://saved-source/x",
+        "https://user:pass@test/",
+    ] {
+        assert!(!crate::shell::hosted::web_link(url));
+    }
 }

@@ -41,6 +41,22 @@ impl SurfaceProducer for Page {
         self.record(format!("wheel {event:?}"))
     }
 
+    fn accepts_ime(&self) -> bool {
+        true
+    }
+
+    fn send_ime_input(&mut self, event: inker::SurfaceImeEvent) -> Result<(), SurfaceError> {
+        self.record(format!("ime {event:?}"))
+    }
+
+    fn set_visible(&mut self, visible: bool) -> Result<(), SurfaceError> {
+        self.record(format!("visible {visible}"))
+    }
+
+    fn set_scale_factor(&mut self, scale: f32) -> Result<(), SurfaceError> {
+        self.record(format!("scale {scale}"))
+    }
+
     fn send_keyboard_input(&mut self, event: KeyboardEvent) -> Result<(), SurfaceError> {
         self.record(format!("keyboard {event:?}"))
     }

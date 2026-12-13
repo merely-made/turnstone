@@ -161,6 +161,16 @@ fn start_app(address: Option<String>, visit: Option<guest::Visit>) -> i32 {
     #[cfg(all(feature = "weld", target_os = "macos"))]
     let cef_timer = pump_cef.then(crate::shell::weld::start_runtime_pump);
     let result = event_loop.run_app(Box::new(shell));
+    // The event loop has dropped the shell and its views. Retire the process
+    // root on its UI thread while Servo can still join its worker threads,
+    // before thread-local destruction and OS process teardown.
+    #[cfg(all(
+        feature = "servo",
+        any(windows, target_os = "macos", target_os = "linux")
+    ))]
+    if let Err(error) = crate::servo_host::shutdown() {
+        tracing::warn!(%error, "could not shut down the Servo process root");
+    }
     #[cfg(all(feature = "weld", target_os = "macos"))]
     if let Some(timer) = cef_timer {
         timer.invalidate();
@@ -197,9 +207,7 @@ fn run_direct_with(start: impl FnOnce() -> i32) -> i32 {
         // CEF re-executes this executable for renderer/GPU/utility
         // subprocesses. It must inspect that role before tracing, winit, or
         // any thread pool.
-        if let Some(cef_path) =
-            std::env::var_os("TURNSTONE_CEF_PATH").or_else(|| std::env::var_os("CEF_PATH"))
-        {
+        if let Some(cef_path) = crate::shell::weld::runtime_path() {
             match welding::CefRuntime::execute_process_from(
                 std::path::Path::new(&cef_path),
                 welding::CefSandboxMode::UnsandboxedTrustedContent,

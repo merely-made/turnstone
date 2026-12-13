@@ -13,7 +13,7 @@ members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pel
     # The reference app from Mere (engine split D23, D104): Mere's subpaths kept.
     "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
-exclude = ["vendor/mozjs-icu-collator", "vendor/mozjs-icu-normalizer",
+exclude = ["vendor/mozjs-icu-collator",
     # Its own lock root (wasm32); the empty [workspace] in its manifest is what keeps it out.
     "ports/graphshell/web"]
 
@@ -469,8 +469,8 @@ windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 # Registry patches mirrored from mere's workspace manifest: a `[patch]` lives
 # in the top-level manifest of whoever builds, so a standalone consumer of
 # mere must restate them. Owned sources are pinned to immutable revisions or
-# release tags. The two vendored Mozilla ICU patches below are self-contained
-# source copies, so a clean checkout does not require sibling paths.
+# release tags. The vendored Mozilla ICU collator is a self-contained
+# source copy, so a clean checkout does not require sibling paths.
 [patch.crates-io]
 # ureq 3.5.2 limits response bodies after decoding, so cef-dll-sys's build script cannot
 # read CEF's 10.6 MiB index.json. Retire this patch when download-cef raises the limit.
@@ -531,12 +531,10 @@ muniment = { git = "https://github.com/merely-made/eidetic.git", branch = "main"
 # family from Genet/Vano's required registry ICU >=2.2. No ICU Rust types cross
 # that C-facing boundary; combined linking and native Intl remain required.
 icu_capi = { git = "https://github.com/unicode-org/icu4x", rev = "30120d6a07fc5bb03a6c7647077bd2658b2559de", version = "=2.1.2" }
-# Mozilla's unchanged private ICU source, with three production ranges widened
-# to share Genet's registry ICU family. Provenance and qualification are recorded
-# in Code/testing/turnstone/receipts/browser_family_20261007/icu-manifest-compat/
-# (outside the repository).
+# Mozilla's 153.8 collator still uses ~2.1.1 for icu_locale and icu_properties.
+# Widen those two production ranges to share Genet's registry ICU family.
+# See vendor/mozjs-icu-collator/VENDOR_README.md for the source and checksum.
 mozjs_icu_collator = { path = "vendor/mozjs-icu-collator" }
-mozjs_icu_normalizer = { path = "vendor/mozjs-icu-normalizer" }
 # Match Distillery's stable Burn graph; root patches are not inherited.
 gemini-protocol = { git = "https://github.com/merely-made/errand.git", branch = "main" }
 # No Stylo-family patch: Genet's live route is Livery/Buckram. The surviving

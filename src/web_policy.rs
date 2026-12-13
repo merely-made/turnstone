@@ -83,7 +83,7 @@ struct ProtectionSpaceKey {
     port: u16,
     realm: Option<String>,
     scheme: String,
-    is_proxy: bool,
+    is_proxy: Option<bool>,
 }
 
 #[derive(Clone, Debug)]
@@ -130,7 +130,7 @@ pub struct AuthenticationSummary {
     pub port: u16,
     pub realm: Option<String>,
     pub scheme: String,
-    pub is_proxy: bool,
+    pub is_proxy: Option<bool>,
     pub disposition: String,
 }
 

@@ -47,3 +47,179 @@ area = "panes"
 summary = "Desktop mods and invited graphs keep their default dependency paths"
 draws_on = ["graphshell-synthesis D32"]
 plans = ["graphshell-synthesis"]
+
+[decisions."release-hardening D1"]
+title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
+source = "design_docs/2026-12-10_release_hardening_plan.md"
+area = "security"
+summary = "local whole-list badware and phishing matching enabled by default with configurable URLs"
+draws_on = ["user-agent-taxonomy D21"]
+
+[decisions."release-hardening D2"]
+title = "base release bundles Genet and Scry; Servo and Weld are optional packs (Mark, 2026-12-12)"
+source = "design_docs/2026-12-10_release_hardening_plan.md"
+area = "release"
+summary = "base release ships Genet and Scry while Servo and Weld are optional packs tracked by R2"
+
+[decisions."release-hardening D3"]
+title = "updater adapts established channels and signed manifests (Mark, 2026-12-12)"
+source = "design_docs/2026-12-10_release_hardening_plan.md"
+area = "release"
+summary = "updater adapts package channels and established signed-manifest tools without bespoke protocols"
+
+[decisions."user-agent-taxonomy D1"]
+title = "receipts leave the repository (Mark, 2026-11-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "receipts"
+summary = "receipts moved to Code/testing/turnstone"
+
+[decisions."user-agent-taxonomy D2"]
+title = "cut the plan, drafts first (Mark, 2026-11-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "documentation"
+summary = "plan cut to open work"
+
+[decisions."user-agent-taxonomy D3"]
+title = "hashes (Mark, 2026-11-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "documentation"
+summary = "live docs cite main hashes"
+
+[decisions."user-agent-taxonomy D4"]
+title = "the q-pc handoff's item 6 lands here (Mark, 2026-11-02)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "documentation"
+summary = "extracted item"
+
+[decisions."user-agent-taxonomy D5"]
+title = "a site is an origin node with facets (Mark, 2026-12-10)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "site record is an origin node"
+
+[decisions."user-agent-taxonomy D6"]
+title = "pages without a pane run as residents (Mark, 2026-12-10)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "pageless pages are residents"
+
+[decisions."user-agent-taxonomy D7"]
+title = "updates and security services get their own plan (Mark, 2026-12-10)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "release gates leave this plan"
+plans = ["release-hardening"]
+
+[decisions."user-agent-taxonomy D8"]
+title = "site engine (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "origin engine preference below page overrides"
+draws_on = ["user-agent-taxonomy D5"]
+
+[decisions."user-agent-taxonomy D9"]
+title = "device loss (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "explicit reload after hosted device loss"
+
+[decisions."user-agent-taxonomy D10"]
+title = "ordinary links (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "link actions and modified clicks"
+
+[decisions."user-agent-taxonomy D11"]
+title = "child contexts (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "child admission depends on live context and gesture"
+
+[decisions."user-agent-taxonomy D12"]
+title = "engine downloads (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "Weld and Scry use the configured download directory"
+
+[decisions."user-agent-taxonomy D13"]
+title = "Mozilla dependency (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "registry normalizer for Servo 0.9"
+
+[decisions."user-agent-taxonomy D14"]
+title = "Scry authentication (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "ambiguous authentication is one-shot"
+
+[decisions."user-agent-taxonomy D15"]
+title = "Scry event delivery (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "both Scry poll APIs retain transfer and menu order"
+draws_on = ["user-agent-taxonomy D12"]
+
+[decisions."user-agent-taxonomy D16"]
+title = "Interrupted CEF downloads (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "interruption is an independent terminal outcome"
+draws_on = ["user-agent-taxonomy D12"]
+
+[decisions."user-agent-taxonomy D17"]
+title = "Windows Servo runtime (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "Stage the matching ANGLE pair for Windows Servo builds"
+draws_on = ["user-agent-taxonomy D13"]
+
+[decisions."user-agent-taxonomy D18"]
+title = "engine profiles per Turnstone profile (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "one shared root per engine in each profile without cross-engine cookie copying"
+
+[decisions."user-agent-taxonomy D19"]
+title = "chained back navigation and arrow cue (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "Back chains surface history into Trail with color and shape cues on the arrow"
+
+[decisions."user-agent-taxonomy D20"]
+title = "profile state sync boundary (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "portable preferences can opt into personal sync while grants and cookies stay local"
+draws_on = ["user-agent-taxonomy D5"]
+
+[decisions."user-agent-taxonomy D21"]
+title = "filter-list content blocking without WebExtensions (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "built-in filter-list blocking across netfetcher and Inker adapters without WebExtensions"
+draws_on = ["user-agent-taxonomy D5"]
+
+[decisions."user-agent-taxonomy D22"]
+title = "WebAuthn, passkeys and autofill authority (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "WebAuthn and autofill route to OS authenticators and KeePassXC rather than Personae"
+
+[decisions."user-agent-taxonomy D23"]
+title = "local-first page translation (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "optional local translation servitor or user-configured endpoint"
+
+[decisions."user-agent-taxonomy D24"]
+title = "picture-in-picture placement (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "pinned Stage tile promotable to an always-on-top auxiliary OS lens window"
+
+[decisions."user-agent-taxonomy D25"]
+title = "built-in PDF content class; print stays out (Mark, 2026-12-12)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "built-in turnstone.pdf content class across engines while print stays out"

@@ -207,7 +207,9 @@ impl Shell {
             proxy.clone(),
         );
         smolweb_pack.register(&mut content_engines);
-        content_engines.register(Box::new(crate::mod_parser::ModParserEngine::new(app.mods.clone())));
+        content_engines.register(Box::new(crate::mod_parser::ModParserEngine::new(
+            app.mods.clone(),
+        )));
         let route_policy = standard_route_policy();
         #[cfg(feature = "scripted-webgl")]
         let route_policy = {
@@ -302,7 +304,9 @@ impl Shell {
             )))
             .expect("the Personae provider is unique");
         surface_providers
-            .register_provider(proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()))
+            .register_provider(
+                proxy.resident_graph_provider(actor_wake.clone(), app.research.1.clone()),
+            )
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
         builtin_surfaces::register(&mut surface_providers, &structured_source);
@@ -465,6 +469,13 @@ impl Shell {
             #[cfg(not(feature = "scripted-webgl"))]
             cue_frames: Default::default(),
             surface_engines: inker::SurfaceEngineRegistry::new(),
+            #[cfg(all(feature = "weld", windows))]
+            weld_runtime: None,
+            #[cfg(all(
+                feature = "servo",
+                any(windows, target_os = "macos", target_os = "linux")
+            ))]
+            servo_recovery: None,
             surface_poll_clock: surface_poll::SurfacePollClock::new(
                 surface_poll_interval_from_env(),
             ),
@@ -555,40 +566,5 @@ impl Shell {
             });
         }
         shell
-    }
-
-    pub(super) fn has_live_content(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.contains_key(node)
-    }
-
-    pub(super) fn has_independent_reader_appearance(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.session(node).is_some_and(|session| {
-            session
-                .as_any_ref()
-                .is::<mere_document_lanes::ReaderDocumentSession>()
-        })
-    }
-
-    pub(super) fn clear_surface_content(&mut self) {
-        self.retire_all_page_drags();
-        self.cancel_content_pointer();
-        self.cue_frames.clear();
-        self.content_sessions.retain_appearances(|_, _| false);
-        self.clear_surface_semantics();
-        self.content_sessions
-            .retain(|_, content| content.lane() != pelt_core::PeltLane::Surface);
-        self.surface_find_requests.clear();
-        self.page_captures.clear_surfaces();
-        #[cfg(any(
-            all(feature = "weld", target_os = "macos"),
-            all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
-        ))]
-        self.surface_frames.clear();
-        #[cfg(all(feature = "scry", windows))]
-        self.scry_frame_importers.clear();
-    }
-
-    pub(super) fn clear_reader_appearances(&mut self, node: uuid::Uuid) {
-        self.content_sessions.clear_appearances(node);
     }
 }

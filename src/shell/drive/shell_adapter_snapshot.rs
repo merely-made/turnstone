@@ -19,9 +19,18 @@ impl Shell {
         let saved_reader_node = self.focused_saved_reader_node();
         let citation_count = saved_reader_node
             .and_then(|node| self.content_sessions.session(&node))
-            .and_then(|s| s.as_any_ref().downcast_ref::<mere_document_lanes::SmolwebDocumentSession>())
-            .map(|s| s.document().document().outgoing_links().into_iter()
-                .filter(|href| href.starts_with("mere://reader-quotes/use/")).count())
+            .and_then(|s| {
+                s.as_any_ref()
+                    .downcast_ref::<mere_document_lanes::SmolwebDocumentSession>()
+            })
+            .map(|s| {
+                s.document()
+                    .document()
+                    .outgoing_links()
+                    .into_iter()
+                    .filter(|href| href.starts_with("mere://reader-quotes/use/"))
+                    .count()
+            })
             .unwrap_or_default();
         let saved_reader = saved_reader_node.and_then(|node| self.app.saved_readers.get(&node));
         let saved_reader_state = match saved_reader {
@@ -357,6 +366,29 @@ impl Shell {
         // Fold the url in with the caption, so `assert snap focused ~ example.com`
         // can name the navigated address, not only the display caption.
         out.focused = snap.focused.map(|n| format!("{}  {}", n.caption, n.url));
+        // Count completed, engine-owned transfers. Neither paths nor source
+        // addresses belong in the diagnostic field. Downloads from the host
+        // byte store always carry a hash and are not evidence for this gate.
+        let downloads = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
+        let completed = self
+            .app
+            .graph_runtimes
+            .graph()
+            .nodes()
+            .filter(|(_, node)| {
+                self.app
+                    .graph_runtimes
+                    .facets()
+                    .get(&node.id, &downloads)
+                    .is_some_and(|record| {
+                        record.get("status").and_then(serde_json::Value::as_str)
+                            == Some("completed")
+                            && record.get("content_hash").is_none()
+                            && record.get("destination_path").is_some()
+                    })
+            })
+            .count();
+        out = out.with_field("browser-downloads-completed", completed.to_string());
         // Browser commands and page input have a pane/member owner independent
         // of the graph cursor. Keep the graph snapshot's meaning intact.
         if let Some((member, url)) = self.app.browser_command_target() {

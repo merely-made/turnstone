@@ -180,6 +180,12 @@ pub enum Action {
         member: uuid::Uuid,
         viewer: Option<String>,
     },
+    /// Change just this origin's default; an explicit page choice still wins.
+    SetOriginViewer {
+        member: uuid::Uuid,
+        origin: String,
+        viewer: Option<String>,
+    },
     /// Re-seed the canvas layout and replay the settle.
     ReseedLayout,
     /// Shared graph grammar commands, applied to the owning Orrery pane.

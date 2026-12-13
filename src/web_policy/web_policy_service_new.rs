@@ -174,6 +174,34 @@ impl WebPolicyService {
         Ok(())
     }
 
+    /// Withdraw just the callback the backend consumed. Other requests on the
+    /// same page may still have live native deferrals.
+    pub(crate) fn withdraw_one(&mut self, request: &PendingRequest, reason: &str) {
+        match *request {
+            PendingRequest::Permission { node, id } => {
+                if let Some(pending) = self.permissions.remove(&(node, id)) {
+                    self.update_permission_summary(
+                        node,
+                        &pending.request.origin,
+                        &pending.request.descriptors,
+                        PermissionAnswer::Dismiss,
+                        Some(reason),
+                    );
+                }
+            },
+            PendingRequest::Authentication { node, id } => {
+                if let Some(pending) = self.authentication.remove(&(node, id)) {
+                    self.update_authentication_summary(
+                        node,
+                        &pending.challenge.protection_space,
+                        &HttpAuthenticationAnswer::Cancel,
+                        Some(reason),
+                    );
+                }
+            },
+        }
+    }
+
     pub fn expire(&mut self, now: Instant) -> Vec<PendingRequest> {
         let expired_permissions = self
             .permissions
@@ -188,31 +216,14 @@ impl WebPolicyService {
         let mut expired =
             Vec::with_capacity(expired_permissions.len() + expired_authentication.len());
         for (node, id) in expired_permissions {
-            if let Some(pending) = self.permissions.remove(&(node, id)) {
-                self.update_permission_summary(
-                    node,
-                    &pending.request.origin,
-                    &pending.request.descriptors,
-                    PermissionAnswer::Dismiss,
-                    Some("timed-out"),
-                );
-            }
-            expired.push(PendingRequest::Permission { node, id });
+            let request = PendingRequest::Permission { node, id };
+            self.withdraw_one(&request, "timed-out");
+            expired.push(request);
         }
         for (node, id) in expired_authentication {
-            let space = self
-                .authentication
-                .remove(&(node, id))
-                .map(|pending| pending.challenge.protection_space);
-            if let Some(space) = space {
-                self.update_authentication_summary(
-                    node,
-                    &space,
-                    &HttpAuthenticationAnswer::Cancel,
-                    Some("timed-out"),
-                );
-            }
-            expired.push(PendingRequest::Authentication { node, id });
+            let request = PendingRequest::Authentication { node, id };
+            self.withdraw_one(&request, "timed-out");
+            expired.push(request);
         }
         expired
     }
@@ -234,31 +245,14 @@ impl WebPolicyService {
             .collect::<Vec<_>>();
         let mut withdrawn = Vec::with_capacity(permissions.len() + authentication.len());
         for id in permissions {
-            if let Some(pending) = self.permissions.remove(&(node, id)) {
-                self.update_permission_summary(
-                    node,
-                    &pending.request.origin,
-                    &pending.request.descriptors,
-                    PermissionAnswer::Dismiss,
-                    Some(reason),
-                );
-            }
-            withdrawn.push(PendingRequest::Permission { node, id });
+            let request = PendingRequest::Permission { node, id };
+            self.withdraw_one(&request, reason);
+            withdrawn.push(request);
         }
         for id in authentication {
-            let space = self
-                .authentication
-                .remove(&(node, id))
-                .map(|pending| pending.challenge.protection_space);
-            if let Some(space) = space {
-                self.update_authentication_summary(
-                    node,
-                    &space,
-                    &HttpAuthenticationAnswer::Cancel,
-                    Some(reason),
-                );
-            }
-            withdrawn.push(PendingRequest::Authentication { node, id });
+            let request = PendingRequest::Authentication { node, id };
+            self.withdraw_one(&request, reason);
+            withdrawn.push(request);
         }
         withdrawn
     }

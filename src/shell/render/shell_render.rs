@@ -243,7 +243,8 @@ impl Shell {
                         continue;
                     }
                     let mut surface_frame = None;
-                    let document_frame = match self.content_sessions.pool.frame(&surface.id) {
+                    let document_frame = match self.content_sessions.paint_frame(node, &surface.id)
+                    {
                         Some(pelt_core::PeltLayer::Document(scene)) => Some(scene),
                         Some(pelt_core::PeltLayer::Surface(frame)) => {
                             surface_frame = Some(frame);
@@ -286,9 +287,6 @@ impl Shell {
                                     continue;
                                 },
                             }
-                            // Browser capture arrives asynchronously. Drive its
-                            // mailbox until the shell has a wake bridge.
-                            needs_redraw = true;
                             continue;
                         }
                         continue;

@@ -324,7 +324,10 @@ fn active_fetch_switches_reload_to_stop_and_projects_link_preview() {
         );
         // The hovered link's target reads in the status row (D10).
         let status = dom.all_with_class(dom.document(), "whereami");
-        assert!(dom.outer_html(status[0]).contains("gemini://capsule.test/prospective"));
+        assert!(
+            dom.outer_html(status[0])
+                .contains("gemini://capsule.test/prospective")
+        );
     }
     assert_eq!(
         browser_button_intents(&mut chrome),
@@ -513,7 +516,7 @@ fn authentication_card_masks_password_and_a11y_withholds_credentials() {
         port: 443,
         realm: Some("private".into()),
         scheme: "basic".into(),
-        is_proxy: false,
+        is_proxy: Some(false),
     });
     app.update(Action::InsertAuthentication("private-user".into()));
     app.update(Action::FocusAuthenticationField(
@@ -548,7 +551,7 @@ fn authentication_card_debug_withholds_credential_fields() {
         username: TextInput::new("private-user"),
         password: TextInput::new("private-password"),
         field: crate::user_agent_decision::AuthenticationField::Username,
-        remember_for_process: false,
+        remember_for_process: Some(false),
         submitting: false,
         error: None,
     };

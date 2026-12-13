@@ -67,7 +67,15 @@ impl Shell {
         // SE26); the menu opens on the release the canvas reports as a click,
         // in `deliver_release`. Elsewhere the menu opens on the press, as
         // before.
-        if dispatch_primary_context_press(self, button, hit, (x, y)) {
+        // Weld and Scry resolve link targets in their native context callback.
+        // Let them see the down/up pair before opening the pointer palette.
+        let native_context = hit.is_some_and(|h| {
+            matches!(h.kind, crate::surface::SurfaceKind::Content(node)
+            if self.content_sessions.get(&node).is_some_and(|c| matches!(
+                c.route().decision.engine_id.as_str(),
+                inker::routing::ENGINE_WELD_CHROMIUM | inker::routing::ENGINE_SCRYING_WEB)))
+        });
+        if !native_context && dispatch_primary_context_press(self, button, hit, (x, y)) {
             return;
         }
         if button == MouseButton::Left

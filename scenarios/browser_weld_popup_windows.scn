@@ -1,0 +1,41 @@
+# Windows Weld, 1024x600 capture. The click targets the Edition control. Use a fresh profile and Downloads folder.
+# HOSTED_BASE is a loopback origin serving fixtures/browser_hosted.
+# Check the open capture for both options, then verify dismissal and the new title.
+settle 30
+key escape
+open ${HOSTED_BASE}/index.html
+settle 80
+act Open in tile
+settle 80
+assert snap browser-current-engine == genet.livery
+assert snap browser-downloads-completed == 0
+act Always open with Chromium: ${HOSTED_BASE}
+settle 180
+assert snap browser-current-engine == weld.chromium
+assert snap browser-current-content == live
+assert snap browser-current ~ Hosted transfer ready
+assert snap browser-downloads-completed == 1
+assert snap host-surface-producers == 1
+act Zoom in
+settle 20
+assert snap browser-page-zoom-requested == 110
+key ctrl+f
+type Needlepoint
+settle 60
+assert snap document-find-count == 1
+capture 01_hosted_transfer_find
+key escape
+settle 16
+click-at 324 404
+settle 40
+capture 02_popup_open
+key down
+key enter
+settle 40
+assert snap browser-current ~ Edition: Revised
+capture 03_popup_closed
+act Forget Chromium for ${HOSTED_BASE}
+settle 80
+assert snap browser-current-engine == genet.livery
+assert snap host-surface-producers == 0
+assert snap browser-downloads-completed == 1

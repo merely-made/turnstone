@@ -4,9 +4,24 @@
 use super::*;
 
 impl KeyboardDispatchQueue {
+    pub(super) fn navigation_started(&mut self) {
+        // Do not replay unsent keystrokes or a composition in another document.
+        // The old command may still complete, but it cannot release a new one.
+        self.pending.clear();
+        self.in_flight = None;
+        self.document = Rc::default();
+    }
+
+    pub(super) fn complete_in_document(&mut self, document: &Rc<()>, result: Result<(), String>) {
+        if Rc::ptr_eq(&self.document, document) {
+            self.complete(result);
+        }
+    }
+
     pub(super) fn enqueue(&mut self, commands: Vec<String>) -> Result<(), native::WebSurfaceError> {
         self.check_failure()?;
-        self.pending.extend(commands);
+        self.pending
+            .extend(commands.into_iter().map(InputCommand::Key));
         Ok(())
     }
 
@@ -17,7 +32,10 @@ impl KeyboardDispatchQueue {
         }
     }
 
-    pub(super) fn next(&mut self, now: Instant) -> Result<Option<String>, native::WebSurfaceError> {
+    pub(super) fn next(
+        &mut self,
+        now: Instant,
+    ) -> Result<Option<InputCommand>, native::WebSurfaceError> {
         self.check_failure()?;
         if let Some(started) = self.in_flight {
             if now.saturating_duration_since(started) >= KEYBOARD_COMPLETION_TIMEOUT {

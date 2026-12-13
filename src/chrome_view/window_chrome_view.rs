@@ -128,14 +128,16 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
     if win.primary
         && state.open
         && (!state.inline_address || !state.rows.is_empty())
-        && let Some((left, top, card_width)) =
-            omnibar_card_frame(
-                state.pointer_card,
-                state.inline_address.then_some(state.inline_anchor).flatten(),
-                &state.omnibar_placement,
-                win.w,
-                win.h,
-            )
+        && let Some((left, top, card_width)) = omnibar_card_frame(
+            state.pointer_card,
+            state
+                .inline_address
+                .then_some(state.inline_anchor)
+                .flatten(),
+            &state.omnibar_placement,
+            win.w,
+            win.h,
+        )
     {
         let input = el::<_, ChromeState, ChromeIntent>(
             "div",
@@ -323,12 +325,13 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
                     },
                 );
                 let remember = browser_button(
-                    if *remember_for_process {
-                        "Remember until close: on"
-                    } else {
-                        "Remember until close: off"
+                    match remember_for_process {
+                        Some(true) => "Remember until close: on",
+                        Some(false) => "Remember until close: off",
+                        None => "Ask each time",
                     },
-                    (!*submitting).then_some(ChromeIntent::ToggleAuthenticationMemory),
+                    (!*submitting && remember_for_process.is_some())
+                        .then_some(ChromeIntent::ToggleAuthenticationMemory),
                 );
                 let actions = vec![
                     browser_button(

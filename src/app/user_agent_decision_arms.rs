@@ -103,7 +103,8 @@ impl App {
             Effect::AnswerAuthenticationRequest {
                 request,
                 credentials: Some((draft.username.clone(), draft.password.clone())),
-                remember_for_process: draft.remember_for_process,
+                remember_for_process: self.user_agent_decision.may_remember_credentials()
+                    && draft.remember_for_process,
             },
             Effect::Redraw,
         ]
@@ -167,7 +168,7 @@ impl App {
         port: u16,
         realm: Option<String>,
         scheme: String,
-        is_proxy: bool,
+        is_proxy: Option<bool>,
     ) -> Vec<Effect> {
         let request = UserAgentRequestKey::new(node, id);
         let host = host.to_ascii_lowercase();
@@ -331,6 +332,36 @@ mod tests {
     }
 
     #[test]
+    fn ambiguous_authentication_shows_authority_and_refuses_process_memory() {
+        let mut app = App::test_stub();
+        let node = uuid::Uuid::new_v4();
+        let id = inker::UserAgentRequestId::new(12);
+        app.apply_update(Update::AuthenticationRequested {
+            node,
+            id,
+            host: "secure.example".into(),
+            port: 443,
+            realm: None,
+            scheme: "basic".into(),
+            is_proxy: None,
+        });
+        let prompt = app.user_agent_decision.active().unwrap().prompt();
+        assert!(prompt.contains("server or proxy secure.example:443"));
+        app.update(Action::ToggleAuthenticationMemory);
+        assert!(!app.user_agent_decision.authentication.remember_for_process);
+        app.user_agent_decision.authentication.remember_for_process = true;
+        let request = UserAgentRequestKey::new(node, id);
+        let effects = app.update(Action::SubmitAuthentication { request });
+        assert!(matches!(
+            effects[0],
+            Effect::AnswerAuthenticationRequest {
+                remember_for_process: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
     fn authentication_secrets_are_redacted_and_absent_from_observation() {
         let mut app = App::test_stub();
         let node = uuid::Uuid::new_v4();
@@ -342,7 +373,7 @@ mod tests {
             port: 443,
             realm: Some("private".into()),
             scheme: "basic".into(),
-            is_proxy: false,
+            is_proxy: Some(false),
         });
         app.update(Action::InsertAuthentication("private-user".into()));
         app.update(Action::FocusAuthenticationField(

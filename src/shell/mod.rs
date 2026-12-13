@@ -36,6 +36,9 @@ mod fetch_actor_receiving_tests;
 mod fetch_port;
 mod foreign_a11y;
 mod gestures;
+mod hosted;
+mod hosted_download;
+mod hosted_recovery;
 mod identity_inspection;
 mod keys;
 mod mod_pages;
@@ -60,6 +63,7 @@ mod saved_sources;
 #[cfg(all(feature = "scry", windows))]
 mod scry;
 pub(crate) mod structured_source;
+mod text_input;
 #[cfg(all(
     feature = "servo",
     any(windows, target_os = "macos", target_os = "linux")

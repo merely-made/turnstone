@@ -89,7 +89,9 @@ pub(crate) fn start_runtime_pump() -> objc2::rc::Retained<objc2_foundation::NSTi
     // CEF can dispatch AppKit input while pumping. Let it run from AppKit's
     // default loop while Winit has a handler, between individual callbacks.
     let callback = block2::RcBlock::new(|_: std::ptr::NonNull<NSTimer>| {
-        if !APPKIT_DRAG_ACTIVE.get() && let Ok(runtime) = runtime() {
+        if !APPKIT_DRAG_ACTIVE.get()
+            && let Ok(runtime) = runtime()
+        {
             runtime.do_message_loop_work();
         }
     });
@@ -116,6 +118,9 @@ pub(crate) fn shutdown_runtime() {
 pub(super) struct PendingSurface {
     pub(super) config: MacosCefConfig,
     profile: PreparedMacosCefProfile,
+    host: HostWgpuContext,
+    pub(super) scale: Option<f32>,
+    pub(super) visible: bool,
     pub(super) settings: Option<SurfaceSettings>,
     pub(super) html: Option<String>,
     pub(super) focus: Option<FocusReason>,
@@ -124,6 +129,7 @@ pub(super) struct PendingSurface {
 pub(super) fn start_surface(
     runtime: &CefRuntime,
     surface: CefSurfaceConfig,
+    host: HostWgpuContext,
 ) -> Result<Box<dyn WeldSurface>, SurfaceError> {
     let config = MacosCefConfig { surface };
     let profile = MacosCefProducer::prepare_profile(runtime, &config).map_err(weld_spawn_error)?;
@@ -132,6 +138,9 @@ pub(super) fn start_surface(
         pending: Some(PendingSurface {
             config,
             profile,
+            host,
+            scale: None,
+            visible: true,
             settings: None,
             html: None,
             focus: None,
@@ -141,16 +150,20 @@ pub(super) fn start_surface(
 
 impl PendingSurface {
     pub(super) fn poll(&mut self) -> Result<Option<weld_engine::WeldingSurface>, SurfaceError> {
-        let Some(mut producer) =
+        let Some(producer) =
             MacosCefProducer::try_new_with_prepared_profile(&self.config, &mut self.profile)
                 .map_err(weld_spawn_error)?
         else {
             return Ok(None);
         };
-        producer.set_visible(true).map_err(weld_spawn_error)?;
         let mut surface =
-            weld_engine::WeldingSurface::new(Box::new(producer), &self.config.surface);
+            weld_engine::WeldingSurface::new(Box::new(producer), &self.config.surface)
+                .with_popup_host(self.host.clone());
         let setup = (|| {
+            if let Some(scale) = self.scale {
+                surface.set_scale_factor(scale)?;
+            }
+            surface.set_visible(self.visible)?;
             if let Some(html) = self.html.take() {
                 surface.load_html(&html)?;
             }

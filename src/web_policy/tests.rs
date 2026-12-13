@@ -20,7 +20,7 @@ fn challenge(id: u64) -> HttpAuthenticationChallenge {
             port: 443,
             realm: Some("private".into()),
             scheme: "basic".into(),
-            is_proxy: false,
+            is_proxy: Some(false),
         },
     }
 }
@@ -349,4 +349,68 @@ fn one_shot_and_process_credentials_do_not_survive_restart() {
     );
     assert!(!path.exists());
     let _ = std::fs::remove_dir_all(path.parent().unwrap());
+}
+
+#[test]
+fn ambiguous_challenge_cannot_store_or_replay_credentials_even_if_requested() {
+    let mut service = WebPolicyService::new(
+        PermissionRegistry::private("profile"),
+        Duration::from_secs(5),
+    );
+    let secret = HttpCredentials {
+        username: "user".into(),
+        password: "secret".into(),
+    };
+    let mut request = challenge(41);
+    service
+        .credentials_mut()
+        .insert(request.protection_space.clone(), secret.clone());
+    request.protection_space.is_proxy = None;
+    let node = Uuid::new_v4();
+    for id in [42, 43] {
+        request.id = UserAgentRequestId::new(id);
+        assert_eq!(
+            service.receive_authentication(node, request.clone(), Instant::now()),
+            AuthenticationDisposition::Pending
+        );
+        service
+            .complete_authentication(
+                node,
+                request.id,
+                &HttpAuthenticationAnswer::Credentials(secret.clone()),
+                true,
+            )
+            .unwrap();
+    }
+    assert_eq!(service.credentials_mut().credentials.len(), 1);
+    assert_eq!(
+        service.receive_authentication(node, challenge(44), Instant::now()),
+        AuthenticationDisposition::Answer(HttpAuthenticationAnswer::Credentials(secret))
+    );
+}
+
+#[test]
+fn failed_native_answer_retires_only_its_own_request() {
+    let mut service = WebPolicyService::new(
+        PermissionRegistry::private("profile"),
+        Duration::from_secs(5),
+    );
+    let node = Uuid::new_v4();
+    let now = Instant::now();
+    let first = permission(3, "https://one.example/");
+    let another = permission(4, "https://two.example/");
+    service.receive_permission(node, first.clone(), now);
+    service.receive_permission(node, another.clone(), now);
+    service.receive_authentication(node, challenge(3), now);
+    service.withdraw_one(
+        &PendingRequest::Permission { node, id: first.id },
+        "answer-failed",
+    );
+    assert!(service.permission_request(node, first.id).is_none());
+    assert!(service.permission_request(node, another.id).is_some());
+    assert!(service.authentication_challenge(node, first.id).is_some());
+    assert_eq!(
+        service.receive_permission(node, first, now),
+        PermissionDisposition::Pending
+    );
 }

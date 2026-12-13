@@ -11,6 +11,8 @@ act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=graft.servo
 settle 160
 assert row Viewer: graft.servo
@@ -30,6 +32,8 @@ act Open in tile
 settle 80
 act Open Inspector pane
 settle 10
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=graft.servo
 settle 160
 assert row Viewer: graft.servo
@@ -99,6 +103,8 @@ click surface:workbench .tab Servo A
 settle 20
 act Open Inspector pane
 settle 10
+click surface:inspector role:button Change viewer
+settle 5
 click surface:inspector .radio @data-engine-id=genet.reader
 settle 100
 assert row Viewer: genet.reader

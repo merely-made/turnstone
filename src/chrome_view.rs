@@ -121,7 +121,7 @@ enum DecisionCard {
         username: TextInput,
         password: TextInput,
         field: crate::user_agent_decision::AuthenticationField,
-        remember_for_process: bool,
+        remember_for_process: Option<bool>,
         submitting: bool,
         error: Option<String>,
     },

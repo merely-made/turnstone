@@ -306,7 +306,8 @@ impl Shell {
                         } else if let Some(doc) =
                             session.downcast_mut::<mere_document_lanes::SmolwebDocumentSession>()
                         {
-                            doc.document_mut().restore_reading_anchor(lanes_anchor(anchor.clone()));
+                            doc.document_mut()
+                                .restore_reading_anchor(lanes_anchor(anchor.clone()));
                         }
                     }
                 }
@@ -500,30 +501,7 @@ impl Shell {
                 self.run_effects(effects);
                 self.sync_ime_allowed();
             },
-            Effect::CloseContent { node } => {
-                self.reader_recovery.remove(&mut self.app, node);
-                self.pending_clip_reads.remove(&node);
-                self.ready_clip_reads.remove(&node);
-                self.retire_surface_semantics(node);
-                self.withdraw_user_agent_requests(node, "surface-closed");
-                self.retire_page_drag_for_document(node);
-                self.clear_reader_appearances(node);
-                self.surface_find_requests.remove(&node);
-                match self
-                    .content_sessions
-                    .remove(&node)
-                    .map(|content| content.lane())
-                {
-                    Some(pelt_core::PeltLane::Document) => {
-                        tracing::info!(%node, "content session closed");
-                    },
-                    Some(pelt_core::PeltLane::Surface) => {
-                        self.retire_surface_extras(node);
-                        tracing::info!(%node, "surface content closed");
-                    },
-                    None => {},
-                }
-            },
+            Effect::CloseContent { node } => self.close_node_content(node),
             Effect::Redraw => self.request_redraw(),
             Effect::SubmitMicron {
                 request,

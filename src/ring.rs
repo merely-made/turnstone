@@ -158,6 +158,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | KeepNode { .. }
         | KeepLink { .. }
         | SetViewerOverride { .. }
+        | SetOriginViewer { .. }
         | ResetToSeed
         | SetSeed
         | RestoreRecipeSeed

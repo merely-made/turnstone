@@ -150,7 +150,13 @@ pub(crate) fn active_downloads(app: &App) -> usize {
         .filter(|(_, node)| {
             facets
                 .get(&node.id, &facet)
-                .and_then(|record| record.get("status")?.as_str().map(|status| status == "storing"))
+                .and_then(|record| {
+                    record.get("status")?.as_str().map(|status| {
+                        status == "storing"
+                            || (status == "downloading"
+                                && app.content.hosted_downloads.contains(&node.id))
+                    })
+                })
                 .unwrap_or(false)
         })
         .count()
@@ -166,7 +172,10 @@ fn gather_downloads(app: &App) -> Vec<SectionRow> {
         .nodes()
         .filter_map(|(_, node)| {
             let record = app.graph_runtimes.facets().get(&node.id, &facet)?;
-            let status = record.get("status")?.as_str().unwrap_or("unknown");
+            let status = match record.get("status")?.as_str().unwrap_or("unknown") {
+                "downloading" if !app.content.hosted_downloads.contains(&node.id) => "interrupted",
+                status => status,
+            };
             let received_at_ms = record
                 .get("received_at_ms")
                 .and_then(serde_json::Value::as_u64)

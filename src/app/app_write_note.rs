@@ -154,9 +154,17 @@ impl App {
             Action::CapturePage { member } => vec![Effect::CaptureContent { node: member }],
             Action::CaptureSourceDocument { target } => self.begin_source_capture(target),
             Action::RetrySourceDocumentCapture { request } => self.retry_source_capture(request),
-            Action::CheckKeptSignature { pane, target, choice } => {
+            Action::CheckKeptSignature {
+                pane,
+                target,
+                choice,
+            } => {
                 if self.admits_neighborhood_validation(pane, &target.source) {
-                    vec![Effect::CheckKeptSignature { pane, target, choice }]
+                    vec![Effect::CheckKeptSignature {
+                        pane,
+                        target,
+                        choice,
+                    }]
                 } else {
                     Vec::new()
                 }
@@ -418,6 +426,11 @@ impl App {
                 Some(member) => self.fork_session_from(member),
                 None => Vec::new(),
             },
+            Action::SetOriginViewer {
+                member,
+                origin,
+                viewer,
+            } => self.set_origin_viewer(member, origin, viewer),
             Action::SetViewerOverride { member, viewer } => {
                 self.set_viewer_override(member, viewer)
             },

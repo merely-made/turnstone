@@ -309,6 +309,33 @@ impl super::Shell {
         surface: &Surface,
         scale: f32,
     ) -> std::result::Result<(Option<CompositeLayer>, bool), String> {
+        if let crate::surface::SurfaceKind::Content(node) = surface.kind
+            && let Some(hosted) = self.content_sessions.hosted.get(&node)
+        {
+            return Ok((hosted.retained_cue(surface), false));
+        }
+        self.present_cue_source(surface, scale)
+    }
+
+    pub(super) fn poll_cue_browser(
+        &mut self,
+        surface: &Surface,
+        scale: f32,
+    ) -> std::result::Result<Option<(FrameStamp, CompositeLayer)>, String> {
+        let (frame, _) = self.present_cue_source(surface, scale)?;
+        let stamp = self
+            .cue_frames
+            .entries
+            .get(&surface.id)
+            .and_then(|entry| entry.last_stamp);
+        Ok(stamp.zip(frame))
+    }
+
+    fn present_cue_source(
+        &mut self,
+        surface: &Surface,
+        scale: f32,
+    ) -> std::result::Result<(Option<CompositeLayer>, bool), String> {
         let handles = self
             .host
             .as_ref()

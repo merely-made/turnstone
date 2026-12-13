@@ -70,6 +70,7 @@ impl HostPlacement {
 
 #[derive(Default)]
 pub(crate) struct NodeDocuments {
+    pub(super) hosted: std::collections::HashMap<uuid::Uuid, super::hosted::HostState>,
     admissions: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
     pub(super) cue_cursors: std::collections::HashMap<uuid::Uuid, inker::CursorShape>,
     pub(super) pool: PeltControllerPool<ContentKey, SurfaceId, Scene>,
@@ -103,6 +104,7 @@ impl NodeDocuments {
         node: uuid::Uuid,
         content: PeltContent<Scene>,
     ) -> Option<PeltContent<Scene>> {
+        self.hosted.remove(&node);
         self.clear_appearances(node);
         self.cue_cursors.remove(&node);
         self.admissions.insert(node, uuid::Uuid::new_v4());
@@ -113,6 +115,7 @@ impl NodeDocuments {
         old
     }
     pub fn remove(&mut self, node: &uuid::Uuid) -> Option<PeltContent<Scene>> {
+        self.hosted.remove(node);
         self.clear_appearances(*node);
         self.admissions.remove(node);
         self.cue_cursors.remove(node);
@@ -123,6 +126,7 @@ impl NodeDocuments {
         old
     }
     pub fn clear(&mut self) {
+        self.hosted.clear();
         self.admissions.clear();
         self.cue_cursors.clear();
         let keys: Vec<_> = self.pool.keys().copied().collect();
@@ -227,7 +231,9 @@ impl NodeDocuments {
                             } else {
                                 let mut appearance = portable.unwrap().new_appearance((1, 1));
                                 if let Some(anchor) = host.reading_anchor.clone() {
-                                    appearance.document_mut().restore_reading_anchor(lanes_anchor(anchor));
+                                    appearance
+                                        .document_mut()
+                                        .restore_reading_anchor(lanes_anchor(anchor));
                                 }
                                 Box::new(appearance)
                             };
@@ -258,14 +264,16 @@ impl NodeDocuments {
                     session
                         .downcast_ref::<mere_document_lanes::ReaderDocumentSession>()
                         .is_some_and(|reader| {
-                            reader.reading_preferences() != lanes_preferences(host.reading_preferences)
+                            reader.reading_preferences()
+                                != lanes_preferences(host.reading_preferences)
                                 || reader.color_mode() != host.color_mode
                         })
                         || session
                             .downcast_ref::<mere_document_lanes::SmolwebDocumentSession>()
                             .is_some_and(|document| {
                                 let document = document.document();
-                                document.reading_preferences() != lanes_preferences(host.reading_preferences)
+                                document.reading_preferences()
+                                    != lanes_preferences(host.reading_preferences)
                                     || document.color_mode() != host.color_mode
                             })
                 });
@@ -280,14 +288,16 @@ impl NodeDocuments {
                         .as_any()
                         .downcast_mut::<mere_document_lanes::ReaderDocumentSession>()
                     {
-                        let _ = reader.set_reading_preferences(lanes_preferences(host.reading_preferences));
+                        let _ = reader
+                            .set_reading_preferences(lanes_preferences(host.reading_preferences));
                         reader.set_color_mode(host.color_mode);
                     } else if let Some(document) = session
                         .as_any()
                         .downcast_mut::<mere_document_lanes::SmolwebDocumentSession>(
                     ) {
                         let document = document.document_mut();
-                        let _ = document.set_reading_preferences(lanes_preferences(host.reading_preferences));
+                        let _ = document
+                            .set_reading_preferences(lanes_preferences(host.reading_preferences));
                         document.set_color_mode(host.color_mode);
                     }
                 }
@@ -310,6 +320,7 @@ impl NodeDocuments {
                 },
             ));
         }
+        self.sync_hosted(&arranged);
         self.pool.set_placements(arranged);
     }
 }

@@ -233,6 +233,8 @@ impl Shell {
             // Producer epochs belong to one instance. Retire old custody and
             // synchronization before a replacement can emit an equal epoch.
             self.retire_page_drag_for_document(node);
+            self.withdraw_user_agent_requests(node, "surface-replaced");
+            self.interrupt_hosted_downloads(node);
             self.content_sessions.remove(&node);
             self.clear_reader_appearances(node);
             self.retire_surface_semantics(node);
@@ -280,6 +282,15 @@ impl Shell {
                         fence,
                     ),
                 );
+            }
+            // Before the first frame, use the actual receiving window's scale.
+            // Subsequent placement changes (including lens moves) are synchronized
+            // independently of browser page zoom.
+            let scale = self.app.shell_chrome_config().layout_scale(0);
+            if decision.engine_id == inker::routing::ENGINE_WELD_CHROMIUM {
+                producer
+                    .set_scale_factor(scale)
+                    .map_err(|error| error.to_string())?;
             }
             let capabilities = producer
                 .as_web_surface()
@@ -418,7 +429,11 @@ impl Shell {
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
                 | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),
-                Effect::CheckKeptSignature { pane, target, choice } => {
+                Effect::CheckKeptSignature {
+                    pane,
+                    target,
+                    choice,
+                } => {
                     self.check_kept_signature(pane, target, choice);
                 },
                 Effect::ValidateKeptSource {
@@ -503,6 +518,34 @@ impl Shell {
                 | Effect::FetchFavicon { .. }
                 | Effect::SubmitSmolweb { .. } => self.effect_control_content(effect),
             }
+        }
+    }
+}
+
+impl Shell {
+    pub(super) fn close_node_content(&mut self, node: uuid::Uuid) {
+        self.interrupt_hosted_downloads(node);
+        self.reader_recovery.remove(&mut self.app, node);
+        self.pending_clip_reads.remove(&node);
+        self.ready_clip_reads.remove(&node);
+        self.retire_surface_semantics(node);
+        self.withdraw_user_agent_requests(node, "surface-closed");
+        self.retire_page_drag_for_document(node);
+        self.clear_reader_appearances(node);
+        self.surface_find_requests.remove(&node);
+        match self
+            .content_sessions
+            .remove(&node)
+            .map(|content| content.lane())
+        {
+            Some(pelt_core::PeltLane::Document) => {
+                tracing::info!(%node, "content session closed");
+            },
+            Some(pelt_core::PeltLane::Surface) => {
+                self.retire_surface_extras(node);
+                tracing::info!(%node, "surface content closed");
+            },
+            None => {},
         }
     }
 }

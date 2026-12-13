@@ -218,6 +218,12 @@ fn content_navigation(
         return Some(Action::OpenAddress(url));
     }
     let new_surface = matches!(&cause, pelt_core::PeltNavigationCause::Link { modifiers } if modifiers.control || modifiers.meta);
+    if !new_surface
+        && matches!(&cause, pelt_core::PeltNavigationCause::Link { modifiers } if modifiers.shift)
+        && super::hosted::web_link(&url)
+    {
+        return Some(Action::KeepLink { source, url });
+    }
     if !new_surface && app.peek_inline_reference(source, &url) {
         return None;
     }
@@ -279,9 +285,9 @@ pub(super) fn trace_native_ime(window: u64, ime: &winit::event::Ime) {
     let (kind, utf8_bytes, selection) = match ime {
         winit::event::Ime::Enabled => ("enabled", 0, None),
         winit::event::Ime::Disabled => ("disabled", 0, None),
-        _ => ("other", 0, None),
         winit::event::Ime::Preedit(text, selection) => ("preedit", text.len(), *selection),
         winit::event::Ime::Commit(text) => ("commit", text.len(), None),
+        _ => ("other", 0, None),
     };
     tracing::debug!(target: "turnstone::ime", window, kind, utf8_bytes, ?selection,
         "native IME event");
