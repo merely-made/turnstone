@@ -154,6 +154,7 @@ fn snapshot_from_source(
                     collect_after_checkpoint: resident.collect_after_checkpoint,
                 },
                 bind: distillery::BindIps::WILDCARD,
+                redial_ceiling: murm_sync::REDIAL_CEILING,
             };
             settings
                 .validate()
@@ -278,6 +279,11 @@ mod tests {
             blob_gc_every_ms: 60_000,
             collect_after_checkpoint: true,
         });
+        let snapshot = snapshot_from_source(payload.clone()).unwrap();
+        assert_eq!(
+            snapshot.resident.unwrap().settings.redial_ceiling,
+            murm_sync::REDIAL_CEILING
+        );
         let mut pane = registry()
             .admit(&PaneKindId::new(PANE_KIND), &installed_source(payload))
             .expect("Distillery installed admission");

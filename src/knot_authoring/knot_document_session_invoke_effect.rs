@@ -110,6 +110,10 @@ impl KnotDocumentSession {
                         self.runner.update(|state| {
                             state.projection_target = target;
                             state.editor = KnotEditor::scratch(address, source);
+                            if let Some(checkpoint) = &self.checkpoint {
+                                state.checkpoint_status =
+                                    checkpoint.initialize(&mut state.editor).err();
+                            }
                             state.derived = derived;
                             state.resolve_available = resolve_available;
                             state.run_available = run_available;
@@ -133,6 +137,10 @@ impl KnotDocumentSession {
                     self.runner.update(|state| {
                         state.projection_target = target;
                         state.editor = KnotEditor::scratch(address, source);
+                        if let Some(checkpoint) = &self.checkpoint {
+                            state.checkpoint_status =
+                                checkpoint.initialize(&mut state.editor).err();
+                        }
                         state.derived = derived;
                         state.resolve_available = resolve_available;
                         state.run_available = run_available;

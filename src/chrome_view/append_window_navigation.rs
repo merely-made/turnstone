@@ -11,23 +11,6 @@ fn tool_visible(state: &ChromeState, id: &str) -> bool {
         .any(|(kind, _, visible)| kind == id && *visible)
 }
 
-/// The compact and regular bars' one Drawer button: it reopens the overlay drawer at its
-/// last tab, or closes it while it shows; with no drawer tool open it opens
-/// Inspect.
-fn drawer_button(state: &ChromeState) -> ChromeView {
-    let (name, intent) = if state.drawer_shown {
-        ("Close Drawer", ChromeIntent::DrawerOverlay(false))
-    } else if state.drawer_tabs {
-        ("Open Drawer", ChromeIntent::DrawerOverlay(true))
-    } else {
-        (
-            "Open Drawer",
-            ChromeIntent::Tool(crate::panes::kind::INSPECTOR.to_string()),
-        )
-    };
-    browser_control("Drawer", name, Some(intent))
-}
-
 pub(super) fn append_window_navigation(
     state: &ChromeState,
     win: &WindowChrome,
@@ -51,72 +34,19 @@ pub(super) fn append_window_navigation(
     };
 
     if win.primary && state.shellbar_visible {
-        let leading = if merged {
-            win.titlebar_insets.left
-        } else {
-            0.0
-        };
-        // The navigation overlay ends before the title row's trailing controls.
-        let trailing = if merged {
-            super::window_title_bar::caption_width(zoom) + 64.0 * zoom + win.titlebar_insets.right + 12.0
-        } else {
-            0.0
-        };
-        let available = win.w - leading - trailing;
-        let density = cambium::ShellDensity::for_width(available, zoom);
-        let tiny = density == cambium::ShellDensity::Tiny;
-        let compact = density.is_compact();
-        let wide = density == cambium::ShellDensity::Wide;
-        let height = if merged {
-            title_height
-        } else {
-            navigation_height
-        };
-        let mut controls: Vec<ChromeView> = Vec::new();
-        controls.push(cambium::scope_navigation::scope_controls(
+        let row = toolbar::Row::new(state, win);
+        let wide = cambium::ShellDensity::for_width(row.width, zoom) == cambium::ShellDensity::Wide;
+        let height = if merged { title_height } else { navigation_height };
+        let leading_controls = vec![cambium::scope_navigation::scope_controls(
             state.scope_controls.clone(),
             scope_chrome_intent,
-        ));
-        if wide {
-            let name = state
-                .scope_controls
-                .down
-                .as_ref()
-                .map(|label| format!("Peek below: {label}"))
-                .unwrap_or_else(|| "Peek below".into());
-            controls.push(browser_control(
-                "Peek",
-                &name,
-                state
-                    .peek_below
-                    .clone()
-                    .map(|t| ChromeIntent::FocusCard(crate::focus_card::Command::Peek(t))),
-            ));
-            controls.push(browser_control(
-                "Layout",
-                "Preview reading layout",
-                state
-                    .peek_forme
-                    .clone()
-                    .map(|t| ChromeIntent::FocusCard(crate::focus_card::Command::Peek(t))),
-            ));
-        }
-        controls.push(browser_control(
-            if state.fetching { "Stop" } else { "Reload" },
-            if state.fetching { "Stop" } else { "Reload" },
-            state.focused_node.map(|_| {
-                if state.fetching {
-                    ChromeIntent::Stop
-                } else {
-                    ChromeIntent::Reload
-                }
-            }),
-        ));
-        let leading_controls = std::mem::take(&mut controls);
+        )];
         // The location slot edits the address while the Omnibar is open and
         // shows the page's address otherwise (D10). With no page it falls back
         // to the scope trail, whole on a wide bar and current-only below.
-        let field: Option<ChromeView> = if state.inline_address {
+        let field: Option<ChromeView> = if row.collapsed {
+            Some(super::address_pill::compact_address(state))
+        } else if state.inline_address {
             Some(Box::new(on_click(
                 el::<_, ChromeState, ChromeIntent>(
                     "div",
@@ -136,7 +66,7 @@ pub(super) fn append_window_navigation(
             state
                 .address
                 .as_deref()
-                .map(|address| address_pill(address, state.trust))
+                .map(|address| address_pill(address, state.trust, row.short_trust))
         };
         let crumbs = state
             .scope_crumbs
@@ -144,15 +74,25 @@ pub(super) fn append_window_navigation(
             .filter(|crumb| wide || crumb.current)
             .cloned()
             .collect();
+        let field = if state.inline_address && state.trust.is_some_and(|mark| mark.warns()) {
+            Some(Box::new(el("div", (
+                el("span", "!").attr("class", "address-trust-warn")
+                    .attr("aria-label", "Not encrypted").attr("title", "Not encrypted"),
+                field,
+            )).attr("class", "address-edit-warning")) as ChromeView)
+        } else {
+            field
+        };
         let location =
             cambium::scope_navigation::scope_location(crumbs, field, scope_chrome_intent);
         // The location sits in the middle of its zone, no wider than the
         // pill's cap, between two empty strips. The strips inherit the bar's
         // app region, so they drag the window wherever the bar is its title
         // row. The pill gives up width before they do (its shrink weight in
-        // the sheet), so they keep their least width while the pill has any,
-        // and nothing in the zone can push the trailing controls off the bar.
-        // A tiny bar has no strips: what little room is left is the address.
+        // the sheet), so they keep their least width while the pill has any.
+        // A tiny or collapsed bar has no strips: what room is left is the
+        // address.
+        let tiny = row.density == cambium::ShellDensity::Tiny;
         let drag_strip = || -> ChromeView {
             Box::new(
                 el::<_, ChromeState, ChromeIntent>("div", ())
@@ -163,7 +103,7 @@ pub(super) fn append_window_navigation(
         let location: ChromeView = Box::new(
             el::<_, ChromeState, ChromeIntent>(
                 "div",
-                if tiny {
+                if tiny || row.collapsed {
                     vec![location]
                 } else {
                     vec![drag_strip(), location, drag_strip()]
@@ -171,91 +111,20 @@ pub(super) fn append_window_navigation(
             )
             .attr(
                 "class",
-                if compact {
+                if row.density.is_compact() {
                     "address-zone address-zone-compact"
                 } else {
                     "address-zone"
                 },
             ),
         );
-        if let (Some(member), Some(command)) = (state.focused_node, state.page_media_action) {
-            use crate::action::PageMediaCommand::*;
-            let (label, accessible) = match command {
-                MarkIn => ("Mark in", "Mark in on playing media"),
-                MarkOut => ("Mark out", "Mark out on playing media"),
-                Send => ("Send phrase", "Send marked audio to Woodshed"),
-                Cancel => ("Discard", "Discard page audio marks"),
-            };
-            controls.push(browser_control(label, accessible, Some(ChromeIntent::PageMedia(member, command))));
-        }
-        if !tiny {
-            controls.push(browser_control(
-                if state.focused_kept { "Kept" } else { "Keep" },
-                "Keep page",
-                state
-                    .focused_node
-                    .filter(|_| !state.focused_kept)
-                    .map(ChromeIntent::KeepNode),
-            ));
-        }
-        if state.downloading > 0 {
-            controls.push(browser_control(
-                format!("\u{2193} {}", state.downloading),
-                "Downloads in progress",
-                Some(ChromeIntent::Downloads),
-            ));
-        }
-        if !compact {
-            controls.push(menu_button(
-                state,
-                format!("Pages {}", state.documents.len()),
-                "Pages in this map",
-                ChromeMenu::Documents,
-            ));
-        }
-        if !compact {
-            controls.push(menu_button(
-                state,
-                format!("Related {}", state.connections.len()),
-                "Page connections",
-                ChromeMenu::Connections,
-            ));
-        }
-        if wide && !state.layout.activity_rail {
-            let visible = tool_visible(state, crate::panes::kind::INSPECTOR);
-            controls.push(selected_button(
-                "Inspect",
-                ChromeIntent::Tool(crate::panes::kind::INSPECTOR.to_string()),
-                visible,
-            ));
-        }
-        // History is Overview at Recent (D47), so it is a command, not a tool
-        // the Rail carries: the bar offers it with the Rail on or off.
-        if wide {
-            controls.push(browser_control(
-                "History",
-                "Show history",
-                Some(ChromeIntent::History),
-            ));
-        }
-        // The overlay drawer hides until summoned, and a compact or regular
-        // bar has no Inspect or History button to summon it, so both keep
-        // this one (D54, D62). A tiny bar has no room for it beside the
-        // caption controls, and a wide bar has those buttons. A regular bar
-        // can dock the drawer, and then the button has nothing to do.
-        if (compact && !tiny) || (!wide && !tiny && !state.drawer_docked) {
-            controls.push(drawer_button(state));
-        }
-        controls.push(menu_button(
-            state,
-            if tiny { "⋯".into() } else { "Panes".into() },
-            "Panes",
-            ChromeMenu::Panes,
-        ));
-        let left_padding = leading + if merged && !tiny { 38.0 * zoom } else { 6.0 };
-        children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div", cambium::shell_toolbar("Map navigation", leading_controls, location, controls))
+        let controls = row.commands.into_iter().map(|item| item.button(state)).collect();
+        children.push(Box::new(el::<_, ChromeState, ChromeIntent>("div",
+            cambium::shell_toolbar("Map navigation", leading_controls, location, controls))
             .attr("class", if state.fetching { "browser-strip browser-loading" } else { "browser-strip" })
-            .attr("style", format!("transform:translate({left_padding}px,{navigation_top}px);width:{}px;height:{height}px;padding-left:0px;--app-region:{};",(win.w-left_padding-trailing).max(0.0), if merged { "drag" } else { "no-drag" }))));
+            .attr("data-dock", if merged { "top" } else { "bottom" })
+            .attr("style", format!("transform:translate({}px,{navigation_top}px);width:{}px;height:{height}px;--app-region:{};",
+                row.left, row.width, if merged { "drag" } else { "no-drag" }))));
 
         let top_status = matches!(
             state.shellbar_placement,

@@ -184,34 +184,26 @@ impl App {
             return vec![Effect::Redraw];
         }
         let origin = self.scope_visit();
-        if origin.place.level == ScopeLevel::Document
-            && origin
-                .place
-                .focus
-                .is_some_and(|m| self.node_uses_web_surface(m))
-        {
-            match command {
-                ScopeCommand::Navigate(ScopeDirection::Back) if self.focused_can_back() => {
-                    return self.nav_back();
-                },
-                ScopeCommand::Navigate(ScopeDirection::Forward) if self.focused_can_forward() => {
-                    return self.nav_forward();
-                },
-                _ => {},
-            }
-        }
-        if origin.place.level == ScopeLevel::Document {
-            self.reading.scope.reader = self.active_pane.or(self.reading.scope.reader);
-        }
-        self.reading.scope.navigation.capture(origin.clone());
         let history = match command {
             ScopeCommand::Navigate(ScopeDirection::Back) => Some(false),
             ScopeCommand::Navigate(ScopeDirection::Forward) => Some(true),
             _ => None,
         };
-        let destination = if let Some(forward) = history {
-            self.reading.scope.navigation.destination(forward).cloned()
+        let trail = if let Some(forward) = history {
+            match self.compass_step(&origin.place, forward) {
+                Some(CompassStep::Page) if forward => return self.nav_forward(),
+                Some(CompassStep::Page) => return self.nav_back(),
+                Some(CompassStep::Trail(visit)) => Some(visit.clone()),
+                None => return vec![Effect::Redraw],
+            }
         } else {
+            None
+        };
+        if origin.place.level == ScopeLevel::Document {
+            self.reading.scope.reader = self.active_pane.or(self.reading.scope.reader);
+        }
+        self.reading.scope.navigation.capture(origin.clone());
+        let destination = trail.or_else(|| {
             let place = match command {
                 ScopeCommand::Navigate(ScopeDirection::Up) => origin.place.up(),
                 ScopeCommand::Navigate(ScopeDirection::Down) => origin.place.down(),
@@ -252,13 +244,9 @@ impl App {
                     place,
                 }
             })
-        };
+        });
         let Some(destination) = destination else {
-            return match command {
-                ScopeCommand::Navigate(ScopeDirection::Back) => self.nav_back(),
-                ScopeCommand::Navigate(ScopeDirection::Forward) => self.nav_forward(),
-                _ => vec![Effect::Redraw],
-            };
+            return vec![Effect::Redraw];
         };
         if destination.place.level != ScopeLevel::Overmap
             && self

@@ -107,10 +107,16 @@ impl KnotDocumentSession {
                     self.jump_to_citation(&id, expected_source);
                 },
                 AuthoringRequest::Save => self.save(),
+                AuthoringRequest::Review(action) => self.review_request(action),
+                #[cfg(feature = "peers")]
+                AuthoringRequest::GroupVersion(action) => self.request_group_version(action),
                 AuthoringRequest::KeepVersion => self.keep_checkpoint("manual"),
                 AuthoringRequest::ListVersions => self.list_checkpoints(),
                 AuthoringRequest::OpenVersion { id, label } => self.open_checkpoint(&id, label),
                 AuthoringRequest::CompareVersion { id } => self.compare_checkpoint(&id),
+                AuthoringRequest::RestoreVersion { id } => self.restore_checkpoint(&id),
+                AuthoringRequest::ReviewExport { id, kind } => self.review_export(&id, kind),
+                AuthoringRequest::WriteExport { id } => self.write_export(&id),
                 AuthoringRequest::ReleaseVersion { id } => self.release_checkpoint(&id),
                 AuthoringRequest::Resolve => self.invoke_effect(KnotEffectKind::Resolve),
                 AuthoringRequest::Run => {
@@ -152,8 +158,12 @@ impl KnotDocumentSession {
             blake3::hash(source.as_bytes()),
             citation_context.as_ref(),
         );
+        let mut editor = KnotEditor::scratch(&address, opened.binding.editable.source);
+        let checkpoint_status = checkpoint
+            .as_ref()
+            .and_then(|c| c.initialize(&mut editor).err());
         let state = AuthoringState {
-            editor: KnotEditor::scratch(&address, opened.binding.editable.source),
+            editor,
             projection_target: opened.binding.target,
             last_intent: None,
             status: AuthoringStatus::Current,
@@ -167,10 +177,13 @@ impl KnotDocumentSession {
             checkpoint_can_release: checkpoint
                 .as_ref()
                 .is_some_and(|checkpoint| checkpoint.can_release()),
-            checkpoint_status: None,
+            checkpoint_status,
             kept_versions: None,
             opened_version: None,
-            kept_comparison: None,
+            review: Default::default(),
+            petitions: Default::default(),
+            #[cfg(feature = "peers")]
+            group_versions: Default::default(),
             resolve_available,
             run_available,
             derived: opened.binding.editable.derived,
@@ -227,8 +240,11 @@ impl KnotDocumentSession {
             return false;
         }
         let before = self.runner.state().editor.source().to_string();
+        let facets = self.runner.state().editor.draft_facets();
         self.runner.dispatch_key(event);
-        if self.runner.state().editor.source() != before {
+        if self.runner.state().editor.source() != before
+            || self.runner.state().editor.draft_facets() != facets
+        {
             self.runner.update(|state| state.derived = None);
             // Text and IME commits do not pass through the toolbar drain.
             self.observe_checkpoint_edit();

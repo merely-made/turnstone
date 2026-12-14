@@ -3,7 +3,7 @@
 **Date:** 2026-11-02
 **Status (2026-11-02):** cut 2026-11-02 from [the user-agent taxonomy plan](archive_docs/2026-11-02/2026-08-03_user_agent_taxonomy_plan.md), archived whole with its August inventory and October browser appendix. Landed in the archived plan: U0 downloads (2026-08-21), U1 find in page (accepted 2026-08-26), U3 reader lane, B0 engine inventory (qualified 2026-10-05), B1 Windows Scry and B2 direct Weld (bounded slices qualified 2026-10-06). Open: U2 view source, U4 bookmark taxonomy, B3 Servo/Graft, B4 browser operations and the residual gates below. **Status (2026-12-09):** scope rows O10 to O22 added from the browser anatomy gap review (origin, profile, device and app).
 
-**Status (2026-12-12):** The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
+**Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
 ## Rulings in force
 
@@ -65,7 +65,7 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 - **D18. engine profiles per Turnstone profile (Mark, 2026-12-12).** Mark: "One shared directory per engine inside each Turnstone profile, without cross-engine cookie copying" (O8(i)). Each user-facing Turnstone profile gives Livery, Servo, Scry and Weld one shared engine root by default, lifting Scry and Weld from per-node directories while keeping per-node isolation available as an explicit node override. O10 and O13 inspect and clear all engines in a profile together without copying cookies or site storage across engines. See O8 and O13.
   Links: area user agent · summary one shared root per engine in each profile without cross-engine cookie copying
 
-- **D19. chained back navigation and arrow cue (Mark, 2026-12-12).** Mark: "2, maybe we can use a color cue on the widget's arrow to show the difference? or something like that" (O8(ii)). Pane Back walks the pane's live `WebSurface` history first and, once exhausted, steps back to the predecessor visit in Trail and scope navigation (`src/scope_navigation/presentation.rs:40-46`). The navigation arrow in `cambium::scope_navigation::ScopeControls` distinguishes in-page steps from cross-node Trail steps using a color cue paired with a non-color glyph or mark and an explicit accessible label. See O8.
+- **D19. chained back navigation and arrow cue (Mark, 2026-12-12).** Mark: "2, maybe we can use a color cue on the widget's arrow to show the difference? or something like that" (O8(ii)). Pane Back walks the pane's live `WebSurface` history first and, once exhausted, steps back to the predecessor visit in Trail and scope navigation (`App::compass_step` in `src/scope_navigation.rs`). The navigation arrow in `cambium::scope_navigation::ScopeControls` distinguishes in-page steps from cross-node Trail steps using a color cue paired with a non-color glyph or mark and an explicit accessible label. See O8.
   Links: area user agent · summary Back chains surface history into Trail with color and shape cues on the arrow
 
 - **D20. profile state sync boundary (Mark, 2026-12-12).** Mark: "Local by default, with opt-in personal-fleet sync (never in multi-member shared places) for portable preferences (chords, origin engine/appearance/blocking overrides), keeping trust and hardware grants (camera, mic, location, cert exceptions) and cookies strictly device-local" (fork F8). Shared places carry graph data only. Across a user's own devices, portable preferences can opt into personal sync, while hardware permissions, certificate exceptions, cookies and site storage remain on the device where they were granted. See O13.
@@ -85,6 +85,9 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 
 - **D25. built-in PDF content class; print stays out (Mark, 2026-12-12).** Mark: "PDF viewing in scope as a built-in turnstone.pdf content class (find, zoom, page navigation, and clip support across all engines); Print stays out of scope" (fork F7). PDF viewing does not rely on an engine's private chrome. See O22.
   Links: area user agent · summary built-in turnstone.pdf content class across engines while print stays out
+
+- **D26. Compass cues (Mark, 2026-12-13).** Refines D19. "Single chevron for page history, accent double chevron for Trail, mirrored on Forward." See `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md`.
+  Links: area user agent · amends user-agent-taxonomy D19 · summary page and Trail cues in both directions
 
 ## Open work
 
@@ -132,9 +135,9 @@ Prepared and authorized but unapplied (appended Replay variants, an exhaustive `
 
 ### O8. Product forks Mark owns (ruled)
 
-(i) Ruled 2026-12-12 as D18: one shared engine directory per Turnstone profile by default (per-node isolation as an explicit override), without cross-engine cookie or storage transfer; governs O13. (ii) Ruled 2026-12-12 as D19: pane Back walks `WebSurface` history first and then chains into Trail and scope navigation (`src/scope_navigation/presentation.rs:40-46`), with color plus non-color shape and label cues on the navigation arrow (link and child admission ruled in D10 and D11). (iii) Absorbed 2026-12-10 into O10 under D5.
+(i) Ruled 2026-12-12 as D18: one shared engine directory per Turnstone profile by default (per-node isolation as an explicit override), without cross-engine cookie or storage transfer; governs O13. (ii) Ruled 2026-12-12 as D19: pane Back walks `WebSurface` history first and then chains into Trail and scope navigation (`App::compass_step` in `src/scope_navigation.rs`), with color plus non-color shape and label cues on the navigation arrow (link and child admission ruled in D10 and D11). (iii) Absorbed 2026-12-10 into O10 under D5.
 
-**Done when:** closed by D5, D10, D11, D18 and D19; implementation gates sit in O10, O13 and Cambium's `ScopeControls`.
+**Done when:** closed by D5, D10, D11, D18 and D19; implementation gates sit in O10, O13 and Cambium's `ScopeControls`. For D26 the announced step and dispatched command must agree before, during and after a page traversal, and when only Trail remains.
 
 ### O9. Release qualification
 
@@ -335,13 +338,13 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
   `src/shell/render/shell_import_content_layer.rs:472-478`; and
   `dramatis:custody D14(E)` (2026-12-04) retired `castellan`'s credential
   manager in favor of KeePassXC, restricting Personae to persona material.
-- 2026-12-12: `src/scope_navigation/presentation.rs:40-46` already chains
-  `focused_can_back()` (`"Previous page"`) into
-  `self.reading.scope.navigation.destination(false)` once a live surface's back
-  stack is empty, while `cambium::scope_navigation::ScopeControls`
-  (`graphshell/host/crates/cambium/cambium/src/scope_navigation.rs:147-187`)
-  renders a single `.scope-arrow` style for both; D19 adds distinct color,
-  shape and label cues there.
+- 2026-12-13: `App::compass_step` in `src/scope_navigation.rs` supplies the
+  presentation and the scope command. A pending page traversal is not a
+  depleted page history. The native and web navigation rows already place
+  the compass first, but the native mark previously ignored the space
+  reserved for trailing controls when choosing whether to hide.
+- 2026-12-12: the original compass rendered one arrow for both histories.
+  D19 and D26 replace that presentation.
 
 - 2026-11-02: hosted back and forward call the owning `WebSurface` history controls, not Trail (L366-370); ruled in D19 (O8(ii)).
 - 2026-11-02: support is recorded at four levels (library API, adapter forwarding, Turnstone consumption, executed consumer evidence); a library capability is not a Turnstone capability (L211-215).
@@ -350,6 +353,12 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 - 2026-11-02: resource changes must fan out to current showing surfaces; historical migration effects keep explicit resource endpoints (L468-471).
 
 ## Progress
+
+- 2026-12-13: D26. On the compass, a single left or right chevron steps
+  within the page history. An accent double chevron follows Trail; hover or
+  focus for its destination. During a surface traversal both directions
+  wait for completion. The web map labels its Trail steps too. Placement
+  follows Graphshell mere-title-bar D2 including a bottom-docked toolbar.
 
 - 2026-11-02: plan cut from the user-agent taxonomy plan; decisions D1 to D4 recorded. The evidence index and old-to-main hash table are in the receipts file.
 - 2026-12-09: added O10 to O22 (origin, profile, device and app scopes) and fork list O23 from the browser anatomy gap review.

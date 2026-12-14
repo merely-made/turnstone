@@ -57,19 +57,26 @@ impl KnotDocumentSession {
         matches && self.citation_jump() == Some((range.start, range.end))
     }
 
-    fn select_citation_range(&mut self, range: std::ops::Range<usize>) {
-        let editor = {
-            let dom = self.dom.borrow();
-            self.runner.focusables().into_iter().find(|&node| {
+    // Review packets, public keys and artifact paths are separate fields.
+    // Pointer caret mapping, citation jumps and restore focus belong only
+    // to the native source control.
+    pub(super) fn source_control(&self) -> Option<NodeId> {
+        let dom = self.dom.borrow();
+        self.runner.focusables().into_iter().find(|&node| {
+            dom.parent(node).is_some_and(|parent| {
                 dom.attribute(
-                    node,
+                    parent,
                     &Namespace::from(""),
-                    &LocalName::from("data-cambium-text-value"),
+                    &LocalName::from("data-knot-source"),
                 )
                 .is_some()
             })
+        })
+    }
+    fn select_citation_range(&mut self, range: std::ops::Range<usize>) {
+        let Some(editor) = self.source_control() else {
+            return;
         };
-        let Some(editor) = editor else { return };
         self.text_drag = None;
         self.runner.update(|state| {
             state
@@ -109,7 +116,10 @@ impl KnotDocumentSession {
         let a = selection.anchor.byte;
         let b = selection.focus.byte;
         let dom = self.dom.borrow();
-        let editor = self.runner.focus()?;
+        let editor = self.source_control()?;
+        if self.runner.focus() != Some(editor) {
+            return None;
+        }
         let visible = a != b
             && self.layout.has_current_snapshot(&dom)
             && self.layout.editable_focus(&dom, Some(editor))
@@ -249,7 +259,11 @@ impl DocumentSession<Scene> for KnotDocumentSession {
             prevented |= self.runner.default_prevented();
         }
         if !prevented {
+            let source = self.source_control();
             self.text_drag = self.runner.focus().filter(|focus| {
+                if Some(*focus) != source {
+                    return false;
+                }
                 use layout_dom_api::LayoutDom;
                 let dom = self.dom.borrow();
                 let mut current = Some(node);

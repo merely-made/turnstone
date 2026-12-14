@@ -65,6 +65,7 @@ pub const KNOT: ControlSheet = ControlSheet {
         Length "knot-quote-reverse-padding" [] => "var(--tabard-space-1, 2px) var(--tabard-space-3, 6px)";
         Length "knot-quote-backlinks-gap" [] => "var(--tabard-space-2, 4px)";
         Color "knot-quote-link-active-text" [] => "var(--tabard-color-primary, rgb(246, 196, 117))";
+        Length "knot-access-field-min-height" [] => "2em";
         Length "knot-editor-wrap-padding" [] => "10px";
         Color "knot-editor-text" [] => "var(--tabard-color-text-header, rgb(218, 224, 236))";
         Color "knot-editor-background" [] => "var(--tabard-color-surface, rgb(25, 30, 44))";

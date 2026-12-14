@@ -59,6 +59,11 @@ pub(super) fn spawn_place_worker_with(
                         let _ = ack.send(());
                         continue;
                     },
+                    (PlaceWorkerCommand::KeptVersion { reply, wake, .. }, None) => {
+                        let _ = reply.send(Err("Unlock Place custody before using a kept version".into()));
+                        wake();
+                        continue;
+                    },
                     #[cfg(test)]
                     (PlaceWorkerCommand::Abandon(ack), None) => {
                         let _ = ack.send(());
@@ -527,6 +532,18 @@ pub(super) fn spawn_place_worker_with(
                             request,
                             result,
                         });
+                    },
+                    PlaceWorkerCommand::KeptVersion { session, generation, moot, action, reply, wake } => {
+                        let result = live.as_ref()
+                            .filter(|open| live_scope == Some((session, generation)) && open.binding.moot == moot)
+                            .ok_or_else(|| "Open this Place before using its kept versions".to_owned())
+                            .and_then(|open| version_transfer::Transfer {
+                                open,
+                                identity: identity.as_ref(),
+                                now_ms: settings.authority_clock.now_ms(),
+                            }.execute(action));
+                        let _ = reply.send(result);
+                        wake();
                     },
                     PlaceWorkerCommand::Release(ack) => {
                         live = None;

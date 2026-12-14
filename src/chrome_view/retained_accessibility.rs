@@ -31,6 +31,8 @@ impl ChromeSurfaces {
         let sheet = crate::ui::chrome_sheet(&self.appearance);
         let scale = self.window_scale(0);
         let dom = self.dom.borrow();
+        let toolbar_nodes: std::collections::HashSet<_> = ["toolbar-command", "address-pill", "mere-title-button"]
+            .iter().flat_map(|class| dom.all_with_class(root, class)).collect();
         let menu_nodes: std::collections::HashSet<_> = if menu_open {
             dom.all_with_class(root, "chrome-menu")
                 .into_iter()
@@ -50,7 +52,7 @@ impl ChromeSurfaces {
             .into_iter()
             .filter_map(|(id, mut node)| {
                 let source = *map.get(&id)?;
-                let toolbar = matches!(node.label(), Some("Panes" | "Page connections"));
+                let toolbar = toolbar_nodes.contains(&source);
                 if !(toolbar || menu_nodes.contains(&source))
                     || node.role() != accesskit::Role::Button
                     || node.bounds().is_none()

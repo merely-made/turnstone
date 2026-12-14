@@ -188,6 +188,21 @@ impl LiveLanes {
             .map_err(|error| format!("publish membership operation: {error}"))
     }
 
+    /// Notify connected peers of a newly retained grant or withdrawal vote.
+    pub(crate) fn publish_constitution(
+        &self,
+        operation: stickleback::Operation<gemot::moot::constitution::ConstitutionExt>,
+    ) -> Result<(), String> {
+        self.joined()
+            .moot
+            .publish_constitution(operation)
+            .map_err(|error| {
+                format!(
+                    "The Moot recorded its amendment locally; reconnect to notify peers: {error}"
+                )
+            })
+    }
+
     /// Refuse withdrawn projection grants at this bind's door. A bind that
     /// serves no vault has no door, so there is nothing to refuse.
     pub(crate) fn withdraw_projection_grants(

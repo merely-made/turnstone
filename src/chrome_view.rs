@@ -169,7 +169,7 @@ struct ChromeState {
     shellbar_placement: ChromePlacement,
     shellbar_visible: bool,
     zoom: f32,
-    scope_controls: cambium::scope_navigation::ScopeControls,
+    scope_controls: cambium::scope_navigation::ScopeControls<cambium::scope_navigation::HistoryTarget>,
     scope_crumbs: Vec<crate::scope_navigation::ScopeCrumb>,
     can_back: bool,
     can_forward: bool,
@@ -257,6 +257,7 @@ mod window_ask_band;
 use window_ask_band::append_window_ask;
 #[path = "chrome_view/window_title_bar.rs"]
 mod window_title_bar;
+mod toolbar;
 use window_title_bar::window_title_bar;
 #[path = "chrome_view/titlebar_height.rs"]
 mod titlebar_height;

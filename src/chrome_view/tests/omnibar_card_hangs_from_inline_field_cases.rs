@@ -72,3 +72,85 @@ fn the_ime_caret_is_read_from_the_field_that_edits() {
     let caret = chrome.omnibar_caret_rect().expect("card caret laid out");
     assert!(caret.1 >= input.1 && caret.1 < input.1 + input.3, "caret {caret:?} in card input {input:?}");
 }
+
+#[test]
+fn resizing_across_address_collapse_keeps_one_editor_and_the_warning() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("http://example.test/plain".into()));
+    app.update(Action::OmnibarOpen { command: false });
+    app.update(Action::OmnibarChar('a'));
+    // Equal usable widths on platforms with left or right native controls.
+    if cfg!(target_os = "macos") {
+        let mut config = app.shell_chrome_config().clone();
+        config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {
+            left: 108., right: 0., height: 40.,
+        });
+        app.set_shell_chrome_config(config);
+    }
+    let mut chrome = ChromeSurfaces::new();
+    let mut previous = None;
+    for width in [1024, 320, 420, 1024] {
+        chrome.sync(&app, &[(0, width as f32, 600.0)]);
+        let _ = chrome.scene(0, width, 600);
+        let state = chrome.runner.state();
+        let edit = (state.omnibar_input.clone(), state.omnibar_selection.clone());
+        if let Some(old) = previous.replace(edit.clone()) {
+            assert_eq!(old, edit);
+        }
+        if width == 320 {
+            assert!(!state.inline_address);
+            let field = node_with(&chrome, "data-key", crate::a11y::OMNIBAR_KEY).unwrap();
+            let card = node_with(&chrome, "class", "omni").unwrap();
+            assert!(card.2 >= 300. && card.0 + card.2 <= 320. && field.2 > 200., "{card:?}, {field:?}");
+            let warning = node_with(&chrome, "class", "address-trust-warn").unwrap();
+            assert!(warning.2 > 0. && warning.0 + warning.2 <= width as f32);
+        } else {
+            assert!(state.inline_address);
+        }
+    }
+}
+
+#[test]
+fn narrow_controls_fit_between_the_compass_and_captions_at_zoom() {
+    for (width, zoom) in [(320, 1.0), (320, 1.5), (420, 1.0), (720, 1.25), (1100, 1.0)] {
+        let mut app = App::test_stub();
+        app.update(Action::OpenAddress("http://example.test/plain".into()));
+        let mut config = app.shell_chrome_config().clone();
+        config.appearance.ui_zoom = zoom;
+        app.set_shell_chrome_config(config);
+        let mut chrome = ChromeSurfaces::new();
+        chrome.sync(&app, &[(0, width as f32, 600.)]);
+        let _ = chrome.scene(0, width, 600);
+        let compass = node_with(&chrome, "class", "cambium-scope-controls").unwrap();
+        let field = node_with(&chrome, "class", "cambium-scope-location").unwrap();
+        let more = node_with(&chrome, "aria-label", "Panes").unwrap();
+        let end = width as f32 - window_title_bar::caption_width(zoom);
+        assert!(compass.0 + compass.2 <= field.0 && field.0 + field.2 <= more.0
+            && more.0 + more.2 <= end && field.2 >= 32.,
+            "{width} at {zoom}: {compass:?} {field:?} {more:?}, end {end}");
+        if let Some(min) = node_with(&chrome, "data-window-action", "minimize") {
+            let last = node_with(&chrome, "data-action", "open-mere-panel").unwrap_or(more);
+            assert!(last.0 + last.2 <= min.0, "{width}: {last:?} overlaps {min:?}");
+        }
+        if width == 420 {
+            assert!(field.2 >= 132., "{field:?}");
+        }
+    }
+}
+
+#[test]
+fn a_bottom_toolbar_opens_suggestions_inward() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://alpha".into()));
+    let mut config = app.shell_chrome_config().clone();
+    config.layout.toolbar_bottom = true;
+    app.set_shell_chrome_config(config);
+    app.update(Action::OmnibarOpen { command: false });
+    app.update(Action::OmnibarChar('a'));
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 420., 500.)]);
+    let _ = chrome.scene(0, 420, 500);
+    let field = node_with(&chrome, INLINE_ADDRESS_ATTR, "true").unwrap();
+    let card = node_with(&chrome, "class", "omni").unwrap();
+    assert!(field.1 > 450. && card.1 > 0. && card.1 + card.3 <= field.1, "{field:?} {card:?}");
+}

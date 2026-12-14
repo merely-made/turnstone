@@ -38,6 +38,22 @@ foreach ($ext in 'djot','md') {
     $start.Environment['TURNSTONE_KNOT_RUN_MODE'] = 'ask'
     $start.Environment['KNOT_FIXTURE_BASE'] = ([Uri]::new($root)).AbsoluteUri.TrimEnd('/')
     $child = [Diagnostics.Process]::Start($start)
+    # The scenario clicks the tile internally, which does not activate
+    # a background process. Pelt only routes IME to the focused window.
+    # Activate this disposable window once; never synthesize editor focus.
+    if ($IsWindows) {
+        # Wait until the pane is painted, past startup focus changes.
+        $ready = Join-Path $capture "$case.png"
+        while (-not $child.HasExited) {
+            $child.Refresh()
+            if ($child.MainWindowHandle -ne 0 -and (Test-Path -LiteralPath $ready)) {
+                $shell = New-Object -ComObject WScript.Shell
+                Write-Output ("Focus on test window: " + $shell.AppActivate($child.Id))
+                break
+            }
+            Start-Sleep -Milliseconds 100
+        }
+    }
     $child.WaitForExit()
     $report = Get-Content -LiteralPath (Join-Path $capture 'scenario.done')
     $report

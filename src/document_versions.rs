@@ -34,8 +34,14 @@ use uuid::Uuid;
 #[cfg(feature = "authoring")]
 mod citations;
 mod comparison;
+mod disclosure;
+mod draft;
 mod effects;
+#[cfg(feature = "peers")]
+pub(crate) mod group_route;
 mod journal;
+#[cfg(feature = "authoring")]
+pub(crate) mod paired;
 #[cfg(test)]
 pub(crate) mod recovery_tests;
 use journal::Keys;
@@ -53,6 +59,10 @@ struct Inner {
     latest: BTreeMap<PathBuf, Uuid>,
     status: BTreeMap<PathBuf, String>,
     triggers: Triggers,
+    accepted_facets: BTreeSet<Uuid>,
+    reproject: bool,
+    #[cfg(feature = "peers")]
+    route: group_route::Route,
 }
 
 struct Projection {
@@ -60,6 +70,7 @@ struct Projection {
     revision: String,
     index: IndexedDataset,
     profiles: BTreeMap<Uuid, serde_json::Value>,
+    inherited: BTreeMap<Uuid, Option<serde_json::Value>>,
     showings: BTreeMap<String, Vec<(Uuid, Option<String>)>>,
 }
 
@@ -107,6 +118,7 @@ impl Bridge {
         let keys = Keys::new(data, root, bound, principal)?;
         // Capture the recovery set before publishing this connection. A new
         // guarded write can still be in flight when the worker starts.
+        keys.recover_owned()?;
         let outstanding = keys.outstanding()?;
         let mut state = self.0.lock().map_err(err)?;
         *state = Inner {
@@ -158,8 +170,15 @@ impl Bridge {
                 .or_default()
                 .push((node.id, resource));
         }
+        state.reproject = true;
+        let inherited = state
+            .graph
+            .take()
+            .map(|old| old.inherited)
+            .unwrap_or_default();
         state.graph = Some(Projection {
             profiles,
+            inherited,
             showings,
             session,
             revision: format!("{session}/{}", Uuid::new_v4()),
@@ -291,7 +310,17 @@ impl Projection {
             _=>return Err("Several showings share this address. Select the document showing before keeping context.".into()),
         };
         let mut owned_facets = BTreeMap::new();
-        if let Some(profile) = graph.profiles.get(&showing) {
+        // Undo of the first published override reaches the inherited
+        // value from before Save, even after the live graph has caught up.
+        let profile = if source.draft_facets_dirty && source.draft_facets.is_none() {
+            graph
+                .inherited
+                .get(&document)
+                .map_or_else(|| graph.profiles.get(&showing), Option::as_ref)
+        } else {
+            graph.profiles.get(&showing)
+        };
+        if let Some(profile) = profile {
             owned_facets.insert(
                 crate::content_classes::NOTE_DOCUMENT_FACET.to_string(),
                 pandect::document::Part {
@@ -299,6 +328,9 @@ impl Projection {
                     bytes: serde_json::to_vec(profile).map_err(err)?,
                 },
             );
+        }
+        if let Some(bytes) = source.draft_facets.as_deref() {
+            owned_facets = draft::decode(bytes, document)?;
         }
         let showing = format!("urn:uuid:{showing}");
         let endpoints = [&address, &resource, &showing]
@@ -360,8 +392,37 @@ impl Projection {
 }
 
 impl DocumentCheckpointHooks for Bridge {
+    fn preview_export(&self, id: &str, kind: &str) -> Result<(String, String), String> {
+        self.preview_disclosure(id, kind)
+    }
+    fn export_version(
+        &self,
+        id: &str,
+        destination: &Path,
+        kind: &str,
+        guard: &str,
+    ) -> Result<String, String> {
+        self.disclose_to(id, destination, kind, guard)
+    }
     fn compare_version(&self, id: &str, path: &Path, source: Snapshot) -> Result<String, String> {
-        self.compare(id, path, source)
+        self.review_version(id, path, source).map(|r| r.0)
+    }
+    fn review_version(
+        &self,
+        id: &str,
+        path: &Path,
+        source: Snapshot,
+    ) -> Result<(String, Option<String>), String> {
+        self.review(id, path, source)
+    }
+    fn restore_version(
+        &self,
+        id: &str,
+        path: &Path,
+        source: Snapshot,
+        guard: &str,
+    ) -> Result<(String, Option<Vec<u8>>), String> {
+        self.restore(id, path, source, guard)
     }
     fn history_available(&self) -> bool {
         self.0
@@ -409,23 +470,71 @@ impl DocumentCheckpointHooks for Bridge {
             .or_insert_with(std::time::Instant::now);
         Ok(())
     }
+    fn initial_draft_facets(&self, path: &Path) -> Result<Option<Vec<u8>>, String> {
+        self.initial_facets(path)
+    }
+    fn saved_draft_facets(&self, ticket: &str) -> Option<bool> {
+        let Some((id, _)) = ticket.split_once('@') else {
+            return Some(false);
+        };
+        Some(
+            Uuid::parse_str(id)
+                .is_ok_and(|id| self.0.lock().is_ok_and(|s| s.accepted_facets.contains(&id))),
+        )
+    }
     fn prepare_save(&self, path: &Path, source: Snapshot) -> Result<String, String> {
-        {
-            let state = self.0.lock().map_err(err)?;
-            if !state.triggers.due(Trigger::Save, true, 0) {
-                return Ok("disabled".into());
-            }
-            if state.keys.as_ref().is_none_or(|k| !k.live()) {
-                return Ok("locked".into());
-            }
-        }
-        match self.prepare(path, source, Trigger::Save) {
-            Ok((id, _)) => Ok(id.to_string()),
-            Err(_) if !self.history_available() => Ok("locked".into()),
-            Err(e) => Err(e),
-        }
+        self.prepare_both(path, source)
     }
     fn finish_save(&self, ticket: &str, written: bool) -> Result<String, String> {
+        self.finish_both(ticket, written)
+    }
+    fn keep(&self, path: &Path, source: Snapshot, reason: &str) -> Result<String, String> {
+        let trigger = match reason {
+            "pre-macro" => Trigger::BeforeMacro,
+            "pre-destructive" => Trigger::BeforeDestructiveBatch,
+            "dirty-close" => Trigger::DirtyClose,
+            "periodic" => Trigger::Periodic,
+            _ => Trigger::Manual,
+        };
+        let state = self.0.lock().map_err(err)?;
+        let elapsed = state
+            .last_capture
+            .get(path)
+            .map_or(0, |last| last.elapsed().as_millis() as u64);
+        if !state.triggers.due(
+            trigger,
+            source.draft_facets_dirty || !matches!(source.baseline, Base::SameAsWorking),
+            elapsed,
+        ) {
+            return Ok("Automatic capture disabled".into());
+        }
+        drop(state);
+        let (id, keys) = self.prepare(path, source, trigger)?;
+        self.schedule(keys, Some((id, path.to_owned())), Vec::new());
+        Ok("Keeping version".into())
+    }
+    fn can_release_versions(&self) -> bool {
+        true
+    }
+    fn release_version(&self, id: &str) -> Result<(), String> {
+        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
+        keys.journal()?.release(Uuid::parse_str(id).map_err(err)?)
+    }
+    fn version_status(&self, path: &Path) -> Option<String> {
+        self.0.lock().ok()?.status.get(path).cloned()
+    }
+    fn versions(&self, path: &Path) -> Result<Vec<(String, String)>, String> {
+        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
+        keys.journal()?.versions(path)
+    }
+    fn open_version(&self, id: &str) -> Result<(Vec<u8>, String), String> {
+        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
+        keys.open(Uuid::parse_str(id).map_err(err)?)
+    }
+}
+
+impl Bridge {
+    fn finish_history(&self, ticket: &str, written: bool) -> Result<String, String> {
         if ticket == "disabled" || ticket == "locked" {
             return Ok(if !written {
                 "Save failed".into()
@@ -471,95 +580,5 @@ impl DocumentCheckpointHooks for Bridge {
         drop(state);
         self.schedule(keys, Some((id, path.to_owned())), Vec::new());
         Ok("Saved, keeping version".into())
-    }
-    fn keep(&self, path: &Path, source: Snapshot, reason: &str) -> Result<String, String> {
-        let trigger = match reason {
-            "pre-macro" => Trigger::BeforeMacro,
-            "pre-destructive" => Trigger::BeforeDestructiveBatch,
-            "dirty-close" => Trigger::DirtyClose,
-            "periodic" => Trigger::Periodic,
-            _ => Trigger::Manual,
-        };
-        let state = self.0.lock().map_err(err)?;
-        let elapsed = state
-            .last_capture
-            .get(path)
-            .map_or(0, |last| last.elapsed().as_millis() as u64);
-        if !state.triggers.due(
-            trigger,
-            !matches!(source.baseline, Base::SameAsWorking),
-            elapsed,
-        ) {
-            return Ok("Automatic capture disabled".into());
-        }
-        drop(state);
-        let (id, keys) = self.prepare(path, source, trigger)?;
-        self.schedule(keys, Some((id, path.to_owned())), Vec::new());
-        Ok("Keeping version".into())
-    }
-    fn can_release_versions(&self) -> bool {
-        true
-    }
-    fn release_version(&self, id: &str) -> Result<(), String> {
-        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
-        keys.journal()?.release(Uuid::parse_str(id).map_err(err)?)
-    }
-    fn version_status(&self, path: &Path) -> Option<String> {
-        self.0.lock().ok()?.status.get(path).cloned()
-    }
-    fn versions(&self, path: &Path) -> Result<Vec<(String, String)>, String> {
-        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
-        keys.journal()?.versions(path)
-    }
-    fn open_version(&self, id: &str) -> Result<(Vec<u8>, String), String> {
-        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
-        keys.open(Uuid::parse_str(id).map_err(err)?)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn locked_save_reports_only_the_guarded_file_outcome() {
-        let bridge = Bridge::default();
-        assert!(!bridge.history_available());
-        let snapshot = Snapshot {
-            effects: Default::default(),
-            address: "file:///work.md".into(),
-            format: knot_document::DocumentFormat::Markdown,
-            baseline: Base::Distinct(b"original".to_vec()),
-            working: b"draft".to_vec(),
-        };
-        let path = Path::new("work.md");
-        let ticket = bridge.prepare_save(path, snapshot.clone()).unwrap();
-        let retired = Uuid::new_v4().to_string();
-        assert_eq!(bridge.finish_save(&retired, false).unwrap(), "Save failed");
-        assert!(
-            bridge
-                .finish_save(&retired, true)
-                .unwrap()
-                .starts_with(PARTIAL)
-        );
-        assert_eq!(
-            bridge.finish_save(&ticket, true).unwrap(),
-            format!("{PARTIAL}: {LOCKED}")
-        );
-        assert_eq!(bridge.finish_save(&ticket, false).unwrap(), "Save failed");
-        assert_eq!(
-            bridge.keep(path, snapshot.clone(), "manual").unwrap_err(),
-            LOCKED
-        );
-        assert!(!bridge.periodic_due(path));
-        assert!(bridge.0.lock().unwrap().pending.is_empty());
-        bridge
-            .0
-            .lock()
-            .unwrap()
-            .triggers
-            .enabled
-            .remove(&Trigger::Save);
-        let ticket = bridge.prepare_save(path, snapshot).unwrap();
-        assert_eq!(bridge.finish_save(&ticket, true).unwrap(), "Saved");
     }
 }

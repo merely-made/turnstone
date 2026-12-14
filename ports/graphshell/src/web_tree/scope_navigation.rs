@@ -6,7 +6,7 @@
 
 //! A small host adapter for Cambium's shared scope route and visit history.
 use super::*;
-use cambium::scope_navigation::NodeActivation;
+use cambium::scope_navigation::{HistoryTarget, NodeActivation};
 use graphshell::scope_policy::*;
 use uuid::Uuid;
 type Navigation = ScopeNavigation<tabard::ReadingAnchor>;
@@ -200,8 +200,8 @@ pub(super) fn controls(page: &TreePage) -> Child {
     let nav = &page.instrument.scope.navigation;
     let place = place(page);
     let snapshot = ScopeControls {
-        back: nav.destination(false).map(|v| label(page, &v.place)),
-        forward: nav.destination(true).map(|v| label(page, &v.place)),
+        back: nav.destination(false).map(|v| HistoryTarget::Trail(label(page, &v.place))),
+        forward: nav.destination(true).map(|v| HistoryTarget::Trail(label(page, &v.place))),
         up: place.as_ref().and_then(|p| p.up()).map(|p| label(page, &p)),
         down: place
             .as_ref()

@@ -10,12 +10,12 @@ use super::*;
 use std::fmt::Write;
 
 impl Bridge {
-    pub(super) fn compare(
+    pub(super) fn review(
         &self,
         id: &str,
         path: &Path,
         source: Snapshot,
-    ) -> Result<String, String> {
+    ) -> Result<(String, Option<String>), String> {
         let state = self.0.lock().map_err(err)?;
         let keys = state.keys.as_ref().ok_or(LOCKED)?;
         let graph = state.graph.as_ref().ok_or("Document graph unavailable")?;
@@ -23,13 +23,11 @@ impl Bridge {
         let journal = keys.journal()?;
         let document = journal.lookup(path)?.ok_or("Missing document binding")?;
         let (generation, _) = journal.next(document)?;
+        let facets = source.draft_facets.clone();
         let (live, base, working) = graph.observe(keys, document, generation, source)?;
-        let disk = match std::fs::File::open(path) {
-            Ok(file) => Some(Hash::from_reader(file).map_err(err)?),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(err(e)),
-        };
+        let disk = draft::disk_digest(path)?;
         let diff = version.compare(&live, disk)?;
+        let ticket = draft::ticket(keys, id, &diff.expected, facets.as_deref())?;
         let kept = version.capture();
         let before = &kept.working.parts[&kept.working.entry].bytes;
         let after = &live.working.parts[&live.working.entry].bytes;
@@ -53,6 +51,17 @@ impl Bridge {
             change(diff.facets_changed),
             change(diff.assets_changed)
         );
+        if diff.facets_changed {
+            for (label, facets) in [("Kept", &kept.owned_facets), ("Draft", &live.owned_facets)] {
+                let profile = draft::profile(facets)?;
+                write!(
+                    text,
+                    "\n{label} note profile: {}",
+                    profile.map_or_else(|| "absent".into(), |p| p.to_string())
+                )
+                .map_err(err)?;
+            }
+        }
         if before != after {
             let offset = before.iter().zip(after).take_while(|(a, b)| a == b).count();
             let line = 1 + before[..offset].iter().filter(|b| **b == b'\n').count();
@@ -70,6 +79,10 @@ impl Bridge {
         if !keys.live() {
             return Err(LOCKED.into());
         }
-        Ok(text)
+        let supported = draft::supported(kept, &live);
+        if let Err(reason) = &supported {
+            write!(text, "\nRestore unavailable: {reason}").map_err(err)?;
+        }
+        Ok((text, supported.ok().map(|()| ticket)))
     }
 }

@@ -108,7 +108,12 @@ Landed 2026-09-06 except CPU and frame-rate sampling (archived reader appearance
 - 2026-11-02: `AppEvent` cannot be the shell scrollback: partial, drained each frame, no command identity or correlation (L133-139).
 - 2026-11-02: the full-workspace baselines the plan records: 612 passed with 9 ignored (L914), 635 with 9 (L925), 958 with 10 (L1503), 982 with 10 (L1655); the 973-pass run had one stale settings-pane test (L1618).
 - 2026-11-02: locked-console macOS sessions present zero frames; such attempts are excluded from acceptance (L1614-1616).
+- 2026-12-13: `src/distillery_installed_surface.rs` reconstructs a resident
+  snapshot under `inference`, which can be built without `peers`. The v1
+  source describes cadences and retention, not network retry policy.
 
 ## Progress
 
 - 2026-11-02: plan cut from the pane registry plan; decisions D1 to D4 recorded; the reader appearance CPU/FPS item carried as O11. The evidence index and old-to-main hash table are in the receipts file.
+- 2026-12-13: The installed Distillery pane now takes the redial ceiling
+  from Murm's default. Its persisted source and admission scope are unchanged.

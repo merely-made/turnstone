@@ -170,6 +170,12 @@ from `scenarios/readme_live_screenshots.scn`, which needs the network. Run
 either with `TURNSTONE_SCENARIO` set to the file, a fresh `TURNSTONE_ROOT`,
 and `TURNSTONE_CAPTURE_DIR` for the frames.
 
+## Using the navigation bar
+
+The compass sits before the address. A single Back or Forward chevron steps through the page's history; a colored double chevron follows the Trail. Hover or focus a button to see its name.
+
+When the window narrows, open **⋯ (Panes)** for actions that left the bar, including Reload or Stop. Use **Toolbar at bottom** or **Toolbar at top** there to move the row. If the address becomes a magnifier, select it or press **Ctrl+L** to edit in the wider address card. A warning **!** means the current page is not encrypted. Resizing keeps the edit and selection.
+
 ## Settings
 
 Environment variables:
@@ -201,6 +207,12 @@ Cancel always prevents a click.
   from the current session.
 - [Discovered sites](docs/discovered_sites.md): advertising and browsing site
   descriptions inside a place.
+- [Local document history](design_docs/2026-12-01_graphshell_synthesis_plan.md#using-local-document-history):
+  compare, restore and export a kept Markdown or Djot version.
+- [Reviewing a proposed edit](design_docs/2026-12-01_graphshell_synthesis_plan.md#reviewing-a-proposed-edit):
+  grant review, decide on a paired device and apply to the owning draft.
+- [Kept versions in a Place](design_docs/2026-07-28_turnstone_peer_web_reframe.md#kept-versions-in-a-place):
+  review, share, open and withdraw a protected document version.
 - [Ontology packs and linked records](docs/ontology_packs.md): lenses,
   listening notes and saved linked queries.
 - [Development](docs/development.md): sibling checkouts, source-size and

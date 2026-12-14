@@ -3,6 +3,13 @@
 
 use super::*;
 
+#[derive(Clone, Copy)]
+enum CarrierMode {
+    Ordinary,
+    #[cfg(test)]
+    Lan(std::net::Ipv4Addr),
+}
+
 /// Dial the given tickets and join all ten of the place's lanes.
 ///
 /// An EMPTY ticket list is a listen-only bind, not a refusal: a founder who
@@ -25,6 +32,69 @@ pub(crate) fn join_live(
         u64,
     )>,
 ) -> Result<LiveLanes, String> {
+    join_live_with(
+        open,
+        binding,
+        identity,
+        tickets,
+        projection,
+        watch,
+        CarrierMode::Ordinary,
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn join_live_on_lan(
+    open: &OpenPlace,
+    binding: &PlaceBindingV1,
+    identity: &dyn PlaceIdentity,
+    tickets: &[String],
+    local: std::net::Ipv4Addr,
+    peer: std::net::Ipv4Addr,
+) -> Result<LiveLanes, String> {
+    if !local.is_private() || !peer.is_private() || local == peer {
+        return Err("The physical fixture needs distinct private LAN addresses".into());
+    }
+    for ticket in tickets {
+        check_lan_ticket(ticket, peer)?;
+    }
+    join_live_with(
+        open,
+        binding,
+        identity,
+        tickets,
+        None,
+        None,
+        CarrierMode::Lan(local),
+    )
+}
+
+#[cfg(test)]
+fn check_lan_ticket(ticket: &str, expected: std::net::Ipv4Addr) -> Result<(), String> {
+    let (_, addresses) = transport::parse_ticket(ticket).map_err(|error| error.to_string())?;
+    if addresses.addrs.len() != 1
+        || !addresses
+            .ip_addrs()
+            .any(|address| address.ip() == std::net::IpAddr::V4(expected) && address.port() != 0)
+    {
+        return Err("Expected a direct ticket for the nominated LAN address only".into());
+    }
+    Ok(())
+}
+
+fn join_live_with(
+    open: &OpenPlace,
+    binding: &PlaceBindingV1,
+    identity: &dyn PlaceIdentity,
+    tickets: &[String],
+    projection: Option<ProjectionSetup>,
+    watch: Option<(
+        armillary::Emitter<crate::action::Update>,
+        crate::panes::SessionId,
+        u64,
+    )>,
+    mode: CarrierMode,
+) -> Result<LiveLanes, String> {
     // This device's carrier under the place's label (persona document D96).
     let keypair = identity.carrier(&transport_label(binding.moot.0))?;
     let overlays = [
@@ -43,20 +113,24 @@ pub(crate) fn join_live(
 
     let (transport, local_rendezvous, moot_lanes, graph, chat, group_keys, catalogue) = runtime
         .block_on(async {
-            // Active mDNS so two peers on one LAN re-find each other by node id
-            // after either restarts on a fresh port; a ticket fixes an address,
-            // not an identity.
             let carrier = IrohTransport::builder_for(&keypair)
                 // Beside the sync lanes, on the same endpoint: a place member
                 // reaching the document's holder is the same peer relationship,
                 // and giving it a second bind would give it a second address.
-                .alpns(vec![graphshell_host::carrier::projection_alpn()])
+                .alpns(vec![graphshell_host::carrier::projection_alpn()]);
+            let overlay = IrohOverlay::builder().gossip();
+            let (carrier, overlay) = match mode {
+                // Active discovery lets ordinary peers re-find a restarted
+                // member by identity. The physical fixture uses only tickets.
+                CarrierMode::Ordinary => (carrier, overlay.mdns(MdnsDiscoveryMode::Active)),
+                #[cfg(test)]
+                CarrierMode::Lan(ip) => (carrier.lan_only(ip.into()), overlay),
+            };
+            let carrier = carrier
                 .bind()
                 .await
                 .map_err(|error| format!("bind place transport: {error}"))?;
-            let transport = IrohOverlay::builder()
-                .gossip()
-                .mdns(MdnsDiscoveryMode::Active)
+            let transport = overlay
                 .mount(Arc::new(carrier))
                 .await
                 .map_err(|error| format!("mount place overlay: {error}"))?;
@@ -65,6 +139,13 @@ pub(crate) fn join_live(
                 .await
                 .map(|ticket| vec![ticket])
                 .unwrap_or_default();
+            #[cfg(test)]
+            if let CarrierMode::Lan(local) = mode {
+                let [ticket] = local_rendezvous.as_slice() else {
+                    return Err("Expected one local LAN ticket".into());
+                };
+                check_lan_ticket(ticket, local)?;
+            }
             for ticket in tickets {
                 let peer = transport
                     .add_peer_ticket(ticket)

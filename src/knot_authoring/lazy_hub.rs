@@ -25,6 +25,7 @@ impl HubSender {
 }
 impl KnotHub {
     fn configured(
+        review_wake: Wake,
         directory: Option<PathBuf>,
         evidence_root: Option<PathBuf>,
         effect_checkpoints: Option<knot::KnotEffectCheckpointIndex>,
@@ -36,6 +37,7 @@ impl KnotHub {
             directory,
             evidence_root,
             effect_checkpoints,
+            review_wake,
             checkpoint_hooks: Mutex::new(None),
         })
     }
@@ -55,17 +57,27 @@ impl KnotHub {
             .map(|_| knot::KnotEffectCheckpointIndex::default());
         let hosted_snapshots = effect_checkpoints.clone();
         Ok((
-            Self::configured(directory, evidence_root, effect_checkpoints, move || {
-                Self::start_host(source, effects, evidence, hosted_snapshots, limit, wake)
-                    .map(|(hub, _)| hub)
-            }),
+            Self::configured(
+                wake.clone(),
+                directory,
+                evidence_root,
+                effect_checkpoints,
+                move || {
+                    Self::start_host(source, effects, evidence, hosted_snapshots, limit, wake)
+                        .map(|(hub, _)| hub)
+                },
+            ),
             None,
         ))
     }
     pub(super) fn resident(wake: Wake) -> Result<Arc<Self>, String> {
-        Ok(Self::configured(None, None, None, move || {
-            Self::start_resident(wake)
-        }))
+        Ok(Self::configured(
+            wake.clone(),
+            None,
+            None,
+            None,
+            move || Self::start_resident(wake),
+        ))
     }
     pub(super) fn connect(
         path: PathBuf,
@@ -74,6 +86,7 @@ impl KnotHub {
     ) -> Result<Arc<Self>, String> {
         let (directory, evidence_root) = child_directory_config(&args);
         Ok(Self::configured(
+            wake.clone(),
             directory,
             evidence_root,
             None,

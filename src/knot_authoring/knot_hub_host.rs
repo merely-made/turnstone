@@ -27,6 +27,7 @@ impl KnotHub {
         let evidence_root = evidence.as_ref().map(|evidence| evidence.root.clone());
         let endpoint_snapshots = effect_checkpoints.clone();
         let (commands, receiver) = mpsc::channel();
+        let review_wake = wake.clone();
         let (ready_send, ready_receive) =
             mpsc::sync_channel::<Result<Option<crate::publish_service::PublishSource>, String>>(1);
         std::thread::Builder::new()
@@ -108,6 +109,7 @@ impl KnotHub {
                 directory,
                 evidence_root,
                 effect_checkpoints,
+                review_wake,
                 checkpoint_hooks: Mutex::new(None),
             }),
             publish_source,
@@ -130,6 +132,7 @@ impl KnotHub {
         wake: Wake,
     ) -> Result<Arc<Self>, String> {
         let (commands, receiver) = mpsc::channel();
+        let review_wake = wake.clone();
         let (ready_send, ready_receive) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("turnstone-knot-visiting".into())
@@ -162,6 +165,7 @@ impl KnotHub {
             directory: None,
             evidence_root: None,
             effect_checkpoints: None,
+            review_wake,
             checkpoint_hooks: Mutex::new(None),
         }))
     }
@@ -174,6 +178,7 @@ impl KnotHub {
     ) -> Result<Arc<Self>, String> {
         let (directory, evidence_root) = super::lazy_hub::child_directory_config(&args);
         let (commands, receiver) = mpsc::channel();
+        let review_wake = wake.clone();
         let (ready_send, ready_receive) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("turnstone-knot-authoring".into())
@@ -207,6 +212,7 @@ impl KnotHub {
             directory,
             evidence_root,
             effect_checkpoints: None,
+            review_wake,
             checkpoint_hooks: Mutex::new(None),
         }))
     }
@@ -215,6 +221,7 @@ impl KnotHub {
     /// the only owner of persona files, evidence custody, and p2p sync.
     pub(super) fn start_resident(wake: Wake) -> Result<Arc<Self>, String> {
         let (commands, receiver) = mpsc::channel();
+        let review_wake = wake.clone();
         let (ready_send, ready_receive) = mpsc::sync_channel(1);
         std::thread::Builder::new()
             .name("turnstone-knot-authoring".into())
@@ -255,6 +262,7 @@ impl KnotHub {
             directory: None,
             evidence_root: None,
             effect_checkpoints: None,
+            review_wake,
             checkpoint_hooks: Mutex::new(None),
         }))
     }
