@@ -39,7 +39,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
-control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
 murm-sync = { version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main", optional = true }
 async-trait = "0.1.92"
@@ -50,12 +50,12 @@ apparatus-core = { version = ">=0.1.0", git = "https://github.com/merely-made/ar
 # dramatis pin names the revision mere's workspace names, or personae splits.
 insigne = { git = "https://github.com/merely-made/dramatis.git", branch = "main", features = ["verify"] }
 athanor = { package = "mere-athanor", git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false, features = ["workshop-sealed", "workshop-destination"] }
-tabard = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["native-host"] }
-mandrake = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-cambium-desktop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+tabard = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["native-host"] }
+mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium-a11y.workspace = true
-cambium-rootstock = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 # The library this app is the reference host for: graph truth and the
 # composition tier, each consumed by the crate that owns it (engine split D58:
@@ -88,7 +88,7 @@ netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main"
 bytes = "1"
 # Pelt's browsing controller and the sans-IO page load (SC, 2026-10-07): each
 # node's document is a PeltContent, and each node's load is a PageLoad.
-pelt-core = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["genet", "image-decode", "cue"] }
+pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["genet", "image-decode", "cue"] }
 page-load = { package = "mere-pageload", git = "https://github.com/merely-made/inker.git", branch = "main" }
 # Session persistence: the flat single-session `graph.json` beside the data
 # root (session_graph_store's blessed single-session shape). App-side
@@ -139,11 +139,11 @@ blake3 = "1"
 # The portable projection score stored beside a Turnstone session. The app maps
 # browser graph truth into it; Scenograph itself stays product-free.
 sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # The authored projection definition and source-binding types Knot authoring
 # builds. Graphshell's `projection_editor` re-exported them until P3 (2026-10-15).
-scenograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # Graphshell's portable client/endpoint contracts and native receipt view.
 # The committed Git sources are authoritative. The gitignored Cargo config
 # redirects them to a sibling checkout during cross-repository development.
@@ -199,11 +199,11 @@ chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "
 # The a11y/automation tree vocabulary (rung 5 slice F): UxTree + stitch +
 # stable path-derived ids. Not facade-re-exported by mere (a named facade
 # gap), so a direct git dep.
-uxtree = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["frozen"] }
+uxtree = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["frozen"] }
 # Navigation vocabulary (the r3-owed Back/Forward/Reload): backstep's History
 # is the cursor over visited addresses (Mere dissolved chrome into it). Not
 # facade-re-exported; direct dep like uxtree.
-backstep = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+backstep = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # AccessKit node vocabulary for the projection (matches mere's 0.25 pin).
 accesskit = "0.25"
 # The actor-kernel runtime: the physics + fetch actors wake this shell's
@@ -301,18 +301,18 @@ genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "
 # gitignored local patch applies, like genet. Rung 3's hand-built ScriptedDom
 # chrome migrates onto this over time; panes that need a grid or a paint leaf
 # adopt it first.
-cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 registry = { package = "mere-registry", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["diagnostics", "ux-lint"] }
-cambium-winit = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-sprigging = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # The application half of the former `genet-host-api`: the settings projection
 # and the product-surface admission vocabulary. The boundary plan (P1) split
 # that crate by authority; every one of turnstone's uses was this half, so the
 # raw Genet remainder is no longer a dependency at all.
-mere-surface-api = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # The extracted split/tab contract. It now carries the tile seam turnstone
 # names for splits and settings refs, and moved to mere with Cambium (P3).
-workbench = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["serde"] }
+workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["serde"] }
 # Chromium surface-engine adapter. `weld-engine` is the neutral inker bridge;
 # the CEF runtime remains opt-in because it carries a bundled browser runtime.
 weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
@@ -385,7 +385,7 @@ grafting-servo = { git = "https://github.com/merely-made/wgpu-graft.git", branch
 grafting = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["wgpu-30"], optional = true }
 
 [build-dependencies]
-control-tokens = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 [dev-dependencies]
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
@@ -487,16 +487,16 @@ ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main
 # Producer contracts use the same Mere source as the host.
 sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 incipit = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-mere-surface-api = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-cambium = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-workbench = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 hest = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-sprigging = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 script-wire = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 script-witgen = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 # Registry Webcue and native Genet sessions use the same document contract.
@@ -641,19 +641,19 @@ authors = ["Mark AB (markik)"]
 # Rows the Pelt and Tabard binaries inherit (engine split D36), at the sources
 # this root already names.
 [workspace.dependencies]
-cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-cambium-desktop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-cambium-rootstock = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
+cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main", default-features = false }
 genet-host-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 inker = { version = ">=0.1.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 layout_dom_api = { package = "layout-dom-api", version = ">=0.1.1", git = "https://github.com/merely-made/genet.git", branch = "main" }
-mandrake = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
-pelt-core = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-pelt-desktop = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
+pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+pelt-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main", default-features = false }
 serde_json = "1"
-tabard-workshop = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["accesskit"] }
 wgpu = "30.0.2"
 winit = ">=0.31.0-beta.5"
@@ -663,7 +663,7 @@ base64 = "0.23"
 blake3 = "1"
 block-adapter = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 block-host = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-cambium-a11y = { version = ">=0.3.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+cambium-a11y = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cartography = { package = "mere-cartography", version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 castellan-client = { version = ">=0.0.2", git = "https://github.com/merely-made/dramatis.git", branch = "main", default-features = false }
 hodograph = { version = ">=0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -712,16 +712,16 @@ pictograph = { version = "0.2.0", git = "https://github.com/merely-made/emblem.g
 proofs = { package = "mere-proofs", version = "0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 sceno = { version = ">=0.0.7", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 sceno-backdrops = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { version = ">=0.0.7", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenomise = { version = ">=0.0.8", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenograph = { version = ">=0.0.7", git = "https://github.com/merely-made/cambium.git", branch = "main" }
+scenomise = { version = ">=0.0.8", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenotime = { version = ">=0.0.5", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 script-didge = { version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 servitor = { version = ">=0.0.3", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 sha2 = "0.11"
 sporran = { version = ">=0.0.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
-sprigging = { version = ">=0.3.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+sprigging = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 stickleback = { version = "0.4", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-tabard = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+tabard = { version = ">=0.0.2", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 transport = { package = "mere-transport", version = ">=0.0.2", git = "https://github.com/merely-made/murm.git", branch = "main" }
@@ -731,7 +731,7 @@ vector-sheet = { version = ">=0.0.1", git = "https://github.com/merely-made/grap
 sheet-leaf = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 webrtc-carrier = { package = "murm-webrtc", version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
-workbench = { version = ">=0.1.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+workbench = { version = ">=0.1.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 # Compatibility source keys for immutable suppliers published before the
 # repository rename. Targets and current direct dependencies use Murm.
@@ -777,4 +777,31 @@ workspace = true
 # Cargo requires a distinct source URL for a Git patch; all selected Classic
 # packages below use the same commit and URL as the registry patches above.
 # Hold the render stack at the revision this root already locks.
+
+# During the repository split, transitive Graphshell imports must resolve
+# to the same toolkit as the direct Cambium dependencies above.
+[patch."https://github.com/merely-made/graphshell.git"]
+backstep = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-web = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-a11y = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+mandrake = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+meristem = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+uxtree = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+tabard = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+pelt-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+tabard-workshop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-dialog = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-embed = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 

@@ -242,7 +242,7 @@ comms = { workspace = true, optional = true }
 # The check conclusions and faults, named directly (insigne proofs plan, B).
 insigne = { workspace = true, features = ["verify"] }
 async-trait = { version = "0.1", optional = true }
-cambium-embed = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["egui", "iced"], optional = true }
+cambium-embed = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["egui", "iced"], optional = true }
 cambium-rootstock = { workspace = true, optional = true }
 base64.workspace = true
 hodograph = { workspace = true, optional = true }
