@@ -13,6 +13,13 @@ pub(super) fn caption_width(zoom: f32) -> f32 {
     }
 }
 
+// The mark and the overlaid compass must agree on whether they share the
+// leading edge, including when native caption insets force the tiny layout.
+pub(super) fn merged_navigation_width(win: &WindowChrome, zoom: f32) -> f32 {
+    win.w - win.titlebar_insets.left - win.titlebar_insets.right
+        - caption_width(zoom) - 64.0 * zoom - 12.0
+}
+
 pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: usize) -> ChromeView {
     let height = navigation_height(state.zoom).max(win.titlebar_insets.height);
     let merged = win.primary && state.shellbar_visible && !state.layout.toolbar_bottom;
@@ -39,7 +46,9 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
         el("span", el("span", ()).attr("class", "turnstone-stone-vein"))
             .attr(
                 "class",
-                if merged && win.w - win.titlebar_insets.left < 300.0 * state.zoom {
+                if merged && cambium::ShellDensity::for_width(
+                    merged_navigation_width(win, state.zoom), state.zoom,
+                ) == cambium::ShellDensity::Tiny {
                     "turnstone-stone turnstone-stone-hidden"
                 } else {
                     "turnstone-stone"

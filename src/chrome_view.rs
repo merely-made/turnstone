@@ -186,7 +186,7 @@ struct ChromeState {
     shellbar_placement: ChromePlacement,
     shellbar_visible: bool,
     zoom: f32,
-    scope_controls: cambium::scope_navigation::ScopeControls,
+    scope_controls: cambium::scope_navigation::ScopeControls<cambium::scope_navigation::HistoryTarget>,
     scope_crumbs: Vec<crate::scope_navigation::ScopeCrumb>,
     can_back: bool,
     can_forward: bool,

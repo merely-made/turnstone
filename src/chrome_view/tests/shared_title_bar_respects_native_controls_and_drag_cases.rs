@@ -46,6 +46,13 @@ fn shared_title_bar_respects_native_controls_and_drag_regions() {
                 crate::ui::subtree_node_rect(&dom, root, node(class), &sheet, width, height)
                     .unwrap()
             };
+            if slot == 0 {
+                let compass = rect("cambium-scope-controls");
+                let mark = rect("turnstone-stone");
+                assert!(compass.0 >= mark.0 + mark.2 && compass.0 < mark.0 + mark.2 + 24.0,
+                    "{compass:?} after {mark:?}");
+                assert!(compass.0 + compass.2 <= rect("cambium-scope-location").0);
+            }
             (
                 rect("turnstone-stone"),
                 rect(if slot == 0 {
@@ -160,6 +167,12 @@ fn navigation_and_context_reserve_rows_in_the_actual_frame() {
             crate::ui::subtree_node_rect(&dom, root, node, &sheet, width, height).unwrap()
         };
         let (nx, ny, nw, nh) = rect("browser-strip");
+        let (x, _, w, _) = rect("cambium-scope-controls");
+        assert!(x >= nx && x < nx + 20.0 * zoom && w >= 88., "compass at {x} in {nx}..{}", nx + nw);
+        if dom.all_with_class(root, "turnstone-stone-hidden").is_empty() {
+            let (mx, _, mw, _) = rect("turnstone-stone");
+            assert!(mx + mw <= x, "mark at {mx} + {mw} overlaps compass at {x}");
+        }
         let (_, cy, _, ch) = rect("whereami");
         assert!(nx >= 0.0 && nx + nw <= width as f32 + 0.1);
         assert!(

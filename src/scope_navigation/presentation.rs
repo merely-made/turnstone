@@ -31,26 +31,17 @@ impl App {
             ScopeLevel::Overmap => "Meres".into(),
         }
     }
-    pub(crate) fn scope_controls(&self) -> ScopeControls {
+    pub(crate) fn scope_controls(&self) -> ScopeControls<HistoryTarget> {
         let current = self.scope_place();
-        let nav = &self.reading.scope.navigation;
-        let native = current.level == ScopeLevel::Document
-            && current.focus.is_some_and(|m| self.node_uses_web_surface(m));
+        let target = |forward| {
+            self.compass_step(&current, forward).map(|step| match step {
+                CompassStep::Page => HistoryTarget::Page,
+                CompassStep::Trail(visit) => HistoryTarget::Trail(self.scope_label(&visit.place)),
+            })
+        };
         ScopeControls {
-            back: if native && self.focused_can_back() {
-                Some("Previous page".into())
-            } else {
-                nav.destination(false)
-                    .map(|v| self.scope_label(&v.place))
-                    .or_else(|| self.focused_can_back().then(|| "Previous page".into()))
-            },
-            forward: if native && self.focused_can_forward() {
-                Some("Next page".into())
-            } else {
-                nav.destination(true)
-                    .map(|v| self.scope_label(&v.place))
-                    .or_else(|| self.focused_can_forward().then(|| "Next page".into()))
-            },
+            back: target(false),
+            forward: target(true),
             up: current.up().map(|p| self.scope_label(&p)),
             down: current.down().map(|p| self.scope_label(&p)),
             hint: self.reading.scope.hint,

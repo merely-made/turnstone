@@ -10,7 +10,7 @@ use crate::{
     reading_view::ReadTarget,
 };
 use cambium::scope_navigation::{
-    NodeActivation, ScopeCamera, ScopeControls, ScopeDirection, ScopeVisit,
+    HistoryTarget, NodeActivation, ScopeCamera, ScopeControls, ScopeDirection, ScopeVisit,
 };
 pub use incipit::navigation::browser::{ScopeContext, ScopeDestination, ScopeLevel, ScopePlace};
 pub type Destination = ScopeDestination<GraphId, Uuid>;
@@ -52,6 +52,42 @@ pub struct ScopeState {
 mod tests;
 
 mod presentation;
+
+enum CompassStep<'a> {
+    Page,
+    Trail(&'a Visit),
+}
+
+impl App {
+    /// Shared by the compass snapshot and activation. A pending traversal
+    /// temporarily disables both directions; it isn't the end of the stack.
+    fn compass_step(
+        &self,
+        place: &ScopePlace<GraphId, Uuid>,
+        forward: bool,
+    ) -> Option<CompassStep<'_>> {
+        let scope = &self.reading.scope;
+        if scope.pending.is_some() {
+            return None;
+        }
+        let surface = place.level == ScopeLevel::Document
+            && place.focus.is_some_and(|m| self.node_uses_web_surface(m));
+        if surface && place.focus.is_some_and(|m| self.content.surface_traversal_pending(m)) {
+            return None;
+        }
+        let page = if forward {
+            self.focused_can_forward()
+        } else {
+            self.focused_can_back()
+        };
+        if surface && page {
+            return Some(CompassStep::Page);
+        }
+        scope.navigation.destination(forward)
+            .map(CompassStep::Trail)
+            .or_else(|| page.then_some(CompassStep::Page))
+    }
+}
 
 #[path = "scope_navigation/app_apply_scope_visit.rs"]
 mod app_apply_scope_visit;
