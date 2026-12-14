@@ -54,8 +54,8 @@ for (const path of [
   'ports/graphshell/src/web_tree/applet.rs', 'ports/graphshell/Cargo.toml',
   'ports/graphshell/web/Cargo.toml', 'ports/graphshell/web/Cargo.lock',
 ]) sources[path] = digest(await readFile(join(root, path)));
-// The four toolkit sources live in Graphshell; its half of the build writes their
-// digests into the site's bindings.json, keyed by their Graphshell paths (engine split D122).
+// Graphshell records the four digests from this web workspace’s resolved
+// Cambium sources in bindings.json (engine split D122).
 const { toolkit_sources } = JSON.parse(await readFile(join(site, 'bindings.json'), 'utf8'));
 if (!toolkit_sources || Object.keys(toolkit_sources).length !== 4) throw new Error('bindings.json lacks the four toolkit_sources digests; rebuild the site with the build.mjs in Graphshell.');
 Object.assign(sources, toolkit_sources);
