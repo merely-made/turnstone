@@ -154,6 +154,8 @@ pub(crate) use place_identity::{
 #[path = "lanes/join_live.rs"]
 mod join_live;
 pub(crate) use join_live::join_live;
+#[cfg(test)]
+pub(crate) use join_live::join_live_on_lan;
 
 #[path = "lanes/catalogue.rs"]
 mod catalogue;

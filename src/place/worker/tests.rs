@@ -51,6 +51,8 @@ mod a_revoked_member_reaches_no_projected_place_state_cases;
 mod graph_only_admission_and_revocation_need_no_projection_cases;
 #[path = "tests/kept_version_exchange.rs"]
 mod kept_version_exchange;
+#[path = "tests/kept_version_physical.rs"]
+mod kept_version_physical;
 #[path = "tests/worker_rejects_a_departed_generation_without_rescoping_the_cases.rs"]
 mod worker_rejects_a_departed_generation_without_rescoping_the_cases;
 #[path = "tests/worker_releases_files_before_reopen_and_advances_generation_cases.rs"]

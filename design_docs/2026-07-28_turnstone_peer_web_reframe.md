@@ -281,6 +281,28 @@ confirming. The offer can locate an existing grant for withdrawal; it
 cannot restore the released history, admit another reader or disclose
 document bytes.
 
+**Physical qualification (2026-12-13).** The publisher on T-PC and two
+disposable reader profiles on Y-PC ran the same Linux Turnstone test
+executable on their direct LAN with Murm `1e97770c`. The fixture binds one
+private address with router mapping, relays, and discovery off. All three
+grants and the withdrawal reached both readers' signed Gemot folds over
+that connection. The runner copied the fixture bootstrap, status markers,
+and signed version artifacts over SSH; the document travelled only in
+addressed sealed deliveries. After releasing the personal kept
+version, the publisher used the signed offer to locate its withdrawal.
+The removed reader's old key could not open the new ciphertext. The
+publisher retained the old keys through rotation, refused the stale
+receipt, and retired those keys only after it verified the surviving
+reader's signed replacement receipt. Its ordinary Place key state stayed
+unchanged.
+
+Repeat with `scripts/qualify-place-version-fleet.py` and the Linux
+`--lib --features peers` test executable on the reader host. Local
+evidence: `Code/testing/turnstone/d33-physical-t-y-20261213-185125`
+and `d33-physical-build/exchange-t-y-20261213-185125.txt`. This is a
+headless Djot fixture on two physical hosts, not a custody interruption
+or additional-format matrix.
+
 ### P3. Headed product receipt - DONE 2026-09-15
 
 Bind existing surfaces instead of founding a new shell:
