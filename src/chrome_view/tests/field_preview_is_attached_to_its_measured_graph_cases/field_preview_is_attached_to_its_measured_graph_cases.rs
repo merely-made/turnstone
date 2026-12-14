@@ -460,3 +460,43 @@ fn relationship_menu_opens_from_panes_without_an_ambiguous_toolbar_target() {
     );
     assert_eq!(chrome.runner.state().menu, Some(ChromeMenu::Connections));
 }
+
+#[test]
+fn folded_actions_reach_the_same_targets_by_pointer_and_keyboard() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://alpha".into()));
+    // Equal usable widths on platforms with left or right native controls.
+    if cfg!(target_os = "macos") {
+        let mut config = app.shell_chrome_config().clone();
+        config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {
+            left: 108., right: 0., height: 40.,
+        });
+        app.set_shell_chrome_config(config);
+    }
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 320., 500.)]);
+    for label in ["Reload", "Mere"] {
+        let (x, y) = toolbar_point(&chrome, "Panes", 320, 500);
+        chrome.click(0, x, y, 320, 500);
+        let (x, y) = toolbar_point(&chrome, label, 320, 500);
+        let want = if label == "Reload" { ChromeIntent::Reload } else { ChromeIntent::OpenMere(0) };
+        assert_eq!(chrome.click(0, x, y, 320, 500), vec![want]);
+        assert!(!chrome.has_menu());
+    }
+    let (x, y) = toolbar_point(&chrome, "Panes", 320, 500);
+    chrome.click(0, x, y, 320, 500);
+    assert_eq!(chrome.menu_key("enter").unwrap(), vec![ChromeIntent::Reload]);
+}
+
+#[test]
+fn narrow_overflow_scrolls_instead_of_passing_a_wheel_to_the_page() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://alpha".into()));
+    let mut chrome = ChromeSurfaces::new();
+    chrome.sync(&app, &[(0, 320., 420.)]);
+    let (x, y) = toolbar_point(&chrome, "Panes", 320, 420);
+    chrome.click(0, x, y, 320, 420);
+    let _ = chrome.scene(0, 320, 420);
+    assert_eq!(chrome.scroll_research(0, 140., 100., -200., 320, 420), crate::ui::ElementScroll::Moved);
+    assert!(chrome.has_menu());
+}

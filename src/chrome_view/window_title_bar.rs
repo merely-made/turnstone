@@ -9,20 +9,14 @@ pub(super) fn caption_width(zoom: f32) -> f32 {
     if cfg!(target_os = "macos") {
         0.0
     } else {
-        3.0 * CAPTION_BUTTON_WIDTH * zoom
+        3.0 * CAPTION_BUTTON_WIDTH * zoom.min(1.25)
     }
-}
-
-// The mark and the overlaid compass must agree on whether they share the
-// leading edge, including when native caption insets force the tiny layout.
-pub(super) fn merged_navigation_width(win: &WindowChrome, zoom: f32) -> f32 {
-    win.w - win.titlebar_insets.left - win.titlebar_insets.right
-        - caption_width(zoom) - 64.0 * zoom - 12.0
 }
 
 pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: usize) -> ChromeView {
     let height = navigation_height(state.zoom).max(win.titlebar_insets.height);
     let merged = win.primary && state.shellbar_visible && !state.layout.toolbar_bottom;
+    let row = merged.then(|| toolbar::Row::new(state, win));
     let title: cambium::TitleBarSlot<ChromeState> = Box::new(
         el(
             "div",
@@ -46,9 +40,7 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
         el("span", el("span", ()).attr("class", "turnstone-stone-vein"))
             .attr(
                 "class",
-                if merged && cambium::ShellDensity::for_width(
-                    merged_navigation_width(win, state.zoom), state.zoom,
-                ) == cambium::ShellDensity::Tiny {
+                if row.as_ref().is_some_and(|r| !r.mark) {
                     "turnstone-stone turnstone-stone-hidden"
                 } else {
                     "turnstone-stone"
@@ -62,7 +54,11 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
     let bar = cambium::title_bar(
         ornament,
         title,
-        cambium_genet_winit_host::mere_button_action(move |_| clicked.set(true)),
+        if row.as_ref().is_none_or(|r| r.mere) {
+            cambium_genet_winit_host::mere_button_action(move |_| clicked.set(true))
+        } else {
+            Box::new(el("span", ()))
+        },
         cambium_genet_winit_host::platform_caption_controls(&commands, &Default::default()),
     );
     let bar = cambium::map_message_result(bar, move |_: &mut ChromeState, result| {
@@ -81,7 +77,7 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
     Box::new(el::<_, ChromeState, ChromeIntent>("div", bar)
         .attr("class", "turnstone-title-frame")
         .attr("style", format!(
-            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-gap:{}px; --turnstone-caption-width:{}px; {}",
-            win.w, 10.0 * state.zoom, CAPTION_BUTTON_WIDTH * state.zoom, win.titlebar_insets.declarations(win.w),
+            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-padding:6px; --titlebar-gap:6px; --turnstone-caption-width:{}px; {}",
+            win.w, CAPTION_BUTTON_WIDTH * state.zoom.min(1.25), win.titlebar_insets.declarations(win.w),
         )))
 }

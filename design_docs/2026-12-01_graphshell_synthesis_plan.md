@@ -211,6 +211,20 @@ feature selections. This refines D32 for the invited graph's host dependencies.
 
   Links: area panes · draws on graphshell-synthesis D32 · plans graphshell-synthesis P3 · summary Desktop mods and invited graphs keep their default dependency paths
 
+- **D34. One responsive row (Mark, 2026-12-13).**
+
+“Keep the app mark left, after any traffic lights, then compass → omnibar → actions → native buttons where present. Hide the mark first under pressure.” Use icons with hover and focus labels and accessible names. Fold actions into labeled overflow, then “Collapse the omnibar to a search/address button that opens the full-width editor. Preserve a visible warning for insecure pages.” This refines D10 and applies D20 at the top and bottom. Window controls stay in the frame.
+
+  Links: area chrome · draws on graphshell-synthesis D10 · draws on graphshell-synthesis D20 · summary protect the location and trust warning before overflowing commands
+
+### Responsive navigation, 2026-12-13
+
+Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
+
+**Future direction, not implemented customization.** Mark expects reordering and docking “at any of the edges” later. The “gold star” is being able to put any command there. Store order by stable command ID, apart from edge and transient overflow. Resolve targets and availability against current context at invocation. A command's changing title, destination or translated label cannot serve as its persistent ID. Keep native controls, drag regions and trust indication outside the customizable command set.
+
+**Reading, not ruled:** browse the same catalog by subject (page, map, tile, media) and filter by operation. Search, shortcuts, palette, context menu and buttons project that catalog; contextual ranking is not a taxonomy. A side dock would use the available length and open the editor inward. Current toolbar placement remains top or bottom.
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:

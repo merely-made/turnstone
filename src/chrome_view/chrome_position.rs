@@ -68,7 +68,7 @@ pub(crate) fn omnibar_card_frame(
     let fit = CARD_W.min((width - 16.0).max(0.0));
     let Some(card) = pointer else {
         if let Some((left, bottom, field_width)) = inline {
-            let card_width = field_width.max(CARD_W).min(fit);
+            let card_width = field_width.max(CARD_W).min((width - 16.0).max(0.0));
             return Some((
                 left.min(width - card_width - 8.0).max(8.0),
                 bottom + 4.0,

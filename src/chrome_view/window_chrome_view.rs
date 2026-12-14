@@ -139,6 +139,13 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
             win.h,
         )
     {
+        // A bottom dock opens inward. Reserve the toolbar itself so the
+        // suggestions never cover the field or leave the viewport.
+        let above = state.inline_address && state.layout.toolbar_bottom;
+        let top = if above {
+            (navigation_top - 24.0 - (state.rows.len() as f32 * 34.0 * state.zoom))
+                .max(title_height + 4.0)
+        } else { top };
         let input = el::<_, ChromeState, ChromeIntent>(
             "div",
             caret_field_children::<ChromeState, ChromeIntent>(
@@ -207,7 +214,8 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         } else {
             "omni"
         };
-        let max_height = (win.h - top - crate::ui::CARD_BOTTOM_MARGIN).max(0.0);
+        let limit = if above { navigation_top - 4.0 } else { win.h - crate::ui::CARD_BOTTOM_MARGIN };
+        let max_height = (limit - top).max(0.0);
         children.push(Box::new(
             el::<_, ChromeState, ChromeIntent>("div", card_children)
                 .attr("class", card_class)
@@ -215,7 +223,7 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
                     "style",
                     format!(
                         "transform: translate({left}px, {top}px); width: {card_width}px; {}",
-                        if research {
+                        if research || above {
                             format!(
                                 "max-height:{max_height}px; box-sizing:border-box; overflow-y:auto;"
                             )

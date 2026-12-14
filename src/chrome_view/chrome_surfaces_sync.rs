@@ -406,6 +406,9 @@ impl ChromeSurfaces {
             state.link_preview = link_preview.clone();
             state.find = find.clone();
             state.decision = decision.clone();
+            if state.inline_address && state.windows.first().is_some_and(|win| toolbar::Row::new(state, win).collapsed) {
+                state.inline_address = false;
+            }
         });
         self.card_leaves = sprigging::LeafRegistry::new();
         for card in &self.runner.state().focus_cards {

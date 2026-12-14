@@ -66,9 +66,17 @@ fn the_pill_marks_an_unencrypted_address_and_opens_the_address_line() {
 }
 
 #[test]
-fn a_narrow_bar_keeps_reload_and_the_pill() {
+fn a_narrow_bar_protects_the_pill_and_moves_reload_to_panes() {
     let mut app = crate::app::App::test_stub();
     app.update(Action::OpenAddress("mere://narrow".into()));
+    // Equal usable widths on platforms with left or right native controls.
+    if cfg!(target_os = "macos") {
+        let mut config = app.shell_chrome_config().clone();
+        config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {
+            left: 108., right: 0., height: 40.,
+        });
+        app.set_shell_chrome_config(config);
+    }
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 420.0, 600.0)]);
     let dom = chrome.dom.borrow();
@@ -77,7 +85,10 @@ fn a_narrow_bar_keeps_reload_and_the_pill() {
         .into_iter()
         .map(|node| dom.outer_html(node))
         .collect::<Vec<_>>();
-    assert!(controls.iter().any(|html| html.contains("aria-label=\"Reload\"")));
+    assert!(!controls.iter().any(|html| html.contains("aria-label=\"Reload\"")));
+    let state = chrome.runner.state();
+    let row = toolbar::Row::new(state, &state.windows[0]);
+    assert!(row.overflow.iter().any(|item| item.intent == Some(ChromeIntent::Reload)));
     let pill = dom.all_with_class(dom.document(), "address-pill");
     assert_eq!(pill.len(), 1);
     assert!(dom.outer_html(pill[0]).contains("Local"));

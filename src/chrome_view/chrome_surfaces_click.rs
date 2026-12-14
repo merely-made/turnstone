@@ -19,7 +19,7 @@ impl ChromeSurfaces {
             crate::ui::ElementScroll::Moved => ResearchWheel::Consumed,
             crate::ui::ElementScroll::Boundary => {
                 let state = &app.research_search;
-                let step = if !app.omnibar.open
+                let step = if self.has_menu() || !app.omnibar.open
                     || !matches!(app.omnibar.mode, crate::ui::OmnibarMode::SavedSources)
                     || !dy.is_finite()
                     || dy == 0.0
@@ -186,8 +186,11 @@ impl ChromeSurfaces {
             return crate::ui::ElementScroll::Outside;
         };
         layout.set_scale(scale);
+        // The outer menu is the clipping/scrolling owner. A wheel over it
+        // must not go through to the document or the research pager.
+        let scroller = if self.runner.state().menu.is_some() { "chrome-menu" } else { "omni-research-scroll" };
         let Some(owner) = dom
-            .all_with_class(root, "omni-research-scroll")
+            .all_with_class(root, scroller)
             .into_iter()
             .next()
         else {

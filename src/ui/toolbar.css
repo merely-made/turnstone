@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Dimensions paired with chrome_view::toolbar::Row. */
+.browser-strip .cambium-shell-toolbar { gap:4px; padding:0; }
+.browser-strip .shell-trailing { gap:2px; }
+.turnstone-title-frame .mere-title-button, .toolbar-command {
+    position:relative; display:flex; align-items:center; justify-content:center;
+    flex:none; box-sizing:border-box; width:30px; height:30px;
+    min-width:0; min-height:0; padding:0; margin:0;
+}
+.toolbar-command:hover { background:var(--tabard-color-surface-2); }
+.address-compact { position:relative; justify-content:center; padding:0; gap:1px; height:30px; overflow:visible; }
+.address-compact .address-trust-warn { font-weight:bold; font-size:14px; }
+.action-hint {
+    display:none; position:absolute; top:100%; right:0; z-index:10;
+    background:var(--tabard-color-bg); color:var(--tabard-color-text);
+    border:1px solid var(--tabard-color-text-dim); border-radius:4px;
+    padding:4px 7px; font-size:13px; white-space:nowrap; pointer-events:none;
+}
+.browser-strip[data-dock=bottom] .action-hint { top:auto; bottom:100%; }
+.toolbar-command:hover .action-hint, .toolbar-command:focus .action-hint,
+.address-compact:hover .action-hint, .address-compact:focus .action-hint { display:block; }
+.shell-mark-more .shell-icon-part-0, .shell-mark-more .shell-icon-part-1, .shell-mark-more .shell-icon-part-2 { display:block; top:7px; width:4px; height:4px; border-radius:2px; background:currentColor; }
+.shell-mark-more .shell-icon-part-0 { left:1px; }
+.shell-mark-more .shell-icon-part-1 { left:7px; }
+.shell-mark-more .shell-icon-part-2 { left:13px; }
+.shell-mark-reload .shell-icon-part-0 { display:block; left:2px; top:2px; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:8px; }
+.shell-mark-reload .shell-icon-part-1 { display:block; left:10px; top:1px; width:6px; height:6px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; }
+.shell-mark-stop .shell-icon-part-0 { display:block; left:3px; top:3px; width:12px; height:12px; background:currentColor; }
+.shell-mark-keep .shell-icon-part-0 { display:block; left:4px; top:2px; width:10px; height:14px; border:2px solid currentColor; border-bottom:0; }
+.shell-mark-keep .shell-icon-part-1 { display:block; left:6px; top:12px; width:6px; height:6px; border-left:2px solid currentColor; border-top:2px solid currentColor; transform:rotate(45deg); }
+.toolbar-command[aria-pressed=true] .shell-mark-keep .shell-icon-part-0 { background:currentColor; }
+.shell-mark-peek .shell-icon-part-0 { display:block; left:1px; top:4px; width:16px; height:10px; border:1px solid currentColor; border-radius:8px; }
+.shell-mark-peek .shell-icon-part-1 { display:block; left:6px; top:6px; width:6px; height:6px; background:currentColor; border-radius:3px; }
+.shell-mark-downloads .shell-icon-part-0, .shell-mark-send .shell-icon-part-0 { display:block; left:8px; top:1px; width:2px; height:11px; background:currentColor; }
+.shell-mark-downloads .shell-icon-part-1, .shell-mark-send .shell-icon-part-1 { display:block; top:4px; left:5px; width:8px; height:8px; border-bottom:2px solid currentColor; border-right:2px solid currentColor; transform:rotate(45deg); }
+.shell-mark-downloads .shell-icon-part-2 { display:block; left:2px; top:15px; height:2px; width:14px; background:currentColor; }
+.shell-mark-send { transform:rotate(-90deg); }
+.shell-mark-mark-in .shell-icon-part-0, .shell-mark-mark-out .shell-icon-part-0 { display:block; left:5px; top:2px; width:8px; height:14px; border:2px solid currentColor; border-right:0; }
+.shell-mark-mark-out { transform:rotate(180deg); }
+.shell-mark-discard .shell-icon-part-0, .shell-mark-discard .shell-icon-part-1 { display:block; left:1px; top:8px; width:16px; height:2px; background:currentColor; transform:rotate(45deg); }
+.shell-mark-discard .shell-icon-part-1 { transform:rotate(-45deg); }
+
+/* Width includes the card's border and padding, even for the floating editor. */
+.omni { box-sizing:border-box; }
+.chrome-panes-menu .chrome-menu-entry { min-width:0; }
+.chrome-panes-menu .chrome-menu-entry .shell-control {
+    height:auto; min-height:28px; white-space:normal; overflow-wrap:anywhere;
+}
+.chrome-panes-menu .chrome-menu-entry .shell-control span { white-space:normal; }
+.turnstone-title-frame .cambium-title-bar {
+    overflow:visible; gap:6px;
+    padding-left:calc(var(--titlebar-area-x) + 6px);
+    padding-right:calc(100% - var(--titlebar-area-x) - var(--titlebar-area-width) + 6px);
+}
+.turnstone-title-frame .window-caption-controls button { margin:0; }
+.browser-strip[data-dock=bottom] .scope-tooltip { top:auto; bottom:100%; }
+.address-edit-warning { display:flex; align-items:center; flex:1 1 0; min-width:0; gap:4px; }
+.chrome-menu .shell-popup { flex:none; overflow:visible; }

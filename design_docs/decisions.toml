@@ -48,6 +48,13 @@ summary = "Desktop mods and invited graphs keep their default dependency paths"
 draws_on = ["graphshell-synthesis D32"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D34"]
+title = "One responsive row (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "protect the location and trust warning before overflowing commands"
+draws_on = ["graphshell-synthesis D10", "graphshell-synthesis D20"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

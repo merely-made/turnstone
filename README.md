@@ -170,6 +170,12 @@ from `scenarios/readme_live_screenshots.scn`, which needs the network. Run
 either with `TURNSTONE_SCENARIO` set to the file, a fresh `TURNSTONE_ROOT`,
 and `TURNSTONE_CAPTURE_DIR` for the frames.
 
+## Using the navigation bar
+
+The compass sits before the address. A single Back or Forward chevron steps through the page's history; a colored double chevron follows the Trail. Hover or focus a button to see its name.
+
+When the window narrows, open **⋯ (Panes)** for actions that left the bar, including Reload or Stop. Use **Toolbar at bottom** or **Toolbar at top** there to move the row. If the address becomes a magnifier, select it or press **Ctrl+L** to edit in the wider address card. A warning **!** means the current page is not encrypted. Resizing keeps the edit and selection.
+
 ## Settings
 
 Environment variables:

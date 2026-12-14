@@ -272,6 +272,7 @@ mod window_chrome_view;
 use window_chrome_view::window_chrome_view;
 #[path = "chrome_view/window_title_bar.rs"]
 mod window_title_bar;
+mod toolbar;
 use window_title_bar::window_title_bar;
 #[path = "chrome_view/titlebar_height.rs"]
 mod titlebar_height;

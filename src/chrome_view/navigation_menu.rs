@@ -286,6 +286,9 @@ pub(super) fn append_navigation_menu(
         let mut rows: Vec<ChromeView> = Vec::new();
         match menu {
             ChromeMenu::Panes => {
+                for item in super::toolbar::Row::new(state, win).overflow {
+                    rows.push(browser_control(item.hint, item.name, item.intent));
+                }
                 rows.push(browser_button(
                     "Read page",
                     Some(ChromeIntent::WorkspaceMap(false)),
