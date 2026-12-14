@@ -132,9 +132,11 @@ pub struct ShellChromeConfig {
     pub browser_chords: BrowserChords,
     /// The Utility Drawer's width and the Stage's floor (D34).
     pub drawer: crate::panes::DrawerSettings,
-    /// How many Map labels show at once. With this many nodes or fewer in
-    /// view, every node may show one.
+    /// How many Map labels show at once, at most.
     pub map_label_limit: usize,
+    /// Whether the Map labels every node while no more than the limit are in
+    /// view.
+    pub map_label_all_when_few: bool,
     /// Whether a newly opened Overview goes on the Stage; false opens it in
     /// the Utility Drawer (D53).
     pub overview_on_stage: bool,

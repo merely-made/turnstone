@@ -27,7 +27,6 @@ pub(crate) const TOOLING: &str = concat!("turnstone/", env!("CARGO_PKG_VERSION")
 /// devices (D37, D40), which is the trusted-peers lane, not local-only.
 pub(crate) const PRIVACY: PrivacyClass = PrivacyClass::TrustedPeersOnly;
 
-
 /// The container a visit with no node of its own hangs on: an id derived from
 /// the address, so the same address always names the same container.
 pub(crate) fn address_container(address: &str) -> Uuid {
@@ -207,7 +206,12 @@ impl TrailFeed {
 
     /// A session has opened (at start, or after a switch): its referrer chain
     /// starts fresh, and the visits its graph's facets hold that the history
-    /// store lacks are copied in. Nothing is written back into the facets.
+    /// store lacks are copied in. The other way (D67) is asked for here and
+    /// done when the store answers: the actor emits what the store holds as
+    /// [`crate::action::Update::StoredVisits`], and the app appends to each
+    /// node's facet the visits it lacks, so a visit held while locked and
+    /// filed to this session's store while it was closed reaches its node,
+    /// which is what syncs it. Nothing waits on the store here.
     pub(crate) fn open_session(
         &mut self,
         app: &crate::app::App,
@@ -218,6 +222,7 @@ impl TrailFeed {
         if !records.is_empty() {
             trail.command(TrailCommand::AdoptAccessRecords(records));
         }
+        trail.command(TrailCommand::ReadAccessRecords);
     }
 
     /// The record for one visit by `persona`, chained to that persona's

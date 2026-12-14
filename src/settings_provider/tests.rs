@@ -345,7 +345,7 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 40);
+    assert_eq!(specs.len(), 41);
     // After the six application rows come the two drawer numbers (D34) and
     // the four placement rows that left the Panes menu, then the four Omnibar
     // rows (D22), the nine document history rows, then one row for each
@@ -371,7 +371,8 @@ fn application_projection_describes_owner_axes_and_controls() {
         && spec.movement == SettingMovement::LocalOnly));
     assert!(specs[25..38].iter().all(|spec| spec.id.starts_with("chords.browser.")));
     assert_eq!(specs[38].id, "chrome.map.label_limit");
-    assert_eq!(specs[39].id, "chrome.overview.opens_in", "the Overview placement closes the page");
+    assert_eq!(specs[39].id, "chrome.map.label_all_when_few");
+    assert_eq!(specs[40].id, "chrome.overview.opens_in", "the Overview placement closes the page");
     let omnibar = ids(12..16);
     assert_eq!(
         omnibar,

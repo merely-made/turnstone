@@ -11,6 +11,7 @@ impl Default for ShellChromeConfig {
             browser_chords: BrowserChords::default(),
             drawer: crate::panes::DrawerSettings::default(),
             map_label_limit: cartography::canvas::Canvas::DEFAULT_LABEL_BUDGET,
+            map_label_all_when_few: true,
             overview_on_stage: false,
             shellbar: ShellbarConfig::default(),
             appearance: AppearanceConfig::default(),

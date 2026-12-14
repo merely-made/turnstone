@@ -219,6 +219,10 @@ pub enum Update {
     RecallFailed {
         error: String,
     },
+    /// Every visit the open session's history store holds, asked for when the
+    /// session opened. The app appends to each node's facet the visits it
+    /// lacks (synthesis D67).
+    StoredVisits(Vec<pandect::access::AccessRecord>),
     /// The session Eidetic actor completed an explicit source-document capture.
     SourceDocumentCaptured {
         capture_generation: uuid::Uuid,

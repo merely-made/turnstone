@@ -62,6 +62,8 @@ pub struct ChromeSettings {
     drawer: crate::panes::DrawerSettings,
     /// The stored Map label limit; unset takes the shipped number.
     map_label_limit: Option<u32>,
+    /// Whether the Map labels every node when few are in view; unset is on.
+    map_label_all_when_few: Option<bool>,
     /// Whether a new Overview opens on the Stage; unset means the drawer (D53).
     overview_on_stage: bool,
 }
@@ -136,6 +138,7 @@ impl ChromeSettings {
                 settings.stage_floor,
             ),
             map_label_limit: settings.map_label_limit,
+            map_label_all_when_few: settings.map_label_all_when_few,
             overview_on_stage: settings.overview_on_stage,
         }
     }
@@ -200,6 +203,7 @@ impl ChromeSettings {
             crate::settings_provider::MAP_LABEL_LIMIT_SHIPPED as usize,
             |limit| limit as usize,
         );
+        chrome.map_label_all_when_few = self.map_label_all_when_few.unwrap_or(true);
         chrome.overview_on_stage = self.overview_on_stage;
     }
 }

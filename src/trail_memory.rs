@@ -110,6 +110,8 @@ mod linked_query;
 pub(crate) mod access_facet;
 #[path = "trail_memory/access_import.rs"]
 mod access_import;
+#[path = "trail_memory/facet_backfill.rs"]
+pub(crate) mod facet_backfill;
 #[cfg(test)]
 #[path = "trail_memory/access_history_tests.rs"]
 mod access_history_tests;
@@ -201,6 +203,11 @@ pub enum TrailCommand {
     /// Save the records whose ids the history store does not hold: visits that
     /// synced in on node facets from another device.
     AdoptAccessRecords(Vec<pandect::access::AccessRecord>),
+    /// Emit every record the history store holds (none when it is not open)
+    /// as [`crate::action::Update::StoredVisits`], so the app can copy to node
+    /// facets the visits they lack (D67). Handled after the commands before
+    /// it, so it follows an adopt.
+    ReadAccessRecords,
     /// Save finished records, by id, to the history store at `directory`: the
     /// held visits of another session, filed where they happened (D51). That
     /// store is opened, appended to and closed without disturbing the open

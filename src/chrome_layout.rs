@@ -19,12 +19,21 @@ pub enum TabEdge {
 mod tests {
     use super::*;
     #[test]
-    fn existing_layout_files_keep_toolbar_navigation() {
+    fn existing_layout_files_without_the_field_get_the_rail() {
         let layout: ChromeLayout =
             serde_json::from_str(r#"{"toolbar_bottom":true,"document_tabs":"left"}"#).unwrap();
-        assert!(!layout.activity_rail);
+        assert!(layout.activity_rail);
         assert!(layout.toolbar_bottom);
         assert_eq!(layout.document_tabs, TabEdge::Left);
+    }
+
+    #[test]
+    fn the_rail_is_on_by_default_and_a_saved_false_stays_off() {
+        assert!(ChromeLayout::default().activity_rail);
+        let layout: ChromeLayout = serde_json::from_str(r#"{"activity_rail":false}"#).unwrap();
+        assert!(!layout.activity_rail);
+        let layout: ChromeLayout = serde_json::from_str("{}").unwrap();
+        assert!(layout.activity_rail);
     }
 
     #[test]
@@ -56,15 +65,27 @@ pub const ADDRESS_DRAG_STRIP_MIN: f32 = 24.0;
 /// The same on a compact bar, where the pill needs the room more.
 pub const ADDRESS_DRAG_STRIP_MIN_COMPACT: f32 = 12.0;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ChromeLayout {
     pub toolbar_bottom: bool,
-    /// Optional activity navigation; the browser toolbar is the default.
+    /// The Activity Rail on the left. On by default, so a saved layout that
+    /// lacks the field also gets it; a saved `false` stays off.
     pub activity_rail: bool,
     /// Show the grouped reading-tab navigator beside the activity buttons.
     pub document_rail: bool,
     pub document_tabs: TabEdge,
+}
+
+impl Default for ChromeLayout {
+    fn default() -> Self {
+        Self {
+            toolbar_bottom: false,
+            activity_rail: true,
+            document_rail: false,
+            document_tabs: TabEdge::default(),
+        }
+    }
 }
 
 impl ChromeLayout {

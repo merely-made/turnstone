@@ -41,6 +41,10 @@ impl App {
             Update::KeptIdentityInspectionFinished(report) => {
                 self.accept_kept_identity_inspection(report)
             },
+            Update::StoredVisits(records) => {
+                crate::trail_memory::facet_backfill::copy_into_facets(self, &records);
+                Vec::new()
+            },
             Update::ResearchRecords(result) => self.structured_completed(result),
             Update::ResearchCompareFinished { request, result } => {
                 self.research_compare_finished(request, result.map_err(|e| e.to_string()))

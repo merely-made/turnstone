@@ -29,8 +29,9 @@ impl App {
             (height as f32 / scale).round().max(1.0) as u32,
         );
         let theme = self.map_theme();
-        // The one place the Map's label limit reaches the canvas (P5.2).
-        let label_limit = self.shell_chrome_config().map_label_limit;
+        // The one place the Map's label settings reach the canvas (P5.2).
+        let chrome = self.shell_chrome_config();
+        let (label_limit, label_all) = (chrome.map_label_limit, chrome.map_label_all_when_few);
         let graph = self.graph_for_pane(pane)?;
         let mut transition = self.graph_runtimes.get_mut(graph)?.scene_transition.take();
         let restored =
@@ -51,6 +52,7 @@ impl App {
             // Each pane stages its own node texture under its own key.
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
             canvas.set_label_budget(label_limit);
+            canvas.set_labels_all_when_few(label_all);
             #[cfg(feature = "canvas-gpu")]
             canvas.set_gpu_node_tier(node_tier);
             if let Some(theme) = &theme {

@@ -45,7 +45,6 @@ impl AccessLog {
         }
     }
 
-    #[cfg(test)]
     pub(super) fn records(&self) -> &[AccessRecord] {
         &self.records
     }

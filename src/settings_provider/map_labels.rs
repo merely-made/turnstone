@@ -1,16 +1,23 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-//! The Map's label limit: how many captions the Map shows at once (P5.2).
-//! With this many nodes or fewer in view, every one is captioned; with more,
-//! the Map's own rule picks which. It is stored as unset while it is the
-//! shipped number, so a change to what Turnstone ships reaches a person who
-//! never chose.
+//! The Map's two label rows (P5.2, D66). The switch `Label every node when few
+//! are in view` (on by default) decides who is captioned: with it on and no
+//! more nodes in view than the limit, every one is; otherwise the Map's own
+//! rule picks. The limit only caps how many captions show at once. Each is
+//! stored as unset while it is the shipped value, so a change to what
+//! Turnstone ships reaches a person who never chose.
 
 use super::*;
 
-/// The Map label limit row.
+/// The Map label limit row: the most captions that show at once.
 pub(crate) const LIMIT: &str = "chrome.map.label_limit";
+
+/// The switch row: label every node while few are in view.
+pub(crate) const ALL_WHEN_FEW: &str = "chrome.map.label_all_when_few";
+
+/// What Turnstone ships for the switch: on.
+pub(crate) const ALL_WHEN_FEW_SHIPPED: bool = true;
 
 /// What Turnstone ships: the number the canvas itself defaults to.
 pub(crate) const SHIPPED: u32 = cartography::canvas::Canvas::DEFAULT_LABEL_BUDGET as u32;
@@ -18,38 +25,64 @@ pub(crate) const SHIPPED: u32 = cartography::canvas::Canvas::DEFAULT_LABEL_BUDGE
 /// The numbers the row accepts; zero shows no caption.
 pub(crate) const RANGE: (u32, u32) = (0, 500);
 
-/// Whether two settings differ in the Map label limit.
+/// Whether two settings differ in a Map label row.
 pub(super) fn differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
-    a.map_label_limit != b.map_label_limit
+    a.map_label_limit != b.map_label_limit || a.map_label_all_when_few != b.map_label_all_when_few
 }
 
 impl ApplicationSettingsProvider {
     pub(super) fn map_label_specs(&self) -> Vec<SettingSpec> {
-        vec![SettingSpec {
-            id: LIMIT.into(),
-            label: "Labels shown at once (0 = none)".into(),
-            scope: SettingScope::Application,
-            movement: SettingMovement::LocalOnly,
-            mutability: SettingMutability::Live,
-            security: SettingSecurity::Ordinary,
-            control: SettingControl::Number {
-                min: Some(f64::from(RANGE.0)),
-                max: Some(f64::from(RANGE.1)),
-                step: Some(1.0),
+        vec![
+            SettingSpec {
+                id: LIMIT.into(),
+                label: "Labels shown at once (0 = none)".into(),
+                scope: SettingScope::Application,
+                movement: SettingMovement::LocalOnly,
+                mutability: SettingMutability::Live,
+                security: SettingSecurity::Ordinary,
+                control: SettingControl::Number {
+                    min: Some(f64::from(RANGE.0)),
+                    max: Some(f64::from(RANGE.1)),
+                    step: Some(1.0),
+                },
+                value: SettingValue::Number(f64::from(
+                    self.settings.map_label_limit.unwrap_or(SHIPPED),
+                )),
             },
-            value: SettingValue::Number(f64::from(
-                self.settings.map_label_limit.unwrap_or(SHIPPED),
-            )),
-        }]
+            SettingSpec {
+                id: ALL_WHEN_FEW.into(),
+                label: "Label every node when few are in view".into(),
+                scope: SettingScope::Application,
+                movement: SettingMovement::LocalOnly,
+                mutability: SettingMutability::Live,
+                security: SettingSecurity::Ordinary,
+                control: SettingControl::Toggle,
+                value: SettingValue::Boolean(
+                    self.settings.map_label_all_when_few.unwrap_or(ALL_WHEN_FEW_SHIPPED),
+                ),
+            },
+        ]
     }
 
-    /// Apply the Map label limit to `candidate`. `None` when `setting_id`
-    /// names some other setting.
+    /// Apply a Map label row to `candidate`. `None` when `setting_id` names
+    /// some other setting.
     pub(super) fn apply_map_labels(
         candidate: &mut ApplicationSettings,
         setting_id: &str,
         value: &SettingValue,
     ) -> Option<Result<(), SettingsError>> {
+        if setting_id == ALL_WHEN_FEW {
+            return Some(match value {
+                SettingValue::Boolean(on) => {
+                    candidate.map_label_all_when_few = (*on != ALL_WHEN_FEW_SHIPPED).then_some(*on);
+                    Ok(())
+                },
+                other => Err(SettingsError::InvalidValue {
+                    setting_id: setting_id.into(),
+                    message: format!("expected Boolean, got {other:?}"),
+                }),
+            });
+        }
         if setting_id != LIMIT {
             return None;
         }
@@ -93,6 +126,45 @@ mod tests {
         assert_eq!(chrome.map_label_limit, 0);
         ChromeSettings::from(&ApplicationSettings::default()).apply_to(&mut chrome);
         assert_eq!(chrome.map_label_limit, 40);
+    }
+
+    #[test]
+    fn the_switch_is_on_when_unset_stored_only_when_off_and_reaches_the_chrome() {
+        use crate::settings_pane::ChromeSettings;
+        let root = tempfile::tempdir().unwrap();
+        let mut provider =
+            ApplicationSettingsProvider::from_settings(root.path(), ApplicationSettings::default());
+        let reference = SettingsRef(APPLICATION_REFERENCE.into());
+        let shown = |provider: &ApplicationSettingsProvider| {
+            provider
+                .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
+                .unwrap()
+                .into_iter()
+                .find(|spec| spec.id == ALL_WHEN_FEW)
+        };
+        let spec = shown(&provider).unwrap();
+        assert_eq!(spec.label, "Label every node when few are in view");
+        assert_eq!(spec.control, SettingControl::Toggle);
+        assert_eq!(spec.value, SettingValue::Boolean(true));
+        assert_eq!(provider.settings().map_label_all_when_few, None);
+
+        provider.apply(&reference, ALL_WHEN_FEW, SettingValue::Boolean(false)).unwrap();
+        assert_eq!(provider.settings().map_label_all_when_few, Some(false));
+        assert_eq!(
+            ApplicationSettingsProvider::load(root.path()).unwrap().settings().map_label_all_when_few,
+            Some(false)
+        );
+        assert_eq!(shown(&provider).unwrap().value, SettingValue::Boolean(false));
+        let mut chrome = crate::shell_services::ShellChromeConfig::default();
+        assert!(chrome.map_label_all_when_few);
+        ChromeSettings::from(provider.settings()).apply_to(&mut chrome);
+        assert!(!chrome.map_label_all_when_few);
+
+        provider.apply(&reference, ALL_WHEN_FEW, SettingValue::Boolean(true)).unwrap();
+        assert_eq!(provider.settings().map_label_all_when_few, None, "the shipped value is stored unset");
+        assert!(provider.apply(&reference, ALL_WHEN_FEW, SettingValue::Number(1.0)).is_err());
+        ChromeSettings::from(provider.settings()).apply_to(&mut chrome);
+        assert!(chrome.map_label_all_when_few);
     }
 
     #[test]

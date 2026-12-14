@@ -127,9 +127,13 @@ fn chrome_is_laid_out_in_layout_pixels_per_window_and_hit_in_physical_ones() {
 }
 
 #[test]
-fn toolbar_is_default_and_the_rail_takes_over_navigation_without_duplicate_controls() {
+fn toolbar_alone_is_the_rail_off_layout_and_the_rail_takes_over_navigation_without_duplicate_controls() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/first".into()));
+    assert!(app.shell_chrome_config().layout.activity_rail);
+    let mut config = app.shell_chrome_config().clone();
+    config.layout.activity_rail = false;
+    app.set_shell_chrome_config(config);
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     assert!(!app.shell_chrome_config().layout.activity_rail);

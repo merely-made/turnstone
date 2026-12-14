@@ -344,11 +344,11 @@ fn session_open_copies_missing_facet_records_and_a_second_open_adds_nothing() {
 
     let dir = temp_dir();
     let wake: Wake = std::sync::Arc::new(|| {});
-    let (handle, _rx) = spawn_trail(wake.clone(), dir.clone());
+    let (handle, rx) = spawn_trail(wake.clone(), dir.clone());
     handle.command(TrailCommand::Record {
         record: Box::new(records[0].clone()),
     });
-    feed.open_session(&app, &handle);
+    super::facet_backfill::open_and_copy(&mut feed, &mut app, &handle, &rx);
     release(&handle);
     let (store, log) = open(&dir);
     let mut ids: Vec<_> = log.records().iter().map(|r| r.record_id).collect();
@@ -358,16 +358,74 @@ fn session_open_copies_missing_facet_records_and_a_second_open_adds_nothing() {
     assert_eq!(ids, want, "the store holds exactly both records");
     drop(store);
 
-    let (handle, _rx) = spawn_trail(wake, dir.clone());
-    feed.open_session(&app, &handle);
+    let (handle, rx) = spawn_trail(wake, dir.clone());
+    super::facet_backfill::open_and_copy(&mut feed, &mut app, &handle, &rx);
     release(&handle);
     let (_store, log) = open(&dir);
     assert_eq!(log.records().len(), 2, "a second open adds nothing");
-    assert_eq!(
-        access_facet::facet_records(&app).len(),
-        2,
-        "nothing is written back into the facets"
+    let mut in_facets: Vec<_> = access_facet::facet_records(&app)
+        .iter()
+        .map(|r| r.record_id)
+        .collect();
+    in_facets.sort();
+    assert_eq!(in_facets, want, "each visit is in the facet once, copied back or not");
+}
+
+/// Opening a session copies the other way too (D67): a store record whose
+/// node's facet lacks it is appended there with its own address; a record
+/// with no node is not; a second open adds nothing in either direction.
+#[test]
+fn session_open_copies_store_records_into_their_nodes_facets() {
+    let mut app = crate::app::App::test_stub();
+    let key = app.graph_runtimes.visit("https://current.test/");
+    let node = app.graph_runtimes.graph().get_node(key).unwrap().id;
+    let mut feed = TrailFeed::default();
+    let visit = |node, url: &str, at_ms| Visit {
+        node,
+        url: url.into(),
+        transition: TraceTransition::LinkClick,
+        at_ms,
+    };
+    let held = feed.record("persona", "dev", &visit(Some(node), "https://earlier.test/", 10));
+    let nodeless = feed.record("persona", "dev", &visit(None, "https://nowhere.test/", 20));
+    let gone = feed.record(
+        "persona",
+        "dev",
+        &visit(Some(uuid::Uuid::new_v4()), "https://gone.test/", 30),
     );
+    let only_in_facet = feed.record("persona", "dev", &visit(Some(node), "https://facet.test/", 40));
+    assert!(access_facet::append(&mut app, node, &only_in_facet).unwrap());
+
+    let dir = temp_dir();
+    let wake: Wake = std::sync::Arc::new(|| {});
+    let (handle, rx) = spawn_trail(wake.clone(), dir.clone());
+    for record in [&held, &nodeless, &gone] {
+        handle.command(TrailCommand::Record {
+            record: Box::new(record.clone()),
+        });
+    }
+    super::facet_backfill::open_and_copy(&mut feed, &mut app, &handle, &rx);
+    release(&handle);
+
+    let in_facet = access_facet::facet_records(&app);
+    let mut ids: Vec<_> = in_facet.iter().map(|r| r.record_id).collect();
+    let mut want = vec![held.record_id, only_in_facet.record_id];
+    ids.sort();
+    want.sort();
+    assert_eq!(ids, want, "the held visit is in the facet; the nodeless and gone ones are not");
+    let copied = in_facet.iter().find(|r| r.record_id == held.record_id).unwrap();
+    assert_eq!(copied, &held, "copied whole, with the address it was made at");
+    assert_eq!(copied.address, "https://earlier.test/");
+    let (store, log) = open(&dir);
+    assert_eq!(log.records().len(), 4, "the facet-only visit reached the store");
+    drop(store);
+
+    let (handle, rx) = spawn_trail(wake, dir.clone());
+    super::facet_backfill::open_and_copy(&mut feed, &mut app, &handle, &rx);
+    release(&handle);
+    assert_eq!(access_facet::facet_records(&app).len(), 2, "a second open adds nothing to the facets");
+    let (_store, log) = open(&dir);
+    assert_eq!(log.records().len(), 4, "or to the store");
 }
 
 /// A visit after a session switch names no page of the old session.

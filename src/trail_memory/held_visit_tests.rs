@@ -124,6 +124,41 @@ fn visits_held_in_a_are_filed_in_a_after_a_switch_to_b() {
     assert!(stored(&world, world.b).is_empty());
 }
 
+/// A visit held while locked and filed into a session that was not open is in
+/// its node's facet once that session opens (D67), and a second open adds
+/// nothing.
+#[test]
+fn a_held_visit_filed_into_a_closed_session_reaches_its_nodes_facet_at_open() {
+    let mut world = world();
+    let node = node_of_open_graph(&mut world);
+    let (a, b) = (world.a, world.b);
+    world.app.session_id = b;
+    let handle = spawn(&world, b);
+    let mut feed = TrailFeed::default();
+    assert!(feed.hold(a, at("https://a.test/held", 1, Some(node)), 10));
+    feed.file_pending(&mut world.app, &handle, "persona");
+    release(&handle);
+    assert_eq!(stored(&world, a).len(), 1, "A's store has it");
+    assert!(access_facet::facet_records(&world.app).is_empty(), "the facet does not yet");
+
+    world.app.session_id = a;
+    let wake: Wake = std::sync::Arc::new(|| {});
+    let (handle, rx) = spawn_trail(wake, dir_of(&world, a));
+    super::facet_backfill::open_and_copy(&mut feed, &mut world.app, &handle, &rx);
+    release(&handle);
+    let in_facet = access_facet::facet_records(&world.app);
+    assert_eq!(in_facet.len(), 1, "A opening copies it to the node");
+    assert_eq!(in_facet[0].container_id, node);
+    assert_eq!(in_facet[0].address, "https://a.test/held");
+
+    let wake: Wake = std::sync::Arc::new(|| {});
+    let (handle, rx) = spawn_trail(wake, dir_of(&world, a));
+    super::facet_backfill::open_and_copy(&mut feed, &mut world.app, &handle, &rx);
+    release(&handle);
+    assert_eq!(access_facet::facet_records(&world.app).len(), 1, "a second open adds nothing");
+    assert_eq!(stored(&world, a).len(), 1);
+}
+
 #[test]
 fn visits_held_in_a_and_b_land_in_their_own_stores() {
     let mut world = world();

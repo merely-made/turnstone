@@ -189,7 +189,7 @@ mod tests {
         let mut provider = provider(root.path());
         assert_eq!(
             described(&provider, RAIL),
-            Some(SettingValue::Boolean(false))
+            Some(SettingValue::Boolean(true))
         );
         assert_eq!(
             described(&provider, TABS),
@@ -217,8 +217,12 @@ mod tests {
         );
 
         provider
-            .apply(&reference(), RAIL, SettingValue::Boolean(true))
+            .apply(&reference(), RAIL, SettingValue::Boolean(false))
             .unwrap();
+        assert_eq!(
+            described(&provider, RAIL),
+            Some(SettingValue::Boolean(false))
+        );
         provider
             .apply(
                 &reference(),
@@ -233,7 +237,7 @@ mod tests {
             ChromeLayout::load(root.path()).unwrap(),
             ChromeLayout {
                 toolbar_bottom: true,
-                activity_rail: true,
+                activity_rail: false,
                 document_rail: true,
                 document_tabs: TabEdge::Left,
             }
@@ -250,7 +254,7 @@ mod tests {
             .apply(&reference(), TOOLBAR_EDGE, SettingValue::Text("top".into()))
             .unwrap();
         let layout = ChromeLayout::load(root.path()).unwrap();
-        assert!(!layout.document_rail && !layout.toolbar_bottom && layout.activity_rail);
+        assert!(!layout.document_rail && !layout.toolbar_bottom && !layout.activity_rail);
     }
 
     #[test]
@@ -283,7 +287,7 @@ mod tests {
         assert_eq!(std::fs::read(&path).unwrap(), b"not json");
         assert_eq!(
             described(&provider, RAIL),
-            Some(SettingValue::Boolean(false))
+            Some(SettingValue::Boolean(true))
         );
     }
 
@@ -295,12 +299,12 @@ mod tests {
         assert!(live.take_actions().is_empty(), "the first reading is quiet");
 
         provider
-            .apply(&reference(), RAIL, SettingValue::Boolean(true))
+            .apply(&reference(), RAIL, SettingValue::Boolean(false))
             .unwrap();
         live.publish_provider(&provider);
         assert!(matches!(
             live.take_actions().as_slice(),
-            [crate::action::Action::SetChromeLayout(layout)] if layout.activity_rail
+            [crate::action::Action::SetChromeLayout(layout)] if !layout.activity_rail
         ));
 
         live.publish_provider(&provider);
