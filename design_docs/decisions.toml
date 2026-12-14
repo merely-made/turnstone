@@ -294,6 +294,37 @@ summary = "a background tab's permission or sign-in Ask waits on its tab with a 
 draws_on = ["graphshell-synthesis D36", "graphshell-synthesis D52"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D65"]
+title = "Kept pages are seen headed through the co-op run on the iMac (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "kept pages, the kept copy and kept links are seen headed by an extended co-op baseline run on the iMac"
+draws_on = ["graphshell-synthesis D57", "graphshell-synthesis D61"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D66"]
+title = "Labelling every node when few are in view is its own switch (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a Settings switch, on by default, labels every Map node when few are in view, and the label budget only caps captions shown"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D67"]
+title = "A held visit is copied to its node's facet when the session next opens (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "at session open, visits in the history store that node facets lack are copied into the facets"
+draws_on = ["graphshell-synthesis D39", "graphshell-synthesis D51"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D68"]
+title = "The Activity Rail is on by default (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the Activity Rail shows by default and the Show Rail setting turns it off"
+draws_on = ["graphshell-synthesis D42"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

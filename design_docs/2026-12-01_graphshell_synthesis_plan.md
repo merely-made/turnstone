@@ -397,6 +397,30 @@ Mark was asked where a permission or sign-in request from a background tab shows
 
   Links: area chrome · draws on graphshell-synthesis D36 · draws on graphshell-synthesis D52 · plans graphshell-synthesis P2 · summary a background tab's permission or sign-in Ask waits on its tab with a mark and never takes the keys while hidden
 
+- **D65. Kept pages are seen headed through the co-op run on the iMac (Mark, 2026-12-13).**
+
+Mark was asked where kept pages get seen in a real window, since the resident graph needs a running Djinn and the Windows machine the branch is built on has no harness that starts one, and was offered a Windows harness for Djinn, a stand-in resident inside the test build, or leaving it unit-tested, and chose “Co-op run on the iMac”. The co-op baseline (`support/graphshell-coop`) is extended to search kept pages, open a kept copy and follow kept links, and runs on iMac-M4. Turnstone windows open on that Mac's screen while it runs.
+
+  Links: area testing · draws on graphshell-synthesis D57 · draws on graphshell-synthesis D61 · plans graphshell-synthesis P3 · summary kept pages, the kept copy and kept links are seen headed by an extended co-op baseline run on the iMac
+
+- **D66. Labelling every node when few are in view is its own switch (Mark, 2026-12-13).**
+
+Mark was asked what labels Map nodes when few are in view, where the branch made every node a caption candidate at or under the label budget and the attention grammar picked above it, and was offered keeping one setting for both jobs or letting the grammar always pick, and chose “Its own switch”. Label every node when few are in view is a Settings switch, on by default. The budget row (default 40) only caps how many captions show at once.
+
+  Links: area panes · plans graphshell-synthesis P5 · summary a Settings switch, on by default, labels every Map node when few are in view, and the label budget only caps captions shown
+
+- **D67. A held visit is copied to its node's facet when the session next opens (Mark, 2026-12-13).**
+
+Mark was asked whether a visit filed at unlock into a session that is not open ever reaches its node's facet, which only an open session writes and which is the copy that syncs, and was offered leaving the facet to visits made while open, and chose “Copy it at next session open”. When the session next opens, visits in its history store that the node facets lack are copied in, so a held visit syncs to other devices.
+
+  Links: area trail · draws on graphshell-synthesis D51 · draws on graphshell-synthesis D39 · plans graphshell-synthesis P3 · summary at session open, visits in the history store that node facets lack are copied into the facets
+
+- **D68. The Activity Rail is on by default (Mark, 2026-12-13).**
+
+Mark was asked what the Activity Rail's default is, where the plan's UI section says on and `ChromeLayout::default()` said off, and was offered on for fresh profiles only or leaving it off, and chose “On by default”. The layout default is on, so a saved layout that lacks the field also gets the Rail. Layout tests follow. The `Show Rail` setting still turns it off.
+
+  Links: area chrome · draws on graphshell-synthesis D42 · plans graphshell-synthesis P2 · summary the Activity Rail shows by default and the Show Rail setting turns it off
+
 ## Structural diagnosis
 
 `ports/graphshell/src/` carries roughly 120 modules beside Turnstone's `src/`, linked today by four narrow imports (`sheet_theme`, `product::EDITABLE_RELATIONS`, `goal_surface`, and `link_inspection`, plus `graphshell_dramatis_pane`). Three structural splits produced the overlap:
@@ -601,10 +625,7 @@ Retire `ports/graphshell/src/alembic_workshop.rs`, `src/bin/graphshell_alembic.r
 
 ## Open questions
 
-- **P2 — `ActivityRail` default vs. existing layout tests:** Unified UI §2 specifies `ActivityRail` (`44px` left) as default on, whereas `ChromeLayout::default().activity_rail` in [src/chrome_layout.rs](../src/chrome_layout.rs) is `false` and `field_preview_is_attached_to_its_measured_graph_cases.rs` asserts `!activity_rail` on default/legacy configs. Flip `ChromeLayout::default().activity_rail` to `true` and update those assertions in P2, or keep `false` for legacy/test config deserialization and enable on fresh interactive profiles?
 - **P2 — a decision Ask with no tile (D52):** web permission and sign-in Asks need buttons and fields the window band does not draw. Build them into the band, or leave decisions tile-only, since a web page with no tile rarely asks? Found 2026-12-13 by reading the code, not yet shown by a test: a decision Ask opens on `AskAnchor::Tile(node)` whether or not a tile shows the node, a band is drawn only for a stack's front tab (`cell.active_member()`), and `open_ask` gives the keys to a new Ask when no other holds them and the address line is closed. So a request from a background tab, or from a page with no tile, is not drawn and can still take typed keys until Escape. The background tab case is ruled (D64). The page with no tile is still open, and whether a live web page can exist with no tile at all is not yet established.
-- **P3 — where the kept pages are seen headed (D56 to D60):** the resident graph pane needs a running Djinn. The only harness that starts one, `support/graphshell-coop`, runs on a Linux or macOS desktop (its README; `resident.py` waits on a pipe with `select`), and the Windows machine this branch is built on has none. Extend the co-op baseline script to open the resident graph, search kept pages, open a kept copy and follow kept links, and run it on the Mac; or build a Windows harness for Djinn and its fixture custodian; or stand a fixture resident inside the test build? Until one is chosen these are lib-tested only.
-- **P3 — a held visit and the node facet:** a visit filed at unlock into a session that is not open (D51) reaches that session's store and not its node's facet, which only an open session writes. Copy store to facet when the session next opens (the reverse of the existing copy-in), or leave the facet to visits made while open?
 - **D43 — which id is the device's:** on the machine that holds the seed, the roster record's id and `local-device.json`'s id differ; asked as RD-D1 in Dramatis's `2026-12-10_roster_device_id_plan.md`.
 - **P4 — what Arrange's remaining controls act on (item 3):** assessed against the tree 2026-12-10 (`Code/testing/turnstone/synthesis/lane/lane-21-arrange-assessment.md`, thirteen questions). Projection compile and compare, Crystal, Partition zoom, context rules and the web port's `Swatch axes` all work on a compiled projection of a loaded product (`SavedProduct` over a host dataset), which native Turnstone does not hold; its only dataset is the Roster Table's three text columns. That is one prerequisite, not six: build a native draft and dataset from the live graph, load a `HostDatasetV1`, or defer with the `Subgraphs` question below. Then: whether a projection result previews or applies to the live Map. Two parts need no projection. The content backdrop is one flag on the `Canvas` (session-only, saved with the scene, or a setting?). The dynamics readout answers for one selected member after a canvas write that arms a trace window, with wording that lives in `ports/graphshell`: show it for the selection automatically or behind the web port's `Explain selected dynamics` button, what to show with none or several selected, and whether the wording is lifted into `graphshell-host` first. `scene marks` is not a control in the web port; say what item 3 means by it.
 - **P4 — promoted links on Roster's link rows (item 2):** `graphshell_host::promoted_links` reads any graph, but native Turnstone has no command that promotes a link, so rows would show only for graphs that arrive with promoted links. Show drift as a column, a mark on the row, or an `Inspect` section, and does Turnstone get the promote and withdraw commands?
