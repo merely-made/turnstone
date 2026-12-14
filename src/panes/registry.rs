@@ -291,7 +291,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         kind::GLOSS,
         "Overview",
         PaneSourceShape::contextual(&[FixedSourceKind::Graph], GRAPH_CONTEXT),
-        PaneMultiplicity::Many,
+        PaneMultiplicity::PerSpace,
         capabilities(true, false, GRAPH),
         "turnstone.gloss.config",
         "turnstone.gloss.view",

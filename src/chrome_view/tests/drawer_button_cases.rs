@@ -1,14 +1,18 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-//! The compact bar keeps one Drawer button that reopens the overlay drawer at
-//! its last tab (D54).
+//! The compact and regular bars keep one Drawer button that reopens the overlay
+//! drawer at its last tab (D54, D62).
 
 use super::*;
 use crate::outer_frame::OuterFrame;
 use crate::panes::{PaneKindId, kind};
 
-const COMPACT: (f32, f32) = (700.0, 700.0);
+/// The bar loses the caption buttons' width where the platform draws them in
+/// the title row (`caption_width`); macOS draws none there, so the same bar
+/// density needs a narrower window.
+const CAPTIONS: f32 = if cfg!(target_os = "macos") { 108.0 } else { 0.0 };
+const COMPACT: (f32, f32) = (700.0 - CAPTIONS, 700.0);
 const WIDE: (f32, f32) = (1400.0, 700.0);
 
 fn bar_has(chrome: &ChromeSurfaces, name: &str) -> bool {
@@ -67,6 +71,57 @@ fn with_no_drawer_tab_open_the_button_opens_inspect() {
         press(&mut chrome, "Open Drawer", COMPACT),
         vec![ChromeIntent::Tool(kind::INSPECTOR.to_string())]
     );
+}
+
+/// A bar between 540 and 700 logical px once the caption controls are taken
+/// out: the Regular density (D62).
+const REGULAR: (f32, f32) = (860.0 - CAPTIONS, 700.0);
+const TINY: (f32, f32) = (400.0 - CAPTIONS, 700.0);
+
+fn has_drawer_button(chrome: &ChromeSurfaces) -> bool {
+    bar_has(chrome, "Open Drawer") || bar_has(chrome, "Close Drawer")
+}
+
+#[test]
+fn the_regular_bar_has_the_drawer_button_before_panes_and_the_tiny_and_wide_bars_do_not() {
+    crate::panes::note_drawer_overlay(None);
+    let app = App::test_stub();
+    assert!(bar_has(&synced(&app, REGULAR), "Open Drawer"));
+    assert!(!bar_has(&synced(&app, REGULAR), "Show history"), "regular has no History button");
+    assert!(!has_drawer_button(&synced(&app, TINY)), "the tiny bar is unchanged");
+    assert!(!has_drawer_button(&synced(&app, WIDE)), "the wide bar is unchanged");
+}
+
+#[test]
+fn on_the_regular_bar_the_button_follows_the_overlay_drawer() {
+    crate::panes::note_drawer_overlay(None);
+    let mut app = App::test_stub();
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    crate::panes::note_drawer_overlay(Some(false));
+    let mut hidden = synced(&app, REGULAR);
+    assert!(bar_has(&hidden, "Open Drawer") && !bar_has(&hidden, "Close Drawer"));
+    assert_eq!(press(&mut hidden, "Open Drawer", REGULAR), vec![ChromeIntent::DrawerOverlay(true)]);
+
+    crate::panes::note_drawer_overlay(Some(true));
+    let mut shown = synced(&app, REGULAR);
+    assert!(bar_has(&shown, "Close Drawer") && !bar_has(&shown, "Open Drawer"));
+    assert_eq!(press(&mut shown, "Close Drawer", REGULAR), vec![ChromeIntent::DrawerOverlay(false)]);
+    crate::panes::note_drawer_overlay(None);
+}
+
+#[test]
+fn on_the_regular_bar_a_docked_drawer_has_no_button_and_no_drawer_tool_opens_inspect() {
+    crate::panes::note_drawer_overlay(None);
+    let mut app = App::test_stub();
+    let mut chrome = synced(&app, REGULAR);
+    assert_eq!(
+        press(&mut chrome, "Open Drawer", REGULAR),
+        vec![ChromeIntent::Tool(kind::INSPECTOR.to_string())],
+        "with no drawer tool open the button opens Inspect"
+    );
+    // A drawer tool is open and the overlay is not named: the drawer is docked.
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    assert!(!has_drawer_button(&synced(&app, REGULAR)), "docked: nothing to do");
 }
 
 fn prepare(frame: &mut OuterFrame, app: &App, width: u32) {

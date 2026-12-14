@@ -165,12 +165,15 @@ impl Shell {
                 } else {
                     None
                 };
-                // A kept copy (D57) is built from the text held this session, or
-                // says it is not loaded; nothing is fetched or dialed for it.
+                // A kept copy (D57) is built from the text held this session. With
+                // none held the resident that kept it is asked again and the tile
+                // waits (D61); the page itself is never fetched.
                 let kept_copy = match crate::kept_copies::parse_address(&url) {
-                    Ok(target) => target.map(|_| {
-                        crate::kept_copies::document(&url, self.app.kept_copies.get(&url))
-                    }),
+                    Ok(Some(target)) => match self.kept_copy_document(node, &url, &target) {
+                        Some(document) => Some(document),
+                        None => return,
+                    },
+                    Ok(None) => None,
                     Err(error) => {
                         let effects = self.app.apply_update(Update::ContentFailed { node, error });
                         self.run_effects(effects);

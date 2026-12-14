@@ -89,6 +89,7 @@ impl App {
         if !ask_action && self.focus != focus_before && self.asks.issued() == asks_before {
             self.asks.blur();
         }
+        self.reconcile_ask_keys();
         if records_visit {
             self.record_scope_current();
             effects.push(Effect::SaveReadingPreferences);

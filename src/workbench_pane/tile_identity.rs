@@ -78,7 +78,7 @@ mod tests {
 
     #[test]
     fn a_kept_copy_says_so_and_never_warns_of_the_live_pages_transport() {
-        let address = crate::kept_copies::address("http://old.example/notes", "ab12").unwrap();
+        let address = crate::kept_copies::address("http://old.example/notes", "ab12", "notes").unwrap();
         let identity = tile_identity(" Old notes ", &address);
         assert_eq!(identity.emblem.as_deref(), Some("kept copy"));
         assert!(!identity.warns);

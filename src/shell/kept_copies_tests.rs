@@ -14,8 +14,8 @@ fn held() -> (String, EngineDocument) {
         text: "kept words".into(),
         domain: "notes".into(),
     };
-    let internal = crate::kept_copies::address(PAGE, "ab12cd").unwrap();
-    let document = crate::kept_copies::document(&internal, Some(&copy));
+    let internal = crate::kept_copies::address(PAGE, "ab12cd", "notes").unwrap();
+    let document = crate::kept_copies::document(&internal, crate::kept_copies::Shown::Copy(&copy));
     (internal, document)
 }
 
@@ -50,15 +50,17 @@ fn a_forged_identity_or_another_copys_document_is_refused() {
     let request = SessionSpawnRequest::new(&address).with_body(body(&document));
     assert!(KeptCopySessionEngine.spawn(&request).is_err());
     let (_, mut other) = held();
-    other.address = crate::kept_copies::address(PAGE, "ff00").unwrap();
+    other.address = crate::kept_copies::address(PAGE, "ff00", "notes").unwrap();
     let request = SessionSpawnRequest::new(&address).with_body(body(&other));
     assert!(KeptCopySessionEngine.spawn(&request).is_err());
 }
 
 #[test]
-fn a_restored_copy_without_text_spawns_the_one_line_that_says_so() {
+fn a_restored_copy_that_could_not_be_read_spawns_the_lines_that_say_why() {
     let (address, _) = held();
-    let document = crate::kept_copies::document(&address, None);
+    let unread = crate::resident_graph::Unread::Missing { partial: false };
+    let document =
+        crate::kept_copies::document(&address, crate::kept_copies::Shown::Unread(&unread));
     let request = SessionSpawnRequest::new(&address).with_body(body(&document));
     assert!(KeptCopySessionEngine.spawn(&request).is_ok());
 }

@@ -31,6 +31,7 @@ mod coop;
 mod history;
 mod kept;
 mod kept_controls;
+mod kept_copy_read;
 mod kept_links;
 mod kept_search;
 mod linked;
@@ -42,6 +43,7 @@ mod worker;
 #[cfg(test)]
 pub(crate) use linked::open_fixture_graph;
 use linked::resident_route;
+pub(crate) use kept_copy_read::{Unread, read_kept_copy};
 pub(crate) use kept_search::{KeptCopy, OpenKept};
 pub(crate) use kept_links::{KIND as KEPT_LINKS_KIND, KeptLinksProvider, LABEL as KEPT_LINKS_LABEL};
 pub(crate) use linked::{LinkedRoutes, Share};

@@ -33,6 +33,7 @@ impl ChromeSurfaces {
             tools: Vec::new(),
             drawer_tabs: false,
             drawer_shown: false,
+            drawer_docked: false,
             connections: Vec::new(),
             documents: Vec::new(),
             reading_stacks: Vec::new(),

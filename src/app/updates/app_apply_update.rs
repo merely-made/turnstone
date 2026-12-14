@@ -95,6 +95,7 @@ impl App {
         validity_effects.extend(self.invalidate_research_search());
         validity_effects.extend(self.invalidate_research_clip_readers());
         validity_effects.append(&mut effects);
+        self.reconcile_ask_keys();
         let effects = validity_effects;
         effects
     }

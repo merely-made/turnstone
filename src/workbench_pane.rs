@@ -47,6 +47,8 @@ struct CellView {
     members: Vec<Uuid>,
     rect: Rect,
     labels: Vec<String>,
+    /// Per tab: an Ask waits on it while it is behind another tab (D64).
+    waiting: Vec<bool>,
     strip: TabStrip,
     /// The synced model-active index, for the click diff.
     synced_active: usize,

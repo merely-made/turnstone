@@ -59,6 +59,7 @@ mod renderers;
 mod research_notes;
 mod retained_clips;
 mod kept_copies;
+mod kept_copy_reading;
 mod saved_reader_quotes;
 mod saved_sources;
 #[cfg(all(feature = "scry", windows))]
@@ -331,6 +332,12 @@ pub enum ShellEvent {
     SaveResidentRevision(crate::panes::PaneSource),
     /// A resident pane's kept page, picked in its search, to open as a kept copy.
     OpenKeptCopy(crate::resident_graph::KeptCopy),
+    /// A reader asked the resident for the text of the kept copy at an internal
+    /// address and came back with it or with why there is none (D61).
+    KeptCopyRead(
+        String,
+        Result<crate::resident_graph::KeptCopy, crate::resident_graph::Unread>,
+    ),
 }
 
 #[cfg(all(test, feature = "peers", windows))]

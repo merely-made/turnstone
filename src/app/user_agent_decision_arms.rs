@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn authentication_secrets_are_redacted_and_absent_from_observation() {
         let mut app = App::test_stub();
-        let node = uuid::Uuid::new_v4();
+        let node = app.open_tile_in_front("https://secure.example/");
         let id = inker::UserAgentRequestId::new(11);
         app.apply_update(Update::AuthenticationRequested {
             node,

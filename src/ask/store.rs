@@ -1,7 +1,7 @@
 // Copyright 2026 Mark Alan Boykin
 // SPDX-License-Identifier: MPL-2.0
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use uuid::Uuid;
 
@@ -65,6 +65,9 @@ pub struct AskStore {
     next: u64,
     queues: BTreeMap<AskAnchor, VecDeque<Ask>>,
     focus: Option<AskAnchor>,
+    /// The anchors that were drawn the last time the app looked (D64), so an
+    /// anchor that has just come forward can be told from one that stayed.
+    shown: BTreeSet<AskAnchor>,
 }
 
 impl AskStore {
@@ -169,6 +172,16 @@ impl AskStore {
         }
         self.focus = Some(anchor);
         true
+    }
+
+    /// The anchors the app last found drawn.
+    pub fn shown(&self) -> &BTreeSet<AskAnchor> {
+        &self.shown
+    }
+
+    /// Record which anchors are drawn now.
+    pub fn set_shown(&mut self, shown: BTreeSet<AskAnchor>) {
+        self.shown = shown;
     }
 
     /// Take the keys away from any Ask, leaving every Ask pending. This is

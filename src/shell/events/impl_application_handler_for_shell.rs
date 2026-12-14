@@ -269,6 +269,9 @@ impl ApplicationHandler for Shell {
                         Err(reason) => self.app.refuse_kept_copy(reason),
                     }
                 },
+                crate::shell::ShellEvent::KeptCopyRead(address, result) => {
+                    self.finish_kept_copy_read(address, result);
+                },
                 crate::shell::ShellEvent::SaveResidentRevision(source) => {
                     self.act(Action::SummonContributedPane {
                         kind: crate::panes::PaneKindId::new(crate::resident_graph::PANE_KIND),

@@ -163,6 +163,8 @@ impl WorkbenchPane {
             .iter()
             .map(|c| {
                 let labels: Vec<String> = c.members.iter().map(|&m| label_of(m)).collect();
+                let waiting: Vec<bool> =
+                    c.members.iter().map(|&m| app.tab_waiting_ask(m)).collect();
                 // The honest body hint: what the ACTIVE tile's content is
                 // doing, when there is nothing composited to show for it.
                 let hint = match c.active_member().map(|m| app.content.get(m)) {
@@ -237,6 +239,7 @@ impl WorkbenchPane {
                     members: c.members.clone(),
                     rect: logical(c.rect),
                     labels,
+                    waiting,
                     strip: TabStrip::new(c.active).with_label("Reading documents"),
                     synced_active: c.active,
                     hint,

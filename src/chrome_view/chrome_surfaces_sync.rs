@@ -109,6 +109,7 @@ impl ChromeSurfaces {
             .iter_leaves()
             .any(|(_, content, _)| content.is_drawer_tool());
         let drawer_shown = crate::panes::drawer_overlay_shown() == Some(true);
+        let drawer_docked = drawer_tabs && crate::panes::drawer_overlay_shown().is_none();
         let map_active = app
             .active_pane
             .and_then(|pane| match app.pane_content(pane) {
@@ -269,6 +270,7 @@ impl ChromeSurfaces {
             state.tools = tools.clone();
             state.drawer_tabs = drawer_tabs;
             state.drawer_shown = drawer_shown;
+            state.drawer_docked = drawer_docked;
             if state.relationship_source != relationship_source {
                 state.relationship_editor = Default::default();
             }

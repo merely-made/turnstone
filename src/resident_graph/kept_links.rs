@@ -16,7 +16,7 @@ use cambium::{
 };
 use chirograph::{
     CapabilityProfile, CarrierRequestBody, CarrierResponseBody, PresentationCapability,
-    ProtocolVersion, SessionOpen,
+    ProjectionSession, ProtocolVersion, SessionOpen,
 };
 use genet_scripted_dom::NodeId;
 use graphshell_door::projection::AppBrokerClient;
@@ -90,14 +90,11 @@ impl Connection {
     }
 }
 
-/// Open the route, then read the kept pages now and once more for each
-/// request, until the pane lets go of the connection.
-async fn run(
+/// Open the route and find the graph projection on it, inside the deadline.
+/// Shared with the one-shot kept copy reader (D61).
+pub(super) async fn open_graph(
     route: &AppRouteId,
-    mut incoming: mpsc::Receiver<()>,
-    outgoing: &watch::Sender<Update>,
-    wake: &armillary::Wake,
-) -> Result<(), String> {
+) -> Result<(AppBrokerClient, Option<ProjectionSession>), String> {
     let opened = async {
         let mut client = AppBrokerClient::open_declared_route(
             AppId::new(crate::identity::CUSTODY_APP),
@@ -125,21 +122,43 @@ async fn run(
             .cloned();
         Ok::<_, String>((client, graph))
     };
-    let (mut client, graph) = tokio::select! {
+    tokio::time::timeout(DEADLINE, opened)
+        .await
+        .map_err(|_| "Opening the resident graph timed out.".to_owned())?
+}
+
+/// Read the kept pages once, inside the deadline.
+pub(super) async fn read_pages(
+    client: &mut AppBrokerClient,
+    graph: Option<&ProjectionSession>,
+) -> Result<kept::Reply, String> {
+    tokio::time::timeout(DEADLINE, kept::run(client, graph, kept::Request::Read))
+        .await
+        .map_err(|_| "The kept-page request timed out.".to_owned())
+}
+
+/// Close the connection, inside the deadline.
+pub(super) async fn close(client: AppBrokerClient) {
+    let _ = tokio::time::timeout(DEADLINE, client.close()).await;
+}
+
+/// Open the route, then read the kept pages now and once more for each
+/// request, until the pane lets go of the connection.
+async fn run(
+    route: &AppRouteId,
+    mut incoming: mpsc::Receiver<()>,
+    outgoing: &watch::Sender<Update>,
+    wake: &armillary::Wake,
+) -> Result<(), String> {
+    let (client, graph) = tokio::select! {
         _ = outgoing.closed() => return Ok(()),
-        result = tokio::time::timeout(DEADLINE, opened) => {
-            result.map_err(|_| "Opening the resident graph timed out.".to_owned())??
-        }
+        result = open_graph(route) => result?,
     };
+    let mut client = client;
     loop {
         let reply = tokio::select! {
             _ = outgoing.closed() => return Ok(()),
-            result = tokio::time::timeout(
-                DEADLINE,
-                kept::run(&mut client, graph.as_ref(), kept::Request::Read),
-            ) => {
-                result.map_err(|_| "The kept-page request timed out.".to_owned())?
-            }
+            result = read_pages(&mut client, graph.as_ref()) => result?,
         };
         if outgoing.send(Update::Read(Arc::new(reply))).is_err() {
             break;
@@ -149,7 +168,7 @@ async fn run(
             break;
         }
     }
-    let _ = tokio::time::timeout(DEADLINE, client.close()).await;
+    close(client).await;
     Ok(())
 }
 

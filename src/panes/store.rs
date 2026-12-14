@@ -172,6 +172,35 @@ mod tests {
         }
     }
     #[test]
+    fn two_saved_overviews_in_one_space_both_load() {
+        let dir = temp_session_dir("two-overviews");
+        let mut layout = sample_layout();
+        let gloss = |sections: &[&str]| {
+            PaneContent::Gloss(super::super::PaneComposition {
+                sections: sections.iter().map(|id| id.to_string()).collect(),
+                in_drawer: false,
+            })
+        };
+        *layout.content_mut(PaneId(1)).unwrap() = gloss(&["recent"]);
+        layout.summon_leaf(
+            &[],
+            InsertSide::Right,
+            PaneNode::Leaf {
+                pane_id: PaneId(2),
+                content: gloss(&["downloads"]),
+                graph_id: GraphId::from_uuid(uuid::Uuid::from_u128(1)),
+            },
+        );
+        save_frisket_layout(&dir, &layout).unwrap();
+        let loaded = load_frisket_layout(&dir).unwrap().unwrap();
+        let overviews = loaded
+            .iter_leaves()
+            .filter(|(_, content, _)| matches!(content, PaneContent::Gloss(_)))
+            .count();
+        assert_eq!(overviews, 2, "a saved layout keeps both Overviews");
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn configured_gloss_section_order_survives_frame_and_lens_save() {
         let dir = temp_session_dir("gloss-order");
         let mut layout = sample_layout();

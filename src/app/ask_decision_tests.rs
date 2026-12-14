@@ -108,7 +108,7 @@ fn two_tiles_each_hold_a_permission_ask_and_answering_one_leaves_the_other() {
 #[test]
 fn a_sign_in_ask_keeps_a_half_typed_username_when_focus_leaves_and_returns() {
     let mut app = App::test_stub();
-    let (left, right) = (Uuid::new_v4(), Uuid::new_v4());
+    let (left, right) = app.open_side_by_side_tiles();
     sign_in(&mut app, left, 1);
     sign_in(&mut app, right, 2);
     assert_eq!(app.asks.focused_anchor(), Some(AskAnchor::Tile(left)));
@@ -131,7 +131,7 @@ fn a_sign_in_ask_keeps_a_half_typed_username_when_focus_leaves_and_returns() {
 #[test]
 fn escape_denies_only_while_the_ask_has_focus() {
     let mut app = App::test_stub();
-    let node = Uuid::new_v4();
+    let node = app.open_tile_in_front("https://maps.example/path");
     let request = permission(&mut app, node, 1);
 
     // Opening the address line leaves it pending, and Escape there is the
@@ -151,7 +151,7 @@ fn escape_denies_only_while_the_ask_has_focus() {
 #[test]
 fn escape_on_a_sign_in_cancels_without_credentials() {
     let mut app = App::test_stub();
-    let node = Uuid::new_v4();
+    let node = app.open_tile_in_front("https://secure.example/");
     let request = sign_in(&mut app, node, 3);
     app.update(Action::InsertAuthentication("private-user".into()));
     let effects = app.update(Action::Ask(AskAction::Reject));
@@ -236,7 +236,7 @@ fn a_request_for_a_node_with_no_open_tile_stays_pending() {
 #[test]
 fn tab_and_enter_reach_every_control_without_the_pointer() {
     let mut app = App::test_stub();
-    let node = Uuid::new_v4();
+    let node = app.open_tile_in_front("https://maps.example/path");
     let request = permission(&mut app, node, 1);
     // A permission starts on no control, so a stray Enter grants nothing.
     assert!(app.update(Action::Ask(AskAction::Commit)).is_empty());
@@ -264,7 +264,7 @@ fn tab_and_enter_reach_every_control_without_the_pointer() {
 #[test]
 fn a_sign_in_is_filled_and_sent_from_the_keyboard() {
     let mut app = App::test_stub();
-    let node = Uuid::new_v4();
+    let node = app.open_tile_in_front("https://secure.example/");
     let request = sign_in(&mut app, node, 5);
     app.update(Action::Ask(AskAction::Insert("ann".into())));
     app.update(Action::Ask(AskAction::Step(false)));

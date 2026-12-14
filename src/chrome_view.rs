@@ -141,9 +141,12 @@ struct ChromeState {
     territory: bool,
     tools: Vec<(String, String, bool)>,
     /// Whether any Utility Drawer tool is open, and whether the overlay
-    /// drawer shows: what the compact bar's Drawer button reads (D54).
+    /// drawer shows: what the Drawer button reads (D54).
     drawer_tabs: bool,
     drawer_shown: bool,
+    /// A drawer tool is open and the drawer is docked, so a Drawer button
+    /// would have nothing to do (D62).
+    drawer_docked: bool,
     connections: Vec<crate::relationship_navigation::RelationshipRow>,
     documents: Vec<(uuid::Uuid, String, bool)>,
     reading_stacks: Vec<Vec<(uuid::Uuid, String, bool)>>,

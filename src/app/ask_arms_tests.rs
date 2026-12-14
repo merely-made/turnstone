@@ -10,6 +10,34 @@ use crate::content::NodeContent;
 use crate::ui::SmolwebInputPrompt;
 
 impl App {
+    /// Read `address` into a tile in front of its stack and return its node.
+    /// An Ask on that node is drawn, so it can hold the keys (synthesis D64).
+    pub(crate) fn open_tile_in_front(&mut self, address: &str) -> Uuid {
+        self.update(Action::OpenAddress(address.into()));
+        let node = self
+            .graph_runtimes
+            .focused_member()
+            .expect("opening an address focuses its node");
+        self.update(Action::ReadGraphMember(node));
+        assert!(self.ask_anchor_drawn(AskAnchor::Tile(node)));
+        node
+    }
+
+    /// Two pages, each in front of its own stack and side by side. Returns
+    /// (left, right); an Ask on either is drawn.
+    pub(crate) fn open_side_by_side_tiles(&mut self) -> (Uuid, Uuid) {
+        let left = self.open_tile_in_front("gemini://capsule.test/left");
+        let right = self.open_tile_in_front("gemini://capsule.test/right");
+        self.update(Action::WorkbenchSplitOut {
+            dragged: right,
+            axis: crate::action::WbAxis::Row,
+            after: true,
+        });
+        assert!(self.ask_anchor_drawn(AskAnchor::Tile(left)));
+        assert!(self.ask_anchor_drawn(AskAnchor::Tile(right)));
+        (left, right)
+    }
+
     /// Type `text` into the Ask that holds the keys and press Enter.
     pub(crate) fn answer_ask(&mut self, text: &str) -> Vec<Effect> {
         self.asks
@@ -41,15 +69,20 @@ fn input(node: Uuid) -> AskKind {
 
 fn awaiting_input(app: &mut App) -> Uuid {
     let node = Uuid::new_v4();
+    awaiting_input_on(app, node);
+    node
+}
+
+fn awaiting_input_on(app: &mut App, node: Uuid) {
     app.content.note_awaiting_input(node);
     app.open_ask(AskAnchor::Tile(node), input(node));
-    node
 }
 
 #[test]
 fn an_ask_takes_the_keys_when_it_opens_and_typing_reaches_its_line() {
     let mut app = App::test_stub();
-    let node = awaiting_input(&mut app);
+    let node = app.open_tile_in_front("gemini://capsule.test/search");
+    awaiting_input_on(&mut app, node);
     assert_eq!(app.asks.focused_anchor(), Some(AskAnchor::Tile(node)));
 
     app.update(Action::Ask(AskAction::Insert("lichen".into())));
@@ -85,8 +118,9 @@ fn opening_the_address_line_leaves_the_ask_pending_and_takes_its_keys() {
 #[test]
 fn escape_rejects_only_the_focused_ask() {
     let mut app = App::test_stub();
-    let left = awaiting_input(&mut app);
-    let right = awaiting_input(&mut app);
+    let (left, right) = app.open_side_by_side_tiles();
+    awaiting_input_on(&mut app, left);
+    awaiting_input_on(&mut app, right);
     assert_eq!(app.asks.focused_anchor(), Some(AskAnchor::Tile(left)));
 
     let effects = app.update(Action::Ask(AskAction::Reject));

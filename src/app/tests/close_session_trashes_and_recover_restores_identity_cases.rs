@@ -247,8 +247,8 @@ fn summon_enforces_registry_multiplicity_in_one_space() {
             .iter_leaves()
             .filter(|(_, content, _)| matches!(content, PaneContent::Gloss(_)))
             .count(),
-        2,
-        "Gloss permits many pane instances"
+        1,
+        "Overview is one per space"
     );
 }
 

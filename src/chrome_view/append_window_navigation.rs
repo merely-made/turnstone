@@ -11,7 +11,7 @@ fn tool_visible(state: &ChromeState, id: &str) -> bool {
         .any(|(kind, _, visible)| kind == id && *visible)
 }
 
-/// The compact bar's one Drawer button: it reopens the overlay drawer at its
+/// The compact and regular bars' one Drawer button: it reopens the overlay drawer at its
 /// last tab, or closes it while it shows; with no drawer tool open it opens
 /// Inspect.
 fn drawer_button(state: &ChromeState) -> ChromeView {
@@ -238,10 +238,12 @@ pub(super) fn append_window_navigation(
                 Some(ChromeIntent::History),
             ));
         }
-        // The overlay drawer hides until summoned, and a compact bar has no
-        // Inspect or History button to summon it, so it keeps this one (D54).
-        // A tiny bar has no room for it beside the caption controls.
-        if compact && !tiny {
+        // The overlay drawer hides until summoned, and a compact or regular
+        // bar has no Inspect or History button to summon it, so both keep
+        // this one (D54, D62). A tiny bar has no room for it beside the
+        // caption controls, and a wide bar has those buttons. A regular bar
+        // can dock the drawer, and then the button has nothing to do.
+        if (compact && !tiny) || (!wide && !tiny && !state.drawer_docked) {
             controls.push(drawer_button(state));
         }
         controls.push(menu_button(

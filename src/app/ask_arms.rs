@@ -18,10 +18,72 @@ impl App {
     /// someone's typing never steals a keystroke.
     pub(crate) fn open_ask(&mut self, anchor: AskAnchor, kind: AskKind) -> AskId {
         let id = self.asks.open(anchor, kind);
-        if self.asks.focused().is_none() && !self.omnibar.open {
+        let drawn = self.ask_anchor_drawn(anchor);
+        if drawn {
+            let mut shown = self.asks.shown().clone();
+            shown.insert(anchor);
+            self.asks.set_shown(shown);
+        }
+        if drawn && self.asks.focused().is_none() && !self.omnibar.open {
             self.asks.focus(anchor);
         }
         id
+    }
+
+    /// Whether the band of an Ask on `anchor` is on screen now (D64): a
+    /// window anchor always, a tile when its page is the front tab of a
+    /// stack. The Ask that holds the keys is always one that is drawn.
+    pub(crate) fn ask_anchor_drawn(&self, anchor: AskAnchor) -> bool {
+        match anchor {
+            AskAnchor::Window(_) => true,
+            AskAnchor::Tile(member) => self.member_placed(member, true),
+        }
+    }
+
+    /// Whether `member`'s tab is behind another with an Ask waiting on it:
+    /// the tab strip marks it (D64).
+    pub(crate) fn tab_waiting_ask(&self, member: Uuid) -> bool {
+        let anchor = AskAnchor::Tile(member);
+        self.asks.queued(anchor) > 0 && !self.ask_anchor_drawn(anchor)
+    }
+
+    /// Bring the keys in line with what is drawn (D64), after anything that
+    /// may have moved a stack's front tab, closed a tile or adopted a layout.
+    /// An Ask whose anchor is no longer drawn gives the keys up and stays
+    /// queued. An Ask whose anchor has just come forward takes them when no
+    /// other Ask holds them and the address line is closed. Run at the end
+    /// of every action and update, so no arm that changes a stack has to.
+    pub(crate) fn reconcile_ask_keys(&mut self) {
+        if self.asks.is_empty() {
+            if !self.asks.shown().is_empty() {
+                self.asks.set_shown(Default::default());
+            }
+            return;
+        }
+        let drawn: std::collections::BTreeSet<AskAnchor> = self
+            .asks
+            .anchors()
+            .filter(|anchor| self.ask_anchor_drawn(*anchor))
+            .collect();
+        if self
+            .asks
+            .focused_anchor()
+            .is_some_and(|anchor| !drawn.contains(&anchor))
+        {
+            self.asks.blur();
+        }
+        if self.asks.focused().is_none() && !self.omnibar.open {
+            let forward = drawn
+                .iter()
+                .copied()
+                .find(|anchor| anchor.member().is_some() && !self.asks.shown().contains(anchor));
+            if let Some(anchor) = forward {
+                self.asks.focus(anchor);
+            }
+        }
+        if *self.asks.shown() != drawn {
+            self.asks.set_shown(drawn);
+        }
     }
 
     /// Where an Ask for `member`'s page opens (D52): on the tile showing it,
@@ -63,7 +125,9 @@ impl App {
     pub(super) fn ask_action(&mut self, action: AskAction) -> Vec<Effect> {
         match action {
             AskAction::Focus(anchor) => {
-                self.asks.focus(anchor);
+                if self.ask_anchor_drawn(anchor) {
+                    self.asks.focus(anchor);
+                }
                 vec![Effect::Redraw]
             },
             AskAction::Insert(text) if self.focused_is_decision() => {
@@ -231,12 +295,21 @@ impl App {
 
     /// Whether some pane's workbench shows `member` in a tile.
     pub(crate) fn member_tile_open(&self, member: Uuid) -> bool {
-        fn holds(node: &platen::TreeGeometry, member: Uuid) -> bool {
+        self.member_placed(member, false)
+    }
+
+    /// Whether `member` is in a stack of some pane's workbench (frisket or a
+    /// lens), and with `front_only` whether it is that stack's front tab.
+    fn member_placed(&self, member: Uuid, front_only: bool) -> bool {
+        fn holds(node: &platen::TreeGeometry, member: Uuid, front_only: bool) -> bool {
             match node {
-                platen::TreeGeometry::Stack { members, .. } => members.contains(&member),
-                platen::TreeGeometry::Split { children, .. } => {
-                    children.iter().any(|branch| holds(&branch.node, member))
+                platen::TreeGeometry::Stack { members, active } if front_only => {
+                    members.get(*active) == Some(&member)
                 },
+                platen::TreeGeometry::Stack { members, .. } => members.contains(&member),
+                platen::TreeGeometry::Split { children, .. } => children
+                    .iter()
+                    .any(|branch| holds(&branch.node, member, front_only)),
             }
         }
         let lenses = self.lenses.iter().flatten();
@@ -246,7 +319,7 @@ impl App {
             .any(|(pane, _, _)| {
                 self.workbench_for_pane(pane)
                     .and_then(|workbench| workbench.to_arrangement().1)
-                    .is_some_and(|geometry| holds(&geometry, member))
+                    .is_some_and(|geometry| holds(&geometry, member, front_only))
             })
     }
 
@@ -369,3 +442,7 @@ mod window_tests;
 #[cfg(test)]
 #[path = "ask_arms_member_tests.rs"]
 mod member_tests;
+
+#[cfg(test)]
+#[path = "ask_arms_hidden_tests.rs"]
+mod hidden_tests;

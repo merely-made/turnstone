@@ -30,7 +30,7 @@ fn trust(node: uuid::Uuid) -> AskKind {
 #[test]
 fn a_focused_ask_owns_host_focus_and_never_exposes_a_hidden_line() {
     let mut app = App::test_stub();
-    let node = uuid::Uuid::new_v4();
+    let node = app.open_tile_in_front("gemini://capsule.test/login");
     app.open_ask(AskAnchor::Tile(node), secret(node));
     app.update(Action::Ask(AskAction::Insert("hunter2".into())));
 
@@ -95,8 +95,9 @@ fn a_permission_ask_is_a_dialog_with_every_choice_as_a_button() {
 #[test]
 fn a_sign_in_ask_exposes_its_fields_and_withholds_the_credentials() {
     let mut app = App::test_stub();
+    let node = app.open_tile_in_front("https://secure.example/");
     app.apply_update(crate::action::Update::AuthenticationRequested {
-        node: uuid::Uuid::new_v4(),
+        node,
         id: inker::UserAgentRequestId::new(42),
         host: "secure.example".into(),
         port: 443,

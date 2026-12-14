@@ -83,7 +83,7 @@ fn opening_the_same_page_version_twice_focuses_the_tile_that_shows_it() {
 fn a_copy_that_is_not_held_still_opens_its_node_and_leaves_the_line_to_the_reader() {
     // After a restart the node is restored at its address with nothing held.
     let mut app = App::test_stub();
-    let address = crate::kept_copies::address(PAGE, "ab12").unwrap();
+    let address = crate::kept_copies::address(PAGE, "ab12", "notes").unwrap();
     assert!(app.kept_copies.get(&address).is_none());
     let (node, effects) = open(&mut app, &address);
     assert!(effects.iter().any(|effect| matches!(

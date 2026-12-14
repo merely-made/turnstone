@@ -10,7 +10,16 @@ pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
             .labels
             .iter()
             .zip(&cell.members)
-            .map(|(label, member)| TabItem::new(label).with_key(member.to_string()))
+            .zip(&cell.waiting)
+            .map(|((label, member), waiting)| {
+                let item = TabItem::new(label).with_key(member.to_string());
+                // A tab with an Ask waiting behind another tab says so (D64).
+                if *waiting {
+                    item.with_mark(cambium::TabMark::Attention)
+                } else {
+                    item
+                }
+            })
             .collect();
         let targets: Vec<_> = cell
             .members
