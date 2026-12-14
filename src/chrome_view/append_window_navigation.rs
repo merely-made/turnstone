@@ -90,8 +90,9 @@ pub(super) fn append_window_navigation(
         // app region, so they drag the window wherever the bar is its title
         // row. The pill gives up width before they do (its shrink weight in
         // the sheet), so they keep their least width while the pill has any.
-        // A tiny or collapsed bar has no strips: what room is left is the
-        // address.
+        // The strips yield to the address under pressure (D69): a tiny or
+        // collapsed bar, or one that has displaced a command into Panes, has
+        // none, and what room is left is the address.
         let tiny = row.density == cambium::ShellDensity::Tiny;
         let drag_strip = || -> ChromeView {
             Box::new(
@@ -103,7 +104,7 @@ pub(super) fn append_window_navigation(
         let location: ChromeView = Box::new(
             el::<_, ChromeState, ChromeIntent>(
                 "div",
-                if tiny || row.collapsed {
+                if tiny || row.collapsed || !row.fits {
                     vec![location]
                 } else {
                     vec![drag_strip(), location, drag_strip()]

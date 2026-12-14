@@ -258,6 +258,8 @@ pub(super) struct Row {
     /// The bar's density tier at this width, which decides the Drawer and
     /// History buttons and the address zone's strips.
     pub density: cambium::ShellDensity,
+    /// Every command has its own button: nothing was displaced into Panes.
+    pub fits: bool,
     pub commands: Vec<Item>,
     pub overflow: Vec<Item>,
 }
@@ -290,6 +292,7 @@ impl Row {
         let left = start + if mark { 38.0 } else { gutter };
         let width = (end - left - gutter - if merged && mere { 38.0 } else { 0.0 }).max(0.0);
         let count = ((width - minimum) / 32.0).floor() as usize;
+        let fits = count >= commands.len();
         let mut overflow = commands.split_off(count.min(commands.len()));
         overflow.retain(|item| !item.in_panes);
         if !mere {
@@ -315,6 +318,7 @@ impl Row {
             mere,
             short_trust,
             density,
+            fits,
             collapsed: width < minimum,
             commands,
             overflow,
