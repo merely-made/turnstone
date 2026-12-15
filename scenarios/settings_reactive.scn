@@ -11,10 +11,13 @@ settle 5
 assert pane turnstone.settings
 act Maximize pane
 settle 4
-scroll 800 450 10000
-settle 4
 capture 01_settings_before_apply
-click surface:settings .toggle
+# Focus this row's Apply button, then step back to its switch. Page colours
+# now comes before Show shellbar, so the first .toggle cannot identify it.
+click surface:settings .setting-apply @data-setting=chrome.shellbar.visible
+settle 2
+key shift+tab
+key space
 settle 2
 click surface:settings .setting-apply @data-setting=chrome.shellbar.visible
 settle 8

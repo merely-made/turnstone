@@ -8,6 +8,9 @@ impl Default for AppearanceConfig {
         Self {
             theme_id: None,
             theme_mode: ThemeMode::System,
+            page_colors: true,
+            reader_colors: pandect::ReaderColors::Theme,
+            document_palettes: DocumentPalettes::built_in(),
             ui_zoom: 1.1,
             theme_presentation: None,
             theme_typography: Default::default(),

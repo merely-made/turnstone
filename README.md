@@ -178,6 +178,17 @@ When the window narrows, open **⋯ (Panes)** for actions that left the bar, inc
 
 ## Settings
 
+In Settings, **Theme colours on pages without their own** uses the current theme’s
+surface and text for bare web pages and standalone plain text. Turn it off for
+white paper and black text. A page that supplies a text colour, background
+colour or background image on the root or body keeps its own styling. A page
+can still choose a light or dark colour scheme.
+
+**Reader colours** is independent. Choose **Theme** for the same paper and ink
+with theme link, quote and code colours, or **Warm** for Reader’s fixed light
+and dark colours. Changes apply to open tiles. Gemini and Gopher keep their
+site colours.
+
 Environment variables:
 
 | Variable | Sets |

@@ -8,6 +8,9 @@ use netrender::Scene;
 use pelt_core::{PeltContent, PeltControllerPool};
 use std::sync::Arc;
 
+mod colors;
+pub(super) use colors::PlacementColors;
+
 // Held fallback for reading symbols missing from native prose families.
 const READING_SYMBOL_FONT: &[u8] = include_bytes!("../../assets/NotoSansMath-Regular.ttf");
 
@@ -35,6 +38,7 @@ pub(super) struct HostPlacement {
     /// The app theme's mode, under which themed smolweb and Reader
     /// appearances derive their colours.
     pub color_mode: mere_document_lanes::ModeProfile,
+    pub colors: Arc<PlacementColors>,
 }
 
 impl HostPlacement {
@@ -64,6 +68,7 @@ impl HostPlacement {
             reading_preferences: Default::default(),
             reading_anchor: None,
             color_mode: mere_document_lanes::ModeProfile::LIGHT,
+            colors: PlacementColors::default_shared(),
         }
     }
 }
@@ -255,53 +260,7 @@ impl NodeDocuments {
                     }
                 }
             }
-            let stale = self
-                .pool
-                .content(&key)
-                .and_then(PeltContent::document)
-                .is_some_and(|controller| {
-                    let session = controller.session().as_any_ref();
-                    session
-                        .downcast_ref::<mere_document_lanes::ReaderDocumentSession>()
-                        .is_some_and(|reader| {
-                            reader.reading_preferences()
-                                != lanes_preferences(host.reading_preferences)
-                                || reader.color_mode() != host.color_mode
-                        })
-                        || session
-                            .downcast_ref::<mere_document_lanes::SmolwebDocumentSession>()
-                            .is_some_and(|document| {
-                                let document = document.document();
-                                document.reading_preferences()
-                                    != lanes_preferences(host.reading_preferences)
-                                    || document.color_mode() != host.color_mode
-                            })
-                });
-            if stale {
-                if let Some(controller) = self
-                    .pool
-                    .content_mut(&key)
-                    .and_then(PeltContent::document_mut)
-                {
-                    let session = controller.session_mut();
-                    if let Some(reader) = session
-                        .as_any()
-                        .downcast_mut::<mere_document_lanes::ReaderDocumentSession>()
-                    {
-                        let _ = reader
-                            .set_reading_preferences(lanes_preferences(host.reading_preferences));
-                        reader.set_color_mode(host.color_mode);
-                    } else if let Some(document) = session
-                        .as_any()
-                        .downcast_mut::<mere_document_lanes::SmolwebDocumentSession>(
-                    ) {
-                        let document = document.document_mut();
-                        let _ = document
-                            .set_reading_preferences(lanes_preferences(host.reading_preferences));
-                        document.set_color_mode(host.color_mode);
-                    }
-                }
-            }
+            self.sync_appearance(&key, &host);
             let (r, scale) = (host.surface.rect, host.scale_factor);
             arranged.push((
                 host.surface.id,

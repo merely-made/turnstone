@@ -37,6 +37,9 @@ use crate::shell_services::{ShellChromeConfig, ThemeMode};
 pub struct ChromeSettings {
     theme_id: Option<String>,
     theme_mode: Option<String>,
+    page_colors: bool,
+    reader_colors: pandect::ReaderColors,
+    document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
     presentation: Option<tabard::ThemePresentation>,
     /// Under `System`, `presentation` is the dark reading and this the light
     /// one; the shell picks between them by the OS preference.
@@ -111,6 +114,13 @@ impl ChromeSettings {
                 .as_ref()
                 .map(|choice| catalog.interface_font_properties(&choice.fonts))
                 .unwrap_or_default(),
+            page_colors: settings.page_colors,
+            reader_colors: settings.reader_colors,
+            document_palettes: match &resolved {
+                Some(choice) => std::sync::Arc::new(
+                    crate::shell_services::DocumentPalettes::resolve(Some(choice))),
+                None => crate::shell_services::DocumentPalettes::built_in(),
+            },
             presentation: resolved.map(|r| r.presentation),
             light_presentation: light.map(|r| r.presentation),
             ui_zoom: settings.ui_zoom,
@@ -171,6 +181,9 @@ impl ChromeSettings {
         chrome.appearance.theme_id = self.theme_id.clone();
         chrome.appearance.theme_mode = ThemeMode::from_setting(self.theme_mode());
         chrome.appearance.ui_zoom = self.ui_zoom();
+        chrome.appearance.page_colors = self.page_colors;
+        chrome.appearance.reader_colors = self.reader_colors;
+        chrome.appearance.document_palettes = self.document_palettes.clone();
         chrome.appearance.theme_presentation = match &self.light_presentation {
             Some(light) if !chrome.appearance.system_dark => Some(light.clone()),
             _ => self.presentation.clone(),

@@ -25,16 +25,38 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 32);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 32);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 35);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 34);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 34);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 37);
     // UI zoom and cascade budget are number controls.
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
-    assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 10);
-    // Six shared built-ins plus the Turnstone default, five mode choices,
+    assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 11);
+    // Two Reader colours, six shared built-ins plus the Turnstone default, five mode choices,
     // and four shellbar edges are controlled choices in the actual pane; the
     // Omnibar adds two Enter choices twice and seven provider choices (D22).
-    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 27);
+    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 29);
+}
+
+#[test]
+fn page_and_reader_choices_apply_independently_and_reopen() {
+    let root = tempfile::tempdir().unwrap();
+    let path = pandect::application_settings_path(root.path());
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(&path, r#"{"theme_id":"theme:merely","theme_mode":"dark"}"#).unwrap();
+    let provider = ApplicationSettingsProvider::load(root.path()).unwrap();
+    let live = LiveSettingsHandle::from_provider(provider);
+    let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
+    assert!(live.snapshot().page_colors);
+    assert_eq!(live.snapshot().reader_colors, pandect::ReaderColors::Theme);
+    pane.runner.update(|s| apply_value(s, "appearance.reader_colors", SettingValue::Text("warm".into())));
+    assert_eq!(live.snapshot().reader_colors, pandect::ReaderColors::Warm);
+    assert!(live.snapshot().page_colors);
+    pane.runner.update(|s| apply_value(s, "appearance.page_colors", SettingValue::Boolean(false)));
+    assert!(!live.snapshot().page_colors);
+    let reopened = ApplicationSettingsProvider::load(root.path()).unwrap();
+    assert!(!reopened.settings().page_colors);
+    assert_eq!(reopened.settings().reader_colors, pandect::ReaderColors::Warm);
+    assert_eq!(reopened.settings().theme.as_ref().unwrap().theme_id, "theme:merely");
 }
 
 #[test]
@@ -135,6 +157,11 @@ fn saved_same_identity_waits_for_explicit_apply_and_reopens_latest_definition() 
         apply_value(state, "theme.mode", SettingValue::Text("dark".into()));
     });
     let applied = live.snapshot();
+    assert_eq!(
+        applied.document_palettes.dark,
+        crate::shell_services::DocumentPalettes::built_in().dark,
+        "authored chrome borrows default document colours"
+    );
     let persisted = std::fs::read(pandect::application_settings_path(root.path())).unwrap();
     theme.mode_sheets.insert(
         "dark".into(),

@@ -471,6 +471,19 @@ impl Shell {
     }
 }
 
+/// A file: navigation has no response header. Supply the same MIME to the
+/// routing policy and the chosen engine, without overriding a received type.
+pub(super) fn local_page_mime(address: &str) -> Option<&'static str> {
+    if !address.starts_with("file://") {
+        return None;
+    }
+    let path = url::Url::parse(address).ok()?.to_file_path().ok()?;
+    match smolweb_file_mime(&path) {
+        mime @ ("text/plain" | "text/html") => Some(mime),
+        _ => None,
+    }
+}
+
 fn smolweb_file_mime(path: &std::path::Path) -> &'static str {
     match path
         .extension()

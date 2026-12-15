@@ -64,6 +64,29 @@ fn make_owner(root: &Path) -> SharedApplicationSettingsOwner {
 }
 
 #[test]
+fn page_and_reader_edits_guard_the_same_appearance_revision() {
+    let temporary = tempfile::tempdir().unwrap();
+    let mut owner = make_owner(temporary.path());
+    let before = settings_snapshot(&owner);
+    let pages = "appearance.page_colors";
+    let reader = "appearance.reader_colors";
+    assert_eq!(spec_guard(&before, pages), spec_guard(&before, "theme.mode"));
+    assert_eq!(spec_guard(&before, reader), spec_guard(&before, pages));
+    let warm = |snapshot| write_request(snapshot, "reader", reader, SettingValue::Text("warm".into()));
+    let edit = write_request(&before, "pages", pages, SettingValue::Boolean(false));
+    assert!(matches!(owner.apply_revisioned(edit), RevisionedWriteOutcome::Committed(_)));
+    let next = settings_snapshot(&owner);
+    assert_eq!(domain_revision(&next, APPEARANCE), domain_revision(&before, APPEARANCE) + 1);
+    assert!(matches!(owner.apply_revisioned(warm(&before)), RevisionedWriteOutcome::Conflict { .. }));
+    let invalid = write_request(&next, "unknown", reader, SettingValue::Text("other".into()));
+    assert!(matches!(owner.apply_revisioned(invalid), RevisionedWriteOutcome::Validation { .. }));
+    assert!(matches!(owner.apply_revisioned(warm(&next)), RevisionedWriteOutcome::Committed(_)));
+    let after = settings_snapshot(&owner);
+    assert_eq!(spec_guard(&after, "ui.zoom"), spec_guard(&before, "ui.zoom"));
+    assert_eq!(domain_revision(&after, APPEARANCE), domain_revision(&before, APPEARANCE) + 2);
+}
+
+#[test]
 fn history_settings_bind_to_an_independent_durable_revision() {
     let temporary = tempfile::tempdir().unwrap();
     let mut owner = make_owner(temporary.path());

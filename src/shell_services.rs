@@ -103,6 +103,10 @@ pub struct AppearanceConfig {
     pub theme_id: Option<String>,
     /// The base light/dark family for host-owned surfaces.
     pub theme_mode: ThemeMode,
+    pub page_colors: bool,
+    pub reader_colors: pandect::ReaderColors,
+    /// Applied together with the chrome, never re-read from disk at paint time.
+    pub document_palettes: std::sync::Arc<DocumentPalettes>,
     /// Scale for retained UI surfaces, constrained by the application store's
     /// 0.5..=3.0 setting contract.
     pub ui_zoom: f32,
@@ -240,6 +244,8 @@ mod browser_chords;
 pub use browser_chords::{BrowserChords, BrowserCommand, ChordKey, KeyChord, NamedChordKey};
 #[path = "shell_services/appearance_config_tabard_mode.rs"]
 mod appearance_config_tabard_mode;
+mod document_palettes;
+pub use document_palettes::DocumentPalettes;
 #[path = "shell_services/impl_default_for_appearance_config.rs"]
 mod impl_default_for_appearance_config;
 #[path = "shell_services/impl_default_for_omnibar_config.rs"]

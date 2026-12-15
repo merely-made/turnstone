@@ -50,6 +50,12 @@ const THEME_MODE_OPTIONS: [(&str, &str); 5] = [
     ("hc_dark", "High contrast dark"),
 ];
 
+const READER_COLORS: [(&str, &str); 2] = [("theme", "Theme"), ("warm", "Warm")];
+
+fn appearance_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
+    a.theme != b.theme || a.page_colors != b.page_colors || a.reader_colors != b.reader_colors
+}
+
 const SHELLBAR_EDGE_OPTIONS: [(&str, &str); 4] = [
     ("left", "Left"),
     ("right", "Right"),
@@ -376,6 +382,24 @@ impl SettingsProvider for ApplicationSettingsProvider {
         let mut specs = self.theme_specs();
         specs.extend(vec![
             SettingSpec {
+                id: "appearance.page_colors".into(),
+                label: "Theme colours on pages without their own".into(),
+                scope: SettingScope::Application,
+                movement: SettingMovement::LocalOnly,
+                mutability: SettingMutability::Live,
+                security: SettingSecurity::Ordinary,
+                control: SettingControl::Toggle,
+                value: SettingValue::Boolean(self.settings.page_colors),
+            },
+            Self::application_choice_spec(
+                "appearance.reader_colors", "Reader colours",
+                match self.settings.reader_colors {
+                    pandect::ReaderColors::Theme => "theme",
+                    pandect::ReaderColors::Warm => "warm",
+                },
+                &READER_COLORS, SettingMovement::LocalOnly,
+            ),
+            SettingSpec {
                 id: "ui.zoom".into(),
                 label: "UI zoom".into(),
                 scope: SettingScope::Application,
@@ -449,6 +473,14 @@ impl SettingsProvider for ApplicationSettingsProvider {
             return Ok(());
         }
         match (setting_id, value) {
+            ("appearance.page_colors", SettingValue::Boolean(on)) => candidate.page_colors = on,
+            ("appearance.reader_colors", SettingValue::Text(value)) => {
+                candidate.reader_colors = match value.as_str() {
+                    "theme" => pandect::ReaderColors::Theme,
+                    "warm" => pandect::ReaderColors::Warm,
+                    _ => return Err(invalid_choice(setting_id, &value, &READER_COLORS)),
+                };
+            },
             ("theme.id", SettingValue::Text(value)) => {
                 if let Some(error) = &self.theme_catalog.error {
                     return Err(SettingsError::Storage(error.clone()));
@@ -524,7 +556,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
                     message: format!("expected Number in 1..=16, got {other:?}"),
                 });
             },
-            ("theme.id" | "theme.mode", other) => {
+            ("theme.id" | "theme.mode" | "appearance.reader_colors", other) => {
                 return Err(SettingsError::InvalidValue {
                     setting_id: setting_id.into(),
                     message: format!("expected Text, got {other:?}"),
@@ -542,9 +574,9 @@ impl SettingsProvider for ApplicationSettingsProvider {
                     message: format!("expected Text, got {other:?}"),
                 });
             },
-            ("chrome.shellbar.visible", other) => {
+            ("chrome.shellbar.visible" | "appearance.page_colors", other) => {
                 return Err(SettingsError::InvalidValue {
-                    setting_id: "chrome.shellbar.visible".into(),
+                    setting_id: setting_id.into(),
                     message: format!("expected Boolean, got {other:?}"),
                 });
             },

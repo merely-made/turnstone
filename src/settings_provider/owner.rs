@@ -504,7 +504,7 @@ fn guard_for(state: &OwnerState, domain: &str) -> SettingsRevisionGuard {
 }
 
 fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
-    if setting_id.starts_with("theme.") {
+    if setting_id.starts_with("theme.") || setting_id.starts_with("appearance.") {
         Some(APPEARANCE)
     } else if setting_id == "ui.zoom"
         || setting_id.starts_with("chrome.")
@@ -527,7 +527,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
     let durable = state.provider.current_write_base()?;
     let cached = state.provider.settings();
     let changed = [
-        (APPEARANCE, cached.theme != durable.theme),
+        (APPEARANCE, super::appearance_differs(cached, &durable)),
         (SHELL_CHROME, super::shell_chrome_differs(cached, &durable)),
         (BEHAVIORS, cached.cascade_budget != durable.cascade_budget),
         (HISTORY, cached.document_history != durable.document_history),

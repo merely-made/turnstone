@@ -133,6 +133,7 @@ fn reader_placements_share_source_and_retain_independent_scroll_after_hide() {
                 scale_factor: 2.,
                 reading_preferences: Default::default(),
                 reading_anchor: None,
+                colors: Default::default(),
                 color_mode: mere_document_lanes::ModeProfile::LIGHT,
             },
             HostPlacement {
@@ -149,6 +150,7 @@ fn reader_placements_share_source_and_retain_independent_scroll_after_hide() {
                     column_em: 32,
                 },
                 reading_anchor: None,
+                colors: Default::default(),
                 color_mode: mere_document_lanes::ModeProfile::DARK,
             },
         ]

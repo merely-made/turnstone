@@ -425,17 +425,15 @@ impl Shell {
         } else {
             self.app.focus
         };
-        let color_mode = self
-            .app
-            .shell_chrome_config()
-            .appearance
-            .tabard_mode()
-            .profile();
+        let appearance = &self.app.shell_chrome_config().appearance;
+        let color_mode = appearance.tabard_mode().profile();
+        let colors = content_pool::PlacementColors::for_appearance(appearance);
         // Surface plans and native pointer positions are physical pixels; the
         // pool places content in layout pixels at its window's scale.
         let placement = |surface: crate::surface::Surface, window, active, scale| {
             let mut host = HostPlacement::for_focus(surface, window, active, focus, scale);
             host.color_mode = color_mode;
+            host.colors = colors.clone();
             host.reading_preferences = self.app.reading.for_surface(surface, window);
             host.reading_anchor = self
                 .app

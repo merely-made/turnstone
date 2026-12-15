@@ -58,6 +58,11 @@ pub(super) fn prepare_content_controller(
             spawn = spawn.with_content_type(content_type);
         }
     }
+    if spawn.content_type.is_none()
+        && let Some(mime) = crate::shell::gestures::local_page_mime(url)
+    {
+        spawn = spawn.with_content_type(mime);
+    }
     let mut config =
         pelt_core::PeltControllerConfig::from_request(engine_id, spawn).with_host_history();
     if config.request.body.is_some() {

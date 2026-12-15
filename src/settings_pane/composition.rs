@@ -415,6 +415,8 @@ pub(super) fn owner_token(
 fn setting_domains(setting_id: &str) -> &'static [&'static str] {
     if setting_id.starts_with("theme.") {
         &["appearance-choice", "theme-catalog"]
+    } else if setting_id.starts_with("appearance.") {
+        &["appearance-choice"]
     } else if setting_id == "ui.zoom" || setting_id.starts_with("chrome.") {
         &["shell-chrome"]
     } else if setting_id.starts_with("behaviors.") {

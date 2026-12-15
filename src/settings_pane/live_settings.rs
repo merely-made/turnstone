@@ -182,6 +182,7 @@ impl LiveSettingsHandle {
             next.theme_id = state.snapshot.theme_id.clone();
             next.theme_mode = state.snapshot.theme_mode.clone();
             next.presentation = state.snapshot.presentation.clone();
+            next.document_palettes = state.snapshot.document_palettes.clone();
             next.light_presentation = state.snapshot.light_presentation.clone();
             next.typography = state.snapshot.typography.clone();
             next.interface_font_properties = state.snapshot.interface_font_properties.clone();

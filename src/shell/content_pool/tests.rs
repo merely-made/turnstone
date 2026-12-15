@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 use super::*;
+
+#[path = "tests/paper.rs"]
+mod paper;
 use crate::surface::{Rect, SurfaceKind};
 use pelt_core::{PeltController, PeltControllerConfig, PeltRoute, PeltRouteSource, PeltRouteState};
 

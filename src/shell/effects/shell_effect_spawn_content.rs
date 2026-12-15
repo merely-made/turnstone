@@ -281,7 +281,8 @@ impl Shell {
                     view: None,
                     node: None,
                     address: url.clone(),
-                    content_type: fetched.and_then(|document| document.content_type.clone()),
+                    content_type: fetched.and_then(|document| document.content_type.clone())
+                        .or_else(|| crate::shell::gestures::local_page_mime(&url).map(str::to_owned)),
                     // The settings row: a sidecar viewer override pins the
                     // route, so a respawn lands on the chosen lane.
                     pinned_engine: pinned,

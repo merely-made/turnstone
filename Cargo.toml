@@ -388,6 +388,9 @@ grafting = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "ma
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 [dev-dependencies]
+# Assert Genet system colours against the actual built-in Tabard papers.
+livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
 accesskit_consumer = ">=0.39.1"
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
