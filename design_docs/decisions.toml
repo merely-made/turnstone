@@ -332,6 +332,14 @@ area = "chrome"
 summary = "protect the location and trust warning before overflowing commands"
 draws_on = ["graphshell-synthesis D10", "graphshell-synthesis D20"]
 
+[decisions."graphshell-synthesis D70"]
+title = "The co-op run waits for the merge (Mark, 2026-12-14)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "the extended co-op baseline runs after the merge at pinned commits; no runner or branch mode is built for the branch"
+amends = ["graphshell-synthesis D65"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

@@ -429,6 +429,12 @@ Recorded on main as D34 the same day; renumbered D69 when main was merged into t
 
   Links: area chrome · draws on graphshell-synthesis D10 · draws on graphshell-synthesis D20 · summary protect the location and trust warning before overflowing commands
 
+- **D70. The co-op run waits for the merge (Mark, 2026-12-14).**
+
+Mark was asked how the iMac co-op run gets past the harness's freeze checks, where `freeze.py` requires Graphshell's HEAD to equal the commit Turnstone's lock pins, allows no patched path suppliers and runs cargo itself, and was offered a look-only runner beside the harness or a branch mode in `freeze.py`, and chose “Wait for the merge”. The extended co-op baseline of D65 runs once the branches are on `main` at pinned commits, through the harness as it is. Until then kept pages, the kept copy and kept links stay unit-tested and unseen in a window.
+
+  Links: area testing · amends graphshell-synthesis D65 · plans graphshell-synthesis P3 · summary the extended co-op baseline runs after the merge at pinned commits; no runner or branch mode is built for the branch
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -903,3 +909,4 @@ The default in-process build cannot spawn that test peer.
   - **The bar in main's responsive row (D69).** Main rebuilt the bar as one list of icon commands that fold into `Panes` when the row runs short ([toolbar.rs](../src/chrome_view/toolbar.rs)). The branch's bar rulings are in that list: the Drawer button on compact and regular bars (D54, D62), the wide bar's `Show history` button and no Trail button (D47), and Inspect on a wide bar with the Rail off.
   - **Readings built and not ruled.** The row draws icons only, so the Drawer button uses the Inspect glyph and `Show history` the Trail glyph. The address zone's drag strips show only while every command has its own button: on a tiny or collapsed bar, or once the row displaces a command, the location takes the room (main's test asks for 132 px of address at 420 px, and the strips took 4). Main recorded its responsive-row ruling as D34; it is D69 here.
   - **Checks.** Lib tests 1955 passed, 0 failed, 17 ignored on O-PC; 1951 passed, 0 failed, 14 ignored on iMac-M4; `cargo clippy --workspace --all-targets` exits 0 on iMac-M4; Cambium's `cambium` lib 514 passed on iMac-M4. Headed on O-PC: `drawer_dock`, `overview_drawer`, `overmap_o3`, `facet_fork` and scratch `regular_drawer` pass. Receipts under "Onto the Cambium split".
+  - **Co-op run (D70).** Ruled the same day: the run waits for the merge, so nothing more is built for D65 on the branch. The baseline at pinned commits is a step of the final merge.
