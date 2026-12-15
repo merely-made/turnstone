@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 
-use mere_surface_api::settings::{
+use surface_api::settings::{
     CommittedSettingsWrite, RevisionedSettingSpec, RevisionedSettingsProvider,
     RevisionedSettingsSnapshot, RevisionedSettingsWriteRequest, RevisionedWriteOutcome,
     SettingControl, SettingSpec, SettingValue, SettingsOwnerIncarnation, SettingsRevisionGuard,

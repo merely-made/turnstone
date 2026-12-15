@@ -16,7 +16,7 @@ use knot_document::{
     DocumentFormat, KNOT_DOCUMENT_CSS, KnotDocumentSession, KnotDocumentSurfaceState,
     knot_document_descriptor, knot_document_view_with_highlighting,
 };
-use mere_surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
+use surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
 use serde::{Deserialize, Serialize};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
@@ -253,7 +253,7 @@ mod tests {
             .expect("generic unavailable surface");
         assert_eq!(
             pane.availability(),
-            mere_surface_api::SurfaceAvailability::Unavailable(SurfaceUnavailableReason::Absent)
+            surface_api::SurfaceAvailability::Unavailable(SurfaceUnavailableReason::Absent)
         );
     }
 

@@ -15,7 +15,7 @@ use cambium::reactive_diagnostics::{
     CauseRelation, DiagnosticDetails, DiagnosticKind, Producer, ProducerRef,
 };
 
-use mere_surface_api::settings::{
+use surface_api::settings::{
     CommittedSettingsWrite, RevisionedSettingSpec, RevisionedSettingsProvider,
     RevisionedSettingsSnapshot, RevisionedSettingsWriteRequest, RevisionedWriteOutcome,
     SettingValue, SettingsDomainRevision, SettingsError, SettingsOwnerIncarnation,
@@ -272,7 +272,7 @@ impl SettingsProvider for SharedApplicationSettingsOwner {
     fn describe(
         &self,
         reference: &SettingsRef,
-    ) -> Result<Vec<mere_surface_api::settings::SettingSpec>, SettingsError> {
+    ) -> Result<Vec<surface_api::settings::SettingSpec>, SettingsError> {
         let mut state = self.inner.borrow_mut();
         observe_durable_settings(&mut state)?;
         state.provider.describe(reference)

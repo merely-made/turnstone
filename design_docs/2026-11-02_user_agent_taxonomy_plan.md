@@ -86,7 +86,7 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 - **D25. built-in PDF content class; print stays out (Mark, 2026-12-12).** Mark: "PDF viewing in scope as a built-in turnstone.pdf content class (find, zoom, page navigation, and clip support across all engines); Print stays out of scope" (fork F7). PDF viewing does not rely on an engine's private chrome. See O22.
   Links: area user agent · summary built-in turnstone.pdf content class across engines while print stays out
 
-- **D26. Compass cues (Mark, 2026-12-13).** Refines D19. "Single chevron for page history, accent double chevron for Trail, mirrored on Forward." See `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md`.
+- **D26. Compass cues (Mark, 2026-12-13).** Refines D19. "Single chevron for page history, accent double chevron for Trail, mirrored on Forward." See `cambium/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md`.
   Links: area user agent · amends user-agent-taxonomy D19 · summary page and Trail cues in both directions
 
 ## Open work

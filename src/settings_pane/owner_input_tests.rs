@@ -5,7 +5,7 @@ use super::super::*;
 use cambium::composition_scheduler::{DependencyStamp, InputVector, LocalInputStamp};
 use cambium::reactive_diagnostics::ProducerRef;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
-use mere_surface_api::settings::SettingsOwnerIncarnation;
+use surface_api::settings::SettingsOwnerIncarnation;
 
 const SETTING_ID: &str = "chrome.shellbar.visible";
 

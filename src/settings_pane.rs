@@ -20,7 +20,7 @@ use cambium::{
 };
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
-use mere_surface_api::settings::{SettingSpec, SettingValue, SettingsProjection};
+use surface_api::settings::{SettingSpec, SettingValue, SettingsProjection};
 use pandect::{ApplicationSettings, ShellbarEdge};
 use workbench::SettingsRef;
 

@@ -10,7 +10,7 @@
 use super::Shell;
 use cambium_genet_winit_host::{CloseRequest, HostOptions, WindowFrame, WinitHost};
 use cambium_rootstock::IdlePolicy;
-use mere_surface_api::settings::RevisionedSettingsProvider;
+use surface_api::settings::RevisionedSettingsProvider;
 use std::sync::Arc;
 use tabard_workshop::{
     WorkshopState,

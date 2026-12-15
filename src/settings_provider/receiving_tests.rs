@@ -8,7 +8,7 @@ use super::{
     APPLICATION_REFERENCE, ApplicationSettingsProvider, SettingsBinding, SettingsBindingError,
     SharedApplicationSettingsOwner, WriteDisposition,
 };
-use mere_surface_api::settings::{
+use surface_api::settings::{
     RevisionedSettingsProvider, RevisionedSettingsSnapshot, RevisionedWriteOutcome, SettingValue,
 };
 use pandect::{ApplicationSettings, application_settings_path};

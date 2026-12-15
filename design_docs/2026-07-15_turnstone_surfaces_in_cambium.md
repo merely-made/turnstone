@@ -260,7 +260,7 @@ new Forms family remains a separate gate.
 The numbered F5 scope ruling lives in
 `genet/design_docs/2026-10-07_forms_value_validation_submission_plan.md`.
 Mere owns the field representation and F6 accessibility-leaf projection in
-`mere/design_docs/cambium_docs/technical_architecture/genet-compatibility.md`.
+`cambium/design_docs/cambium_docs/technical_architecture/genet-compatibility.md`.
 
 This bounded pass updates Knot field selectors, Sky's field lookup and the
 attachment of existing Sky/Publish labels for explicit Cambium app textboxes.

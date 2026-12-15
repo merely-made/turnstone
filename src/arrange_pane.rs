@@ -43,7 +43,7 @@ use cartography::canvas::controls::CanvasCommand;
 use cartography::canvas::physics_controls::{SPEED_PRESETS, TwoLawGrouping, TwoLawMix, TwoStageSchedule};
 use cartography::canvas::physics_form::{Control, FieldId, PhysicsForm, Readback};
 use cartography::canvas::{CANVAS_LAYOUT_STRATEGIES, PhysicsOverlay};
-use mere_surface_api::settings::{
+use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue,
 };

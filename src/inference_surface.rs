@@ -17,7 +17,7 @@ use cambium::{
 };
 use distillery::inference_protocol::{RunStateV1, RunV1};
 use genet_scripted_dom::NodeId;
-use mere_surface_api::{
+use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
 };
 use serde::{Deserialize, Serialize};

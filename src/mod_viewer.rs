@@ -17,7 +17,7 @@ use cambium::{
 };
 use genet_scripted_dom::NodeId;
 use kernel::graph::Graph;
-use mere_surface_api::{
+use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
     SurfaceSourceShape, SurfaceUnavailableReason,
 };

@@ -374,7 +374,7 @@ impl Shell {
             .iter()
             .filter(|(_, pane)| {
                 pane.descriptor().surface_id
-                    == mere_surface_api::SurfaceId::from(crate::inference_surface::SOURCE_SCHEMA)
+                    == surface_api::SurfaceId::from(crate::inference_surface::SOURCE_SCHEMA)
             })
             .map(|(id, _)| id)
             .collect();

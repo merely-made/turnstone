@@ -13,7 +13,7 @@ use cambium::composition::{
     CompositionError, CompositionLimits, CompositionTransaction, ContainerKey, ContainerKind,
     PlacementLocation, PlacementNode,
 };
-use mere_surface_api::settings::SettingSpec;
+use surface_api::settings::SettingSpec;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 

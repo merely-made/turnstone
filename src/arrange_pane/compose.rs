@@ -14,7 +14,7 @@
 use cartography::canvas::physics_form::{
     Command, Control, Field, FieldId, FormAction, Readback, Section,
 };
-use mere_surface_api::settings::{SettingControl, SettingValue};
+use surface_api::settings::{SettingControl, SettingValue};
 
 use super::{
     ArrangeIntent, ArrangeState, ArrangeView, apply_button, choice_control, choice_row, el,

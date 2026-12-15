@@ -32,7 +32,7 @@ use jiff::{
     civil::{Date, Time},
     tz::TimeZone,
 };
-use mere_surface_api::{ProviderId, SourceKindId, SurfaceDescriptor, SurfaceId};
+use surface_api::{ProviderId, SourceKindId, SurfaceDescriptor, SurfaceId};
 use serde::{Deserialize, Serialize};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
@@ -448,7 +448,7 @@ impl Default for SkySurfaceProvider {
                 provider_id: ProviderId::from("turnstone"),
                 surface_id: SurfaceId::from(SURFACE_ID),
                 label: "Sky".into(),
-                accepted_source: mere_surface_api::SurfaceSourceShape::One(SourceKindId::from(
+                accepted_source: surface_api::SurfaceSourceShape::One(SourceKindId::from(
                     SOURCE_SCHEMA,
                 )),
             },
@@ -503,7 +503,7 @@ impl SurfaceProvider for SkySurfaceProvider {
         Ok(Box::new(RunnerSurfaceSession::new(
             self.descriptor.clone(),
             runner,
-            |_state: &view::SkySurfaceState| mere_surface_api::SurfaceAvailability::Available,
+            |_state: &view::SkySurfaceState| surface_api::SurfaceAvailability::Available,
             |state: &mut view::SkySurfaceState, viewport| state.set_viewport(viewport),
             |_action: ()| Vec::new(),
         )))

@@ -7,7 +7,7 @@ use cambium::composition_scheduler::{
     CompositionInputError, CompositionInputQueue, CompositionInputs,
 };
 use cambium::{SettingRowSession, SettingRowSnapshot, composition::ComponentKey};
-use mere_surface_api::settings::{
+use surface_api::settings::{
     RevisionedSettingsProvider, RevisionedSettingsSnapshot, SettingsProvider,
 };
 use std::{

@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use cambium::{DomHandle, RetainedSurfaceSession};
-use mere_surface_api::SurfaceDescriptor;
+use surface_api::SurfaceDescriptor;
 use redshank_model::{FeedEpisodeFacts, ItemId, LibraryItem, MediaSource};
 use redshank_surfaces::surface_api::{EPISODE_SOURCE_KIND, compact_descriptor, compact_stylesheet};
 use redshank_surfaces::{

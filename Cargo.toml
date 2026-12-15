@@ -6,9 +6,9 @@
 # cdylib and the `turnstone` `[[bin]]` the same output name and collide on
 # `turnstone.pdb` in the shared target directory (cargo#6313).
 #
-# `ports/pelt` and `ports/tabard/desktop` are the Pelt and Tabard binaries, from Mere
-# (engine split D36): their libraries are Graphshell's (`pelt-desktop`,
-# `tabard-workshop`) or still Mere's (`pelt-core`).
+# Turnstone owns the Pelt and Tabard binaries (`ports/pelt` and
+# `ports/tabard/desktop`). Cambium supplies `pelt-core`, `pelt-desktop`
+# and `tabard-workshop`.
 members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
     # The reference app from Mere (engine split D23, D104): Mere's subpaths kept.
     "ports/graphshell",
@@ -295,8 +295,8 @@ url = "2.5"
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 genet-winit = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-# The view toolkit (rung 5 slice D, the toolkit adoption): cambium (the xilem
-# fork) + sprigging (its custom-paint leaves, incl. the data_grid and GraphCanvas
+# The view toolkit: Cambium over Meristem (the xilem_core fork)
+# and Sprigging (custom-paint leaves, including the data_grid and GraphCanvas
 # a Roster grid and a Gloss minimap swatch need). Git dep on cambium.git so the
 # gitignored local patch applies, like genet. Rung 3's hand-built ScriptedDom
 # chrome migrates onto this over time; panes that need a grid or a paint leaf
@@ -309,9 +309,9 @@ sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main
 # and the product-surface admission vocabulary. The boundary plan (P1) split
 # that crate by authority; every one of turnstone's uses was this half, so the
 # raw Genet remainder is no longer a dependency at all.
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 # The extracted split/tab contract. It now carries the tile seam turnstone
-# names for splits and settings refs, and moved to mere with Cambium (P3).
+# names for splits and settings refs, and lives in Cambium.
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["serde"] }
 # Chromium surface-engine adapter. `weld-engine` is the neutral inker bridge;
 # the CEF runtime remains opt-in because it carries a bundled browser runtime.
@@ -492,7 +492,6 @@ scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 incipit = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-mere-surface-api = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 hest = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }

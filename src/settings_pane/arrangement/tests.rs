@@ -5,7 +5,7 @@ use cambium::composition::{
     ComponentDescriptor, ComponentKey, ComponentKind, Composition, CompositionEdit,
     CompositionLimits, CompositionTransaction, ContainerKey, ContainerKind, PlacementNode,
 };
-use mere_surface_api::settings::{
+use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingScope, SettingSecurity, SettingValue,
 };
 use serde_json::{Value, json};

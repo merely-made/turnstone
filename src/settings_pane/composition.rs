@@ -22,7 +22,7 @@ use cambium::composition_scheduler::{
     DependencyStamp, InputVector, LocalInputStamp,
 };
 use cambium::{LifecycleEventSink, RetainedComposition, el, setting_row};
-use mere_surface_api::settings::SettingSpec;
+use surface_api::settings::SettingSpec;
 use serde_json::{Value, json};
 
 use super::{APPLICATION_REFERENCE, SettingsState, SettingsView, apply_value};

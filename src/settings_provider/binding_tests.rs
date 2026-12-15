@@ -6,7 +6,7 @@
 
 use std::collections::VecDeque;
 
-use mere_surface_api::settings::{
+use surface_api::settings::{
     CommittedSettingsWrite, RevisionedSettingSpec, RevisionedSettingsProvider,
     RevisionedSettingsSnapshot, RevisionedSettingsWriteRequest, RevisionedWriteOutcome,
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,

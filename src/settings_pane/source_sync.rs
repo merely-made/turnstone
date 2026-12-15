@@ -6,7 +6,7 @@ use super::{
     *,
 };
 use cambium::{SettingRowPhase, SettingRowSession, composition::ComponentKey};
-use mere_surface_api::settings::{RevisionedSettingsSnapshot, SettingSpec};
+use surface_api::settings::{RevisionedSettingsSnapshot, SettingSpec};
 use std::collections::BTreeMap;
 
 pub(super) fn target(

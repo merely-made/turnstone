@@ -12,7 +12,7 @@ use cambium::{
     SurfaceViewport, el, lens,
 };
 use genet_scripted_dom::NodeId;
-use mere_surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
+use surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
 use redshank_model::{CaptureAnchor, ItemId};
 use redshank_surfaces::{
     CompactCommand, CompactPlayerState, FullView, ItemRow, ListenPane, NoteRowActions, NoteSummary,

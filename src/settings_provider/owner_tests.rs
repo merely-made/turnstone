@@ -9,7 +9,7 @@ use std::path::Path;
 
 use apparatus_core::{RetentionLimits, RunId, SourceBootId};
 use cambium::reactive_diagnostics::{DiagnosticKind, ReactiveDiagnosticEvent};
-use mere_surface_api::settings::{
+use surface_api::settings::{
     RevisionedSettingsProvider, RevisionedSettingsSnapshot, RevisionedSettingsWriteRequest,
     RevisionedWriteOutcome, SettingValue, SettingsRevisionGuard,
 };

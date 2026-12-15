@@ -20,7 +20,7 @@ use cambium::{
     RunnerSurfaceSession, SurfaceEffect, SurfaceViewport, View, WheelEvent, el,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
-use mere_surface_api::{
+use surface_api::{
     SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape, SurfaceUnavailableReason,
 };
 

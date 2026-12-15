@@ -115,7 +115,7 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
-- 2026-11-02: the archived plan's text still says frisket lives at turnstone's `crates/frisket` (L525-526, L854); it is `mere/crates/cambium/cambium/src/frisket.rs` (`Cargo.toml:151`, "`frisket` went to `cambium::frisket`").
+- 2026-11-02: the archived plan's text still says frisket lives at turnstone's `crates/frisket` (L525-526, L854); it is `cambium/crates/cambium/cambium/src/frisket.rs` (`Cargo.toml:151`, "`frisket` went to `cambium::frisket`").
 - 2026-11-02: rung 8 has code (`src/place.rs`, `src/place/`, `src/place_service.rs`) though the module map says `place` is absent.
 - 2026-11-02: source size is enforced in CI (`scripts/check_source_size.py:8`, `LIMIT = 600`; `.github/workflows/boundaries.yml:11`); `Cargo.toml:347` has `default = []`.
 - 2026-11-02: the q-pc handoff's item 4 is answered by the archived resource handoff (done-conditions applied; its three-lane tail is in the unusual protocols plan).

@@ -61,7 +61,7 @@ Mark, 2026-11-14: “the embeddable producers + frame, which should be able to d
 | Capability by platform | The evidence for a capability in that host environment. |
 | Producer by pattern | The evidence that a producer supports a snapshot card, live tile, input, accessibility subtree with actions, lens, one node at two sizes, physics body, or detach and reattach as a pane. |
 
-Both tables distinguish library API, adapter forwarding, Turnstone consumption and executed consumer evidence. Record platform and producer support per cell. The shared composition brief (`graphshell/design_docs/cambium_docs/research/2026-10-06_app_composition_brief.md`, AC1–AC12) owns the underlying host and mount contracts. The first native proof would detach a live pane, attach it to another compatible host, and show that the same producer session still renders and takes input. That proof is open.
+Both tables distinguish library API, adapter forwarding, Turnstone consumption and executed consumer evidence. Record platform and producer support per cell. The shared composition brief (`cambium/design_docs/cambium_docs/research/2026-10-06_app_composition_brief.md`, AC1–AC12) owns the underlying host and mount contracts. The first native proof would detach a live pane, attach it to another compatible host, and show that the same producer session still renders and takes input. That proof is open.
 
 Links: area product · draws on turnstone_engine_adoption D1 · draws on ladder D1 · draws on ladder D5 · draws on ladder D10 · amends graphshell_host D2 · summary runtime producer attachment and evidence by platform and pattern
 

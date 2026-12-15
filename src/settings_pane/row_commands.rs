@@ -3,7 +3,7 @@
 
 use super::*;
 use cambium::{SettingRowEvent, SettingRowFailureKind, SettingRowPhase, composition::ComponentKey};
-use mere_surface_api::settings::{
+use surface_api::settings::{
     RevisionedSettingsSnapshot, RevisionedWriteOutcome, SettingsRevisionGuard,
 };
 

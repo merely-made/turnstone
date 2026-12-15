@@ -20,7 +20,7 @@ fn composition_test_view(state: &SettingsState) -> SettingsView {
         .iter_mut()
         .find(|spec| spec.id == THEME_ID)
         .expect("theme id spec");
-    original.control = mere_surface_api::settings::SettingControl::Text;
+    original.control = surface_api::settings::SettingControl::Text;
     let sibling = SettingSpec {
         id: SIBLING_ID.into(),
         ..original.clone()
@@ -363,7 +363,7 @@ fn wrapper_replacement_hide_and_reveal_keep_original_draft_and_block_hidden_appl
         .into_iter()
         .find(|spec| spec.id == THEME_ID)
         .and_then(|spec| match spec.control {
-            mere_surface_api::settings::SettingControl::Choice { options } => options
+            surface_api::settings::SettingControl::Choice { options } => options
                 .into_iter()
                 .map(|option| option.value)
                 .find(|value| !value.is_empty() && value != &original_value),

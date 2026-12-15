@@ -14,7 +14,7 @@ use cambium::{
 use dramatis_surface::Worker;
 use genet_scripted_dom::NodeId;
 use graphshell_dramatis_pane::{Child, Pane};
-use mere_surface_api::{
+use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
 };
 
