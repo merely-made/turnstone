@@ -236,7 +236,7 @@ impl Row {
                 win.titlebar_insets.left,
                 win.w
                     - win.titlebar_insets.right
-                    - super::window_title_bar::caption_width(state.zoom),
+                    - super::window_title_bar::caption_width(),
             )
         } else {
             (0.0, win.w)

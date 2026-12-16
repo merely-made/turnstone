@@ -124,7 +124,7 @@ fn narrow_controls_fit_between_the_compass_and_captions_at_zoom() {
         let compass = node_with(&chrome, "class", "cambium-scope-controls").unwrap();
         let field = node_with(&chrome, "class", "cambium-scope-location").unwrap();
         let more = node_with(&chrome, "aria-label", "Panes").unwrap();
-        let end = width as f32 - window_title_bar::caption_width(zoom);
+        let end = width as f32 - window_title_bar::caption_width();
         assert!(compass.0 + compass.2 <= field.0 && field.0 + field.2 <= more.0
             && more.0 + more.2 <= end && field.2 >= 32.,
             "{width} at {zoom}: {compass:?} {field:?} {more:?}, end {end}");
@@ -153,4 +153,30 @@ fn a_bottom_toolbar_opens_suggestions_inward() {
     let field = node_with(&chrome, INLINE_ADDRESS_ATTR, "true").unwrap();
     let card = node_with(&chrome, "class", "omni").unwrap();
     assert!(field.1 > 450. && card.1 > 0. && card.1 + card.3 <= field.1, "{field:?} {card:?}");
+}
+
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn caption_buttons_keep_the_toolbar_box_centre_line_and_pitch() {
+    for zoom in [1.0, 1.5] {
+        let mut app = App::test_stub();
+        app.update(Action::OpenAddress("http://example.test/plain".into()));
+        let mut config = app.shell_chrome_config().clone();
+        config.appearance.ui_zoom = zoom;
+        app.set_shell_chrome_config(config);
+        let mut chrome = ChromeSurfaces::new();
+        chrome.sync(&app, &[(0, 1100., 600.)]);
+        let _ = chrome.scene(0, 1100, 600);
+        let command = node_with(&chrome, "aria-label", "Panes").unwrap();
+        let captions = ["minimize", "maximize", "close"]
+            .map(|action| node_with(&chrome, "data-window-action", action).unwrap());
+        for caption in captions {
+            assert_eq!((caption.2, caption.3), (command.2, command.3), "{zoom}: {caption:?}");
+            let (a, b) = (caption.1 + caption.3 / 2.0, command.1 + command.3 / 2.0);
+            assert!((a - b).abs() < 0.6, "{zoom}: caption centre {a}, command centre {b}");
+        }
+        for pair in captions.windows(2) {
+            assert!((pair[1].0 - pair[0].0 - 32.0).abs() < 0.1, "{zoom}: {captions:?}");
+        }
+    }
 }

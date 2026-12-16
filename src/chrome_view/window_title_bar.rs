@@ -3,13 +3,15 @@
 
 use super::*;
 
-pub(super) const CAPTION_BUTTON_WIDTH: f32 = 36.0;
+/// The caption buttons keep the toolbar commands' 30px box and 2px gap.
+const CAPTION_BUTTON_WIDTH: f32 = 30.0;
+const CAPTION_GAP: f32 = 2.0;
 
-pub(super) fn caption_width(zoom: f32) -> f32 {
+pub(super) fn caption_width() -> f32 {
     if cfg!(target_os = "macos") {
         0.0
     } else {
-        3.0 * CAPTION_BUTTON_WIDTH * zoom.min(1.25)
+        3.0 * CAPTION_BUTTON_WIDTH + 2.0 * CAPTION_GAP
     }
 }
 
@@ -77,7 +79,7 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
     Box::new(el::<_, ChromeState, ChromeIntent>("div", bar)
         .attr("class", "turnstone-title-frame")
         .attr("style", format!(
-            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-padding:6px; --titlebar-gap:6px; --turnstone-caption-width:{}px; {}",
-            win.w, CAPTION_BUTTON_WIDTH * state.zoom.min(1.25), win.titlebar_insets.declarations(win.w),
+            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-padding:6px; --titlebar-gap:6px; --turnstone-caption-width:{CAPTION_BUTTON_WIDTH}px; --cambium-title-bar-caption-gap:{CAPTION_GAP}px; {}",
+            win.w, win.titlebar_insets.declarations(win.w),
         )))
 }
