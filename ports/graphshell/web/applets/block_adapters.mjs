@@ -30,6 +30,13 @@ import { fetchBytes } from './verify.mjs';
 const hosts = new WeakSet();
 const TURN_MS = 5000;
 
+// jco lifts a list of numbers as a typed array and a 64-bit integer as a BigInt. JSON has a
+// form for both, but `JSON.stringify` does not choose it.
+const json = value => JSON.stringify(value, (_, v) => {
+  if (ArrayBuffer.isView(v)) return Array.from(v);
+  return typeof v === 'bigint' ? JSON.rawJSON(v.toString()) : v;
+});
+
 const el = (tag, props = {}, ...kids) => {
   const node = Object.assign(document.createElement(tag), props);
   for (const kid of kids) node.append(kid);
@@ -119,7 +126,7 @@ export async function mountBlockAdapters(root, gs, supplied) {
         component_file: entry.component_file, bindings_file: entry.bindings_file,
         bindings_hash: entry.bindings_hash, generated_dir: entry.generated_dir,
       }, 20000);
-      const klass = gs.block_adapter_install(JSON.stringify(result.value.claim));
+      const klass = gs.block_adapter_install(json(result.value.claim));
       runtimes.set(klass, runtime);
       entry.loaded = true;
       transport.installs++;
@@ -166,7 +173,7 @@ export async function mountBlockAdapters(root, gs, supplied) {
       transport.refusals++;
       reply = { err: text };
     }
-    if (runtimes.has(klass)) gs.block_adapter_reply(klass, id, JSON.stringify(reply));
+    if (runtimes.has(klass)) gs.block_adapter_reply(klass, id, json(reply));
   }
 
   function pump() {

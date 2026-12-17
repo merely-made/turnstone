@@ -20,23 +20,13 @@
 //! exactly the shape `RunDenizen` already uses for piccolo.
 
 use std::path::Path;
-use std::time::Duration;
 
-use app_host::{ActionSink, AppScript, Refusal, Watchdog};
+use app_host::{ActionSink, AppScript, Budget, Refusal, watchdog};
 use servitor::Subject;
 use servitor::delegation::DelegationTable;
-use wasmtime::StoreLimitsBuilder;
 
 use crate::action::Action;
 use crate::ring::{self, EnvelopeError};
-
-/// How long a component turn may run before the epoch deadline trips, in
-/// watchdog ticks (5ms each) — generous for a control turn, hard against a
-/// runaway loop.
-const EPOCH_DEADLINE_TICKS: u64 = 200;
-
-/// The memory ceiling one component instance may allocate.
-const MEMORY_CEILING: usize = 64 * 1024 * 1024;
 
 /// The ring gate as an [`ActionSink`]: decode the envelope, classify it, ask
 /// the authority, and queue what passes.
@@ -94,7 +84,7 @@ pub struct ComponentRun {
     pub logs: Vec<String>,
 }
 
-/// Run a resident component: instantiate `app-core` under an epoch-guarded
+/// Run a resident component: instantiate `app-core` on a guarded
 /// engine, `activate`, deliver one `(kind, payload)` event, `deactivate`, and
 /// return what the ring gate accepted. A trap (runaway loop, allocation past
 /// the ceiling) is contained and reported as an `Err`; the host survives.
@@ -120,7 +110,7 @@ pub fn run_bytes(
     payload: &str,
 ) -> Result<ComponentRun, String> {
     let engine = app_host::guarded_engine().map_err(|err| format!("engine: {err}"))?;
-    let _watchdog = Watchdog::start(engine.clone(), Duration::from_millis(5));
+    let _watchdog = watchdog(&engine);
     // What the guest is TOLD it holds (`caps.granted()`): the rings its
     // authority actually covers, so a well-written component skips a feature
     // instead of emitting into a denial.
@@ -130,10 +120,7 @@ pub fn run_bytes(
         bytes,
         RingSink::new(authority.clone(), subject),
         granted,
-        StoreLimitsBuilder::new()
-            .memory_size(MEMORY_CEILING)
-            .build(),
-        Some(EPOCH_DEADLINE_TICKS),
+        Budget::interactive(),
     )
     .map_err(|err| format!("instantiate: {err}"))?;
     script

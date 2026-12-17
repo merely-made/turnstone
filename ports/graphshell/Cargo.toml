@@ -46,7 +46,7 @@ coop = ["native", "web", "muniment/redb", "dep:pollster", "graphshell-client/pum
 coop-window = ["coop", "dep:cambium-desktop", "dep:mien", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
 # One mapping from a surface theme to the sheet painter's roles (`sheet_theme`), for every pane that paints a guest sheet.
 sheet-theme = ["dep:sheet-leaf", "sheet-leaf/surface-theme", "dep:vector-sheet", "dep:cartography"]
-editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:uuid", "uuid/v4"]
+editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:serde", "dep:uuid", "uuid/v4"]
 query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
 # Goal-directed traversal over retained page text and the graph's links: the

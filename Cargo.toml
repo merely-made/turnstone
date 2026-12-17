@@ -263,8 +263,6 @@ genet-didge = { git = "https://github.com/merely-made/genet.git", branch = "main
 # The app-core component host (mere): instantiates the envelope world and
 # backs `emit` with turnstone's ring gate. Optional — the `wasm` feature.
 app-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
-# Store limits for a component instance (the same wasmtime the host uses).
-wasmtime = { version = "51", optional = true }
 # Clip/capture capability, with lightweight Genet extraction reexported.
 gather = { package = "mere-gather", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["clip", "eidetic-bridge", "portable-clip"] }
 genet-static-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -432,7 +430,7 @@ nomadnet = ["dep:retinue"]
 # The wasm participant lane (participant gate B3): an `app-core` component acts
 # through the action envelope, ring-gated per emission. Desktop mod hosts
 # also use Wasmtime, independently of this participant feature.
-wasm = ["dep:app-host", "dep:wasmtime"]
+wasm = ["dep:app-host"]
 # Lua on Didgeridoo drives Turnstone's capability-scoped control scripts. It is kept
 # opt-in so the browser host's ordinary build carries no scripting runtime.
 lua = ["dep:script-engine-api", "dep:genet-didge"]

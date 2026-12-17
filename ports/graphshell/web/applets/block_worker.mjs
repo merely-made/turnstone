@@ -12,9 +12,8 @@
 // worker holds no capability and emits no action; a turn that runs too long is ended by
 // the host's deadline (`runtime.mjs`) and the worker is terminated.
 //
-// The wire mirrors `WorkerAdapter` in `block_editing/worker.rs`: requests and replies are JSON,
-// with snake_case keys; the jco objects use camelCase, so this file converts both ways, and the
-// view's two byte payloads cross as base64 text.
+// `WorkerAdapter` in `block_editing/worker.rs` reads and writes the JSON of the WIT types as
+// jco spells them, so values pass through here as they are.
 
 import { digest, verifyPack, verifyPart, fetchBytes } from './verify.mjs';
 import { wasi } from './wasi.mjs';
@@ -22,49 +21,16 @@ import { wasi } from './wasi.mjs';
 let guest;
 let logs = [];
 
-const b64 = bytes => {
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(text);
-};
-const attrsOut = list => list.map(({ key, value }) => ({ key, value }));
-const attrsIn = list => (list || []).map(({ key, value }) => ({ key, value }));
-const field = f => (f ? { label: f.label, default: f.default } : null);
-
-const blockIn = b => ({
-  class: b.class, body: b.body, attrs: attrsIn(b.attrs), revision: b.revision,
-  selected: Uint32Array.from(b.selected || []), pattern: b.pattern,
-});
-const changeIn = c => ({
-  index: c.index, label: c.label, before: c.before ?? undefined, after: c.after,
-  conflict: !!c.conflict, useUpdate: !!c.use_update,
-});
-const changeOut = c => ({
-  index: c.index, label: c.label, before: c.before ?? null, after: c.after,
-  conflict: c.conflict, use_update: c.useUpdate,
-});
-const claimOut = c => ({
-  class: c.class, source_key: c.sourceKey, source_versions: Array.from(c.sourceVersions),
-  pattern: field(c.pattern),
-  commands: c.commands.map(m => ({ id: m.id, label: m.label, kind: m.kind, arg: field(m.arg) })),
-  views: c.views.map(v => ({ id: v.id, label: v.label })),
-  example: c.example ? { title: c.example.title, body: c.example.body, attrs: attrsOut(c.example.attrs) } : null,
-});
+// jco lowers a `list<u32>` from a typed array.
+const block = b => ({ ...b, selected: Uint32Array.from(b.selected) });
 
 const handlers = {
-  describe: () => claimOut(guest.blockAdapter.describe()),
-  rows: r => guest.blockAdapter.rows(blockIn(r.block)).map(({ index, label }) => ({ index, label })),
-  choices: r => guest.blockAdapter.choices(blockIn(r.block), r.command).map(changeOut),
-  apply: r => attrsOut(guest.blockAdapter.apply(blockIn(r.block), r.command, r.changes.map(changeIn))),
-  run: r => {
-    const out = guest.blockAdapter.run(blockIn(r.block), r.command, r.arg ?? '');
-    return out.tag === 'attrs' ? { attrs: attrsOut(out.val) } : { text: out.val };
-  },
-  view: r => {
-    const ask = { mode: r.ask.mode, width: r.ask.width, selected: r.ask.selected ?? undefined };
-    const v = guest.blockAdapter.view(blockIn(r.block), ask);
-    return { scene: b64(v.scene), sheet: b64(v.sheet), width: v.width, height: v.height, description: v.description };
-  },
+  describe: () => guest.blockAdapter.describe(),
+  rows: r => guest.blockAdapter.rows(block(r.block)),
+  choices: r => guest.blockAdapter.choices(block(r.block), r.command),
+  apply: r => guest.blockAdapter.apply(block(r.block), r.command, r.changes),
+  run: r => guest.blockAdapter.run(block(r.block), r.command, r.arg),
+  view: r => guest.blockAdapter.view(block(r.block), r.ask),
 };
 
 async function init(data) {
