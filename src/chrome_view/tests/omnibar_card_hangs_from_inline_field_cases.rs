@@ -180,3 +180,31 @@ fn caption_buttons_keep_the_toolbar_box_centre_line_and_pitch() {
         }
     }
 }
+
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn the_panes_menu_sets_the_window_button_icon_size_inside_the_same_boxes() {
+    use crate::chrome_layout::WindowButtonIcons;
+    let mut app = App::test_stub();
+    let mut chrome = ChromeSurfaces::new();
+    let size = (1100_u32, 900_u32);
+    let mut boxes = Vec::new();
+    for icons in WindowButtonIcons::ALL {
+        chrome.sync(&app, &[(0, size.0 as f32, size.1 as f32)]);
+        let (x, y) = toolbar_point(&chrome, "Panes", size.0, size.1);
+        chrome.click(0, x, y, size.0, size.1);
+        let (x, y) = toolbar_point(&chrome, icons.label(), size.0, size.1);
+        let intents = chrome.click(0, x, y, size.0, size.1);
+        let [ChromeIntent::Layout(layout)] = intents.as_slice() else {
+            panic!("{}: {intents:?}", icons.label());
+        };
+        assert_eq!(layout.window_button_icons, icons);
+        app.update(Action::SetChromeLayout(*layout));
+        chrome.sync(&app, &[(0, size.0 as f32, size.1 as f32)]);
+        let _ = chrome.scene(0, size.0, size.1);
+        let mark = node_with(&chrome, "class", "window-caption-mark window-caption-maximize").unwrap();
+        assert_eq!((mark.2, mark.3), (icons.px(), icons.px()));
+        boxes.push(node_with(&chrome, "data-window-action", "maximize").unwrap());
+    }
+    assert!(boxes.windows(2).all(|pair| pair[0] == pair[1]), "{boxes:?}");
+}

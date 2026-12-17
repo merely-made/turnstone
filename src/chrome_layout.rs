@@ -15,6 +15,38 @@ pub enum TabEdge {
     Right,
 }
 
+/// Icon size of the minimize, maximize and close buttons. Their 30px boxes
+/// stay put, so the toolbar's width budget does not depend on it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WindowButtonIcons {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl WindowButtonIcons {
+    pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+
+    /// Icon width and height in layout pixels.
+    pub fn px(self) -> f32 {
+        match self {
+            Self::Small => 10.0,
+            Self::Medium => 12.0,
+            Self::Large => 16.0,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Small => "Small window buttons",
+            Self::Medium => "Medium window buttons",
+            Self::Large => "Large window buttons",
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -24,6 +56,7 @@ mod tests {
             serde_json::from_str(r#"{"toolbar_bottom":true,"document_tabs":"left"}"#).unwrap();
         assert!(!layout.activity_rail);
         assert!(layout.toolbar_bottom);
+        assert_eq!(layout.window_button_icons, WindowButtonIcons::Medium);
         assert_eq!(layout.document_tabs, TabEdge::Left);
     }
 
@@ -40,6 +73,15 @@ mod tests {
                 activity_rail: true,
                 document_rail: true,
                 document_tabs,
+                ..ChromeLayout::default()
+            };
+            layout.save(root.path()).unwrap();
+            assert_eq!(ChromeLayout::load(root.path()).unwrap(), layout);
+        }
+        for window_button_icons in WindowButtonIcons::ALL {
+            let layout = ChromeLayout {
+                window_button_icons,
+                ..ChromeLayout::default()
             };
             layout.save(root.path()).unwrap();
             assert_eq!(ChromeLayout::load(root.path()).unwrap(), layout);
@@ -56,6 +98,7 @@ pub struct ChromeLayout {
     /// Show the grouped reading-tab navigator beside the activity buttons.
     pub document_rail: bool,
     pub document_tabs: TabEdge,
+    pub window_button_icons: WindowButtonIcons,
 }
 
 impl ChromeLayout {

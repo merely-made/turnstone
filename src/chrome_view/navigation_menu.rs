@@ -393,6 +393,20 @@ pub(super) fn append_navigation_menu(
                         state.layout.document_tabs == edge,
                     ));
                 }
+                // macOS keeps its native traffic lights, which have no size to set.
+                if cfg!(not(target_os = "macos")) {
+                    for icons in crate::chrome_layout::WindowButtonIcons::ALL {
+                        let layout = crate::chrome_layout::ChromeLayout {
+                            window_button_icons: icons,
+                            ..state.layout
+                        };
+                        rows.push(selected_button(
+                            icons.label(),
+                            ChromeIntent::Layout(layout),
+                            state.layout.window_button_icons == icons,
+                        ));
+                    }
+                }
             },
             ChromeMenu::Connections
                 if !matches!(state.relationship_editor, RelationshipEditor::Browse) =>

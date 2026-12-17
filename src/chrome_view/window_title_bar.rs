@@ -79,7 +79,7 @@ pub(super) fn window_title_bar(state: &ChromeState, win: &WindowChrome, slot: us
     Box::new(el::<_, ChromeState, ChromeIntent>("div", bar)
         .attr("class", "turnstone-title-frame")
         .attr("style", format!(
-            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-padding:6px; --titlebar-gap:6px; --turnstone-caption-width:{CAPTION_BUTTON_WIDTH}px; --cambium-title-bar-caption-gap:{CAPTION_GAP}px; {}",
-            win.w, win.titlebar_insets.declarations(win.w),
+            "position:absolute; transform:translate(0px, 0px); width:{}px; height:{height}px; --titlebar-min-height:{height}px; --titlebar-padding:6px; --titlebar-gap:6px; --turnstone-caption-width:{CAPTION_BUTTON_WIDTH}px; --cambium-title-bar-caption-gap:{CAPTION_GAP}px; --cambium-title-bar-caption-mark-size:{}px; {}",
+            win.w, state.layout.window_button_icons.px(), win.titlebar_insets.declarations(win.w),
         )))
 }
