@@ -16,7 +16,7 @@ impl Guest for Component {
 
     fn deactivate() {}
 
-    fn handle_event(_ev: Event) -> Result<ApplyBatch, TurnError> {
+    async fn handle_event(_ev: Event) -> Result<ApplyBatch, TurnError> {
         Ok(ApplyBatch { expected_revision: 0, changes: Vec::new() })
     }
 }

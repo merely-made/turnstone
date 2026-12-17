@@ -14,7 +14,7 @@ impl Guest for Component {
 
     fn deactivate() {}
 
-    fn handle_event(_ev: Event) -> Result<ApplyBatch, TurnError> {
+    async fn handle_event(_ev: Event) -> Result<ApplyBatch, TurnError> {
         panic!("trap_turn: handle_event refuses");
     }
 }

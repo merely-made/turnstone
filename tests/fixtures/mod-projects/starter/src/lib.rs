@@ -27,7 +27,7 @@ impl Guest for Component {
         log("notes-mod: deactivated");
     }
 
-    fn handle_event(ev: Event) -> Result<ApplyBatch, TurnError> {
+    async fn handle_event(ev: Event) -> Result<ApplyBatch, TurnError> {
         let view = inspect(DocumentQuery::WholeDocument);
         log(&format!("notes-mod: turn '{}' at rev {}", ev.kind, view.revision));
         let changes = match ev.kind.as_str() {
