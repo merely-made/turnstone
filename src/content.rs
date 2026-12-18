@@ -234,6 +234,8 @@ mod engine_label;
 pub use engine_label::engine_label;
 #[path = "content/capability_status_is_available.rs"]
 mod capability_status_is_available;
+#[path = "content/connection_report.rs"]
+mod connection_report;
 #[path = "content/content_states_get.rs"]
 mod content_states_get;
 #[path = "content/impl_default_for_document_capability_facts.rs"]

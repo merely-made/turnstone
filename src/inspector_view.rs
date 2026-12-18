@@ -171,6 +171,12 @@ fn inspector_sections_for_context(
             rows: content_rows,
         },
     ];
+    if let Some((_, node)) = focused {
+        sections.push(InspectorSection {
+            title: "Connection report".into(),
+            rows: app.content.connection_report(node.id, node.url()),
+        });
+    }
     if let Some(member) = focused.map(|(_, node)| node.id)
         && let Some(rows) = feed_rows(app, member)
     {

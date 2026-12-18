@@ -6,6 +6,9 @@ use layout_dom_api::LayoutDom;
 use super::*;
 use crate::action::{Action, Update};
 
+#[path = "tests/connection_report.rs"]
+mod connection_report;
+
 #[path = "tests/research_wheel_cases.rs"]
 mod research_wheel_cases;
 

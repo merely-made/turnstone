@@ -395,6 +395,19 @@ impl ChromeSurfaces {
                         |(_, _, action)| *action,
                     )
             });
+            // A report belongs to the exact page whose control was opened.
+            if state.menu == Some(ChromeMenu::ConnectionReport)
+                && (state.focused_node != focused || state.address != address || state.open)
+            {
+                state.menu = None;
+            }
+            state.connection_report = if state.menu == Some(ChromeMenu::ConnectionReport) {
+                focused.zip(address.as_deref()).map_or_else(Vec::new, |(member, url)| {
+                    app.content.connection_report(member, url)
+                })
+            } else {
+                Vec::new()
+            };
             state.focused_node = focused;
             state.focused_kept = focused_kept;
             state.fetching = fetching;

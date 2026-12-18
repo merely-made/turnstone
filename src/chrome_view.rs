@@ -198,6 +198,7 @@ struct ChromeState {
     /// The current page's address, shown in the centre pill (D10).
     address: Option<String>,
     trust: Option<crate::browse::TrustMark>,
+    connection_report: Vec<(String, String)>,
     /// A parse note on the current page, for the status row.
     page_note: Option<String>,
     /// Downloads still being stored.
@@ -218,6 +219,7 @@ struct FormeFieldControl {
 enum ChromeMenu {
     Panes,
     Connections,
+    ConnectionReport,
     Documents,
 }
 

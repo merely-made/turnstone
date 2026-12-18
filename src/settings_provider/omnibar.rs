@@ -175,6 +175,9 @@ mod tests {
             settings.omnibar_search_template.as_deref(),
             Some("https://search.example/?q=%s")
         );
+        apply(&mut provider, SEARCH, "duckduckgo-html").unwrap();
+        let reopened = ApplicationSettingsProvider::load(root.path()).unwrap();
+        assert_eq!(reopened.settings().omnibar_search.as_deref(), Some("duckduckgo-html"));
         apply(&mut provider, SEARCH, NO_PROVIDER).unwrap();
         assert_eq!(provider.settings().omnibar_search, None);
     }

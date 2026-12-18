@@ -60,6 +60,7 @@ impl ChromeSurfaces {
             fetch_status: None,
             address: None,
             trust: None,
+            connection_report: Vec::new(),
             page_note: None,
             downloading: 0,
             link_preview: None,

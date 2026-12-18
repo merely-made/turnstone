@@ -174,6 +174,16 @@ and `TURNSTONE_CAPTURE_DIR` for the frames.
 
 The compass sits before the address. A single Back or Forward chevron steps through the page's history; a colored double chevron follows the Trail. Hover or focus a button to see its name.
 
+Select **ⓘ** beside the address to open the **Connection report**. On a
+narrow bar, choose **Panes → Connection report**. The Inspector shows the
+same details for the page it follows. For a completed HTTP document, compare
+the page and response origins to see whether they differ. The report covers
+the main document. Hosted viewers manage their own connections.
+
+Web search stays off until you choose a provider. For results that work
+without page scripts, choose **DuckDuckGo HTML (no JavaScript)** under
+**Settings → Web search**.
+
 When the window narrows, open **⋯ (Panes)** for actions that left the bar, including Reload or Stop. Use **Toolbar at bottom** or **Toolbar at top** there to move the row. If the address becomes a magnifier, select it or press **Ctrl+L** to edit in the wider address card. A warning **!** means the current page is not encrypted. Resizing keeps the edit and selection.
 
 ## Settings

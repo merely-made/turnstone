@@ -66,7 +66,14 @@ pub(super) fn append_window_navigation(
             state
                 .address
                 .as_deref()
-                .map(|address| address_pill(address, state.trust, row.short_trust))
+                .map(|address| {
+                    let pill = address_pill(address, state.trust, row.short_trust);
+                    if row.short_trust {
+                        pill
+                    } else {
+                        super::address_pill::with_report(state, pill)
+                    }
+                })
         };
         let crumbs = state
             .scope_crumbs

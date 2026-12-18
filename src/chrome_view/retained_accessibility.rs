@@ -25,7 +25,7 @@ impl ChromeSurfaces {
         };
         let menu_open = matches!(
             self.runner.state().menu,
-            Some(ChromeMenu::Panes | ChromeMenu::Connections)
+            Some(ChromeMenu::Panes | ChromeMenu::Connections | ChromeMenu::ConnectionReport)
         );
         let focus = self.runner.focus(projection);
         let sheet = crate::ui::chrome_sheet(&self.appearance);
@@ -58,6 +58,13 @@ impl ChromeSurfaces {
                     || node.bounds().is_none()
                 {
                     return None;
+                }
+                // The retained controls projection omits static popup text.
+                if !toolbar && self.runner.state().menu == Some(ChromeMenu::ConnectionReport) {
+                    let summary = self.runner.state().connection_report.iter()
+                        .map(|(key, value)| format!("{key}: {value}"))
+                        .collect::<Vec<_>>().join(". ");
+                    node.set_description(summary);
                 }
                 node.set_children(Vec::new());
                 if !node.is_disabled() {

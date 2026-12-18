@@ -56,3 +56,12 @@
 .browser-strip[data-dock=bottom] .scope-tooltip { top:auto; bottom:100%; }
 .address-edit-warning { display:flex; align-items:center; flex:1 1 0; min-width:0; gap:4px; }
 .chrome-menu .shell-popup { flex:none; overflow:visible; }
+.address-with-report { display:flex; flex:1 1 0; min-width:0; gap:4px; align-items:center; }
+.shell-mark-info .shell-icon-part-0 { display:block; left:1px; top:1px; width:16px; height:16px; border:1px solid currentColor; border-radius:8px; }
+.shell-mark-info .shell-icon-part-1, .shell-mark-info .shell-icon-part-2 { display:block; left:8px; width:2px; background:currentColor; }
+.shell-mark-info .shell-icon-part-1 { top:4px; height:2px; border-radius:1px; }
+.shell-mark-info .shell-icon-part-2 { top:8px; height:6px; }
+.connection-heading { font-weight:bold; padding:5px 6px 8px; }
+.connection-row { display:flex; gap:10px; padding:5px 6px; align-items:baseline; }
+.connection-key { flex:0 0 37%; color:var(--tabard-color-text-dim); }
+.connection-value { flex:1 1 0; min-width:0; overflow-wrap:anywhere; }
