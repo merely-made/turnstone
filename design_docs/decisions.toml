@@ -55,6 +55,15 @@ area = "chrome"
 summary = "protect the location and trust warning before overflowing commands"
 draws_on = ["graphshell-synthesis D10", "graphshell-synthesis D20"]
 
+[decisions."graphshell-synthesis D35"]
+title = "One portable Turnstone, including the editable web app (Mark, 2026-12-18)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "product"
+summary = "one portable application owns desktop and browser behavior and its code quality gates"
+draws_on = ["graphshell-synthesis D6"]
+amends = ["graphshell-host D2"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
