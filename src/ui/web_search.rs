@@ -31,6 +31,11 @@ pub const SEARCH_PRESETS: &[SearchPreset] = &[
         template: "https://duckduckgo.com/?q=%s",
     },
     SearchPreset {
+        id: "duckduckgo-html",
+        label: "DuckDuckGo HTML (no JavaScript)",
+        template: "https://html.duckduckgo.com/html/?q=%s",
+    },
+    SearchPreset {
         id: "brave",
         label: "Brave",
         template: "https://search.brave.com/search?q=%s",
@@ -156,6 +161,16 @@ mod tests {
             assert_eq!(SearchProvider::resolve(Some(CUSTOM_PROVIDER), Some(bad)), None, "{bad}");
         }
         assert!(SEARCH_PRESETS.iter().all(|preset| is_search_template(preset.template)));
+    }
+
+    #[test]
+    fn html_search_is_opt_in_and_encodes_a_single_query() {
+        let query = "C++ & café #1";
+        let provider = SearchProvider::resolve(Some("duckduckgo-html"), None).unwrap();
+        assert_eq!(provider.url(query), "https://html.duckduckgo.com/html/?q=C%2B%2B+%26+caf%C3%A9+%231");
+        let standard = SearchProvider::resolve(Some("duckduckgo"), None).unwrap();
+        assert_eq!(standard.url("rust"), "https://duckduckgo.com/?q=rust");
+        assert!(WebLane::resolve(&OmnibarConfig::default(), true).provider.is_none());
     }
 
     #[test]

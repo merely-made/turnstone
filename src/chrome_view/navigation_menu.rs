@@ -286,7 +286,8 @@ pub(super) fn append_navigation_menu(
         let mut rows: Vec<ChromeView> = Vec::new();
         match menu {
             ChromeMenu::Panes => {
-                for item in super::toolbar::Row::new(state, win).overflow {
+                let toolbar = super::toolbar::Row::new(state, win);
+                for item in toolbar.overflow {
                     rows.push(browser_control(item.hint, item.name, item.intent));
                 }
                 rows.push(browser_button(
@@ -303,6 +304,14 @@ pub(super) fn append_navigation_menu(
                     "Browse document connections",
                     ChromeMenu::Connections,
                 ));
+                if state.address.is_some() && (toolbar.short_trust || toolbar.collapsed) {
+                    rows.push(menu_button(
+                        state,
+                        "Connection report…".into(),
+                        "Connection report",
+                        ChromeMenu::ConnectionReport,
+                    ));
+                }
                 for (kind, label, visible) in &state.tools {
                     rows.push(selected_button(
                         label,
@@ -456,6 +465,27 @@ pub(super) fn append_navigation_menu(
                     },
                 ));
             },
+            ChromeMenu::ConnectionReport => {
+                rows.push(Box::new(
+                    el("div", "Connection report").attr("class", "connection-heading"),
+                ));
+                for (key, value) in &state.connection_report {
+                    rows.push(Box::new(
+                        el("div", (
+                            el("span", key.clone()).attr("class", "connection-key"),
+                            el("span", value.clone()).attr("class", "connection-value"),
+                        )).attr("class", "connection-row"),
+                    ));
+                }
+                rows.push(cambium::shell_control(
+                    "Close".to_owned(),
+                    "Close connection report",
+                    Default::default(),
+                    |state: &mut ChromeState, _: PointerClick| {
+                        super::menu_button::toggle_menu(state, ChromeMenu::ConnectionReport)
+                    },
+                ));
+            },
             ChromeMenu::Documents => {
                 rows.push(browser_button(
                     "Reveal current page in Map",
@@ -507,6 +537,12 @@ pub(super) fn append_navigation_menu(
         } else {
             (height + 4.0, menu_space)
         };
+        // The report has one interactive control after its static rows.
+        let selected_row = if menu == ChromeMenu::ConnectionReport {
+            rows.len() - 1
+        } else {
+            state.menu_selected
+        };
         let rows = rows
             .into_iter()
             .enumerate()
@@ -516,7 +552,7 @@ pub(super) fn append_navigation_menu(
                         .attr("class", "chrome-menu-entry")
                         .attr(
                             "data-menu-focus",
-                            if index == state.menu_selected {
+                            if index == selected_row {
                                 "true"
                             } else {
                                 "false"
@@ -529,6 +565,7 @@ pub(super) fn append_navigation_menu(
             match menu {
                 ChromeMenu::Panes => "Panes and layout",
                 ChromeMenu::Connections => "Page connections",
+                ChromeMenu::ConnectionReport => "Connection report",
                 ChromeMenu::Documents => "Pages in this map",
             },
             rows,

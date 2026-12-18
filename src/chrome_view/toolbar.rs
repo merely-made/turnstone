@@ -36,7 +36,7 @@ impl Item {
         }
     }
 
-    fn popup(id: &'static str, icon: &'static str, name: &'static str, menu: ChromeMenu) -> Self {
+    pub(super) fn popup(id: &'static str, icon: &'static str, name: &'static str, menu: ChromeMenu) -> Self {
         Self {
             menu: Some(menu),
             in_panes: true,

@@ -47,6 +47,18 @@ pub(super) fn address_pill(
     ))
 }
 
+/// Separate siblings keep editing the address and inspecting a page distinct.
+pub(super) fn with_report(state: &ChromeState, pill: ChromeView) -> ChromeView {
+    let button = super::toolbar::Item::popup(
+        "page.connection-report",
+        "info",
+        "Connection report",
+        ChromeMenu::ConnectionReport,
+    )
+    .button(state);
+    Box::new(el("div", (button, pill)).attr("class", "address-with-report"))
+}
+
 fn address_name(address: &str, trust: Option<crate::browse::TrustMark>) -> String {
     match trust {
         Some(mark) => format!("Address: {address}, {}", mark.label()),

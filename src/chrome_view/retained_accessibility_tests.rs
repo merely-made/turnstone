@@ -155,3 +155,23 @@ fn retained_relationship_controls_use_exact_members_and_reject_retired_targets()
         );
     }
 }
+
+#[test]
+fn connection_report_exposes_its_contents_to_accessibility_controls() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("https://example.test/path?secret".into()));
+    let mut chrome = ChromeSurfaces::new();
+    let sizes = [(0, 1024.0, 700.0)];
+    chrome.sync(&app, &sizes);
+    activate(&mut chrome, "Connection report");
+    chrome.sync(&app, &sizes);
+    let controls = chrome.accessibility_controls(1024, 700);
+    let (_, close, _, _, _) = controls.iter()
+        .find(|(_, node, _, _, _)| node.label() == Some("Close connection report"))
+        .expect("report can be dismissed");
+    let summary = close.description().expect("report details");
+    assert!(summary.contains("https://example.test"));
+    assert!(!summary.contains("secret"));
+    activate(&mut chrome, "Close connection report");
+    assert!(!chrome.has_menu());
+}
