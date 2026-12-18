@@ -55,6 +55,8 @@ pub struct Shell {
     /// Explicit identity inspection results, correlated back to the kept source.
     pub(super) identity_tx: std::sync::mpsc::Sender<Update>,
     pub(super) identity_rx: Receiver<Update>,
+    /// Mod turns that ended on their workers.
+    pub(super) mod_turn_rx: Receiver<crate::mod_projects::TurnEnd>,
     /// Isolated identity-document wire; defaults to the normal TLS transport.
     pub(super) identity_transport: Arc<dyn netfetcher::Transport>,
     pub(super) research_worker: crate::research_search::Worker,

@@ -52,12 +52,12 @@ fn a_turn_changes_what_the_page_shows_through_the_engine() {
     host.attach_page("notes-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap();
     assert!(host.listing().rows[0].status.starts_with("Attached to a page"));
 
-    let line = host.turn_page("notes-mod", "set", "After", session.as_mut()).unwrap();
+    let line = host.turn_page_blocking("notes-mod", "set", "After", session.as_mut()).unwrap();
     assert!(line.starts_with("turn set: applied, rev 1, page restyled "), "{line}");
     assert_eq!(heading(session.as_ref()), "After");
 
     // A turn that inserts into a styled container reaches the cascade.
-    let line = host.turn_page("notes-mod", "append", "", session.as_mut()).unwrap();
+    let line = host.turn_page_blocking("notes-mod", "append", "", session.as_mut()).unwrap();
     assert!(line.starts_with("turn append: applied, rev 2, page restyled "), "{line}");
     let restyled: usize = line.rsplit(' ').next().unwrap().parse().unwrap();
     assert!(restyled > 0, "an inserted element is styled by the engine: {line}");
@@ -71,8 +71,8 @@ fn a_turn_against_a_page_that_changed_underneath_is_refused() {
     host.attach_page("second-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap();
 
     // The second mod changes the page; to the first it is a change that is not its own.
-    host.turn_page("second-mod", "set", "Second", session.as_mut()).unwrap();
-    let line = host.turn_page("notes-mod", "set", "First", session.as_mut()).unwrap();
+    host.turn_page_blocking("second-mod", "set", "Second", session.as_mut()).unwrap();
+    let line = host.turn_page_blocking("notes-mod", "set", "First", session.as_mut()).unwrap();
     assert!(line.starts_with("turn set: page moved"), "{line}");
     assert_eq!(heading(session.as_ref()), "Second", "the refused turn changed nothing");
 }
@@ -84,7 +84,7 @@ fn detaching_leaves_the_page_as_the_last_turn_made_it_and_navigation_says_why() 
     host.attach_page("notes-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap();
     assert!(host.attach_page("notes-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap_err().contains("already attached"));
     assert!(host.attach("notes-mod").unwrap_err().contains("already attached"));
-    host.turn_page("notes-mod", "set", "Kept", session.as_mut()).unwrap();
+    host.turn_page_blocking("notes-mod", "set", "Kept", session.as_mut()).unwrap();
     host.detach("notes-mod").unwrap();
     assert_eq!(heading(session.as_ref()), "Kept");
     assert_eq!(host.listing().rows[0].status, "Not attached");

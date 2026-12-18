@@ -6,13 +6,13 @@
 //! the shell lends the live session for each turn.
 
 use document_host::mod_loader::InstallRecord;
-use document_host::{PageScript, PageSurface, Quota, TurnOutcome};
+use document_host::{PageScript, PageSurface, PageTurn};
 use genet_documents::engines::LiveryDocumentSession;
 use genet_scripted_dom::ScriptedDom;
 use inker::session_engine::{DocumentSession, HostMutation, HostMutationReport};
 use netrender::Scene;
 
-use super::{ModProjectHost, doc, outcome_words};
+use super::{ModProjectHost, doc};
 
 /// The page a project is attached to: the node, and what identifies the content
 /// it showed. Either changing means the page was navigated or closed.
@@ -29,6 +29,8 @@ pub struct PageBinding {
 pub(super) struct PageAttach {
     pub script: PageScript,
     pub binding: PageBinding,
+    /// A turn run on the copy and not yet on the page, with its event's kind.
+    pub pending: Option<(String, PageTurn)>,
 }
 
 /// The shell's lent session as a [`PageSurface`], counting what the engine
@@ -74,7 +76,7 @@ impl ModProjectHost {
         super::lock(&self.state)
             .projects
             .get(id)
-            .and_then(|p| p.page.as_ref().map(|page| page.binding))
+            .and_then(super::Project::bound_to)
     }
 
     /// Every page-attached project and its page.
@@ -82,7 +84,7 @@ impl ModProjectHost {
         super::lock(&self.state)
             .projects
             .iter()
-            .filter_map(|(id, p)| p.page.as_ref().map(|page| (id.clone(), page.binding)))
+            .filter_map(|(id, p)| p.bound_to().map(|binding| (id.clone(), binding)))
             .collect()
     }
 
@@ -95,7 +97,7 @@ impl ModProjectHost {
         page: &ScriptedDom,
     ) -> Result<(), String> {
         self.with(id, |p, state| {
-            if p.script.is_some() || p.page.is_some() {
+            if p.attached() {
                 return Err(format!("{id} is already attached; reload or detach it"));
             }
             self.check_in(id, p, state)?;
@@ -103,19 +105,21 @@ impl ModProjectHost {
                 .runtime
                 .record(id)
                 .ok_or_else(|| format!("{id} is not admitted"))?;
+            let net = self.net_access(p);
             let attached = PageScript::attach_pinned(
                 &p.component,
                 &record,
                 page,
                 &p.grant(),
-                Quota::default(),
-                None,
-                Vec::new(),
+                self.quota(),
+                net.fetcher,
+                net.sites,
             );
             match attached {
                 Ok(script) => {
                     p.keep_logs(script.guest_logs());
-                    p.page = Some(PageAttach { script, binding });
+                    p.page = Some(PageAttach { script, binding, pending: None });
+                    p.gate = net.gate;
                     p.detached = None;
                     p.failure = None;
                     Ok(())
@@ -131,55 +135,12 @@ impl ModProjectHost {
         })
     }
 
-    /// Deliver one event to the page mod through the lent page. A trap detaches it
-    /// (D20) and the page keeps what the last applied turn made it. The line
-    /// ends with the engine's restyled count for the turn.
-    pub fn turn_page(
-        &self,
-        id: &str,
-        kind: &str,
-        payload: &str,
-        session: &mut dyn DocumentSession<Scene>,
-    ) -> Result<String, String> {
-        self.with(id, |p, _| {
-            let attach = p
-                .page
-                .as_mut()
-                .ok_or_else(|| format!("{id} is not attached to a page"))?;
-            let mut page = LivePage { session, restyled: 0 };
-            match attach.script.deliver_event(&mut page, kind, payload) {
-                Ok(outcome) => {
-                    let restyled = page.restyled;
-                    let line = format!(
-                        "turn {kind}: {}, page restyled {restyled}",
-                        outcome_words(&outcome)
-                    );
-                    let logs = attach.script.guest_logs().to_vec();
-                    p.keep_logs(&logs);
-                    p.last_turn = Some(line.clone());
-                    if matches!(outcome, TurnOutcome::PageMoved) {
-                        p.last_turn = Some(format!("turn {kind}: refused, the page moved"));
-                    }
-                    Ok(line)
-                },
-                Err(e) => {
-                    let why = format!("turn '{kind}' trapped: {e:#}");
-                    p.page = None;
-                    p.detached = Some(why.clone());
-                    p.last_trap = Some(why.clone());
-                    p.last_turn = Some(format!("turn {kind}: trapped, detached"));
-                    Err(format!("{id}: {why}"))
-                },
-            }
-        })
-    }
-
     /// Detach a page mod because its page went away or changed (D25); the row
     /// says why. The page keeps the last applied turn.
     pub fn detach_page(&self, id: &str, why: &str) {
         let _ = self.with(id, |p, _| {
-            if let Some(attach) = p.page.take() {
-                let _ = attach.script.detach();
+            if p.bound_to().is_some() {
+                p.release();
                 p.detached = Some(format!("detached: {why}"));
             }
             Ok(())

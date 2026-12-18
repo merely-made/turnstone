@@ -203,6 +203,7 @@ impl ModProjectHost {
     }
 
     fn rollback_in(&self, id: &str, p: &mut Project, state: &mut State) -> Result<String, String> {
+        p.settled()?;
         if p.page.is_some() {
             return Err(format!("{id} is attached to a page; detach it first"));
         }

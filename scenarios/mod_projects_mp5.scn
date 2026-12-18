@@ -27,6 +27,7 @@ assert event mod-attach notes-mod ok
 mod-fixtures notes-mod
 assert event mod-fixtures notes-mod ok: 1 of 1 fixtures passed
 mod-turn notes-mod set One
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 1
 scroll 760 400 -3000
 scroll 760 400 450
@@ -39,6 +40,7 @@ copy-file ${TURNSTONE_MOD_FIXTURES}/alt/quiet.wasm ${TURNSTONE_ROOT}/mod-project
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
 mod-turn notes-mod set Two
+settle 30
 assert event mod-turn notes-mod ok: turn set: conflict, current rev 1
 mod-fixtures notes-mod
 assert event mod-fixtures notes-mod failed
@@ -53,6 +55,7 @@ copy-file ${TURNSTONE_MOD_FIXTURES}/starter/component.wasm ${TURNSTONE_ROOT}/mod
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
 mod-turn notes-mod set Two
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 2
 copy-file ${TURNSTONE_MOD_FIXTURES}/alt/net.wasm ${TURNSTONE_ROOT}/mod-projects/notes-mod/component.wasm
 write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod"\ndisplay_name = "Notes mod"\nversion = "0.1.0"\ncomponent = "component.wasm"\ndocument = "document.txt"\ncapabilities = ["network"]\n
@@ -64,6 +67,7 @@ settle 10
 capture 04_refused_import_by_name
 key escape
 mod-turn notes-mod set Three
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 3
 scroll 760 400 -3000
 scroll 760 400 700
@@ -76,6 +80,7 @@ assert event mod-grant notes-mod ok: network granted
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
 mod-turn notes-mod set Four
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 4
 scroll 760 400 -3000
 scroll 760 400 450

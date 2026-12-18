@@ -20,18 +20,21 @@
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use document_host::mod_loader::{ModCapability, ModManifest, admit_wasm, capability_name};
 use document_host::runtime::DocumentScriptRuntime;
-use document_host::{CapPermission, DocumentScript, Grant, Quota, TurnOutcome};
+use document_host::DocumentScript;
 use mod_host::{ModKind, ParserHost, ViewerHost};
 use serde::{Deserialize, Serialize};
 
 pub use crate::command_packs::Level;
 pub use guests::{ParseRefusal, ParsedPage};
 pub use listing::{ProjectListing, ProjectRow};
+pub use network::ModNetwork;
 pub use page::{LivePage, PageBinding, livery_dom};
+pub use turns::TurnEnd;
 
 mod authoring;
 mod build;
@@ -41,7 +44,11 @@ mod fixtures_run;
 mod guests;
 mod listing;
 mod manifest;
+mod network;
+#[cfg(test)]
+mod network_tests;
 mod page;
+mod turns;
 mod uninstall;
 #[cfg(test)]
 mod authoring_tests;
@@ -67,9 +74,25 @@ struct Installed {
     /// Granted capability names (`network`, ...); only declared ones count.
     #[serde(default)]
     granted: Vec<String>,
+    /// The sites the manifest named when the network was granted.
+    #[serde(default)]
+    sites: Vec<String>,
     /// Media types a built-in claims that the user handed to this parser (D39).
     #[serde(default)]
     claimed: Vec<String>,
+}
+
+impl Installed {
+    /// A folder opened for the first time: nothing granted, nothing claimed.
+    fn fresh(root: &Path, level: Level) -> Self {
+        Self {
+            root: root.to_path_buf(),
+            level,
+            granted: Vec::new(),
+            sites: Vec::new(),
+            claimed: Vec::new(),
+        }
+    }
 }
 
 /// One opened project and what has happened to it.
@@ -89,9 +112,14 @@ struct Project {
     component: PathBuf,
     document: PathBuf,
     granted: Vec<ModCapability>,
+    granted_sites: Vec<String>,
     script: Option<DocumentScript>,
     /// The page the component is attached to, instead of `script` (MP5b).
     page: Option<page::PageAttach>,
+    /// The turn the script is out on; `script` and `page` are empty meanwhile.
+    running: Option<turns::Running>,
+    /// Open while the attached instance may fetch.
+    gate: Option<network::NetGate>,
     /// Why a page attachment ended without a detach (navigation, close, a trap).
     detached: Option<String>,
     check_note: Option<String>,
@@ -111,29 +139,6 @@ impl Project {
         let from = logs.len().saturating_sub(LOG_TAIL);
         self.logs = logs[from..].to_vec();
     }
-
-    /// The grant the component links under: `log` and `document`, and `net` only
-    /// when the manifest declares `network` and the user granted it. The same at
-    /// both levels.
-    fn grant(&self) -> Grant {
-        let net = self.manifest.capabilities.contains(&ModCapability::Network)
-            && self.granted.contains(&ModCapability::Network);
-        Grant {
-            log: CapPermission::Allow,
-            document: CapPermission::Allow,
-            net: if net {
-                CapPermission::Allow
-            } else {
-                CapPermission::Deny
-            },
-        }
-    }
-
-    /// Keep the grants the manifest still declares.
-    fn prune_grants(&mut self) {
-        let declared = self.manifest.capabilities.clone();
-        self.granted.retain(|c| declared.contains(c));
-    }
 }
 
 #[derive(Default)]
@@ -152,6 +157,9 @@ pub struct ModProjectHost {
     guests: OnceLock<guests::GuestRuntime>,
     /// How each mod-parsed page was parsed, by address (D41).
     notes: Mutex<BTreeMap<String, (String, String)>>,
+    network: OnceLock<Arc<ModNetwork>>,
+    on_turn: OnceLock<turns::OnTurn>,
+    tickets: AtomicU64,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -176,6 +184,9 @@ impl ModProjectHost {
             state: Mutex::new(State::default()),
             guests: OnceLock::new(),
             notes: Mutex::new(BTreeMap::new()),
+            network: OnceLock::new(),
+            on_turn: OnceLock::new(),
+            tickets: AtomicU64::new(0),
         };
         host.load_list();
         host
@@ -192,10 +203,7 @@ impl ModProjectHost {
         match serde_json::from_slice::<Vec<Installed>>(&bytes) {
             Ok(list) => {
                 for project in list {
-                    let granted = project.granted;
-                    if let Err(error) =
-                        self.try_open(&project.root, project.level, &granted, &project.claimed)
-                    {
+                    if let Err(error) = self.try_open(&project) {
                         self.note(format!("startup: {error}"));
                     }
                 }
@@ -212,6 +220,7 @@ impl ModProjectHost {
                 root: p.root.clone(),
                 level: p.level,
                 granted: p.granted.iter().map(|c| capability_name(*c).into()).collect(),
+                sites: p.granted_sites.clone(),
                 claimed: p.claimed_on.clone(),
             })
             .collect();
@@ -236,28 +245,25 @@ impl ModProjectHost {
     /// Open the project folder at `root` at `level`, admitting its component;
     /// the project's id.
     pub fn open_project(&self, root: &Path, level: Level) -> Result<String, String> {
-        let result = self.try_open(root, level, &[], &[]);
+        let result = self.try_open(&Installed::fresh(root, level));
         if let Err(line) = &result {
             self.note(line.clone());
         }
         result
     }
 
-    fn try_open(
-        &self,
-        root: &Path,
-        level: Level,
-        granted: &[String],
-        claimed: &[String],
-    ) -> Result<String, String> {
+    fn try_open(&self, installed: &Installed) -> Result<String, String> {
+        let Installed { root, level, granted, sites, claimed } = installed;
+        let level = *level;
         let spec = manifest::read(root).map_err(|e| format!("open {}: {e}", root.display()))?;
         self.runtime
             .admit(&spec.manifest, &spec.version, &spec.component, level.admission(), true)
             .map_err(|e| format!("open {}: {}", spec.manifest.mod_id, e.words()))?;
         let id = spec.manifest.mod_id.clone();
         let mut project = Project {
-            root: root.to_path_buf(),
+            root: root.clone(),
             level,
+            granted_sites: sites.clone(),
             granted: granted.iter().filter_map(|n| manifest::capability(n).ok()).collect(),
             manifest: spec.manifest,
             kind: spec.kind,
@@ -270,6 +276,8 @@ impl ModProjectHost {
             document: spec.document,
             script: None,
             page: None,
+            running: None,
+            gate: None,
             detached: None,
             check_note: None,
             build_note: None,
@@ -293,7 +301,7 @@ impl ModProjectHost {
     /// its mod id and open it.
     pub fn create(&self, from: Option<&Path>) -> Result<String, String> {
         let result = files::create(&self.directory, from)
-            .and_then(|root| self.try_open(&root, Level::Conformant, &[], &[]));
+            .and_then(|root| self.try_open(&Installed::fresh(&root, Level::Conformant)));
         if let Err(line) = &result {
             self.note(format!("create: {line}"));
         }
@@ -315,24 +323,6 @@ impl ModProjectHost {
         project.changes = authoring::scan(&project);
         state.projects.insert(id.to_string(), project);
         result
-    }
-
-    /// Grant or revoke a capability the manifest declares. It takes effect at
-    /// the next attach or reload; an attached instance keeps what it linked.
-    pub fn set_grant(&self, id: &str, capability: &str, granted: bool) -> Result<(), String> {
-        let cap = manifest::capability(capability)?;
-        self.with(id, |p, _| {
-            if !p.manifest.capabilities.contains(&cap) {
-                return Err(format!("{id} does not declare {capability} in mod.toml"));
-            }
-            p.granted.retain(|c| *c != cap);
-            if granted {
-                p.granted.push(cap);
-            }
-            Ok(())
-        })?;
-        self.save_list(&lock(&self.state));
-        Ok(())
     }
 
     /// Check the component against its grants and the world (D1); every
@@ -387,7 +377,7 @@ impl ModProjectHost {
                     p.kind.as_str()
                 ));
             }
-            if p.script.is_some() || p.page.is_some() {
+            if p.attached() {
                 return Err(format!("{id} is already attached; reload or detach it"));
             }
             self.check_in(id, p, state)?;
@@ -401,19 +391,21 @@ impl ModProjectHost {
                 Err(e) => return Err(format!("{}: {e}", p.document.display())),
             };
             let dom = doc::parse(&tree)?;
+            let net = self.net_access(p);
             let attached = DocumentScript::attach_pinned(
                 &p.component,
                 &record,
                 dom,
                 &p.grant(),
-                Quota::default(),
-                None,
-                Vec::new(),
+                self.quota(),
+                net.fetcher,
+                net.sites,
             );
             match attached {
                 Ok(script) => {
                     p.keep_logs(script.guest_logs());
                     p.script = Some(script);
+                    p.gate = net.gate;
                     p.failure = None;
                     Ok(())
                 },
@@ -428,47 +420,14 @@ impl ModProjectHost {
         })
     }
 
+    /// Detach the script, from a turn under way too.
     pub fn detach(&self, id: &str) -> Result<(), String> {
         self.with(id, |p, _| {
-            if let Some(page) = p.page.take() {
-                // The page keeps what the last applied turn made it (D14).
-                let _ = page.script.detach();
-                p.detached = None;
-                return Ok(());
+            if !p.release() {
+                return Err(format!("{id} is not attached"));
             }
-            let script = p
-                .script
-                .take()
-                .ok_or_else(|| format!("{id} is not attached"))?;
-            let _ = script.detach();
+            p.detached = None;
             Ok(())
-        })
-    }
-
-    /// Deliver one event to the attached script; a trap detaches it and is the
-    /// project's last trap.
-    pub fn turn(&self, id: &str, kind: &str, payload: &str) -> Result<String, String> {
-        self.with(id, |p, _| {
-            let script = p
-                .script
-                .as_mut()
-                .ok_or_else(|| format!("{id} is not attached"))?;
-            match script.deliver_event(kind, payload) {
-                Ok(outcome) => {
-                    let line = format!("turn {kind}: {}", outcome_words(&outcome));
-                    let logs = script.guest_logs().to_vec();
-                    p.keep_logs(&logs);
-                    p.last_turn = Some(line.clone());
-                    Ok(line)
-                },
-                Err(e) => {
-                    let why = format!("turn '{kind}' trapped: {e:#}");
-                    p.script = None;
-                    p.last_trap = Some(why.clone());
-                    p.last_turn = Some(format!("turn {kind}: trapped, detached"));
-                    Err(format!("{id}: {why}"))
-                },
-            }
         })
     }
 
@@ -481,6 +440,7 @@ impl ModProjectHost {
     }
 
     fn reload_in(&self, id: &str, p: &mut Project, state: &mut State) -> Result<String, String> {
+        p.settled()?;
         let spec = manifest::read(&p.root).map_err(|e| format!("{id}: {e}"))?;
         p.manifest = spec.manifest;
         p.kind = spec.kind;
@@ -511,9 +471,10 @@ impl ModProjectHost {
         let mut record =
             admit_wasm(&p.manifest, &p.version, &p.component, p.level.admission(), &[], None)
                 .map_err(|e| format!("{id}: {}", e.words()));
+        let net = self.net_access(p);
         let result = match &mut record {
             Ok(record) => script
-                .reload(&p.component, &p.grant(), Quota::default(), None, Vec::new(), Some(record))
+                .reload(&p.component, &p.grant(), self.quota(), net.fetcher, net.sites, Some(record))
                 .map_err(|e| format!("reload: {}", e.words())),
             Err(why) => Err(why.clone()),
         };
@@ -522,6 +483,7 @@ impl ModProjectHost {
         p.script = Some(script);
         match result {
             Ok(()) => {
+                p.gate = net.gate;
                 admit(p)?;
                 p.failure = None;
                 Ok("reloaded on the same document".into())
@@ -578,14 +540,4 @@ fn promote(p: &Project) {
         tracing::warn!(%error, "could not keep the last good component");
     }
     authoring::snapshot(p);
-}
-
-fn outcome_words(outcome: &TurnOutcome) -> String {
-    match outcome {
-        TurnOutcome::Applied(rev) => format!("applied, rev {rev}"),
-        TurnOutcome::Conflict(rev) => format!("conflict, current rev {rev}"),
-        TurnOutcome::UnknownNode(id) => format!("unknown node {id}"),
-        TurnOutcome::Refused(why) => format!("refused ({why})"),
-        TurnOutcome::PageMoved => "page moved".to_string(),
-    }
 }

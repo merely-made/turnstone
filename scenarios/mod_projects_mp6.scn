@@ -22,6 +22,7 @@ assert event mod-attach notes-mod ok
 mod-fixtures notes-mod
 assert event mod-fixtures notes-mod ok: 1 of 1 fixtures passed
 mod-turn notes-mod set One
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 1
 act id:pane:settings
 scroll 760 400 -3000
@@ -51,6 +52,7 @@ capture 03_diff_since_the_last_pass
 mod-rollback notes-mod
 assert event mod-rollback notes-mod ok: restored last-good.wasm; reloaded on the same document
 mod-turn notes-mod set Two
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 2
 scroll 760 400 -3000
 scroll 760 400 700
@@ -62,6 +64,7 @@ copy-file ${TURNSTONE_MOD_FIXTURES}/alt/trap_turn.wasm ${TURNSTONE_ROOT}/mod-pro
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
 mod-turn notes-mod set Three
+settle 30
 assert event mod-turn notes-mod refused
 scroll 760 400 -3000
 scroll 760 400 700
@@ -77,6 +80,7 @@ assert event mod-rollback notes-mod ok: restored last-good.wasm; re-admitted; no
 mod-attach notes-mod
 assert event mod-attach notes-mod ok
 mod-turn notes-mod set Four
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 1
 scroll 760 400 -3000
 scroll 760 400 700

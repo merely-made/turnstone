@@ -61,7 +61,7 @@ impl App {
         let Some(mods) = self.mods.clone() else {
             return vec![Effect::Redraw];
         };
-        // A project attached to a page takes its turns through the shell's live page.
+        // A page that went away detaches its mods before a turn is asked of them.
         if let Step::Turn { id, .. } = &step {
             if mods.page_binding(id).is_some() {
                 return vec![Effect::ModProjectPage(step)];
@@ -124,8 +124,11 @@ impl App {
                 ("claim", id, result)
             },
             Step::Turn { id, kind, payload } => {
-                let result = mods.turn(&id, &kind, &payload);
-                ("turn", id, result)
+                // It runs on a worker; the shell records how it ended.
+                return match mods.turn(&id, &kind, &payload) {
+                    Ok(()) => vec![Effect::Redraw],
+                    Err(why) => self.finish_mod_project("turn", id, Err(why)),
+                };
             },
             Step::View(id) => return self.view_mod(&mods, id),
             Step::Uninstall(id) => {

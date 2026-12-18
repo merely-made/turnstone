@@ -1,0 +1,60 @@
+# Mod projects, the network: a mod granted `network` fetches from the one site its
+# mod.toml names and writes the answer into an open page. A redirect to another site
+# is refused. While a slow site is answering, the window opens the settings pane and
+# the row names the running turn; revoking the grant ends that fetch.
+# Serve the page and the site first: python scenarios/fixtures/mod_network_server.py
+# FRESH profile (TURNSTONE_ROOT, the data root), without TURNSTONE_OFFLINE.
+# TURNSTONE_MOD_FIXTURES names tests/fixtures/mod-projects.
+settle 30
+key escape
+
+mod-create ${TURNSTONE_MOD_FIXTURES}/starter
+assert event mod-create notes-mod ok
+copy-file ${TURNSTONE_MOD_FIXTURES}/alt/net.wasm ${TURNSTONE_ROOT}/mod-projects/notes-mod/component.wasm
+write-file ${TURNSTONE_ROOT}/mod-projects/notes-mod/mod.toml mod_id = "notes-mod"\ndisplay_name = "Notes mod"\nversion = "0.1.0"\ncomponent = "component.wasm"\ndocument = "document.txt"\ncapabilities = ["network"]\ndocument_script_origins = ["127.0.0.1"]\n
+mod-reload notes-mod
+assert event mod-reload notes-mod refused
+key escape
+mod-grant notes-mod network on
+assert event mod-grant notes-mod ok
+mod-reload notes-mod
+assert event mod-reload notes-mod ok
+
+open http://127.0.0.1:43118/page
+settle 80
+act Toggle live content
+settle 80
+assert content-live
+capture 01_page_before
+
+mod-attach-page notes-mod
+assert event mod-attach-page notes-mod ok
+mod-turn notes-mod fetch http://127.0.0.1:43118/headline
+settle 60
+assert event mod-turn notes-mod ok: turn fetch: applied, rev 1
+settle 30
+capture 02_fetched_text_reached_the_page
+
+mod-turn notes-mod fetch http://127.0.0.1:43118/away
+settle 60
+assert event mod-turn notes-mod ok: turn fetch: refused
+settle 10
+capture 03_redirect_to_another_site_refused
+
+mod-turn notes-mod fetch http://127.0.0.1:43118/slow
+settle 20
+act id:pane:settings
+scroll 760 400 -3000
+scroll 760 400 300
+settle 10
+capture 04_window_works_while_the_site_is_slow
+mod-grant notes-mod network off
+assert event mod-grant notes-mod ok
+settle 60
+assert event mod-turn notes-mod ok: turn fetch: refused
+scroll 760 400 -3000
+scroll 760 400 300
+settle 10
+capture 05_revoking_the_network_ended_the_fetch
+
+log mod projects network receipt complete

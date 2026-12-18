@@ -146,6 +146,22 @@ impl Shell {
         let trail_handle = Arc::new(trail_handle);
         let (identity_tx, identity_rx) = std::sync::mpsc::channel();
         let identity_transport = crate::identity_worker::transport_from_environment();
+        let (mod_turn_tx, mod_turn_rx) = std::sync::mpsc::channel();
+        if let Some(mods) = &app.mods {
+            mods.set_network(if network_offline {
+                crate::mod_projects::ModNetwork::offline(offline_attempts.clone())
+            } else {
+                crate::mod_projects::ModNetwork::new(
+                    netfetcher::FetchContext::permissive().transport,
+                    client_limits.resources,
+                )
+            });
+            let turn_proxy = proxy.clone();
+            mods.on_turn(Box::new(move |end| {
+                let _ = mod_turn_tx.send(end);
+                let _ = turn_proxy.send_event(crate::shell::ShellEvent::ActorWake);
+            }));
+        }
         let research_proxy = proxy.clone();
         let research_wake: armillary::Wake = Arc::new(move || {
             let _ = research_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -392,6 +408,7 @@ impl Shell {
             trail_rx,
             identity_tx,
             identity_rx,
+            mod_turn_rx,
             identity_transport,
             research_worker,
             clip_owner,

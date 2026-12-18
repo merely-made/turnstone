@@ -141,7 +141,7 @@ fn a_mod_project_diff_is_capped_and_says_how_many_lines_it_left_out() {
 fn a_mod_project_rollback_restores_the_component_and_leaves_the_sources_as_edited() {
     let (host, _dir, root) = passing();
     host.attach("notes-mod").unwrap();
-    host.turn("notes-mod", "set", "One").unwrap();
+    host.turn_blocking("notes-mod", "set", "One").unwrap();
     let starter = std::fs::read(fixtures().join("starter/component.wasm")).unwrap();
     edit(
         &root,
@@ -156,7 +156,7 @@ fn a_mod_project_rollback_restores_the_component_and_leaves_the_sources_as_edite
     .unwrap();
     host.reload("notes-mod").unwrap();
     assert!(
-        host.turn("notes-mod", "set", "Two")
+        host.turn_blocking("notes-mod", "set", "Two")
             .unwrap_err()
             .contains("trapped")
     );
@@ -192,7 +192,7 @@ fn a_mod_project_rollback_restores_the_component_and_leaves_the_sources_as_edite
     );
     host.attach("notes-mod").unwrap();
     assert_eq!(
-        host.turn("notes-mod", "set", "Three").unwrap(),
+        host.turn_blocking("notes-mod", "set", "Three").unwrap(),
         "turn set: applied, rev 1"
     );
 }
@@ -201,7 +201,7 @@ fn a_mod_project_rollback_restores_the_component_and_leaves_the_sources_as_edite
 fn a_mod_project_rollback_reloads_an_attached_mod_through_the_pin() {
     let (host, _dir, root) = passing();
     host.attach("notes-mod").unwrap();
-    host.turn("notes-mod", "set", "One").unwrap();
+    host.turn_blocking("notes-mod", "set", "One").unwrap();
     let pinned = host.pinned("notes-mod").unwrap();
     std::fs::copy(fixtures().join("alt/net.wasm"), root.join("component.wasm")).unwrap();
     let refused = host.reload("notes-mod").unwrap_err();
@@ -213,7 +213,7 @@ fn a_mod_project_rollback_reloads_an_attached_mod_through_the_pin() {
         "restored last-good.wasm; reloaded on the same document"
     );
     assert_eq!(
-        host.turn("notes-mod", "set", "Two").unwrap(),
+        host.turn_blocking("notes-mod", "set", "Two").unwrap(),
         "turn set: applied, rev 2"
     );
     assert_eq!(host.pinned("notes-mod").unwrap(), pinned);

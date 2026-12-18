@@ -32,12 +32,14 @@ capture 01_page_before
 mod-attach-page notes-mod
 assert event mod-attach-page notes-mod ok
 mod-turn notes-mod set Edited by a mod
+settle 30
 assert event mod-turn notes-mod ok: turn set: applied, rev 1
 settle 30
 capture 02_set_text_reached_the_page
 
 # A turn that inserts into the styled page: the engine restyles.
 mod-turn notes-mod append
+settle 30
 assert event mod-turn notes-mod ok: turn append: applied, rev 2
 settle 30
 capture 03_insert_restyled_the_page
@@ -47,9 +49,11 @@ capture 03_insert_restyled_the_page
 mod-attach-page second-mod
 assert event mod-attach-page second-mod ok
 mod-turn second-mod append
+settle 30
 assert event mod-turn second-mod ok: turn append: applied, rev 1
 settle 30
 mod-turn notes-mod set Refused text
+settle 30
 assert event mod-turn notes-mod ok: turn set: page moved
 settle 30
 capture 04_refused_as_a_conflict

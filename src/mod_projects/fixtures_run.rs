@@ -8,11 +8,19 @@
 use std::path::Path;
 
 use document_host::mod_loader::InstallRecord;
-use document_host::{Fixture, FixtureOutcome, Quota, run_fixture};
+use document_host::{Fetching, Fixture, FixtureOutcome, NetFetcher, Quota, run_fixture};
 use mod_host::fixture as guest;
 use mod_host::{Limits, ModKind};
 
 use super::{ModProjectHost, Project};
+
+struct NoNetwork;
+
+impl NetFetcher for NoNetwork {
+    fn fetch(&self, _: String) -> Fetching {
+        Box::pin(std::future::ready(Err("fixtures run without the network".into())))
+    }
+}
 
 /// One fixture file's run: passed, or the diff; and what the guest logged.
 struct Ran {
@@ -43,8 +51,9 @@ fn run_one(path: &Path, p: &Project, record: Option<&mut InstallRecord>) -> Resu
                 &p.component,
                 &p.grant(),
                 Quota::default(),
-                None,
-                Vec::new(),
+                // A fixture pins what a turn leaves behind, so it runs without the network.
+                Some(std::sync::Arc::new(NoNetwork)),
+                p.manifest.document_script_origins.clone(),
                 record,
             )?;
             Ok(match outcome {

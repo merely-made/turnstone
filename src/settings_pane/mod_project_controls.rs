@@ -84,14 +84,21 @@ fn grants_text(row: &ProjectRow) -> String {
     let each: Vec<String> = row
         .capabilities
         .iter()
-        .map(|(name, granted)| format!("{name} {}", if *granted { "granted" } else { "not granted" }))
+        .map(|(name, granted)| {
+            let sites = match (name.as_str(), row.sites.as_slice()) {
+                ("network", []) => " to no sites (mod.toml names none)".into(),
+                ("network", sites) => format!(" to {}", sites.join(", ")),
+                _ => String::new(),
+            };
+            format!("{name}{sites} {}", if *granted { "granted" } else { "not granted" })
+        })
         .collect();
     let live = if row.level == Level::Dev && row.capabilities.iter().any(|(_, granted)| *granted) {
         "; dev mode is unpinned, so a grant reaches whatever component.wasm holds (D21)"
     } else {
         ""
     };
-    format!("Grants: {}; a change applies at the next Attach or Reload{live}", each.join(", "))
+    format!("Grants: {}; a grant applies at the next Attach or Reload, a revoked network at once{live}", each.join(", "))
 }
 
 fn project(row: &ProjectRow) -> (String, SettingsView) {
@@ -315,6 +322,7 @@ mod tests {
                 component: "component.wasm matches last-good.wasm".into(),
                 diff: Vec::new(),
                 capabilities: vec![("network".into(), false)],
+                sites: vec!["example.com".into(), "*.example.org".into()],
                 kind: "document".into(),
                 media_types: Vec::new(),
             }],

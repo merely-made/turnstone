@@ -7,7 +7,7 @@
 
 use super::*;
 use crate::action::ModProjectAction as Step;
-use crate::mod_projects::{ModProjectHost, PageBinding, livery_dom};
+use crate::mod_projects::{ModProjectHost, PageBinding, TurnEnd, livery_dom};
 
 impl Shell {
     /// What identifies the content `node` shows now: its admission and the
@@ -52,9 +52,9 @@ impl Shell {
                 let result = self.attach_mod_page(&mods, &id);
                 ("attach-page", id, result)
             },
-            Step::Turn { id, kind, payload } => {
-                let result = self.turn_mod_page(&mods, &id, &kind, &payload);
-                ("turn", id, result)
+            Step::Turn { id, kind, payload } => match mods.turn(&id, &kind, &payload) {
+                Ok(()) => return self.request_redraw(),
+                Err(why) => ("turn", id, Err(why)),
             },
             _ => return,
         };
@@ -79,20 +79,27 @@ impl Shell {
         Ok("ok: attached to the focused page".into())
     }
 
-    fn turn_mod_page(
-        &mut self,
-        mods: &ModProjectHost,
-        id: &str,
-        kind: &str,
-        payload: &str,
-    ) -> Result<String, String> {
-        let binding = mods
-            .page_binding(id)
-            .ok_or_else(|| format!("{id} is not attached to a page"))?;
-        let session = self
-            .content_sessions
-            .session_mut(&binding.node)
-            .ok_or_else(|| format!("{id}: its page is gone"))?;
-        mods.turn_page(id, kind, payload, session)
+    /// Record a turn that ended, first replaying a page mod's turn onto its page. A
+    /// turn whose mod was detached meanwhile, or whose page went away, changes nothing.
+    pub(super) fn finish_mod_turn(&mut self, end: TurnEnd) {
+        let Some(mods) = self.app.mods.clone() else {
+            return;
+        };
+        let (id, result) = match end {
+            TurnEnd::Done { id, result } => (id, result),
+            TurnEnd::Replay { id } => {
+                self.reconcile_mod_pages();
+                let line = mods.page_binding(&id).and_then(|binding| {
+                    let session = self.content_sessions.session_mut(&binding.node)?;
+                    mods.replay_page_turn(&id, session)
+                });
+                match line {
+                    Some(line) => (id, Ok(line)),
+                    None => return,
+                }
+            },
+        };
+        let effects = self.app.finish_mod_project("turn", id, result);
+        self.run_effects(effects);
     }
 }

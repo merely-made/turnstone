@@ -14,16 +14,11 @@ impl ModProjectHost {
     /// The runtime's in-memory install record stays until the next admission replaces it.
     pub fn uninstall(&self, id: &str) -> Result<(), String> {
         let mut state = lock(&self.state);
-        let project = state
+        let mut project = state
             .projects
             .remove(id)
             .ok_or_else(|| format!("no mod project {id}"))?;
-        if let Some(page) = project.page {
-            let _ = page.script.detach();
-        }
-        if let Some(script) = project.script {
-            let _ = script.detach();
-        }
+        project.release();
         self.save_list(&state);
         Ok(())
     }

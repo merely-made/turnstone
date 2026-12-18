@@ -43,7 +43,7 @@ fn a_starter_is_created_checked_attached_and_passes_its_fixture() {
     host.attach("notes-mod").unwrap();
     assert_eq!(row(&host).document, ["body", "  p", "    #text \"Hello\""]);
     assert_eq!(host.run_fixtures("notes-mod").unwrap(), "1 of 1 fixtures passed");
-    let turn = host.turn("notes-mod", "set", "One").unwrap();
+    let turn = host.turn_blocking("notes-mod", "set", "One").unwrap();
     assert_eq!(turn, "turn set: applied, rev 1");
     assert_eq!(row(&host).document[2], "    #text \"One\"");
 }
@@ -61,7 +61,7 @@ fn reload_changes_behaviour_on_the_same_document_without_a_restart() {
     let (host, dir) = host();
     host.create(None).unwrap();
     host.attach("notes-mod").unwrap();
-    host.turn("notes-mod", "set", "One").unwrap();
+    host.turn_blocking("notes-mod", "set", "One").unwrap();
     swap(dir.path(), "quiet.wasm");
     // A conformant component pinned at admission is refused until re-admitted.
     assert!(host.run_fixtures("notes-mod").unwrap_err().contains("0 of 1"));
@@ -69,7 +69,7 @@ fn reload_changes_behaviour_on_the_same_document_without_a_restart() {
     let after = row(&host);
     assert_eq!(after.document[2], "    #text \"One\"", "the document stays");
     assert_eq!(after.status, "Attached, revision 1");
-    let turn = host.turn("notes-mod", "set", "Two").unwrap();
+    let turn = host.turn_blocking("notes-mod", "set", "Two").unwrap();
     assert_eq!(turn, "turn set: conflict, current rev 1");
     let failed = host.run_fixtures("notes-mod").unwrap_err();
     assert!(failed.contains("0 of 1"), "{failed}");
@@ -95,7 +95,7 @@ fn an_import_without_a_grant_is_refused_by_name_and_the_old_instance_stays() {
     swap(dir.path(), "net.wasm");
     let refused = host.reload("notes-mod").unwrap_err();
     assert!(refused.contains("import mere:script/net is not granted"), "{refused}");
-    assert_eq!(host.turn("notes-mod", "set", "Still").unwrap(), "turn set: applied, rev 1");
+    assert_eq!(host.turn_blocking("notes-mod", "set", "Still").unwrap(), "turn set: applied, rev 1");
     assert!(host.status_lines()[0].contains("mere:script/net"));
     assert!(row(&host).check.contains("mere:script/net"));
 }
@@ -107,7 +107,7 @@ fn a_trap_is_named_and_detaches_the_script() {
     swap(dir.path(), "quiet.wasm");
     host.reload("notes-mod").unwrap();
     host.attach("notes-mod").unwrap();
-    let trapped = host.turn("notes-mod", "loop", "").unwrap_err();
+    let trapped = host.turn_blocking("notes-mod", "loop", "").unwrap_err();
     assert!(trapped.contains("trapped"), "{trapped}");
     let after = row(&host);
     assert!(!after.attached);
@@ -165,7 +165,7 @@ fn a_grant_toggle_links_net_at_the_next_reload_and_persists() {
     assert_eq!(row(&host).capabilities, [("network".to_string(), false)]);
     host.set_grant("notes-mod", "network", true).unwrap();
     assert_eq!(host.reload("notes-mod").unwrap(), "reloaded on the same document");
-    assert_eq!(host.turn("notes-mod", "set", "Net").unwrap(), "turn set: applied, rev 1");
+    assert_eq!(host.turn_blocking("notes-mod", "set", "Net").unwrap(), "turn set: applied, rev 1");
     // The grant is in installed.json, and the same at the other level.
     let again = ModProjectHost::open(dir.path());
     assert_eq!(again.listing().rows[0].capabilities, [("network".to_string(), true)]);
@@ -188,7 +188,7 @@ fn a_reload_that_fails_at_activate_leaves_the_pin_on_the_running_component() {
     let failed = host.reload("notes-mod").unwrap_err();
     assert!(failed.contains("activate") && failed.contains("the old instance stays attached"), "{failed}");
     assert_eq!(host.pinned("notes-mod").unwrap(), before, "the pin names the running component");
-    assert_eq!(host.turn("notes-mod", "set", "Still").unwrap(), "turn set: applied, rev 1");
+    assert_eq!(host.turn_blocking("notes-mod", "set", "Still").unwrap(), "turn set: applied, rev 1");
     // A good component re-admits after the failure.
     std::fs::copy(fixtures().join("starter/component.wasm"), project_dir(dir.path()).join("component.wasm")).unwrap();
     host.reload("notes-mod").unwrap();

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use document_host::mod_loader::capability_name;
 
-use super::{Level, ModProjectHost, doc, lock, manifest};
+use super::{Level, ModProjectHost, lock, manifest};
 
 /// One project as the settings section shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,6 +37,8 @@ pub struct ProjectRow {
     pub diff: Vec<String>,
     /// Declared capabilities and whether each is granted.
     pub capabilities: Vec<(String, bool)>,
+    /// The sites the manifest names, which a network grant covers.
+    pub sites: Vec<String>,
     /// `document`, `parser` or `viewer` (MP7).
     pub kind: String,
     /// A parser's declared media types: whether a built-in also claims it, and
@@ -94,32 +96,21 @@ impl ModProjectHost {
         let rows = state
             .projects
             .iter()
-            .map(|(id, p)| ProjectRow {
+            .map(|(id, p)| (id, p, p.attachment_words()))
+            .map(|(id, p, (status, document))| ProjectRow {
                 id: id.clone(),
                 title: p.manifest.display_name.clone(),
                 level: p.level,
-                status: if let Some(page) = &p.page {
-                    format!("Attached to a page, revision {}", page.script.revision())
-                } else if let Some(s) = &p.script {
-                    format!("Attached, revision {}", s.revision())
-                } else if let Some(why) = &p.detached {
-                    format!("Not attached ({why})")
-                } else {
-                    "Not attached".into()
-                },
+                status,
                 check: p.check_note.clone().unwrap_or_else(|| "not checked".into()),
                 build: p.build_note.clone().unwrap_or_else(|| "not built".into()),
                 trap: p.last_trap.clone().unwrap_or_else(|| "none".into()),
-                document: match (&p.page, &p.script) {
-                    (Some(page), _) => Self::page_outline(page),
-                    (None, Some(s)) => doc::outline(s.dom()),
-                    _ => Vec::new(),
-                },
+                document,
                 last_turn: p.last_turn.clone(),
                 fixtures: p.fixtures.clone(),
                 logs: p.logs.clone(),
                 failure: p.failure.clone(),
-                attached: p.script.is_some() || p.page.is_some(),
+                attached: p.attached(),
                 can_build: toolchain && p.root.join("Cargo.toml").is_file(),
                 can_rollback: p.root.join(super::LAST_GOOD).is_file(),
                 changes: p.changes.as_ref().map_or_else(
@@ -134,6 +125,7 @@ impl ModProjectHost {
                     .iter()
                     .map(|c| (capability_name(*c).to_string(), p.granted.contains(c)))
                     .collect(),
+                sites: p.manifest.document_script_origins.clone(),
                 kind: p.kind.as_str().to_string(),
                 media_types: p
                     .media_types
