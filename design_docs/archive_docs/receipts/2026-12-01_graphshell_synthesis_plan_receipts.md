@@ -1,5 +1,28 @@
 # Turnstone and Graphshell synthesis: checks
 
+## 2026-12-19. Viewer delivery calibration
+
+[Delivery review](../../2026-12-01_graphshell_synthesis_plan.md#delivery-budgets-d54), Turnstone `cdc09b11`, Windows, read-only WebGL2 viewer. This is the repository fixture on loopback, not the public site or editable application.
+
+**Build.** From `ports/graphshell/web`, `python scripts/build-viewer.py --offline --target-dir <turnstone-target> --out-dir <out> --terser <terser>` with rustc 1.100.0, wasm-bindgen 0.2.129 and Terser 5.51.2. The default viewer profile and engine-free worker passed every file check. The main Wasm was 3,597,249 B gzip6 and 3,580,418 B gzip9 against 3,670,016 B. The physics Wasm was 492,831 B gzip6. All seven `test_viewer_budget.py` cases passed, including rejection of oversized assets.
+
+**Delivery.** Headless Chrome 159.0.8154.112, SwiftShader, 1280 × 900 at scale 1. Serve `viewer.html` with the import of `viewer.js` deferred to activation and presentation diagnostics enabled. Assert that earlier requests exclude viewer assets. Node precompresses bodies with gzip level 6 or Brotli quality 9. Pace each response at the stated decimal rate with a 50 ms delay per request. Allow one hour of cache reuse; the loader requests the dataset afresh. Cold runs clear the HTTP cache within the same browser process. Measure activation to the first `data-presentation-sequence` and first physics worker reply. A presentation stamp does not measure a completed input, display scan-out or field Web Vitals.
+
+| Site presenter dataset | Mbit/s | Runs | First presentation (ms) | First worker reply (ms) | Critical body bytes | All activation body bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cold gzip | 5 | 1 | 6,500 | 7,494 | 3,644,416 | 4,141,926 |
+| Cold gzip | 10 | 3, median | 3,544 | 4,137 | 3,644,416 | 4,141,926 |
+| Cold gzip | 25 | 1 | 1,809 | 2,293 | 3,644,416 | 4,141,926 |
+| Warm gzip | 10 | 1 | 242 | 287 | 5,300 | 5,300 |
+| Cold Brotli | 10 | 3, median | 2,889 | 3,435 | 3,029,129 | 3,481,260 |
+| Warm Brotli | 10 | 1 | 287 | 326 | 4,677 | 4,677 |
+
+Count both loaders, data, module glue and Wasm as critical. The three worker assets make eight cold requests in all. The initial HTML, headers and transport framing are excluded. Node's gzip output differs from Python's gate bytes. The history fixture instead of the presenter dataset took 4,143,113 B total in one cold 10 Mbit/s gzip run. Keep separate measurements for real histories and changing data.
+
+At 10 Mbit/s the slowest of three cold gzip presentations took 3,594 ms. Critical bodies alone account for 2,916 ms, leaving about 680 ms for the rest of that path. Three cold Brotli presentations ranged from 2,889 to 3,060 ms. Brotli saved 660,666 B per cold activation (0.66 GB per 1,000). A server cache can reduce origin traffic independently. With a 15,000,000-byte Chrome disk cache, the repeat request also fetched the main Wasm: 3,628,318 B and 3,175 ms. Repeating the pair with normal cache settings transferred only 5,300 B on the return and presented in 209 ms. Do not assume every return is warm.
+
+Local files under `Code/testing/turnstone/delivery-20261219/before/`: `viewer-delivery.json`, `compare.cjs`, `timings-comparison.json`, small-cache `timings.json` and normal-cache `timings-normal.json`. The sample sizes support comparing paths, not estimating population percentiles.
+
 ## 2026-12-18. Baseline before the portable application merge
 
 Source: Turnstone `1f73bfa4`, Windows. The [plan](../../2026-12-01_graphshell_synthesis_plan.md) defines the intended behavior. These observations do not qualify the merged app.

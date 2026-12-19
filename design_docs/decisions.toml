@@ -374,6 +374,86 @@ summary = "Plan both the shared Graphshell workspace and Turnstone adoption"
 draws_on = ["graphshell-synthesis D6", "graphshell-synthesis D35", "graphshell-synthesis D36", "graphshell-synthesis D43", "graphshell:pane-workspace D1", "graphshell:pane-workspace D2", "graphshell:pane-workspace D3"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D45"]
+title = "Show the activity rail on fresh interactive profiles (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "show the rail on fresh interactive profiles without changing existing preferences"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D46"]
+title = "Dock by remaining workspace width (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "dock at 900 usable logical pixels and overlay below that width"
+draws_on = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D47"]
+title = "One Places / Co-op rail entry (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "open Places and Co-op beside the focused pane from one rail entry"
+draws_on = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D48"]
+title = "Put status filters with their tools (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "filter Place and pack status at their destinations and anchor prompts to the requester"
+draws_on = ["graphshell-synthesis D11"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D49"]
+title = "Arrange asks the surface that owns the layout (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "route typed layout requests to the bound graph surface"
+draws_on = ["graphshell-synthesis D32"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D50"]
+title = "Reconcile Trail with earlier tools for finding material again (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "distinguish navigation trails from the broader task of finding and recovering material"
+draws_on = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D51"]
+title = "Distinguish both fold sources from explicit subgraphs (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "distinguish selection folds and relationship folds from explicit subgraphs"
+draws_on = ["graphshell-synthesis D5"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D52"]
+title = "A query derives a reading for multiple views (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "share a query derivation including filters and order across tabs and panes"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D53"]
+title = "Keep reusable protocol harnesses with Graphshell (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "move reusable protocol harnesses to the host and retain browser integration checks here"
+draws_on = ["graphshell-synthesis D6"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D54"]
+title = "Derive delivery budgets from user waits and serving costs (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "performance"
+summary = "derive viewer and application limits from measured delivery and interaction costs"
+draws_on = ["graphshell-synthesis D40"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
