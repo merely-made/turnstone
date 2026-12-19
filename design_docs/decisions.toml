@@ -33,6 +33,244 @@ summary = "The Linux worker selects and records the one GPU's Vulkan driver rath
 draws_on = ["coop-harness D1"]
 plans = ["coop-harness"]
 
+[decisions."graphshell-synthesis D1"]
+title = "resident records publish through `ContextIndex` (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "external records publish through ContextIndex, not a second channel"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D2"]
+title = "Graphlets shows real subgraphs (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "Graphlets lists subgraphs, never computed components"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D3"]
+title = "the Utility Drawer holds the plan's tools only (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "drawer membership is Inspect, Arrange, Trail, Relationships, Resource neighborhood"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D4"]
+title = "sessions publish records through Cambium's surface contract (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a session's published record is part of Cambium's surface contract"
+amends = ["graphshell-synthesis D1"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D5"]
+title = "the tab is Subgraphs; folds first, then forme-tree subgraphs (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "Subgraphs lists folds, then forme-tree subgraphs"
+amends = ["graphshell-synthesis D2"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D6"]
+title = "lifts go into the existing host crates (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "lifted modules fold into existing host crates"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D7"]
+title = "`SurfaceRecord` carries `id`, `title`, and `DetailSection`s (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "`published_record` returns `SurfaceRecord { id, title, sections }`"
+amends = ["graphshell-synthesis D4"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D8"]
+title = "Overview replaces Gloss in UI labels and scenarios (Mark, 2026-12-01)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Overview replaces Gloss in display labels and the ten .scn scripts; no action alias"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D9"]
+title = "a page is mounted in a tile; a tab is only a handle (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "page is the content, tile is where it is mounted, tab is only a handle"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D10"]
+title = "the pill shows the address (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the centre pill shows the focused tile's address"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D11"]
+title = "suggestions follow focus; the default Enter action is a mere's setting (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Omnibar suggestions are ordered by the focused surface; the default Enter action is set per mere"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D12"]
+title = "the full conventional shortcut set (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "browser-conventional chords for tiles, windows, keep, Trail, downloads and reload"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D13"]
+title = "Ctrl+L navigates the focused tile, Ctrl+T opens a new one (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a typed address reuses the focused tile from Ctrl+L and opens a new tile from Ctrl+T"
+amends = ["graphshell-synthesis D12"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D14"]
+title = "Next tile follows layout order (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Ctrl+Tab walks tiles in layout order and wraps"
+amends = ["graphshell-synthesis D12"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D15"]
+title = "Ctrl+J opens Overview at Downloads (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Ctrl+J summons Overview with Downloads in view"
+amends = ["graphshell-synthesis D12"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D16"]
+title = "the full page and tile rename table (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "user-facing labels say page and tile; scenario scripts follow without aliases"
+draws_on = ["graphshell-synthesis D9"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D17"]
+title = "Close tile closes the active tab (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Close tile closes the tab in view, not Map's selection"
+amends = ["graphshell-synthesis D12"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D18"]
+title = "Enter on plain text is one setting per focus (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "omnibar.enter.page and omnibar.enter.map choose graph or web for plain text"
+amends = ["graphshell-synthesis D11"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D19"]
+title = "web search is a preset or a custom template, none by default (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "omnibar.search picks a preset or a custom %s template; nothing is sent until chosen"
+amends = ["graphshell-synthesis D11"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D20"]
+title = "the pill warns on an unencrypted address only (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the pill marks plaintext, Gemini pin state and local addresses, and stays silent for https"
+amends = ["graphshell-synthesis D10"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D21"]
+title = "a right-click opens a small context palette at the pointer (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "right-click opens a searchable, keepable context palette at the pointer, link rows first on a link"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D22"]
+title = "the Omnibar settings live in pandect (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the four Omnibar settings are optional ApplicationSettings fields in pandect"
+amends = ["graphshell-synthesis D18", "graphshell-synthesis D19"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D23"]
+title = "the address line opens holding the address, selected (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Ctrl+L and the pill open the line with the page's address selected"
+amends = ["graphshell-synthesis D10", "graphshell-synthesis D13"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D24"]
+title = "the browser chords are rebindable (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the D12 chords are a config with the built table as its default"
+amends = ["graphshell-synthesis D12"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D25"]
+title = "six more labels leave document (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "six remaining document labels become page, tile and map wording"
+amends = ["graphshell-synthesis D16"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D26"]
+title = "the address line holds whatever the pill shows (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the address line opens holding the pill's address from any focus"
+amends = ["graphshell-synthesis D23"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D27"]
+title = "Enter replaces the page the pill names (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a committed address replaces the pill's node from Map, a tile or a page"
+amends = ["graphshell-synthesis D13", "graphshell-synthesis D18"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D28"]
+title = "Cambium's cause cap is a limit the host sets (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "diagnostics"
+summary = "the reactive cause cap is a per-producer limit a host sets, default 8"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D29"]
+title = "chord rebinds live in a pandect map (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "chord rebinds are a command-id to chord-text map on ApplicationSettings"
+draws_on = ["graphshell-synthesis D22"]
+amends = ["graphshell-synthesis D24"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D30"]
+title = "Keep on a link adds a kept node to Map and opens nothing (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Keep on a link mints a kept node off its page, with no tile and no fetch"
+amends = ["graphshell-synthesis D21"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D31"]
+title = "a right-click on Map opens the pointer palette too (Mark, 2026-12-02)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Map's right-click opens the pointer palette on release"
+amends = ["graphshell-synthesis D21"]
+plans = ["graphshell-synthesis"]
+
 [decisions."graphshell-synthesis D32"]
 title = "MereView renders the graph and Inspect submits through its surface (Mark, 2026-12-02)"
 source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"

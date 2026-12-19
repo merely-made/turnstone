@@ -11,191 +11,193 @@ Keep compact findings here. The plan's [receipt history](archive_docs/receipts/2
 
 ## Decisions
 
-### graphshell_synthesis D1: resident records publish through `ContextIndex` (2026-12-01)
+- **D1. resident records publish through `ContextIndex` (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked whether P3's side-channel (`ExternalRecordMirror`, keyed by `"invited"` or `resident:<domain>`) should stay: "Extend ContextIndex". A resident or invited pane's focused record is published per pane like every other pane's context, and the mirror is deleted. A provider's session hands the record over through Cambium's contract (D4), shaped as D7 says.
 
-Links: area panes · plans P3 · summary external records publish through ContextIndex, not a second channel
+  Links: area panes · plans graphshell-synthesis P3 · summary external records publish through ContextIndex, not a second channel
 
-### graphshell_synthesis D2: Graphlets shows real subgraphs (2026-12-01)
+- **D2. Graphlets shows real subgraphs (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked what Roster's Graphlets tab shows: "Real subgraphs". The connected-components rows are removed; the tab reads `incipit::roster::build_subgraph_rows` once Turnstone has a subgraph source, and is empty until then.
 
-Links: area roster · plans P4 · summary Graphlets lists subgraphs, never computed components
+  Links: area roster · plans graphshell-synthesis P4 · summary Graphlets lists subgraphs, never computed components
 
-### graphshell_synthesis D3: the Utility Drawer holds the plan's tools only (2026-12-01)
+- **D3. the Utility Drawer holds the plan's tools only (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked whether the nine kinds P2 placed in the drawer stay: "Plan's five only". `Inspect`, `Arrange`, `Trail` and `Resource neighborhood` open in the drawer, with `Relationships` when it is a pane kind; `Settings`, `Gloss`, `Transcript`, `Device receipts` and `Frozen projection` open beside the focused pane. Placement is a property of the pane's registry entry.
 
-Links: area panes · plans P2 · summary drawer membership is Inspect, Arrange, Trail, Relationships, Resource neighborhood
+  Links: area panes · plans graphshell-synthesis P2 · summary drawer membership is Inspect, Arrange, Trail, Relationships, Resource neighborhood
 
-### graphshell_synthesis D4: sessions publish records through Cambium's surface contract (2026-12-01)
+- **D4. sessions publish records through Cambium's surface contract (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked where a provider's session hands its record to the app, a Turnstone-side outbox or Cambium's contract: "Cambium contract method". `cambium::RetainedSurfaceSession` gains an additive provided method and Cambium a host-neutral record type, so every host's sessions can publish context; Turnstone's shell reads it into `ContextIndex` per pane (D1).
 
-Links: area panes · amends graphshell_synthesis D1 · plans P3 · summary a session's published record is part of Cambium's surface contract
+  Links: area panes · amends graphshell-synthesis D1 · plans graphshell-synthesis P3 · summary a session's published record is part of Cambium's surface contract
 
-### graphshell_synthesis D5: the tab is Subgraphs; folds first, then forme-tree subgraphs (2026-12-01)
+- **D5. the tab is Subgraphs; folds first, then forme-tree subgraphs (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked which source feeds the tab, folds by membership relation or incipit's `SubgraphRef`: "I do wonder if graphlets weren't obviated… but i'm down with both, 3". They were: Mere's `TERMINOLOGY.md` retired *graphlet* for *subgraph* on 2026-09-05, so the tab is named `Subgraphs`. It lists folds (the grouping in `ports/graphshell/src/web_tree/grouping.rs`, lifted to `graphshell/host`) as its first section, and `SubgraphRef` rows through `build_subgraph_rows` as a second once Turnstone holds a `GraphTree`.
 
-Links: area roster · amends graphshell_synthesis D2 · applies mere TERMINOLOGY graphlet retirement · plans P4 · summary Subgraphs lists folds, then forme-tree subgraphs
+  Links: area roster · amends graphshell-synthesis D2 · plans graphshell-synthesis P4 · summary Subgraphs lists folds, then forme-tree subgraphs
 
-### graphshell_synthesis D6: lifts go into the existing host crates (2026-12-01)
+- **D6. lifts go into the existing host crates (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked to ratify where P0's lifts landed and place the remaining five: "Ratify, same for the rest". Pure graph operations go in `incipit` or `graphshell-host`, Cambium views beside `cambium`; there is no `graphshell-ops` crate.
 
-Links: area stack · plans P0 · summary lifted modules fold into existing host crates
+  Links: area stack · plans graphshell-synthesis P0 · summary lifted modules fold into existing host crates
 
-### graphshell_synthesis D7: `SurfaceRecord` carries `id`, `title`, and `DetailSection`s (2026-12-01)
+- **D7. `SurfaceRecord` carries `id`, `title`, and `DetailSection`s (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked what shape D4's host-neutral record takes: "SurfaceRecord over DetailSection". `RetainedSurfaceSession::published_record(&self) -> Option<SurfaceRecord>` (`graphshell` `10a0a051`) carries `id: Option<String>`, `title: String`, and `sections: Vec<DetailSection>`, forwarded by `RunnerSurfaceSession::with_record` and `ContainedSession` so any host inspector can render a session's focused record without coupling Cambium to `chirograph::PortableCardV1`.
 
-Links: area panes · amends graphshell_synthesis D4 · plans P3 · summary `published_record` returns `SurfaceRecord { id, title, sections }`
+  Links: area panes · amends graphshell-synthesis D4 · plans graphshell-synthesis P3 · summary `published_record` returns `SurfaceRecord { id, title, sections }`
 
-### graphshell_synthesis D8: Overview replaces Gloss in UI labels and scenarios (2026-12-01)
+- **D8. Overview replaces Gloss in UI labels and scenarios (Mark, 2026-12-01).**
 
 Mark, 2026-12-01, asked how P2 should resolve `Gloss` vs. `Overview` and the ten `.scn` scripts invoking `act Open Gloss pane`: "(Recommended) Update the .scn scripts and display labels to Overview in P2 (retire 'Open Gloss pane' cleanly)". P2 renames the user-facing display label and palette action to `Overview` (`Open Overview`) and updates the `.scn` scripts in the same cut, keeping no `Open Gloss pane` alias while preserving serialized `turnstone.gloss` schema/kind tags.
 
-Links: area panes · plans P2 · summary Overview replaces Gloss in display labels and the ten .scn scripts; no action alias
+  Links: area panes · plans graphshell-synthesis P2 · summary Overview replaces Gloss in display labels and the ten .scn scripts; no action alias
 
-### graphshell_synthesis D9: a page is mounted in a tile; a tab is only a handle (2026-12-02)
+- **D9. a page is mounted in a tile; a tab is only a handle (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked which nouns the browser-facing UI uses for the thing called document, node, reading, tile, tab, page, source and member: "I think the idea is that it's a recursive tiling system, the workbench. It doesn't have to say “workbench tile”, but tile makes more sense than a tab, especially since the tab doesn't always have to be present (could think of alternate ui). I like page and tile. A tab is a handle, not a content view mounted on a window or pane (a tile)". A *page* is what is loaded; a *tile* is the content view the workbench mounts in a window or pane; a *tab* names only the handle, where a tile shows one. Commands say `tile` (`New tile`, `Close tile`, `Next tile`), never `workbench tile`. `Node` stays Map's word and `source` the word for a kept page (Claude's reading, not ruled).
 
-Links: area chrome · plans P2 · summary page is the content, tile is where it is mounted, tab is only a handle
+  Links: area chrome · plans graphshell-synthesis P2 · summary page is the content, tile is where it is mounted, tab is only a handle
 
-### graphshell_synthesis D10: the pill shows the address (2026-12-02)
+- **D10. the pill shows the address (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what the top bar shows, where today it shows title crumbs and the address sits in the bottom status row: "Address in the pill". The centre pill shows the focused tile's address, the title moves to the tile's identity bar, scope ancestry opens from the Up arrow, and the bottom row is free for a hovered link's target and load status.
 
-Links: area chrome · refines Unified UI §1 · plans P2 · summary the centre pill shows the focused tile's address
+Refines [Unified UI](#unified-ui-specification) §1.
 
-### graphshell_synthesis D11: suggestions follow focus; the default Enter action is a mere's setting (2026-12-02)
+  Links: area chrome · plans graphshell-synthesis P2 · summary the centre pill shows the focused tile's address
+
+- **D11. suggestions follow focus; the default Enter action is a mere's setting (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what plain text in the Omnibar does, where today it searches the graph only, and was offered graph results first with a final web-search row sent to a provider chosen in Settings (none by default): "1, unless on a tile, then web search first. The suggestions should pop up depending on what is in focus when you click the omnibar." The Omnibar orders its suggestions by what held focus when it opened: from a tile, web search leads; from Map or any other surface, graph and saved-source results lead and the web row comes last. Refined the same day: "the default enter action should be settable. A woodshed mere wouldn't web search by default, but a turnstone mere might." What Enter does with plain text is a setting a mere carries, so the focus ordering above is one mere's default and not the rule for all: a Woodshed mere can keep Enter on its own graph while a Turnstone mere sends it to the web from a tile. Nothing is sent until a provider is chosen (Claude's reading of option 1; with none chosen the web row offers to choose one). Where the setting is stored and its values are not ruled.
 
-Links: area chrome · plans P2 · summary Omnibar suggestions are ordered by the focused surface; the default Enter action is set per mere
+  Links: area chrome · plans graphshell-synthesis P2 · summary Omnibar suggestions are ordered by the focused surface; the default Enter action is set per mere
 
-### graphshell_synthesis D12: the full conventional shortcut set (2026-12-02)
+- **D12. the full conventional shortcut set (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked which shortcuts Turnstone carries beyond `Ctrl+L`, `K`, `R`, `F`, zoom, `Alt+←/→` and `Ctrl+Shift+T`: "Full conventional set". Added: `Ctrl+T` (new tile, opening the Omnibar), `Ctrl+W` (close tile), `Ctrl+Tab` (next tile), `Ctrl+N` (new window), `Ctrl+D` (keep page), `Ctrl+H` (Trail), `Ctrl+J` (downloads) and `F5` (reload). One table serves canvas and page focus.
 
-Links: area chrome · plans P2 · summary browser-conventional chords for tiles, windows, keep, Trail, downloads and reload
+  Links: area chrome · plans graphshell-synthesis P2 · summary browser-conventional chords for tiles, windows, keep, Trail, downloads and reload
 
-### graphshell_synthesis D13: Ctrl+L navigates the focused tile, Ctrl+T opens a new one (2026-12-02)
+- **D13. Ctrl+L navigates the focused tile, Ctrl+T opens a new one (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked how the two chords differ, where a typed address always visited a node in the focused Map and only a clicked link navigated in place: "L in place, T new tile". With a tile focused, an address committed from `Ctrl+L` navigates that tile; `Ctrl+T` always opens the address in a new tile. From Map both add a node. The card said “as a clicked link does”, and a clicked link adds a node, so Mark was asked what a typed address does to the Map: “Same node, history grows”. The tile's node takes the new address under a typed transition (`Canvas::navigate_member`), Back returns to the page left behind, and that page is in the node's history and Trail, not a node in Map. Addresses with their own opening rules (saved sources, local recordings, retained clips, Titan, place-held documents) open as they did (Claude's reading, not ruled).
 
-Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary a typed address reuses the focused tile from Ctrl+L and opens a new tile from Ctrl+T
+  Links: area chrome · amends graphshell-synthesis D12 · plans graphshell-synthesis P2 · summary a typed address reuses the focused tile from Ctrl+L and opens a new tile from Ctrl+T
 
-### graphshell_synthesis D14: Next tile follows layout order (2026-12-02)
+- **D14. Next tile follows layout order (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what order `Ctrl+Tab` follows, where the Workbench has a layout order and no recency list: "Layout order, wrapping". `Next tile` walks `platen::Workbench::open_members()` and wraps; `Ctrl+Shift+Tab` walks it backwards.
 
-Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary Ctrl+Tab walks tiles in layout order and wraps
+  Links: area chrome · amends graphshell-synthesis D12 · plans graphshell-synthesis P2 · summary Ctrl+Tab walks tiles in layout order and wraps
 
-### graphshell_synthesis D15: Ctrl+J opens Overview at Downloads (2026-12-02)
+- **D15. Ctrl+J opens Overview at Downloads (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what `Ctrl+J` opens, where downloads are a read-only section of Overview: "Overview at Downloads". The chord summons Overview with its Downloads section in view; a dedicated place can follow the bar's downloads indicator.
 
-Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary Ctrl+J summons Overview with Downloads in view
+  Links: area chrome · amends graphshell-synthesis D12 · plans graphshell-synthesis P2 · summary Ctrl+J summons Overview with Downloads in view
 
-### graphshell_synthesis D16: the full page and tile rename table (2026-12-02)
+- **D16. the full page and tile rename table (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked which labels D9 renames, with `Open node in Workbench` on 95 lines of about 40 scenario scripts: "Full table". `Open node in Workbench` becomes `Open in tile`, `Close workbench tile` `Close tile`, `Reopen closed reading` `Reopen closed tile`, `Reading tabs` and `Reading tiles` `Tabs` and `Tiles`, `Read document` `Read page`, `Show document in map` `Show page in Map`, `Keep node` and `Keep document` `Keep page`, `Find in document` `Find in page`, `Documents` `Pages`, and the `Reveal … document in Map` rows `Reveal … page in Map`. Scripts change in the same cut with no aliases (as D8). `Open document` (a Knot file), `Toggle live content` and Map's `node` keep their words.
 
-Links: area chrome · applies graphshell_synthesis D9 · plans P2 · summary user-facing labels say page and tile; scenario scripts follow without aliases
+  Links: area chrome · draws on graphshell-synthesis D9 · plans graphshell-synthesis P2 · summary user-facing labels say page and tile; scenario scripts follow without aliases
 
-### graphshell_synthesis D17: Close tile closes the active tab (2026-12-02)
+- **D17. Close tile closes the active tab (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked which tile `Ctrl+W` closes when the tab in view differs from the node selected in Map, where it closed the Map-selected node's tile and a test pinned that: "The active tab". `Close tile` closes the tab the Workbench shows (the pane's own published member) and falls back to Map's selection only when the Workbench has published none. `Next tile` and `Previous tile` read the same active tab.
 
-Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary Close tile closes the tab in view, not Map's selection
+  Links: area chrome · amends graphshell-synthesis D12 · plans graphshell-synthesis P2 · summary Close tile closes the tab in view, not Map's selection
 
-### graphshell_synthesis D18: Enter on plain text is one setting per focus (2026-12-02)
+- **D18. Enter on plain text is one setting per focus (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked how D11's default Enter action is stored, where Turnstone has an application settings store and plain text only filtered graph nodes: "One setting per focus". Two application settings, `omnibar.enter.page` (Enter from a focused page) and `omnibar.enter.map` (Enter from Map or a pane), each `graph` or `web`. Turnstone ships `web` from a page and `graph` from Map; another host ships its own. The leading suggestion row follows the setting, so what Enter does is the top row. A typed address leads from a page whatever the setting (Claude's reading, not ruled).
 
-Links: area chrome · refines graphshell_synthesis D11 · plans P2 · summary omnibar.enter.page and omnibar.enter.map choose graph or web for plain text
+  Links: area chrome · amends graphshell-synthesis D11 · plans graphshell-synthesis P2 · summary omnibar.enter.page and omnibar.enter.map choose graph or web for plain text
 
-### graphshell_synthesis D19: web search is a preset or a custom template, none by default (2026-12-02)
+- **D19. web search is a preset or a custom template, none by default (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked how the web-search provider is chosen, where nothing is sent until one is: "Presets plus custom template". `omnibar.search` chooses None (the default), DuckDuckGo, Brave, Kagi, Startpage, Wikipedia or Custom; Custom reads a URL template with `%s` from `omnibar.search.template`. The preset list is one data table. With None the web row opens Settings and sends nothing.
 
-Links: area chrome · refines graphshell_synthesis D11 · plans P2 · summary omnibar.search picks a preset or a custom %s template; nothing is sent until chosen
+  Links: area chrome · amends graphshell-synthesis D11 · plans graphshell-synthesis P2 · summary omnibar.search picks a preset or a custom %s template; nothing is sent until chosen
 
-### graphshell_synthesis D20: the pill warns on an unencrypted address only (2026-12-02)
+- **D20. the pill warns on an unencrypted address only (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what the trust mark says while Turnstone holds no certificate facts from its engines, only the scheme and Gemini's pinned-certificate state: "Warn on unencrypted only". `http` and other plaintext schemes show `Not encrypted` beside the address, `https` shows nothing, Gemini shows its pinned state, and local and `mere` addresses show `Local`. A mark for a verified certificate waits on engine certificate facts.
 
-Links: area chrome · refines graphshell_synthesis D10 · plans P2 · summary the pill marks plaintext, Gemini pin state and local addresses, and stays silent for https
+  Links: area chrome · amends graphshell-synthesis D10 · plans graphshell-synthesis P2 · summary the pill marks plaintext, Gemini pin state and local addresses, and stays silent for https
 
-### graphshell_synthesis D21: a right-click opens a small context palette at the pointer (2026-12-02)
+- **D21. a right-click opens a small context palette at the pointer (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked how a right-click on a link offers its commands, and was offered link rows leading the centred palette or a small menu at the pointer: "We’ve already done 2 before, might be something to resurrect. The idea was you could right click and get a small command palette with a search bar, which you could add/remove commands to/from. I still like that context palette idea". A right-click outside Map opens the command set as a small palette at the pointer: a search field, the commands for where it opened, then the kept ones, then recent ones, each keepable and droppable. On a link its rows lead: open in a new tile, copy address, keep. The earlier form is the web port's product menu ([commands.rs](../ports/graphshell/src/web_tree/product/commands.rs)); native Turnstone holds the same `CommandSet`, `CommandChoices` and `MenuSession` behind the centred `>` lane.
 
-Links: area chrome · plans P2 · summary right-click opens a searchable, keepable context palette at the pointer, link rows first on a link
+  Links: area chrome · plans graphshell-synthesis P2 · summary right-click opens a searchable, keepable context palette at the pointer, link rows first on a link
 
-### graphshell_synthesis D22: the Omnibar settings live in pandect (2026-12-02)
+- **D22. the Omnibar settings live in pandect (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked where the four Omnibar settings of D18 and D19 are stored, where Turnstone's settings are the typed `ApplicationSettings` in Mere's `pandect` and the alternative was a Turnstone-owned file: "In pandect, in Mere". Four optional fields on `ApplicationSettings`; unset means the host's shipped default, so Turnstone ships `web` from a page and `graph` from Map and another host ships its own. Turnstone's Settings page describes and applies them. This rules one edit and push in Mere.
 
-Links: area chrome · refines graphshell_synthesis D18 · refines graphshell_synthesis D19 · plans P2 · summary the four Omnibar settings are optional ApplicationSettings fields in pandect
+  Links: area chrome · amends graphshell-synthesis D18 · amends graphshell-synthesis D19 · plans graphshell-synthesis P2 · summary the four Omnibar settings are optional ApplicationSettings fields in pandect
 
-### graphshell_synthesis D23: the address line opens holding the address, selected (2026-12-02)
+- **D23. the address line opens holding the address, selected (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what the address line holds when it opens from a page, where it opened empty and hid the pill's address: "The address, selected". The Omnibar gains a whole-text selection: typing or Backspace replaces it, an arrow key drops into it for editing, and suggestions stay closed until the text changes.
 
-Links: area chrome · refines graphshell_synthesis D10 · refines graphshell_synthesis D13 · plans P2 · summary Ctrl+L and the pill open the line with the page's address selected
+  Links: area chrome · amends graphshell-synthesis D10 · amends graphshell-synthesis D13 · plans graphshell-synthesis P2 · summary Ctrl+L and the pill open the line with the page's address selected
 
-### graphshell_synthesis D24: the browser chords are rebindable (2026-12-02)
+- **D24. the browser chords are rebindable (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked whether the 13 browser chords stay a fixed table, where `OmnibarConfig.shortcuts` already models rebindable chords for `Ctrl+L` and `Ctrl+K`: "Rebindable, same defaults". The table becomes the default value of a chord config beside the Omnibar shortcuts; a person can rebind or unbind each chord, the shell reads the config, and the Settings page lists them.
 
-Links: area chrome · refines graphshell_synthesis D12 · plans P2 · summary the D12 chords are a config with the built table as its default
+  Links: area chrome · amends graphshell-synthesis D12 · plans graphshell-synthesis P2 · summary the D12 chords are a config with the built table as its default
 
-### graphshell_synthesis D25: six more labels leave document (2026-12-02)
+- **D25. six more labels leave document (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked whether the six labels outside D16's table change: "Apply that table". `Document connections` becomes `Page connections`, `Document graph navigation` becomes `Map navigation`, `No arranged documents` becomes `No tiles`, `Search document graph` becomes `Search this map`, `Address or search document graph` becomes `Address or search this map`, and `Unavailable document` becomes `Unavailable page`, across `src`, `tests` and `scenarios` with no aliases.
 
-Links: area chrome · refines graphshell_synthesis D16 · plans P2 · summary six remaining document labels become page, tile and map wording
+  Links: area chrome · amends graphshell-synthesis D16 · plans graphshell-synthesis P2 · summary six remaining document labels become page, tile and map wording
 
-### graphshell_synthesis D26: the address line holds whatever the pill shows (2026-12-02)
+- **D26. the address line holds whatever the pill shows (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked when the line opens holding the address, where a headed run found that only a clicked live page counted as a page: after a typed address focus returns to Map, and a tile whose page failed or is not live focuses as a pane, so the pill showed an address and the line opened empty: "Whenever the pill shows one". `Ctrl+L` or a click on the pill opens the line holding the pill's address, selected, from Map, a tile or a live page.
 
-Links: area chrome · refines graphshell_synthesis D23 · plans P2 · summary the address line opens holding the pill's address from any focus
+  Links: area chrome · amends graphshell-synthesis D23 · plans graphshell-synthesis P2 · summary the address line opens holding the pill's address from any focus
 
-### graphshell_synthesis D27: Enter replaces the page the pill names (2026-12-02)
+- **D27. Enter replaces the page the pill names (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked which focus makes Enter navigate the current node in place and take the page default for plain text, where only a clicked live page did and a focused tile and Map both added a node: "Also Map with a node selected". Whenever the pill shows an address, a committed address or web search replaces that node's page with history growing (D13) and plain text takes the page default (D18). Adding a node takes `Ctrl+T` or an empty selection. Focus returns to where the line opened from.
 
-Links: area chrome · refines graphshell_synthesis D13 · refines graphshell_synthesis D18 · plans P2 · summary a committed address replaces the pill's node from Map, a tile or a page
+  Links: area chrome · amends graphshell-synthesis D13 · amends graphshell-synthesis D18 · plans graphshell-synthesis P2 · summary a committed address replaces the pill's node from Map, a tile or a page
 
-### graphshell_synthesis D28: Cambium's cause cap is a limit the host sets (2026-12-02)
+- **D28. Cambium's cause cap is a limit the host sets (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked how to resolve Cambium recording at most 8 causes per decision, where Settings' pane-wide flush, style, layout and paint records carry one cause per row and the four Omnibar rows took them from 7 to 11, failing two reactive tests that assert zero omissions: "Cap becomes a host-set limit". A Cambium producer carries a cause limit, default 8, that the host sets; the composition queue reads it. Turnstone's Settings pane and frame scope set it to cover what they record, and the tests keep asserting zero omissions. This rules one edit and push in Graphshell.
 
-Links: area diagnostics · plans P2 · summary the reactive cause cap is a per-producer limit a host sets, default 8
+  Links: area diagnostics · plans graphshell-synthesis P2 · summary the reactive cause cap is a per-producer limit a host sets, default 8
 
-### graphshell_synthesis D29: chord rebinds live in a pandect map (2026-12-02)
+- **D29. chord rebinds live in a pandect map (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked where a person's rebinds of the 13 browser chords live: "A map in pandect". `ApplicationSettings` gains `key_chords`, a map from command id to chord text such as `ctrl+l`; a missing entry means the host's default and an empty one means unbound. The Settings page edits it. This rules one more edit and push in Mere.
 
-Links: area chrome · refines graphshell_synthesis D24 · applies graphshell_synthesis D22 · plans P2 · summary chord rebinds are a command-id to chord-text map on ApplicationSettings
+  Links: area chrome · amends graphshell-synthesis D24 · draws on graphshell-synthesis D22 · plans graphshell-synthesis P2 · summary chord rebinds are a command-id to chord-text map on ApplicationSettings
 
-### graphshell_synthesis D30: Keep on a link adds a kept node to Map and opens nothing (2026-12-02)
+- **D30. Keep on a link adds a kept node to Map and opens nothing (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked what Keep does on a link, which is not a node yet (the status row calls it a prospective node) while `Action::KeepNode` only marks a node that exists: "Kept node on Map, no tile". The link's page is minted as a node off the page it was on, with the traversal edge, and marked kept. Nothing is fetched and no tile opens until the node is opened; focus and Map's selection stay where they were. The alternatives were a tile opened behind, opening and keeping, and no keep row on links.
 
-Links: area chrome · refines graphshell_synthesis D21 · plans P2 · summary Keep on a link mints a kept node off its page, with no tile and no fetch
+  Links: area chrome · amends graphshell-synthesis D21 · plans graphshell-synthesis P2 · summary Keep on a link mints a kept node off its page, with no tile and no fetch
 
-### graphshell_synthesis D31: a right-click on Map opens the pointer palette too (2026-12-02)
+- **D31. a right-click on Map opens the pointer palette too (Mark, 2026-12-02).**
 
 Mark, 2026-12-02, asked whether Map's right-click, which opened the centred command card on release because a right-press belongs to the canvas, should open the small palette at the pointer: "Pointer palette on Map too". One right-click behaviour everywhere; on Map it still opens on the release the canvas reports as a click, so right-drag select is unchanged. `Ctrl+K` keeps the centred card.
 
-Links: area chrome · refines graphshell_synthesis D21 · plans P2 · summary Map's right-click opens the pointer palette on release
+  Links: area chrome · amends graphshell-synthesis D21 · plans graphshell-synthesis P2 · summary Map's right-click opens the pointer palette on release
 
 - **D32. MereView renders the graph and Inspect submits through its surface (Mark, 2026-12-02).**
 
