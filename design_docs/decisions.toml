@@ -96,6 +96,38 @@ summary = "qualify three native desktop platforms plus desktop and mobile web an
 draws_on = ["graphshell-synthesis D35"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D40"]
+title = "Bundle both full-app renderers (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "presentation"
+summary = "one full-app bundle provides both renderers and offline fallback"
+draws_on = ["graphshell-synthesis D36"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D41"]
+title = "Share the GPU and move CPU physics and previews to a worker (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "performance"
+summary = "use the shared device for GPU work and a worker with bounded fallback for CPU physics and previews"
+draws_on = ["graphshell-synthesis D36"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D42"]
+title = "Edit guest blocks inline in Knot (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "authoring"
+summary = "Knot owns inline Djot guest block editing and preview"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D43"]
+title = "Review cohesion throughout Turnstone (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "quality"
+summary = "review the entire application for cohesion while preserving useful small modules"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
