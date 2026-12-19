@@ -23,6 +23,8 @@ At 10 Mbit/s the slowest of three cold gzip presentations took 3,594 ms. Critica
 
 Local files under `Code/testing/turnstone/delivery-20261219/before/`: `viewer-delivery.json`, `compare.cjs`, `timings-comparison.json`, small-cache `timings.json` and normal-cache `timings-normal.json`. The sample sizes support comparing paths, not estimating population percentiles.
 
+**Optional size pass.** Repeated the same 11 opens with `--wasm-opt` (Binaryen 132, `-Oz --converge`, identical viewer source; report stamped `7d813a63`). All file caps passed. Across the eight cold requests, gzip fell by 2,631 B to 4,139,295 B and Brotli grew by 9,105 B to 3,490,365 B. At 10 Mbit/s the median first presentations were 3,566 ms and 2,880 ms respectively. This pass barely changed delivery compared with the choice of HTTP encoding. The parent directory holds `viewer-delivery.json`, `timing.cjs` and `timings.json` for that comparison.
+
 ## 2026-12-18. Baseline before the portable application merge
 
 Source: Turnstone `1f73bfa4`, Windows. The [plan](../../2026-12-01_graphshell_synthesis_plan.md) defines the intended behavior. These observations do not qualify the merged app.
