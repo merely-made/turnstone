@@ -244,7 +244,7 @@ Larger resolved-build datasets, lens reason accounting, scenes saved and reopene
 
 ### T7. Viewer delivery and live-site cutover
 
-**Budget review (2026-12-19).** [Synthesis D54 and P11](2026-12-01_graphshell_synthesis_plan.md#delivery-budgets-d54) call for measuring the reading page, viewer activation, interaction and serving costs separately. The existing caps still apply. Include the dataset, both mount scripts and the worker started with the canvas when accounting for total delivery. The WebGL2 viewer limit is not a limit on the editable two-renderer application.
+**Viewer target (2026-12-19).** [Synthesis D54, D57 and P11](2026-12-01_graphshell_synthesis_plan.md#delivery-budgets-d54) set provisional targets of 3 s cold at 10 Mbit/s and 0.5 s warm. Count both loaders, dataset, glue and viewer Wasm toward first presentation; count the worker launched with the canvas in total activation traffic. Validate on real visits before changing any file gate. The existing caps remain in force and do not apply to the editable two-renderer app.
 
 Live-site deployment, native and touch qualification, remote CI execution (repository Actions were disabled on 2026-10-13) and the site's first-load cap with its static, mobile and non-WebGPU reading remain the site-cutover gates. The viewer lacks Arabic, CJK and Thai glyphs; no expanded font repertoire or identical complex-script segmentation is claimed.
 - Done when: the exact deployment recipe fits every cap with an automated regression gate and the viewer replaces the site's sandbox with static, mobile and non-WebGPU reading and failure fallbacks preserved.

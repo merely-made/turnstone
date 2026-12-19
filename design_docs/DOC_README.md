@@ -105,7 +105,7 @@ set.
 - [HTML link actions, graph history, and record forms](2026-12-02_browser_graph_actions_plan.md) covers Genet page links, historical graph selection, native Inspect submissions, and their combined desktop verification.
 - [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks, and native offline reopening.
 
-- [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): one user agent on the configurable Graphshell workspace. P0–P12 pair adoption from both trees with native, web and Companion delivery, migration, browser behavior, performance, code quality and reference app retirement.
+- [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): one browser on the shared workspace, including the [Memory lifecycle](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55), shared query results, native, web and Companion delivery, migration, performance, code quality and reference app retirement.
 - [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.
 - [Compare: selection sources, selection commands and shared scenes](2026-10-21_compare_selection_and_shared_scenes_plan.md):
   proposed next slice. A snapshot, live or frozen selection source in `curation`;

@@ -1,5 +1,7 @@
 # Gloss as a composite pane; the swatch as a customizable projection
 
+**Ownership update (2026-12-19).** [Synthesis D55](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55) gives the former Trail pane the display name Memory and the full retention lifecycle. Recall is an operation there. Overview (formerly Gloss) may summarize activity and open the corresponding Memory view. It does not own a separate recovery list or retention policy.
+
 ## Current direction, 2026-09-29
 
 **Accepted by Mark:** Gloss becomes the configurable operational overview as well

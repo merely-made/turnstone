@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: one browser on the shared workspace
 
 **Date:** 2026-12-01
-**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D54 cover tool placement, retrieval, shared queries, protocol tests and budget criteria. The workspace split remains planned. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. The workspace split remains planned. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One Turnstone application on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -353,6 +353,26 @@ Outcome: applies D6. Move reusable peer and policy programs to Graphshell host t
 
   Links: area performance · draws on graphshell-synthesis D40 · plans graphshell-synthesis P11 · summary derive viewer and application limits from measured delivery and interaction costs
 
+- **D55. Memory is the pane; Recall is an operation (Mark, 2026-12-19).**
+
+Question 14: “Memory, i think. I do want to expose the full eidetic lifecycle. Recall would be an operation on it, no?” Outcome: refines D50 and amends D3's display name. Memory exposes capture, recall, retention, storage, consolidation, recovery and forgetting. Trail still means a path through visits. Rename the existing drawer pane in place.
+
+  Links: area panes · draws on graphshell-synthesis D50 · amends graphshell-synthesis D3 · plans graphshell-synthesis P3 · summary Memory exposes the Eidetic lifecycle and Recall finds material within it
+
+Mark on 16 and 18, in order: “16 and 18 i agree with the recommendations.”
+
+- **D56. Views opened from one result follow it together (Mark, 2026-12-19).**
+
+Outcome: refines D52 (16A). Share a derivation by default among views opened from its result. Opening the same underlying graph independently does not join that group. Detach copies the definition for independent editing. A source pin and a frozen result have separate meanings.
+
+  Links: area roster · draws on graphshell-synthesis D52 · plans graphshell-synthesis P4 · summary link views by derivation identity and detach by copying its definition
+
+- **D57. Calibrate the viewer for a 10 Mbit/s connection (Mark, 2026-12-19).**
+
+Outcome: refines D54 (18A). Keep the page readable before activation. Use 3 s cold at 10 Mbit/s and 0.5 s warm as provisional viewer targets. Check the resulting critical payload estimate against field measurements before making it a release limit. The current T7 checks still apply. Budget the editable application separately.
+
+  Links: area performance · draws on graphshell-synthesis D54 · plans graphshell-synthesis P11 · summary use the 10 Mbit per second viewer target provisionally and validate against field data
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -385,7 +405,7 @@ they actually exercised.
 | P0, P7 · W0–W3 | Pane definitions, workspace and context, arrangement and independent view lifetimes | One application embeds the shared behavior on desktop and web. Both use the same browser registrations, reducer, typed effects and late-result checks. |
 | P1–P2 · W1–W3, W5 | Placement requests, tool contributions, contextual commands, readings and navigation | Stage, drawer, rails, title bar, Compass, Omnibar, prompts, browser chords, appearance, focus and accessibility meet the product specification below. |
 | P3–P4 · W2–W5 | Standard data views, producer binding, inspections and routing to the owner | Local, resident and invited work is navigable together. Refusals, missing capabilities and stale targets stay visible. Map, Read and Roster can keep different views of one source. |
-| P5, P10 · W3–W5 | Guest mounting, block previews, projection controls and command dispatch | Keep, Trail, source evidence, research, inline Knot edits, Places, sharing and browser permissions have one product path each. |
+| P5, P10 · W3–W5 | Guest mounting, block previews, projection controls and command dispatch | Keep, Memory, source evidence, research, inline Knot edits, Places, sharing and browser permissions have one product path each. |
 | P6, P8–P9 · W6 | Validated portable workspace data and rebinding | Restore real desktop and edited web sessions, preserve Companion and the viewer, and retire the second editable app only at parity. |
 | P11–P12 · W0–W6 | Library correctness and dependency checks | Measure the shipped compositions. Catch duplicate workspace owners as well as duplicate browser behavior. Check the full D39 matrix. |
 
@@ -407,7 +427,7 @@ well as harvesting the imported one. Extend the existing toolkit owners
 Apply this to all 22 entries in `BUILTIN_PANES`, not just the imported
 views. Offer Map, Workbench (labelled Read), Overview, Resource
 neighborhood, Roster, Inspect and Arrange through the shared view kit.
-Supply browser behavior to the Tile, Trail, Overmap, Settings and
+Supply browser behavior to the Tile, Memory, Overmap, Settings and
 Transcript surfaces. Alembic, Comms, Publishing, Shared document, Device
 Receipts, Personae and Source block are product registrations or mounts
 of their actual providers. Keep their workflows out of the general pane
@@ -435,15 +455,15 @@ native window, accessibility and input obligations.
 
 | Aspect | Behavior and receiving owner | Harvested from the counterpart | Retired after parity |
 | --- | --- | --- | --- |
-| Workspace layout and tool stations | Graphshell pane custody over Cambium `workbench::Workspace`; Turnstone chooses Stage splits, lenses and tool defaults. Preserve the [native placement behavior](../src/pane.rs). | Bounded right Utility Drawer (`320px` docked or overlay; breakpoint in P2) and `.forme-drop-cue` split/stack drop previews from [ports/graphshell/src/web_tree.rs](../ports/graphshell/src/web_tree.rs). | Defaulting auxiliary panes (`Inspect`, `Trail`, `Gloss`, `Arrange`) to 50/50 stage splits; legacy conversions once real saves migrate. Preserve the shared descriptor model. |
+| Workspace layout and tool stations | Graphshell pane custody over Cambium `workbench::Workspace`; Turnstone chooses Stage splits, lenses and tool defaults. Preserve the [native placement behavior](../src/pane.rs). | Bounded right Utility Drawer (`320px` docked or overlay; breakpoint in P2) and `.forme-drop-cue` split/stack drop previews from [ports/graphshell/src/web_tree.rs](../ports/graphshell/src/web_tree.rs). | Defaulting auxiliary panes (`Inspect`, `Memory`, `Gloss`, `Arrange`) to 50/50 stage splits; legacy conversions once real saves migrate. Preserve the shared descriptor model. |
 | Top chrome, scope nav, and command dispatch | Graphshell context routing over Cambium and Hest. Turnstone contributes `ChromeSurfaces`, browser commands, the `>` lane and `ActivityRail` ([src/chrome_view/append_window_navigation.rs](../src/chrome_view/append_window_navigation.rs)). | Responsive popup/input clamping from `web_tree`; moving chrome-placement toggles out of primary menus into `Settings`. | `web_tree/{controls, navigation, location, scope_navigation}.rs`; non-navigation modal variants of `OmnibarMode`. |
 | Prompts, trust gates, and protocol forms | Surface-Anchored Sheets generalizing `DecisionCard` in [src/chrome_view/window_chrome_view.rs](../src/chrome_view/window_chrome_view.rs) per tile or pane. | Inline validation and stale-revision refusal clarity from `ports/graphshell` action forms and `chirograph` JSON-Schema forms. | `OmnibarMode::{SmolwebInput, SmolwebSubmission, MicronForm, SmolwebSubmissionResult, GeminiIdentity, GeminiTrust, Place, RenameSession}` hijacking the address bar. |
 | Focus cards and selection previews | `cambium::focus_card_with_body` + [src/focus_card.rs](../src/focus_card.rs) + Scenograph context recipes. | Occurrence-scoped selection durability and multi-card paging cues from `web_tree/focus_card.rs`. | `ports/graphshell/src/web_tree/focus_card.rs`. |
 | Reading surfaces and document tiling | Graphshell Workbench mounts + Turnstone `reading_view` + `pelt-core` multi-engine (`genet.livery`, `genet.reader`, `scry`, `weld`, `servo`, `smolweb`). | Visual drag-to-tile split/stack drop targets from `web_tree/forme.rs`; persistent Tile Identity Bar (`[emblem] Title · host`) even when single-tabbed. | Duplicate workspace and reading controllers only after product parity (P6–P10), including media, retained bytes, export and cancellation. |
 | Graph manifest (`Roster`) | Graphshell Roster derived from `RosterPane` (`cambium::data_grid` + `ProjectionTable` in [src/cambium_pane.rs](../src/cambium_pane.rs)) with viewport-proportional column widths. | `graphshell/host/crates/incipit/src/roster.rs` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`) plus `field_inspection.rs`, `web_tree/grouping.rs`, `query_views.rs`, and `promoted_links.rs`. | Stub `"has no gatherer yet"` tabs in `cambium_pane.rs`; fixed `240 + 360` px grid columns on live viewports; duplicate `web_tree/field_inspection.rs` and `web_tree/query_view.rs` wrappers. |
 | Arrangement, physics, and scene studio (`Arrange`) | Graphshell Arrange derived from `ArrangePane` (`cambium::setting_row` over typed specs in [src/arrange_pane.rs](../src/arrange_pane.rs)). | `web_tree/backdrop.rs`, `dynamics_inspection.rs`, `projection_compile.rs`, `projection_compare.rs`, and `projection/{crystal, partition_zoom, contexts, scene_marks}.rs`. | Separate `web_tree/physics.rs` and `speed.rs` trees once shared Cambium physics sections cover both hosts. |
-| Resident and co-op graphs | D32: keep `MereView` rendering through its retained surface; source capabilities determine availability and `ContextIndex` drives shared Inspect, Arrange and Trail. | Published records, typed offers, owner validation and the co-op handshake. | Inner toolbar and detail slab, private command paths and duplicate selection. |
-| Capture, history, and goal traversal (`Keep` + `Trail`) | Eidetic `capture` (sealed bytes/claims) + `incipit_session::access::AccessRecord` and `graphshell_rdf_trail` (`H-A`). | `goal_surface` and `link_inspection` lifted across local and resident graphs; share capture policy, normalization and durable intake from `ports/graphshell/src/capture.rs`; keep browser permission and event collection at the extension edge. | `BrowsingTrace/v1` as a live parallel history store (keep import-only migration); resident-only lock-in of `goal_surface`. |
+| Resident and co-op graphs | D32: keep `MereView` rendering through its retained surface; source capabilities determine availability and `ContextIndex` drives shared Inspect, Arrange and Memory. | Published records, typed offers, owner validation and the co-op handshake. | Inner toolbar and detail slab, private command paths and duplicate selection. |
+| Capture, history, and goal traversal (`Keep` + `Memory`) | Eidetic `capture` (sealed bytes/claims) + `incipit_session::access::AccessRecord` and `graphshell_rdf_trail` (`H-A`). | `goal_surface` and `link_inspection` lifted across local and resident graphs; share capture policy, normalization and durable intake from `ports/graphshell/src/capture.rs`; keep browser permission and event collection at the extension edge. | `BrowsingTrace/v1` as a live parallel history store (keep import-only migration); resident-only lock-in of `goal_surface`. |
 | Theme and stylesheet pipeline (`Tabard`) | Turnstone `ApplicationSettingsProvider` + `LiveSettingsHandle` + `themed_sheet` ([src/ui/cambium_sheet.rs](../src/ui/cambium_sheet.rs)). | `ports/graphshell/src/appearance.rs` CSS-role fallback and custom-mode resolution rules merged into `tabard` / `cambium` where missing. | Static `cambium_shell_sheet()` on live `Roster`/`Inspector`/`Arrange` panes; hardcoded dark RGBs in `ui.rs`; `ports/graphshell/src/appearance.rs`. |
 | Djot guest blocks and Alembic workshop | Knot owns inline Djot controls and previews (D42); [src/alembic_workshop.rs](../src/alembic_workshop.rs) for Alembic. | `woodshed_passage` block integration, `vector-sheet` `SheetLeaf` painting in Turnstone's Djot lane, and any missing sealed-epoch lease test from `GraphshellWorkshop`. | The second source editor and independent save path in `block_pane.rs`, standalone `graphshell-alembic` binary and `ports/graphshell/src/alembic_workshop.rs`. |
 
@@ -457,7 +477,7 @@ native window, accessibility and input obligations.
    - `projection_compile.rs`, `projection_compare.rs`, `projection_dynamics_compare.rs`, `projection_save.rs`, `node_presentation.rs`, `presentation_binding.rs`. Keep graph inputs and host actions in Graphshell, general scene layout and presentation with Scenograph.
    - Reuse the already lifted `graphshell-dramatis-pane` in `graphshell/host/crates/views/dramatis-pane`.
 2. **Adopt through shared views and Turnstone workflows:**
-   - `goal_surface` UI integration across local and resident `Trail` / `Resource neighborhood`
+   - `goal_surface` UI integration across local and resident `Memory` / `Resource neighborhood`
    - `web_tree/backdrop.rs`, `web_tree/dynamics_inspection.rs`, and `web_tree/product/projection/*` into `ArrangePane`
    - `web_tree/grouping.rs` into `RosterPane` (`Subgraphs`, D5)
    - `transfer.rs` and `transfer_endpoint.rs` into Turnstone's Sync & Sharing surface
@@ -480,18 +500,18 @@ These are Turnstone's selections and defaults. Other Graphshell applications can
    - **Right:** Active-member quick actions (`Keep/Kept`, `Related` popover, contextual media pill) and native-metric window controls. Workspace tool toggles move to the Activity Rail.
 2. **Activity Rail (collapsible, left; shown on fresh interactive profiles, D45):**
    - **Stage views:** `Map`, `Read`, `Roster`, `Overmap`.
-   - **Utility Drawer tabs:** `Inspect`, `Arrange`, `Trail`, `Resource neighborhood` (D3). The single `Places / Co-op` entry opens beside the focused pane (D47).
+   - **Utility Drawer tabs:** `Inspect`, `Arrange`, `Memory`, `Resource neighborhood` (D3, D55). The single `Places / Co-op` entry opens beside the focused pane (D47).
    - **Footer:** `Settings` and `Djinn / Custody` lock state.
 3. **Primary Stage (`workbench::Workspace`):**
    - Hosts spatial canvases (`Map`, `Overmap`), live document tiles (`Read`), full-table `Roster`, `Shared document` / `Block` authoring, and `Compare` views.
    - Every `Read` tile displays a persistent Tile Identity Bar (`[emblem] Title · host  [Aa] [Find] [x]`) and a warm-neutral default paper/ink fallback for unstyled `genet.livery` documents.
 4. **Utility Drawer (`320px` right station):**
-   - Auxiliary tools (`Inspect`, `Arrange`, `Trail`, `Relationships`, `Resource neighborhood`) open as tabs in one Utility Drawer instead of halving Stage width.
+   - Auxiliary tools (`Inspect`, `Arrange`, `Memory`, `Relationships`, `Resource neighborhood`) open as tabs in one Utility Drawer instead of halving Stage width.
    - Dock at 900 usable logical pixels or more after rails and zoom. Below that, slide over the Stage as a dismissible overlay (D46). Dragging a tab onto the Stage with `.forme-drop-cue` promotes it to a Stage split or Lens window.
 5. **Surface-Anchored Sheets:**
    - Protocol inputs (`SmolwebInput`, `MicronForm`), trust/identity ceremonies (`GeminiTrust`, `GeminiIdentity`), permissions, and HTTP auth mount at the top of the requesting tile or pane rather than taking over `OmnibarMode`.
 6. **Information and theme hygiene:**
-   - **Canonical user-facing names** (preserving existing serialized kind tags; no action aliases, D8): `Map`, `Read`, `Overview`, `Roster`, `Inspect`, `Arrange`, `Trail`, `Overmap`, `Settings`. `PaneContent::Registered` always resolves human display names instead of raw `turnstone.*` identifiers.
+   - **Canonical user-facing names** (preserving existing serialized kind tags; no action aliases, D8): `Map`, `Read`, `Overview`, `Roster`, `Inspect`, `Arrange`, `Memory`, `Overmap`, `Settings`. `PaneContent::Registered` always resolves human display names instead of raw `turnstone.*` identifiers.
    - **Progressive provenance:** human labels, domains, timestamps, and verification/audience badges show first; raw UUIDs, `ni:///sha-256`, `blake3`, `mere://saved-source/sealed-v1/...` URIs, raw JSON, and `: none` Inspector rows collapse behind `Evidence & Digests` / `Show empty fields`.
    - **Density-adaptive canvas labels:** show truncated single-line labels under all visible nodes when `<= 40` nodes are in view, culling by priority/focus only on bounding-box collision.
    - **Complete Tabard token discipline:** zero hardcoded dark RGBs in chrome sheets, live `cambium_sheet(&appearance)` across every Cambium pane, consistent `10px 14px` container padding and `6px` control-row gaps, and distinct `Primary`, `Neutral`, and `Destructive` button treatments.
@@ -499,7 +519,7 @@ These are Turnstone's selections and defaults. Other Graphshell applications can
    - **Words:** a *page* is mounted in a *tile*; a *tab* is the handle a tile may show (D9).
    - **Address:** the centre pill shows the focused tile's address and edits it in place (`Ctrl+L`); the bottom row shows a hovered link's target and load status (D10).
    - **Search:** the Omnibar orders suggestions by the surface that held focus, and what Enter does with plain text is a setting the mere carries: web search from a tile in a Turnstone mere, the mere's own graph elsewhere, through a provider chosen in `Settings` (D11).
-   - **Navigation:** Back, Forward and `Reload/Stop` stay in the bar at every width; `Keep` bookmarks. A trail is a path through visits. P3 covers history, search and recovery; `Trail` is the current pane label pending D50 reconciliation.
+   - **Navigation:** Back, Forward and `Reload/Stop` stay in the bar at every width; `Keep` bookmarks. A trail is a path through visits. Open `Memory` to review visits, recall material or manage retention (D55).
    - **Tiles:** `Ctrl+T` new, `Ctrl+W` close, `Ctrl+Tab` next, `Ctrl+Shift+T` reopen, `Ctrl+N` new window (D12).
    - **Links:** a right-click on a link offers open in a new tile, copy address and keep; elsewhere on a page it offers the page's commands.
    - **Downloads:** an indicator in the bar while one runs, and `Ctrl+J`.
@@ -532,7 +552,7 @@ Route Turnstone Cambium panes (`Roster`, `Inspector`, `Arrange`, `Settings`) thr
 
 ### P2. Stage + Utility Drawer architecture and Omnibar de-modalization
 Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outable with `.forme-drop-cue` previews), support the collapsible `ActivityRail` and 3-zone Top Chrome Bar, rename `Gloss` to `Overview` across UI labels and `.scn` scripts (D8), move chrome-placement toggles into `Settings`, and migrate protocol/trust/rename prompts out of `OmnibarMode` into Surface-Anchored Sheets.
-- **Built so far:** `PlacementPolicy::UtilityDrawer` declared on the four registry entries (`Inspect`, `Arrange`, `Trail`, `Resource neighborhood`; D3) stacking into one right-hand `TabStack` (`DRAWER_STAGE_SHARE = 0.70`); `ActivityRail` gained `Roster`, `Overmap`, `Arrange`, and `Settings` triggers (`5d40c3e6`, `79ab852b`).
+- **Built so far:** `PlacementPolicy::UtilityDrawer` declared on the four registry entries (`Inspect`, `Arrange`, `Trail`, `Resource neighborhood`; D3, before D55) stacking into one right-hand `TabStack` (`DRAWER_STAGE_SHARE = 0.70`); `ActivityRail` gained `Roster`, `Overmap`, `Arrange`, and `Settings` triggers (`5d40c3e6`, `79ab852b`).
 - **Still owed:**
   1. **Rail and drawer (D45–D47):** distinguish profile creation from deserialization in [ChromeLayout](../src/chrome_layout.rs). Exercise creation, older missing values and both explicit settings through save and restart. Replace the proportional split with a 320-pixel dock or dismissible overlay, clamped to the available width, with `.forme-drop-cue` tear-out previews. Use the [measured workspace](../src/chrome_view/workspace_area_for_window.rs). At normal zoom test one pixel below, at and above 900 without rails, 956 with activity, 1044 with document navigation and 1100 with both. Repeat at non-default zoom. Opening Places / Co-op must leave the drawer alone.
   2. **3-zone Top Chrome Bar, `Overview` vocabulary (D8), & placement settings:** center the bounded `560px` Address/Scope Pill with flanking `app-region: drag` strips (suppressing dual overlapping inputs when Omnibar opens), retire workspace tool toggles from the top bar in favor of `ActivityRail`, move `Toolbar at bottom` and tab-edge placement toggles into `Settings`.
@@ -541,18 +561,20 @@ Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outab
 - **Done when:** summoning the D3 drawer tools tabs them inside a `320px` Utility Drawer and resizing across the agreed P2 breakpoint preserves the active tool, focus and Stage layout, `Overview` replaces `Gloss` in UI labels and `.scn` runs, `OmnibarMode` no longer handles text prompts or protocol decisions, Gemini trust / Smolweb input prompts survive tab switches as tile-anchored sheets, and a person can open an address, search, go back, open a link in a new tile, close and reopen a tile, keep a page and find a download from the bar and the D12 chords alone at `1024px` and `1440px`.
 
 ### P3. Connect resident and invited sources to the shared tools
-Bind through Graphshell's source and offer resolution (W2–W3). Preserve D32's retained renderer. Route Inspect, Arrange and Trail requests only through supported operations. Keep the product's sharing choices, access prompts and routes here.
+Bind through Graphshell's source and offer resolution (W2–W3). Preserve D32's retained renderer. Route Inspect, Arrange and Memory requests only through supported operations. Keep the product's sharing choices, access prompts and routes here.
 
-Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface contract into `ContextIndex` (D1, D4, D7); render `PortableCardV1` fields and `chirograph` JSON-Schema `Record actions` in native `Inspect`, route layout selection through `Arrange`, connect kept-page search to `Trail`, and unify the Sharing/Custody controls (*Local* · *Personal Sync* · *Invited Co-op* · *Place*).
+Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface contract into `ContextIndex` (D1, D4, D7); render `PortableCardV1` fields and `chirograph` JSON-Schema `Record actions` in native `Inspect`, route layout selection through `Arrange`, connect kept-page search to Recall in `Memory`, and unify the Sharing/Custody controls (*Local* · *Personal Sync* · *Invited Co-op* · *Place*).
 - **Built so far:** `cambium::SurfaceRecord` and `RetainedSurfaceSession::published_record` landed in `graphshell` (`10a0a051`; D4, D7), with Turnstone's `ContextIndex::publish_record` / `resolve_record` + [src/resident_graph/record.rs](../src/resident_graph/record.rs) cut landed (`9fb5f022`): `ExternalRecordMirror` and `context_mirror.rs` are deleted and `Inspect` reads the followed pane's record (D1).
 - **Record actions.** Native `Inspect` renders the offers from the followed resident or invited record. The graph owner validates the submitted form against its target and revision. The Windows scenarios exercised resident Open, invited Rename, stale drafts and revocation. [Native acceptance](2026-12-02_browser_graph_actions_plan.md#native-acceptance)
 - **Arrange (D49).** Resolve layout offers through the same binding as Inspect. Dispatch the requested mode with the source identity, view, revision and binding generation. Reflect the owner's accepted state. Refusal, source replacement and a late reply after switching A → B → A must not change the current layout.
 - **Still owed.** Include resident kept-page search and `goal_surface` traversal, unify *Local* · *Personal Sync* · *Invited Co-op* · *Place* controls, and retire `MereView`'s inner toolbar and detail slab once their actions are reachable through the shared tools.
-- **Done when:** `mere://resident/<domain>` and `Invited graph` drive native `Inspect` (including `Record actions` submission and stale-revision refusal), `Arrange`, and `Trail` through `ContextIndex` (D1, D4, D7) without `ExternalRecordMirror` and without `MereView`'s inner toolbar or `104px` detail slab, and N1/N2 resident and co-op scenarios pass.
+- **Done when:** `mere://resident/<domain>` and `Invited graph` drive native `Inspect` (including `Record actions` submission and stale-revision refusal), `Arrange`, and `Memory` through `ContextIndex` (D1, D4, D7) without `ExternalRecordMirror` and without `MereView`'s inner toolbar or `104px` detail slab, and N1/N2 resident and co-op scenarios pass.
 
-#### Finding something again (D50, proposed name: Recall)
+#### Memory and the Eidetic lifecycle (D55)
 
-Keep *trail* for the actual path through visits, including the [Compass distinction between page and trail](../src/scope_navigation/presentation.rs). The wider pane answers “where did I see this, what do I still have, and can I get it back?” Preserve `turnstone.trail`, stored layouts and trail commands across a display rename. The D3 drawer placement stands pending a ruling.
+**Memory** shows what Turnstone remembers, why it is still here, what it costs and which operations the owner allows. **Recall** finds something in that memory. A **trail** records the path taken through visits; preserve the [Compass distinction between page and trail](../src/scope_navigation/presentation.rs).
+
+Use the existing D3 drawer slot. Update the pane label, rail, menus, command descriptions, shortcut help, accessible names and UI scenarios together. Keep [`turnstone.trail` and its stored config and view keys](../src/panes/registry.rs), layouts, command IDs and trail navigation intact. A restored workspace must open one Memory pane in the same position, with its previous binding.
 
 | Earlier idea | What belongs here | What stays elsewhere |
 | --- | --- | --- |
@@ -561,9 +583,24 @@ Keep *trail* for the actual path through visits, including the [Compass distinct
 | [Trail](../src/trail_view.rs) and [browsing memory](../src/trail_memory.rs) | Recent visits, the focused member's path, kept versions, search and recovery of removed nodes and sessions. Preserve the identity of each visit and version. | Eidetic supplies browsing memory. Graph and session owners determine what a person can recover. [Overview and Inspect](2026-07-20_gloss_composite_pane.md) keep the old Steward downloads and Apparatus analysis respectively. |
 | [Djinn-backed resident sources](../src/resident_graph/kept.rs) and invited graphs | Search the allowed source and open a hit in its original context. | Djinn mediates resident access. Each source decides what it discloses and what can be retained. |
 
-**What to reopen.** The [earlier Turnstone mapping](2026-07-15_turnstone_surfaces_in_cambium.md) put Alembic's list beside Trail and Roster. Reuse Pandect's `graph_codicil` list and open hooks where the surface offers them. A saved query re-runs under current access (P4); a frozen result presents the permitted past material; a codicil reopens a graph. Offer actions for each kind rather than treating them all as visits.
+**What to reopen.** The [earlier Turnstone mapping](2026-07-15_turnstone_surfaces_in_cambium.md) put Alembic's list beside Trail and Roster. Use `incipit_session::graph_codicil` and Pandect's hooks to list and open the snapshots the surface admits. A saved query re-runs under current access (P4); a frozen result presents the permitted past material; a codicil reopens a graph. Offer actions for each kind rather than treating them all as visits.
 
-**Preferred search model (14C, not yet a ruling).** Search admitted local records and retained material offline. Navigation by itself does not save a page body. Offer live queries against explicitly selected, authorized owners; show who will receive the terms. Do not broadcast a private search on each keystroke. Keep origin, resource or visit identity, version, coverage and available actions with each hit. Combine equivalent hits by identity and version, never just URL. Distinguish offline, incomplete, revoked and empty results. Recheck access on open and recovery; discard late replies, and drop inaccessible results on revocation. Test two visits to one address, two kept versions, an address without bytes, offline reopen, removed-node and session recovery, reopening a codicil and loss of a live grant.
+**Lifecycle controls.** Project the owner's state for the selected session, graph and source. Show what is stored locally, what is merely referenced, the applicable policy, measured usage and the reason an action is unavailable. Reuse the existing actors and stores. Turnstone owns presentation and permission decisions, not a second memory database.
+
+| Operation | What the person can inspect or change |
+| --- | --- |
+| Record and capture | Distinguish a visit (address, title and path), a bookmark, cached content and a captured version. Show source, capture policy, time and availability of the exact bytes. Offer explicit capture where permitted. |
+| Recall | Reuse the [recall operation](../src/trail_memory.rs) from Memory and the omnibar. Open a hit in context or its retained version. A result opened in Table and Map follows D56. Searching alone records neither a visit nor a capture. |
+| Manage retention and space | Show short-term and promoted counts, last use and reasons for eligibility. Expose the existing forever, days and session-count policies. Show promotion by content tag and the effect of removing the last tag. A spatial pin does not promote a node. Account separately for caches, explicit retained copies, snapshots and recoverable material. Distinguish unknown usage from zero and a quota from free disk space. |
+| Save and consolidate | List, inspect, save and reopen admitted graph snapshots (codicils). Preview proposed relationships between successive snapshots, including the basis for the match. Accepting consolidation links their lineage; the originals remain available. |
+| Free cached space | Preview eligible cached content and unused images, including shared references and protected entries. Report what was actually reclaimed. Eviction must not erase graph facts, visits, sealed captures, retained copies or codicils. |
+| Remove, recover and retire | Show removed nodes and sessions with their respective recovery actions. Restore a node by its original ID. Distinguish removal from permanent retirement of the recovery record and any associated archived world. Name exactly what a purge covers and what survives. See the [recycle contract](2026-07-20_recycle_bin_athanor.md). |
+
+**Application boundary.** Use the owner's proposal and apply operations where available. A preview is read-only. Bind it to the owner, scope, revision, policy and affected identities. Revalidate before applying. If the person has since tagged, recovered or otherwise protected an item, refresh the proposal instead of applying stale work. Show actual counts, partial failures and the new storage reading. Surface existing automatic work and its trigger; this ruling adds neither an automatic purge schedule nor a new retention period. A remote search grant alone never permits storage changes.
+
+**Recall across sources (14C, preferred model).** Search admitted local records and retained material offline. Navigation by itself does not save a page body. Offer live queries against explicitly selected, authorized owners; show who will receive the terms. Do not broadcast a private search on each keystroke. Keep origin, resource or visit identity, version, coverage and available actions with each hit. Combine equivalent hits by identity and version, never just URL. Distinguish offline, incomplete, revoked and empty results. Recheck access on open and recovery; discard late replies, and drop inaccessible results on revocation. Test two visits to one address, two kept versions, an address without bytes, offline reopen, removed-node and session recovery, reopening a codicil and loss of a live grant.
+
+**Memory done when:** restore a pre-rename layout, follow a trail and recall a captured version offline. Verify the same result from the omnibar. Exercise promotion, policy changes, usage, snapshot consolidation and reopening, removal and recovery, and permanent retirement. Compare predicted with actual changes. Repeat with a stale proposal, a cache key shared with a protected record, failed storage writes, a locked profile and a revoked remote grant. Confirm that unrelated records and copies survive, capabilities reflect the host and the pane does not expose unreadable material.
 
 ### P4. Populate `Roster` and `Arrange` from shared Graphshell modules
 Adopt W4–W5 in the Turnstone catalog. In the shared views, wire `incipit::roster` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`), `field_inspection`, folds/subgraphs (D5), `query_views`, and `promoted_links` into `RosterPane` (`Nodes`, `Links`, `Subgraphs`, `Fields`, `Table`; query across all five), and wire `sceno-backdrops`, `dynamics_inspection`, `projection_compile` / `projection_compare`, and `crystal` / `partition_zoom` / `contexts` into `ArrangePane`.
@@ -574,7 +611,7 @@ Adopt W4–W5 in the Turnstone catalog. In the shared views, wire `incipit::rost
   3. **Full `ArrangePane` controls:** wire `sceno-backdrops` (`web_tree/backdrop.rs`), live `dynamics_inspection` force/pace/eligibility readouts, `projection_compile` / `projection_compare`, and `crystal` / `partition_zoom` / `contexts` / `scene_marks` controls into `ArrangePane`.
 - **Done when:** all `Roster` tabs (`Nodes`, `Links`, `Subgraphs`, `Fields`, and `Table`) render live graph data with working column sorting and zero horizontal clipping across `320px`–`1200px`, and `Arrange` applies backdrops, context rules, Crystal/Partition zoom, and live dynamics/refusal readouts.
 
-#### One result, several presentations (D52)
+#### One result, several presentations (D52, D56)
 
 A query is an operation on the bound source or an existing result. The five tabs are ways to examine it. Table can change its ordering and filtering while Map, a second table and other compatible panes use the result. Closing Table must not destroy a result another pane follows.
 
@@ -585,11 +622,13 @@ A query is an operation on the bound source or an existing result. The five tabs
 3. **Binding.** Publish a reference to the reading and its revision through workspace context. Signal only that it changed. Linked panes read the same result, rather than notifying one another or evaluating once per pane. Drop obsolete replies. Column widths, scroll, camera and selection are independent unless explicitly linked.
 4. **Projection.** Map each occurrence to its member, link, field or subgraph by source identity, never by row number. Where several rows map to one node, preserve all ranks for inspection. A map can show numbered marks or a ranked path without replacing a hand arrangement. Surface unsupported mappings and incomplete results. Save the definition for re-evaluation; freezing retains a permitted result and its provenance.
 
-**Follow, detach, pin and freeze mean different things.** A named reading has followers. Show them when editing its shared definition. Detach copies the rule, not its current values or grants. A [source pin](../src/pane_binding.rs) holds the graph or member steady as focus moves, but the data can still change. Freezing saves an authorized result at a revision. Recheck admission on every binding and restore. Independently opened views can use the same source without sharing their filters.
+**Follow by derivation (D56).** Opening another presentation of a result carries its reading ID. Resolve that ID to the current admitted revision. Independent openings of the same graph have their own readings, even if the query text happens to match. Show which views will change when editing the shared definition. Detach copies the definition under a fresh ID, excluding current values and grants. Closing the editor does not orphan followers. Persist the reference, then re-admit each follower on restore. An unavailable reading stays visibly unresolved rather than silently following the focused graph.
+
+A [source pin](../src/pane_binding.rs) holds the graph or member steady as focus moves, but the data can still change. Freezing saves an authorized result at a revision. Recheck admission on every binding and restore.
 
 **Interchange.** An [RDF graph](https://www.w3.org/TR/rdf11-concepts/#section-rdf-graph) is a set of triples. Use [SPARQL SELECT with ORDER BY](https://www.w3.org/TR/sparql11-query/#solutionModifiers) for ordered bindings, preserving multiplicity unless the query changes it. Exchange these as [SPARQL Results JSON](https://www.w3.org/TR/sparql11-results-json/). To express order in RDF, represent ranked occurrences explicitly. A `CONSTRUCT` graph or a set of member IDs alone cannot carry row order. Pane coordination is a workspace decision, not a SPARQL rule.
 
-**Done when:** sort and filter in Table, switch through all five tabs and compare two simultaneous followers with the same result revision. Exercise duplicate members, ties, unbound values, paging, a changed source, revocation and closing the editor. Confirm one evaluation per shared revision, unchanged manual node positions and correct ranks. A deliberately set-only adapter must fail the duplicate and order checks.
+**Done when:** sort and filter in Table, switch through all five tabs and compare two simultaneous followers with the same result revision. Exercise duplicate members, ties, unbound values, paging, a changed source, revocation and closing the editor. Confirm one evaluation per admitted shared revision, unchanged manual node positions and correct ranks. Detach one follower and edit the other. Reopen the workspace and verify that the detached reading, an independent view of the same graph and a frozen result remain unaffected. A deliberately set-only adapter must fail the duplicate and order checks.
 
 ### P5. Progressive provenance, canvas/tile legibility, and Djot guest blocks
 Render sealed citations and saved-source links as human provenance chips with expandable `Evidence & Digests` disclosures, hide `: none` Inspector rows behind `Show empty fields`, enable density-adaptive canvas labels (`<= 40` visible nodes), add persistent Tile Identity Bars and theme-derived paper fallback in `Read`, bring `vector-sheet`, `block-adapter` and `woodshed_passage` into the shared Djot lane, and complete `AccessRecord` chronology unification (`H-A`).
@@ -808,7 +847,7 @@ The [T7 gate](2026-10-28_graphshell_host_plan.md#t7-viewer-delivery-and-live-sit
 
 For a given connection, the upper bound in bytes is `goodput_Mbps × 125 × (target_ms − nonoverlapping_ms)`. If the remainder is negative, shrinking the file alone cannot meet the target. At 10 Mbit/s the existing 3.50 MiB Wasm ceiling alone allows 2.94 s on the wire. Validate the calculated ceiling against actual interactions rather than summing percentile estimates.
 
-**Proposal, not ruled.** Budget for reading the page without downloading the viewer. For an explicit open, compare 3 s cold at 10 Mbit/s and 0.5 s on a cache hit against the same operation at 5 and 25 Mbit/s. In the [local calibration](archive_docs/receipts/2026-12-01_graphshell_synthesis_plan_receipts.md#2026-12-19-viewer-delivery-calibration), allowing 680 ms outside critical body transfer leaves about 2.90 MB (decimal) at 10 Mbit/s, or 1.45 MB at 5 Mbit/s for the same wait. This includes the loader, dataset and glue. It is a planning estimate for first presentation. Measure the first successful interaction and mobile field distribution before adopting a limit. Preserve a functional reading page on slower links even when activation takes longer.
+**Provisional engineering target (D57).** Keep the reading page independent of viewer downloads. Target 3 s cold at 10 Mbit/s and 0.5 s on a cache hit from explicit activation to first presentation. Retain 5 and 25 Mbit/s comparison runs. Report the first responsive interaction and worker readiness separately. In the [local calibration](archive_docs/receipts/2026-12-01_graphshell_synthesis_plan_receipts.md#2026-12-19-viewer-delivery-calibration), allowing 680 ms outside critical body transfer leaves about 2.90 MB (decimal) at 10 Mbit/s, or 1.45 MB at 5 Mbit/s for the same wait. The 2.90 MB estimate covers all critical compressed responses together, including both loaders, dataset, glue and Wasm. It is neither a per-file allowance nor a cap on total traffic. Measure the first successful interaction and mobile field distribution before adopting a limit. Preserve a functional reading page on slower links even when activation takes longer.
 
 **Serving cost.** Multiply observed bytes per visit, activation, return and update by the corresponding request counts. Distinguish bytes delivered to visitors from origin traffic after edge-cache hits and revalidation. Report cold egress per 1,000 activations, peak demand, cache lifetime and incremental cost per release. A cacheable script and a freshly fetched dataset have different costs.
 
@@ -854,22 +893,21 @@ capability must be distinguishable from a missing implementation.
 | --- | --- |
 | View one resource in Read, Map and Roster, then change a projection, its tier rules and a context link. | Preserve the resource, local reading anchor and independent views. Only explicit links coordinate them. Reprojection does not fetch, Keep, create a visit or assert a relationship. Opening a link uses the intended tile and records the accepted visit once. |
 | Show the same address twice. Move the active reading between a Workbench and a lens, then restore on a narrower host. | Keep the intended producer or report that reattachment is unavailable. Preserve the draft, focus and correct Inspector target. A late event for the other showing cannot replace the reading or reuse its permission. Repeat with a rejected drop. |
-| Follow a resident or invited record, change focus with a form open, then revoke the offer. | Inspect, Arrange and Trail identify the source; stale submission and late completion cannot affect the replacement. The user's local session and its grants are unchanged. |
+| Follow a resident or invited record, change focus with a form open, then revoke the offer. | Inspect, Arrange and Memory identify the source; stale submission and late completion cannot affect the replacement. The user's local session and its grants are unchanged. |
 | Upgrade a desktop workspace and an edited web store, reopen offline, then reconnect. | Migrate old pane tags, identities, readings and saved versions without guessing live handles. A broken mapping leaves the original recoverable. Reattach available producers through fresh admission. Verify the T7 viewer still omits the editable application. |
 
 The native and browser route must exercise the shared owner. Keep
 platform-specific evidence separate where D39 requires it. Preserve the
 [host plan](2026-10-28_graphshell_host_plan.md) checks for N1/N2, T4,
-H5r and T7, and the open decisions below.
+H5r and T7.
 
-## Open questions
+## Remaining qualification
 
-- **14 / P3:** Is the broader tool Recall, Memory or an Index that also browses open and saved workspaces? Confirm the scope of local and live search. D50 leaves the display name open.
-- **16 / P4:** Which panes follow a revised result by default? Distinguish linked views of one reading, independently opened views of the same graph and a frozen result. Source pins are independent of this choice.
-- **18 / P11:** Which visitor connections, devices, activation waits and serving constraints set the caps? Measure the site, viewer and full app separately. Numerical replacements remain open.
+D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 still needs owner-by-owner checks of lifecycle operations and live search coverage. P11 still needs mobile and desktop field distributions, serving costs, the editable app's own workload budgets and a decision on any replacement for the T7 gates.
 
 ## Findings
 
+- 2026-12-19: [The registry](../src/panes/registry.rs) still displays Trail. [Browsing memory](../src/trail_memory.rs) already answers `TrailCommand::Recall`. [Recycle](../src/recycle.rs) applies aged-record retirement at session open via `incipit_session::furnace`. In `graphshell/host/crates/incipit/session/src/`, `memory_levels.rs` adapts graph tags and `furnace.rs` proposes forgetting and consolidation. `eidetic/crates/eidetic-core/src/memory/` supplies policy, eviction and retirement; `retention.rs` separately manages explicit owner copies. These are distinct suppliers, not an implemented Memory pane.
 - 2026-12-19: The [default viewer recipe](../ports/graphshell/web/tests/README.md) passed the T7 file checks locally. [Activation measurements](archive_docs/receipts/2026-12-01_graphshell_synthesis_plan_receipts.md#2026-12-19-viewer-delivery-calibration) found eight requests on a cold open. With the normal Chrome cache only the dataset transferred again; a small cache also refetched the main Wasm. The page, the first frame and the worker have different costs.
 
 - 2026-12-19: [Trail rows](../src/trail_view.rs) take eight recent URLs, focused-member history and recoverable nodes and sessions. [The memory actor](../src/trail_memory.rs) already separates address and title from retained content. The pane and the actor are not interchangeable.
@@ -909,6 +947,7 @@ H5r and T7, and the open decisions below.
 
 ## Progress
 
+- 2026-12-19: Recorded D55–D57. Memory replaces the Trail pane label in the design, Recall is an operation, views opened from one derivation follow it together and the viewer has a provisional 10 Mbit/s target. Product changes and field qualification remain outstanding.
 - 2026-12-19: Recorded questions 9–18 in D45–D54. Updated P2–P4, P6, P9 and P11. The broader pane name, follow defaults and numerical delivery targets remain open. These are design changes.
 - 2026-12-19: D44 and the Graphshell pane-workspace D1–D3 decisions mapped to P0–P12. This changes plan ownership, not implementation or prior acceptance. The cheap-identity check is outstanding.
 

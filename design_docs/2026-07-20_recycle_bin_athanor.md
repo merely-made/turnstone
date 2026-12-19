@@ -1,12 +1,6 @@
 # The recycle bin: node deletion through eidetic + athanor
 
-**Owner update (2026-11-03):** the graph retirement API now lives in
-`pandect::furnace`, enabled by Pandect's `furnace` feature. Turnstone calls
-`propose_retirement` and `apply_retirement` there. Eidetic still owns deleted
-records and durable storage. Athanor retains its workshop role; this change
-does not move the held Athanor/Alembic workshop implementations. The dated
-history below retains its original API names. See the canonical Distillery
-extraction plan in Mere for the supplier cutover and qualified source cohort.
+**Current ownership (2026-12-19).** [Synthesis D55](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55) puts removal, recovery and retention controls in Memory, the planned display name for the existing Trail pane. The dated references below to Recycle, Steward and Apparatus are earlier placement proposals. [Turnstone's recycle actor](../src/recycle.rs) currently calls `incipit_session::furnace` on session open with a 30-day window. Graphshell re-exports the retirement operations from `eidetic::memory`. This window is distinct from the eviction policy for short-term cached pages. Retiring a deleted record is not a request to evict cache entries or consolidate snapshots. Athanor retains its workshop role.
 
 2026-07-20, with Mark. How "forget this page" works in turnstone: stage the
 removed node in the memory subsystem, recover it with its identity intact,

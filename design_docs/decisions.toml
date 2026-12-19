@@ -454,6 +454,31 @@ summary = "derive viewer and application limits from measured delivery and inter
 draws_on = ["graphshell-synthesis D40"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D55"]
+title = "Memory is the pane; Recall is an operation (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Memory exposes the Eidetic lifecycle and Recall finds material within it"
+draws_on = ["graphshell-synthesis D50"]
+amends = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D56"]
+title = "Views opened from one result follow it together (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "link views by derivation identity and detach by copying its definition"
+draws_on = ["graphshell-synthesis D52"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D57"]
+title = "Calibrate the viewer for a 10 Mbit/s connection (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "performance"
+summary = "use the 10 Mbit per second viewer target provisionally and validate against field data"
+draws_on = ["graphshell-synthesis D54"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
