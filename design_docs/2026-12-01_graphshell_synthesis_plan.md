@@ -1,9 +1,9 @@
-# Turnstone and Graphshell synthesis: one browser on the shared workspace
+# Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. The workspace split remains planned. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. The workspace split, application project and common runner remain planned. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
-**Scope:** One Turnstone application on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
+**Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
 This plan owns product convergence and cross-host acceptance. The [host plan](2026-10-28_graphshell_host_plan.md) owns N1/N2, the H5r extension and the T4/T7 route and viewer obligations. The [tree inventory](2026-09-27_graphshell_tree_migration_inventory.md) is a source of behaviors to preserve, not the destination architecture. Phase numbers name work and its tests, not a release order.
 
@@ -373,6 +373,21 @@ Outcome: refines D54 (18A). Keep the page readable before activation. Use 3 s co
 
   Links: area performance · draws on graphshell-synthesis D54 · plans graphshell-synthesis P11 · summary use the 10 Mbit per second viewer target provisionally and validate against field data
 
+- **D58. Turnstone is the reference Graphshell application (Mark, 2026-12-19).**
+
+  “they should be the same thing regardless, right? isn't that what a reference browser for the stack should be: an exercising of the stack components?”
+
+  Outcome: refines D36 and D44. Apply Graphshell pane-workspace D4–D7
+  (the full rulings are there). Keep one Turnstone library for browser
+  behavior and branded launch. Ship one inspectable application definition
+  that the normal Graphshell runner opens in either a branded or an
+  equivalent general host. The stock interface and workflows are authored
+  in that project. The host cannot assemble a parallel product in Rust.
+  Personal customization and editing or forking a distributable project
+  are different operations.
+
+  Links: area stack · amends graphshell-synthesis D36, graphshell-synthesis D44 · draws on graphshell:pane-workspace D4, graphshell:pane-workspace D5, graphshell:pane-workspace D6, graphshell:pane-workspace D7 · plans graphshell-synthesis P7, graphshell-synthesis P12 · summary Run the authored Turnstone definition through the same Graphshell path as any application
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -389,12 +404,14 @@ and [TreePage](../ports/graphshell/src/web_tree.rs) mix the same jobs in
 a different way. Retiring the imported controller alone would leave the
 general workspace trapped in the browser.
 
-**Two destinations.** Graphshell supplies a configurable workspace runtime
-built from independently usable parts. Turnstone supplies one user agent, including the application
-reducer and the decision about which capabilities to use (D35–D36).
-The browser's UI is an arrangement of those capabilities. Graphshell must work without a browser.
+**Two destinations, one startup path.** Graphshell supplies the modular
+workspace and the runner for authored applications. Turnstone supplies
+the reference application project, browser operations and its branded
+distribution. The same runner opens the same definition in an equivalent
+general host. The browser is a client of the stack's public capabilities
+rather than a second implementation of them.
 
-The shared contract and W0–W6 tests live in
+The shared contract and W0–W8 acceptance targets are specified in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`.
 This plan owns browser adoption. The work numbers pair responsibilities,
 not release order. Existing receipts stay with the behavior and build
@@ -402,12 +419,49 @@ they actually exercised.
 
 | Product work | Graphshell supplies | What Turnstone must still show |
 | --- | --- | --- |
-| P0, P7 · W0–W3 | Pane definitions, workspace and context, arrangement and independent view lifetimes | One application embeds the shared behavior on desktop and web. Both use the same browser registrations, reducer, typed effects and late-result checks. |
+| P0, P7 · W0–W3, W7 | Application resolution and startup, pane bindings, arrangements and view lifetimes | Branded and general hosts use the same project revision and runner. The same browser providers enforce typed effects and late-result checks. |
 | P1–P2 · W1–W3, W5 | Placement requests, tool contributions, contextual commands, readings and navigation | Stage, drawer, rails, title bar, Compass, Omnibar, prompts, browser chords, appearance, focus and accessibility meet the product specification below. |
 | P3–P4 · W2–W5 | Standard data views, producer binding, inspections and routing to the owner | Local, resident and invited work is navigable together. Refusals, missing capabilities and stale targets stay visible. Map, Read and Roster can keep different views of one source. |
-| P5, P10 · W3–W5 | Guest mounting, block previews, projection controls and command dispatch | Keep, Memory, source evidence, research, inline Knot edits, Places, sharing and browser permissions have one product path each. |
-| P6, P8–P9 · W6 | Validated portable workspace data and rebinding | Restore real desktop and edited web sessions, preserve Companion and the viewer, and retire the second editable app only at parity. |
-| P11–P12 · W0–W6 | Library correctness and dependency checks | Measure the shipped compositions. Catch duplicate workspace owners as well as duplicate browser behavior. Check the full D39 matrix. |
+| P5, P10 · W3–W5, W7 | Guest mounting, block previews, projection controls and workflow dispatch | Keep, Memory, source evidence, research, inline Knot edits, Places, sharing and browser permissions have one product path each. |
+| P6, P8–P9 · W6–W8 | Application revision handling, validated portable workspace data and rebinding | Restore real desktop and edited web sessions, preserve Companion and the viewer, and retire the second editable app only at parity. |
+| P11–P12 · W0–W8 | Project editing, packaging, library correctness and dependency checks | Measure the shipped compositions. Catch duplicate workspace owners as well as duplicate browser behavior. Check the full D39 matrix. |
+
+## Turnstone as an authored application
+
+**What ships.** Maintain the stock application project with Turnstone,
+as reviewable definitions and assets. Ship its validated revision together
+with the hosts and compatible providers. A person should be able to
+open that exact project in Graphshell and see how the browser they are
+using was put together. Its definition is the source of the product's
+composition, not an export reconstructed from Rust after startup.
+
+| Owner | What lives there |
+| --- | --- |
+| Turnstone application project | Identity and entries, required and optional roles, initial spaces, source slots, view recipes, tiers, command bindings, workflows, secondary chrome, defaults and presentation assets. Define how a fresh session, an address, a saved workspace or an invitation enters the product. |
+| Browser providers in `turnstone` and the other operation owners | Resolve addresses, enforce user-agent and origin policy, navigate, report completed visits, handle engine and protocol callbacks, keep or retrieve content, perform authorized edits and report typed outcomes. |
+| Packs, mods and attached producers | Declare and supply contributions through the stack contracts. A compiled-in browser service may fill a role. A remote projection may fill another. A role need not correspond to a new mod or crate. |
+| Branded host | Bind the platform, supply the stock definition and providers, protect primary navigation, real location and trust indicators, consent, window controls and reset. Use the shared runner even when everything ships in one binary. |
+
+**Which choices become authored?** The existing P1–P5 UI specification
+is the required behavior of the stock project plus the protected host
+surfaces. It is not a list of controls to hardwire into every host.
+
+| Existing decision | Author in the project | Keep with the operation owner |
+| --- | --- | --- |
+| D30, D34, D45–D48 · navigation and tools | Offer Keep on the indicated link, bind commands and target rules, place tools and choose the initial rail and drawer behavior. | Resolve the actual link and target, enforce D30's keep-without-opening behavior and preserve the host-owned D34 row and permission prompts. |
+| D49, D55 · Arrange and Memory | Bind Arrange to the layout owner. Organize Memory's lifecycle readings and commands, including Recall, using the existing saved pane identity. | The source determines what can be read or changed. Validate the target, retention and access; report a completed operation or its refusal. |
+| D52, D56 · linked readings | Connect the query result to Map and Roster by derivation; offer detaching a copy. | Evaluate once within the admitted revision and scope. Return a typed reading reference, preserve occurrence identity and withdraw it on loss of access. |
+| D42 · Knot and research | Bind source and destination choices, offer the inline block controls, and compose a capture or citation workflow. | The source verifies the exact version; Knot owns the editable buffer, revision, insertion, undo and save. |
+
+A useful acceptance case is **Recall in Memory → open the selected kept
+version → show its evidence**. The definition connects an admitted result
+to a reading target and an evidence view. The selected source owner
+returns the version and the reader confirms that it opened. Only then
+can the final step target that showing. A queued request is not success.
+If permission lapses, the version disappears or the pane is rebound,
+keep the completed prefix visible and stop. Never substitute the live
+URL for the requested version. The author can change the destination or
+the response to failure without rewriting the retrieval implementation.
 
 ## Native source disposition
 
@@ -492,7 +546,7 @@ native window, accessibility and input obligations.
 
 ## Unified UI specification
 
-These are Turnstone's selections and defaults. Other Graphshell applications can register different tools, placement, links, projection recipes and command surfaces.
+These are Turnstone's selections and defaults. Other Graphshell applications can register different tools, placement, links, projection recipes and command surfaces. The following defaults belong to the stock project wherever the host exposes a slot. Command surfaces D19–D20 protect primary navigation, consent, trust and recovery even when the surrounding project is edited.
 
 1. **Top Chrome Bar (`38px`, three zones):**
    - **Left:** Stone mark (session/window menu), `[< ^/v >]` 2D scope/history cluster, and `Reload/Stop`.
@@ -537,7 +591,7 @@ with the actual owner. A projection submits to that owner; it is never a
 substitute for write authority.
 
 - **Built so far:** `sheet-leaf::surface_theme`, `incipit::relations`, `graphshell-host::{access_inspection, field_inspection, link_inspection, goal_surface}`, and `graphshell-dramatis-pane` lifted (`graphshell` `5080254c`); root `turnstone` Cargo dependency on `ports/graphshell` removed (`178feea3`).
-- **Still owed from native:** W0–W6 adoption across the native disposition, including the conditional identity cost check in P11. Keep executable and browser startup outside the library.
+- **Still owed from native:** W0–W8 adoption across the native disposition, including the conditional identity cost check in P11. Keep executable and browser startup outside the library.
 - **Still owed from the port:** complete the shared operations and views in their existing owners (D6):
   1. `ports/graphshell/src/product.rs` pure graph/facet/codicil helpers (`add_address` and Pure-`&Graph` product reads split from `ProductHost` / `MereHost`).
   2. `ports/graphshell/src/promoted_links.rs` (`PromotedLinkInspection`, `LinkDrift`, `WriteCorrelation`, and pure `&Graph` comparison reads split from `GraphshellApp<B>` journal writes).
@@ -712,19 +766,37 @@ The replacement for the editable web workspace is the full Turnstone application
   3. **Remove the parallel controller.** Move graph operations and views per P0–P5. Preserve browser-specific acquisition, capture, producer rebinding, export cancellation and worker handover. Retire the remaining `GraphshellApp`, editable `TreePage`, duplicate focus, navigation, forme, reading, inspection, query, projection, appearance and physics controls once their live consumers use the shared implementation. Do not retain the old app behind a compatibility flag.
 - **Done when:** every inventoried workflow is accounted for, the native and browser scenarios use the shared owner, P8 migration is recoverable and P9–P10 delivery and viewer gates hold. The shipped targets work with the old product controller and GUI binaries absent. Protocol harnesses exercise the surviving interfaces.
 
-### P7. One Turnstone application using the configurable workspace
+### P7. Launch the reference browser with the shared Graphshell runner
 
-**Build boundary (D36).** Make [the root library](../src/lib.rs) independently buildable for `wasm32-unknown-unknown`. The executable and browser mount both construct its `App`. Select desktop-only dependencies and features in [the manifest](../Cargo.toml) and host modules, not inside shared commands or views. The desktop `wasm` feature still means hosting participants. It is not the web build switch. Check the actual resolved feature paths for native networking, processes and window services, including indirect activation. Keep D33's native defaults intact.
+**Build boundary (D36, D58).** Make [the root library](../src/lib.rs) independently buildable for `wasm32-unknown-unknown`. The executable and browser mount expose the same browser providers. The shared runner activates the browser state through those providers. Select desktop-only dependencies and features in [the manifest](../Cargo.toml) and host modules, not inside shared commands or views. The desktop `wasm` feature still means hosting participants. It is not the web build switch. Check the actual resolved feature paths for native networking, processes and window services, including indirect activation. Keep D33's native defaults intact.
 
-**Workspace adoption (Graphshell pane-workspace D1–D3).** Keep
+**Same definition, same startup (D58).** Package the project as data
+independently of browser code. Desktop startup, the editable web mount
+and Companion supply the definition, requested entry, local settings and
+available provider declarations to Graphshell W7. The branded launcher
+chooses Turnstone automatically. In a general host, select the same
+definition. Equivalence means the same compatible providers, grants,
+inputs, settings and platform capabilities, not that any device can run
+every engine. A host with fewer capabilities must still explain the
+definition and its unmet requirements.
+
+**Move composition out of boot.** Split [boot](../src/app/session_lifecycle/app_boot.rs)
+so inspecting the application, even with a missing provider, cannot
+start the browser, create a profile, fetch an address or run a mod.
+Host setup makes the declarations available. The shared runner validates
+the definition before activating application code. The browser then
+acquires the admitted session and supplies the requested bindings. Use
+the project's defaults only where the restored state has no saved choice.
+Process an explicit launch request once. A definition update, a preview
+or a second rendering of the window cannot replay the request.
+
+**Browser operations (D36 as refined by D58).** Keep
 `Action → update → Effect` and typed completions in
-[Turnstone's reducer](../src/app/mod.rs). Pass workspace operations
-to the configured Graphshell assembly. Handle browser operations and
-execute application effects here. Register browser panes, commands,
-readings, settings and producer
-adapters through the same interfaces as optional contributors. A host
-that lacks a producer reports that capability as unavailable. It does
-not need a different workspace implementation.
+[Turnstone's reducer](../src/app/mod.rs). Expose the corresponding
+operations, readings and results through Graphshell contributions.
+Retain a single owner for each browser transition. Move decisions about
+which operations to connect into the project and use the shared command
+runtime. A missing provider cannot be replaced by a private dispatcher.
 
 Replace the native app's parallel ownership of graph runtimes, per-pane
 views, Forme arrangements and context with the corresponding components
@@ -741,15 +813,23 @@ active edit and followers. Two showings of one member can be addressed
 independently. A failed move leaves the source intact. Neither moving a
 pane nor following a different target is itself a page visit.
 
-**Host boundary.** Split [boot](../src/app/session_lifecycle/app_boot.rs) into host acquisition and shared adoption. Feed the same adoption logic on startup, switch, restore and reopen. Give it the profile scope, session manifests, graph and view data, settings, clock samples, ID source and admitted producer inventory. Move directory checks, storage leases, key access, window handles, network clients, executors, guest runtimes and device creation to their hosts. Use opaque file or resource bindings rather than pretending a browser file has a native path. A requested effect names the resource and operation, not an OS API.
+**Host boundary.** Feed the same adoption logic on startup, switch, restore and reopen. Give it the profile scope, session manifests, graph and view data, settings, clock samples, ID source and admitted producer inventory. Move directory checks, storage leases, key access, window handles, network clients, executors, guest runtimes and device creation to their hosts. Use opaque file or resource bindings rather than pretending a browser file has a native path. A requested effect names the resource and operation, not an OS API.
 
 Extend [the existing effects](../src/action/effect.rs), not a second RPC framework. Correlate work by the owning session, graph and runtime incarnation, plus request, target and revision or grant generation where applicable. Revalidate at dispatch and completion. Supersede or cancel work when the showing is rebound; discard late results without modifying the replacement. Distinguish refusal, failure, cancellation and success. Drain or join work before releasing resources it can touch.
 
 **Presentation.** Use the same Graphshell workspace components and Turnstone contributions for both hosts. Bind Cambium focus and IME to the active presentation. Preserve product chrome, settings, dialogs, reading and authoring behavior. Extract the geometry and stacking rules from [the surface plan](../src/shell/shell_surface_plan.rs) so paint, hit testing, focus and accessibility consume the same placement and revision. Translate window events or web events at the boundary. A detached native lens and a constrained web presentation can differ in placement without changing the pane's identity or writing OS geometry into shared graph truth.
 
-**Done when:** the root `turnstone` library checks for both native and browser Wasm targets. A native launcher and the production Wasm mount each start that library’s app, not the former reference host. Exercise a session switch during fetch, a late save after graph replacement, a stale grant and a document rebind. Replay the same inputs with supplied times and IDs; compare the observable actions, state and deltas. Changing hosts must not introduce a second product dispatcher, pane registry, navigation model or layout implementation.
+**Done when:** the root `turnstone` library checks for both native and browser Wasm targets. The branded native launcher, production Wasm mount and Companion open the same authored project via W7. Compare with an equivalent general host using the checks below. An invalid definition cannot fall through to hardcoded product assembly. Exercise a session switch during fetch, a late save after graph replacement, a stale grant and a document rebind. Replay the same inputs with supplied times and IDs; compare the observable actions, state and deltas. Changing hosts must not introduce a second product dispatcher, pane registry, navigation model or layout implementation.
 
 ### P8. Portable sessions, custody and migration
+
+**Application revision versus session (W8).** Keep the shipped revision,
+a project draft, personal overrides and a session save separately
+identifiable. Restore state against compatible definition keys. Preserve
+old IDs and edits across updates. Show an orphaned binding as repairable
+rather than rebinding by title or deleting it. Incompatible revisions
+must leave a recoverable project and session. Keep profile identity,
+permissions, visits and private bindings out of an application export.
 
 **Workspace portion (W6).** Include the workspace in the existing save.
 Map saved Turnstone numeric pane IDs, references, stations and member-only
@@ -773,7 +853,7 @@ Use Pandect's manifests and session primitives with Muniment's storage suppliers
 
 ### P9. A web-native application, Companion and site embeds
 
-**Delivery.** Replace the editable [web mount](../ports/graphshell/web/loader.js) with the shared application's Cambium web host. Load it directly by URL, as an installable web app and from extension-packaged assets. Keep JavaScript for browser API bindings, startup and lifecycle, not workspace behavior. Version the app shell, Wasm, glue and workers together. An interrupted update must leave a coherent offline version; coordinate an upgrade with dirty sessions and old tabs.
+**Delivery.** The T7 viewer remains independent of the runner and authoring tools. Replace the editable [web mount](../ports/graphshell/web/loader.js) with the shared application's Cambium web host. Load it directly by URL, as an installable web app and from extension-packaged assets. Keep JavaScript for browser API bindings, startup and lifecycle, not workspace behavior. Version and cache the application definition, dependency declarations, app shell, Wasm, glue and workers together. Roll back a mismatched update as a unit. An interrupted update must leave a coherent offline version; coordinate an upgrade with dirty sessions and old tabs.
 
 **Renderer delivery (D40).** Use the same full-app Wasm artifact for both presenters. Select the backend at runtime; when WebGPU cannot initialize, automatically use WebGL2 where available. Exercise an offline relaunch without WebGPU and recovery after device loss. Verify the actual backend and a rendered frame, retained selection and unsaved edits, with no second renderer fetch. If neither backend works, report the reason. Keep worker payloads separately identifiable in the delivery measurements.
 
@@ -791,6 +871,16 @@ Use Pandect's manifests and session primitives with Muniment's storage suppliers
 
 Graphshell resolves offers, attachments and lifetime. Turnstone selects the eligible supplier under the current user-agent policy, mediates consent and defines the effects. No host-local inventory overrides the product selection rules.
 
+**Contributions and outcomes.** Account for every operation referenced
+by the project against the real producer inventory. Reuse the existing
+[mod projects](../src/mod_projects.rs), [Lua command packs](../src/command_packs.rs),
+runtime pane registrations and endpoint sessions. Use the target's actual
+support; bundling the web app does not make every desktop guest executable
+in a browser. For workflows, publish typed inputs, outcomes, effect class,
+owner, revision and availability. Bridge deferred [effects](../src/action/effect.rs)
+to correlated completions. Keep host checks, principal and disclosure
+intact at each hop, including a prompt followed by a focus change.
+
 Apply [engine adoption D1](2026-08-03_turnstone_engine_adoption_plan.md) and [host D3](2026-10-28_graphshell_host_plan.md). Distinguish acquisition, rendering, interaction and retention. An offer identifies supplier, supported operation and formats, transport, grant scope, lifetime owner and availability. Resolve against the current target at use time. Surface the actual supplier, access restrictions and fallback, including when a producer disappears. Opening a link is not proof that Turnstone received the page bytes.
 
 | Operation | Shared product responsibility | Host or attached producer |
@@ -806,6 +896,8 @@ Apply [engine adoption D1](2026-08-03_turnstone_engine_adoption_plan.md) and [ho
 **Done when:** the same command can select a permitted supplier, report its loss and recover after reattachment without opening another workspace. Test a readable response, frame-only page, site denying both access paths, retained offline document, authorized peer and disconnected or revoked supplier. Do not silently forward blocked requests, data or credentials to another party. Verify the actual data or frames delivered and the resulting graph and history, not just the producer's listing.
 
 ### P11. Performance, measured on the shared application
+
+Include definition load, validation, provider activation and first usable workspace in the editable application measurements. Report their costs separately from T7's site viewer. Verify the two host paths are using the same revision and comparable capabilities.
 
 Keep one device per host composition where supported. Pass compatible handles to Cambium, Genet, graph rendering and compute. Mark CPU copies and readbacks explicitly. Keep full-app WebGPU and WebGL2 routes distinct in measurements. On resize, device loss or backend replacement, rebuild transient resources from retained state and retire old work before releasing its handles.
 
@@ -857,12 +949,26 @@ For a given connection, the upper bound in bytes is `goodput_Mbps × 125 × (tar
 
 ### P12. Readable code and durable convergence checks
 
+**Application source and authoring (D58).** Make the shipped project a
+normal input to packaging and review. Validate its references against
+each target, record the included revision, and trace product decisions
+to source definitions or protected owner code. Inspect an installed
+control in place. Customize it without writing to the project. Explicitly
+open the writable Turnstone project or fork it, edit the same control
+and a workflow visually, inspect the TOML change, rebuild the definition
+and open it in a fresh compatible host. A stale editor must surface a
+conflict. Keep the original release and user data recoverable. Document
+these paths alongside install, recovery and permission controls.
+
 Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_docs/2026-12-08_code_hallmarks_brief.md`.
 
 **Scope (D43).** Review the shared application, native and browser hosts, Companion and retained port code, including features with no duplicate implementation. Trace each responsibility through its state, commands, effects, views and tests. Use the review questions below even where a module already passes the line ceiling. Keep coherent modules in place. When regrouping, check the same public entry points and behavior before and after the move.
 
 | Review question | Required change and evidence |
 | --- | --- |
+| Open the same stock project in the branded build and an equivalent general host. | Compare entry, resolved roles, commands, state transitions and results. Remove the definition: both must report it missing instead of launching a hardcoded browser. Remove a required provider: inspection still works and the affected entry explains the failure. |
+| Change a real workflow in Graphshell, keeping both executables unchanged. | Route the kept-version evidence view to a different pane and change how an unavailable result is presented. Both hosts follow the new definition. Force a delayed open, revoke access and deliver an obsolete completion. Neither opens the wrong version or records duplicate visits. |
+| Customize, upgrade, fork and reopen. | Confirm a personal edit survives a compatible update, reset reveals the revised base, and a distributable fork does not carry profile data or grants. A broken project cannot hide trust UI or prevent recovery. |
 | Can a reader follow one operation? | Group a responsibility's types, invariants and related methods in a named module. For example, place the two IME caret calculations together; separate capture consent, normalization and durable intake in the oversized port. Prefer explicit boundary imports. Retire mechanical path indirection, duplicated wrappers and obsolete milestone commentary. Keep explanations of ownership, invalidation, refusal and recovery. |
 | Does each decision have one owner? | Trace action, admission, state transition, effects and projection. Retain the complementary behavior and tests of each predecessor. Use, configure, compose or extend existing dependencies before adding an abstraction. A component is normally a module. A new crate must name the consumer or build boundary it serves. |
 | Does the source obey house style? | Enforce the 600 physical line limit across owned code, tests, scripts and shaders with `house line-ceiling`. Split along existing responsibilities without widening visibility. Remove exceptions as their files shrink or retire; reject stale exceptions and track remaining debt by reason. Avoid arbitrary minimum lengths, directory quotas and blanket lint suppression. |
@@ -881,7 +987,7 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 
 **Cross-host acceptance.** Drive one behavioral scenario set through the shared actions and real host input. Cover boot, address and link navigation, history, workspace edits, graph and pane focus, reading, authoring, guest blocks, saved sources, collaboration, settings, import/export, cancellation, restart and recovery. Compare canonical data, identities, retained selections and availability for the same capabilities. Test refusals separately where capabilities differ. Keep native, browser, extension, physical device and replay results distinct. Use headed interaction and accessibility checks for the visible paths. Update the user guide with launch, offline storage, pairing, permission withdrawal, recovery and host differences.
 
-**Done when:** the D43 review covers the entire application, including non-overlapping features, the shared scenarios pass across the D39 matrix, both application trees have converged on one maintained product implementation, the imported source-size debt is resolved by consolidation or retirement, surviving packages pass the shared local checks, and deliberate violations fail. A contribution to portable behavior changes one implementation and its shared scenarios. A host-specific contribution changes the relevant adapter without forking product policy.
+**Done when:** D58 passes the [cross-owner checks](#cross-owner-acceptance), the D43 review covers the entire application, including non-overlapping features, the shared scenarios pass across the D39 matrix, both application trees have converged on one maintained product implementation, the imported source-size debt is resolved by consolidation or retirement, surviving packages pass the shared local checks, and deliberate violations fail. A contribution to portable behavior changes one implementation and its shared scenarios. A host-specific contribution changes the relevant adapter without forking product policy.
 
 ### Cross-owner acceptance
 
@@ -896,16 +1002,29 @@ capability must be distinguishable from a missing implementation.
 | Follow a resident or invited record, change focus with a form open, then revoke the offer. | Inspect, Arrange and Memory identify the source; stale submission and late completion cannot affect the replacement. The user's local session and its grants are unchanged. |
 | Upgrade a desktop workspace and an edited web store, reopen offline, then reconnect. | Migrate old pane tags, identities, readings and saved versions without guessing live handles. A broken mapping leaves the original recoverable. Reattach available producers through fresh admission. Verify the T7 viewer still omits the editable application. |
 
-The native and browser route must exercise the shared owner. Keep
+The native and browser routes must exercise the shared owner. Keep
 platform-specific evidence separate where D39 requires it. Preserve the
 [host plan](2026-10-28_graphshell_host_plan.md) checks for N1/N2, T4,
 H5r and T7.
 
 ## Remaining qualification
 
-D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 still needs owner-by-owner checks of lifecycle operations and live search coverage. P11 still needs mobile and desktop field distributions, serving costs, the editable app's own workload budgets and a decision on any replacement for the T7 gates.
+D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 still needs owner-by-owner checks of lifecycle operations and live search coverage. P11 still needs mobile and desktop field distributions, serving costs, the editable app's own workload budgets and a decision on any replacement for the T7 gates. D58 still needs the shipped project, common runner, in-app authoring and equivalence checks. Existing native or web receipts do not establish these.
 
 ## Findings
+
+- 2026-12-19: At `75bb1daf`, [boot](../src/app/session_lifecycle/app_boot.rs)
+  selects a session and adopts it, [the registry](../src/panes/registry.rs)
+  declares built-in panes, and [engine inventory](../src/shell/project_engine_inventory.rs)
+  distinguishes registration and construction. These are separate from
+  loading an authored application. The [project snapshot](../src/mod_projects/authoring.rs)
+  gathers `mod.toml`, `Cargo.toml`, the document, `src/` and `fixtures/`.
+  It is not a snapshot of Turnstone's application definition.
+- 2026-12-19: [Command invocation](../src/app/command_invocation.rs)
+  checks observed state and resolves static commands to Rust actions.
+  The deferred-save test specifically rejects treating dispatch as
+  completion. [Lua packs](../src/command_packs.rs) use the application's
+  action path; a pack cannot supply its own privileged effect.
 
 - 2026-12-19: [The registry](../src/panes/registry.rs) still displays Trail. [Browsing memory](../src/trail_memory.rs) already answers `TrailCommand::Recall`. [Recycle](../src/recycle.rs) applies aged-record retirement at session open via `incipit_session::furnace`. In `graphshell/host/crates/incipit/session/src/`, `memory_levels.rs` adapts graph tags and `furnace.rs` proposes forgetting and consolidation. `eidetic/crates/eidetic-core/src/memory/` supplies policy, eviction and retirement; `retention.rs` separately manages explicit owner copies. These are distinct suppliers, not an implemented Memory pane.
 - 2026-12-19: The [default viewer recipe](../ports/graphshell/web/tests/README.md) passed the T7 file checks locally. [Activation measurements](archive_docs/receipts/2026-12-01_graphshell_synthesis_plan_receipts.md#2026-12-19-viewer-delivery-calibration) found eight requests on a cold open. With the normal Chrome cache only the dataset transferred again; a small cache also refetched the main Wasm. The page, the first frame and the worker have different costs.
@@ -946,6 +1065,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-19: D58 maps the reference application and in-app authoring to Graphshell W7–W8 and Turnstone P0–P12. Design only; no application migration or performance result is claimed.
 
 - 2026-12-19: Recorded D55–D57. Memory replaces the Trail pane label in the design, Recall is an operation, views opened from one derivation follow it together and the viewer has a provisional 10 Mbit/s target. Product changes and field qualification remain outstanding.
 - 2026-12-19: Recorded questions 9–18 in D45–D54. Updated P2–P4, P6, P9 and P11. The broader pane name, follow defaults and numerical delivery targets remain open. These are design changes.

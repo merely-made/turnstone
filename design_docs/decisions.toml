@@ -479,6 +479,15 @@ summary = "use the 10 Mbit per second viewer target provisionally and validate a
 draws_on = ["graphshell-synthesis D54"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D58"]
+title = "Turnstone is the reference Graphshell application (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Run the authored Turnstone definition through the same Graphshell path as any application"
+draws_on = ["graphshell:pane-workspace D4", "graphshell:pane-workspace D5", "graphshell:pane-workspace D6", "graphshell:pane-workspace D7"]
+amends = ["graphshell-synthesis D36", "graphshell-synthesis D44"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
