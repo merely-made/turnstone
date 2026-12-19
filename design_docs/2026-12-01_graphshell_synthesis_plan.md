@@ -1,7 +1,7 @@
-# Turnstone and Graphshell synthesis and UI consolidation
+# Turnstone and Graphshell synthesis: one browser on the shared workspace
 
 **Date:** 2026-12-01
-**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-19):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. The split is planned. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One Turnstone application on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -279,6 +279,18 @@ Outcome: refines D35. Review the whole application by responsibility, including 
 
   Links: area quality · draws on graphshell-synthesis D35 · plans graphshell-synthesis P12 · summary review the entire application for cohesion while preserving useful small modules
 
+- **D44. Rework the synthesis on both sides (Mark, 2026-12-19).**
+
+  “yeah. so let's rethink the synthesis plan around that. what does that look like on both sides?”
+
+  Scope: refines D6, D35 and D43. Account for the workspace embedded in
+  native Turnstone as well as the imported port. Plan the shared pane
+  environment in Graphshell and the user agent here. D36 still gives
+  Turnstone one product owner. This is a direction for the plans, not
+  approval of every proposed interface or a claim that code moved.
+
+  Links: area stack · draws on graphshell-synthesis D6, graphshell-synthesis D35, graphshell-synthesis D36, graphshell-synthesis D43, graphshell:pane-workspace D1, graphshell:pane-workspace D2, graphshell:pane-workspace D3 · plans graphshell-synthesis P0, graphshell-synthesis P7, graphshell-synthesis P12 · summary Plan both the shared Graphshell workspace and Turnstone adoption
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -287,43 +299,102 @@ Done when the primary controls fit one row at 320 and 420 logical pixels, includ
 
 **Reading, not ruled:** browse the same catalog by subject (page, map, tile, media) and filter by operation. Search, shortcuts, palette, context menu and buttons project that catalog; contextual ranking is not a taxonomy. A side dock would use the available length and open the editor inward. Current toolbar placement remains top or bottom.
 
-## Structural diagnosis
+## What converges where
 
-The native [App](../src/app/mod.rs) and the imported [GraphshellApp](../ports/graphshell/src/app.rs) both decide what a person can do. The latter is also surrounded by [TreePage](../ports/graphshell/src/web_tree.rs), its own command, workspace and presentation controller. Sharing a renderer has not made these one application.
+The [native App](../src/app/mod.rs) already does two jobs: it runs a
+workspace and it acts as a browser. The imported [GraphshellApp](../ports/graphshell/src/app.rs)
+and [TreePage](../ports/graphshell/src/web_tree.rs) mix the same jobs in
+a different way. Retiring the imported controller alone would leave the
+general workspace trapped in the browser.
 
-1. **Graph ownership.** Native graph editing goes through `GraphRuntimePool`; many port operations take `GraphshellApp<B>` merely to reach `MereHost<B>`. Separate graph transformations from admission, persistence and journal effects. A local runtime owns its graph; a projection submits to its actual owner. Never edit a projection as a surrogate for permission.
-2. **Presentation.** Native Turnstone places and composes multiple retained surfaces. The port arranges its own tree, tools and responsive controls. Use the shared Turnstone workspace to place both document and tool presentations. Preserve responsive behavior and occurrence identity, not a parallel workbench.
-3. **Resident and invited graphs.** D32 is partially integrated. Both sessions publish focused records through Cambium into `ContextIndex`; Inspect can submit advertised actions. The remaining work is common tool routing and removal of inner chrome, not another selection bridge.
-4. **Platform assumptions.** The [application lifecycle](../src/app/session_lifecycle/app_boot.rs) opens native stores before the shell can supply a browser profile. The web loader boots the other controller. Moving files without moving authority, dependency selection and entry points would preserve both programs.
+**Two destinations.** Graphshell supplies a configurable workspace runtime
+built from independently usable parts. Turnstone supplies one user agent, including the application
+reducer and the decision about which capabilities to use (D35–D36).
+The browser's UI is an arrangement of those capabilities. Graphshell must work without a browser.
 
-**Synthesis rule:** Keep one implementation of each product decision. Combine complementary behaviors before deleting a counterpart. Extend existing toolkit contracts at their owners (D6); Turnstone owns composition and policy. Platform adapters translate capabilities, not product rules. A packaging boundary, worker or physical store is not another app.
+The shared contract and W0–W6 tests live in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`.
+This plan owns browser adoption. The work numbers pair responsibilities,
+not release order. Existing receipts stay with the behavior and build
+they actually exercised.
+
+| Product work | Graphshell supplies | What Turnstone must still show |
+| --- | --- | --- |
+| P0, P7 · W0–W3 | Pane definitions, workspace and context, arrangement and independent view lifetimes | One application embeds the shared behavior on desktop and web. Both use the same browser registrations, reducer, typed effects and late-result checks. |
+| P1–P2 · W1–W3, W5 | Placement requests, tool contributions, contextual commands, readings and navigation | Stage, drawer, rails, title bar, Compass, Omnibar, prompts, browser chords, appearance, focus and accessibility meet the product specification below. |
+| P3–P4 · W2–W5 | Standard data views, producer binding, inspections and routing to the owner | Local, resident and invited work is navigable together. Refusals, missing capabilities and stale targets stay visible. Map, Read and Roster can keep different views of one source. |
+| P5, P10 · W3–W5 | Guest mounting, block previews, projection controls and command dispatch | Keep, Trail, source evidence, research, inline Knot edits, Places, sharing and browser permissions have one product path each. |
+| P6, P8–P9 · W6 | Validated portable workspace data and rebinding | Restore real desktop and edited web sessions, preserve Companion and the viewer, and retire the second editable app only at parity. |
+| P11–P12 · W0–W6 | Library correctness and dependency checks | Measure the shipped compositions. Catch duplicate workspace owners as well as duplicate browser behavior. Check the full D39 matrix. |
+
+## Native source disposition
+
+A source directory is evidence of existing behavior, not the unit of a
+move. Split the following responsibilities **inside** the native tree as
+well as harvesting the imported one. Extend the existing toolkit owners
+(D6). Keep the old app out of Graphshell's dependency graph.
+
+| Native source today | Shared behavior to extract or adopt | Turnstone keeps |
+| --- | --- | --- |
+| [Pane registry](../src/panes/registry.rs), [blueprints](../src/panes/blueprint.rs), [bindings](../src/pane_binding.rs), [workspace stations](../src/app/workspace_stations.rs) | Registration, typed sources, context resolution, transfer, placement and restoration | Product catalog, saved kind compatibility, initial workspace, drawer choices, window integration and browser recovery |
+| [Runtime pools](../src/app/runtime_pool.rs), `scene_state`, `graph_scenes`, `forme_context`, `workbench_pane`, `linked_queries` | View and arrangement scopes, source adapters, reusable query and projection bindings, including configurable tiers | Session adoption, data and recipe choices, browser selection links, saved preferences, which producer opens a member |
+| [Shell services](../src/shell_services.rs), `scope_navigation`, `relationship_navigation`, `app/palette`, `observe`, `scenario` | Reading and command resolution, coordination and common observation targets | URL interpretation, search and shortcut policy, committed visits, browser history, product actions, scenarios and private transcript policy |
+| [Contributed surfaces](../src/contributed_surface.rs), `resident_graph`, `graph_coop`, `remote_projection`, `mod_viewer`, `command_packs`, `behaviors` | Provider admission, mount lifetime, owner routing, extension registration and action checks | Turnstone endpoint disclosure, participant grants, installed providers, browser effects and revocation. Preserve Servitor's and the remote owner's authority. |
+| `shell`, `surface`, `a11y`, `chrome_view`, `ui` | Use Cambium for placement primitives, controls, input and semantics. Bind the resulting surfaces to Graphshell contexts. | Native and browser integrations, active engines, the identity and trust indications people see, and application-specific input and accessibility tests |
+
+Apply this to all 22 entries in `BUILTIN_PANES`, not just the imported
+views. Offer Map, Workbench (labelled Read), Overview, Resource
+neighborhood, Roster, Inspect and Arrange through the shared view kit.
+Supply browser behavior to the Tile, Trail, Overmap, Settings and
+Transcript surfaces. Alembic, Comms, Publishing, Shared document, Device
+Receipts, Personae and Source block are product registrations or mounts
+of their actual providers. Keep their workflows out of the general pane
+registry. Runtime contributions use the same admission and lifetime rules.
+
+Keep the portable [MCP route adapter](../crates/graphshell/graphshell-mcp/src/lib.rs)
+in the shared-host review, independently of the GUI. It consumes
+advertised intents over a carrier. Test it without mounting a workspace.
+Turnstone keeps the launch and route policy it actually supplies. Keep
+AI-facing access separate from radio management. The Pelt, Tabard and
+Smolweb entry points, the [browser ontology](../crates/turnstone-ontology/src/lib.rs)
+and native bootstrap remain product packaging and choices, not workspace
+dependencies.
+
+Treat the remaining three registrations, Resident graph, Invited graph
+and Frozen Projection, as routes or presets for compatible views of a
+source (Graphshell pane-workspace D3). Preserve launch affordances and
+read old saved tags. Resolve the actual source and available readings
+before choosing a presentation. A frozen card grants neither a writable
+graph nor a live session. D32's retained MereView remains a valid
+presenter. Preserve the [pane plan's](2026-11-02_pane_registry_and_graph_panes_plan.md)
+native window, accessibility and input obligations.
 
 ## Deduplication matrix
 
-| Aspect | Surviving base | Harvested from the counterpart | Retired after parity |
+| Aspect | Behavior and receiving owner | Harvested from the counterpart | Retired after parity |
 | --- | --- | --- | --- |
-| Workspace layout and tool stations | Turnstone `workbench::Workspace` (`OuterWorkspace`) in [src/pane.rs](../src/pane.rs) for center Stage splits, multi-window lenses, and live apertures. | Bounded right Utility Drawer (`320px` docked or overlay; breakpoint in P2) and `.forme-drop-cue` split/stack drop previews from [ports/graphshell/src/web_tree.rs](../ports/graphshell/src/web_tree.rs). | Defaulting auxiliary panes (`Inspect`, `Trail`, `Gloss`, `Arrange`) to 50/50 stage splits; `src/panes/legacy_bridge.rs` and `blueprint.rs` shims once migrated. |
-| Top chrome, scope nav, and command dispatch | Turnstone `ChromeSurfaces`, `cambium::scope_navigation`, `CommandCatalog` (`>` lane), and `ActivityRail` ([src/chrome_view/append_window_navigation.rs](../src/chrome_view/append_window_navigation.rs)). | Responsive popup/input clamping from `web_tree`; moving chrome-placement toggles out of primary menus into `Settings`. | `web_tree/{controls, navigation, location, scope_navigation}.rs`; non-navigation modal variants of `OmnibarMode`. |
+| Workspace layout and tool stations | Graphshell pane custody over Cambium `workbench::Workspace`; Turnstone chooses Stage splits, lenses and tool defaults. Preserve the [native placement behavior](../src/pane.rs). | Bounded right Utility Drawer (`320px` docked or overlay; breakpoint in P2) and `.forme-drop-cue` split/stack drop previews from [ports/graphshell/src/web_tree.rs](../ports/graphshell/src/web_tree.rs). | Defaulting auxiliary panes (`Inspect`, `Trail`, `Gloss`, `Arrange`) to 50/50 stage splits; legacy conversions once real saves migrate. Preserve the shared descriptor model. |
+| Top chrome, scope nav, and command dispatch | Graphshell context routing over Cambium and Hest. Turnstone contributes `ChromeSurfaces`, browser commands, the `>` lane and `ActivityRail` ([src/chrome_view/append_window_navigation.rs](../src/chrome_view/append_window_navigation.rs)). | Responsive popup/input clamping from `web_tree`; moving chrome-placement toggles out of primary menus into `Settings`. | `web_tree/{controls, navigation, location, scope_navigation}.rs`; non-navigation modal variants of `OmnibarMode`. |
 | Prompts, trust gates, and protocol forms | Surface-Anchored Sheets generalizing `DecisionCard` in [src/chrome_view/window_chrome_view.rs](../src/chrome_view/window_chrome_view.rs) per tile or pane. | Inline validation and stale-revision refusal clarity from `ports/graphshell` action forms and `chirograph` JSON-Schema forms. | `OmnibarMode::{SmolwebInput, SmolwebSubmission, MicronForm, SmolwebSubmissionResult, GeminiIdentity, GeminiTrust, Place, RenameSession}` hijacking the address bar. |
 | Focus cards and selection previews | `cambium::focus_card_with_body` + [src/focus_card.rs](../src/focus_card.rs) + Scenograph context recipes. | Occurrence-scoped selection durability and multi-card paging cues from `web_tree/focus_card.rs`. | `ports/graphshell/src/web_tree/focus_card.rs`. |
-| Reading surfaces and document tiling | Turnstone `workbench_pane` + `reading_view` + `pelt-core` multi-engine (`genet.livery`, `genet.reader`, `scry`, `weld`, `servo`, `smolweb`). | Visual drag-to-tile split/stack drop targets from `web_tree/forme.rs`; persistent Tile Identity Bar (`[emblem] Title · host`) even when single-tabbed. | Duplicate workspace and reading controllers only after product parity (P6–P10), including media, retained bytes, export and cancellation. |
-| Graph manifest (`Roster`) | Turnstone `RosterPane` (`cambium::data_grid` + `ProjectionTable` in [src/cambium_pane.rs](../src/cambium_pane.rs)) with viewport-proportional column widths. | `graphshell/host/crates/incipit/src/roster.rs` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`) plus `field_inspection.rs`, `web_tree/grouping.rs`, `query_views.rs`, and `promoted_links.rs`. | Stub `"has no gatherer yet"` tabs in `cambium_pane.rs`; fixed `240 + 360` px grid columns on live viewports; duplicate `web_tree/field_inspection.rs` and `web_tree/query_view.rs` wrappers. |
-| Arrangement, physics, and scene studio (`Arrange`) | Turnstone `ArrangePane` (`cambium::setting_row` over typed specs in [src/arrange_pane.rs](../src/arrange_pane.rs)). | `web_tree/backdrop.rs`, `dynamics_inspection.rs`, `projection_compile.rs`, `projection_compare.rs`, and `projection/{crystal, partition_zoom, contexts, scene_marks}.rs`. | Separate `web_tree/physics.rs` and `speed.rs` trees once shared Cambium physics sections cover both hosts. |
-| Resident and co-op graphs | D32: keep `MereView` rendering through its retained surface; `ContextIndex` drives shared Inspect, Arrange and Trail. | Published records, typed offers, owner validation and the co-op handshake. | Inner toolbar and detail slab, private command paths and duplicate selection. |
+| Reading surfaces and document tiling | Graphshell Workbench mounts + Turnstone `reading_view` + `pelt-core` multi-engine (`genet.livery`, `genet.reader`, `scry`, `weld`, `servo`, `smolweb`). | Visual drag-to-tile split/stack drop targets from `web_tree/forme.rs`; persistent Tile Identity Bar (`[emblem] Title · host`) even when single-tabbed. | Duplicate workspace and reading controllers only after product parity (P6–P10), including media, retained bytes, export and cancellation. |
+| Graph manifest (`Roster`) | Graphshell Roster derived from `RosterPane` (`cambium::data_grid` + `ProjectionTable` in [src/cambium_pane.rs](../src/cambium_pane.rs)) with viewport-proportional column widths. | `graphshell/host/crates/incipit/src/roster.rs` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`) plus `field_inspection.rs`, `web_tree/grouping.rs`, `query_views.rs`, and `promoted_links.rs`. | Stub `"has no gatherer yet"` tabs in `cambium_pane.rs`; fixed `240 + 360` px grid columns on live viewports; duplicate `web_tree/field_inspection.rs` and `web_tree/query_view.rs` wrappers. |
+| Arrangement, physics, and scene studio (`Arrange`) | Graphshell Arrange derived from `ArrangePane` (`cambium::setting_row` over typed specs in [src/arrange_pane.rs](../src/arrange_pane.rs)). | `web_tree/backdrop.rs`, `dynamics_inspection.rs`, `projection_compile.rs`, `projection_compare.rs`, and `projection/{crystal, partition_zoom, contexts, scene_marks}.rs`. | Separate `web_tree/physics.rs` and `speed.rs` trees once shared Cambium physics sections cover both hosts. |
+| Resident and co-op graphs | D32: keep `MereView` rendering through its retained surface; source capabilities determine availability and `ContextIndex` drives shared Inspect, Arrange and Trail. | Published records, typed offers, owner validation and the co-op handshake. | Inner toolbar and detail slab, private command paths and duplicate selection. |
 | Capture, history, and goal traversal (`Keep` + `Trail`) | Eidetic `capture` (sealed bytes/claims) + `incipit_session::access::AccessRecord` and `graphshell_rdf_trail` (`H-A`). | `goal_surface` and `link_inspection` lifted across local and resident graphs; share capture policy, normalization and durable intake from `ports/graphshell/src/capture.rs`; keep browser permission and event collection at the extension edge. | `BrowsingTrace/v1` as a live parallel history store (keep import-only migration); resident-only lock-in of `goal_surface`. |
 | Theme and stylesheet pipeline (`Tabard`) | Turnstone `ApplicationSettingsProvider` + `LiveSettingsHandle` + `themed_sheet` ([src/ui/cambium_sheet.rs](../src/ui/cambium_sheet.rs)). | `ports/graphshell/src/appearance.rs` CSS-role fallback and custom-mode resolution rules merged into `tabard` / `cambium` where missing. | Static `cambium_shell_sheet()` on live `Roster`/`Inspector`/`Arrange` panes; hardcoded dark RGBs in `ui.rs`; `ports/graphshell/src/appearance.rs`. |
 | Djot guest blocks and Alembic workshop | Knot owns inline Djot controls and previews (D42); [src/alembic_workshop.rs](../src/alembic_workshop.rs) for Alembic. | `woodshed_passage` block integration, `vector-sheet` `SheetLeaf` painting in Turnstone's Djot lane, and any missing sealed-epoch lease test from `GraphshellWorkshop`. | The second source editor and independent save path in `block_pane.rs`, standalone `graphshell-alembic` binary and `ports/graphshell/src/alembic_workshop.rs`. |
 
 ## Module disposition for `ports/graphshell`
 
-1. **Promote to `graphshell/host/` (pure `&Graph` / `&mut Graph` ops and shared Cambium views):**
+1. **Extract the remaining shared behavior into `graphshell/host/`. Use the existing owners for work already lifted (P0):**
    - `product.rs` (pure `&Graph` / `GraphDelta` product ops, relation labels, and facet/codicil helpers split from `MereHost` callers)
-   - `field_inspection.rs`, `access_inspection.rs`, `link_inspection.rs`, `promoted_links.rs`, `responsive_links.rs`
+   - Reuse `graphshell-host` field, access and link inspection. Separate the remaining portable `promoted_links.rs` and `responsive_links.rs` behavior from port callbacks.
    - `query_views.rs` (pure `&mut Graph` half alongside `mere-view/query`)
-   - `sheet_theme.rs`, reusable adapter and preview logic from `block_editing.rs`, `block_pane.rs` and `ports/graphshell/blocks` (D42). The product editor stays in Knot.
-   - `projection_compile.rs`, `projection_compare.rs`, `projection_dynamics_compare.rs`, `projection_save.rs`, `node_presentation.rs`, `presentation_binding.rs`
-   - `ports/graphshell/dramatis-pane` (`graphshell-dramatis-pane` -> `graphshell/host/crates/views/dramatis-pane`)
-2. **Absorb into shared Turnstone panes and workflows:**
+   - Reuse `sheet-leaf::surface_theme` (already re-exported by `sheet_theme.rs`). Extract adapter and preview logic from `block_editing.rs`, `block_pane.rs` and `ports/graphshell/blocks` (D42). The product editor stays in Knot.
+   - `projection_compile.rs`, `projection_compare.rs`, `projection_dynamics_compare.rs`, `projection_save.rs`, `node_presentation.rs`, `presentation_binding.rs`. Keep graph inputs and host actions in Graphshell, general scene layout and presentation with Scenograph.
+   - Reuse the already lifted `graphshell-dramatis-pane` in `graphshell/host/crates/views/dramatis-pane`.
+2. **Adopt through shared views and Turnstone workflows:**
    - `goal_surface` UI integration across local and resident `Trail` / `Resource neighborhood`
    - `web_tree/backdrop.rs`, `web_tree/dynamics_inspection.rs`, and `web_tree/product/projection/*` into `ArrangePane`
    - `web_tree/grouping.rs` into `RosterPane` (`Subgraphs`, D5)
@@ -338,6 +409,8 @@ The native [App](../src/app/mod.rs) and the imported [GraphshellApp](../ports/gr
    - duplicate `web_tree/{focus_card, scope_navigation, controls, location, navigation, reading, forme, appearance}.rs`
 
 ## Unified UI specification
+
+These are Turnstone's selections and defaults. Other Graphshell applications can register different tools, placement, links, projection recipes and command surfaces.
 
 1. **Top Chrome Bar (`38px`, three zones):**
    - **Left:** Stone mark (session/window menu), `[< ^/v >]` 2D scope/history cluster, and `Reload/Stop`.
@@ -372,16 +445,24 @@ The native [App](../src/app/mod.rs) and the imported [GraphshellApp](../ports/gr
 
 ## Phases and done-conditions
 
-### P0. Lift shared graph and view modules into `graphshell/host`
-Extract pure `&Graph` / `&mut Graph` (`GraphDelta`) operations and host-neutral Cambium views out of `ports/graphshell/src/` into existing `graphshell/host/` crates (D6).
+### P0. Adopt the Graphshell workspace and shared views from both trees
+Apply the [native disposition](#native-source-disposition) and the
+[port disposition](#module-disposition-for-portsgraphshell) together.
+Move reusable behavior into Graphshell's host libraries, consume it here
+and retire the matching private paths. Existing pure graph transformations
+are one part of this work (D6). Keep permissions, journalling and effects
+with the actual owner. A projection submits to that owner; it is never a
+substitute for write authority.
+
 - **Built so far:** `sheet-leaf::surface_theme`, `incipit::relations`, `graphshell-host::{access_inspection, field_inspection, link_inspection, goal_surface}`, and `graphshell-dramatis-pane` lifted (`graphshell` `5080254c`); root `turnstone` Cargo dependency on `ports/graphshell` removed (`178feea3`).
-- **Still owed:** lift the remaining pure `&Graph` / `&mut Graph` halves into `incipit` or `graphshell-host` and Cambium views beside `cambium` (D6):
+- **Still owed from native:** W0–W6 adoption across the native disposition, including the conditional identity cost check in P11. Keep executable and browser startup outside the library.
+- **Still owed from the port:** complete the shared operations and views in their existing owners (D6):
   1. `ports/graphshell/src/product.rs` pure graph/facet/codicil helpers (`add_address` and Pure-`&Graph` product reads split from `ProductHost` / `MereHost`).
   2. `ports/graphshell/src/promoted_links.rs` (`PromotedLinkInspection`, `LinkDrift`, `WriteCorrelation`, and pure `&Graph` comparison reads split from `GraphshellApp<B>` journal writes).
   3. `ports/graphshell/src/query_views.rs` (`save_with_access`, `QueryFreezeCorrelation`, and projection link-mark helpers over `&mut Graph`, alongside `mere_view::query` which already lives in `graphshell/host`).
   4. `ports/graphshell/src/{projection_compile, projection_compare, projection_dynamics_compare, projection_save, node_presentation, presentation_binding}.rs` so `ArrangePane` (P4) and `ports/graphshell/web` call one implementation.
   5. Extract typed adapter calls and reusable `SheetLeaf` preview rendering from `ports/graphshell/src/{block_editing, block_pane}.rs` and `ports/graphshell/blocks` for the Knot surface (D42). Leave document ownership with the current session.
-- **Done when:** the root `turnstone` package has zero Cargo dependency on `ports/graphshell`, both `turnstone` and `ports/graphshell/web` build and pass tests against `graphshell/host`, and `GraphRuntimePool` and `MereHost` call the same lifted functions with duplicate copies deleted from `ports/graphshell/src/`.
+- **Done when:** neither Graphshell nor the root `turnstone` package depends on the old application. Verify the shared components independently, then exercise them through Turnstone on both hosts. Local graph operations and `MereHost` use the same extracted transformations subject to their respective authority. Verify the port against those libraries while it still ships. Remove duplicated native and port implementations as each replacement meets its product checks; P6 governs final retirement.
 
 ### P1. Stylesheet, vocabulary, and layout papercut consolidation
 Route Turnstone Cambium panes (`Roster`, `Inspector`, `Arrange`, `Settings`) through live Tabard tokens, remove hardcoded dark RGBs in chrome sheets, add container padding, button-row gaps, and destructive button styling, fix `PaneContent::Registered` human display-name lookup, add clean `.frisket-tabbar` header separation, clamp `Omnibar` and `DecisionCard` widths to `win.w - 16.0`, fix merged-toolbar `ChromeMenu` height math, and make `Roster` grid columns viewport-responsive.
@@ -397,7 +478,9 @@ Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outab
   4. **Browser basics (Unified UI §7; D9–D12):** page/tile/tab wording across bar, menus and palette; the address in the pill; focus-ordered Omnibar suggestions with a per-mere default Enter action and a web-search provider setting; the conventional chords from one table; `Reload/Stop` and `Keep` kept at compact width; a link context menu; a downloads indicator; a connection-state mark.
 - **Done when:** summoning the D3 drawer tools tabs them inside a `320px` Utility Drawer and resizing across the agreed P2 breakpoint preserves the active tool, focus and Stage layout, `Overview` replaces `Gloss` in UI labels and `.scn` runs, `OmnibarMode` no longer handles text prompts or protocol decisions, Gemini trust / Smolweb input prompts survive tab switches as tile-anchored sheets, and a person can open an address, search, go back, open a link in a new tile, close and reopen a tile, keep a page and find a download from the bar and the D12 chords alone at `1024px` and `1440px`.
 
-### P3. Dissolve `MereView` resident and co-op box into Turnstone's spine
+### P3. Connect resident and invited sources to the shared tools
+Bind through Graphshell's source and offer resolution (W2–W3). Preserve D32's retained renderer. Route Inspect, Arrange and Trail requests only through supported operations. Keep the product's sharing choices, access prompts and routes here.
+
 Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface contract into `ContextIndex` (D1, D4, D7); render `PortableCardV1` fields and `chirograph` JSON-Schema `Record actions` in native `Inspect`, route layout selection through `Arrange`, connect kept-page search to `Trail`, and unify the Sharing/Custody controls (*Local* · *Personal Sync* · *Invited Co-op* · *Place*).
 - **Built so far:** `cambium::SurfaceRecord` and `RetainedSurfaceSession::published_record` landed in `graphshell` (`10a0a051`; D4, D7), with Turnstone's `ContextIndex::publish_record` / `resolve_record` + [src/resident_graph/record.rs](../src/resident_graph/record.rs) cut landed (`9fb5f022`): `ExternalRecordMirror` and `context_mirror.rs` are deleted and `Inspect` reads the followed pane's record (D1).
 - **Record actions.** Native `Inspect` renders the offers from the followed resident or invited record. The graph owner validates the submitted form against its target and revision. The Windows scenarios exercised resident Open, invited Rename, stale drafts and revocation. [Native acceptance](2026-12-02_browser_graph_actions_plan.md#native-acceptance)
@@ -405,7 +488,7 @@ Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface c
 - **Done when:** `mere://resident/<domain>` and `Invited graph` drive native `Inspect` (including `Record actions` submission and stale-revision refusal), `Arrange`, and `Trail` through `ContextIndex` (D1, D4, D7) without `ExternalRecordMirror` and without `MereView`'s inner toolbar or `104px` detail slab, and N1/N2 resident and co-op scenarios pass.
 
 ### P4. Populate `Roster` and `Arrange` from shared Graphshell modules
-Wire `incipit::roster` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`), `field_inspection`, folds/subgraphs (D5), `query_views`, and `promoted_links` into `RosterPane` (`Nodes`, `Links`, `Subgraphs`, `Fields`, `Table`/`Query`), and wire `sceno-backdrops`, `dynamics_inspection`, `projection_compile` / `projection_compare`, and `crystal` / `partition_zoom` / `contexts` into `ArrangePane`.
+Adopt W4–W5 in the Turnstone catalog. In the shared views, wire `incipit::roster` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`), `field_inspection`, folds/subgraphs (D5), `query_views`, and `promoted_links` into `RosterPane` (`Nodes`, `Links`, `Subgraphs`, `Fields`, `Table`/`Query`), and wire `sceno-backdrops`, `dynamics_inspection`, `projection_compile` / `projection_compare`, and `crystal` / `partition_zoom` / `contexts` into `ArrangePane`.
 - **Built so far:** `Links` and `Fields` tabs populated via `incipit::roster::{build_link_rows, build_field_rows}` and `graphshell_host::field_inspection::field_roster` over one shared grid helper (`9975bec9`, `79ab852b`); tab renamed to `Subgraphs` (`d6218e98`); active-fields summary line added to `ArrangePane`.
 - **Still owed:**
   1. **`Subgraphs` tab (D2, D5):** populate the first section from folds (see Finding and Open question on `Canvas::fold_records()` vs. `scenomise::host_dataset::folds::FoldViewState`), and wire the second section through `incipit::roster::build_subgraph_rows` once Turnstone holds `GraphTree` `SubgraphRef`s.
@@ -422,7 +505,7 @@ Render sealed citations and saved-source links as human provenance chips with ex
   D7, D12, D14 and D17–D21 for the settings, routing and contrast rules.
 - **Still owed:**
   1. **Human provenance chips & `Evidence & Digests` disclosure:** format sealed citations ([src/shell/reader_note_citations.rs](../src/shell/reader_note_citations.rs)), `mere://saved-source/sealed-v1/...` links, and raw digests (`ni:///sha-256`, `blake3`, UUIDs) across reader, Knot notes, and Inspector as human provenance chips (`title · host · timestamp · badge`) with digests collapsed behind `Evidence & Digests` + one-click citation copy.
-  2. **Density-adaptive `Map` node labels:** render truncated single-line labels beneath all visible nodes in `cartography::canvas` when `<= 40` nodes are in view, culling only on bounding-box collision.
+  2. **Density-adaptive `Map` node labels:** render truncated single-line labels beneath all visible nodes through Scenograph using Cartography's graph inputs and Turnstone's density preference when `<= 40` nodes are in view, culling only on bounding-box collision.
   3. **Persistent Tile Identity Bars in `Read`:** replace bare singleton headers in `WorkbenchPane` with persistent `[emblem] Title · host  [Aa] [Find] [×]` identity bars (updating `singleton_cells_hide_strips_and_keep_one_header_close_per_reading` to the new contract).
   4. **Inline Djot guest blocks (D42):** connect the [Knot surface](../src/knot_document_surface.rs) to the port's [typed adapters and preview](../ports/graphshell/src/block_pane.rs). At the selected block, offer the admitted adapter's commands and render its preview, including `vector-sheet` and `woodshed_passage`. Key requests to the document, revision, block and grant. A preview never commits an edit. Apply accepted changes once through the document owner. Ignore late replies after selection changes, intervening edits, revocation or close. Preserve the source and explain disabled commands when an adapter is missing or refused.
   5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import.
@@ -495,21 +578,53 @@ The replacement for the editable web workspace is the full Turnstone application
   3. **Remove the parallel controller.** Move graph operations and views per P0–P5. Preserve browser-specific acquisition, capture, producer rebinding, export cancellation and worker handover. Retire the remaining `GraphshellApp`, editable `TreePage`, duplicate focus, navigation, forme, reading, inspection, query, projection, appearance and physics controls once their live consumers use the shared implementation. Do not retain the old app behind a compatibility flag.
 - **Done when:** every inventoried workflow is accounted for, the native and browser scenarios use the shared owner, P8 migration is recoverable and P9–P10 delivery and viewer gates hold. The shipped targets work with the old product controller and GUI binaries absent. Protocol harnesses exercise the surviving interfaces.
 
-### P7. One application and one retained workbench
+### P7. One Turnstone application using the configurable workspace
 
 **Build boundary (D36).** Make [the root library](../src/lib.rs) independently buildable for `wasm32-unknown-unknown`. The executable and browser mount both construct its `App`. Select desktop-only dependencies and features in [the manifest](../Cargo.toml) and host modules, not inside shared commands or views. The desktop `wasm` feature still means hosting participants. It is not the web build switch. Check the actual resolved feature paths for native networking, processes and window services, including indirect activation. Keep D33's native defaults intact.
 
-**State.** Keep the [Turnstone spine](../src/app/mod.rs): an action changes state and requests effects; each completion returns as a typed update. Keep the local graph runtime keyed by graph ID, the viewport by pane ID and the arrangement by graph and Forme. A frame presents a resource or a tool, not a second application. Scope selection to the source and occurrence. Two panes may show one graph with independent cameras. Selection, inspection, opening and keeping remain different operations.
+**Workspace adoption (Graphshell pane-workspace D1–D3).** Keep
+`Action → update → Effect` and typed completions in
+[Turnstone's reducer](../src/app/mod.rs). Pass workspace operations
+to the configured Graphshell assembly. Handle browser operations and
+execute application effects here. Register browser panes, commands,
+readings, settings and producer
+adapters through the same interfaces as optional contributors. A host
+that lacks a producer reports that capability as unavailable. It does
+not need a different workspace implementation.
+
+Replace the native app's parallel ownership of graph runtimes, per-pane
+views, Forme arrangements and context with the corresponding components
+of the one workspace. Supply Turnstone's journal and save authority to
+local operations. Do not embed the imported controller, wrap it as a
+second application reducer, or keep a shadow copy of the workspace.
+Selection, inspection, opening and keeping remain different operations.
+
+**Read and detach (conditional on P11).** A page still appears in a tile
+and its tab is a handle (D9). Give the independently navigable child a
+cheap identity. Replace the [close-and-recreate path](../src/app/pane_arms/app_tear_out_tile.rs)
+with a transfer that preserves that identity, the reading anchor,
+active edit and followers. Two showings of one member can be addressed
+independently. A failed move leaves the source intact. Neither moving a
+pane nor following a different target is itself a page visit.
 
 **Host boundary.** Split [boot](../src/app/session_lifecycle/app_boot.rs) into host acquisition and shared adoption. Feed the same adoption logic on startup, switch, restore and reopen. Give it the profile scope, session manifests, graph and view data, settings, clock samples, ID source and admitted producer inventory. Move directory checks, storage leases, key access, window handles, network clients, executors, guest runtimes and device creation to their hosts. Use opaque file or resource bindings rather than pretending a browser file has a native path. A requested effect names the resource and operation, not an OS API.
 
 Extend [the existing effects](../src/action/effect.rs), not a second RPC framework. Correlate work by the owning session, graph and runtime incarnation, plus request, target and revision or grant generation where applicable. Revalidate at dispatch and completion. Supersede or cancel work when the showing is rebound; discard late results without modifying the replacement. Distinguish refusal, failure, cancellation and success. Drain or join work before releasing resources it can touch.
 
-**Presentation.** Share the pane registry, action catalog, chrome, settings, dialogs, focus, IME state, Workbench, Map, Roster, Inspect, Arrange, Trail, reading and authoring views. Extract the geometry and stacking rules from [the surface plan](../src/shell/shell_surface_plan.rs) so paint, hit testing, focus and accessibility consume the same placement and revision. Translate window events or web events at the boundary. A detached native lens and a constrained web presentation can differ in placement without changing the pane's identity or writing OS geometry into shared graph truth.
+**Presentation.** Use the same Graphshell workspace components and Turnstone contributions for both hosts. Bind Cambium focus and IME to the active presentation. Preserve product chrome, settings, dialogs, reading and authoring behavior. Extract the geometry and stacking rules from [the surface plan](../src/shell/shell_surface_plan.rs) so paint, hit testing, focus and accessibility consume the same placement and revision. Translate window events or web events at the boundary. A detached native lens and a constrained web presentation can differ in placement without changing the pane's identity or writing OS geometry into shared graph truth.
 
 **Done when:** the root `turnstone` library checks for both native and browser Wasm targets. A native launcher and the production Wasm mount each start that library’s app, not the former reference host. Exercise a session switch during fetch, a late save after graph replacement, a stale grant and a document rebind. Replay the same inputs with supplied times and IDs; compare the observable actions, state and deltas. Changing hosts must not introduce a second product dispatcher, pane registry, navigation model or layout implementation.
 
 ### P8. Portable sessions, custody and migration
+
+**Workspace portion (W6).** Include the workspace in the existing save.
+Map saved Turnstone numeric pane IDs, references, stations and member-only
+tiles together within each store. Preserve distinct appearances; never
+identify them by URL, title or a bare member key. Validate identities
+before activation and persist the mapping consistently across reopen.
+Convert old resident, invited and frozen kinds into source bindings with
+their original disclosure limits. A saved kind, layout or route cannot
+restore a live grant. Preserve unavailable sources for explicit recovery.
 
 Use Pandect's manifests and session primitives with Muniment's storage suppliers where applicable. One logical save contract covers graph identity and deltas, document and facet revisions, kept content references, chronology, workspace and per-pane view state, preferences and the current-session marker. Keep host-local credentials, handles and transient bindings out of exported state. Separate a saved file, a kept version, a synchronized copy and a recovery pin. Each has its own observable completion.
 
@@ -540,6 +655,8 @@ Use Pandect's manifests and session primitives with Muniment's storage suppliers
 
 ### P10. Browsing and services through one producer inventory
 
+Graphshell resolves offers, attachments and lifetime. Turnstone selects the eligible supplier under the current user-agent policy, mediates consent and defines the effects. No host-local inventory overrides the product selection rules.
+
 Apply [engine adoption D1](2026-08-03_turnstone_engine_adoption_plan.md) and [host D3](2026-10-28_graphshell_host_plan.md). Distinguish acquisition, rendering, interaction and retention. An offer identifies supplier, supported operation and formats, transport, grant scope, lifetime owner and availability. Resolve against the current target at use time. Surface the actual supplier, access restrictions and fallback, including when a producer disappears. Opening a link is not proof that Turnstone received the page bytes.
 
 | Operation | Shared product responsibility | Host or attached producer |
@@ -558,6 +675,20 @@ Apply [engine adoption D1](2026-08-03_turnstone_engine_adoption_plan.md) and [ho
 
 Keep one device per host composition where supported. Pass compatible handles to Cambium, Genet, graph rendering and compute. Mark CPU copies and readbacks explicitly. Keep full-app WebGPU and WebGL2 routes distinct in measurements. On resize, device loss or backend replacement, rebuild transient resources from retained state and retire old work before releasing its handles.
 
+**Price the identity, not a running page (Graphshell pane-workspace D2).**
+Repeat W1 with fixed visible work and increasing inactive Workbench
+children on native and web. Compare an unchanged workload against the
+current compact [member list](../src/workbench_tiling.rs). Report the
+incremental bytes per child including indexes and saved state, restore
+cost, focus latency and records touched. Count [retained renderers](../src/shell/renderers.rs),
+[content admissions](../src/shell/content_pool.rs), surfaces, subscriptions,
+GPU resources and idle wakeups independently. Hold background policy
+constant and account for ongoing media, downloads and unsaved edits
+separately. Verify that dormant identity alone activates none of those
+resources and adds no per-frame traversal. Include a forced eager
+allocation as a failing control. D2 remains conditional until both the
+structural checks and the measured P11 budgets pass.
+
 **Editable web physics (D41).** Reuse the [physics worker transport](../ports/graphshell/src/web_physics_worker.rs) for CPU work and extend it for [projection previews](../ports/graphshell/src/projection_dynamics_compare.rs). Keep GPU repulsion on the shared renderer device. Distinguish a live graph from a preview slot and correlate results with the current graph incarnation, input revision and execution generation. Superseded results cannot move the live canvas. A preview cannot write through to the source graph.
 
 On worker startup failure or loss, invalidate its outstanding results before resuming from the last accepted state. Report the active execution mode. Limit inline work per turn and yield to input. Test forced startup failure, loss during a drag, a late preview after a recipe change and recovery without duplicate steps. Compare the accepted state for identical inputs across worker and inline CPU routes. This fallback belongs to the full app; the engine-free viewer keeps its existing failure behavior.
@@ -567,7 +698,7 @@ On worker startup failure or loss, invalidate its outstanding results before res
 - **Bounded background work.** Use the existing worker and task seams for expensive physics, indexing, parsing and decoding. Bound queues and in-flight bytes, coalesce superseded view work and retain durable edits. Support hosts without shared memory. Keep single-threaded operation responsive by yielding bounded work. Load optional producers, dictionaries, models and expensive engines on demand; account for their first use.
 - **Comparable workloads.** Extend [FrameTimings](../src/frame_timing.rs) and [retained projection checks](2026-10-30_retained_projection_plan.md). Measure cold and warm first pixel and first usable input, compressed initial bytes including both presenters, deferred bytes by producer and worker, input-to-present and frame submission p50/p99, idle and peak memory, queue saturation, dirty tiles and idle wakes. Include a large graph, live reading alongside Arrange, scrolling, an active edit, background sync, suspension and device recovery. Record host, backend, display rate, workload and build profile with each comparison.
 
-**Done when:** the D41 execution and recovery checks pass and optimized builds meet agreed, named workload budgets on the supported hosts. Establish those budgets from reproducible baselines, not the debug Wasm size or viewer cap. Use configurable units-last limits. Verify quiescence, pixel markers, delta/rebuild parity and fresh semantics. A planted idle timer, stale surface or full repaint of unchanged tiles must fail the relevant check. Keep workload records locally, including failures.
+**Done when:** the D41 execution, recovery and W1 identity cost checks pass and optimized builds meet agreed, named workload budgets on the supported hosts. Establish those budgets from reproducible baselines, not the debug Wasm size or viewer cap. Use configurable units-last limits. Verify quiescence, pixel markers, delta/rebuild parity and fresh semantics. A planted idle timer, stale surface or full repaint of unchanged tiles must fail the relevant check. Keep workload records locally, including failures.
 
 ### P12. Readable code and durable convergence checks
 
@@ -597,6 +728,24 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 
 **Done when:** the D43 review covers the entire application, including non-overlapping features, the shared scenarios pass across the D39 matrix, both application trees have converged on one maintained product implementation, the imported source-size debt is resolved by consolidation or retirement, surviving packages pass the shared local checks, and deliberate violations fail. A contribution to portable behavior changes one implementation and its shared scenarios. A host-specific contribution changes the relevant adapter without forking product policy.
 
+### Cross-owner acceptance
+
+Run the following on the actual application as part of P7–P12. Pair the
+library checks with the product effects they cannot establish. A missing
+capability must be distinguishable from a missing implementation.
+
+| Exercise | Required browser result |
+| --- | --- |
+| View one resource in Read, Map and Roster, then change a projection, its tier rules and a context link. | Preserve the resource, local reading anchor and independent views. Only explicit links coordinate them. Reprojection does not fetch, Keep, create a visit or assert a relationship. Opening a link uses the intended tile and records the accepted visit once. |
+| Show the same address twice. Move the active reading between a Workbench and a lens, then restore on a narrower host. | Keep the intended producer or report that reattachment is unavailable. Preserve the draft, focus and correct Inspector target. A late event for the other showing cannot replace the reading or reuse its permission. Repeat with a rejected drop. |
+| Follow a resident or invited record, change focus with a form open, then revoke the offer. | Inspect, Arrange and Trail identify the source; stale submission and late completion cannot affect the replacement. The user's local session and its grants are unchanged. |
+| Upgrade a desktop workspace and an edited web store, reopen offline, then reconnect. | Migrate old pane tags, identities, readings and saved versions without guessing live handles. A broken mapping leaves the original recoverable. Reattach available producers through fresh admission. Verify the T7 viewer still omits the editable application. |
+
+The native and browser route must exercise the shared owner. Keep
+platform-specific evidence separate where D39 requires it. Preserve the
+[host plan](2026-10-28_graphshell_host_plan.md) checks for N1/N2, T4,
+H5r and T7, and the open decisions below.
+
 ## Open questions
 
 - **P11, budgets:** name workload and device classes, numerical performance targets and initial versus deferred payload allowances from optimized measurements. Preserve existing T7 thresholds.
@@ -607,9 +756,11 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 - **P2, [omnibar](../src/ui/omnibar_mode.rs) status filters:** move `PlaceStatus` and `PackStatus` to Places and Settings respectively, leaving the four navigation, recall and command modes, or retain the two searchable status lists in the omnibar? Both options anchor rename and Place prompts to the requesting surface.
 - **P3 — Arrange and Trail controls:** D32 settles rendering and record actions for the [native browser and graph work](2026-12-02_browser_graph_actions_plan.md). The transport for Arrange layout requests and Trail kept-page queries, and retirement of the remaining inner toolbar and detail slab, are still open.
 - **P4 — Fold sources in `Subgraphs` (D5), and `Query` vs. `Table` tab in `Roster`:** Turnstone already persists native selection folds on `Canvas::fold_records()` ([src/app/fold_arms.rs](../src/app/fold_arms.rs), `view-intent.json`), while `ports/graphshell/src/web_tree/grouping.rs` renders relation-membership folds from `scenomise::host_dataset::folds::FoldViewState` over a `HostDatasetV1`. Should `Subgraphs` list `Canvas::fold_records()` on live Turnstone graphs (plus relation-membership folds when active) ahead of `SubgraphRef` rows? And should `Query` (`mere_view::query`) mount as a sixth `Roster` tab beside `Table` (`ProjectionTable`), or merge with `Table`?
-- **P6 — Headless protocol peer/probe binaries in `ports/graphshell/src/bin/`:** Alongside `graphshell_coop.rs` and five standalone GUI fixture bins (`goal_surface_host`, `moot_resources_host`, `g1_receipt`, `g4_sessions`, `personae_vault`), `ports/graphshell/src/bin/` holds six headless protocol peer/probe binaries (`g5_peer`, `h6_transfer_peer`, `h7_sync_peer`, `c4_webrtc_host`, `h4f_agent_probe`, `n4_policy_receipt`). Should P6 relocate those headless peer/probe harnesses into `graphshell/host` test/example targets, or leave them in `ports/graphshell` until their `H6`/`H7`/`N4` gates in [the Graphshell host plan](2026-10-28_graphshell_host_plan.md) close while retiring all GUI binaries?
+- **P6, protocol harnesses:** should `g5_peer`, `h6_transfer_peer`, `h7_sync_peer`, `c4_webrtc_host` and `n4_policy_receipt` move to Graphshell host test/example targets, or stay in the port through H6/H7/N4 closure? Track `browsing-host-dataset` separately: it replays Companion capture, so keep its browser-specific parity check here.
 
 ## Findings
+
+- 2026-12-19: At `a733a05b`, [App](../src/app/mod.rs) holds the graph, view and Forme pools plus context next to browser state. [The registry](../src/panes/registry.rs) has 22 static entries plus runtime contributions. [Whole-pane transfer](../src/panes/workspace.rs) preserves identity; document tear-out allocates a new one. The [port manifest](../ports/graphshell/Cargo.toml) declares five protocol harnesses and a separate capture replay binary, not the previously listed `h4f_agent_probe`.
 
 - 2026-12-19: [Workspace sizing](../src/chrome_view/workspace_area_for_window.rs) subtracts both visible rails with scale and zoom. The resolved Cambium `ShellMetrics` in `cambium/crates/cambium/cambium/src/shell.rs` uses 56 logical pixels for activity and 144 for document navigation. The former 44-pixel assumption made the proposed drawer breakpoint too narrow. [Pane placement](../src/app/pane_arms/app_reveal_pane.rs) still uses a proportional split.
 - 2026-12-19: The [web manifest](../ports/graphshell/web/Cargo.toml) includes both presenters and inline physics in the editable build. The [worker adapter](../ports/graphshell/src/web_physics_worker.rs) distinguishes that default from the viewer. [GPU attachment](../ports/graphshell/src/web_tree.rs) borrows the host renderer's device. [Companion](../ports/graphshell/web/extension/README.md) already separates capture and profile coordination; these mechanisms alone do not establish cross-origin pairing or linked-tab lifecycle support.
@@ -642,6 +793,8 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-19: D44 and the Graphshell pane-workspace D1–D3 decisions mapped to P0–P12. This changes plan ownership, not implementation or prior acceptance. The cheap-identity check is outstanding.
 
 - 2026-12-19: Recorded D40–D43 and aligned P0, P5, P9, P11 and P12 with the accepted renderer, physics, editing and cohesion choices. Implementation and cross-host qualification remain open.
 - 2026-12-19: Recorded D36–D39 and specified library checks, linked-tab lifecycle, scoped pairing and platform acceptance. These are design rulings, not implementation claims.

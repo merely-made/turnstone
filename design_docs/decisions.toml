@@ -366,6 +366,14 @@ summary = "review the entire application for cohesion while preserving useful sm
 draws_on = ["graphshell-synthesis D35"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D44"]
+title = "Rework the synthesis on both sides (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Plan both the shared Graphshell workspace and Turnstone adoption"
+draws_on = ["graphshell-synthesis D6", "graphshell-synthesis D35", "graphshell-synthesis D36", "graphshell-synthesis D43", "graphshell:pane-workspace D1", "graphshell:pane-workspace D2", "graphshell:pane-workspace D3"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"
