@@ -64,6 +64,38 @@ draws_on = ["graphshell-synthesis D6"]
 amends = ["graphshell-host D2"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D36"]
+title = "The existing `turnstone` library is the application (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "product"
+summary = "the existing turnstone library supplies the application to thin host entry points"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D37"]
+title = "Link a real browser tab when a site cannot be read or embedded (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "browsing"
+summary = "link host tabs through Companion or offer external opening and attached engines"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D38"]
+title = "Pair a writable session, not whole profiles (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "sessions"
+summary = "independent profiles may pair to follow a selected writable session"
+draws_on = ["graphshell-synthesis D35", "user-agent-taxonomy D20"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D39"]
+title = "Qualify native desktop, desktop and mobile web, and Companion (Mark, 2026-12-19)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "qualify three native desktop platforms plus desktop and mobile web and both extension families"
+draws_on = ["graphshell-synthesis D35"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis and UI consolidation
 
 **Date:** 2026-12-01
-**Status (2026-12-18):** In progress. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-19):** In progress. D36–D39 settle the library boundary, linked browser tabs, profile pairing and platform coverage. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One Turnstone application on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -225,6 +225,32 @@ Mark: “I don’t want to maintain two separate apps.” The port moved here �
 
   Links: area product · draws on graphshell-synthesis D6 · amends graphshell-host D2 · plans graphshell-synthesis P6 · summary one portable application owns desktop and browser behavior and its code quality gates
 
+Mark on D36–D39, in question order (2026-12-19): “Let’s go with the recommendations on all four.”
+
+- **D36. The existing `turnstone` library is the application (Mark, 2026-12-19).**
+
+Outcome: refines D35. Keep `turnstone` as the shared app library. Desktop and web entry points supply target-specific dependencies and startup. Companion mounts the same web application. A packaging crate may bind the library to its host; it never owns a second controller.
+
+  Links: area product · draws on graphshell-synthesis D35 · plans graphshell-synthesis P7 · summary the existing turnstone library supplies the application to thin host entry points
+
+- **D37. Link a real browser tab when a site cannot be read or embedded (Mark, 2026-12-19).**
+
+Outcome: refines D35. With Companion and the appropriate grant, bind a real browser tab to a Turnstone tile. Without that capability offer an explicit external open. Offer an attached engine as the alternative for in-place viewing. A link to a tab does not embed its pixels or authorize capture.
+
+  Links: area browsing · draws on graphshell-synthesis D35 · plans graphshell-synthesis P10 · summary link host tabs through Companion or offer external opening and attached engines
+
+- **D38. Pair a writable session, not whole profiles (Mark, 2026-12-19).**
+
+Outcome: refines D35 and applies user-agent taxonomy D20. The ordinary web app and Companion can each stand alone. Explicit pairing lets either follow the other's chosen writable session, with one writer per store. Pairing does not merge local stores or confer browser privileges.
+
+  Links: area sessions · draws on graphshell-synthesis D35 · draws on user-agent-taxonomy D20 · plans graphshell-synthesis P8 · summary independent profiles may pair to follow a selected writable session
+
+- **D39. Qualify native desktop, desktop and mobile web, and Companion (Mark, 2026-12-19).**
+
+Outcome: refines D35. Cover native Windows, macOS and Linux, the full desktop and mobile web app including Safari on iOS and Chrome on Android, and Companion in Chromium and Firefox. Native iOS and Android applications are outside this acceptance matrix. The separate viewer obligations remain in force.
+
+  Links: area testing · draws on graphshell-synthesis D35 · plans graphshell-synthesis P12 · summary qualify three native desktop platforms plus desktop and mobile web and both extension families
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -442,6 +468,8 @@ The replacement for the editable web workspace is the full Turnstone application
 
 ### P7. One application and one retained workbench
 
+**Build boundary (D36).** Make [the root library](../src/lib.rs) independently buildable for `wasm32-unknown-unknown`. The executable and browser mount both construct its `App`. Select desktop-only dependencies and features in [the manifest](../Cargo.toml) and host modules, not inside shared commands or views. The desktop `wasm` feature still means hosting participants. It is not the web build switch. Check the actual resolved feature paths for native networking, processes and window services, including indirect activation. Keep D33's native defaults intact.
+
 **State.** Keep the [Turnstone spine](../src/app/mod.rs): an action changes state and requests effects; each completion returns as a typed update. Keep the local graph runtime keyed by graph ID, the viewport by pane ID and the arrangement by graph and Forme. A frame presents a resource or a tool, not a second application. Scope selection to the source and occurrence. Two panes may show one graph with independent cameras. Selection, inspection, opening and keeping remain different operations.
 
 **Host boundary.** Split [boot](../src/app/session_lifecycle/app_boot.rs) into host acquisition and shared adoption. Feed the same adoption logic on startup, switch, restore and reopen. Give it the profile scope, session manifests, graph and view data, settings, clock samples, ID source and admitted producer inventory. Move directory checks, storage leases, key access, window handles, network clients, executors, guest runtimes and device creation to their hosts. Use opaque file or resource bindings rather than pretending a browser file has a native path. A requested effect names the resource and operation, not an OS API.
@@ -450,7 +478,7 @@ Extend [the existing effects](../src/action/effect.rs), not a second RPC framewo
 
 **Presentation.** Share the pane registry, action catalog, chrome, settings, dialogs, focus, IME state, Workbench, Map, Roster, Inspect, Arrange, Trail, reading and authoring views. Extract the geometry and stacking rules from [the surface plan](../src/shell/shell_surface_plan.rs) so paint, hit testing, focus and accessibility consume the same placement and revision. Translate window events or web events at the boundary. A detached native lens and a constrained web presentation can differ in placement without changing the pane's identity or writing OS geometry into shared graph truth.
 
-**Done when:** a native launcher and the production Wasm mount each start the shared app, not the former reference host. Exercise a session switch during fetch, a late save after graph replacement, a stale grant and a document rebind. Replay the same inputs with supplied times and IDs; compare the observable actions, state and deltas. Changing hosts must not introduce a second product dispatcher, pane registry, navigation model or layout implementation.
+**Done when:** the root `turnstone` library checks for both native and browser Wasm targets. A native launcher and the production Wasm mount each start that library’s app, not the former reference host. Exercise a session switch during fetch, a late save after graph replacement, a stale grant and a document rebind. Replay the same inputs with supplied times and IDs; compare the observable actions, state and deltas. Changing hosts must not introduce a second product dispatcher, pane registry, navigation model or layout implementation.
 
 ### P8. Portable sessions, custody and migration
 
@@ -458,17 +486,20 @@ Use Pandect's manifests and session primitives with Muniment's storage suppliers
 
 - Native storage may retain its filesystem layout. Browser storage uses IndexedDB, with transaction completion before acknowledgement. Request persistent storage where supported, show actual status, expose export and recovery, and handle quota refusal and eviction. The offline application cache is disposable, never the graph store.
 - Replace fixture startup with a real browser-local provenance scope using the [existing local profile model](../ports/graphshell/src/local_profile.rs). A local scope is not a persona or grant. Keep fixtures and their databases out of normal startup. Browser code receives scoped evidence and results, never Djinn's seed, private keys, vault root or an unrestricted signer.
-- Reuse [Companion's writer and follower protocol](../ports/graphshell/web/extension/README.md). Fence writers by store and generation. A follower forwards identified edits and sees only committed acknowledgements. Deduplicate retries across writer loss, reject stale leases and resume after suspension without relying on unload. A different origin needs an explicit authorized route, not an assumption of shared storage.
+- Reuse [Companion's writer and follower protocol](../ports/graphshell/web/extension/README.md). Fence writers by store and generation. A follower forwards identified edits and sees only committed acknowledgements. Deduplicate retries across writer loss, reject stale leases and resume after suspension without relying on unload. For a paired session, carry the same edit and acknowledgement semantics over an explicitly authorized cross-origin route. Same-origin tab coordination does not bridge these stores.
+- **Pairing (D38).** Bind the pairing to both endpoints, the owning store, session and granted operations. Either host can serve its own session while following another. The owner validates the binding, revision and writer generation on each edit. Losing the route does not promote the follower to writer of a second copy. Show pending work separately from a committed edit. Reconnect by request identity; on revocation reject further edits and stop serving the projection. Keep unpaired sessions usable. Apply [profile scope D20](2026-11-02_user_agent_taxonomy_plan.md): site data, cookies, trust exceptions and hardware grants stay local. Pairing alone opts into neither personal preference sync nor capture.
 - Recognize desktop sessions and sidecars, the installed extension store, earlier single-slot saves and edited reference stores. Distinguish reference data from real work without discarding ambiguous edits. Validate schema, identities, references, grants and content availability before activating a migrated session. Keep the original recoverable through interruption and verify reopen before switching. A missing or corrupt store must not be overwritten with sample data.
 - Apply the [host plan's transfer rules](2026-10-28_graphshell_host_plan.md): same-persona replication preserves IDs, cross-scope copy records descent, retirement needs separate authority. Use versioned internal framing and strict trust-boundary decoding. A link or imported manifest cannot restore an expired grant or silently broaden disclosure.
 
-**Done when:** cold reopen and round trips in both directions preserve graph, selection, history, kept versions and layout within their scopes. Test competing views, writer crash mid-edit, retries, interrupted migration, quota refusal, offline recovery, an expired pairing and a malformed record. Rejected imports leave the destination unchanged; recoverable user work survives a failed upgrade.
+**Done when:** cold reopen and round trips in both directions preserve graph, selection, history, kept versions and layout within their scopes. Pair in both directions with a different local session open in each host. Test competing views, writer crash mid-edit, retries, interrupted migration, quota refusal, offline recovery, an expired pairing and a malformed record. Reject a request for a different session and a replay after unpairing. Rejected imports leave the destination unchanged; recoverable user work survives a failed upgrade.
 
 ### P9. A web-native application, Companion and site embeds
 
 **Delivery.** Replace the editable [web mount](../ports/graphshell/web/loader.js) with the shared application's Cambium web host. Load it directly by URL, as an installable web app and from extension-packaged assets. Keep JavaScript for browser API bindings, startup and lifecycle, not workspace behavior. Version the app shell, Wasm, glue and workers together. An interrupted update must leave a coherent offline version; coordinate an upgrade with dirty sessions and old tabs.
 
 **Navigation.** Resolve deep links to the graph, workspace, resource, saved scene or invitation through ordinary admission. Preserve selection when opening a full workspace from an embed. Reflect committed navigations in browser history. Replaying Back/Forward must not push another entry, duplicate an access or repeat a write. Keep drafts, private queries and durable credentials out of URLs. Provide reachable equivalents for commands the browser reserves.
+
+**Linked tabs (D37).** For sites outside both read and embed access, label the destination and let the person choose an available route. A linked tile focuses the real tab. Bind its live handle to the tile, browser connection and binding generation; store the page reference, not a reusable tab number. Match navigation updates to that binding. Opening an external page alone grants no subsequent observation. In-place viewing requires a separately admitted engine.
 
 **Interaction.** Support pointer, touch, keyboard, composition, clipboard, picker, drop, download, safe areas, virtual keyboards, zoom and viewport changes. Keep the D34 row, active edit and trust warning usable at 320 and 420 logical pixels. Map retained semantics to accessible host controls with stable focus, roles, names, actions and live updates. A canvas screenshot does not establish accessibility.
 
@@ -487,6 +518,8 @@ Apply [engine adoption D1](2026-08-03_turnstone_engine_adoption_plan.md) and [ho
 | Local, resident, invited and shared work | One inspection, query, graph, editing, history and sharing experience. Mutations go to the owner at the observed revision. | Local graph operations or authorized Graphshell sessions. Preserve source scope, live versus frozen state and the owner's failure or refusal. |
 | Research, inference and pooled resources | Show selected sources, provenance, eligible resources, cost or limits when offered, progress and cancellation. | Use available local or granted suppliers. Distinguish model hosting, query access, storage and compute grants. A graph invitation alone authorizes none of these. |
 | Contributors and automation | One command catalog for UI, accessibility, scenarios and admitted agents. Preserve typed mod manifests, guest blocks, applets, practice and workshop surfaces. | Use compatible browser workers or native runtimes behind declared capabilities. Keep D33 desktop defaults. Deny unavailable effects explicitly; respect the existing separation of AI-facing and radio management routes. |
+
+**Linked-tab checks (D37).** Open two tabs at the same address. Focusing or navigating one changes only its bound tile and records a committed navigation once. Close, replace or revoke it, then deliver a late event. Show the disconnected state, keep the graph record and reject the stale event. A restored tile must not attach by URL alone. Verify external opening without Companion, a blocked open, a linked tab with page-text access denied and a separately selected attached engine that actually displays the page in place.
 
 **Done when:** the same command can select a permitted supplier, report its loss and recover after reattachment without opening another workspace. Test a readable response, frame-only page, site denying both access paths, retained offline document, authorized peer and disconnected or revoked supplier. Do not silently forward blocked requests, data or credentials to another party. Verify the actual data or frames delivered and the resulting graph and history, not just the producer's listing.
 
@@ -514,16 +547,24 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 | Are shared rules applied everywhere? | Cover root and nested manifests and member lint inheritance. Apply the family visibility, documentation, unsafe-operation and zero-stub lints, with warnings ratcheted as debt clears. Check canonical formatting, Clippy, decisions, hooks, patches, convergence and source limits locally. Use generated house hooks. Keep a mechanical formatting sweep separate from semantic edits per [rustfmt policy](../rustfmt.toml). |
 | Can the checks detect regressions? | Extend [the boundary runner](../scripts/check_boundaries.py) beyond its native matrix. Include real browser-target compilation, package and dependency checks, plus negative controls for a native dependency leak, an oversized owned file, a stale exception, corrupt payload and a rejected grant. Review cohesion and duplicate behavior by reading code; formatting and file counts cannot establish them. |
 
+**Qualification matrix (D39).** Record the actual platform, browser or engine, delivery mode, capabilities and backend for each result. Do not count a viewer, mocked device or build-only check as a full application run.
+
+| Delivery | Required coverage | Distinguishing checks |
+| --- | --- | --- |
+| Native | Windows, macOS, Linux | Launch the root product, navigate, detach and restore panes, verify native service and engine selection. |
+| Desktop web | Full application in desktop browsers | Exercise the browser mount, storage, Back/Forward, offline relaunch and installation where available, including a session without Companion. |
+| Mobile web | Include Safari on iOS and Chrome on Android | Exercise real touch, composition, virtual keyboard, viewport changes, background suspension and restart. A narrow desktop window is not mobile evidence. |
+| Companion | Chromium and Firefox | Exercise packaged startup and upgrade, independent use, scoped pairing, linked tabs, separate capture grants, revocation and loss of the native bridge. |
+
 **Cross-host acceptance.** Drive one behavioral scenario set through the shared actions and real host input. Cover boot, address and link navigation, history, workspace edits, graph and pane focus, reading, authoring, guest blocks, saved sources, collaboration, settings, import/export, cancellation, restart and recovery. Compare canonical data, identities, retained selections and availability for the same capabilities. Test refusals separately where capabilities differ. Keep native, browser, extension, physical device and replay results distinct. Use headed interaction and accessibility checks for the visible paths. Update the user guide with launch, offline storage, pairing, permission withdrawal, recovery and host differences.
 
-**Done when:** both application trees have converged on one maintained product implementation, the imported source-size debt is resolved by consolidation or retirement, surviving packages pass the shared local checks, and deliberate violations fail. A contribution to portable behavior changes one implementation and its shared scenarios. A host-specific contribution changes the relevant adapter without forking product policy.
+**Done when:** the shared scenarios pass across the D39 matrix, both application trees have converged on one maintained product implementation, the imported source-size debt is resolved by consolidation or retirement, surviving packages pass the shared local checks, and deliberate violations fail. A contribution to portable behavior changes one implementation and its shared scenarios. A host-specific contribution changes the relevant adapter without forking product policy.
 
 ## Open questions
 
-- **P7–P10, application boundary:** keep the existing library as the portable target with host launchers, or give the portable app a distinct package so native dependencies cannot leak through the desktop package?
-- **P9–P10, ordinary sites:** should Companion bind host tabs to tiles, remain capture-only, or offer linked tabs alongside a preferred attached engine? Distinguish a linked external tab from a page rendered inside the workbench.
-- **P8–P9, profile pairing:** after explicit pairing, should both hosts be able to follow a session across origins, should the extension own that session, or should separate profiles exchange data only through existing Mere mechanisms?
-- **P9–P12, platform claims:** settle the full-app native and browser qualification matrix separately from T7's viewer requirements. Distinguish mobile web from native mobile hosts.
+- **P9–P11, renderer delivery:** bundle both full-app presenters together for offline fallback or select a renderer-specific artifact at launch? Keep both routes available; T7's viewer is separate.
+- **P11, graph physics:** where should CPU simulation and live projection previews run relative to the host's shared GPU device and frame budget? The viewer's worker default does not decide the editable application.
+- **P12, regrouping:** limit module regrouping to the overlap, review cohesion throughout the application, or also change the top-level directory layout? Preserve the source ceiling and visibility in every case.
 - **P11, budgets:** name workload and device classes, numerical performance targets and initial versus deferred payload allowances from optimized measurements. Preserve existing T7 thresholds.
 
 - **P2 — `ActivityRail` default vs. existing layout tests:** Unified UI §2 specifies `ActivityRail` (`44px` left) as default on, whereas `ChromeLayout::default().activity_rail` in [src/chrome_layout.rs](../src/chrome_layout.rs) is `false` and `field_preview_is_attached_to_its_measured_graph_cases.rs` asserts `!activity_rail` on default/legacy configs. Flip `ChromeLayout::default().activity_rail` to `true` and update those assertions in P2, or keep `false` for legacy/test config deserialization and enable on fresh interactive profiles?
@@ -535,6 +576,8 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 - **P6 — Headless protocol peer/probe binaries in `ports/graphshell/src/bin/`:** Alongside `graphshell_coop.rs` and five standalone GUI fixture bins (`goal_surface_host`, `moot_resources_host`, `g1_receipt`, `g4_sessions`, `personae_vault`), `ports/graphshell/src/bin/` holds six headless protocol peer/probe binaries (`g5_peer`, `h6_transfer_peer`, `h7_sync_peer`, `c4_webrtc_host`, `h4f_agent_probe`, `n4_policy_receipt`). Should P6 relocate those headless peer/probe harnesses into `graphshell/host` test/example targets, or leave them in `ports/graphshell` until their `H6`/`H7`/`N4` gates in [the Graphshell host plan](2026-10-28_graphshell_host_plan.md) close while retiring all GUI binaries?
 
 ## Findings
+
+- 2026-12-19: The [web manifest](../ports/graphshell/web/Cargo.toml) includes both presenters and inline physics in the editable build. The [worker adapter](../ports/graphshell/src/web_physics_worker.rs) distinguishes that default from the viewer. [GPU attachment](../ports/graphshell/src/web_tree.rs) borrows the host renderer's device. [Companion](../ports/graphshell/web/extension/README.md) already separates capture and profile coordination; these mechanisms alone do not establish cross-origin pairing or linked-tab lifecycle support.
 
 - 2026-12-18: The [desktop manifest](../Cargo.toml) selects native fetch, cooperative hosting, desktop Cambium and a multithreaded runtime. Checking the actual Turnstone library for browser Wasm fails in Tokio's native networking dependency `mio`. The [standalone web manifest](../ports/graphshell/web/Cargo.toml) shares Genet, Pelt, Cambium, Cartography and wgpu but resolves Graphshell independently. The desktop `wasm` feature selects a participant host, not the browser target.
 - 2026-12-18: [Web product startup](../ports/graphshell/src/web_tree/product.rs) distinguishes the installed local profile from the reference store. The old page reopened edited title and tags across a Chrome restart after its scenario used the current detail controls. That verifies browser persistence for the port only. [Native adoption](../src/app/session_lifecycle/app_adopt_session.rs) still tests directory ownership. [Graph frames](../src/app/app_graph_pane_frame.rs) still sample a process clock.
@@ -564,6 +607,8 @@ Apply `mere/design_docs/doctrine.md` (stack 1, 3 and 6–9) and `mere/design_doc
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-19: Recorded D36–D39 and specified library checks, linked-tab lifecycle, scoped pairing and platform acceptance. These are design rulings, not implementation claims.
 
 - 2026-12-18: Expanded the synthesis target from a native app plus web viewer to one portable product. Revised P6 and added P7–P12 for the shared runtime, storage and migration, browser delivery, producer routing, performance and code quality. This is a plan change; it does not qualify a new build.
 
