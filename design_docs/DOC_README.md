@@ -156,6 +156,7 @@ set.
 
 ## Current architecture, audits, and design records
 
+- [Dead and redundant code audit](2026-12-20_dead_code_audit_brief.md): unused and duplicated code in Turnstone, Mere, Cambium and Graphshell at `main` on 2026-12-20, with a recommended action for each finding; four decisions are open and nothing has been removed.
 - [Viewer build audit](2026-11-07_viewer_build_audit_brief.md): what the app's web viewer is for, what it pulls, and its build rulings of 2026-11-07 and 11-08; moved from Mere with the app (D113).
 - [Redshank episode surface](2026-09-14_redshank_episode_surface_plan.md):
   Turnstone as the listening port's second host — the contributed compact dock
