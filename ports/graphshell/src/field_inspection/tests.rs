@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use kernel::graph::apply::{GraphDelta, add_node, apply_graph_delta};
 use kernel::graph::{FieldLifecycle, NodeSelector, ScalarField, VectorField};
@@ -44,7 +38,6 @@ fn fixture() -> (Graph, Vec<Uuid>) {
             },
         );
     }
-    // Reverse insertion order and equal names do not become hit or edit order.
     add_field(&mut graph, 102, FieldLifecycle::Active);
     add_field(&mut graph, 101, FieldLifecycle::Active);
     add_field(&mut graph, 103, FieldLifecycle::Retired);
@@ -139,7 +132,6 @@ fn authored_bounds_hit_is_separate_from_selector_membership() {
             .unwrap()
             .is_empty()
     );
-    // All remains all outside the region; the existing bridge does not clip it.
     assert_eq!(
         inspect_coupling(&graph, cid(201))
             .unwrap()
@@ -355,7 +347,6 @@ fn dedicated_fixture_reopens_and_normal_reference_fixture_stays_separate() {
             .unwrap();
         assert_eq!(normal.host.graph().fields().count(), 0);
         normal.host.persist(18).await.unwrap();
-        // The opt-in seeder cannot inject its fixture into an existing graph.
         let still_normal =
             GraphshellApp::open_or_field_inspection_fixture(normal_backend, persona())
                 .await

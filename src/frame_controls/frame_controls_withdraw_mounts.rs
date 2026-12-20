@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl FrameControls {
@@ -293,8 +290,6 @@ impl FrameControls {
         self.events()
     }
 
-    /// `visible` comes from the same retained fragments/semantics as paint.
-    /// Returns an exit when Tab passes the first/last header control.
     pub fn key(&mut self, event: KeyEvent, visible: &[Control]) -> (Vec<WorkspaceEvent>, bool) {
         let Some(control) = self.focus.clone().filter(|c| visible.contains(c)) else {
             self.set_focus(None);

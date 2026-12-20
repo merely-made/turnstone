@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Read the application snapshot. Pure; the app is not disturbed.
 pub fn snapshot(app: &App) -> Snapshot {
     let focused = app.graph_runtimes.focused_member().and_then(|member| {
         let url = app.graph_runtimes.focused_url()?.to_string();
@@ -40,11 +36,6 @@ pub fn snapshot(app: &App) -> Snapshot {
             Some((n.id, state))
         })
         .collect();
-    // The surface list, derived from app truth (the shell owns the live sessions
-    // and the window size; observe reports what a frame would compose). The base
-    // is the frisket tree — the Orrery leaf is the canvas, every other leaf a
-    // pane — then content over the canvas when the focused node is Live, then
-    // chrome on top when it has something to show.
     let visible = app
         .frisket
         .outer_workspace()
@@ -64,8 +55,6 @@ pub fn snapshot(app: &App) -> Snapshot {
         .map(|(_, content, _)| {
             match content {
                 crate::panes::PaneContent::Orrery => "canvas".to_string(),
-                // A pinned Tile pane with a live session composites as a
-                // content surface at the pane's rect (the plan's mapping).
                 crate::panes::PaneContent::Tile(m)
                     if matches!(app.content.get(*m), Some(NodeContent::Live)) =>
                 {
@@ -75,15 +64,9 @@ pub fn snapshot(app: &App) -> Snapshot {
             }
         })
         .collect();
-    // A split tree has seams: one divider surface per split node.
     if app.frisket.split_at(&[]).is_some() && app.maximized.is_none() {
         surfaces.push("divider".to_string());
     }
-    // Content surfaces, honestly: a live tile composites where its workbench
-    // PANE lives (primary or a lens it tore out to), and the focused node's
-    // inset is suppressed while that node tiles in a visible workbench — the
-    // one-session-one-surface rule, across windows, mirrored from the shell's
-    // plan so this report never claims a surface the frame won't compose.
     let wb_in_primary = app.frisket.iter_leaves().any(|(pane, c, _)| {
         visible_pane(pane) && matches!(c, crate::panes::PaneContent::Workbench)
     });
@@ -108,8 +91,6 @@ pub fn snapshot(app: &App) -> Snapshot {
             .collect()
         })
         .unwrap_or_default();
-    // Pinned Tile panes claim their member wherever their space shows (the
-    // same one-session-one-surface rule the workbench tiles follow).
     let tile_panes: Vec<uuid::Uuid> = app
         .frisket
         .iter_leaves()
@@ -352,7 +333,6 @@ pub fn snapshot(app: &App) -> Snapshot {
         active_ratio: app.active_pane.and_then(|active| {
             let layout = app.space(app.space_of(active)?)?;
             let mut path = crate::pane::path_of(layout, active)?;
-            // The parent split holds the divider; a root leaf has none.
             path.pop()?;
             crate::pane::place_panes(layout, crate::surface::Rect::full(100, 100), None)
                 .dividers

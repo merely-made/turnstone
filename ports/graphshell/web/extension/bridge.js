@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 const extensionApi = globalThis.browser ?? globalThis.chrome;
 const statusNode = document.querySelector("#status");
 const cardsNode = document.querySelector("#cards");
@@ -195,7 +189,6 @@ function handleNativeIdentityResult(message) {
   setNativeIdentityControlsDisabled(false);
   const result = message.result;
   if (result.status === "imported_ssh_private") {
-    // A held key is left untouched (chatelaine ruling 54).
     const replacement = result.replaced_existing ? "already held" : "imported";
     setStatus(`SSH key ${replacement} · ${result.fingerprint} · refreshing`);
     request({ Snapshot: projection }, "snapshot");
@@ -435,7 +428,6 @@ function renderCard(card, item) {
       continue;
     }
     if (action.intent === "castellan.vault.unlock") {
-      // The resident prompts on its own screen; nothing is typed here.
       const button = document.createElement("button");
       button.textContent = action.label;
       button.dataset.intent = action.intent;

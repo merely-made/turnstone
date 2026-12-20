@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Enforce the Graphshell app's boundaries: the one package named graphshell is
-ports/graphshell, and its web dependency cone carries no browser runtime. (The
-host layer's own checks are Graphshell's host/scripts/check_port_boundaries.py.)"""
 
 from __future__ import annotations
 
@@ -30,9 +21,6 @@ FORBIDDEN_GRAPHSHELL_WEB_PACKAGES = {
     "graft-engine",
     "scrying-engine",
     "weld-engine",
-    # Servo application/runtime packages. Genet's portable layout cone still
-    # carries small Servo-derived utility crates such as servo-url,
-    # servo-pixels, and servo-malloc-size-of; those are not a browser runtime.
     "servo",
     "servoshell",
     "libservo",

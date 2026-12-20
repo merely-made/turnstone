@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A worker's stores, reopened by hand once its worker has let go.
 pub(super) fn reopen_by_hand(
     directory: &Path,
     binding: &PlaceBindingV1,

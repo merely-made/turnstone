@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Drive the worker until its snapshot satisfies `done`, answering lane
-/// nudges with resyncs. Returns the satisfying snapshot, or says how far
-/// it got.
 pub(super) fn converge_until(
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
     updates: &std::sync::mpsc::Receiver<Update>,
@@ -15,8 +9,6 @@ pub(super) fn converge_until(
 ) -> crate::place::OfflinePlaceSnapshot {
     let deadline = Instant::now() + Duration::from_secs(45);
     let mut last = None;
-    // Ask once up front: what is already retained may satisfy `done`
-    // without any lane traffic at all.
     worker.command(PlaceWorkerCommand::Resync {
         session,
         generation: 1,
@@ -45,9 +37,6 @@ pub(super) fn converge_until(
                     return snapshot;
                 }
                 last = Some(snapshot);
-                // No nudge is coming if the lanes are quiet, so keep
-                // asking rather than blocking on traffic that may not
-                // arrive.
                 std::thread::sleep(Duration::from_millis(300));
                 worker.command(PlaceWorkerCommand::Resync {
                     session,

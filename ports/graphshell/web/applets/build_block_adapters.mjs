@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Builds the browser host for a signed block adapter pack, like `capsule-library/build.mjs` does for
-// an applet. jco and @noble/hashes are development tools, not platform dependencies; this build
-// takes them from a tools directory that holds a `node_modules` installed from the pinned lock
-// (`@bytecodealliance/jco` 1.37.0, `@noble/hashes` 2.4.0 in `ports/moot/examples/capsule-library`).
-//
-//   node build_block_adapters.mjs --tools DIR --out SITE_DIR --pack PACK.json --component GUEST.wasm
-//   node build_block_adapters.mjs --tools DIR --out SITE_DIR --moot MOOT_DIR
-//
-// The first form is a development input: one local pack, disclosed as `moot:local-test`. The
-// second takes a Moot disclosure (`ports/moot/examples/block_adapter_disclosure.rs` writes
-// `MOOT_DIR/moot-disclosure.json` with its `packs/` and `components/`): every disclosed entry is
-// built, and the page's review names the Moot, the collection and its revision.
-//
-// The site directory then holds `adapters.json` (the disclosure the page reads), the pack(s),
-// the component(s), the jco output with a derivation manifest that records each generated
-// file's hash, and the host modules. The page is told to disclose it with
-// `?block_adapters=<site>/adapters.json`.
 import { readFile, writeFile, mkdir, cp, readdir } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -36,8 +13,6 @@ const out = resolve(args.out);
 const { blake3 } = await import(pathToFileURL(join(tools, 'node_modules/@noble/hashes/blake3.js')));
 const digest = bytes => Buffer.from(blake3(bytes)).toString('hex');
 
-// Verifies one signed pack against its component and builds its browser host files under
-// `dir` (relative to the site), returning the entry the page reads.
 async function build(packBytes, component, dir, disclosure) {
   const pack = JSON.parse(packBytes.toString('utf8'));
   const part = pack.manifest.parts[0];
@@ -92,7 +67,6 @@ if (args.moot) {
   }
   for (const entry of disclosed.entries) {
     const packBytes = await readFile(join(mootDir, entry.pack_file));
-    // The disclosed address is the pack's exact bytes; a host that served other bytes is refused here and again in review.
     if (digest(packBytes) !== entry.pack_hash) throw new Error(`Pack ${entry.name} does not match its disclosed address`);
     const component = await readFile(join(mootDir, entry.component_file));
     if (`blake3:${digest(component)}` !== `blake3:${entry.component_hash}` || component.length !== entry.component_bytes) {

@@ -1,6 +1,3 @@
-# Launch with a fresh isolated --library path and a finite LaunchServices
-# runner timeout. This proves actual presented frames, not a windowless host
-# observation. It does not force driver loss or replace the host device.
 log Upgraded production host presentation preserves draft and selected graph
 settle 4
 remember original
@@ -14,8 +11,6 @@ same original name theme graph_selected
 remember edited
 capture seed_edited
 
-# The library also has a button named Dark. Exact focus attribute comparison
-# selects only the preview mode; ordinary Space activates that focused button.
 key tab-until data-mode=dark
 key Space
 settle 3

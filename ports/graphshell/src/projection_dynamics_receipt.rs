@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! F195's native/wasm identity probe, using the actual practice compiler and
-//! occurrence adapter. Floating-point words are recorded without rounding.
-
 use crate::projection_compile::{default_definition, practice_compiler};
 use cartography::canvas::{
     PhysicsLaw, dynamics_recipe::preset_slot, projection_dynamics::ProjectionDynamics,

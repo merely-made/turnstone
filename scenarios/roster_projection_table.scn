@@ -1,4 +1,3 @@
-# Run with a fresh profile. The synthetic graph addresses require no server.
 settle 20
 key escape
 resize 1180 800
@@ -13,7 +12,6 @@ settle 10
 assert pane roster
 assert snap focus == pane
 
-# Enter the Roster's retained body and use its roving tab strip.
 key tab
 key tab
 key end
@@ -35,7 +33,6 @@ settle 4
 assert a11y sorted by Title, descending
 capture 03_descending
 
-# Shift+Tab must return to Table. Home moves that tab strip back to Nodes.
 key shift+tab
 settle 4
 capture 04_focus_returned

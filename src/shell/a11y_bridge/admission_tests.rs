@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::contributed_a11y::{ContributedA11yRoute, PublishedRoute, count_source_comparisons};
 use crate::{panes::PaneId, surface::Rect};
@@ -227,8 +224,6 @@ fn queued_omnibar_click_cannot_follow_a_reused_row() {
     publish_for_test(&queue, with_host_routes(HashMap::new(), &new_routes));
     assert!(!queue.is_current(&queued.request, &captured));
 
-    // The app can change before another publication reaches the platform.
-    // The owner also refuses the observed row against that live state.
     let generation = captured.generation;
     let Admission::Host(envelope) = with_captured_generation(captured) else {
         panic!("missing host envelope")

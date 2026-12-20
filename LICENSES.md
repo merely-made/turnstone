@@ -1,7 +1,8 @@
 # Licenses in this repository
 
-**This repository: MPL-2.0.** Every file Mark wrote carries Exhibit A and the
-SPDX tag `MPL-2.0`, per the
+[Source notices by file](SOURCE-NOTICES.md)
+
+**This repository: MPL-2.0.** For the licensing policy, see the
 [license posture brief](../mere/design_docs/2026-08-22_license_posture_brief.md)
 of 2026-08-22 (mere `design_docs/2026-08-22_license_posture_brief.md`). The
 full text is in [`LICENSE`](LICENSE).
@@ -37,14 +38,12 @@ dependencies carrying their own terms.
 ## Derivatives carrying MPL-2.0 with an upstream notice retained
 
 **None.** No file in this repository is a rework of someone else's code, so
-there is no upstream notice to retain. If one ever arrives, it is recorded
-here and applied with the tool's `--retain-notice`, following mere's `luggage`
-and genet's `meristem`: Exhibit A and Mark's copyright line are added, and
-every upstream copyright line above them is kept verbatim.
+there is no upstream notice to retain. Record any future derivative here and keep the
+upstream notice verbatim in [Source notices](SOURCE-NOTICES.md).
 
 **This section is deliberately not the skip list.** The tool reads only the
 `## Retained licenses` table above. Adding a path here documents a
-disposition; it does not exempt the path from receiving a header.
+disposition; it does not exempt the path from the notice audit.
 
 ## Exceptions under the fork/vendor criterion
 

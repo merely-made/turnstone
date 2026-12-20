@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Spawn the trail actor with the capture library consumed by the place
-/// worker. Only plain records cross this seam; the Fjall handle stays here.
 pub(crate) fn spawn_trail_with_capture_library(
     wake: Wake,
     dir: PathBuf,

@@ -1,5 +1,3 @@
-# Linux/Vulkan receiving: live taxonomy, effective zoom, scroll and reopening.
-# Serve scenarios/fixtures on loopback; use a fresh synthetic profile.
 settle 15
 key escape
 open ${SERVO_FIXTURE_BASE}/document_a11y/article.html
@@ -16,7 +14,6 @@ assert snap page-zoom-requested == 110
 assert snap page-zoom-applied == 110
 record-idle 02_retained_zoomed
 capture 02_retained_zoomed
-# Retained sessions use a positive document delta to move down from the top.
 scroll 500 350 120
 settle 15
 record-idle 03_retained_scrolled

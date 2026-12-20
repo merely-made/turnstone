@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::trail_memory::sealed_record_receipts::{
     DepositRequest, acknowledge, deposit_request, mark_attached, read_receipt,
@@ -274,7 +272,6 @@ fn model_free_deposit_receipt_retries_exact_nonce_and_rejects_changed_request() 
         .unwrap()
         .unwrap();
     acknowledge(&mut store, &sealer, &request, first, "statement-1").unwrap();
-    // Simulate interruption after durable completion, before pending cleanup.
     pollster::block_on(store.put(&pending_key, &interrupted_pending)).unwrap();
     let interrupted = crate::trail_memory::sealed_record_receipts::inventory(
         &mut store,

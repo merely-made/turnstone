@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Faces beside guest links that name graph nodes (iconography T4, D3).
-//!
-//! The guest's DOM is never changed. At spawn the engine hands the host the
-//! parsed document; each `<a href>` whose resolved address is a node gets one
-//! host-sheet rule putting that node's face in its `::before`, and the face
-//! is registered as a vector image under the URL the rule names.
-
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, RwLock};
 
@@ -18,16 +5,12 @@ use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
 use cartography::canvas::{InlineFaces, inline_face_style, inline_face_url};
 use pelt_core::native::{LiveryHostLayer, LiveryHostLayerFn};
 
-/// The graph's node addresses and the faces to draw them with, refreshed by
-/// the host as the graph and appearance change.
 pub struct Mentions {
     pub addresses: HashSet<String>,
     pub faces: Arc<InlineFaces>,
-    /// Device pixels per CSS pixel the reading pane renders at.
     pub scale: f32,
 }
 
-/// The engine hook reading `mentions` at each spawn.
 pub fn host_layer(mentions: Arc<RwLock<Mentions>>) -> LiveryHostLayerFn {
     Arc::new(move |dom, base| {
         let mentions = mentions.read().unwrap_or_else(|poison| poison.into_inner());
@@ -35,7 +18,6 @@ pub fn host_layer(mentions: Arc<RwLock<Mentions>>) -> LiveryHostLayerFn {
     })
 }
 
-/// The host layer for one parsed document at `base`.
 pub fn layer<D: LayoutDom>(dom: &D, base: Option<&str>, mentions: &Mentions) -> LiveryHostLayer {
     let base = base.and_then(|base| url::Url::parse(base).ok());
     let href = LocalName::from("href");
@@ -64,8 +46,6 @@ pub fn layer<D: LayoutDom>(dom: &D, base: Option<&str>, mentions: &Mentions) -> 
     for (raw, address) in faced {
         let face = inline_face_url(&address);
         out.css.push(format!(
-            // No margin: a margin on a generated image breaks its owner's
-            // inline fragment in Livery today.
             "a[href=\"{}\"]::before {{ content: url(\"{face}\") !important; {size}; }}",
             css_string(&raw)
         ));
@@ -76,7 +56,6 @@ pub fn layer<D: LayoutDom>(dom: &D, base: Option<&str>, mentions: &Mentions) -> 
     out
 }
 
-/// `text` escaped for a double-quoted CSS string.
 fn css_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {

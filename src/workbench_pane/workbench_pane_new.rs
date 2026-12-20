@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl WorkbenchPane {
@@ -108,16 +105,11 @@ impl WorkbenchPane {
         }
     }
 
-    /// Refresh from app truth at the pane's size: walk the model's geometry
-    /// into pane-local rects, resolve tab labels off graph truth, mirror each
-    /// cell's active tab into its strip.
     pub fn sync(&mut self, app: &App, pane_id: crate::panes::PaneId, pane_w: f32, pane_h: f32) {
         let geom = app
             .workbench_for_pane(pane_id)
             .map(|workbench| workbench.to_arrangement().1)
             .unwrap_or(None);
-        // The tiling is the plan's geometry, in physical pixels, and input
-        // routing reads it as such; the pane's DOM is in layout pixels.
         let scale = app.pane_layout_scale(pane_id);
         let logical = |rect: Rect| {
             Rect::new(
@@ -156,8 +148,6 @@ impl WorkbenchPane {
             .iter()
             .map(|c| {
                 let labels: Vec<String> = c.members.iter().map(|&m| label_of(m)).collect();
-                // The honest body hint: what the ACTIVE tile's content is
-                // doing, when there is nothing composited to show for it.
                 let hint = match c.active_member().map(|m| app.content.get(m)) {
                     Some(Some(NodeContent::Live)) => String::new(),
                     Some(Some(NodeContent::Requested)) => "content loading".to_string(),
@@ -256,8 +246,6 @@ impl WorkbenchPane {
         });
     }
 
-    /// The last synced walk (pane-local rects). The shell's press routing
-    /// reads cells and divider bands from here so input and paint agree.
     pub fn tiling(&self) -> &WorkbenchTiling {
         &self.tiling
     }
@@ -266,7 +254,6 @@ impl WorkbenchPane {
         self.dom.borrow()
     }
 
-    /// The pane's scene at its size, under the host's cambium sheet.
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
@@ -297,27 +284,19 @@ impl WorkbenchPane {
         body.is_some_and(|node| self.layout.scroll_element(&dom, node, dy))
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// The member whose TAB sits under pane-local `(x, y)`, from the laid-out
-    /// DOM (the ask-the-layout rule: tab x-positions are flex + text
-    /// measurement, so only the layout knows them). The tab-drag gesture's
-    /// press resolution.
     pub fn tab_at(&self, x: f32, y: f32, _w: u32, _h: u32) -> Option<Uuid> {
         if self.is_close_at(x, y) {
             return None;
         }
         let dom = self.dom.borrow();
-        // Resolve the host-owned stable key on the actual painted tab. Hidden
-        // singleton strips do not shift the identity of another cell's tabs.
         let root = self
             .mount
             .as_ref()
@@ -346,8 +325,6 @@ impl WorkbenchPane {
                     .then_some(member);
             }
         }
-        // A singleton retains a grab region in the blank part of its Read
-        // header. Aa, Find and Close keep their own pointer ownership.
         let within = |node| {
             self.layout
                 .visible_rect(&dom, node)
@@ -380,8 +357,6 @@ impl WorkbenchPane {
         None
     }
 
-    /// Closing a view must not activate its stack or steal another pane's
-    /// document context before the targeted close action is delivered.
     pub(crate) fn is_close_at(&self, x: f32, y: f32) -> bool {
         let dom = self.dom.borrow();
         let root = self
@@ -401,7 +376,6 @@ impl WorkbenchPane {
             })
     }
 
-    /// Resolve only visible painted tabs, retaining their real member hit.
     pub(crate) fn selector_point(
         &self,
         selector: &taproot::Selector,
@@ -429,8 +403,6 @@ impl WorkbenchPane {
             if point.is_some() {
                 return Err("multiple visible Workbench tabs match");
             }
-            // The floating toolbar can cover a tab's centre; use the visible
-            // top strip, then let the shell verify the actual surface hit.
             point = Some((
                 x + width / 2.0,
                 y + if tabs.contains(&node) {
@@ -443,9 +415,6 @@ impl WorkbenchPane {
         Ok(point)
     }
 
-    /// Route a click at pane-local `(x, y)` into the view (a tab click moves
-    /// its strip's selection); report each cell whose selection moved away
-    /// from the synced model state as an activation for the shell to lower.
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<WbActivate> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),
@@ -469,9 +438,6 @@ impl WorkbenchPane {
             .collect()
     }
 
-    /// Resolve a selector to a point within this pane's DOM at window rect
-    /// `rect`, using this pane's retained semantics and geometry (the
-    /// scenario's `drag-tab` aims through this).
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {
         if !sel.matches_surface("workbench") {
             return None;

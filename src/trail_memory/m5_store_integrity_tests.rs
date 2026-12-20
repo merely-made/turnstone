@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use eidetic::Backend as _;
 use std::collections::BTreeMap;
@@ -73,7 +70,6 @@ fn model_free_post_reopen_sealed_store_inspection_preserves_complete_tree() {
         pollster::block_on(store.put("sealed-fixture", &cipher)).unwrap();
         store.sync_all().unwrap();
     }
-    // This is the ordinary app's reopen, not an alteration of an inspection copy.
     {
         let store = FjallStore::open(root.path()).unwrap();
         let saved = pollster::block_on(store.get("sealed-fixture"))

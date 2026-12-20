@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Sealed, per-capture choices for reports and their original shape inputs.
-
 use muniment::Backend;
 use uuid::Uuid;
 

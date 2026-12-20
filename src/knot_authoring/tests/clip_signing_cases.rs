@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use gemot_site::address::KnotAddress;
 use gemot_site::clip::open_clip;
 use gemot_site::editions;
@@ -9,7 +6,6 @@ use identity::{IdentityProvider, InMemoryProvider, KeyTier, UnassociatedKeypair}
 use super::*;
 use crate::identity::RootIdentity;
 
-/// An unassociated key held the way custody would hand it out.
 struct Custodied(UnassociatedKeypair);
 
 impl ClipKeySource for Custodied {
@@ -65,7 +61,6 @@ fn the_default_tier_signs_with_an_unassociated_key_linked_to_no_persona() {
     ];
     assert!(!known.contains(&signed.publisher));
 
-    // It verifies from the address key and opens by its address.
     let chain = editions::verify_edition_chain(
         &signed.publisher,
         std::slice::from_ref(&signed.operation),
@@ -82,7 +77,6 @@ fn the_default_tier_signs_with_an_unassociated_key_linked_to_no_persona() {
     .unwrap();
     assert_eq!(frame.payload.source_url, "https://example.test/essay");
 
-    // Only a recorded clip counts as issued.
     assert!(signing.issued().is_empty());
     signing.record(Ok(signed));
     assert_eq!(signing.issued().len(), 1);
@@ -105,7 +99,6 @@ fn the_associated_tier_signs_with_the_persona_clip_key_and_never_by_default() {
         (KeyTier::Associated, expected)
     );
 
-    // Unassociated is the default, and a persona-only source does not fake it.
     let by_default = ClipSigning::new(root);
     let error = clip(&by_default).unwrap_err();
     assert!(error.contains("unassociated"), "{error}");

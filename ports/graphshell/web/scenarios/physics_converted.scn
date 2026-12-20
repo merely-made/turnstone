@@ -1,8 +1,3 @@
-# Physics receipt (dynamics grammar plan, G3): the picker refuses only what
-# a law refuses. Still and Anneal are kinematic and take an overlay
-# converted (v = F/gamma, the rule Hold follows), so their overlays stay on;
-# Density takes Hub room, Centre and Tide converted and disables the rest
-# (F73, F81).
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 click role:combobox Physics law

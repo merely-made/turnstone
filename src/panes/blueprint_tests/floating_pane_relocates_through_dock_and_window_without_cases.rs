@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -58,8 +55,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
         height: 0.5,
     };
 
-    // Tile -> float retains the pane key. Proportional geometry is constrained
-    // by physical minima/maxima as the window changes size.
     assert!(primary.float_pane(inspector.id, rect()));
     assert!(primary.set_float_rect(inspector.id, float_rect));
     let inspector_constraints = FloatSizeConstraints {
@@ -94,8 +89,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
     assert_eq!(restored.floating[0].z, primary.floating[0].z);
     primary = restored;
 
-    // Pinned is a visibility policy rather than a second station: it remains
-    // composited and accessible when ordinary floats are hidden.
     let pinned_only = surface_plan_for_space_with_float_layer(
         &primary,
         crate::surface::Rect::full(800, 600),
@@ -114,8 +107,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
         5
     );
 
-    // A second float proves z-order and focus raise. It is hidden with the
-    // layer, while the pinned inspector remains.
     assert!(primary.float_pane(roster.id, rect()));
     assert!(primary.raise_float(roster.id));
     let surfaces = surface_plan_for_space(&primary, crate::surface::Rect::full(800, 600), None);
@@ -140,9 +131,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
             .all(|surface| { surface.kind != crate::surface::SurfaceKind::Pane(roster.id) })
     );
 
-    // Dock both floats. The roster goes into a tab station, then the inspector
-    // lands beside the graph inside that tab's existing tree. This proves both
-    // dock target forms retain a coherent nested tiled topology.
     assert!(primary.dock_floating_pane(
         roster.id,
         FloatDockTarget::Tab {
@@ -160,9 +148,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
     assert!(primary.floating.is_empty());
     assert_eq!(primary.tiled_panes().len(), 3);
 
-    // Float -> window -> empty tiled root -> float -> return reuses the same
-    // pane key throughout. The runner key stands in for retained renderer
-    // state and never changes.
     assert!(primary.float_pane(inspector.id, float_rect));
     assert!(primary.set_float_constraints(inspector.id, inspector_constraints));
     assert!(primary.set_float_pinned(inspector.id, true));
@@ -212,12 +197,6 @@ fn floating_pane_relocates_through_dock_and_window_without_losing_identity() {
     assert!(validate_spaces(&[primary, lens]).is_empty());
 }
 
-/// A6's fourth clause: the chrome composition restores from a named layout.
-///
-/// Every other blueprint test builds `ChromeBlueprint::default()`, so the
-/// chrome field rode along in serde without any of them being able to tell a
-/// restored composition from a fresh default. This pins a composition where
-/// all four projections differ from the default and from each other.
 #[test]
 fn a_named_layout_carries_a_non_default_chrome_composition() {
     let spec = pane(
@@ -227,8 +206,6 @@ fn a_named_layout_carries_a_non_default_chrome_composition() {
         ContextBinding::Application,
     );
     let mut blueprint = space("operate", vec![spec.clone()], LayoutNode::Pane(spec.id));
-    // Deliberately four different placements: a default-valued field cannot
-    // masquerade as a restored one.
     blueprint.chrome = ChromeBlueprint {
         omnibar: ChromePlacement::Docked(ChromeEdge::Bottom),
         shellbar: ChromePlacement::Hidden,

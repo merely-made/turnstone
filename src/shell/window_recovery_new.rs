@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl WindowRecovery {
@@ -27,8 +24,6 @@ impl WindowRecovery {
             self.detached_generation = Some(generation);
             self.surface_failure = None;
         }
-        // A callback may still be cancelling readbacks on another thread.
-        // Retry acknowledgement after it enters Waiting, without releasing twice.
         if can_replace {
             owner.acknowledge_detached(&self.subscription, generation);
         }

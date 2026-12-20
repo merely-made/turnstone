@@ -1,6 +1,3 @@
-# Headed Reader appearance receipt. A single Reader source is first shown as
-# the graph inset, then placed in the Workbench. Role-resolved scrolls use the
-# exact live surface rects, not fixed window coordinates.
 settle 10
 key escape
 
@@ -14,8 +11,6 @@ assert content-sessions-idle
 assert content-ready
 assert content-live
 
-# Select the real Reader engine through the Inspector UI, then add the same
-# focused node to the Workbench. Reader is deliberately allowed both surfaces.
 act Open Inspector pane
 settle 20
 click-row genet.reader
@@ -28,8 +23,6 @@ act Open in tile
 settle 30
 assert pane workbench
 
-# Both sessions name one source group, but carry different stable surface IDs,
-# exact live viewports, and independent retained offsets.
 assert reader-appearances == 2
 assert reader-sources == 1
 assert reader-role inset
@@ -59,8 +52,6 @@ assert reader-scroll workbench >= 1
 record-reader-appearances 03_both_scrolled
 capture 03_independent_scrolls
 
-# Closing the Workbench retires only that appearance. The inset's id and
-# scroll state remain live, and the composed capture shows the survivor.
 act Close pane
 settle 20
 assert reader-appearances == 1

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Read back [`save_watches`]. Absent or malformed yields empty tables and
-/// says so: behaviors that stop waking are worth a line in the log, and an
-/// unreadable file should not stop a session opening.
 pub fn load_watches(
     session_dir: &Path,
 ) -> (

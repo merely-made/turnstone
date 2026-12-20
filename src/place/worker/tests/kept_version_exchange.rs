@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::place::version::{
     KeptVersionAction, KeptVersionResult, KeptVersionScope, review_destination,
@@ -167,8 +164,6 @@ fn kept_version_exchange_uses_current_signed_moot_and_holds_only_scoped_epochs()
             .is_err()
     );
 
-    // Seat the surviving reader first. Their replacement must process the
-    // later reader's intervening Add as well as the Remove/Update controls.
     let (survivor_prekey, survivor_delivery) = exchange(
         &publisher,
         &survivor,
@@ -365,8 +360,6 @@ fn connect_authority<'a>(
 }
 
 fn await_authority<'a>(publisher: &OpenPlace, readers: impl IntoIterator<Item = &'a OpenPlace>) {
-    // Wait for the ordinary live Gemot lane, with no fresh invitation, store
-    // copy, or manual transfer of the grant or withdrawal.
     let expected = pollster::block_on(publisher.moot.snapshot()).unwrap();
     let deadline = std::time::Instant::now() + ANSWER;
     for reader in readers {

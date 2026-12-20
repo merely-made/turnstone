@@ -1,49 +1,23 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained client for this device's resident Graphshell host.
-//!
-//! Turnstone is a first-party application, so it enters through the
-//! first-party door — `graphshell_door::projection` — not the
-//! browser one.
-//! The service owns the worker thread and its runtime; the pane only projects
-//! the latest snapshot and asks for a refresh. Sessions are opened per
-//! refresh rather than held: the resident host reads its surface once at
-//! session start, so a fresh session is also how new receipts become visible.
-
 use std::sync::{Arc, Mutex, mpsc};
 
 use ostiary::app_admission::AppId;
 use graphshell_door::projection::AppBrokerClient;
 use tokio::sync::mpsc as tokio_mpsc;
 
-/// One receipt card, reduced to what the pane shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReceiptCardView {
     pub title: String,
-    /// Label/value rows straight off the portable card.
     pub values: Vec<(String, String)>,
     pub badges: Vec<String>,
-    /// Byte sizes of the captures the card names, in card order. Each one was
-    /// actually read through the resident store, so a size here is a receipt
-    /// that the bytes are reachable, not an advertisement.
     pub capture_bytes: Vec<usize>,
 }
 
 impl ReceiptCardView {
-    /// Whether this card is a scenario receipt rather than a graph or sync
-    /// card. Read off the badge the receipts module stamps, because the badge
-    /// is what the endpoint actually sends -- the adapter name it was composed
-    /// under does not cross the wire.
     pub fn is_receipt(&self) -> bool {
         self.badges.iter().any(|badge| badge == "Receipt")
     }
 }
 
-/// Pane-visible outcome of the last refresh.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeviceReceiptsSnapshot {
     pub status: String,
@@ -63,15 +37,12 @@ enum Command {
     Refresh,
 }
 
-/// Shell-owned handle for reading the resident host's cards.
 pub struct ActiveDeviceReceiptsService {
     commands: tokio_mpsc::UnboundedSender<Command>,
     snapshot: Arc<Mutex<DeviceReceiptsSnapshot>>,
 }
 
 impl ActiveDeviceReceiptsService {
-    /// Start the worker and read once, so an opened pane is current without
-    /// a click when the resident host is up.
     #[cfg(feature = "diagnostics")]
     pub fn start() -> Result<Self, String> {
         let (commands, receiver) = tokio_mpsc::unbounded_channel();
@@ -135,9 +106,6 @@ async fn run(
                         current.cards = cards;
                     },
                     Err(error) => {
-                        // The cards from the last good read stay visible; the
-                        // status says the read is stale rather than blanking
-                        // the pane on a transient failure.
                         current.status = format!("Resident host not reachable: {error}");
                     },
                 }
@@ -198,10 +166,6 @@ async fn read_cards() -> Result<Vec<ReceiptCardView>, String> {
         });
     }
     let _ = client.close().await;
-    // Receipts first. The resident host offers its cards in graph order, so on
-    // a device with any history the sync card and the blob-availability cards
-    // bury the receipts -- in a pane named for them. Stable within each group,
-    // so the host's own ordering still decides ties.
     cards.sort_by_key(|card| !card.is_receipt());
     Ok(cards)
 }

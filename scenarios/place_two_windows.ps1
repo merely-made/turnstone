@@ -1,54 +1,3 @@
-# T5a/T5b two-window (three-role) proof driver (PowerShell 7).
-#
-# Launches a founder and a joiner turnstone.exe, each against its own scratch
-# profile (LOCALAPPDATA / TURNSTONE_ROOT / PERSONAE_PROFILE isolated per role,
-# so the shared personae vault under the real profile is never touched), each
-# running its own scenario (scenarios/place_founder.scn,
-# scenarios/place_joiner.scn), coordinating through one shared ${EXCHANGE}
-# directory for the place card / pre-key / invite files.
-#
-# Phase 1: founder and joiner exchange one message each way. Phase 2 (step 6
-# of the reframe: stop, author while absent, restart, converge): the joiner
-# process is killed, the driver signals its absence via
-# ${EXCHANGE}\joiner.stopped, the founder authors one more message while the
-# joiner is down, then the joiner is relaunched against the SAME
-# appdata/root/profile (so the retained place binding reopens offline) running
-# scenarios/place_joiner_return.scn, which reconnects, converges the
-# absent-authored message, and sends one more. The founder's scenario is one
-# long script spanning both phases and only writes its own scenario.done at
-# the very end. A third role, reader, launches at the start of phase 2
-# alongside the relaunched joiner, running scenarios/place_reader.scn against
-# its own scratch profile: it joins the place read-only (T5b, reframe step 7)
-# and proves its own write is refused.
-#
-# T5b (reframe steps 4 and 7) also needs two small static pages to open as
-# shared/private addresses; the driver writes shared.html and reader.html into
-# ${EXCHANGE} before launching anything, serves that directory over loopback
-# HTTP on -PagePort, and exports ${EXCHANGE_URL} (that origin) to every process
-# alongside ${EXCHANGE} and ${FOUNDER_DIR}.
-#
-# Waits for the phase-1 sentinels, then the phase-2 sentinels (founder,
-# joiner-return AND reader), prints every outcome, and exits nonzero unless
-# founder, joiner (phase 1), joiner-return and reader all read RESULT ok.
-#
-# T5c (reframe step 5, shared Knot document by projection): the founder is
-# given a one-document Knot vault (${Out}\founder\vault\field.djot) and
-# TURNSTONE_KNOT_ROOT pointed at it FOR THE FOUNDER PROCESS ONLY, so only the
-# founder serves it on the place transport. ${FOUNDER_VAULT_URL} (a
-# file:///C:/... address with forward slashes, naming the vault DIRECTORY,
-# not the file) is exported to every process so a scenario can
-# `open ${FOUNDER_VAULT_URL}/field.knot`. This leg runs after the T5b
-# refused-write leg in scenarios/place_founder.scn (see the comment there for
-# why), so the founder's scenario.done now depends on both the returning
-# joiner's and the reader's Knot-leg markers, not just phase-1 completion:
-# the wait below is staged in two steps, first the founder alone (its own
-# process exiting is what makes the document holder go away), then the
-# returning joiner and the reader together.
-#
-# See design_docs/archive_docs/2026-11-02/2026-07-28_turnstone_place_port_plan.md, "T5a. Founder path
-# and two-window proof", "T5b. Shared address and refused write", and "T5c.
-# Shared Knot document by projection", for the scenario this proves.
-
 param(
     [string]$Exe = "C:/t/turnstone-leave-target/debug/turnstone.exe",
     [string]$Out = "C:/t/turnstone-place-two-windows-$(Get-Date -Format 'yyyyMMdd-HHmmss')",
@@ -78,8 +27,6 @@ New-Item -ItemType Directory -Force -Path (Join-Path $Out "joiner-return") | Out
 
 $founderDir = Join-Path $Out "founder"
 
-# T5c: the founder's own Knot vault, a single small Djot document. Created
-# before any process launches, same as the exchange pages below.
 $founderVaultDir = Join-Path $founderDir "vault"
 New-Item -ItemType Directory -Force -Path $founderVaultDir | Out-Null
 $founderVaultDocPath = Join-Path $founderVaultDir "field.djot"
@@ -90,9 +37,6 @@ Nothing written yet.
 "@
 $founderVaultUrl = "file:///" + ($founderVaultDir -replace '\\', '/')
 
-# T5b (reframe steps 4 and 7): a shared address the founder opens and shares,
-# and a private one the reader opens before its refused write. Written before
-# any process launches so every role's wait-file finds them already in place.
 $sharedHtmlPath = Join-Path $exchange "shared.html"
 $readerHtmlPath = Join-Path $exchange "reader.html"
 Set-Content -Path $sharedHtmlPath -NoNewline -Value @"
@@ -116,10 +60,6 @@ Set-Content -Path $readerHtmlPath -NoNewline -Value @"
 </html>
 "@
 
-# The pages are served over loopback HTTP rather than file://: this build
-# registers no live-content engine for local files, and the proof needs a
-# presented web surface. `${EXCHANGE_URL}/shared.html` is the same address in
-# every window, so the shared node reconciles by URL on each side.
 $exchangeUrl = "http://127.0.0.1:$PagePort"
 $exchangeServerLog = Join-Path $Out "exchange-server.log"
 $exchangeServer = Start-Process -FilePath "python" -ArgumentList @(
@@ -146,12 +86,6 @@ if (-not $exchangeReady) {
     exit 1
 }
 
-# Never the user's own profile: every path below is under -Out. `$Role` names
-# the appdata/root/profile identity (which persists across a relaunch);
-# `$Scenario` and `$CaptureDir` can differ from the role on a later launch of
-# the same identity (the joiner-return leg reuses the joiner's appdata/root
-# but runs a different scenario into a different capture dir). Each process
-# inherits only this launch's environment and logs to <captureDir>/turnstone.log.
 function Start-TurnstoneRole {
     param(
         [string]$Role,
@@ -173,16 +107,11 @@ function Start-TurnstoneRole {
         EXCHANGE              = $exchange
         EXCHANGE_URL          = $exchangeUrl
         FOUNDER_DIR           = $founderDir
-        # T5c: every process can name the founder's vault by address, but
-        # only the founder itself is given TURNSTONE_KNOT_ROOT, so only the
-        # founder's worker serves it on the place transport.
         FOUNDER_VAULT_URL     = $founderVaultUrl
     }
     if ($Role -eq "founder") {
         $roleEnv["TURNSTONE_KNOT_ROOT"] = $founderVaultDir
     } else {
-        # Run 24 showed non-founder children inheriting the variable as an
-        # empty string; remove it outright so no vault-less role reads a path.
         Remove-Item Env:TURNSTONE_KNOT_ROOT -ErrorAction SilentlyContinue
     }
     $saved = @{}
@@ -190,8 +119,6 @@ function Start-TurnstoneRole {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, "Process")
         [Environment]::SetEnvironmentVariable($key, $roleEnv[$key], "Process")
     }
-    # Record what this child actually inherits, so a stray TURNSTONE_* value
-    # in a run is attributable from the run directory alone.
     Get-ChildItem Env: | Where-Object Name -like "TURNSTONE_*" |
         ForEach-Object { "$($_.Name)=$($_.Value)" } |
         Set-Content -Path (Join-Path $CaptureDir "launch-env.txt")
@@ -244,9 +171,6 @@ $founderProc = Start-TurnstoneRole -Role "founder"
 Write-Host "Launching joiner (out: $Out\joiner)"
 $joinerProc = Start-TurnstoneRole -Role "joiner"
 
-# Phase-1 gate: the joiner's scenario really finishes here (its own
-# scenario.done), but the founder's spans both phases, so its phase-1
-# checkpoint is the founder_phase1 record-place file instead.
 $joinerDone = Join-Path $Out "joiner/scenario.done"
 $founderPhase1 = Join-Path $Out "founder/founder_phase1.json"
 
@@ -279,11 +203,6 @@ if (-not $phase1Ok) {
     exit 1
 }
 
-# Phase 2 (step 6, plus T5b steps 4 and 7): stop the joiner, signal its
-# absence, let the founder author while it is gone, then restart the joiner
-# against the SAME appdata/root/profile running the return scenario. The
-# reader launches here too, on its own scratch profile, running
-# scenarios/place_reader.scn.
 Write-Host ""
 Write-Host "Phase 2: stopping joiner, authoring while absent, restarting, admitting reader..."
 if (-not $joinerProc.HasExited) {
@@ -306,13 +225,6 @@ $readerDone = Join-Path $Out "reader/scenario.done"
 
 $remaining = [math]::Max(30, $TimeoutSeconds)
 
-# T5c: the founder's own scenario.done comes FIRST and on its own. The
-# founder's process exiting (right after its scenario ends) is what makes it
-# stop serving its Knot vault, and the returning joiner's remaining steps
-# (observing that unavailability) only make sense once that has happened, so
-# staging the wait this way (founder alone, THEN joiner-return and reader
-# together) matches the real dependency instead of merely waiting on all
-# three files with no ordering meaning between them.
 Write-Host "Waiting for the founder to finish (its own exit is the Knot holder going away)..."
 $founderStageOk = Wait-ForFiles -Paths @($founderDone) -TimeoutSeconds $remaining -OnPoll {
     if ($founderProc.HasExited -and -not (Test-Path $founderDone)) {

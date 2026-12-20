@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native client for Woodshed's authenticated, local practice handoff.
-//!
-//! This module passes a canonical recording path over authenticated loopback.
-//! It does not fetch a URL. Callers should only construct a
-//! [`LocalWavSelection`] from a native file-open action or file picker, never
-//! from web content or a serialized browser request.
-
 use std::{
     env,
     ffi::OsStr,
@@ -43,17 +30,12 @@ const IO_TIMEOUT: Duration = Duration::from_secs(14);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
 const STARTUP_RETRY: Duration = Duration::from_millis(100);
 
-/// A WAV, MP3 or MP4 selected through Turnstone's native local-file route.
-///
-/// This type cannot be deserialized from web content. The path is canonicalized
-/// at creation and checked again before it is sent to Woodshed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalWavSelection {
     path: PathBuf,
 }
 
 impl LocalWavSelection {
-    /// Selects a WAV for the direct WAV import API.
     pub fn from_native_file(path: impl AsRef<Path>) -> Result<Self, ClientError> {
         let recording = Self::from_native_recording(path)?;
         if !recording
@@ -67,14 +49,12 @@ impl LocalWavSelection {
         Ok(recording)
     }
 
-    /// The native practice pane pairs a compressed source with its decoded preview.
     pub(crate) fn from_native_recording(path: impl AsRef<Path>) -> Result<Self, ClientError> {
         Ok(Self {
             path: canonical_recording_path(path.as_ref())?,
         })
     }
 
-    /// Opens the native WAV picker for callers of the direct WAV import API.
     pub fn pick_local_wav() -> Result<Option<Self>, ClientError> {
         let Some(path) = rfd::FileDialog::new()
             .add_filter("WAV audio", &["wav"])
@@ -85,7 +65,6 @@ impl LocalWavSelection {
         Self::from_native_file(path).map(Some)
     }
 
-    /// The canonical local path, for native UI display and request ownership.
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -101,7 +80,6 @@ impl LocalWavSelection {
     }
 }
 
-/// The metadata and local recording sent to Woodshed's import command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportWav {
     pub wav: LocalWavSelection,
@@ -111,8 +89,6 @@ pub struct ImportWav {
     pub note: String,
 }
 
-/// A sealed PCM phrase with marks on its explicitly matched source clock.
-/// The queued request owns the temporary file until Woodshed acknowledges it.
 #[derive(Clone)]
 pub(crate) struct PagePhrase {
     pub title: String,
@@ -123,22 +99,11 @@ pub(crate) struct PagePhrase {
     pub phrase: std::sync::Arc<tempfile::TempPath>,
 }
 
-/// A forward-compatible Woodshed command result.
-///
-/// `status` is left as JSON because Woodshed may add observation fields without
-/// requiring a Turnstone update. Known fields include `view`, `pid`,
-/// `stream_id`, `streams`, `gain`, `quiet`, `wav_selected`, and `wav_loop`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WoodshedResponse {
     pub status: Option<Value>,
 }
 
-/// A live, authenticated Woodshed connection.
-///
-/// Keep this value alive while the Woodshed pane is attached. Calls block while
-/// Woodshed processes each command, so run them on a worker thread. The type is
-/// `Send` and owns the stream; dropping it releases the pane lease while audio
-/// continues playing in Woodshed.
 pub struct WoodshedSession {
     stream: BufReader<TcpStream>,
     token: String,
@@ -146,7 +111,6 @@ pub struct WoodshedSession {
 }
 
 impl WoodshedSession {
-    /// Imports a local recording and starts its playback in Woodshed.
     pub fn import_wav(&mut self, import: &ImportWav) -> Result<WoodshedResponse, ClientError> {
         self.import_recording(import, None)
     }
@@ -202,17 +166,14 @@ impl WoodshedSession {
         })
     }
 
-    /// Reads Woodshed's current practice and native-window status.
     pub fn status(&mut self) -> Result<WoodshedResponse, ClientError> {
         self.command(WireCommand::Status)
     }
 
-    /// Leases Woodshed's window presentation to the Turnstone pane.
     pub fn attach(&mut self) -> Result<WoodshedResponse, ClientError> {
         self.command(WireCommand::Attach)
     }
 
-    /// Restores Woodshed's own window while retaining the connection.
     pub fn detach(&mut self) -> Result<WoodshedResponse, ClientError> {
         self.command(WireCommand::Detach)
     }
@@ -225,7 +186,6 @@ impl WoodshedSession {
         self.command(WireCommand::Pause)
     }
 
-    /// Sets output gain from 0 to 100 percent.
     pub fn set_gain(&mut self, value: u8) -> Result<WoodshedResponse, ClientError> {
         if value > 100 {
             return Err(ClientError::InvalidRequest(
@@ -235,13 +195,10 @@ impl WoodshedSession {
         self.command(WireCommand::Gain { value })
     }
 
-    /// Toggles Woodshed's quiet level.
     pub fn quiet(&mut self) -> Result<WoodshedResponse, ClientError> {
         self.command(WireCommand::Quiet)
     }
 
-    /// Releases the pane lease, restores Woodshed's window, and closes the
-    /// retained connection. Audio continues in Woodshed.
     pub fn release(&mut self) -> Result<WoodshedResponse, ClientError> {
         let result = self.command(WireCommand::Release);
         let _ = self.stream.get_mut().shutdown(std::net::Shutdown::Both);
@@ -305,12 +262,6 @@ fn validate_phrase(title: &str, start_ms: u64, end_ms: u64) -> Result<(), Client
     Ok(())
 }
 
-/// Connects to the current Woodshed owner, starting one only when needed.
-///
-/// `executable` is an explicit user selection and overrides automatic
-/// discovery. An already-running Woodshed owner is always reused. If PATH or a
-/// configured repository exposes several same-priority binaries, the caller
-/// must present [`ClientError::ExecutableChoiceRequired`] to the user.
 pub fn connect_or_launch(executable: Option<PathBuf>) -> Result<WoodshedSession, ClientError> {
     let root = data_root()?;
     let endpoint_path = root.join(ENDPOINT_FILE);
@@ -440,9 +391,6 @@ pub(crate) fn connect_existing(endpoint_path: &Path) -> Result<Option<WoodshedSe
         token: endpoint.token,
         pid: endpoint.pid,
     };
-    // A successful TCP connect alone does not prove this endpoint belongs to
-    // the advertised Woodshed owner. The authenticated status reply checks the
-    // token and PID before exposing a session to UI code.
     session.status()?;
     Ok(Some(session))
 }

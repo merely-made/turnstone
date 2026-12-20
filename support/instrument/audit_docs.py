@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Compare changed documentation against a same-checkout published baseline."""
 from pathlib import Path
 from dataclasses import asdict
 from unittest.mock import patch
@@ -14,7 +7,9 @@ import subprocess
 import sys
 
 from common import parser, fresh_output, check_budget
-cli = parser(__doc__)
+
+USAGE_TEXT = """Compare changed documentation against a same-checkout published baseline."""
+cli = parser(USAGE_TEXT)
 cli.add_argument("--baseline", default="origin/main")
 args = cli.parse_args()
 repo = args.repo.resolve()

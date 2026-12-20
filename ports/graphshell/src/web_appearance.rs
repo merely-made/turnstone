@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Browser host adapter. CSS is evaluated by the browser in an isolated
-//! document; Graphshell uses the resulting roles for semantic controls and
-//! Canvas paint. The original sheet also reaches the existing Genet renderer.
-
 use graphshell::appearance::{APPEARANCE_STORAGE_KEY, Appearance, Mode, ThemeChoice};
 use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
@@ -30,7 +20,6 @@ const ROLES: &[&str] = &[
     "on-tertiary",
     "success",
     "danger",
-    // Read by styles.css: the heading tier, then tinct::derive_gated_roles.
     "text-header",
     "accent",
     "focus",
@@ -53,16 +42,12 @@ const PAINT: &[&str] = &[
     "on-primary",
     "success",
     "danger",
-    // The graph grammar's categories (sites and territory), last so the
-    // indices above stay put. An authored sheet without them falls back to
-    // the triad and the dim text.
     "category-1",
     "category-2",
     "category-3",
     "category-4",
     "category-5",
 ];
-/// Where the category roles start in `PAINT`.
 const CATEGORY_START: usize = PAINT.len() - 5;
 
 pub(crate) struct Session {
@@ -256,16 +241,12 @@ impl Session {
             canvas.set_palette(self.colors[0], self.colors[1]);
         }
     }
-    /// The resolved text role used by the remote action controls.
     pub fn chrome_ink(&self) -> [u8; 4] {
         self.colors.get(2).map_or([220, 227, 232, 255], |color| {
             color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
         })
     }
 
-    /// Faces for text on this appearance's page: the canvas's face palette,
-    /// each entry held at 3:1 against the page ground, ringed in the text
-    /// colour where it cannot be.
     pub fn inline_faces(&self, canvas: &cartography::canvas::Canvas) -> cartography::canvas::InlineFaces {
         use cartography::canvas::{InlineFaces, TextFacePalette, palette::ThemeColor};
         let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -281,7 +262,6 @@ impl Session {
             None => faces,
         }
     }
-    /// Embedded instances observe only inherited shared roles, never storage.
     pub fn refresh(&mut self, force: bool) -> Result<bool, String> {
         let mut inherited = String::new();
         if !self.owned {
@@ -334,9 +314,6 @@ impl Session {
         let style = document.create_element("style").map_err(error)?;
         style.set_text_content(Some(sheet));
         body.append_child(&style).map_err(error)?;
-        // Keep typed canvas/context casts in the application's realm. The
-        // probe's elements belong to its own Window and fail outer-realm
-        // instanceof checks; only its computed CSS values cross this seam.
         let sampler: HtmlCanvasElement = crate::document()?
             .create_element("canvas")
             .map_err(error)?
@@ -373,10 +350,6 @@ impl Session {
                 .get_image_data(0.0, 0.0, 1.0, 1.0)
                 .map_err(error)?
                 .data();
-            // An opaque sample avoids losing straight RGB to canvas's
-            // premultiplication, especially for an alpha-zero authored role.
-            // Native relative-color evaluation also handles non-RGB CSS
-            // inputs. Older engines fall back to their original sample.
             context.clear_rect(0.0, 0.0, 1.0, 1.0);
             context.set_fill_style_str("transparent");
             context.set_fill_style_str(&format!("rgb(from {color} r g b / 1)"));
@@ -504,8 +477,6 @@ impl Session {
     fn accept(&mut self, candidate: Result<Appearance, String>) -> Result<(), String> {
         let result = candidate.and_then(|candidate| {
             let sheet = candidate.stylesheet();
-            // Stage browser evaluation before writing storage or replacing
-            // active state. A failed probe never publishes candidate paint.
             let (colors, values) = self.evaluate(&sheet)?;
             self.appearance.accept(candidate, |json| {
                 crate::window()?
@@ -590,8 +561,6 @@ fn install_controls(handle: &Handle) -> Result<(), String> {
     handle.borrow().root.append_child(&panel).map_err(error)?;
     handle.borrow().populate()?;
     handle.borrow().report()?;
-    // Native form editing belongs to this panel. App canvas shortcuts must
-    // not pan, zoom or open a node while a reader edits imported JSON.
     let keyboard = Closure::<dyn FnMut(web_sys::Event)>::new(|event: web_sys::Event| {
         event.stop_propagation();
     });

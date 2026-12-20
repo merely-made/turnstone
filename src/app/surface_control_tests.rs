@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Per-view control contracts on the resource-aware supplier.
 use super::*;
 use crate::action::FetchedPage;
 use crate::surface_controls::{self, Control};
@@ -194,7 +187,6 @@ fn unchanged_feed_repairs_missing_binding_as_a_new_read_view() {
     app.feeds.mark_read(entry);
     app.feeds.forget_member(entry);
     app.reconcile_feed_tags();
-    // The old equal-URL view survives as an unrelated sibling.
     let count = app.graph_runtimes.graph().node_count();
     app.apply_update(Update::FeedFetched {
         node: source,
@@ -246,7 +238,6 @@ fn browser_traversal_commits_move_the_existing_cursor_and_preserve_forward() {
     }));
     assert!(!app.member_can_back(node));
     assert!(app.content.surface_traversal_pending(node));
-    // Existing callbacks may repeat the old address before native dispatch.
     app.update(Action::ContentNavigationCommitted {
         member: node,
         url: "https://fixture.test/b".into(),

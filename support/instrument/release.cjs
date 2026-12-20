@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Report each actual close result; a rejected or timed-out close never passes.
 async function release({context, browser, server}, timeoutMs = 10000) {
   const result = {schema:'instrument-release/v2', released_at:new Date().toISOString(),
     context_closed:false, browser_closed:false, http_closed:false, close_errors:[]};

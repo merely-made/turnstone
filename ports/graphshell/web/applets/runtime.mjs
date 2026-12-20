@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Worker containment for this app-core adapter. Every turn has a deadline;
-// stopping rejects all pending calls so late work cannot become host actions.
 export class Runtime {
   constructor(url = new URL('./worker.mjs', import.meta.url)) {
     this.worker = new Worker(url, { type: 'module' });

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host admission and local presentation of Fleece's selected-content draft.
-//! Bytes live in the mere, independently of the session graph's clip reference.
-//! The shell checks destination authority before opening this local store.
-
 use eidetic::clip_profile::ClipSourceV1;
 use eidetic::{Hash, ManifestId, ProvenanceRecord, Timestamp, TrustEnvelope, TypedPayload};
 use gather::portable_clip::{CaptureContext, ClipLimits, ClipPackageV1};
@@ -29,8 +19,6 @@ fn read_store(
 ) -> Result<ClipView, crate::research_storage::SourceReadError> {
     if let Some(sealer) = sealer {
         require_existing_seals(store, [id])?;
-        // Check the declared and resolved record bytes before JSON decoding.
-        // Storage budgets still govern the manifest and encrypted blob reads.
         let manifest = pollster::block_on(eidetic::manifest::load_manifest(store, id))?
             .ok_or("Retained clip missing")?;
         if manifest.schema != eidetic::clip_profile::RetainedClipV1::schema_ref() {
@@ -73,7 +61,6 @@ pub(crate) mod owner_worker;
 mod tests;
 const STORE_DIR: &str = "retained-clips";
 
-/// Already selected by the source owner. Backing never enters onward packages.
 pub enum NativeClip<'a> {
     Knot {
         export: &'a serde_json::Value,
@@ -118,8 +105,6 @@ async fn retain_native_into(
     }
 }
 
-/// Validate custody, selectors and presentation before opening the disk store.
-/// Source owner writes and receiving graph admission remain separate operations.
 #[cfg(test)]
 pub fn retain_native(
     root: &Path,
@@ -212,8 +197,6 @@ fn retain_staged(
     Ok(received)
 }
 
-/// Prototype settings are explicit environment overrides. Invalid settings
-/// refuse the operation rather than widening its budget.
 pub fn limits() -> Result<ClipLimits, String> {
     fn setting(name: &str, default: u64) -> Result<u64, String> {
         match std::env::var(name) {
@@ -277,8 +260,6 @@ fn stage_import(
 ) -> Result<(ClipPackageV1, CaptureContext, ManifestId), String> {
     let wire_limit = policy
         .max_bytes
-        // Pretty JSON can use indentation and decimal digits for each byte.
-        // Bound wire expansion separately from the decoded inventory budget.
         .checked_mul(16)
         .and_then(|n| n.checked_add(policy.max_record_bytes as u64))
         .ok_or("Clip wire budget overflow")?;
@@ -297,7 +278,6 @@ fn stage_import(
     }
     let package: ClipPackageV1 =
         serde_json::from_slice(&bytes).map_err(|e| format!("Invalid clip package: {e}"))?;
-    // Verify and lower in memory first: a refused file creates no disk store.
     let context = CaptureContext {
         source: ClipSourceV1 {
             owner: Some("turnstone".into()),
@@ -318,7 +298,6 @@ fn stage_import(
         policy,
     ))
     .map_err(|e| e.to_string())?;
-    // Validate the receiving capability before durable admission.
     read_store(&mut staging, sealer, id, policy).map_err(|error| error.to_string())?;
     Ok((package, context, id))
 }
@@ -348,8 +327,6 @@ fn import_staged(
     ))
     .map_err(|e| e.to_string())?;
     read_store(&mut store, sealer, received, policy).map_err(|error| error.to_string())?;
-    // Fjall's normal handle drop owns close/reopen durability; this function
-    // never reports application graph/session admission as a store transaction.
     Ok(received)
 }
 
@@ -436,9 +413,6 @@ fn read(root: &Path, id: ManifestId, policy: ClipLimits) -> Result<ClipView, Str
     read_store(&mut open(root, false)?, None, id, policy).map_err(|error| error.to_string())
 }
 
-/// Explicit selected-body disclosure. Fleece validates the held inventory and
-/// hashes with NoFetcher; custody manifests and private backing stay local.
-/// Finish validation before creating output, then atomically publish the file.
 #[cfg(test)]
 fn export_with_sealer(
     sealer: Option<&dyn eidetic::PayloadSealer>,

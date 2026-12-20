@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Independent graph and owner input accounting for the M5 copied-store reader.
 use crate::research_search::Member;
 use eidetic::records::{
     Evidence, PropertyDefinitionV1, PropertyRecordV1, RecordResult, SourceRecord,

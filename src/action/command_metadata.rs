@@ -1,19 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host declarations for offered commands. The reducer and ring gates retain
-//! execution authority; this metadata does not grant permission or add a
-//! confirmation flow. Effect class describes the semantic operation rather
-//! than incidental saving of local view state.
-
 use super::Action;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
-/// Every new Action requires an explicit effect-class decision here.
 pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
     let effect = match action {
         Action::ContentNavigationCommitted { .. }

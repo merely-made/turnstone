@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cambium::{SettingRowEvent, SettingRowFailureKind, SettingRowPhase, composition::ComponentKey};
 use surface_api::settings::{
@@ -11,9 +8,6 @@ pub(super) fn row_event(state: &mut SettingsState, key: &ComponentKey, event: Se
     match event {
         SettingRowEvent::Edited { .. } => {
             if let Some(row) = state.rows.get_mut(key) {
-                // Keep the explicitly reviewed source snapshot while the
-                // person adjusts their edit. Retry still checks its exact
-                // guard against a fresh owner snapshot before any write.
                 if row.session.snapshot().phase != SettingRowPhase::ReviewingMine {
                     row.reviewed = None;
                 }
@@ -130,8 +124,6 @@ pub(super) fn apply_instance(
             state.status = "Settings changed since this edit began. Your draft was kept.".into();
         },
         Ok((RevisionedWriteOutcome::Unavailable { reason, .. }, _)) => {
-            // This is a completed owner response, rather than an availability
-            // observation while an independent operation is still pending.
             session.fail(SettingRowFailureKind::Unavailable, reason.message.clone());
             state.status = format!("Settings are unavailable: {}", reason.message);
         },
@@ -285,8 +277,6 @@ fn retry_instance(
     };
     let session = row.session.clone();
     if session.snapshot().phase == SettingRowPhase::Failed {
-        // A deliberate retry after a storage/validation failure keeps the
-        // original guard. Only conflict review can adopt a newer guard.
         apply_instance(state, key, value, generation);
         return;
     }

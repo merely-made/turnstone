@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Mark/sweep the session's file-sidecar image store against every live graph
-/// reference. Only 64-character hex filenames are store members; unrelated
-/// files in the directory are left alone. Returns blobs actually removed.
 pub fn gc_orphan_image_blobs(data_root: &Path, graph: &Graph) -> usize {
     let referenced: std::collections::HashSet<String> = graph
         .nodes()

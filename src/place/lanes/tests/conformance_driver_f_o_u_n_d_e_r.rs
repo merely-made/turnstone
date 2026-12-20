@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ConformanceDriver {
@@ -8,11 +5,6 @@ impl ConformanceDriver {
 
     pub(super) const MEMBER_SEED: u8 = 0xd1;
 
-    /// Long enough to survive join, leave, rejoin, restart and reconnect
-    /// before the walk reaches `expire`, with real margin under `-j 4`
-    /// contention from the rest of `place::`'s suite (a bare 15 s was
-    /// observed to expire mid-walk, at `rejoin`, under full-suite load);
-    /// short enough that waiting it out stays under a minute.
     pub(super) const GRANT_LIFETIME_MS: u64 = 45_000;
 
     pub(super) fn open(root: &Path) -> Self {
@@ -24,8 +16,6 @@ impl ConformanceDriver {
             authority_clock: crate::place::worker::AuthorityClock::SystemTime,
             ..settings()
         };
-        // This lifecycle walk checks projection-grant expiry as well as
-        // Commons authority. Offer the service whose grant it inspects.
         let vault = root.join("vault");
         std::fs::create_dir_all(&vault).unwrap();
         let host_settings = crate::place::worker::PlaceWorkerSettings {
@@ -83,8 +73,6 @@ impl ConformanceDriver {
         request
     }
 
-    /// Wait for one `Invite` answer, without the panic `expect_invited`
-    /// uses: `invite_wrong_target` needs the refusal, not a crash.
     pub(super) fn await_invited(&self) -> Result<Box<crate::place::invite::PlaceInviteV1>, String> {
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
@@ -99,7 +87,6 @@ impl ConformanceDriver {
         }
     }
 
-    /// Release any live member worker, keeping its retained stores.
     pub(super) fn release_member(&mut self) {
         if let Some((worker, _, _)) = self.member.take() {
             release(&worker);

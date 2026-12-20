@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Renew the bounded Instrument CPU/configuration gates on the current source."""
 from pathlib import Path
 import json
 import os
@@ -14,7 +7,9 @@ import sys
 import hashlib
 
 from common import parser, fresh_output, check_budget
-cli = parser(__doc__)
+
+USAGE_TEXT = """Renew the bounded Instrument CPU/configuration gates on the current source."""
+cli = parser(USAGE_TEXT)
 cli.add_argument('--target', type=Path, required=True, help='Existing stable Cargo target')
 cli.add_argument('--cargo-wrapper', type=Path, help='Existing build-storage launcher; does not install tools')
 cli.add_argument('--cargo-lane', help='Stable lane required with --cargo-wrapper')
@@ -70,7 +65,6 @@ for label, command in checks:
     print(json.dumps(results[-1]), flush=True)
     if after:
         raise SystemExit(1)
-# Audit the complete metadata ledger, including dev/test and target-specific edges.
 result = subprocess.run(['cargo', 'metadata', '--format-version', '1', '--offline'],
                         cwd=repo, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 assert result.returncode == 0, result.stderr

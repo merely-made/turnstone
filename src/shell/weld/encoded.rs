@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use inker::SurfaceError;
 
-/// CEF OnPaint uses sRGB-tagged encoded bytes. Turnstone's native aperture
-/// takes the same encoded bytes in a non-sRGB view. A compatible texture copy
-/// preserves them (sampling the sRGB view would linearize the colours).
 pub(in crate::shell) fn encoded_frame(
     image: welding::ImportedTexture,
     device: &wgpu::Device,

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A launch-selected name identifies Servo's process profile. An explicit
-/// directory overrides its storage location, while keeping that visible name.
 #[cfg(any(
     test,
     all(

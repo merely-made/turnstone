@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ThemeMode {
-    /// Decode the provider's durable vocabulary without exposing provider
-    /// types to the shell service seam.
     pub fn from_setting(value: Option<&str>) -> Self {
         match value {
             Some("light") => Self::Light,
@@ -19,7 +14,6 @@ impl ThemeMode {
         }
     }
 
-    /// The Tabard mode this selects; `System` takes the OS preference.
     pub fn tabard(&self, system_dark: bool) -> tabard::theme::registry::Mode {
         use tabard::theme::registry::Mode;
         match self {

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit capture admission and correlated persistence acknowledgement.
 use super::App;
 use crate::action::{Effect, StoredSourceDocument};
 use crate::observe::AppEvent;

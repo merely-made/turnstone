@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's role bindings for the shared outer pane frame. Styles remain
-//! input to the same retained layout that paints and hit-tests the furniture.
 use tabard::{FontRole, ThemePresentation, Typography};
 
 const INTERFACE: &str = ".frisket-tab,.frisket-label,.frisket-close";
@@ -47,8 +39,6 @@ pub(crate) fn stylesheet(
         mode,
         tabard::theme::registry::THEME_ID_DEFAULT,
     );
-    // Automatic header height accommodates authored family/size/leading.
-    // UI zoom scales host defaults; explicit authored sizes retain CSS authority.
     let mut sheet = format!(
         "{}\n{}\n{}\n\
         .frisket-tabbar {{ background:var(--tabard-color-surface); border-bottom:1px solid var(--tabard-color-surface-2); box-sizing:border-box; height:auto; flex-basis:auto; min-height:{:.2}px; padding:{:.2}px {:.2}px 0; }}\n\
@@ -77,8 +67,6 @@ pub(crate) fn stylesheet(
         2.0 * zoom,
     );
     sheet.push_str("[data-frame-focus=true]{outline:2px solid var(--tabard-color-primary);outline-offset:-2px;}\n");
-    // Only Interface is adopted here. Reading/Code belong to pane bodies.
-    // Keep all variables available to explicit CSS, but bind only Interface.
     sheet.push_str(&typography.css_custom_properties());
     sheet.push_str(&typography.role_css(FontRole::Interface, INTERFACE));
     if !interface_font_properties.is_empty() {
@@ -87,11 +75,7 @@ pub(crate) fn stylesheet(
             "{INTERFACE}{{font-family:var(--tabard-font-interface);}}\n"
         ));
     }
-    // Preserve the exact authored rules and their final cascade position.
     if let Some(ThemePresentation::AuthoredStylesheet(rules)) = presentation {
-        // Shared resolution prepends generated theme font properties. They
-        // have already been bound above; app family requests override those
-        // defaults, while the actual authored CSS keeps final authority.
         let generated = typography.css_custom_properties();
         let skip = usize::from(!generated.is_empty() && rules.first() == Some(&generated));
         sheet.push_str(&rules[skip..].join("\n"));

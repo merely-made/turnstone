@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 impl Shell {
     pub(in super::super) fn present_native_lens(
@@ -88,8 +86,6 @@ impl Shell {
         reactive.submitted(generation);
         self.pending_native_diagnostics.extend(diagnostics);
         self.main_receipt.lens_presented();
-        // Only the request's chosen Lens may consume it. Failure participates
-        // in the same scenario receipt as the primary, rather than warning only.
         if let Some(path) = capture {
             if !capture_composed(host, &layers, lw, lh, &path) {
                 self.main_receipt.errors.push(format!(

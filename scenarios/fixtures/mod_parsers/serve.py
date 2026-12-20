@@ -1,7 +1,3 @@
-"""Serve this folder on 127.0.0.1 with the fixture parsers' media types (mod projects MP7).
-
-    python scenarios/fixtures/mod_parsers/serve.py 43119
-"""
 import functools
 import http.server
 import pathlib

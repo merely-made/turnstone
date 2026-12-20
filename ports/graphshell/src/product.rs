@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Daily graph-product operations composed from Mere's portable graph and canvas surfaces.
-
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use crate::materialize_snapshot;
@@ -45,8 +37,6 @@ use incipit_session::access::ACCESS_HISTORY_FACET;
 use pandect::product_codicil::{InvalidCodicil, PRODUCT_CODICIL_SCHEMA, TransferScope};
 use scenomise::projection::ProjectionSnapshot;
 
-/// What an undo kept because another author changed it since, in words for
-/// a status line (Scenograph editor plan, SE21). `None` when nothing was kept.
 pub fn kept_summary(kept: &[crate::Kept]) -> Option<String> {
     use kernel::graph::Part;
     if kept.is_empty() {
@@ -68,7 +58,6 @@ pub fn kept_summary(kept: &[crate::Kept]) -> Option<String> {
     Some(format!("kept {}", parts.join("; ")))
 }
 
-/// The address a saved projection definition lives at.
 pub fn projection_address(definition_id: &str) -> String {
     format!("mere://projection/{definition_id}")
 }
@@ -76,12 +65,7 @@ pub fn projection_address(definition_id: &str) -> String {
 pub const LOCAL_FILE_FACET: &str = "graphshell.local-file/v1";
 pub const CONTENT_FACET: &str = "graphshell.content/v1";
 pub const PINNED_PROJECTION_FACET: &str = "graphshell.pinned-projection/v1";
-/// Where the projection editor saves a definition and its selected
-/// occurrence, on a node at [`projection_address`] (Scenograph editor plan,
-/// SE14).
 pub const PROJECTION_DEFINITION_FACET: &str = "graphshell.projection-definition/v1";
-/// The channel the projection editor's saves come through, so its Undo save
-/// reaches only them and Graphshell's session undo never does (SE18).
 pub const PROJECTION_EDITOR_VIA: &str = "graphshell.projection-editor";
 pub use incipit::relations::{
     EDITABLE_RELATIONS, FAMILY_FILTERS, family_accepts, family_filter_label, product_claim,
@@ -97,10 +81,6 @@ pub struct LocalFileMetadata {
     pub last_modified_ms: u64,
 }
 
-/// User-selected public card copied from a mounted endpoint into local graph
-/// truth. The source remains authoritative. Actions are deliberately absent,
-/// because they are valid only in the live admitted session that advertised
-/// them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PinnedProjectionAuthorityV1 {
@@ -139,19 +119,13 @@ pub struct ImportReceipt {
 pub enum ProductError {
     Host(MereHostError),
     UnknownNode(Uuid),
-    /// A product relation named by an id that is no core or workspace
-    /// predicate.
     UnknownPredicate(TermId),
     UnknownAddress(String),
     InvalidFacetJson(String),
     EmptySelection,
     InvalidCodicil(String),
-    /// An imported codicil in a form this build no longer reads, by name
-    /// (graphshell long-runs D85). Nothing is imported.
     OldForm(&'static str),
     InvalidContentReference(String),
-    /// A saved scene that reads but does not open: its dynamics spec is
-    /// refused (dynamics grammar plan, F97).
     InvalidScene(String),
 }
 
@@ -210,18 +184,11 @@ pub(crate) fn add_address(graph: &mut Graph, id: Uuid, address: &str, title: &st
     key
 }
 
-/// The reference app's product edits over [`MereHost`]'s public mutation
-/// interface (engine split D93); `product` stays the app's (D70).
 pub trait ProductHost {
-    /// The host's store; only [`replace_with_product_codicil`](Self::replace_with_product_codicil)
-    /// needs it cloneable.
     type Store;
 
     fn create_address(&mut self, address: &str, title: &str) -> Result<Uuid, ProductError>;
 
-    /// Add `address` as an object `origin` links to, in one change: a kept
-    /// suggestion from that page's links. An address already held only gains
-    /// the link.
     fn create_linked_address(
         &mut self,
         origin: Uuid,
@@ -252,44 +219,27 @@ pub trait ProductHost {
         predicate: TermId,
     ) -> Result<(), ProductError>;
 
-    /// Members matching `query` that hold a relation of `family`, or every
-    /// member when `family` is `None`.
     fn matching_members(&self, query: &str, family: Option<TermId>) -> Vec<Uuid>;
 
-    /// Save `scene` at `address` under [`SAVED_SCENE_FACET`] (F142: every
-    /// save writes version 4).
     fn save_product_scene(
         &mut self,
         address: &str,
         scene: &SavedSceneV3,
     ) -> Result<Uuid, ProductError>;
 
-    /// Save a projection definition, with its selected occurrence, into the
-    /// session as one change through [`PROJECTION_EDITOR_VIA`]: the node at
-    /// its [`projection_address`] is made on the first save, and its facet
-    /// replaced on each one after.
     fn save_projection(&mut self, snapshot: &ProjectionSnapshot) -> Result<Uuid, ProductError>;
 
-    /// The projection saved for `definition_id`, if the session holds one.
     fn saved_projection(
         &self,
         definition_id: &str,
     ) -> Result<Option<ProjectionSnapshot>, ProductError>;
 
-    /// The scene saved at `address`: a version-4 scene, else a version-3 or
-    /// version-2 one, converted (F142). A scene whose spec is refused, or
-    /// whose conversion meets an unknown id, does not open (F97, F143, F154).
     fn product_scene(&self, address: &str) -> Result<SavedSceneV3, ProductError>;
 
     fn export_product_codicil(&self, request: ExportRequest) -> Result<Vec<u8>, ProductError>;
 
-    /// Import a codicil into the graph as one journaled change: its new nodes
-    /// arrive whole, its relations join the graph's, and its facets overwrite
-    /// (reservoir plan §7 item 27).
     fn import_product_codicil(&mut self, bytes: &[u8]) -> Result<ImportReceipt, ProductError>;
 
-    /// Open a codicil as a new session begun from its graph, leaving the
-    /// current session in the mere (reservoir plan §7 item 27).
     fn replace_with_product_codicil(
         &mut self,
         bytes: &[u8],
@@ -648,13 +598,10 @@ impl<B: Backend> ProductHost for MereHost<B> {
     }
 }
 
-/// A codicil's graph with its facet store laid in whole: no codicil carries
-/// legacy column data, so nothing the snapshot's columns import is kept.
 fn codicil_graph(snapshot: GraphSnapshot, facets: NodeFacetStore) -> Result<Graph, ProductError> {
     Ok(profiled_codicil_graph(snapshot, facets, None)?)
 }
 
-/// The old form an asserter-less claim is refused as (graphshell long-runs D85).
 const NO_ASSERTER: &str = "an assertion with no asserter";
 
 pub(crate) fn product_import_edits(
@@ -664,7 +611,6 @@ pub(crate) fn product_import_edits(
     placement: Option<PlacementProfile>,
 ) -> Result<Vec<CapturedDelta>, ProductError> {
     let current = live.to_snapshot();
-    // An assertion with no asserter is an old form: refused, never stamped.
     if snapshot
         .edges
         .iter()
@@ -675,7 +621,6 @@ pub(crate) fn product_import_edits(
     {
         return Err(ProductError::OldForm(NO_ASSERTER));
     }
-    // Validate raw handles before legacy surface materialization can coalesce them.
     incipit_session::snapshot_merge::try_merge_snapshots(&current, &snapshot)
         .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
     let incoming = profiled_codicil_graph(snapshot, facets, placement)?;
@@ -687,7 +632,6 @@ pub(crate) fn product_import_edits(
         .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?
         .to_snapshot();
 
-    // Keep the existing surface-field and incoming-facet import rules.
     let mut surface_snapshot = incoming_snapshot;
     surface_snapshot.resources.clear();
     surface_snapshot.resource_edges.clear();
@@ -732,7 +676,6 @@ pub(crate) fn product_import_edits(
         }
     }
 
-    // Prove the whole import on a detached graph before changing the live session.
     let mut scratch = live.clone();
     if edits
         .iter()
@@ -747,7 +690,6 @@ pub(crate) fn product_import_edits(
     scratch
         .validate_active_resource_assertion_handles()
         .map_err(|error| ProductError::InvalidCodicil(error.to_string()))?;
-    // Confirm the entire requested overlay survived replay before admitting the batch.
     for (node_id, incoming_facets) in surfaces.facets().iter() {
         for (facet, expected) in incoming_facets.iter() {
             if scratch.facets().get(node_id, facet) != Some(expected) {
@@ -1006,7 +948,6 @@ mod tests {
     use cartography::canvas::saved_scene::SavedRoles;
     use incipit_session::access::AccessContext;
 
-    /// The scene reads the canvas owns, as these tests call them.
     trait SceneReads {
         fn dynamics_spec(&self) -> Result<DynamicsSpec, String>;
     }
@@ -1102,8 +1043,6 @@ mod tests {
         .expect("open")
     }
 
-    /// Write the host's pending changes the way a browser host does: take the
-    /// batch, write it through a clone of the store, mark it stored (SE22).
     async fn store_split(host: &mut MereHost<MemoryBackend>) {
         let staged = host.prepare_store(1_800_000_000).expect("prepare");
         staged.write(&host.store()).await.expect("write");
@@ -1474,8 +1413,6 @@ mod tests {
         }));
     }
 
-    /// Each product relation is written by its predicate's IRI and reads back
-    /// with that predicate's pack label (declared-lens D20, D29).
     #[test]
     fn product_relations_read_back_with_their_pack_labels() {
         let pairs = EDITABLE_RELATIONS.map(|predicate| (predicate, relation_label(predicate)));
@@ -2156,7 +2093,6 @@ mod tests {
                 );
                 assert_eq!(host.graph().facets(), &facets);
                 assert_eq!(host.graph_session().journal().entries().len(), journal);
-                // This input is valid alone; its sidecar collides only with the live Resource.
                 let mut surface_only = product.clone();
                 surface_only.graph.resources.clear();
                 surface_only.graph.resource_edges.clear();
@@ -2512,8 +2448,6 @@ mod tests {
             assert_eq!(host.graph_session().changes().len(), changes);
         }
 
-        // An assertion with no asserter is an old form: the import is refused by
-        // name and nothing lands (graphshell long-runs D85).
         let mut legacy = codicil.clone();
         legacy.graph.edges[0].retained_assertions_mut()[0].provenance_iri = None;
         let mut legacy_host = MereHost::empty(
@@ -2543,16 +2477,12 @@ mod tests {
             legacy_host.graph_session().journal().entries().len(),
             journal
         );
-        // Control: the same codicil with its asserter imports.
         legacy_host
             .import_product_codicil(&serde_json::to_vec(&codicil).unwrap())
             .unwrap();
         assert!(legacy_host.graph().node_count() > before);
     }
 
-    /// A scene saved before the physics catalog carries no law, overlays or kind
-    /// source; it must still open, as Springs with nothing composed on. And the
-    /// three fields round-trip by id once present. (Physics catalog — P1.)
     #[test]
     fn saved_scene_physics_fields_default_and_round_trip() {
         let legacy = serde_json::json!({
@@ -2626,10 +2556,6 @@ mod tests {
         );
     }
 
-    /// G7: a scene saved before the roles has only its anchor pull, and opens
-    /// as it behaved: a positive pull is every item anchored at that pull, zero
-    /// is seeded. A new scene round-trips all three roles at all three scopes,
-    /// and an unknown role id fails rather than falling back.
     #[test]
     fn saved_scene_roles_read_old_pulls_as_they_behaved_and_round_trip() {
         use cartography::canvas::Role;
@@ -2775,7 +2701,6 @@ mod tests {
         ])
         .with_sprites([(file, "data:image/png;base64,AA==".to_string())])
         .with_faces([(file, "sprite".to_string()), (web, "bare".to_string())]);
-        // Written flat, as a version-3 scene, and converted (F142).
         let flat = SavedSceneV2 {
             name: "Transport research".to_string(),
             selected: selected.clone(),
@@ -2804,9 +2729,6 @@ mod tests {
                 .expect("open scene"),
             scene
         );
-        // F44, F142: each version lives under its own facet, so a reader of
-        // an older one does not see a newer scene; a scene saved before the
-        // roles, under the old facet, opens and reads as it behaved.
         assert!(
             host.facet_value("mere://scene/h3-test", SAVED_SCENE_FACET_V2)
                 .is_none()
@@ -2937,9 +2859,6 @@ mod tests {
         assert_eq!(imported_scene.cartography.face_iter().count(), 2);
     }
 
-    /// The dynamics spec on the scene: G4a's carrier (F97–F110) and G4b1's
-    /// version 4, with the conversion of earlier scenes (F142, F143, F149,
-    /// F151, F153, F154, F159).
     mod dynamics {
         use std::collections::BTreeMap;
 
@@ -2950,7 +2869,6 @@ mod tests {
 
         use super::*;
 
-        /// A scene carrying `spec`.
         fn scene(spec: &DynamicsSpec) -> SavedSceneV3 {
             SavedSceneV3 {
                 name: "Spec scene".to_string(),
@@ -2964,7 +2882,6 @@ mod tests {
             }
         }
 
-        /// A version-3 scene with no spec and every flat field at its default.
         fn legacy() -> serde_json::Value {
             serde_json::json!({
                 "name": "Flat scene",
@@ -2993,7 +2910,6 @@ mod tests {
             }
         }
 
-        /// A spec the canvas runs (R1–R4), using every root field.
         fn runnable(member: Uuid) -> DynamicsSpec {
             let mut first = law(PhysicsLaw::Springs);
             first
@@ -3047,7 +2963,6 @@ mod tests {
             spec
         }
 
-        /// Nested schedules `depth` deep: the deepest wire per tree level.
         fn chain(depth: usize) -> DynamicsSpec {
             let mut node = law(PhysicsLaw::Springs);
             for _ in 1..depth {
@@ -3064,7 +2979,6 @@ mod tests {
             DynamicsSpec::new(node)
         }
 
-        /// The deepest nesting of arrays and objects in JSON text.
         fn json_nesting(text: &[u8]) -> usize {
             let (mut depth, mut deepest, mut in_string, mut escaped) =
                 (0usize, 0usize, false, false);
@@ -3117,7 +3031,6 @@ mod tests {
             .unwrap()
         }
 
-        /// Set `value` under `facet` on a fresh node at `address`.
         fn put(
             host: &mut MereHost<MemoryBackend>,
             address: &str,
@@ -3129,10 +3042,6 @@ mod tests {
             host.set_facet(key, facet, value).unwrap();
         }
 
-        /// F142: a version-3 scene converts field by field. Its flat physics
-        /// fields become the root and every slot, its damping the
-        /// realization's, its layout, pull and roles the target; the view
-        /// state stays beside the spec.
         #[test]
         fn a_flat_scene_converts_field_by_field() {
             let member = Uuid::from_u128(9);
@@ -3193,9 +3102,6 @@ mod tests {
                 })
             );
 
-            // A scene saved before the catalog opens as Springs at the
-            // defaults; one saved before the roles reads its pull as the
-            // roles it acted as; no layout opens the default arrangement.
             let mut before = legacy();
             before["arrangement_pull"] = serde_json::json!(12.0);
             before.as_object_mut().unwrap().remove("layout_strategy");
@@ -3237,8 +3143,6 @@ mod tests {
             );
         }
 
-        /// F143, F154: converting, an unknown law, overlay or source id fails
-        /// the open with the id; the same scene with known ids is the control.
         #[test]
         fn an_unknown_flat_id_fails_the_open_with_it() {
             let mut host = host();
@@ -3284,10 +3188,6 @@ mod tests {
                     "unknown depth source sea",
                 ),
             ];
-            // One node per facet version, its scene rewritten per case: each
-            // node added is a timestamp the session's replay check compares,
-            // and under load a clock tick between the two fails it (main's
-            // kernel flake, Findings 2026-10-04).
             put(
                 &mut host,
                 "mere://scene/unknown",
@@ -3312,9 +3212,6 @@ mod tests {
             }
         }
 
-        /// F153: a version-3 scene's spec wins; the flat fields fill only the
-        /// target and the damping it lacks, and a flat id is not read where
-        /// the spec speaks.
         #[test]
         fn a_spec_on_a_flat_scene_wins_and_the_flat_fields_fill_its_gaps() {
             let mut bare = DynamicsSpec::new(law(PhysicsLaw::Charge));
@@ -3358,9 +3255,6 @@ mod tests {
             );
         }
 
-        /// F142: a version-4 scene saves under its own facet and reopens
-        /// byte for byte, through the facet and through a codicil opened as a
-        /// session; no version-3 facet is written.
         #[test]
         fn a_spec_saves_and_reopens_byte_for_byte_with_its_scene() {
             let mut host = host();
@@ -3369,8 +3263,6 @@ mod tests {
             cartography::canvas::dynamics_spec::bind(&spec).expect("a runnable spec binds");
             let scene = SavedSceneV3 {
                 selected: vec![web],
-                // Fractional positions from the headed Save failure must survive
-                // the JSON facet capture before the typed f32 scene is reopened.
                 cartography: CartographyGeometry::from_positions([(
                     web,
                     (
@@ -3408,7 +3300,6 @@ mod tests {
                 stored.host.product_scene("mere://scene/spec").unwrap(),
                 scene
             );
-            // Through the codicil, as JSON text, opened as a session.
             let bytes = codicil(&host, scene);
             let text: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
             assert_eq!(text["schema"], PRODUCT_CODICIL_SCHEMA);
@@ -3440,7 +3331,6 @@ mod tests {
                 "the scene does not open: dynamics spec: at root.stages[1].node.parts[1]: \
                  unknown law preset charge.coulomb"
             );
-            // A newer spec is refused in the reader's words (F98).
             let good = scene(&runnable(Uuid::from_u128(1)));
             host.save_product_scene("mere://scene/newer", &good)
                 .unwrap();
@@ -3464,7 +3354,6 @@ mod tests {
                 err.contains("at version: dynamics spec version 2 is newer than this reader's 1"),
                 "{err}"
             );
-            // A codicil carrying a refused spec does not open as a session.
             let session = host.graph_session().id();
             let bytes = codicil(&host, unknown);
             assert!(matches!(
@@ -3474,8 +3363,6 @@ mod tests {
             assert_eq!(host.graph_session().id(), session, "no session begun");
         }
 
-        /// F149: a channel that does not parse, or that its slot, a grouping
-        /// or the role groups cannot read, fails the open by its place and id.
         #[test]
         fn an_unreadable_channel_fails_the_open_by_slot_and_id() {
             let mut host = host();
@@ -3539,9 +3426,6 @@ mod tests {
             }
         }
 
-        /// F113: each kind of refusal serde makes while the spec is read
-        /// names its path at the open: an unknown raw kind, an unknown field,
-        /// an unknown role, a newer version.
         #[test]
         fn a_spec_refused_while_read_names_its_path_at_the_open() {
             let mut host = host();
@@ -3591,9 +3475,6 @@ mod tests {
             }
         }
 
-        /// F110: a depth-32 spec round-trips through the JSON carrier, parsed
-        /// from a codicil's text (serde_json's limit, 128), and derive refuses
-        /// depth 33.
         #[test]
         fn a_depth_32_spec_round_trips_through_the_json_carrier() {
             let host = host();
@@ -3622,8 +3503,6 @@ mod tests {
             }
         }
 
-        /// Export keeps only selected target items. Unsupported transport
-        /// schemas are refused before either import path can mutate an owner.
         #[test]
         fn exports_narrow_targets_and_imports_require_the_current_schema() {
             let mut host = host();
@@ -3668,9 +3547,6 @@ mod tests {
             }
         }
 
-        /// The codicil the `codicil_grouping` receipt opens (F161): eight
-        /// objects on two sites in a ring, and a scene whose spec runs
-        /// Charge between the sites' groups and Springs within.
         fn grouping_codicil() -> ProductCodicilV3 {
             let mut graph = Graph::new();
             let keys: Vec<_> = (0..8u128)
@@ -3730,15 +3606,12 @@ mod tests {
             }
         }
 
-        /// Prints the receipt's codicil as one line, for its `type` step.
         #[test]
         #[ignore = "writes the codicil_grouping receipt's text; run by hand"]
         fn print_the_grouping_receipts_codicil() {
             println!("{}", serde_json::to_string(&grouping_codicil()).unwrap());
         }
 
-        /// F161: the codicil the receipt types in reads as version 3 and its
-        /// scene's spec binds to a grouping on the site channel.
         #[test]
         fn the_grouping_receipts_codicil_reads_and_binds() {
             const RECEIPT: &str = include_str!("../web/scenarios/codicil_grouping.scn");

@@ -1,5 +1,3 @@
-# Fresh page/process on the same retained origin after the dynamics scenario.
-# Inspector is transient; source and Forme storage remain owned independently.
 assert snap source == saved graph
 assert snap dynamics-inspector-open == false
 assert snap forme-accesses == 1

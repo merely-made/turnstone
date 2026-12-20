@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Admission boundary for delayed writes from one settings client binding.
-//!
-//! This module holds request identity and revision guards, not component draft
-//! state, persistence, or scheduling. A UI client keeps its own edit and may
-//! use the returned disposition to decide whether an acknowledgement cleans it.
-
 use std::collections::HashMap;
 
 use surface_api::settings::{
@@ -19,7 +7,6 @@ use surface_api::settings::{
 };
 use workbench::SettingsRef;
 
-/// Why a binding or request could not be admitted.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SettingsBindingError {
     Disposed,
@@ -36,8 +23,6 @@ pub enum SettingsBindingError {
     MalformedOutcome,
 }
 
-/// Whether an admitted successful acknowledgement still matches the caller's
-/// latest edit generation. Failed writes always return [`KeepDraft`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WriteDisposition {
     Clean,
@@ -45,8 +30,6 @@ pub enum WriteDisposition {
     KeepDraft,
 }
 
-/// Opaque ticket for one prepared command. Its target and expected guard
-/// cannot be changed by the caller after preparation.
 #[derive(Debug)]
 pub struct SettingsWriteTicket {
     instance: uuid::Uuid,
@@ -69,7 +52,6 @@ struct PendingWrite {
     executed: bool,
 }
 
-/// Product-owned admission state for one setting binding.
 pub struct SettingsBinding {
     instance: uuid::Uuid,
     generation: u64,
@@ -84,8 +66,6 @@ pub struct SettingsBinding {
 }
 
 impl SettingsBinding {
-    /// Bind to one setting in a coherent owner snapshot. A fresh UUID marks
-    /// this client's lifetime and is generated only here, at construction.
     pub fn from_snapshot(
         snapshot: &RevisionedSettingsSnapshot,
         setting_id: impl Into<String>,
@@ -110,9 +90,6 @@ impl SettingsBinding {
         })
     }
 
-    /// Prepare an independent command against the currently adopted guard.
-    /// Multiple commands may be pending; each retains its own payload and
-    /// guard rather than replacing an earlier request.
     pub fn prepare(
         &mut self,
         request_id: impl Into<String>,
@@ -148,9 +125,6 @@ impl SettingsBinding {
         })
     }
 
-    /// Deliver a ticket once, after verifying it still belongs to this live
-    /// binding generation. A rebind or disposal refuses it without calling
-    /// the provider.
     pub fn execute(
         &mut self,
         ticket: &SettingsWriteTicket,
@@ -168,8 +142,6 @@ impl SettingsBinding {
         Ok(provider.apply_revisioned(request))
     }
 
-    /// Read the immutable request represented by a live ticket without
-    /// delivering it. Useful for logging and typed conflict presentation.
     pub fn request(
         &self,
         ticket: &SettingsWriteTicket,
@@ -188,9 +160,6 @@ impl SettingsBinding {
         })
     }
 
-    /// Admit one correlated owner response. Only a well-formed commit advances
-    /// the baseline; failures and conflicts leave it unchanged until an
-    /// explicit fresh snapshot is adopted.
     pub fn complete(
         &mut self,
         ticket: &SettingsWriteTicket,
@@ -217,10 +186,6 @@ impl SettingsBinding {
                     &captured.expected,
                     &self.baseline_spec.control,
                 )?;
-                // Responses can arrive out of order. A valid older commit may
-                // close its own pending ticket, but it must not roll the
-                // client's already-adopted baseline backwards or replace the
-                // newer committed value.
                 if committed.guard.revision <= self.guard.revision {
                     WriteDisposition::KeepDraft
                 } else if current_edit_generation == captured.edit_generation {
@@ -268,8 +233,6 @@ impl SettingsBinding {
         Ok(disposition)
     }
 
-    /// Explicitly adopt a fresh coherent snapshot, revoking all outstanding
-    /// tickets even when the setting's id remains the same.
     pub fn adopt_snapshot(
         &mut self,
         snapshot: &RevisionedSettingsSnapshot,
@@ -291,7 +254,6 @@ impl SettingsBinding {
         Ok(())
     }
 
-    /// Permanently invalidate this client binding and all its pending tickets.
     pub fn dispose(&mut self) {
         self.generation = self.generation.saturating_add(1);
         self.pending.clear();
@@ -314,9 +276,6 @@ impl SettingsBinding {
         &self.reference
     }
 
-    /// Whether this snapshot should replace the current binding baseline.
-    /// Label-only and same-value domain-revision changes deliberately return
-    /// false so the caller can preserve a local draft and its older guard.
     pub fn needs_snapshot_adoption(
         &self,
         snapshot: &RevisionedSettingsSnapshot,

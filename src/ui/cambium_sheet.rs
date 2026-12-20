@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Live Cambium pane stylesheet, in layout pixels, bound exclusively to
-/// canonical Tabard custom properties across Settings, Arrange, Roster,
-/// Inspector, Trail, and Gloss panes.
 pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig) -> String {
     let zoom = appearance.zoom();
     let (z12, z13) = (12.0 * zoom, 13.0 * zoom);

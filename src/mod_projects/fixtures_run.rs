@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Running a project's fixtures (D6): turns in, the pinned DOM and turn log out;
-//! for a parser, bytes in and the document's outline out; for a viewer, a graph
-//! in and the scene's regions out (MP7, D35).
-
 use std::path::Path;
 
 use document_host::mod_loader::InstallRecord;
@@ -22,7 +15,6 @@ impl NetFetcher for NoNetwork {
     }
 }
 
-/// One fixture file's run: passed, or the diff; and what the guest logged.
 struct Ran {
     passed: bool,
     words: String,
@@ -51,7 +43,6 @@ fn run_one(path: &Path, p: &Project, record: Option<&mut InstallRecord>) -> Resu
                 &p.component,
                 &p.grant(),
                 Quota::default(),
-                // A fixture pins what a turn leaves behind, so it runs without the network.
                 Some(std::sync::Arc::new(NoNetwork)),
                 p.manifest.document_script_origins.clone(),
                 record,
@@ -71,8 +62,6 @@ fn run_one(path: &Path, p: &Project, record: Option<&mut InstallRecord>) -> Resu
 }
 
 impl ModProjectHost {
-    /// Run every `fixtures/*.toml` against the project's component; a pass,
-    /// or the diff of each mismatch, is kept for the section.
     pub fn run_fixtures(&self, id: &str) -> Result<String, String> {
         self.with(id, |p, state| {
             let files = super::fixture_files(p);

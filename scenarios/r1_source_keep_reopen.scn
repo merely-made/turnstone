@@ -1,5 +1,3 @@
-# Second native process, same saved profile. Select the admitted A member from
-# graph truth without opening its address; this phase has no acquisition step.
 settle 5
 key escape
 assert snap network-offline == true

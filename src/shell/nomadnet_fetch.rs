@@ -1,12 +1,9 @@
-//! Native NomadNet requests use the browser's ordinary request identities.
 use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 
 use armillary::{ActorHandle, Emitter, Wake};
 use fetch::{FetchCommand, FetchFailure, FetchOutcome, FetchUpdate};
 
-/// One already-confirmed native Micron form operation.  The request map stays
-/// in the actor command and is never converted into a URL or history entry.
 pub(super) enum MicronSubmissionCommand {
     Submit {
         request: u64,

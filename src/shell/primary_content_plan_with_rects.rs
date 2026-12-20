@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn primary_content_plan_with_rects(
@@ -18,10 +15,6 @@ pub(super) fn primary_content_plan_with_rects(
         width.max(1),
         height.max(1),
     );
-    // A5 promotes a space to its `SpaceBlueprint` only when it enters the
-    // float layer. Its placements then drive this exact compositor path;
-    // legacy Frisket still supplies the payload and retained renderer
-    // lookup during the A8 persistence migration.
     let (pane_rects, divider_rects, float_rects): (
         Vec<(crate::panes::PaneId, Rect)>,
         Vec<(u32, Rect)>,
@@ -67,9 +60,6 @@ pub(super) fn primary_content_plan_with_rects(
             } else if let PaneContent::Tile(m) = content
                 && contents.contains_key(&m)
             {
-                // A pinned Tile pane with a live session IS a content
-                // surface at the pane's rect — same keyed path as an
-                // inset or workbench tile, so input routes for free.
                 (SurfaceKind::Content(*m), *rect)
             } else {
                 (SurfaceKind::Pane(*id), *rect)
@@ -82,18 +72,11 @@ pub(super) fn primary_content_plan_with_rects(
     {
         base.insert(0, (SurfaceKind::Frame, area));
     }
-    // Each seam is its own thin surface, so it paints (an empty scene over
-    // the seam clear colour) and takes the divider drag.
     base.extend(
         divider_rects
             .iter()
             .map(|(index, rect)| (SurfaceKind::Divider(*index), *rect)),
     );
-    // Workbench tiles (rung 5 slice E): the Workbench pane's cells, walked
-    // at the pane's WINDOW rect, compose each visible (active) tile with a
-    // live session as its own content surface at the cell's body rect —
-    // the same keyed path the focused inset uses, so tile input routing
-    // (wheel, clicks, focus) arrives through the existing Content arms.
     let workbench_panes: Vec<_> = pane_rects
         .iter()
         .filter(|(id, _)| matches!(app.pane_content(*id), Some(PaneContent::Workbench)))
@@ -115,13 +98,6 @@ pub(super) fn primary_content_plan_with_rects(
                 .collect::<Vec<_>>()
         })
         .collect();
-    // Content overlays the canvas pane (when it is shown); a live node's
-    // document insets within the graph, not over a maximized pane. A node
-    // showing as a workbench tile is not ALSO inset over the canvas: one
-    // session, one surface, or the two frame at fighting sizes. That rule
-    // holds ACROSS windows too — when the workbench pane tore out to a
-    // lens, its tiles render THERE (the lens's plan walks them), so the
-    // same membership excludes the inset here.
     let wb_in_lens = workbench_panes.is_empty()
         && app.lenses.iter().flatten().any(|space| {
             space
@@ -155,7 +131,6 @@ pub(super) fn primary_content_plan_with_rects(
                 })
         }
     };
-    // A pinned Tile pane claims its member wherever its space shows.
     let tile_paned = |id: &uuid::Uuid| {
         app.frisket
             .iter_leaves()
@@ -181,7 +156,6 @@ pub(super) fn primary_content_plan_with_rects(
                 })
                 .map(|node| (node, crate::surface::content_rect(cr)))
         });
-    // The application title row remains visible when browser chrome is hidden.
     let chrome = Some(area);
     let mut surfaces = crate::surface::assemble(&base, &tiles, content, None);
     let mut appearance_roles: Vec<(uuid::Uuid, u64, Rect)> = pane_rects

@@ -70,8 +70,6 @@
     root.dataset.projectionDataset = JSON.stringify(host);
     root.dataset.projectionDefinition = JSON.stringify(projection);
 
-    // Qualify the real signed worker. The first open seeds a WIT command; the
-    // scenario then closes that reading and opens it anew via the context.
     if (fixture) {
       const scenario = params.get("scenario");
       params.delete("scenario");

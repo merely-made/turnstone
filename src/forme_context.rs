@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host bindings for the shared Forme miniature. A card reads the existing
-//! workbench and enters its existing access; it never creates an arrangement.
 use crate::{
     app::App,
     focus_card::{Origin, Target},

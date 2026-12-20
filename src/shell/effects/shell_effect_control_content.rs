@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::shell::reading_edge::lanes_anchor;
 
@@ -45,10 +42,6 @@ impl Shell {
             Effect::ResearchCompare(request) => self.research_worker.submit_compare(request),
             Effect::CancelResearchSearch => self.research_worker.cancel(),
             Effect::ControlContent { node, control } => {
-                // The surface lane's own command API reaches the engine's
-                // web plane. A document's Back, Reload and Stop belong to
-                // the App's load and graph history, so only a surface
-                // takes them here.
                 let result = self
                     .content_sessions
                     .get_mut(&node)
@@ -119,13 +112,8 @@ impl Shell {
                 if let Some(producer) = self.content_sessions.surface_mut(&node) {
                     apply_page_scale(&mut self.app, node, scale, producer);
                 } else if let Some(session) = self.content_sessions.session_mut(&node) {
-                    // The retained lane: the session reflows at the new CSS
-                    // viewport on the next frame, and answers with the
-                    // level it actually settled on.
                     apply_retained_page_scale(&mut self.app, node, scale, session);
                 } else {
-                    // Nothing live to scale: content is off. The request is
-                    // persisted and the spawn path replays it.
                     tracing::debug!(%node, scale, "page zoom has no live surface");
                 }
                 self.request_redraw();
@@ -189,7 +177,6 @@ impl Shell {
                     .content
                     .source_capture_candidate(request.node, &request.url)
                     .cloned();
-                // The actor can replay an exact saved receipt without a live origin.
                 let result = owner.and_then(|()| {
                     let directory = crate::trail_memory::memory_dir(&crate::session::session_dir(
                         &self.app.data_root,
@@ -531,14 +518,6 @@ impl Shell {
         }
     }
 
-    /// Release retained place handles before a session directory is switched,
-    /// moved, or left at shutdown.
-    /// Ask the place worker to dial the holder of a place-held address, if
-    /// this is one and no visit to that holder is open yet.
-    ///
-    /// Answers whether the spawn was deferred. A place-held address naming
-    /// this profile's own root is not deferred: it is this mere's document
-    /// and the local vault answers it.
     pub(super) fn request_visit_if_held_elsewhere(&mut self, node: uuid::Uuid, url: &str) -> bool {
         let Some((holder_root, path)) = crate::knot_authoring::parse_place_held_address(url) else {
             return false;
@@ -550,8 +529,6 @@ impl Shell {
         }
         let session = self.app.session_id;
         let Some(generation) = self.app.place.generation() else {
-            // No place, no holder to reach. Refused at the door rather than
-            // left spinning; the node stays where the person put it.
             self.refuse_visit(
                 node,
                 url,

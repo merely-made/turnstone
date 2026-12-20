@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Placement-addressed input over the shared retained pool. Graph navigation
-//! and submission remain host effects, including for independent Reader views.
-
 use inker::{
     SessionButtonState, SessionFocusDirection, SessionInput, SessionKey, SessionModifiers,
     SessionPointerButton,
@@ -18,7 +9,6 @@ use super::{NodeSessions, NodeSurfaces, Shell, content_link_target};
 use crate::action::Action;
 
 impl Shell {
-    /// Whether `node`'s pointer and keys go through its browsing controller.
     pub(super) fn controller_drives(&self, node: &uuid::Uuid) -> bool {
         self.content_sessions.has_document(node)
     }
@@ -32,9 +22,6 @@ impl Shell {
         }
     }
 
-    /// Deliver `input` to `node`'s document controller and act on what it
-    /// hands up. `None` when the controller does not drive `node`; otherwise
-    /// whether the document took the input.
     pub(super) fn document_input(&mut self, node: uuid::Uuid, input: SessionInput) -> Option<bool> {
         if !self.controller_drives(&node) {
             return None;
@@ -79,8 +66,6 @@ impl Shell {
         } else {
             self.content_sessions.pool.placement(&appearance)?.content
         };
-        // Content-local positions arrive in physical pixels; placements are
-        // in layout pixels.
         let mut input = input;
         if let Some(placement) = self.content_sessions.pool.placement(&appearance) {
             input.to_layout(placement.scale_factor);
@@ -130,8 +115,6 @@ impl Shell {
             });
             acted = true;
         }
-        // Native selection changes must reach contextual retention actions in
-        // this turn, even when the document has no background wake pending.
         if effect.handled || acted {
             self.refresh_knot_documents();
         }
@@ -165,9 +148,6 @@ impl Shell {
         }
     }
 
-    /// A pressed key for the focused document: the key itself first, so an
-    /// editor or form field keeps it, then Tab as focus traversal within the
-    /// page.
     pub(super) fn document_key(&mut self, node: uuid::Uuid, key: &WinitKey) -> Option<bool> {
         let modifiers = self.session_modifiers();
         let Some(session_key) = session_key(key) else {
@@ -204,9 +184,6 @@ fn content_navigation(
     url: String,
     cause: pelt_core::PeltNavigationCause,
 ) -> Option<Action> {
-    // A saved passage in a Knot note is an exact reader intent. Its durable
-    // graph member can already exist after a restart. OpenAddress owns the
-    // current-session admission and custody checks on every explicit open.
     let exact_passage = from_knot
         && crate::saved_sources::parse_address(&url).is_ok_and(|target| {
             target.is_some_and(|target| {
@@ -227,7 +204,6 @@ fn content_navigation(
     if !new_surface && app.peek_inline_reference(source, &url) {
         return None;
     }
-    // Saved-source admission and custody stay on their existing explicit route.
     if crate::saved_sources::parse_address(&url).is_ok_and(|target| target.is_some()) {
         return Some(Action::OpenAddress(url));
     }
@@ -254,7 +230,6 @@ pub(super) fn session_pointer_button(button: MouseButton) -> Option<SessionPoint
     }
 }
 
-/// A winit key in the neutral session vocabulary.
 pub(super) fn session_key(key: &WinitKey) -> Option<SessionKey> {
     Some(match key {
         WinitKey::Character(text) if text.as_str() == " " => SessionKey::Space,
@@ -279,8 +254,6 @@ pub(super) fn session_key(key: &WinitKey) -> Option<SessionKey> {
     })
 }
 
-/// Native event-boundary diagnostics omit text. Scenario inserts bypass this
-/// boundary and therefore cannot be mistaken for OS composition observations.
 pub(super) fn trace_native_ime(window: u64, ime: &winit::event::Ime) {
     let (kind, utf8_bytes, selection) = match ime {
         winit::event::Ime::Enabled => ("enabled", 0, None),
@@ -293,7 +266,6 @@ pub(super) fn trace_native_ime(window: u64, ime: &winit::event::Ime) {
         "native IME event");
 }
 
-/// A winit IME event in the neutral session vocabulary.
 pub(super) fn session_ime(ime: &winit::event::Ime) -> Option<inker::SessionIme> {
     Some(match ime {
         winit::event::Ime::Enabled => inker::SessionIme::Enabled,

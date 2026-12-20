@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 #[test]
 fn stale_redshank_controls_preserve_newer_selection_and_typed_draft() {
     use cambium::{Key, KeyEvent, ResolvedSurfaceEvent};
@@ -169,7 +166,6 @@ fn stale_redshank_controls_preserve_newer_selection_and_typed_draft() {
         matches!(&issued[0].1.command, CompactCommand::SaveTextNote { plain_text, .. } if plain_text == "newer draft")
     );
 
-    // A freshly rendered inactive dock may still deliberately select A.
     let mut fresh_a = app.redshank_note_projection(&a);
     for command in [
         CompactCommand::Replay,

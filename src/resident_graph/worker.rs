@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::{sync::Arc, time::Duration};
 
 use chirograph::{
@@ -235,8 +232,6 @@ async fn run(
         }
         wake();
 
-        // The broker notice call owns the same framed stream as requests.
-        // Poll only while idle, and never cancel it to send a request mid-frame.
         let mut expected = None;
         loop {
             tokio::select! {
@@ -324,8 +319,6 @@ async fn run(
 }
 
 fn graph_view_notice(notice: &CarrierNotice) -> bool {
-    // The same resident route also offers Notes. MereRouteSession drives the
-    // sessions, graph and archive projections, with no Notes subscription.
     notice.session.0 != MERE_NOTES
 }
 
@@ -404,7 +397,6 @@ async fn settle(
             if bound && let CarrierResponseBody::Intent(result) = &body {
                 outcome = Some(result.clone());
             }
-            // The application door correlates its own frames. Preserve the view driver's id.
             feed(
                 panel,
                 CarrierOutput::Response(CarrierResponse {

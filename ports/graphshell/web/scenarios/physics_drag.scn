@@ -1,11 +1,3 @@
-# Physics receipt (P4): drag under every law. The node the boot selects is
-# pressed, moved 220 world units right, and released; `drag-return-world` is how far the law
-# has since carried it off the drop point. A law that rests reclaims the node
-# (the springs pull it home); a restless law keeps moving instead; Still holds
-# it exactly where it was let go.
-# In world units (ruled 2026-10-04, "Measure in world units"): the gesture and
-# every drag-return read the same to the law at any zoom the following view
-# reaches, and exactly as the px forms did at zoom 1.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 click role:button @data-command=physics:toggle
@@ -19,7 +11,6 @@ click role:button Apply arrangement
 settle 1
 assert snap layout == free
 
-# --- Springs ---
 log drag Springs
 click role:combobox Physics law
 settle 1
@@ -32,7 +23,6 @@ settle 1
 assert snap physics-law == spring.rapier
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
@@ -45,7 +35,6 @@ assert snap layout-overlaps == 0
 capture physics_drag_springs_reclaimed
 wait
 
-# --- Charge ---
 log drag Charge
 click role:combobox Physics law
 settle 1
@@ -58,7 +47,6 @@ settle 1
 assert snap physics-law == charge.barnes-hut
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
@@ -69,7 +57,6 @@ settle 300
 assert snap drag-return-world >= 40
 assert snap layout-overlaps == 0
 
-# --- Stress ---
 log drag Stress
 click role:combobox Physics law
 settle 1
@@ -82,7 +69,6 @@ settle 1
 assert snap physics-law == stress.kamada-kawai
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
@@ -93,7 +79,6 @@ settle 300
 assert snap drag-return-world >= 40
 assert snap layout-overlaps == 0
 
-# --- Energy ---
 log drag Energy
 click role:combobox Physics law
 settle 1
@@ -106,7 +91,6 @@ settle 1
 assert snap physics-law == energy.linlog
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
@@ -117,7 +101,6 @@ settle 300
 assert snap drag-return-world >= 40
 assert snap layout-overlaps == 0
 
-# --- Orbit ---
 log drag Orbit
 click role:combobox Physics law
 settle 1
@@ -130,18 +113,15 @@ settle 1
 assert snap physics-law == orbit.gravity
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
 settle 120
 assert snap physics-energy >= 1
 
-# --- Kinds ---
 log drag Kinds
 click role:combobox Physics law
 settle 1
@@ -154,18 +134,15 @@ settle 1
 assert snap physics-law == kinds.particle-life
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
 settle 120
 assert snap physics-energy >= 1
 
-# --- Flock ---
 log drag Flock
 click role:combobox Physics law
 settle 1
@@ -178,18 +155,15 @@ settle 1
 assert snap physics-law == flock.boids
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
 settle 120
 assert snap physics-energy >= 1
 
-# --- Sync ---
 log drag Sync
 click role:combobox Physics law
 settle 1
@@ -202,18 +176,15 @@ settle 1
 assert snap physics-law == sync.kuramoto
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
 settle 120
 assert snap physics-energy >= 1
 
-# --- Flow ---
 log drag Flow
 click role:combobox Physics law
 settle 1
@@ -226,18 +197,15 @@ settle 1
 assert snap physics-law == flow.magnetic
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
 settle 120
 assert snap physics-energy >= 1
 
-# --- Anneal ---
 log drag Anneal
 click role:combobox Physics law
 settle 1
@@ -250,21 +218,16 @@ settle 1
 assert snap physics-law == anneal.davidson-harel
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1
 release-at
 settle 1
-# A moving law carries the node within the release frame itself.
 assert snap drag-return-world <= 60
-# Anneal is a search that cools: it does not hold a steady energy, so what it
-# owes is displacement — the node is not where the drag left it.
 settle 300
 assert snap drag-return-world >= 40
 assert snap layout-overlaps == 0
 
-# --- Still ---
 log drag Still
 click role:combobox Physics law
 settle 1
@@ -277,7 +240,6 @@ settle 1
 assert snap physics-law == still.default
 press-focused
 settle 1
-# The press took hold of a node (a member id, so it carries a dash).
 assert snap dragging-node ~ -
 move-by-world 220 0
 settle 1

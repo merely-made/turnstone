@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Cambium controls for Turnstone's retained private-Knot publishing service.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -243,17 +235,11 @@ fn publish_pane_view(state: &PublishPaneState) -> PublishPaneView {
     )
 }
 
-/// A retained publishing control panel. It remains useful while unavailable:
-/// the status says exactly which persona-vault service needs configuring.
 pub struct PublishPane {
     dom: DomHandle,
     runner: PublishPaneRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole pane to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -367,12 +353,10 @@ impl PublishPane {
         }
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
@@ -419,9 +403,6 @@ mod tests {
         pane.sync(400.0, 600.0);
         let dom = pane.dom_ref();
         assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 5);
-        // `text` answers for text and comment nodes, never for the element
-        // holding them, so a section title is read through its children (the
-        // idiom the Inspector pane already use).
         assert!(
             dom.all_with_class(dom.document(), "list-section-title")
                 .into_iter()

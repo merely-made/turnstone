@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Disclose only the retained inputs reviewed by the local user. A version
-//! handle is not an export grant. Reopen it and recheck the review at write.
 use super::*;
 use pandect::document::{Capture, Part, disclose::Disclosure, restore::Historical};
 use std::{fmt::Write as _, io::Write as _};
@@ -13,12 +8,9 @@ impl Disclosure for Reviewed<'_> {
         &self.0.binding == binding && self.0.context.scope() == scope
     }
     fn statement(&self, _: &oxrdf::Quad) -> bool {
-        // The exact preview includes every statement, even nested terms.
         true
     }
     fn member(&self, _: &str, _: &Part) -> bool {
-        // Historical::disclose derives every member from the reviewed
-        // immutable capture. The default redaction and dependency rules apply.
         true
     }
 }
@@ -214,7 +206,6 @@ fn preview(
     })
 }
 
-// The destination string is the caller's canonical Place/person pair.
 #[cfg(any(feature = "peers", test))]
 fn group_selection(
     keys: &Keys,
@@ -325,8 +316,6 @@ impl Bridge {
                     .map_err(err)?;
             },
             Output::Context(expected) => {
-                // Never reuse an existing store. The root marker is written
-                // last, after the new public closure has been verified.
                 std::fs::create_dir(path).map_err(err)?;
                 let store = DirectoryBackend::open(path.join("members")).map_err(err)?;
                 let root = if kind == "portable" {

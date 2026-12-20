@@ -1,5 +1,3 @@
-# Run after another admitted Graphshell process acknowledges a Spiral own-view.
-# No browser Refresh action: the actual resident notice drives this reading.
 settle 3
 wait
 assert snap mere-status == open

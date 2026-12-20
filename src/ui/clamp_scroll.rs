@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn clamp_scroll(
     wanted: (f32, f32),
     content: (f32, f32),

@@ -1,9 +1,3 @@
-# The framing check's positive control, and following's rules ("Follow while
-# playing", 2026-10-03). Under Still, which holds every body where it is, the
-# fixture frames. A pan stops the camera following, so a node planted 4,000 px
-# off the canvas stays off it and the check counts exactly that node: a law
-# receipt's `layout-outside == 0` fails on that frame. Fit graph resumes
-# following, and the view takes the planted node in.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 click role:button @data-command=physics:toggle

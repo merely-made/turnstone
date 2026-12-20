@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::saved_sources::KeptSource;
 use crate::source_capture::SourceCaptureTarget;

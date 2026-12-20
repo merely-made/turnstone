@@ -1,26 +1,15 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Boot the app state (rung 6's second half: multi-session): load the
-    /// manifest set, pick the session to open (recorded current, else most
-    /// recent, else mint one), adopt it wholesale, then layer the launch
-    /// address or the first-run sample graph on top. Returns the state plus
-    /// the boot effects.
     pub fn boot(address: Option<&str>) -> (Self, Vec<Effect>) {
         let data_root = session::default_turnstone_root();
         let _ = std::fs::create_dir_all(&data_root);
-        // Identity lives in the family-shared root. One still in Turnstone's
-        // own root is named and left where it is.
         if let Some(error) = session::app_local_identity_refusal(&data_root) {
             tracing::warn!(%error, "app-local identity refused");
             eprintln!("[turnstone] {error}");
         }
 
         let journal = crate::host_journal::shared_journal();
-        // Each installed graph records once. Scratch/migration graphs are quiet.
 
         kernel::graph::set_captured_delta_hook(None);
         let mut sessions = session::load_manifests(&data_root);
@@ -33,8 +22,6 @@ impl App {
             .get(session_id)
             .map(|manifest| manifest.root_graph_id)
             .unwrap_or_else(GraphId::nil);
-        // djinn holds the profile identity; pending (None) when it is absent
-        // or Locked, with no fallback key (dramatis D12).
         let identity: Option<std::sync::Arc<crate::identity::RootIdentity>> = None;
         let root = identity
             .as_deref()
@@ -162,9 +149,6 @@ impl App {
             && minted
             && app.graph_runtimes.graph().nodes().count() == 0
         {
-            // A bare FIRST launch: the sample graph, with the omnibar open by
-            // itself so the app is discoverable without documentation. A bare
-            // relaunch restores the canvas quietly (Ctrl+L / Ctrl+K summon).
             tracing::info!("no session graph; starting on the sample graph");
             app.graph_runtimes
                 .replace_active_canvas(Canvas::with_sample_graph());
@@ -180,9 +164,6 @@ impl App {
         (app, effects)
     }
 
-    /// Layer a command-line address over restored state. Kept separate from
-    /// credential and profile bootstrapping so its effect ordering is covered
-    /// without touching a person's profile during tests.
     pub(in super::super) fn apply_launch_address(&mut self, url: &str, effects: &mut Vec<Effect>) {
         if let Some(recording) = crate::shell::practice_audio::normalize_recording_path(url) {
             effects.extend(self.open_address(recording));
@@ -192,9 +173,6 @@ impl App {
             effects.extend(self.open_resident_graph(domain));
             return;
         }
-        // The launch address is a pane-facing visit just like an omnibar
-        // address. Saving it only on Canvas would be erased on the first pane
-        // render when its local selection is restored.
         let pane = self.default_graph_pane();
         let key = self
             .with_graph_pane(pane, |canvas| canvas.visit(url))
@@ -202,11 +180,6 @@ impl App {
         if crate::browse::is_fetchable(url)
             && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
         {
-            // A restored content-on node already has a SpawnContent effect
-            // from adopt_session. The fetch must precede that spawn so the
-            // shell records one request before it decides whether a body is
-            // pending. Appending it would start a request in SpawnContent,
-            // then immediately supersede it with this launch request.
             let fetch = self.fetch_page_effect(node, url.to_string(), url.to_string());
             if let Some(index) = effects.iter().position(|effect| {
                 matches!(effect, Effect::SpawnContent { node: actual, url: actual_url }
@@ -219,16 +192,11 @@ impl App {
         }
     }
 
-    /// Mint a fresh session: a new manifest under `sessions/<id>/`, written
-    /// through the store. Returns the id.
     pub(in super::super) fn mint_session(
         data_root: &std::path::Path,
         sessions: &mut crate::session::manifest_store::ManifestStore,
     ) -> crate::panes::SessionId {
         let id = crate::panes::SessionId::new();
-        // A REAL GraphId from birth: the root graph is the session's container
-        // node (the one-node model), so its id keys the scene.* facets and is
-        // the session's identity in the overmap. A nil id is refused on adopt.
         let mut manifest = pandect::GraphSessionManifest::new(id, GraphId::new());
         manifest.storage_path = Some(session::session_dir(data_root, id));
         sessions.insert(manifest);
@@ -238,15 +206,10 @@ impl App {
         id
     }
 
-    /// The live session's directory — where every save and load targets.
     pub fn session_dir(&self) -> PathBuf {
         session::session_dir(&self.data_root, self.session_id)
     }
 
-    /// Move `closing`'s whole directory to the manifest trash and refresh the
-    /// removed-sessions cache (overmap O3). The shell calls this AFTER
-    /// releasing the bin store (open files block the rename on Windows) and
-    /// BEFORE adopting the next session. Returns whether the trash move ran.
     pub fn apply_trash(&mut self, closing: crate::panes::SessionId) -> bool {
         match self.sessions.move_to_trash(closing) {
             Ok(true) => {

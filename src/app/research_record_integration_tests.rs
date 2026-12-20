@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::research::{Bridge, ClipAccess};
 use crate::research_search::Request as SearchRequest;

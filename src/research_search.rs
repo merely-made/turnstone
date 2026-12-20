@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Model-free owner adapter for one frozen admitted search.
 use crate::research::{self, ClipAdmission, Context, Target};
 use eidetic::models::recall::RetainedSourceText;
 use eidetic_search::query::{
@@ -132,7 +129,7 @@ fn id_cost(total: &mut usize, id: &eidetic::models::recall::RecallSourceId) -> R
 pub(crate) fn source_metadata_cost(source: &ResearchSource) -> Result<usize, String> {
     let mut total = 0;
     id_cost(&mut total, &source.retained.source)?;
-    id_cost(&mut total, &source.retained.source)?; // scope plus source
+    id_cost(&mut total, &source.retained.source)?;
     add_cost(&mut total, &source.retained.version)?;
     if let Some(title) = &source.retained.title {
         add_cost(&mut total, title)?;
@@ -393,7 +390,6 @@ pub(crate) fn run(
     query::search(&snapshot, &request.query, &request.settings).map_err(Into::into)
 }
 
-/// One running job, one replaceable pending request and one replaceable response.
 enum Job {
     Search(Request),
     Compare(crate::research_compare::Request),

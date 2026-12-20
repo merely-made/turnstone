@@ -1,5 +1,3 @@
-# Run in a NEW page load after projection_session.scn, on the same origin:
-# the last stored save comes back from IndexedDB through the session.
 assert title GRAPHSHELL H3 READY
 act open-projection-editor
 settle 2

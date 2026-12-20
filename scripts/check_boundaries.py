@@ -1,4 +1,3 @@
-"""Run Turnstone's local source and dependency checks from any directory."""
 from pathlib import Path
 import subprocess
 import sys

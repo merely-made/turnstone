@@ -1,9 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("GeminiImage", "GeminiDownload", "GeminiStreaming", "GeminiTypography", "GeminiBrowserControls", "Titan", "Spartan", "Scroll")]
@@ -169,9 +163,6 @@ try {
             [datetimeoffset]::UtcNow.AddMinutes(-5),
             [datetimeoffset]::UtcNow.AddHours(1)
         )
-        # Windows SslStream cannot serve the ephemeral private key returned by
-        # CreateSelfSigned. A PFX round trip gives Schannel a persisted user-key
-        # container while keeping the short-lived receipt certificate off disk.
         $certificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new(
             $ephemeralCertificate.Export(
                 [System.Security.Cryptography.X509Certificates.X509ContentType]::Pfx
@@ -243,7 +234,7 @@ A retained Scroll document keeps its own source grammar.
                         throw "Titan token did not match the hidden staged token"
                     }
 
-                    Write-Response -Stream $tls -Text "20 text/gemini`r`n# Titan accepted`n"
+                    Write-Response -Stream $tls -Text "20 text/gemini`r`n
                     $receipt.Add("RESULT ok")
                     $receipt.Add("protocol=titan")
                     $receipt.Add("target=$target")
@@ -484,7 +475,7 @@ The first response remains open until Stop cancels its exact request.
             if ($bodyText -ne "Spartan acceptance") {
                 throw "Spartan body did not match the staged acceptance body"
             }
-            Write-Response -Stream $second.Stream -Text "2 text/gemini`r`n# Spartan accepted`n"
+            Write-Response -Stream $second.Stream -Text "2 text/gemini`r`n
 
             $receipt.Add("RESULT ok")
             $receipt.Add("protocol=spartan")

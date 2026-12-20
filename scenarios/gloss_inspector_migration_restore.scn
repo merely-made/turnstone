@@ -1,4 +1,3 @@
-# Run against the same profile as gloss_inspector_migration.scn.
 settle 30
 assert pane gloss
 assert pane inspector

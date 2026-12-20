@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Navigation and explicit assertion edits over the workspace graph.
 use crate::{action::Effect, app::App, panes::GraphId};
 use cartography::canvas::Canvas;
 use kernel::graph::{Graph, RelationClaim};
@@ -157,8 +153,6 @@ impl App {
                 return Some(graph);
             }
         }
-        // A Surface UUID can occur in more than one loaded graph. Without a
-        // pane owner a write needs one unambiguous runtime.
         let mut owners = self
             .graph_runtimes
             .iter()
@@ -273,8 +267,6 @@ impl App {
                     return false;
                 }
             }
-            // Admission above resolved this exact held handle and both endpoints
-            // against the live graph. No other writer runs within this edit.
             graph.withdraw_semantic_assertion_for_pair(from, to, &assertion.id)
         });
         if changed {

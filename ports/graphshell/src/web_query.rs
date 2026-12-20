@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The query page (graphshell:mere-cli D21): join the host a `mere serve
-//! --via webrtc` invite names, read the one query it grants, and show the
-//! rows as a table. The session rules are graphshell-client's
-//! `RemoteSession::querying`; the link is `web_rtc_link`'s.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -17,7 +6,6 @@ use web_sys::{Document, HtmlElement};
 
 use crate::web_rtc_link::{self, LiveRemote, RemoteHost};
 
-/// What the page keeps: the joined remote, and a status from before it.
 struct QueryPage {
     document: Document,
     live: Option<LiveRemote>,
@@ -31,7 +19,6 @@ impl QueryPage {
             .and_then(|element| element.dyn_into::<HtmlElement>().ok())
     }
 
-    /// Mirror the session into `#status` and `#rows`.
     fn render(&self) {
         let status = self
             .live
@@ -97,8 +84,6 @@ impl RemoteHost for QueryPage {
     }
 }
 
-/// Join and read `query`; the page shows progress in `#status` and the rows
-/// in `#rows`.
 pub(crate) fn start(signal_url: String, invite: Option<String>, query: String) -> Result<(), String> {
     let document = web_sys::window()
         .and_then(|window| window.document())

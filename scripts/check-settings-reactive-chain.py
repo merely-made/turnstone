@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Verify a Turnstone diagnostics.json reactive causal chain without mutation.
-
-Produce the export with a headed run of scenarios/settings_reactive.scn, using a fresh
-TURNSTONE_ROOT, a TURNSTONE_CAPTURE_DIR, and TURNSTONE_DIAGNOSTIC_RECORDS=65536 and
-TURNSTONE_DIAGNOSTIC_BYTES=33554432. Then pass <capture dir>/diagnostics.json here.
-The coverage counters stay clean when renderer work escapes its scope; this chain does not.
-"""
 from __future__ import annotations
 
 import argparse
@@ -14,6 +7,14 @@ import sys
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
+
+CLI_DESCRIPTION = """Verify a Turnstone diagnostics.json reactive causal chain without mutation.
+
+Produce the export with a headed run of scenarios/settings_reactive.scn, using a fresh
+TURNSTONE_ROOT, a TURNSTONE_CAPTURE_DIR, and TURNSTONE_DIAGNOSTIC_RECORDS=65536 and
+TURNSTONE_DIAGNOSTIC_BYTES=33554432. Then pass <capture dir>/diagnostics.json here.
+The coverage counters stay clean when renderer work escapes its scope; this chain does not.
+"""
 
 
 def fail(message: str) -> None:
@@ -65,7 +66,7 @@ def event_of(record: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("diagnostics", type=Path, help="exported diagnostics.json")
     parser.add_argument("--receipt", type=Path, help="optional path for the JSON verification receipt")
     parser.add_argument("--dependency-id", type=int, help="require a specific fixed owner domain id")
@@ -212,8 +213,6 @@ def main() -> int:
             if type(store_loss.get(field)) is not int or store_loss[field] != 0:
                 fail(f"store loss {field} must be exactly zero")
 
-        # Build causal edges only from collector-resolved edges, whose exact
-        # child/parent record references are checked against retained records.
         parents: dict[tuple[int, int], list[tuple[str, tuple[int, int]]]] = defaultdict(list)
         for index, resolution in enumerate(resolutions):
             child = producer_ref(resolution.get("child"), f"resolution[{index}].child")
@@ -250,8 +249,6 @@ def main() -> int:
             ]
 
         def path_to_capture(invalidated: tuple[int, int]) -> tuple[tuple[int, int], list[tuple[int, int]]] | None:
-            # A capture points to the most recent invalidation or to one or
-            # more merged-input records which point back with coalesced_from.
             for capture in decisions_by_kind.get("composition_input_captured", []):
                 for relation, parent in parents.get(capture, []):
                     if relation != "captured_from":
@@ -314,8 +311,6 @@ def main() -> int:
             "renderer_style_completed", "renderer_layout_completed", "renderer_paint_completed",
             "host_frame_submitted",
         ]
-        # Capture may have intermediate merged nodes. Keep them in output but
-        # check each selected node's actual type against its known reference.
         selected = list(dict.fromkeys(selected))
         terminal_by_kind = {decisions[ref].get("kind"): ref for ref in selected}
         for kind in required_kinds:
@@ -391,7 +386,7 @@ def main() -> int:
         }
         receipt["resolution_records_checked"] = len(resolutions)
         receipt["qualified"] = True
-    except Exception as exc:  # a failed verifier still writes a useful receipt
+    except Exception as exc:
         receipt["errors"].append(str(exc))
 
     rendered = json.dumps(receipt, indent=2, sort_keys=True)

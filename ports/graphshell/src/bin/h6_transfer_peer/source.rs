@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! H6 source: prepare one transfer and keep it alive across three admissions.
-
 use graphshell::product::ProductHost;
 use personae::delegation::Issue;
 use std::path::Path;
@@ -85,10 +77,6 @@ pub(crate) async fn serve(
     )
     .map_err(|error| error.to_string())?;
 
-    // Spelled out rather than `{:x}`: on the digest 0.11 row a digest is a
-    // `hybrid_array::Array`, which has no `LowerHex` impl. Same shape as
-    // `transfer::hex_digest`, which this bin cannot reach (a bin links the
-    // library as an external crate, and that helper is private to it).
     let sha256: String = Sha256::digest(&file_bytes)
         .iter()
         .map(|byte| format!("{byte:02x}"))

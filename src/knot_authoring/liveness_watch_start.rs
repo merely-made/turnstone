@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl LivenessWatch {
@@ -44,8 +41,6 @@ impl LivenessWatch {
                             sent
                         })
                         .unwrap_or(0);
-                    // Nobody is reading this document yet, so there is nothing
-                    // to tell; keep watching rather than declaring to no one.
                     if sent == 0 {
                         continue;
                     }
@@ -61,7 +56,6 @@ impl LivenessWatch {
         watch
     }
 
-    /// The hub completed a round trip, or is about to start one.
     pub(super) fn heard(&self) {
         if let Ok(mut last) = self.heard.lock() {
             *last = Instant::now();

@@ -1,4 +1,3 @@
-# The loopback runner supplies the response, parser names, and request counts.
 settle 30
 key escape
 resize 1180 940
@@ -27,7 +26,6 @@ assert snap browser-current-engine == ${TURNSTONE_PACK_PARSER}
 assert a11y link: ${TURNSTONE_PACK_FIRST_LINK} >> link: ${TURNSTONE_PACK_SECOND_LINK}
 capture 01_parser_live
 
-# Changing the other parser leaves the current view running.
 act id:pane:settings
 settle 10
 act Maximize pane
@@ -43,8 +41,6 @@ assert snap browser-current-engine == ${TURNSTONE_PACK_FALLBACK}
 capture 02_target_parser_off
 settle 45
 
-# Enabling the pack parser makes the saved pin selectable again without
-# replacing the live fallback.
 click surface:settings role:button @aria-label=${TURNSTONE_PACK_TARGET}, This session, On
 settle 10
 assert snap browser-current-engine == ${TURNSTONE_PACK_FALLBACK}

@@ -1,33 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Arrange pane: the graph's arrangement and its physics, as controls.
-//!
-//! The native counterpart of the web host's arrangement-and-physics section,
-//! which calls the same `cartography::canvas::physics_controls` actions and labels
-//! its canvas verbs with `CanvasCommand::label`: one
-//! choice row for the arrangement (the canvas's analytic strategies, or
-//! Free — physics alone), one for the physics **law**, a toggle per
-//! **overlay**, a choice for each attribute **source** (what Kinds reads a
-//! kind from, what Orbit and the hub overlays weigh by, what Depth reads
-//! depth from), and a choice for the named **profile**. The composing
-//! sections (role, two-law mix, grouping, two-stage schedule, speed) live in
-//! `compose`. Every row is a
-//! shared `cambium::setting_row` over a spec built from the canvas
-//! catalogs, so the plain names live in one place and a catalog change
-//! reaches this pane without an edit here.
-//!
-//! An applied value leaves the pane as an [`ArrangeIntent`], which the shell
-//! lowers to the same [`Action`] the command palette's `Physics:` /
-//! `Overlay:` / `Profile:` rows fire — the pane and the palette are two
-//! doors onto one spine, which is what lets a self-drive receipt act by
-//! label and read the pane's rows back. The pane holds no truth of its own
-//! beyond the composing forms' unapplied drafts: [`ArrangePane::sync`]
-//! mirrors the active canvas each frame.
-
 mod compose;
 
 use std::cell::RefCell;
@@ -51,10 +21,8 @@ use surface_api::settings::{
 use crate::action::Action;
 use crate::app::App;
 
-/// The arrangement choice's id for "no analytic arrangement": physics alone.
 pub const FREE_LAYOUT_ID: &str = "free";
 
-/// The canvas verbs the pane offers as buttons, in the order it shows them.
 const VERBS: [CanvasCommand; 8] = [
     CanvasCommand::ResetToSeed,
     CanvasCommand::SetSeed,
@@ -66,13 +34,9 @@ const VERBS: [CanvasCommand; 8] = [
     CanvasCommand::ToggleTerritory,
 ];
 
-/// What an Arrange interaction produces. Ids, never labels: the shell lowers
-/// each to an [`Action`] through [`ArrangeIntent::into_action`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum ArrangeIntent {
-    /// An arrangement id from the canvas catalog, or [`FREE_LAYOUT_ID`].
     SetLayout(String),
-    /// One of [`VERBS`].
     Verb(CanvasCommand),
     SetRole(String),
     SetRoleGroups(String),
@@ -92,12 +56,9 @@ pub enum ArrangeIntent {
     ApplyProfile(String),
 }
 
-/// The mirrored canvas choice, refreshed by [`ArrangePane::sync`].
 #[derive(Clone, Debug, PartialEq)]
 struct Choice {
     layout: String,
-    /// What the canvas authored for the composing fields: the roles, the
-    /// speed and the mix, grouping and schedule.
     readback: Readback,
     status: Option<String>,
     refusal: Option<String>,
@@ -108,10 +69,7 @@ struct Choice {
 
 struct ArrangeState {
     choice: Choice,
-    /// The composing fields: the model, with the values the pane holds
-    /// between presses.
     form: PhysicsForm,
-    /// Why the last press made no request, until the next one does.
     form_note: String,
     viewport_w: f32,
     viewport_h: f32,
@@ -121,14 +79,11 @@ type ArrangeView = Box<dyn AnyView<ArrangeState, ArrangeIntent, GenetCtx, GenetE
 type ArrangeRunner =
     GenetAppRunner<ArrangeState, fn(&ArrangeState) -> ArrangeView, ArrangeView, ArrangeIntent>;
 
-/// The Arrange pane: a retained cambium runner over the active canvas's
-/// arrangement and physics choice. Held by the shell like the other panes.
 pub struct ArrangePane {
     dom: DomHandle,
     runner: ArrangeRunner,
     scroll: crate::ui::PaneScroll,
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 

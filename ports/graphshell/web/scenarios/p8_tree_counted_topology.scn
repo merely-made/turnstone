@@ -1,6 +1,3 @@
-# Extended to join path readback and endpoint execution in the existing inspector.
-# Dedicated retained origin/profile using the P7 promoted-link fixture.
-# tree.html?app=local&fixture=promoted-link&scenario=scenarios/p8_tree_counted_topology.scn
 click role:button Fit graph
 settle 2
 assert snap storage-reopened == false
@@ -11,8 +8,6 @@ assert snap link-rest-source-assertion-ids ~ fixture:p7:collection-independent
 assert snap promoted-link-count == 0
 remember p8-source-before
 
-# Pair inspection reads the same relation rows that currently feed the
-# controller. The two Surface reasons and Resource control form three slots.
 click-link-rest a1-b1 surface
 settle 2
 assert snap link-inspector-open == true
@@ -69,8 +64,6 @@ assert snap dynamics-inspector-pair-topology-rows ~ "stratum":"resource"
 reveal .tree-dynamics
 capture p8_pair_topology_initial
 
-# Hiding one exact reason changes only this view's counted input. It does not
-# mutate the held source or the sibling reason / Resource link.
 reveal role:button Hide this assertion from the view
 click-link-rest-assertion fixture:p7:collection-primary hide
 settle 120
@@ -88,8 +81,6 @@ same p8-source-before link-rest-graph-revision
 reveal .tree-dynamics
 capture p8_pair_topology_exact_reason_hidden
 
-# Restore the view input, then separately exercise author-authorized source
-# withdrawal. The independent reason and frozen promoted copy must survive.
 reveal role:button Show hidden assertions
 click role:button Show hidden assertions
 settle 120

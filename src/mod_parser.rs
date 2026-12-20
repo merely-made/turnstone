@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The dispatching engine for parser mods (mod projects MP7, D38 to D43).
-//!
-//! One engine, registered at startup, serves every installed parser: at spawn
-//! it finds the project that takes the page's media type, hands it the fetched
-//! bytes, and renders the `EngineDocument` it returns as any other smolweb
-//! document. Installing a parser takes effect without a restart, because the
-//! lookup is at spawn.
-
 use std::sync::Arc;
 
 use inker::{
@@ -20,15 +9,10 @@ use netrender::Scene;
 
 use crate::mod_projects::{ModProjectHost, ParseRefusal};
 
-/// The one engine id every mod-parsed page routes to.
 pub const ENGINE_ID: &str = "turnstone.mod-parser";
 
-/// Media types the built-in engines take whatever the content-type rules say.
 const HTML_TYPES: [&str; 2] = ["text/html", "application/xhtml+xml"];
 
-/// Whether a built-in engine already claims `media_type` (D39): a content-type
-/// rule of the app's policy, or HTML. A parser mod takes such a type only when
-/// the user turned it on for that type.
 pub fn builtin_claims(media_type: &str) -> bool {
     let Some(media) = mod_host::normalize_media_type(media_type) else {
         return false;
@@ -40,7 +24,6 @@ pub fn builtin_claims(media_type: &str) -> bool {
             .any(|rule| rule.matches_content_type(&media))
 }
 
-/// The installed parser to route a page of `content_type` to, if one takes it.
 pub fn route(mods: &ModProjectHost, content_type: Option<&str>) -> Option<String> {
     let media = mod_host::normalize_media_type(content_type?)?;
     mods.route_for(&media, builtin_claims(&media))
@@ -83,7 +66,6 @@ impl SessionEngine<Scene> for ModParserEngine {
             .ok_or_else(|| fail("a mod parser requires a host-fetched body".into()))?;
         let page = match mods.parse_page(&id, &media, bytes, &request.address) {
             Ok(page) => page,
-            // A refusal or a trap is a page that says which mod and why (D41).
             Err(refusal) => {
                 let verb = if refusal.why.starts_with("trapped") { "trapped in" } else { "refused by" };
                 mods.note_parsed(
@@ -116,8 +98,6 @@ impl SessionEngine<Scene> for ModParserEngine {
     }
 }
 
-/// The page a refusal or a trap leaves behind: it names the mod, says why, and
-/// gives the address and media type the mod was handed.
 fn error_document(refusal: &ParseRefusal, address: &str, media: &str) -> EngineDocument {
     let text = |t: String| vec![InlineSpan::Text(t)];
     EngineDocument {
@@ -142,9 +122,6 @@ fn error_document(refusal: &ParseRefusal, address: &str, media: &str) -> EngineD
     }
 }
 
-/// D43: an image on the page's own origin loads under the usual caps; one on
-/// another origin loads only when the mod holds the network grant, and
-/// otherwise reads as its alt text. A URL that does not resolve is foreign.
 pub(crate) fn restrict_images(blocks: &mut [Block], page: &str, foreign_allowed: bool) {
     let base = url::Url::parse(page).ok();
     for block in blocks {
@@ -165,7 +142,6 @@ fn restrict_block(block: &mut Block, base: Option<&url::Url>, foreign_allowed: b
                 let text = if alt.trim().is_empty() { "image".to_string() } else { alt.clone() };
                 *block = Block::Paragraph { spans: vec![InlineSpan::Text(text)] };
             } else if let Some(base) = base {
-                // The resolved address, so the fetch needs no further base.
                 if let Ok(resolved) = base.join(url) {
                     *url = resolved.to_string();
                 }
@@ -323,7 +299,6 @@ body
         assert!(none.contains("no installed parser mod takes application/x-other"), "{none}");
         let no_bytes = SessionSpawnRequest::new("http://a/").with_content_type(NOTES);
         assert!(refusal(&engine, &no_bytes).contains("host-fetched body"));
-        // Installing is at spawn: an engine with no host refuses plainly.
         assert!(refusal(&ModParserEngine::new(None), &request(NOTES, b"x")).contains("not available"));
     }
 

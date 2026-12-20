@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tile commands the browser chords run (synthesis plan D12 to D14).
-
 use uuid::Uuid;
 
 use super::App;
@@ -10,9 +5,6 @@ use crate::action::{Action, Effect};
 use crate::surface::FocusTarget;
 
 impl App {
-    /// Open the Omnibar on the page the pill names, whatever holds focus, so
-    /// its address is edited in place (D26, D27). Reopening an open line
-    /// keeps the page it started from.
     pub(super) fn open_address_line(&mut self, command: bool) -> Vec<Effect> {
         let focus = self.focus;
         let reopened = focus == FocusTarget::Chrome;
@@ -25,7 +17,6 @@ impl App {
         if !command {
             self.omnibar.page = page;
             self.omnibar.web = Some(self.web_lane(page.is_some()));
-            // The line holds the pill's address, selected (D23).
             if let Some((_, address)) = held {
                 self.omnibar.cursor = address.len();
                 self.omnibar.text = address;
@@ -36,18 +27,13 @@ impl App {
         effects
     }
 
-    /// Open the Omnibar for an address that gets its own tile.
     pub(super) fn open_new_tile(&mut self) -> Vec<Effect> {
         let effects = self.open_omnibar(false);
         self.omnibar.new_tile = true;
-        // A new tile reads as a page for what Enter does.
         self.omnibar.web = Some(self.web_lane(true));
         effects
     }
 
-    /// The page `owner`'s Workbench shows now: what the pane itself published,
-    /// before the selection of the Map it follows.
-    /// Plain-text Enter for the focus the address line opened from (D18).
     fn web_lane(&self, from_page: bool) -> crate::ui::web_search::WebLane {
         crate::ui::web_search::WebLane::resolve(&self.shell_chrome_config().omnibar, from_page)
     }
@@ -64,7 +50,6 @@ impl App {
             .or_else(|| self.graph_pane_focused_member(owner))
     }
 
-    /// Activate the tile after (or before) the active one in layout order.
     pub(super) fn cycle_tile(&mut self, back: bool) -> Vec<Effect> {
         let Some(owner) = self.workbench_owner_pane() else {
             return vec![Effect::Redraw];
@@ -80,7 +65,6 @@ impl App {
     }
 }
 
-/// The entry beside `active`, wrapping; the first when `active` is not listed.
 fn neighbour(order: &[Uuid], active: Option<Uuid>, back: bool) -> Option<Uuid> {
     let len = order.len();
     let Some(index) = active.and_then(|active| order.iter().position(|member| *member == active))
@@ -142,7 +126,6 @@ mod tests {
         assert_eq!(app.focus, focus, "focus returns to the page");
         assert!(app.focused_can_back(), "Back returns to the page left behind");
 
-        // From Map the selected node is the pill's page, replaced the same way.
         let map = FocusTarget::Graph(app.default_graph_pane());
         app.focus = map;
         app.update(Action::OmnibarOpen { command: false });
@@ -153,7 +136,6 @@ mod tests {
         assert_eq!(graph.get_node_by_id(member).unwrap().1.url(), "https://third.test/");
         assert_eq!(app.focus, map, "focus returns to Map");
 
-        // A new tile adds a node whatever the pill shows.
         app.update(Action::NewTile);
         app.update(Action::OmnibarInsert("https://fourth.test/".into()));
         app.update(Action::OmnibarCommit);
@@ -177,7 +159,6 @@ mod tests {
         chrome.omnibar.search = Some("duckduckgo".into());
         app.set_shell_chrome_config(chrome);
 
-        // With no page current the map leads and the web row trails.
         assert!(app.browser_command_target().is_none());
         app.update(Action::OmnibarOpen { command: false });
         app.update(Action::OmnibarInsert("owls".into()));
@@ -188,7 +169,6 @@ mod tests {
         let member = app.graph_runtimes.focused_member().unwrap();
         let count = app.graph_runtimes.graph().node_count();
 
-        // On a page the web row leads, and Enter replaces the page with the search.
         let focus = FocusTarget::Content {
             node: member,
             appearance: crate::surface::SurfaceId::content(member),
@@ -205,7 +185,6 @@ mod tests {
             "https://duckduckgo.com/?q=barn+owls"
         );
 
-        // A typed address leads from a page, and the web row trails it.
         app.focus = focus;
         app.update(Action::OmnibarOpen { command: false });
         app.update(Action::OmnibarInsert("example.test".into()));
@@ -256,31 +235,26 @@ mod tests {
         assert!(app.omnibar.all_selected);
         assert!(app.omnibar.suggestions.is_empty(), "quiet until edited");
 
-        // Typing replaces the address.
         app.update(Action::OmnibarChar('o'));
         assert_eq!(app.omnibar.text, "o");
         assert!(!app.omnibar.all_selected);
         assert!(!app.omnibar.suggestions.is_empty());
 
-        // Backspace clears it.
         open(&mut app);
         app.update(Action::OmnibarBackspace);
         assert_eq!(app.omnibar.text, "");
 
-        // An arrow key drops into it for editing.
         open(&mut app);
         app.update(Action::OmnibarCaret(CaretMove::Left));
         assert_eq!((app.omnibar.text.as_str(), app.omnibar.cursor), ("https://first.test/", 0));
         assert!(!app.omnibar.all_selected);
 
-        // From Map the selected node is the pill's page, held the same way.
         app.update(Action::OmnibarClose);
         app.focus = FocusTarget::Graph(app.default_graph_pane());
         app.update(Action::OmnibarOpen { command: false });
         assert_eq!(app.omnibar.text, "https://first.test/");
         assert!(app.omnibar.all_selected);
 
-        // With no page current the line opens empty.
         let mut empty = App::test_stub();
         empty.update(Action::OmnibarOpen { command: false });
         assert_eq!(empty.omnibar.text, "");

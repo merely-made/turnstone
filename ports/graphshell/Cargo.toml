@@ -38,46 +38,23 @@ required-features = ["moot-resources"]
 
 [features]
 link-inspection = ["graphshell-host/link-inspection"]
-# Replay a browser capture delivery into a fresh in-memory host and print the
-# captured graph as a host dataset (`browsing-host-dataset`).
 browsing-dataset = ["web", "dep:pollster"]
-# One holder-owned graph with an explicitly invited guest.
 coop = ["native", "web", "muniment/redb", "dep:pollster", "graphshell-client/pump", "graphshell-host/coop"]
 coop-window = ["coop", "dep:cambium-desktop", "dep:mien", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
-# One mapping from a surface theme to the sheet painter's roles (`sheet_theme`), for every pane that paints a guest sheet.
 sheet-theme = ["dep:sheet-leaf", "sheet-leaf/surface-theme", "dep:vector-sheet", "dep:cartography"]
 editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:serde", "dep:uuid", "uuid/v4"]
 query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
-# Goal-directed traversal over retained page text and the graph's links: the
-# native goal surface (`goal_surface`). Lexical, model-free; reads, never fetches.
 goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
-# Opt-in model assessor (Eidetic S3 over ESP/Burn, CPU) for the goal surface on
-# native hosts. Off by default and not part of any web build: the browser
-# executor for the model is an open question. The model folder is local and
-# never downloaded.
 goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
-# Finite headed native proof of the goal surface on the shared Cambium host.
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
 moot-resources = ["web", "webrtc-join", "dep:cambium", "dep:moot", "dep:gemot", "dep:eidetic", "dep:muniment"]
 default = ["native", "image-decode", "document-layout", "retained-content", "physics-engine"]
-# The canvas's and the board's force engine in this process. The browser
-# viewer's main module leaves it off and runs physics in a Worker; every other
-# host that names this crate without its defaults lists it.
 physics-engine = ["cartography?/physics-engine", "graphshell-host/physics-engine"]
-# Document-capable hosts retain Platen's document producer. Activating this
-# feature also activates the optional dependency before forwarding the feature.
 document-layout = ["dep:platen", "platen/document-layout"]
-# The retained workspace and its acknowledged editing lifecycle belong to
-# product hosts, not the read-only browser viewer.
 workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor", "scenograph/editor"]
-# Retained document sessions belong to the application host, not the read-only
-# graph viewer. Product web builds opt in explicitly; native defaults retain it.
 retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:gather", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
-# Forwards genet-livery's image decoding (mer3ly Ruling 111); on by default.
 image-decode = ["cambium-rootstock?/image-decode", "cartography?/image-decode", "pelt-core?/image-decode"]
-# Existing admitted sessions, transports, Personae composition, and receipt
-# binaries. This remains the default so current native callers keep working.
 native = [
     "webrtc-join",
     "dep:blake3",
@@ -109,29 +86,10 @@ native = [
     "dep:webrtc-carrier",
     "dep:zeroize",
 ]
-# The live WebRTC lane: the join sequence over a real carrier and the pump
-# that presents its frames as the session stream. Separate from `native`
-# because it is what pulls str0m and the carrier's own tokio driver into the
-# build — every native Graphshell that is not yet serving browser joins keeps
-# not paying for them. The C4a fixture and its tests require this feature.
 webrtc-session = ["native", "webrtc-join", "webrtc-carrier/native", "graphshell-host/webrtc-session"]
 
-# The headed W1 fixture can serve Distillery's read-only Chronicle over the
-# existing WebRTC door. It remains opt-in so the ordinary C4 live-board host
-# does not acquire Distillery's product dependency cone.
 distillery-chronicle-fixture = ["webrtc-session", "dep:distillery", "dep:mesh"]
 
-# The joining side of the WebRTC door, buildable for `wasm32-unknown-unknown`:
-# the peer sequence, the wire both sides share, and the door's client
-# functions. No runtime, no transport, no carrier beyond its Wasm-clean core.
-# `webrtc-session` implies it. A wasm build also needs
-# `--cfg getrandom_backend="wasm_js"` in the target's rustflags — see
-# personae's `Cargo.toml` (in merely-made/dramatis) for why that cannot live here.
-# The browser's glue over the join: a `BrowserInitiator` as the join's frame
-# channel and the NDJSON session over its frames. wasm32 only in effect — the
-# carrier's `browser` adapter declares its JS bindings for that target alone,
-# so enabling this natively activates nothing, and the module is gated to the
-# target as well.
 webrtc-browser = ["webrtc-join", "webrtc-carrier/browser"]
 
 webrtc-join = [
@@ -142,33 +100,14 @@ webrtc-join = [
     "dep:webrtc-carrier",
 ]
 
-# C4a's composition receipt: the join, admission, pump, serve loop and the
-# event-driven client over one real loopback WebRTC pair. `required-features`
-# rather than a cfg inside, so a default `cargo test` never reaches the file.
-
-# The browser reference-host cone. H0 proves the dependency boundary; H1 adds
-# the local Mere host adapter on top of this selected graph + canvas surface.
-#
-# Holds no browser API of its own. The wasm presenter that consumes this cone
-# is the separate `graphshell-web` crate (`web/Cargo.toml`, whose `[lib] path`
-# is `src/web.rs`), and it names its own JS bindings; the IndexedDB backend it
-# stores through belongs to muniment, beside the redb and zip realizations.
-# The web host's canvas and remote board stage repulsion on the page's GPU
-# (physics catalog plan, P5c; the canvas's `gpu`, ruled 2026-10-02).
 canvas-gpu = ["web", "cartography/gpu", "graphshell-host/board-gpu"]
 web = [
     "link-inspection",
-    # The remote board the browser pages draw (stack lift plan, P10).
     "graphshell-host/board",
-    # The mere endpoint closure (engine split D68).
     "graphshell-host/mere-host",
-    # Promoted links name Cambium's link-member target; the web crate links
-    # Cambium anyway, so the viewer pays nothing for it.
     "dep:cambium",
     "dep:hest",
     "dep:async-trait",
-    # The canvas's producer semantics for a screen reader (`canvas_reader`;
-    # dynamics grammar plan, F67).
     "dep:cambium-rootstock",
     "dep:hodograph",
     "dep:periplus",
@@ -177,8 +116,6 @@ web = [
     "dep:mere",
     "dep:cartography",
     "dep:pictograph",
-    # The mere route's wire vocabulary `mere_host` serves (`mere-overmap`
-    # without its view).
     "dep:mere-overmap",
     "dep:muniment",
     "dep:pandect",
@@ -190,18 +127,9 @@ web = [
     "dep:uuid",
     "dep:url",
 ]
-# A bounded app-core host dialect over a disclosed capsule collection. Pack
-# verification is portable; the browser owns worker execution and its view.
 applets = ["web", "eidetic/pack-signing", "dep:personae"]
-# Native owner composition for admitted Moot resource readings. This does not
-# enter the ordinary browser cone or install an application activity owner.
-# Finite native owner-composition proof; ordinary consumers need no window or
-# fixture dependencies. It installs neither peer services nor an activity owner.
 moot-resource-proof = ["moot-resources", "dep:cambium-desktop", "dep:mien", "dep:proofs", "dep:servitor", "dep:tokio", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
-# The G5 and H6 peer probes: native, with the overlay for mDNS discovery.
 peer-probes = ["native", "dep:murm-sync"]
-# Native device-agent composition for H7 personal graph synchronization. The
-# browser/PWA reaches this authority through its admitted device session.
 personal-sync = [
     "native",
     "web",
@@ -237,9 +165,7 @@ netrender = { workspace = true, optional = true }
 mere-lanes = { workspace = true, features = ["retained-clips"], optional = true }
 mere-view = { workspace = true, default-features = false, optional = true }
 hest = { workspace = true, optional = true }
-# A node that names a correspondent opens Comms (`comms_open`); the model alone, no adapters.
 comms = { workspace = true, optional = true }
-# The check conclusions and faults, named directly (insigne proofs plan, B).
 insigne = { workspace = true, features = ["verify"] }
 async-trait = { version = "0.1", optional = true }
 cambium-embed = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["egui", "iced"], optional = true }
@@ -251,32 +177,18 @@ distillery = { workspace = true, optional = true }
 eidetic = { workspace = true, optional = true }
 graphshell-client.workspace = true
 graphshell-endpoint.workspace = true
-# Mere's side of the protocol: the application door client and identity profile.
 graphshell-door.workspace = true
-# The serving half (stack lift plan, L2): admission, the session loop, the
-# catalog and the projection host. `native` and the WebRTC features name its
-# halves; with none, it is the fixture endpoints the web tests use.
 graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 chirograph.workspace = true
 kernel = { workspace = true, optional = true }
-# The names the kernel re-exported from the engine, at their home (D141).
 mere = { workspace = true, optional = true }
-# The graph canvas (engine split D38: `cartography::canvas`); pictograph for
-# the authored symbols.
 cartography = { workspace = true, features = ["canvas"], optional = true }
 pictograph = { workspace = true, optional = true }
-# The mere route's wire vocabulary (stack lift plan L14). Turnstone hosts the native route pane.
 mere-overmap = { workspace = true, optional = true }
 mesh = { workspace = true, optional = true }
 muniment = { workspace = true, optional = true }
-# The session core. MereHost's truth is a pandect GraphSession in the browser
-# too, so it sits here rather than in the native-only table (reservoir plan
-# §7 item 26).
 pandect = { workspace = true, optional = true }
-# The session methods and surface readers over the kernel graph (engine split
-# D256, D267).
 incipit-session = { workspace = true, optional = true }
-# The view state MereHost reads and writes through the session (engine split D78).
 incipit = { workspace = true, features = ["view", "graph"], optional = true }
 sporran = { workspace = true, optional = true }
 platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, optional = true }
@@ -292,16 +204,9 @@ tabard = { workspace = true }
 sha2 = { workspace = true, optional = true }
 uuid = { workspace = true, features = ["v5"], optional = true }
 url = { version = "2", optional = true }
-# The DOM walk guest-page mentions read at spawn (`retained_content::mentions`).
 layout_dom_api = { workspace = true, optional = true }
 
-# Wasm-clean, and declared here rather than in the native-only table below so
-# the browser build can reach them: the identity core (`personae` without
-# `agent`), Notochord's decision core and the carrier's Wasm-clean core.
-# `transport` stays native-only: it is iroh and tokio.
 notochord = { workspace = true, features = ["tokio"], optional = true }
-# Declared with default features only: a wasm feature enabling this
-# dependency gets the identity core alone.
 personae = { workspace = true, optional = true }
 webrtc-carrier = { workspace = true, optional = true }
 
@@ -318,28 +223,14 @@ cambium = { workspace = true, optional = true }
 moot = { package = "mere-moot", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["resource-owner"], optional = true }
 gemot = { workspace = true, optional = true }
 blake3 = { workspace = true, optional = true }
-# The identity read model and intents (`identity`, `identity_projection`).
-# Graphshell no longer links castellan (dramatis repo plan, D4, D15): its
-# doors serve whatever `native::resident_identity::ResidentIdentity` djinn
-# hands them, and applications reach custody through
-# `graphshell_door::custody_client`.
 dramatis = { workspace = true, optional = true }
 p2panda-core = { package = "p2mere-core", version = ">=0.13.0", optional = true }
-# The C4 host's fresh identity seed (`src/bin/c4_webrtc_host.rs`).
 getrandom = { version = "0.4", optional = true }
 stickleback = { workspace = true, optional = true }
 tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"], optional = true }
 tracing = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
-# G5d: the projection carrier. `notochord` brings in the one audited
-# `AcceptedSession -> SessionFacts` adapter (Notochord N1) so this port does
-# not hand-build carrier facts of its own.
 transport = { workspace = true, features = ["notochord"], optional = true }
-# C2: the WebRTC door's core types — `InviteV1`, `LinkChallenge`, and the three
-# signing-byte domains the host and browser both compute over. Default
-# features only: the door is sans-I/O and wants the Wasm-clean core, not the
-# `native` str0m adapter, which the dev-dependency below turns on for the
-# loopback integration test alone.
 zeroize = { version = "1", optional = true }
 
 [[bin]]
@@ -390,33 +281,15 @@ required-features = ["native"]
 [dev-dependencies]
 chacha20poly1305 = "0.11"
 scenograph = { workspace = true, features = ["editor"] }
-# The real Lua request batch is received by the same viewer adapter as Mandrake.
 script-didge = { workspace = true }
-# Tests and examples bind throwaway identities (vault lock plan, ruling 96).
 transport = { workspace = true, features = ["test-identity"] }
-# Co-op tests sign as an in-memory owner (stack-lift D4: tests only).
 graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-signer", "test-support"] }
-# The native accessibility receipt (dynamics grammar plan, F67): the canvas's
-# producer semantics through cambium-winit-a11y's AccessKit lowering, driven
-# by the headless harness, its view built with Cambium, the tree read in
-# AccessKit's own types.
 cambium = { workspace = true }
-# W1's integration receipt drives the actual Distillery Chronicle endpoint.
-# Distillery depends on Mere's substrate, not Graphshell, so this test-only
-# edge does not enter the product dependency graph.
 distillery.workspace = true
 mesh.workspace = true
-# The C0 acceptance fixture derives its shared link the way the real carrier
-# does rather than pasting a constant, so a change to the transcript encoding
-# fails that test too. C2 adds the `native` feature on top: the door's own
-# integration test drives a real str0m loopback so the link challenge binds
-# fingerprints from a DTLS handshake that actually ran, not fabricated ones.
 webrtc-carrier = { workspace = true, features = ["native"] }
 pollster = "1"
 tempfile = "3"
-# `process` is the C4a signaling receipt: it spawns the fixture *binary* and
-# reads its stdout, because "the pieces compose in-process" and "the binary a
-# headed run launches works" are different claims.
 tokio = { version = "1", features = [
     "io-util",
     "macros",
@@ -427,12 +300,8 @@ tokio = { version = "1", features = [
     "time",
 ] }
 
-# These fixtures lower into the native AccessKit host, not the browser mirror.
-# Cargo's browser cone includes dev dependencies, so keep this lane scoped.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-# The identity-cards projection, built live from the resident (engine split D119): a dev edge only.
 mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
-# Raw facet-store access for tests that build a graph checked open would refuse.
 kernel = { workspace = true, features = ["fixtures"] }
 muniment = { workspace = true, features = ["redb"] }
 servitor.workspace = true
@@ -449,13 +318,10 @@ name = "c4_webrtc_host"
 path = "src/bin/c4_webrtc_host.rs"
 required-features = ["webrtc-session"]
 
-# The committed N4 receipt against `graphshell_host::policy_projection`.
 [[test]]
 name = "n4_owner_policy_receipt"
 required-features = ["native"]
 
-# The fixture binary driven through its own HTTP signaling: what an in-process
-# composition cannot claim about the binary a headed run actually launches.
 [[test]]
 name = "c4_host_signaling"
 required-features = ["webrtc-session"]

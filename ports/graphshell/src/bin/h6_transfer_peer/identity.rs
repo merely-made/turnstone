@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared identity and admission fixtures for the two-machine H6 proof.
-//!
-//! The connecting side derives the owner key so it can issue its own short
-//! grant. This proves carrier admission and revocation, not grant delivery.
-
 use personae::delegation::Issue;
 use std::time::{SystemTime, UNIX_EPOCH};
 

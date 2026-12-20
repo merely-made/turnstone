@@ -1,23 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! JSON-RPC framing and the two MCP eras.
-//!
-//! The current revision (2026-07-28) is stateless: every request carries its
-//! protocol version in `params._meta`, and `server/discover` replaces the
-//! handshake. Claude Code and Codex still open with `initialize`, so the server
-//! is dual-era (versioning page, "Backward Compatibility"): an `initialize`
-//! request selects legacy semantics for the process, and a request carrying
-//! the version key is served statelessly. Neither era changes what a method
-//! means here, only the envelope.
-
 use serde_json::{Value, json};
 
 pub const MODERN: &str = "2026-07-28";
-/// Handshake-era revisions this server will name in `initialize`, newest first.
 pub const LEGACY: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 
@@ -27,7 +10,6 @@ pub const INVALID_PARAMS: i64 = -32602;
 pub const INTERNAL: i64 = -32603;
 pub const UNSUPPORTED_VERSION: i64 = -32022;
 
-/// A JSON-RPC error, before it is given an id.
 #[derive(Debug)]
 pub struct RpcError {
     pub code: i64,
@@ -58,19 +40,12 @@ impl RpcError {
     }
 }
 
-/// Which envelope a request used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Era {
     Modern,
     Legacy,
 }
 
-/// The era of a non-handshake request, or the error that refuses it.
-///
-/// `legacy_open` is whether `initialize` has been answered. A request with no
-/// version key is served only after that; before it, the error names both ways
-/// in, since a client that cannot get a diagnostic out of a refusal has no
-/// fall-forward.
 pub fn era_of(params: &Value, legacy_open: bool) -> Result<Era, RpcError> {
     match params
         .pointer("/_meta")
@@ -96,8 +71,6 @@ pub fn supported_versions() -> Vec<&'static str> {
     std::iter::once(MODERN).chain(LEGACY).collect()
 }
 
-/// The version `initialize` answers: the client's own if this server speaks
-/// it, else the newest handshake-era one.
 pub fn negotiate_legacy(params: &Value) -> &'static str {
     let asked = params.get("protocolVersion").and_then(Value::as_str);
     LEGACY
@@ -107,7 +80,6 @@ pub fn negotiate_legacy(params: &Value) -> &'static str {
         .unwrap_or(LEGACY[0])
 }
 
-/// A result in the shape the request's era expects.
 pub fn complete(era: Era, mut result: Value) -> Value {
     if era == Era::Modern
         && let Some(object) = result.as_object_mut()
@@ -117,8 +89,6 @@ pub fn complete(era: Era, mut result: Value) -> Value {
     result
 }
 
-/// Whether a result may be cached by the client. Nothing here may: a mere's
-/// projection changes under other participants and the grant can lapse.
 pub fn uncacheable(era: Era, mut result: Value) -> Value {
     if era == Era::Modern
         && let Some(object) = result.as_object_mut()

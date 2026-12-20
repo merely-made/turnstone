@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn decode<const N: usize>(s: &str) -> Result<[u8; N], String> {
     if !s.is_ascii() || s.len() != N * 2 {
         return Err("invalid stored run identity".into());

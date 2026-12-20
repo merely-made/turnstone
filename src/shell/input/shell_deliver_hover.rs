@@ -1,23 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Route a pointer release to whatever the matching press captured (rung 5
-    /// slice B). The canvas gets a release only if its own press began the
-    /// gesture, so a content click never ends a canvas drag. Shared by winit
-    /// and the scenario runner.
 
-    /// Route a pointer move. Today only the divider drag consumes moves: while
-    /// a seam is captured, each move becomes a ratio through cambium's
-    /// `Split::ratio_at` over the split's own container rect, lowered as an
-    /// ordinary Action — the same spine as everything else.
-    /// Route a pointer move into the pane under it (pane pointer-move
-    /// routing): the swatch panes get their Enter/Leave hover transitions, so
-    /// the hover emphasis the component always supported finally lights up.
-    /// A move off a hovering pane delivers its Leave. Ephemeral, so it drives
-    /// the panes' semantic methods directly (the gesture law), never an Action.
     pub(in super::super) fn deliver_hover(&mut self, x: f32, y: f32) {
         let plan = self.surface_plan();
         let hit = crate::surface::hit_test(&plan, self.app.focus, x, y);
@@ -27,7 +11,6 @@ impl Shell {
         };
         let previous_pane = self.hovered_pane;
         let mut redraw = false;
-        // Leaving the previously hovered pane clears its emphasis.
         if let Some(prev) = self.hovered_pane
             && pane_hit != Some(prev)
         {
@@ -128,9 +111,6 @@ impl Shell {
             }
             return;
         }
-        // A workbench divider drag: the band's pair re-weights toward the
-        // pointer (host math over platen's N-ary fractions), lowered as an
-        // ordinary Action. The walk is pane-local; the origin converts.
         if let Some((div, origin)) = self.wb_divider_drag.clone() {
             let fractions =
                 crate::workbench_tiling::drag_fractions(&div, x - origin.0, y - origin.1);
@@ -200,8 +180,6 @@ impl Shell {
         }
     }
 
-    /// Hit the prepared document for this appearance, whose links are in
-    /// presentation coordinates. A surface-backed page owns its own pointer.
     pub(super) fn document_link_at(
         &mut self,
         node: uuid::Uuid,
@@ -305,11 +283,8 @@ impl Shell {
         }
     }
 
-    /// Focus loss cancels actual retained custody, without manufacturing Up.
     pub(in super::super) fn cancel_content_pointer(&mut self) {
         self.outer_capture = None;
-        // Retire host custody first: pool input synchronizes placements and
-        // may otherwise recursively discover the same invalid admission.
         let mut windows = vec![0];
         windows.extend(
             self.lens_windows

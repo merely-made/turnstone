@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cambium_rootstock::{
     PortableProducerError, ProducedScene, ProducedTexture, ProducerAction, ProducerContext,
@@ -15,8 +9,6 @@ use inker::{
     SessionPointerButton,
 };
 
-/// A retained Pelt document painted on the host device with private renderer
-/// quality state; its input and document ownership remain with Pelt.
 pub struct ContentProducer {
     slot: Rc<RefCell<ContentSlot>>,
     texture: Option<wgpu::Texture>,
@@ -27,7 +19,6 @@ pub struct ContentProducer {
     cue_host: Option<(genet_render_host::CoreGeneration, wgpu_cue::GpuHost)>,
 }
 impl ContentProducer {
-    /// Keys fit the host's 62-bit producer namespace and browser integer range.
     pub fn allocate_key() -> u64 {
         static NEXT: std::sync::atomic::AtomicU64 =
             std::sync::atomic::AtomicU64::new(0x0000_7065_0000_0000);
@@ -386,8 +377,6 @@ fn activate_semantic(slot: &mut ContentSlot, key: u64, action: &str) -> bool {
     true
 }
 
-// The shared control plane is the same retained receiver used by the native
-// view callbacks. The slot keeps its held resources and application authority.
 impl inker::webcue::Surface for ContentProducer {
     fn scope(&self) -> inker::webcue::Scope {
         self.cue_scope
@@ -506,8 +495,6 @@ impl wgpu_cue::TextureSource for ContentProducer {
         Ok(result)
     }
 }
-/// The Core's device handles; the browser reaches its renderer only through
-/// the checked accessor, which refuses while a browser frame is in flight.
 fn core_handles(
     core: &genet_render_host::RenderCore,
 ) -> Result<wgpu_cue_netrender::WgpuHandles, genet_render_host::RasterizeFailure> {
@@ -518,7 +505,6 @@ fn core_handles(
     Ok(handles)
 }
 impl ContentProducer {
-    /// Attach a private retained renderer on the caller's existing device.
     pub fn with_core(
         slot: Rc<RefCell<ContentSlot>>,
         core: &genet_render_host::RenderCore,

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::forme_workspace::{
     GraphshellFormeSession as FormeSession, GraphshellPreparedSave as PreparedSave,
@@ -14,8 +9,6 @@ use pandect::slot_guard::SlotBackend;
 use platen::workspace::{FormeLoadGate, FormeWriteFence};
 use uuid::Uuid;
 
-/// The write `web_tree::forme::Pane::save` makes, which is web code and cannot
-/// run here: the slot guard with the baseline the proposal was prepared against.
 trait PersistPreparedSave {
     async fn save<B: SlotBackend>(&self, backend: B) -> Result<(), String>;
 }
@@ -758,8 +751,6 @@ fn owner_lifecycle_old_save_cannot_mutate_reloaded_same_slot_busy_session() {
         let current_proposal = current.prepare_save(SaveKind::Apply, 22).unwrap();
         let before = serde_json::to_vec(current.view()).unwrap();
         let committed = serde_json::to_vec(current.committed()).unwrap();
-        // Both proposals replace the same bytes. The old one lands first, and
-        // its acknowledgement cannot finish the current session's own save.
         let result = old_proposal.save(backend.clone()).await;
         let landed = backend.get(&slot(owner)).await.unwrap();
         assert_eq!(landed, Some(old_proposal.bytes().unwrap()));
@@ -768,8 +759,6 @@ fn owner_lifecycle_old_save_cannot_mutate_reloaded_same_slot_busy_session() {
         assert!(current.editing());
         assert_eq!(serde_json::to_vec(current.view()).unwrap(), before);
         assert_eq!(serde_json::to_vec(current.committed()).unwrap(), committed);
-        // The slot moved under the current write: the guard refuses it, the
-        // old write stays, and the draft is kept.
         let duplicate = current_proposal.clone();
         let result = current_proposal.save(backend.clone()).await;
         assert!(result.is_err());

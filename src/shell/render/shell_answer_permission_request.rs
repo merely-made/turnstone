@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -9,8 +6,6 @@ impl Shell {
         node: uuid::Uuid,
         request: crate::web_policy::PendingRequest,
     ) {
-        // Scry completes WebView2 deferrals fail-closed on a setter error.
-        // Retrying that same callback is impossible.
         if self
             .app
             .content
@@ -22,9 +17,6 @@ impl Shell {
         }
     }
 
-    /// Answer a prompt after host UI or automation has made the decision.
-    /// The backend is answered first; only successful answers enter retained
-    /// profile policy.
     pub fn answer_permission_request(
         &mut self,
         node: uuid::Uuid,
@@ -50,9 +42,6 @@ impl Shell {
         result
     }
 
-    /// Answer a challenge from host UI or a credential provider. Remembered
-    /// credentials remain process-memory values and never enter the profile
-    /// JSON or graph facets.
     pub fn answer_authentication_request(
         &mut self,
         node: uuid::Uuid,
@@ -222,13 +211,6 @@ impl Shell {
         }
     }
 
-    /// One pane's scene by kind, at `(rw, rh)`, through the shared retained
-    /// runners — used by the primary render AND every lens window (rung 7
-    /// depth: windows are pane hosts). The runner being shared is what makes
-    /// tear-out identity-preserving in the surface-compositor shape: the pane
-    /// keeps its DOM, widget state, and scroll because the runner never moves.
-    /// Trail renders real rows off graph truth (slice D); kinds without real
-    /// content are labeled placeholders (slice C), honestly.
     pub(in super::super) fn pane_scene_by_kind(
         &mut self,
         pane_id: crate::panes::PaneId,
@@ -236,8 +218,6 @@ impl Shell {
         rw: u32,
         rh: u32,
     ) -> Scene {
-        // The pane's rect is physical; it is laid out at `physical / scale`
-        // and its scene rasterized at `scale`.
         let scale = self.app.pane_layout_scale(pane_id);
         let (pw, ph) = (rw as f32 / scale, rh as f32 / scale);
         let (lw, lh) = ((pw.round() as u32).max(1), (ph.round() as u32).max(1));
@@ -258,7 +238,6 @@ impl Shell {
                     let scene = pane.scene(rw, rh, scale);
                     let record = pane.session().published_record();
                     let actions = pane.session().published_actions();
-                    // Followers painted earlier this frame read the old record.
                     if self.app.publish_surface_record(pane_id, record) {
                         self.request_redraw();
                     }
@@ -273,8 +252,6 @@ impl Shell {
             };
         }
         let dom = self.renderers.dom.clone();
-        // A legacy blueprint rasterizes its scoped owner without replacing
-        // its runner. Joining a Workspace reparents this same owner.
         let mount = || Some(cambium::RetainedMount::new(dom.clone()));
         match content {
             Some(PaneContent::Trail) => {
@@ -287,8 +264,6 @@ impl Shell {
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Roster) => {
-                // The retained cambium grid: refresh it from graph truth at
-                // the pane's size, then draw its DOM.
                 let owns_focus = self.app.focus == crate::surface::FocusTarget::Pane(pane_id)
                     && self.outer_focus.is_none()
                     && !self.app.omnibar.open
@@ -304,11 +279,6 @@ impl Shell {
                 grid.scene(rw, rh, scale)
             },
             Some(PaneContent::Gloss(cfg)) => {
-                // The minimap: the swatch's custom-paint leaf renders through
-                // the pane's registry (the leaf pipeline). Its composed
-                // sections come from THIS LEAF's config, resolved against the
-                // section registry (unknown ids are ignored, so a config from
-                // a newer build degrades instead of failing).
                 let providers = crate::sections::resolve(&cfg.sections);
                 let pane = self.renderers.gloss.entry(pane_id).or_insert_with(|| {
                     crate::swatch_pane::SwatchPane::new_in(
@@ -319,7 +289,6 @@ impl Shell {
                 pane.set_sections(providers);
                 pane.sync(&self.app, pw, ph);
                 let scene = pane.scene(rw, rh, scale);
-                // A reveal needs this frame's layout; it repaints once scrolled.
                 match self.app.section_reveal(pane_id) {
                     Some(section) if pane.reveal_section(section) => {
                         self.app.clear_section_reveal();
@@ -379,10 +348,6 @@ impl Shell {
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Workbench) => {
-                // The tiling's furniture: tab strips + cell bodies. Tile
-                // documents composite as their own surfaces in the PRIMARY
-                // plan; in a lens the furniture shows and tile compositing is
-                // a named follow-on.
                 let pane = self
                     .renderers
                     .workbench
@@ -394,8 +359,6 @@ impl Shell {
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::TRANSCRIPT =>
             {
-                // Reads the shell ledger the omnibar already writes; it
-                // derives nothing of its own.
                 let pane = self
                     .renderers
                     .transcript
@@ -480,11 +443,6 @@ impl Shell {
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Overmap(cfg)) => {
-                // The switcher as a graph view (overmap O1): sessions as
-                // container nodes, fork lineage as edges, on the shared
-                // custom-paint swatch. It composes sections the same way the
-                // Gloss does, off ITS OWN leaf: one renderer, one config shape,
-                // so the second host cost a resolve and a setter.
                 let providers = crate::sections::resolve(&cfg.sections);
                 let pane = self.renderers.overmap.entry(pane_id).or_insert_with(|| {
                     crate::swatch_pane::SwatchPane::new_in(

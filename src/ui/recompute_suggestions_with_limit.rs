@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Recompute suggestions while respecting the shell's configured visible-row
-/// limit. The legacy entry point above preserves its existing six node rows
-/// plus one literal-address row behavior for callers outside the host.
 pub fn recompute_suggestions_with_limit(
     state: &mut OmnibarState,
     canvas: &Canvas,
@@ -150,14 +144,12 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
-    // Place prompts capture the whole line, exactly like rename.
     if let OmnibarMode::Place(prompt) = state.mode {
         state.suggestions.push(Suggestion::Hint(prompt.hint()));
         state.selected = 0;
         return;
     }
 
-    // Rename mode captures the whole line as the new name; no lane matching.
     if matches!(state.mode, OmnibarMode::RenameSession(_)) {
         state
             .suggestions
@@ -166,7 +158,6 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
-    // A line that opened holding its address stays quiet until edited (D23).
     if state.all_selected {
         state.selected = 0;
         return;
@@ -176,10 +167,6 @@ pub fn recompute_suggestions_with_limit(
     let text = state.text.trim();
 
     if let Some(needle) = command {
-        // The actions lane FILTERS the catalog it is given, in the order it is
-        // given. The composition (contextual rows leading the static registry)
-        // belongs to `App::available_actions`, so the lane, the snapshot, and
-        // the automation runner all offer and resolve the same list.
         state.suggestions.extend(
             actions
                 .iter()
@@ -205,13 +192,11 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
-    // The web row holds its own seat inside the limit, wherever it lands.
     let web = state.web.as_ref().map(|lane| (lane.leads, lane.row(text)));
     let from_page = state.page.is_some() || state.new_tile;
     let seats = row_limit;
     let row_limit = seats.saturating_sub(usize::from(web.is_some())).max(1);
 
-    // Find: match existing nodes on label / host / url, newest visit first.
     let needle = text.to_lowercase();
     let graph = canvas.graph();
     let mut matches: Vec<(std::time::SystemTime, Suggestion)> = graph
@@ -246,16 +231,10 @@ pub fn recompute_suggestions_with_limit(
         .suggestions
         .extend(matches.into_iter().take(MAX_NODE_MATCHES).map(|(_, s)| s));
 
-    // Go: address-shaped input opens (mint-or-select + fetch).
     if let Some(url) = normalize_address(text) {
         state.suggestions.push(Suggestion::Go { url });
     }
 
-    // Recall: pages this persona visited before, from browsing memory. They
-    // land AFTER the go row deliberately — a full address typed into the line
-    // must keep committing to itself on Enter, whatever the trail remembers.
-    // A page still in the graph already showed as a Node row above, so the
-    // lane skips it rather than saying the same page twice.
     let shown: Vec<String> = state
         .suggestions
         .iter()
@@ -274,12 +253,6 @@ pub fn recompute_suggestions_with_limit(
         })
         .collect();
     if !recall_rows.is_empty() {
-        // The lane needs a footing inside the configured budget, which is
-        // sized for six node matches plus the go row — without one, a busy
-        // graph would silently swallow every recalled page. So recall is
-        // guaranteed a small share by displacing the LEAST-RECENT node
-        // matches, never by growing the list past the row limit the setting
-        // asked for. The go row is never displaced: it is what Enter commits.
         let go_row = matches!(state.suggestions.last(), Some(Suggestion::Go { .. }))
             .then(|| state.suggestions.pop())
             .flatten();
@@ -293,7 +266,6 @@ pub fn recompute_suggestions_with_limit(
     }
 
     state.suggestions.truncate(row_limit);
-    // From a page a typed address leads, whatever plain text does (D18).
     let go = state
         .suggestions
         .iter()

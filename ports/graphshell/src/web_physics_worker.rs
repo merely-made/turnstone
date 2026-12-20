@@ -1,40 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The page's end of the physics Worker (Graphshell host plan, T7): a
-//! [`PhysicsTransport`] over `postMessage`, and the flag that picks the
-//! backend.
-//!
-//! `?physics=worker` (or `data-physics="worker"` on the element) puts the
-//! canvas's simulation in `physics/worker.js`, a module Worker the mount
-//! script names in `data-physics-worker`; `?physics=inline` keeps it in the
-//! page. The read-only viewer's builds start in Worker mode
-//! (`physics-worker-default`, named by `build-viewer.py`'s feature lists, after
-//! the headed receipts passed in Worker mode); the web crate's own default
-//! features keep the engine and start inline. A page that asks for the Worker
-//! and cannot start it keeps the inline backend (where the build has one) and
-//! says which it has in `data-physics-backend` on the element, so a receipt can
-//! check.
-//!
-//! A build without `physics-engine` (the viewer's engine-free configuration)
-//! has no inline backend: it always asks for the Worker, `?physics=inline` is
-//! ignored with a console warning and `data-physics-inline-ignored` on the
-//! element (the Worker runs), and a Worker that cannot start, or that fails
-//! after it started, leaves the page with no physics. The page then says so:
-//! `data-physics-backend="unavailable"` and `data-physics-unavailable` (the
-//! reason) on the element, which `mount.js` turns into a visible
-//! `role="status"` notice; the graph stays where it was first drawn. Nothing
-//! is silently blank.
-//!
-//! Messages are the postcard bytes `seiche::wire` writes, one per
-//! `postMessage`, each in a buffer that is transferred. The Worker is
-//! started when the canvas is built (the canvas queues what it sends, in
-//! order, until the Worker says `Ready`), which is on first paint's
-//! heels and not on the first drag.
-
 use std::{cell::RefCell, collections::VecDeque, rc::Rc};
 
 use js_sys::{Array, Uint8Array};
@@ -42,14 +5,10 @@ use cartography::canvas::{PhysicsTransport, UnavailableTransport};
 use wasm_bindgen::{JsCast, prelude::*};
 use web_sys::{Element, MessageEvent, Worker, WorkerOptions, WorkerType};
 
-/// Whether this build starts in Worker mode when the page does not say.
 const DEFAULT_WORKER: bool = cfg!(feature = "physics-worker-default") || !INLINE_AVAILABLE;
 
-/// Whether this build links an engine, so a page can run its physics in process.
 const INLINE_AVAILABLE: bool = cfg!(feature = "physics-engine");
 
-/// The element the page named its worker on (the mount script sets
-/// `data-physics-worker` to the script's URL on the tree element).
 fn host() -> Option<Element> {
     web_sys::window()?
         .document()?
@@ -69,9 +28,6 @@ fn requested(host: Option<&Element>) -> bool {
     {
         Some("worker") => true,
         Some("inline") if !INLINE_AVAILABLE => {
-            // This build has no engine to run in the page: say so, where a
-            // person (the console) and a receipt (the element) can see it,
-            // and use the Worker, the only physics there is.
             web_sys::console::warn_1(
                 &"?physics=inline is not available: this build links no physics engine, so its physics runs in the Worker".into(),
             );
@@ -85,11 +41,6 @@ fn requested(host: Option<&Element>) -> bool {
     }
 }
 
-/// The transport for a canvas built now, when the page wants the Worker and it
-/// starts; `None` is the inline backend. Records the answer in
-/// `data-physics-backend`. A build with no engine never answers `None`: where
-/// the Worker cannot start it answers a transport that fails closed and marks
-/// the page's physics unavailable.
 pub(crate) fn transport() -> Option<Box<dyn PhysicsTransport>> {
     let host = host();
     let say = |backend: &str| {
@@ -124,8 +75,6 @@ pub(crate) fn transport() -> Option<Box<dyn PhysicsTransport>> {
     }
 }
 
-/// The page has no physics: the element says so for `mount.js`'s notice and for
-/// a receipt's probe.
 fn mark_unavailable(host: Option<&Element>, reason: &str) {
     if let Some(host) = host {
         let _ = host.set_attribute("data-physics-unavailable", reason);
@@ -133,12 +82,9 @@ fn mark_unavailable(host: Option<&Element>, reason: &str) {
     }
 }
 
-/// A started Worker, its inbox, and the listeners that fill it.
 struct Link {
     worker: Worker,
     inbox: Rc<RefCell<VecDeque<Vec<u8>>>>,
-    /// Set when the Worker failed to load or died: nothing more is sent, and
-    /// the backend is told, once, to fail closed.
     failed: Rc<RefCell<Option<UnavailableTransport>>>,
     _on_message: Closure<dyn FnMut(MessageEvent)>,
     _on_error: Closure<dyn FnMut(JsValue)>,
@@ -167,7 +113,6 @@ impl Link {
             if let Ok(bytes) = data.clone().dyn_into::<Uint8Array>() {
                 sink.borrow_mut().push_back(bytes.to_vec());
             } else if let Some(reason) = data.as_string() {
-                // The Worker script's own report that its wasm did not load.
                 fail_on_message(reason);
             }
         });

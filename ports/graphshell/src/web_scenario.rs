@@ -1,18 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Publish Mandrake's retained-host result and original capture pixels.
-//! All scenario stepping belongs to the shared lane; this module owns only
-//! browser encoding and page-level receipt elements outside the component.
-
 use wasm_bindgen::{Clamped, JsCast};
 use web_sys::{CanvasRenderingContext2d, Element, HtmlCanvasElement, ImageData};
 use super::document;
 
-/// Write `data-scenario` on the body and, when given, the result line.
 pub(super) fn mark(
     document: &web_sys::Document,
     state: &str,
@@ -27,16 +16,12 @@ pub(super) fn mark(
     Ok(())
 }
 
-/// A page-level element (the lane's own output lives outside the component).
 pub(super) fn page_element(document: &web_sys::Document, id: &str) -> Result<Element, String> {
     document
         .get_element_by_id(id)
         .ok_or_else(|| format!("missing #{id}"))
 }
 
-/// Finish a capture whose readback has landed: encode the pixels as a PNG
-/// through a 2D canvas (the browser's encoder, so no image dependency) and
-/// hang the data URL off the DOM where a receipt can collect it.
 pub(super) fn publish_capture(
     name: &str,
     width: u32,

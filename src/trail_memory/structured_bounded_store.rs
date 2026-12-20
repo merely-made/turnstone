@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Structured reads share one operation-wide storage ledger.
 use eidetic::capture::BoundedRead;
 use muniment::{Backend, FjallStore, StoreError, WriteOp};
 
@@ -10,7 +7,6 @@ pub(super) struct BoundedStore<'a> {
     pub budget: crate::research_storage::SharedReadBudget,
     pub sync: &'a (dyn Fn(&FjallStore) -> Result<(), StoreError> + Sync),
 }
-// Recovery inventories need their domain limits before storage copies keys.
 pub(super) trait StructuredStore: Backend + Sync {
     fn get_limited(&self, key: &str, max_value_bytes: usize)
     -> Result<Option<Vec<u8>>, StoreError>;
@@ -22,10 +18,6 @@ pub(super) trait StructuredStore: Backend + Sync {
     ) -> Result<Vec<String>, StoreError>;
 }
 
-/// `eidetic::capture`'s view of a [`StructuredStore`]: the same ledger-charged
-/// reads, handed over as [`BoundedRead`]. `BoundedStore`, and the raw
-/// `FjallStore` the receipt fixtures use (a foreign trait cannot be
-/// implemented on it directly), reach Eidetic through this.
 pub(super) struct Bounded<'a, S: ?Sized>(pub &'a S);
 
 #[async_trait::async_trait]
@@ -96,7 +88,6 @@ impl StructuredStore for BoundedStore<'_> {
     }
 }
 
-// Existing receipt unit fixtures use a real FjallStore directly.
 #[cfg(test)]
 impl StructuredStore for FjallStore {
     fn get_limited(

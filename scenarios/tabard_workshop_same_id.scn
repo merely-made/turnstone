@@ -1,4 +1,3 @@
-# The ordinary Settings action opens this production WorkshopHost.
 settle 4
 click role:textbox @data-field=seed-hex
 input-text #2F7FFF

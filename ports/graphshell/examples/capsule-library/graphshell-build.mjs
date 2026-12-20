@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import { readFile, writeFile, mkdir, cp, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, join, dirname } from 'node:path';
@@ -13,7 +7,6 @@ import { blake3 } from '@noble/hashes/blake3.js';
 
 if (!process.argv[2] || !process.argv[3]) throw new Error('Pass the proof site and built graphshell_web.wasm');
 const here = dirname(fileURLToPath(import.meta.url));
-// Turnstone's repository root: the app's sources and this root's Cargo.toml and lock.
 const root = resolve(here, '../../../..');
 const site = resolve(process.argv[2]);
 const digest = bytes => Buffer.from(blake3(bytes)).toString('hex');
@@ -54,8 +47,6 @@ for (const path of [
   'ports/graphshell/src/web_tree/applet.rs', 'ports/graphshell/Cargo.toml',
   'ports/graphshell/web/Cargo.toml', 'ports/graphshell/web/Cargo.lock',
 ]) sources[path] = digest(await readFile(join(root, path)));
-// Graphshell records the four digests from this web workspace’s resolved
-// Cambium sources in bindings.json (engine split D122).
 const { toolkit_sources } = JSON.parse(await readFile(join(site, 'bindings.json'), 'utf8'));
 if (!toolkit_sources || Object.keys(toolkit_sources).length !== 4) throw new Error('bindings.json lacks the four toolkit_sources digests; rebuild the site with the build.mjs in Graphshell.');
 Object.assign(sources, toolkit_sources);
@@ -69,7 +60,5 @@ await writeFile(join(site, 'graphshell-bindings.json'), JSON.stringify({
   component_hash: fixture.component_hash,
   disclosure_revision: disclosure.revision,
 }, null, 2));
-// The standalone workspace intentionally ignores its lock in Git. Preserve the
-// exact lock used for this receipt beside the local proof, so it is reviewable.
 await cp(join(root, 'ports/graphshell/web/Cargo.lock'), join(site, '..', 'graphshell-web.Cargo.lock'));
 console.log('Graphshell applet fixture built at ' + site);

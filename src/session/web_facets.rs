@@ -1,36 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The `web.*` facet namespace — per-node browser-runtime state as facets.
-//!
-//! What the *browser* knows about a node — restore fidelity (scroll offset,
-//! form draft) and viewing preference (viewer override, compat mode, live
-//! content on) — persisted as atomic `web.*` facets in
-//! [`facets.json`](pandect::facet_store), keyed by the node's stable UUID. The
-//! graph stays correct if every facet is deleted (a fresh visit re-derives or
-//! defaults each field); a browser engine id must never become a graph-library
-//! fact.
-//!
-//! The in-memory types ([`BrowserNodeState`] / [`BrowserNodeStates`]) are the
-//! host's working set; this module is the persistence boundary between that
-//! map and the facet store.
-//!
-//! Each field is its own facet (independently addressable — a modder can read
-//! `web.viewer` alone), written only when non-default so the store carries no
-//! noise:
-//!
-//! | Facet | Payload | Meaning |
-//! | --- | --- | --- |
-//! | `web.scroll` | `{"x": f32, "y": f32}` | last scroll offset |
-//! | `web.form_draft` | string | best-effort form draft |
-//! | `web.viewer` | string | viewer override (absent = automatic) |
-//! | `web.compat` | `true` | platform-WebView compat mode |
-//! | `web.content` | `true` | live content was ON at save |
-//! | `web.page_scale` | f32 | requested page-zoom scale (1.0 = 100%) |
-
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -38,21 +5,13 @@ use pandect::{AcceptAll, FacetId, NodeFacetStore};
 
 use super::browser_node_state::{BrowserNodeState, BrowserNodeStates};
 
-/// Facet id: last known scroll offset. Payload `{"x": f32, "y": f32}`.
 pub const WEB_SCROLL: &str = "web.scroll";
-/// Facet id: best-effort form draft. Payload: a string.
 pub const WEB_FORM_DRAFT: &str = "web.form_draft";
-/// Facet id: user-set viewer override. Payload: a string (absent = automatic).
 pub const WEB_VIEWER: &str = "web.viewer";
-/// Facet id: per-node compat mode (platform WebView). Payload: `true` (absent = off).
 pub const WEB_COMPAT: &str = "web.compat";
-/// Facet id: live content was ON at save (rung-6 respawn). Payload: `true`.
 pub const WEB_CONTENT: &str = "web.content";
-/// Facet id: requested page-zoom scale (1.0 = 100%). Payload: f32 (absent =
-/// default scale). See [`BrowserNodeState::page_scale`] for the contract.
 pub const WEB_PAGE_SCALE: &str = "web.page_scale";
 
-/// Origin subjects have their own identities, even if the root page is closed.
 pub const WEB_ORIGIN_VIEWER: &str = "web.origin_viewer";
 
 pub(crate) fn web_origin(address: &str) -> Option<String> {
@@ -67,8 +26,6 @@ fn origin_id(origin: &str) -> Uuid {
     uuid::Builder::from_custom_bytes(bytes).into_uuid()
 }
 
-/// The seven `web.*` facet ids, the set this module owns (used by the rewrite
-/// to clear stale fields).
 const WEB_FACETS: [&str; 7] = [
     WEB_ORIGIN_VIEWER,
     WEB_SCROLL,
@@ -79,11 +36,6 @@ const WEB_FACETS: [&str; 7] = [
     WEB_PAGE_SCALE,
 ];
 
-/// Replace the store's `web.*` facets with `states` — the save-time write.
-/// Every existing `web.*` facet is cleared first (a node absent from `states`,
-/// or a field gone default, carries none afterwards); other namespaces are
-/// untouched. Default-valued fields are not written, mirroring the old
-/// sidecar's empty-entry pruning.
 pub fn write_web_states(store: &mut NodeFacetStore, states: &BrowserNodeStates) {
     let facets: Vec<FacetId> = WEB_FACETS.iter().map(|id| FacetId::new(*id)).collect();
     let stale: Vec<Uuid> = store
@@ -109,8 +61,6 @@ pub fn write_web_states(store: &mut NodeFacetStore, states: &BrowserNodeStates) 
     }
 }
 
-/// Write one node's `web.*` facets (non-default fields only). Does not clear
-/// other nodes; [`write_web_states`] is the whole-set rewrite.
 pub fn write_web_state(store: &mut NodeFacetStore, node: Uuid, state: &BrowserNodeState) {
     let mut set = |id: &str, payload: Value| {
         let _ = store.set(node, FacetId::new(id), payload, &AcceptAll);
@@ -135,10 +85,6 @@ pub fn write_web_state(store: &mut NodeFacetStore, node: Uuid, state: &BrowserNo
     }
 }
 
-/// Read every node's `web.*` facets back into the host's working map — the
-/// load-time read. A malformed field reads as its default (one bad facet must
-/// not cost the node its other state); a node with no well-formed `web.*`
-/// facet is absent from the map.
 pub fn read_web_states(store: &NodeFacetStore) -> BrowserNodeStates {
     let mut states = BrowserNodeStates::new();
     let scroll = FacetId::new(WEB_SCROLL);
@@ -236,7 +182,6 @@ mod tests {
         store
             .set(a, FacetId::new("arrangement.pin"), json!(true), &AcceptAll)
             .unwrap();
-        // The next save has no state at all (all nodes went default).
         write_web_states(&mut store, &BrowserNodeStates::new());
         assert!(read_web_states(&store).nodes.is_empty());
         assert_eq!(

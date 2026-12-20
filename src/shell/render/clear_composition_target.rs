@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Composition blends over its target. Present and capture both begin from
-/// transparent black; the retained window's authored background owns color.
 pub(in super::super) fn clear_composition_target(host: &SurfaceHost, target: &wgpu::TextureView) {
     let mut encoder = host
         .device()

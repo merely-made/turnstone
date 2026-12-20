@@ -1,6 +1,3 @@
-# Smolweb gate-1 headed receipt: a real Gemini capsule enters through an
-# address, spawns the registered Nematic gemtext session, and composites as a
-# content surface. Network-dependent by design; run on a fresh scratch root.
 settle 30
 key escape
 open gemini://geminiprotocol.net/
@@ -12,9 +9,6 @@ assert content-live
 assert surface content
 capture 01_gemini_capsule
 
-# Follow the first retained gemtext link. This exercises the same content-hit
-# path as a person clicking it and proves that a Gemini-relative href becomes
-# a new graph address rather than an unusable `/...` node.
 click surface:content role:link FAQ
 settle 60
 assert focused faq

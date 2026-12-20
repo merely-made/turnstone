@@ -1,32 +1,21 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Header-click sorting for the Roster's grid tabs, with the projection
-//! table's rule: a click sorts by that column, a second click flips it.
-
 use std::collections::BTreeMap;
 
 use cambium::GridOptions;
 use scenograph::SortKey;
 use scenograph::dataset::ProjectionValue;
 
-/// The sort keys of one grid tab, by column field name.
 pub(super) type TabSort = Vec<SortKey>;
 
-/// Column field names, in column order, for each sortable tab.
 pub(super) const NODE_FIELDS: [&str; 2] = ["node", "address"];
 pub(super) const LINK_FIELDS: [&str; 3] = ["from", "relation", "to"];
 pub(super) const FIELD_FIELDS: [&str; 3] = ["field", "rule", "extent"];
 
-/// A header pressed: sort by its column, or flip it where it already leads.
 pub(super) fn press(keys: &mut TabSort, fields: &[&str], col: usize) {
     if let Some(field) = fields.get(col) {
         *keys = scenograph::sort::header_click(keys, field);
     }
 }
 
-/// The display order of `rows` rows under `keys`, as indices into the
-/// source rows; ties keep the source order.
 pub(super) fn order(
     keys: &[SortKey],
     fields: &[&str],
@@ -50,7 +39,6 @@ pub(super) fn order(
     order
 }
 
-/// The grid's sort marks for `keys`.
 pub(super) fn options(keys: &[SortKey], fields: &[&str]) -> GridOptions {
     let sort_keys: Vec<(usize, bool)> = keys
         .iter()

@@ -1,4 +1,3 @@
-# Production native Canvas folds, run on a new isolated profile.
 settle 35
 key escape
 act New session
@@ -45,7 +44,6 @@ act id:fold:selection
 settle 6
 record-graph-folds 05_two_folds 2
 capture 05_two_folds
-# Badge input uses the same native press/release handlers as a normal click.
 activate-graph-fold 0
 settle 5
 record-graph-folds 06_badge_expanded 1

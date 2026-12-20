@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A deterministic set of ordinary graph edits. The owner must apply these to
-/// a detached graph, persist the candidate through its existing session writer,
-/// and install it only after that save succeeds.
 pub(crate) fn example_seed_deltas(graph: &Graph) -> Vec<GraphDelta> {
     EXAMPLES
         .iter()

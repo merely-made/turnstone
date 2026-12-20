@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Arrange pane's composing controls: role, role groups, two-law mix,
-//! grouping, two-stage schedule and speed, drawn from
-//! `cartography::canvas::physics_form`, the model the web host's tools region draws
-//! too. The model owns the fields, their choices, defaults, read-back and
-//! validation; this file turns each field into a `cambium::setting_row` and
-//! each button press into an [`ArrangeIntent`]. Role, role groups and speed
-//! apply when picked. The mix, grouping and schedule fields land in the
-//! model's form until their button applies them, and follow the canvas when
-//! what it authored changes, not on every frame.
-
 use cartography::canvas::physics_form::{
     Command, Control, Field, FieldId, FormAction, Readback, Section,
 };
@@ -21,8 +8,6 @@ use super::{
     section, setting_row, spec,
 };
 
-/// The note under a form: what the canvas authored for it, or why the form
-/// cannot show it.
 fn status(readback: &Readback, section: Section) -> ArrangeView {
     Box::new(
         el::<_, ArrangeState, ArrangeIntent>("div", readback.summary(section))
@@ -31,7 +16,6 @@ fn status(readback: &Readback, section: Section) -> ArrangeView {
     )
 }
 
-/// The authored forms as plain rows, for the observe snapshot.
 pub(super) fn authored_rows(readback: &Readback) -> [String; 3] {
     [
         format!("Mix: {}", readback.summary(Section::Mix)),
@@ -47,7 +31,6 @@ fn options_of(options: &[(&'static str, &'static str)]) -> Vec<(String, String)>
         .collect()
 }
 
-/// A field whose pick applies at once, as `intent` lowers it.
 pub(super) fn live_choice(field: Field, intent: fn(String) -> ArrangeIntent) -> ArrangeView {
     let key = field.id.key();
     live_choice_with_key(field, &key, intent)
@@ -64,7 +47,6 @@ pub(super) fn live_choice_with_key(
     choice_row(key, &field.label, options_of(&options), current, intent)
 }
 
-/// A toggle field whose accepted change applies immediately.
 pub(super) fn live_toggle(
     field: Field,
     intent: impl Fn(bool) -> ArrangeIntent + 'static,
@@ -97,8 +79,6 @@ pub(super) fn live_toggle_with_key(
     ))
 }
 
-/// A field whose edit lands in the form instead of applying. Shares and
-/// frames are typed text, as the model keeps them; it validates on apply.
 fn draft_field(field: Field) -> ArrangeView {
     let id = field.id;
     let typed = matches!(field.control, Control::Number { .. });
@@ -132,7 +112,6 @@ fn draft_field(field: Field) -> ArrangeView {
     ))
 }
 
-/// A button whose press asks the model for the request, or says why not.
 fn command_button(command: Command) -> ArrangeView {
     apply_button(command.label(), move |state| {
         let intent = state.form.action(command).map(|action| match action {
@@ -149,7 +128,6 @@ fn command_button(command: Command) -> ArrangeView {
     })
 }
 
-/// The composing sections, after Sources.
 pub(super) fn views(state: &ArrangeState) -> Vec<ArrangeView> {
     let form = &state.form;
     let mut views: Vec<ArrangeView> = vec![

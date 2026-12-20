@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// All three methods share the key queue: a late preedit cannot overtake a
-/// commit, and text is never interpolated into an executable script.
 pub(super) enum InputCommand {
     Key(String),
     Composition(String),

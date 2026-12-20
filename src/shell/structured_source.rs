@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native reader for the exact JSON-LD block associated with a finding.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -192,7 +187,6 @@ fn view(
 }
 
 impl Shell {
-    /// The caller supplies blocks resolved against the evidence's exact capture.
     pub(super) fn reveal_structured_source(
         &mut self,
         admission: &KeptSource,
@@ -215,7 +209,6 @@ impl Shell {
             block,
         });
 
-        // A new block starts at the top of the reader even in a reused pane.
         self.evict_structured_source_panes();
         let kind = PaneKindId::new(PANE_KIND);
         self.act(crate::action::Action::SummonContributedPane {

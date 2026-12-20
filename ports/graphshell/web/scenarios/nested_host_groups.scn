@@ -1,5 +1,3 @@
-# Explicit containment over the bounded Cargo manifest fixture:
-# tree.html?dataset=fixtures/grouped-manifest-components.json&grouping=contains
 assert snap ready == true
 settle 3
 assert snap dataset == loaded

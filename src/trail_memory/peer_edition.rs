@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{
     peer_edition::Replay, research_storage::SourceReadError, source_capture::CaptureRequest,
 };
@@ -73,7 +70,6 @@ pub(super) fn keep(
         &OpaqueBlob(bytes),
         source.acquired_at_ms,
     ))?;
-    // Publish only after the complete inventory is durable. The trail actor serializes writes.
     pollster::block_on(store.put(&key, id.to_string().as_bytes()))?;
     Ok(())
 }

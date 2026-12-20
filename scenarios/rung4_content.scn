@@ -1,9 +1,3 @@
-# Rung 4 receipt, self-driven: the content lane renders a real https page
-# through a registry-dispatched session (session-engines plan phase 4 — route
-# the address, spawn through the SessionRegistry, compose the session frame
-# into the layered present). Network-dependent by design: the static session
-# loads https through the shell's LocalFetcher (netfetch). Run on a FRESH
-# profile so the script owns the state.
 settle 30
 key escape
 open https://example.com/

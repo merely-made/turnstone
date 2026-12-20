@@ -1,15 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A session's explicitly chosen note is an ordinary owned graph member.
 use super::App;
 use crate::action::{Action, Effect};
 use crate::panes::{GraphId, PaneContent, SessionId};
 
 pub(crate) const NOTE_FACET: &str = "turnstone.research-note.v1";
 
-/// A captured choice, not an endpoint write grant. The shell checks the live
-/// Knot session before committing this intent or offering insertion.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NoteChoice {
     pub generation: uuid::Uuid,

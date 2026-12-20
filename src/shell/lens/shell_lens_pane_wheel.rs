@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// The real receiving-window pane wheel path, also used by headed fixtures.
     pub(in super::super) fn lens_pane_wheel(
         &mut self,
         window: u64,
@@ -47,9 +43,6 @@ impl Shell {
         redraw
     }
 
-    /// Create any requested lens windows (rung 7). Called from the event
-    /// handlers, where an `ActiveEventLoop` is in scope. Its graph panes
-    /// install their own view state on their first render/input pass.
     pub(in super::super) fn drain_pending_windows(&mut self, event_loop: &dyn ActiveEventLoop) {
         if !self.poll_render_recovery() {
             return;
@@ -138,12 +131,6 @@ impl Shell {
         self.app.window_count = 1 + self.lens_windows.len();
     }
 
-    /// A lens window's surface plan: its OWN pane space (`App::lenses`) walked
-    /// at its size — the same geometry the primary uses, per window. Canvas
-    /// leaf = the lens camera's view; other leaves = panes; seams = dividers;
-    /// a torn-out workbench's live tiles = content surfaces. No canvas-inset
-    /// content in a lens (the tile IS the lens's content story); chrome
-    /// composites separately in `render_lens`.
     pub(in super::super) fn lens_plan(
         &self,
         ordinal: usize,
@@ -172,7 +159,6 @@ impl Shell {
         )
     }
 
-    /// A pane's `PaneContent` in a LENS window's space.
     pub(in super::super) fn lens_pane_content(
         &self,
         ordinal: usize,

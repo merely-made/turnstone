@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's owner adapter for Alembic's shared evidence-brief workshop.
-//!
-//! The owner admits public fixtures and current sealed saved-source versions.
-//! Legacy and unverified private captures remain unavailable.
-
 use crate::saved_sources::{self, Admission, Entry, Key, Target};
 use athanor::alembic::workshop::{Owner, Passage, Source};
 use athanor::alembic::workshop_surface::SourceChoice;

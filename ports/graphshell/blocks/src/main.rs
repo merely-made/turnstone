@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Graphshell's block pane in a native Cambium window.
-//!
-//! `graphshell-blocks [--n2-woodshed] [--data DIR] [--adapter PACK.json COMPONENT.wasm]... [--moot-disclosure FILE]...`
-//!
-//! The pane is `graphshell::block_pane`, the same one the web page shows. Block adapters are
-//! signed component packs reviewed once: each `--adapter` pair is read and verified at start
-//! (`CapsuleMount::review`), and nothing runs until the person presses "Approve block adapter"
-//! in the review panel, which grants the one `power:block-adapter` and loads the component
-//! under wasmtime. "Review block adapters" in the pane opens that panel. The document is kept
-//! in `--data DIR` (default `./graphshell-blocks-data`).
-//!
-//! This shell has no live Moot connection. `--adapter` is a development input, disclosed as
-//! "local-files". `--moot-disclosure FILE` reads the `moot-disclosure.json` that
-//! `ports/moot/examples/block_adapter_disclosure.rs` writes from a Moot collection (its packs
-//! and components sit beside it): each entry is reviewed against the disclosed pack address, and
-//! the panel names the Moot, collection and revision. The Moot's own checks (who contributed,
-//! that the collection selected it) were made by that example, not here.
-
 use cambium::{AnyView, GenetCtx, GenetElement, button, el, status_note};
 use cambium_genet_winit_host::{AppCtx, HostOptions, Init, inert_hooks, run};
 use mandrake::{LaneConfig, Product};
@@ -49,7 +26,6 @@ struct NativePorts {
 }
 impl PanePorts for NativePorts {
     fn spawn(&self, task: Task) {
-        // The directory store answers in one poll; run it to completion here.
         pollster::block_on(task);
     }
     fn export(&self, bytes: &[u8], _mime: &str, name: &str) -> Result<String, String> {
@@ -65,7 +41,6 @@ impl PanePorts for NativePorts {
     fn release_export(&self, _handle: &str) {}
 }
 
-/// A pack read from disk and reviewed, waiting for approval.
 struct Candidate {
     name: String,
     author: String,
@@ -149,7 +124,6 @@ fn read_candidate(pack_path: &str, component_path: &str) -> Result<Candidate, St
     })
 }
 
-/// The entries a Moot disclosure file lists, each reviewed against its disclosed pack address.
 fn read_disclosed(file: &str) -> Result<Vec<Candidate>, String> {
     let text = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
     let disclosed: serde_json::Value = serde_json::from_slice(&text).map_err(|e| format!("{file}: {e}"))?;
@@ -241,7 +215,6 @@ fn adapters(app: &App) -> Child<App> {
         children.push(Box::new(el("p", format!("asks: {} · component {} bytes · {}…", c.asks.join(", "), c.size, &c.component_hash[..c.component_hash.len().min(16)]))));
         children.push(Box::new(el("p", format!("Disclosed by {}", c.disclosed_by))));
         children.push(Box::new(status_note("blocks-adapter-state", c.state.clone())));
-        // Approval is done once the adapter is loaded; there is nothing left to approve.
         if approve_offered(c) {
             children.push(Box::new(
                 button("Approve block adapter", move |app: &mut App, _| app.approve(index))
@@ -255,8 +228,6 @@ fn adapters(app: &App) -> Child<App> {
     Box::new(el("section", children).attr("class", "blocks-adapters").attr("aria-label", "Block adapters"))
 }
 
-/// The scenario lane, as in `graphshell_mere`: `GRAPHSHELL_BLOCKS_SCENARIO` names a scenario, and
-/// `_CAPTURE_DIR` and `_RECEIPT` say where the window's own frame captures and receipt go.
 struct LaneProduct {
     sheet: String,
 }
@@ -510,7 +481,6 @@ mod tests {
         assert_eq!(candidates[0].mount.disclosure.revision, "rev-1");
         assert!(!candidates[0].installed, "disclosure loads nothing");
         let _ = component;
-        // A pack served under another address than the one disclosed is not reviewed.
         assert!(read_disclosed(&write(&"0".repeat(address.len()))).is_err());
     }
 
@@ -531,7 +501,6 @@ mod tests {
         assert!(!approve_offered(&app.candidates[0]), "a loaded pack offers no Approve");
         app.approve(0);
         assert_eq!(app.pane.classes().len(), 2, "approving twice installs nothing more");
-        // A tampered component is not even reviewed.
         let mut bad = std::fs::read(&component).unwrap();
         bad.push(0);
         let tampered = dir.join("tampered.wasm");
@@ -547,9 +516,6 @@ mod tests {
     }
 }
 
-/// The editors this binary's pane edits through: Graphshell's own buffer. A
-/// product that composes the pane with another editor (Knot's, through its
-/// `KnotBlockEditor::factory`) passes that factory here instead.
 fn editors() -> Rc<dyn EditorFactory> {
     Rc::new(DefaultEditors)
 }

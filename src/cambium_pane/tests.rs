@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use layout_dom_api::LayoutDom;
 
@@ -57,8 +54,6 @@ fn inline_roster_uses_shared_fragments_and_preserves_owner_across_windows() {
     assert_eq!(grid.selected_tab().0, 1);
     assert_eq!(grid.runner.root(), root);
 
-    // A real source-first withdrawal must keep the runner through eager
-    // subtree removal and a host GC cycle, before the next station mounts.
     frame.set_mounts(Default::default());
     dom.borrow_mut().collect([]);
     assert!(dom.borrow().is_live(root));
@@ -106,8 +101,6 @@ fn inline_roster_uses_shared_fragments_and_preserves_owner_across_windows() {
     let mut destination = crate::frame_controls::FrameControls::new_at(dom.clone(), next_window);
     destination.set_mounts([(TileId(7), mount.clone())].into());
     destination.sync(11, workspace, Some(TileId(7)));
-    // Source withdrawal follows destination presentation. It must not
-    // detach the current owner or rebuild its widget state.
     frame.set_mounts(Default::default());
     assert!(cambium_rootstock::WindowDom::new(&dom.borrow(), next_window).contains(root));
     assert!(!cambium_rootstock::WindowDom::new(&dom.borrow(), window).contains(root));
@@ -158,7 +151,6 @@ fn roster_focus_highlight_keeps_layout_current() {
     let _ = grid.scene(512, 600, 1.0);
     assert!(grid.layout.has_current_snapshot(&grid.dom.borrow()));
 
-    // The old highlight dirtied the same layout just by marking this node.
     let marker = || cambium::attr_qual("data-roster-focus");
     grid.dom.borrow_mut().set_attribute(focused_node, marker(), "true");
     assert!(!grid.layout.has_current_snapshot(&grid.dom.borrow()));
@@ -245,10 +237,6 @@ fn projection_table_keyboard_sort_and_return_are_published() {
     assert_eq!(focused(&mut grid).role(), Role::Tab);
 }
 
-/// The pane-event round trip, headless: lay the grid's DOM out at a pane size
-/// and hit-test the points a click would land on. Pins the integration this
-/// seam depends on — a cambium view's DOM must be hit-testable through
-/// the Livery/Buckram host, or no cambium pane can take a click.
 #[test]
 fn grid_dom_is_hit_testable() {
     let g = grid_with_rows();
@@ -267,8 +255,6 @@ fn grid_dom_is_hit_testable() {
     );
 }
 
-/// Isolates the click-row path: a `roster-cell` must resolve through
-/// taproot to a point, the way the shell's `click-row` drives it.
 #[test]
 fn a_roster_cell_resolves_by_text() {
     let g = grid_with_rows();
@@ -287,7 +273,6 @@ fn a_roster_cell_resolves_by_text() {
         g.resolve(&address, [0.0, 0.0, 512.0, 600.0]),
         "a unique address uses the same standalone pane paint in both routes"
     );
-    // Diagnostic: how many roster-cell elements exist at all.
     let d = g.dom.borrow();
     let cells = d.all_with_class(d.document(), "roster-cell");
     assert!(
@@ -297,15 +282,6 @@ fn a_roster_cell_resolves_by_text() {
     );
 }
 
-/// A Roster as long and as narrow as a real one: the row-click path must
-/// resolve the named row through taproot and, at exactly the point that
-/// resolves to, dispatch `Navigate` carrying THAT row's url. Run 23's
-/// reader had fifteen rows in a ~254px-wide pane (the grid's own width is
-/// 600px, so the Address column hangs off the right edge) and the click
-/// did nothing; this pins that neither the length, the virtual window, nor
-/// the overhanging second column is what broke it — the press never
-/// arrived, because the omnibar was open and swallowed it
-/// (`Shell::deliver_press`, src/shell/input.rs).
 #[test]
 fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
     const PANE_W: f32 = 254.0;
@@ -349,16 +325,10 @@ fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
     );
 }
 
-/// `TABLIST_HEIGHT` is a host-side constant standing in for what the host
-/// sheet lays the strip out at — the Roster subtracts it from the grid's
-/// viewport and adds it to a row's y, so if the sheet and the constant drift
-/// apart every click lands on the wrong row. Hold them together.
 #[test]
 fn tablist_height_matches_the_sheet() {
     let g = grid_with_rows();
     let d = g.dom.borrow();
-    // The strip occupies its declared height: a point just inside its bottom
-    // edge is still a tab, and one just below it is not.
     let inside = crate::ui::hit_test(
         &d,
         crate::ui::cambium_shell_sheet(),
@@ -385,10 +355,6 @@ fn tablist_height_matches_the_sheet() {
     );
 }
 
-/// The tabs are live end-to-end: a click at a tab's centre reaches the
-/// strip's handler and switches the pane's body. This is the whole point of
-/// the strip — that cambium's catalog widget takes a real pane click through
-/// turnstone's hit-test path, not just that it renders.
 #[test]
 fn clicking_a_tab_switches_the_body() {
     let mut g = grid_with_rows();
@@ -405,9 +371,6 @@ fn clicking_a_tab_switches_the_body() {
         (1, "Links"),
         "clicking the Links tab must select it"
     );
-    // The body followed the tab: the grid is gone, replaced by the empty
-    // state. (The pane's backdrop still covers those pixels — that is the
-    // point of it — so ask the DOM what is there, not whether anything is.)
     let d = g.dom.borrow();
     assert!(
         d.all_with_class(d.document(), "grid").is_empty(),
@@ -436,10 +399,6 @@ fn two_roster_runners_keep_independent_selection() {
     assert_eq!(second.selected_tab(), (0, "Nodes"));
 }
 
-/// The shared resolver must agree with the strip the sheet lays out: every
-/// declared tab is drawn, in order, inside the strip's height. The scenario's
-/// `click-tab` aims through the same resolver, so a drift means receipts click
-/// the wrong tab.
 #[test]
 fn every_tab_is_drawn_in_the_strip() {
     let g = grid_with_rows();

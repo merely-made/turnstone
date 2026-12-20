@@ -1,4 +1,3 @@
-# Explicit fixture=retained-content; real Fleece admission and Pelt/Genet owners.
 assert snap source == saved graph
 click-node https://retained.example/notes
 settle 1

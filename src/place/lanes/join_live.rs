@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -10,16 +7,6 @@ enum CarrierMode {
     Lan(std::net::Ipv4Addr),
 }
 
-/// Dial the given tickets and join all ten of the place's lanes.
-///
-/// An EMPTY ticket list is a listen-only bind, not a refusal: a founder who
-/// has invited nobody yet still needs an endpoint before it can mint the
-/// rendezvous its first invitation carries.
-///
-/// Takes the already-opened place rather than opening its own, so the lanes
-/// drain into the same stores the worker's projections fold from. The
-/// runtime is created here and owned by the returned value; the worker
-/// thread stays synchronous.
 pub(crate) fn join_live(
     open: &OpenPlace,
     binding: &PlaceBindingV1,
@@ -95,7 +82,6 @@ fn join_live_with(
     )>,
     mode: CarrierMode,
 ) -> Result<LiveLanes, String> {
-    // This device's carrier under the place's label (persona document D96).
     let keypair = identity.carrier(&transport_label(binding.moot.0))?;
     let overlays = [
         sync_overlay_topic(binding.moot.0),
@@ -114,14 +100,9 @@ fn join_live_with(
     let (transport, local_rendezvous, moot_lanes, graph, chat, group_keys, catalogue) = runtime
         .block_on(async {
             let carrier = IrohTransport::builder_for(&keypair)
-                // Beside the sync lanes, on the same endpoint: a place member
-                // reaching the document's holder is the same peer relationship,
-                // and giving it a second bind would give it a second address.
                 .alpns(vec![graphshell_host::carrier::projection_alpn()]);
             let overlay = IrohOverlay::builder().gossip();
             let (carrier, overlay) = match mode {
-                // Active discovery lets ordinary peers re-find a restarted
-                // member by identity. The physical fixture uses only tickets.
                 CarrierMode::Ordinary => (carrier, overlay.mdns(MdnsDiscoveryMode::Active)),
                 #[cfg(test)]
                 CarrierMode::Lan(ip) => (carrier.lan_only(ip.into()), overlay),
@@ -218,8 +199,6 @@ fn join_live_with(
         _runtime: Some(runtime),
     };
 
-    // No vault root means no route and no serving, and the snapshot says so
-    // rather than reporting an idle host nobody could have reached.
     if let Some(setup) = projection {
         let handle = lanes
             ._runtime
@@ -227,7 +206,6 @@ fn join_live_with(
             .expect("lane runtime is present")
             .handle()
             .clone();
-        // Grants revoked before this bind are refused from its first accept.
         let withdrawn = crate::place::worker::withdrawn_projection_grants(open, identity)?;
         lanes.projection = Some(ProjectionServing::start(
             Arc::clone(lanes._transport.carrier()),
@@ -237,14 +215,6 @@ fn join_live_with(
         )?);
     }
 
-    // The watcher turns lane arrivals AND projection session changes into ONE
-    // app-visible nudge per settled burst. It reports that something moved; it
-    // never folds a projection itself, because the authority filter belongs on
-    // the worker thread with the stores, not on a sampling task.
-    //
-    // Built after the projection host so the sample covers it: without that,
-    // the founder's status stays at "0 live sessions" for as long as nothing
-    // else on the lanes happens to arrive.
     if let Some((out, session, generation)) = watch {
         let counters = lanes.counter_handles();
         let handle = lanes
@@ -261,8 +231,6 @@ fn join_live_with(
                 if now == settled {
                     continue;
                 }
-                // Wait for the burst to stop growing before reporting, so a
-                // sync round of fifty operations is one re-fold and not fifty.
                 tokio::time::sleep(WATCH_TICK).await;
                 let after = counters.total();
                 if after != now {

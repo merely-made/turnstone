@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::inference_service::RetainedSourceOwner;
 
@@ -265,7 +262,6 @@ fn research_owner_loads_only_live_captures_and_reopens_exact_versions_without_pa
             )
             .is_err()
     );
-    // Selection is ask intent only: old A1 remains resolvable alongside A2.
     assert!(owner.resolve(&source_a1.source, &source_a1.version).is_ok());
     bridge.project(crate::research::Context {
         admissions: vec![admitted(a2.annotation_manifest)],
@@ -305,7 +301,6 @@ fn research_owner_loads_only_live_captures_and_reopens_exact_versions_without_pa
     );
 }
 
-/// This reader opens a disposable copy taken after both product processes exit.
 #[test]
 #[ignore = "requires an exited M5 isolated profile copy and fixture custody"]
 fn model_free_inspect_exited_structured_copy() {

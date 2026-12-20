@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native producer semantics, driven on the existing UI thread.
-
 use super::{NodeSurfaces, Shell};
 use crate::surface::{FocusTarget, SurfaceKind};
 
@@ -29,9 +24,6 @@ impl Shell {
     }
 
     pub(super) fn resync_surface_accessibility(&mut self, node: uuid::Uuid) {
-        // Retire and publish before upstream reactivation can return a new ID.
-        // Old queued assistive requests then cannot target the replaced page.
-        // Navigation also recovers a previously withdrawn or incomplete tree.
         self.retire_surface_semantics(node);
         self.push_a11y_tree();
         self.activate_surface_accessibility(node, true);
@@ -47,8 +39,6 @@ impl Shell {
                 };
                 changed = true;
                 if let Err(error) = self.surface_a11y.apply(node, update) {
-                    // Stale callbacks do not initiate a reactivation loop. A
-                    // malformed retained forest withdraws its own publication.
                     tracing::debug!(%node, %error, "foreign accessibility update refused");
                 }
             }
@@ -75,7 +65,6 @@ impl Shell {
         self.window_foreign_a11y_placements_with(slot, self.surface_plan())
     }
 
-    /// As above, with the primary plan this publication already computed.
     pub(super) fn window_foreign_a11y_placements_with(
         &self,
         slot: usize,
@@ -121,7 +110,6 @@ impl Shell {
     }
 }
 
-/// Native visibility uses the actual window plan, retaining supplier IDs.
 pub(super) fn foreign_placements(
     forest: &cambium_winit_a11y::guest::ForeignA11y,
     focus: FocusTarget,
@@ -143,8 +131,6 @@ pub(super) fn foreign_placements(
         );
         let focused = matches!(focus, FocusTarget::Content { node: current, appearance }
                 if current == node && appearance == surface.id);
-        // One native producer has one tree. A repeated visual appearance
-        // does not create a second parent for that same tree.
         if focused || !placements.contains_key(&node) {
             placements.insert(node, rect);
         }

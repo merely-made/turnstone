@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The page's side of the follower edit queue. The extension page owns the
-//! broadcast channel, the resend and the timeout; this module hands it a
-//! request to send and hands the app what comes back, as DOM events carrying
-//! JSON.
-//!
-//! - follower to page: `graphshell-edit-submit`, a [`Request`] without its view.
-//! - page to follower: `graphshell-edit-reply`, a [`Reply`].
-//! - page to writer: `graphshell-edit-admit`, a [`Request`].
-//! - writer to page: `graphshell-edit-admitted`, a [`Reply`].
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -26,7 +11,6 @@ const SUBMIT_EVENT: &str = "graphshell-edit-submit";
 const REPLY_EVENT: &str = "graphshell-edit-reply";
 const ADMIT_EVENT: &str = "graphshell-edit-admit";
 const ADMITTED_EVENT: &str = "graphshell-edit-admitted";
-/// More waiting than this means a misbehaving page; the rest are refused.
 pub(crate) const MAX_WAITING: usize = 16;
 
 pub(crate) type Wake = Rc<RefCell<Option<cambium_rootstock::HostWake>>>;
@@ -44,7 +28,6 @@ impl Drop for Listener {
             .remove_event_listener_with_callback(self.name, self.callback.as_ref().unchecked_ref());
     }
 }
-/// What arrived, in order: parsed, or the id it carried and why it did not parse.
 pub(crate) type Inbox<T> = Rc<RefCell<VecDeque<Result<T, (String, String)>>>>;
 
 fn detail(event: &web_sys::Event) -> String {
@@ -95,12 +78,10 @@ fn listen<T: 'static>(
     ))
 }
 
-/// Replies to the edits this follower sent.
 pub(crate) fn listen_for_replies(wake: Wake) -> Result<(Inbox<Reply>, Listener), String> {
     listen(REPLY_EVENT, wake, Reply::parse)
 }
 
-/// Edits followers sent to this writer.
 pub(crate) fn listen_for_requests(wake: Wake) -> Result<(Inbox<Request>, Listener), String> {
     listen(ADMIT_EVENT, wake, Request::parse)
 }
@@ -119,7 +100,6 @@ fn announce(name: &str, json: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Hand a request to the page to send to the writer.
 pub(crate) fn submit(request: &Request) -> Result<(), String> {
     announce(
         SUBMIT_EVENT,
@@ -127,12 +107,10 @@ pub(crate) fn submit(request: &Request) -> Result<(), String> {
     )
 }
 
-/// Hand the page the writer's answer to send back.
 pub(crate) fn admitted(reply: &Reply) -> Result<(), String> {
     announce(ADMITTED_EVENT, &reply.to_json())
 }
 
-/// This view's name among the views of the profile, set by the page.
 pub(crate) fn view_id() -> String {
     crate::window()
         .ok()

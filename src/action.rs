@@ -1,33 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The one vocabulary: everything that acts on turnstone lowers to an
-//! [`Action`]; everything slow or platform-shaped leaves [`crate::app`] as an
-//! [`Effect`] the shell runs through a port; services answer with an
-//! [`Update`] drained on wake. Settings, automation, scenarios, scripting,
-//! and remote control all speak this vocabulary, so no lane grows a second
-//! execution model (the architecture plan's doctrine 2 — the meerkat
-//! `command_drain` lesson).
-//!
-//! Two deliberate boundaries:
-//!
-//! * **The gesture law.** Ephemeral interaction may bypass Action: the
-//!   canvas's semantic input methods (`pointer_down`, `cursor_moved`,
-//!   `wheel`, ...) are already a typed vocabulary at the right granularity,
-//!   and the shell maps raw input onto them directly. Durable or externally
-//!   observable semantic change may not bypass — a gesture that ends in one
-//!   surfaces a semantic event at gesture end. `Action` is the app-intent
-//!   tier (navigate, reseed, flip a view mode), the tier automation and
-//!   commands speak.
-//! * **Port-agnostic messages.** This module never imports a service crate:
-//!   [`Update`] carries app-owned types, and each port's adapter
-//!   ([`crate::browse`] for the fetch actor) converts the service's concrete
-//!   types at the boundary. The universal vocabulary must not depend on one
-//!   port implementation.
-
 pub use crate::app::research_search_state::Command as ResearchSearchAction;
 pub use crate::app::research_structured_state::Command as ResearchStructuredAction;
 mod command_metadata;
@@ -42,7 +12,6 @@ use cartography::canvas::controls::CanvasCommand;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageMediaCommand { MarkIn, MarkOut, Send, Cancel }
 
-/// One admitted Settings pane composition/view save request.
 pub type SettingsPaneRecordIntent = (
     crate::panes::PaneId,
     uuid::Uuid,
@@ -51,29 +20,21 @@ pub type SettingsPaneRecordIntent = (
     crate::panes::PaneViewState,
 );
 
-/// Manifest identities written by one explicit source-document capture.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StoredSourceDocument {
     pub raw_manifest: String,
     pub annotation_manifest: String,
 }
 
-/// A successfully fetched page document, in app-owned terms.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchedPage {
-    /// The response's Content-Type header, verbatim.
     pub content_type: Option<String>,
-    /// The response's Content-Disposition header, when the protocol has one.
     pub content_disposition: Option<String>,
-    /// Exact response bytes, before replacement-character text decoding.
     pub bytes: Vec<u8>,
-    /// The decoded body text.
     pub body: String,
-    /// The final HTTP address and document policy, when supplied by the transport.
     pub http_response: Option<document_session_api::HttpDocumentResponse>,
 }
 
-/// Host-written facts for one completed download.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredDownload {
     pub content: kernel::graph::ContentHash,
@@ -87,34 +48,21 @@ pub enum SmolwebSubmissionReceipt {
     Redirect(String),
 }
 
-/// One recall hit from browsing memory, in app-owned terms. The trail port
-/// converts its lexical/vector projection at the boundary, like the bin does
-/// with `DeletedNode`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecallHit {
     pub url: String,
     pub title: Option<String>,
-    /// When the traversal this hit indexes happened, unix milliseconds.
     pub at_ms: u64,
 }
 
-/// A staged (deleted) node's record in the recycle bin, in app-owned terms
-/// (the port adapter converts eidetic's `DeletedNode` at the boundary).
-/// Carries the ORIGINAL member id, so recovery restores identity.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RemovedRecord {
     pub node_id: uuid::Uuid,
     pub url: String,
     pub title: Option<String>,
     pub tags: Vec<String>,
-    /// Deletion time, unix milliseconds (the bin's newest-first ordering).
     pub deleted_at_ms: u64,
-    /// The world the node BORE at deletion (`Node.nested`, string form) —
-    /// its file sits in the archive slot while this record stands; recovery
-    /// re-bears it, purging the record purges the file.
     pub nested: Option<String>,
-    /// The node's facet bundle at deletion (facet-id -> payload), restored
-    /// whole on recovery: residency binding, arrangement, web state.
     pub facets: Option<serde_json::Value>,
 }
 

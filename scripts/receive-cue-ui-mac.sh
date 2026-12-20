@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Exercise the real Turnstone UI in a fresh synthetic profile. The .app and
-# stdout remain local; captures, exact scenario and outcome form the receipt.
 set -euo pipefail
 BINARY="${1:?supply an already-built Turnstone executable}"
 SCENARIO="${2:?supply an absolute scenario path}"

@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! AccessKit composition for product-contributed retained pane surfaces.
-//!
-//! Genet owns DOM semantics and Livery geometry. This module performs the two
-//! host duties that cannot live there: namespace each independent DOM inside
-//! Turnstone's one platform tree, and translate pane-local bounds into window
-//! coordinates.
-
 use std::collections::HashMap;
 
 use accesskit::{NodeId, Role, TreeUpdate};
@@ -29,9 +16,6 @@ pub(crate) struct ContributedA11yRoute {
     pub node: DomNodeId,
 }
 
-/// Admit a queued platform route against the current source and session before
-/// the provider can receive it. Shell's drain and regression controls share this
-/// delivery seam; a reused pane/local control cannot revive an old admission.
 pub(crate) fn apply_route(
     sessions: &mut ContributedSurfaceSessions,
     current_spec: Option<&PaneSpec>,
@@ -95,8 +79,6 @@ pub(crate) struct ContributedA11yProjection {
     pub focus: Option<NodeId>,
 }
 
-/// Preserve guest-local references, focus and nested transforms. Only the
-/// graft carries the pane's window placement.
 pub(crate) fn project(
     sessions: &ContributedSurfaceSessions,
     pane_rects: &HashMap<PaneId, Rect>,
@@ -206,8 +188,6 @@ fn namespace_tree(
     )
 }
 
-/// Check the captured publication before the retained surface's own action
-/// validation. A moved pane or changed source cannot receive an old request.
 pub(crate) fn published_route_is_current(
     sessions: &ContributedSurfaceSessions,
     route: &PublishedRoute,

@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit disclosure and worker-validated navigation for site catalogues.
 use super::*;
 use crate::place::catalogue::{CatalogueSiteDraft, CatalogueVisibility, DiscoveredSite};
 use gemot::moot::workflow::discovery::*;

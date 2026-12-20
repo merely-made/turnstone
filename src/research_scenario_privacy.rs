@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Scope-limited scenario projections; never change source admission.
 use crate::research_search::Member;
 use crate::saved_sources::{Admission, Entry, Key};
 
@@ -9,8 +6,6 @@ pub(crate) fn capture_selected(selected: &Option<Vec<Member>>, key: &Key) -> boo
         .as_ref()
         .is_none_or(|members| members.contains(&Member::Capture(key.clone())))
 }
-/// The rendered cache is keyed only by node, not full session/graph identity.
-/// With an explicit subset, omit these bodies rather than guess their owner.
 pub(crate) fn clip_node_selected(selected: &Option<Vec<Member>>, _node: uuid::Uuid) -> bool {
     selected.is_none()
 }
@@ -25,7 +20,6 @@ pub(crate) struct ClipReaderScope<'a> {
     pub source_current: bool,
 }
 
-/// Project only the identity already bound to a current, admitted live reader.
 pub(crate) fn clip_reader_target<'a>(
     node: uuid::Uuid,
     reader: &'a crate::research::ClipReader,

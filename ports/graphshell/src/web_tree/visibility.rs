@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Opt-in headed visibility receipt. `?visibility_sink=<scenario-receipt URL>`
-//! posts once after a real hidden/shown transition and twelve resumed frames.
-//! It observes document visibility; it never simulates a platform transition.
-
 use super::*;
 use serde_json::Value;
 use web_sys::{Request, RequestInit};
@@ -119,8 +109,6 @@ pub(super) fn install(
     document
         .add_event_listener_with_callback("visibilitychange", listener.as_ref().unchecked_ref())
         .map_err(|_| "could not observe headed visibility")?;
-    // This optional observer precedes graphics acquisition. A refused startup
-    // must release its Shared/worker handles too, without activating a host.
     let document = document.clone();
     lifetime.on_dispose(move || {
         let _ = document.remove_event_listener_with_callback(
@@ -161,7 +149,6 @@ pub(super) fn after(
     if state.sent || state.hidden_geometry.is_none() || super::super::web_timing::page_hidden() {
         return;
     }
-    // An actual shown event is required, not merely a visible producer call.
     if !state.events.iter().any(|event| event["hidden"] == false) {
         return;
     }
@@ -191,9 +178,6 @@ pub(super) fn after(
         .hidden_at_ms
         .zip(state.shown_at_ms)
         .map_or(0.0, |(hidden, shown)| shown - hidden);
-    // A hidden initial mount has not painted its leaf at the actual extent.
-    // Its first composition may finish analytic layout preparation. Active
-    // hide/show must preserve both pre-frame and post-frame world geometry.
     let geometry_preserved =
         first["matches_hidden_geometry"] == true && first["before_matches_hidden_geometry"] == true;
     let ok = state.hidden_calls == 0

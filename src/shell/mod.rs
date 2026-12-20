@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The desktop shell: winit window + the shared present stack, raw input
-//! mapped onto the canvas's semantic methods (continuous gestures) and onto
-//! [`Action`]s (app intents), the ports (fetch + physics actors), and the
-//! effect runner. The only module that touches a platform API; everything it
-//! learns flows back through the spine.
-
 #[cfg(feature = "workshop")]
 mod alembic_workshop;
 #[cfg(not(feature = "workshop"))]
@@ -126,11 +114,6 @@ use crate::{browse, session};
 
 use netrender::Scene;
 
-/// Each node's live content: Pelt's routed content, either a document lane
-/// around a host-loading, host-history controller or a surface lane around the
-/// web engine's producer (SC step 4). The App owns the node's load and graph
-/// history; a document controller opens the body the App fetched, and a
-/// surface takes navigation on its own web plane.
 pub(crate) use content_pool::NodeDocuments;
 
 #[cfg(test)]
@@ -141,8 +124,6 @@ mod servo_profile_tests;
 #[path = "tests.rs"]
 mod tests;
 
-/// Native window metadata captured from the shell's current primary/lens records.
-/// The portable controls use actual App lens identities and the same host planners.
 struct ContributedActionWindows {
     primary: (u32, u32),
     lenses: Vec<(usize, u32, u32)>,
@@ -316,7 +297,6 @@ use host_file_drag::HostFileDrag;
 mod shell;
 pub use shell::Shell;
 
-/// Events sent to the native shell across its platform event loop.
 #[derive(Clone, Debug)]
 pub enum ShellEvent {
     WindowCaption(winit::window::WindowId, cambium_rootstock::WindowCommand),

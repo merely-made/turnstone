@@ -1,6 +1,3 @@
-# Fresh process after the origin server has exited. The named private session
-# is explicitly selected, then the same search result is read from the saved
-# annotation with no fetcher or resident available.
 settle 5
 key escape
 assert snap network-offline == true

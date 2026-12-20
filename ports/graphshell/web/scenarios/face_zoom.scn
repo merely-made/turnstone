@@ -1,8 +1,3 @@
-# Face-zoom receipt, the old page (physics catalog plan, the face offset ruled 2026-10-04:
-# "transform-origin in the gnode style"). At six zooms, every face wholly in
-# view sits on its body as Livery drew it (read back by hit test), and the
-# face is the face inset (0.72) of the body. Physics paused, so nothing moves
-# between zooms; a node count keeps the check from passing on an empty frame.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 click role:button @data-command=physics:toggle

@@ -1,18 +1,10 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Overmap O3: closing a session moves its whole directory to the manifest
-/// trash (the derived removed-sessions record — no parallel bin), and
-/// recovery moves it back with identity intact and switches to it.
 #[test]
 fn close_session_trashes_and_recover_restores_identity() {
     let mut app = App::test_stub();
     app.data_root = std::env::temp_dir().join(format!("turnstone-o3-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&app.data_root);
-    // Two real sessions on disk (manifests bound to the root so trash ops
-    // have a home), the second is current.
     app.sessions = crate::session::manifest_store::ManifestStore::with_root(session::sessions_root(&app.data_root));
     let keeper = crate::panes::SessionId::new();
     let mut keeper_m = pandect::GraphSessionManifest::new(
@@ -31,8 +23,6 @@ fn close_session_trashes_and_recover_restores_identity() {
     app.sessions.flush_dirty().unwrap();
     app.session_id = closing_id;
 
-    // Close: the action defers the disk half to the shell-ordered effect
-    // (bin release first); apply_trash is that effect's app half.
     let effects = app.update(Action::CloseSession);
     assert!(matches!(
         effects[..],
@@ -48,8 +38,6 @@ fn close_session_trashes_and_recover_restores_identity() {
         "gone from the live set"
     );
 
-    // Recover: the manifest re-lists with the SAME id + graph id, the
-    // trash cache empties, and the switch adopts it.
     let effects = app.update(Action::RecoverSession(closing_id));
     assert!(matches!(
         effects[..],
@@ -71,8 +59,6 @@ fn close_session_trashes_and_recover_restores_identity() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// Committing a `>` registry row lowers the registry Action through the
-/// same spine as everything else, and the palette closes.
 #[test]
 fn committing_an_action_row_runs_the_action_and_closes() {
     let mut app = App::test_stub();
@@ -94,9 +80,6 @@ fn committing_an_action_row_runs_the_action_and_closes() {
     assert!(effects.contains(&Effect::Redraw));
 }
 
-/// The content flip lowers through the spine: focused node -> Requested +
-/// SpawnContent; the port's honest failure folds back; a failed node
-/// retries on the next flip.
 #[test]
 fn content_flip_lowers_and_fails_honestly() {
     use crate::content::NodeContent;
@@ -139,9 +122,6 @@ fn content_flip_lowers_and_fails_honestly() {
     );
 }
 
-/// The tear-out leaf arm (rung 7 depth): the active pane's leaf leaves
-/// the primary tree and joins a lens space — SAME pane id (the retained
-/// runner never moves; identity is structural). No lens open spawns one.
 #[test]
 fn tear_out_moves_the_leaf_and_keeps_its_id() {
     let mut app = App::test_stub();
@@ -155,15 +135,12 @@ fn tear_out_moves_the_leaf_and_keeps_its_id() {
         .map(|(id, _, _)| id)
         .expect("summoned");
     let effects = app.update(Action::TearOutActivePane);
-    // Departure: the primary tree no longer holds a Roster leaf.
     assert!(
         !app.frisket
             .iter_leaves()
             .any(|(_, c, _)| matches!(c, PaneContent::Roster)),
         "the roster left the primary tree"
     );
-    // Arrival: a lens space spawned (no lens was open) and holds the SAME
-    // pane id — the leaf moved, nothing was recreated.
     assert!(
         effects
             .iter()
@@ -176,8 +153,6 @@ fn tear_out_moves_the_leaf_and_keeps_its_id() {
         .find(|(_, c, _)| matches!(c, PaneContent::Roster))
         .expect("the roster landed in the lens");
     assert_eq!(moved.0, roster_id, "same pane id across the move");
-    // The moved pane STAYS active, so pane-anchored ops follow it: a
-    // summon lands beside it IN THE LENS (the window as pane host).
     assert_eq!(
         app.active_pane,
         Some(roster_id),
@@ -198,7 +173,6 @@ fn tear_out_moves_the_leaf_and_keeps_its_id() {
             .any(|(_, c, _)| matches!(c, PaneContent::Trail)),
         "the summoned trail is not in the primary tree"
     );
-    // A PRIMARY pane tearing out reuses the open lens (no window spam).
     app.active_pane = None;
     app.update(Action::SummonPane(crate::panes::PaneKindId::new(
         crate::panes::kind::GLOSS,
@@ -250,10 +224,6 @@ fn summon_enforces_registry_multiplicity_in_one_space() {
     );
 }
 
-/// The rename flow through the omnibar: BeginRenameSession opens the bar in
-/// rename mode seeded with the current label; commit lowers RenameSession
-/// and the label updates. An empty name clears back to the derived/uuid
-/// fallback.
 #[test]
 fn rename_session_through_the_omnibar_mode() {
     use crate::ui::OmnibarMode;
@@ -262,14 +232,12 @@ fn rename_session_through_the_omnibar_mode() {
     let id = app.session_id;
     app.sessions
         .insert(pandect::GraphSessionManifest::new(id, GraphId::nil()));
-    // The default label is the uuid prefix.
     assert_eq!(app.session_label(id), id.as_uuid().to_string()[..8]);
 
     app.update(Action::BeginRenameSession);
     assert!(app.omnibar.open);
     assert!(matches!(app.omnibar.mode, OmnibarMode::RenameSession(rid) if rid == id));
 
-    // Type a new name over the seeded label and commit.
     app.omnibar.text = "Research".to_string();
     app.update(Action::OmnibarCommit);
     assert_eq!(app.session_label(id), "Research");
@@ -279,7 +247,6 @@ fn rename_session_through_the_omnibar_mode() {
         "mode resets"
     );
 
-    // An empty rename clears back to the uuid fallback.
     app.update(Action::RenameSession {
         id,
         name: "   ".to_string(),
@@ -287,10 +254,6 @@ fn rename_session_through_the_omnibar_mode() {
     assert_eq!(app.session_label(id), id.as_uuid().to_string()[..8]);
 }
 
-/// The recycle-bin round trip, app-level (the port simulated by folding
-/// its answers): delete stages the focused node's record — ORIGINAL id,
-/// title, tags — and drops the node; the Trail derives it into Removed;
-/// recover re-mints under the SAME id and Removed derives it away.
 #[test]
 fn delete_stages_into_the_bin_and_recover_restores_identity() {
     use crate::trail_view::{RowAction, trail_rows};
@@ -309,7 +272,6 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
         app.graph_runtimes.graph().get_node_by_url(&url).is_none(),
         "the node left the graph"
     );
-    // The record leaves through the bin port carrying the identity.
     let record = fx
         .iter()
         .find_map(|e| match e {
@@ -328,7 +290,6 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
         "its content session is closed: {fx:?}"
     );
 
-    // The port answers with the refreshed list (folded as the drain would).
     app.apply_update(Update::BinListed {
         records: vec![record],
     });
@@ -339,8 +300,6 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
         "the staged node derives into the Trail's Removed section"
     );
 
-    // Recover BY IDENTITY: same uuid, and Removed derives it away with the
-    // record still in the bin (append-only until athanor's pass).
     app.update(Action::RecoverDeletedNode(original));
     assert_eq!(
         app.graph_runtimes.focused_member(),
@@ -369,11 +328,6 @@ fn delete_stages_into_the_bin_and_recover_restores_identity() {
     );
 }
 
-/// The envelope lane end to end (participant gate B3): a dropped `.wasm`
-/// installs as a component participant after the same VISIBLE review — whose
-/// row now names its ring profile — and running it lowers exactly the
-/// emissions its grant covers, attributed, while the ungranted ring and
-/// gate management are refused inside the run.
 #[cfg(feature = "wasm")]
 #[test]
 fn a_component_denizen_acts_only_within_its_reviewed_rings() {
@@ -389,7 +343,6 @@ fn a_component_denizen_acts_only_within_its_reviewed_rings() {
         pack.display()
     );
 
-    // Stage: the review names the component and its preselected rings.
     app.update(Action::InstallDenizen {
         path: pack.display().to_string(),
     });
@@ -424,8 +377,6 @@ fn a_component_denizen_acts_only_within_its_reviewed_rings() {
         crate::denizen::component_path(&app.session_dir(), &file).is_file(),
         "the component's bytes live beside the worlds"
     );
-    // The grant is exactly the reviewed rings: each ring is its own power,
-    // and there is no capability above them that could grant them wholesale.
     let covers = |ring: crate::ring::Ring| {
         servitor::AuthorityProvider::covers(
             &app.denizens.authority,
@@ -438,7 +389,6 @@ fn a_component_denizen_acts_only_within_its_reviewed_rings() {
     assert!(covers(Ring::Navigate) && covers(Ring::Panes) && covers(Ring::Dispatch));
     assert!(!covers(Ring::Session), "an unreviewed ring is ungranted");
 
-    // Run: the guest emits one action per ring. Only the covered ones land.
     let before = app.graph_runtimes.graph().node_count();
     app.update(Action::RunDenizen { member });
     assert!(
@@ -459,7 +409,6 @@ fn a_component_denizen_acts_only_within_its_reviewed_rings() {
             .any(|e| matches!(e, AppEvent::DenizenRan(_))),
         "the run is observable"
     );
-    // Attribution: the component's edit reads back under its subject.
     let journal = app.journal.lock().unwrap();
     assert!(
         journal

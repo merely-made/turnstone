@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Local document session for host-resolved private saved-source text.
-//!
-//! The engine accepts only a canonical internal identity and a packet already
-//! resolved by the shell. It has no fetcher and cannot open the original URL.
-
 use inker::{DocumentSession, EngineDocument, SessionEngine, SessionError, SessionSpawnRequest};
 use netrender::Scene;
 

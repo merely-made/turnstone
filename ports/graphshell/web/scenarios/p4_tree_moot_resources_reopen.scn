@@ -1,5 +1,3 @@
-# New page on the retained origin, explicitly reinstall owner reads.
-# Reading attention and opened content do not enter the product source store.
 assert snap source == saved graph
 assert snap community-readings == 2
 assert snap community-1-resources == 2

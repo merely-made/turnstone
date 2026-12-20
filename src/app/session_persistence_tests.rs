@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Host controls for session placement, refusal, and publication ordering.
 use super::App;
 use crate::action::{Action, Effect};
 use crate::session;

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Real retained Genet/Fleece content and a Mere graph, encoded by two toolkit
-//! adapters on one caller-owned GPU. Run with an evidence output directory:
-//! cargo run -p graphshell --no-default-features --features caller-owned-toolkit-bench,image-decode --example caller_owned_toolkits -- <receipt-directory>
-//! The toolkit callbacks are native/headless; physical IME/AT remain separate.
 use cambium_embed::{Frame, Placement, TargetConfig, View, egui, iced};
 use cambium_rootstock::TextureProducer;
 use graphshell::{
@@ -369,8 +360,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         views[0].placement(),
     )?);
     content.show_only(&accesses);
-    // These are actual retained document owners, not a mock input sink. One
-    // access receives focus; its separately opened peer refuses keyboard input.
     assert!(
         views[0]
             .input(

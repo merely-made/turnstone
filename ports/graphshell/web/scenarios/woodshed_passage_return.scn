@@ -1,4 +1,3 @@
-# Run after the signed Woodshed pack has been reviewed and approved.
 assert snap blocks-adapters == metre,progression
 assert snap n2-passage == n2-rehearsal-bridge
 remember passage-origin
@@ -24,7 +23,6 @@ assert snap blocks-open == false
 same passage-origin n2-passage
 assert text Rehearsal notes · Bridge
 capture returned
-# Returning restores the passage's link focus, so Enter opens the same edited chart.
 key Enter
 assert snap blocks-open == true
 same written-chart n2-chart-revision

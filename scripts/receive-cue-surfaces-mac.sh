@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Run the finite same-host receiver in the logged-in macOS GUI session.
-# Retain the binary identity, all output and failed runs. A live process or a
-# successful LaunchServices call is not a passing receiving result.
 set -euo pipefail
 BINARY="${1:?supply the already-built cue_surfaces executable}"
 RUN_ROOT="${2:?supply a fresh absolute receipt directory}"
 [[ -x "$BINARY" ]] || { echo "Executable missing: $BINARY" >&2; exit 1; }
 [[ "$RUN_ROOT" = /* && ! -e "$RUN_ROOT" ]] || { echo 'Receipt directory must be fresh and absolute' >&2; exit 1; }
 MODE="${3:-headed}"
-# Keep this array nonempty: bundled Bash 3 treats an empty array as unset
-# under nounset, even when expanding it with [@].
 RECEIVER_ARGS=("$RUN_ROOT/receiving")
 case "$MODE" in headed) ;; offscreen) RECEIVER_ARGS+=(--offscreen) ;; *) echo "Mode must be headed or offscreen" >&2; exit 1 ;; esac
 APP="$RUN_ROOT/CueReceiver.app"

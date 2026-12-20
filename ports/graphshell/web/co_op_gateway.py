@@ -1,15 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Loopback proof carrier. Each process owns one Rust peer and one disk store.
-
-Rust Commons/Gemot validates and retains signed operations. This gateway only
-carries their canonical bytes and serves the Graphshell browser host. Fixture
-identities and plaintext graph carriage make this unsuitable for deployment.
-"""
 import argparse
 import base64
 import hashlib
@@ -22,9 +10,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-# Proof-only: one past the fixture grant's expires_at_ms.
+CLI_DESCRIPTION = """Loopback proof carrier. Each process owns one Rust peer and one disk store.
+
+Rust Commons/Gemot validates and retains signed operations. This gateway only
+carries their canonical bytes and serves the Graphshell browser host. Fixture
+identities and plaintext graph carriage make this unsuitable for deployment.
+"""
+
 PROOF_EXPIRED_MS = 1001
-# Reopen still shows a left or never-joined store offline; these are refused.
 REFUSED_ON_REOPEN = ("expired", "revoked")
 
 
@@ -106,7 +99,6 @@ class Peer:
             }
 
     def log(self, direction, method, path, body):
-        """Traffic is logged when attempted, so a refusal can prove nothing was sent."""
         entry = {"direction": direction, "method": method, "path": path, "bytes": len(body),
                  "sha256": hashlib.sha256(body).hexdigest(), "result": "pending"}
         self.traffic.append(entry)
@@ -137,7 +129,6 @@ class Peer:
             self.rpc("import", operation_record_hex=operation)
 
     def recheck(self, action):
-        """Evaluate installed authority at the store clock before any exchange."""
         try:
             verdict = self.rpc("recheck")
             self.last_recheck = {"action": action, "admitted": True,
@@ -216,7 +207,7 @@ class Peer:
         elif action == "connect":
             self.start()
             self.online = False
-            self.recheck("connect")  # a refused grant never reaches the wire
+            self.recheck("connect")
             self.online = True
             self.sync(check=False)
             message = "Admission rechecked; reconnected and reconciled retained operations."
@@ -226,7 +217,7 @@ class Peer:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--binary", required=True)
     parser.add_argument("--store", required=True)
     parser.add_argument("--role", choices=["founder", "member"], required=True)
@@ -318,7 +309,7 @@ def main():
                 body = {"error": str(error)}
                 if self.path == "/api/action":
                     try:
-                        body["state"] = peer.state()  # refusals still show the verdict
+                        body["state"] = peer.state()
                     except Exception:
                         pass
                 self.json_response(body, 409)

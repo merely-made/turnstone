@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A surface the host spawned and routed itself, held in the same content as
-//! a document: one command API reaches its web plane, and the host keeps the
-//! producer for the work the content does not wrap.
-
 use super::*;
 use crate::surface::{Rect, SurfaceId, SurfaceKind};
 use std::sync::{Arc, Mutex};
@@ -21,7 +11,6 @@ use pelt_core::{PeltContent, PeltLane, PeltRoute, PeltRouteSource, PeltRouteStat
 
 type Calls = Arc<Mutex<Vec<String>>>;
 
-/// A web page that records every control it receives and reports one title.
 struct Page {
     calls: Calls,
     pointers: Arc<Mutex<Vec<inker::PointerEvent>>>,
@@ -44,14 +33,9 @@ struct CallerCaptureFixture {
     pointers: [Arc<Mutex<Vec<inker::PointerEvent>>>; 2],
     inputs: [Arc<Mutex<Vec<inker::SessionInput>>>; 2],
     buttons: HashMap<u64, PointerButtons>,
-    /// The window's layout scale the placements are registered at.
     scale: f64,
 }
 
-/// The primary native caller below its chrome/modal/context admission gates.
-/// It uses the actual App plan, NodeDocuments and Pelt pool. Only renderer and
-/// OS cursor/redraw effects are absent. In particular this fixture does not
-/// call content_press_target directly or assume that every hit is Content.
 struct PrimaryPaneCaptureFixture {
     content: CallerCaptureFixture,
     capture: Option<SurfaceKind>,
@@ -59,16 +43,11 @@ struct PrimaryPaneCaptureFixture {
     cancellation_capture: Vec<Option<SurfaceKind>>,
 }
 
-/// An independent receiver with observable focus and Drop, used only by the
-/// interception controls. The original native fixtures and tests stay intact.
 struct InterceptionPage {
     page: Page,
     lifetime: Calls,
 }
 
-/// Lens caller below native bookkeeping, with a recording retained pane
-/// receiver. App plans, content pool and both production admission/terminal
-/// seams are real; only the contributed renderer and native Window are absent.
 struct LensPaneCustodyFixture {
     content: CallerCaptureFixture,
     admitted: Option<super::super::input::ContributedPointer>,
@@ -298,7 +277,6 @@ fn two_windows_present_the_same_mailbox_without_resizing_on_redraw() {
             selection: None,
         }
     ));
-    // The host opens Find without receiving an OS Disabled event.
     plan[1].1.focused = false;
     pages.sync_hosted(&plan);
     assert!(pages.hosted_ime_target(focus, 2).is_none());

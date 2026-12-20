@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use athanor::alembic::workshop::{Destination, Review, WorkshopView};
 use athanor::workshop_destination as destination;
@@ -149,8 +146,6 @@ fn reconciled_note_is_live_even_when_helper_ack_commits_then_errors() {
                 GraphDeltaResult::Refused(_)
             ));
         }
-        // The destination committed but its caller has not installed that
-        // graph or recorded the helper acknowledgement yet.
         {
             let writer =
                 crate::session_persistence::SessionPersistence::writable(path.into(), None)

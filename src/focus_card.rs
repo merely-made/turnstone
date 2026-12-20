@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Transient views over existing members. No pane, reading, or graph authority
-//! moves into the card; a runtime incarnation prevents reuse after replacement.
 use crate::{action::Effect, app::App, panes::GraphId};
 use uuid::Uuid;
 

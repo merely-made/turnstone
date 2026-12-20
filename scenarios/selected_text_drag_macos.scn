@@ -1,4 +1,3 @@
-# A loopback fixture and external native mouse driver supply the page and gestures.
 wait-file 2000 ${TURNSTONE_CAPTURE_DIR}/windows-ready.txt
 settle 30
 key escape

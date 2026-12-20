@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::sections::{SectionActivate, SectionRow};
 use turnstone_ontology::{Reading, selected_profile};
 use uuid::Uuid;
@@ -15,7 +12,6 @@ enum View {
     Record(String),
 }
 
-/// The admission token expires on replacement, even at the same URL.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LinkPage {
     pub(super) admission: Uuid,
@@ -54,7 +50,6 @@ impl LinkPage {
     }
 }
 
-/// Keep the visible page until either the source admission or the chosen view changes.
 #[derive(Default)]
 pub(super) struct CachedRows {
     page: Option<LinkPage>,

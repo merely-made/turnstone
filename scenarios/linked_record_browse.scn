@@ -1,4 +1,3 @@
-# An unmodified Cleromancy JSON-LD reading, with its tarot subject selected locally.
 settle 30
 key escape
 open ${TURNSTONE_RECORD_EXPORT_URL}

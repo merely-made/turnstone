@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Product receiving keeps the supplied body MIME and adopts both shared read
-//! guards. Native header acquisition and client limits have their own gates.
-
 use super::*;
 use crate::app::App;
 use crate::browse::PendingFetches;
@@ -120,7 +115,6 @@ fn scroll_response_mime_reaches_initial_controller_and_live_replacement() {
             http_response: None,
             acquired_at_ms: 1,
         };
-        // This is the production UpdateContent boundary, not a parallel parser.
         replace_fetched_smolweb_body(native, address, &replacement);
         assert_scroll(native.document_mut().document(), "Replacement");
         let plain = crate::content::FetchedDocument {

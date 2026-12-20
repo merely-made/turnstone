@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// T3c's restart half: what a place converged on survives the worker
-/// dying, and reopens without any network at all.
-///
-/// It also pins the reconnection gap. `Open` does not dial: only `Join`
-/// carries a rendezvous, and the invitation is not persisted, so a
-/// restarted place comes back **offline** holding everything it had. That
-/// is correct behaviour for what exists and the wrong end state for a
-/// product; the assertion here is what will fail when reconnection lands,
-/// which is the point.
 #[test]
 fn a_restarted_place_keeps_what_it_converged_on() {
     let root = std::env::temp_dir().join(format!("turnstone-place-restart-{}", std::process::id()));
@@ -54,7 +42,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &settings()).unwrap();
-    // The space host spawns on the runtime it is started in (murm 348110d).
     let (endpoint, gossip) = {
         let _entered = runtime.enter();
         host_transport.space_parts().unwrap()
@@ -92,21 +79,13 @@ fn a_restarted_place_keeps_what_it_converged_on() {
         s.graph.nodes == 2 && s.chat.messages == 2
     });
 
-    // The worker dies, taking every guest lane and handle with it. Keep
-    // the host lane alive so reconnect exercises a real peer.
     let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(1);
     worker.command(PlaceWorkerCommand::Release(ack_tx));
     ack_rx.recv_timeout(ANSWER).unwrap();
     drop(worker);
     drop(updates);
 
-    // A fresh worker first reopens cached state offline, preserving the
-    // existing restart receipt.
     let (restarted, restarted_updates) = spawn_place_worker(wake, identity, settings());
-    // Retried because a real restart is a new PROCESS: reopening the same
-    // redb in-process can briefly race the previous handle's file lock
-    // under load. That is an artifact of testing restart without
-    // restarting, not a condition the product meets.
     let deadline = Instant::now() + Duration::from_secs(30);
     let reopened = loop {
         restarted.command(PlaceWorkerCommand::Open {
@@ -133,7 +112,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
         }
     };
 
-    // Everything survived, including the authority that made it visible.
     assert_eq!(reopened.graph.nodes, converged.graph.nodes);
     assert_eq!(reopened.chat.messages, converged.chat.messages);
     assert_eq!(reopened.moot.members, converged.moot.members);
@@ -151,8 +129,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
         "cached Open has no live lane status"
     );
 
-    // Cached reopening remains usable offline, as the original restart
-    // receipt requires.
     restarted.command(PlaceWorkerCommand::Author {
         session,
         generation: 2,
@@ -171,8 +147,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
         _ => panic!("offline authoring answered unexpectedly"),
     }
 
-    // Reconnect from bounded contact metadata, without replaying the
-    // invitation, then author a fact through the live peer.
     restarted.command(PlaceWorkerCommand::Reconnect {
         contact: None,
         session,
@@ -206,8 +180,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
         Some(10),
         "Reconnect reports all seven Gemot lanes plus graph, chat and group keys"
     );
-    // Repeating the same lifecycle generation is idempotent and does not
-    // tear down or duplicate the already-live lanes.
     restarted.command(PlaceWorkerCommand::Reconnect {
         contact: None,
         session,
@@ -297,9 +269,6 @@ fn a_restarted_place_keeps_what_it_converged_on() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A profile with no effective capability is refused before it authors.
-/// The refusal is local: an operation nobody would project is not worth
-/// storing, and "you may not" is a better answer than silent filtering.
 #[test]
 fn an_unauthorized_profile_is_refused_before_it_authors() {
     let root = std::env::temp_dir().join(format!(
@@ -313,8 +282,6 @@ fn an_unauthorized_profile_is_refused_before_it_authors() {
     let joiner = RootIdentity::from_seed([0xe2; 32]);
     let b = binding(0x7c);
 
-    // Membership without a delegation: the joiner belongs to the Moot but
-    // holds no capability, which is exactly the pending case.
     found_place_for_authoring(&host, &b, &founder, joiner.master_public_key().to_bytes());
     found_place_group(&host, &founder, b.moot.0).unwrap();
     let joiner_prekey = prepare_group_identity(&guest, &joiner, b.moot.0).unwrap();
@@ -369,10 +336,6 @@ fn an_unauthorized_profile_is_refused_before_it_authors() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Reconnect-in-place: a live bind closed in a resident process must
-/// leave redb's process-wide lock free for the very next reopen. The
-/// generation bump in the worker's Reconnect path does exactly this, so
-/// any lag here lands the place in Degraded for a person who clicked once.
 #[test]
 fn a_closed_live_bind_releases_the_store_lock_for_a_reopen() {
     let root = std::env::temp_dir().join(format!("turnstone-place-relock-{}", std::process::id()));
@@ -414,8 +377,6 @@ fn a_closed_live_bind_releases_the_store_lock_for_a_reopen() {
         panic!("the store lock was still held 5 s after the live bind was dropped")
     });
     drop(reopened);
-    // The residual is p2panda's, not ours (see RECONNECT_REOPEN_BUDGET):
-    // this holds the lanes to what the worker's retry window can absorb.
     assert!(
         waited < crate::place::worker::RECONNECT_REOPEN_BUDGET,
         "reopen waited {} ms on the store lock",

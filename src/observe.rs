@@ -1,33 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The observation surface: one snapshot + one event stream over app truth
-//! (the architecture plan's recorded snapshot/events pair, landed at its
-//! trigger — the scenario lane is the first automation consumer, and its
-//! asserts read THIS surface instead of poking app fields one by one). The
-//! same surface is what the a11y projection, diagnostics, and the
-//! session-engines plan's automation story consume later: observation is
-//! the vocabulary's other half, so it lives beside `action`, app-owned and
-//! port-agnostic.
-//!
-//! Scope note: events are emitted where Actions and Updates fold — the
-//! semantic tier. Continuous gestures bypass Action by the gesture law, so
-//! a gesture-end semantic change (click-selection, drag-placement) does not
-//! yet emit; that arrives with the gesture-end events the law already
-//! promises, not by teaching this module about pointers.
-
 use uuid::Uuid;
 
 use crate::app::App;
 use crate::content::NodeContent;
 use crate::ui::Suggestion;
 
-/// The place receipt: what this profile is, which place it is in, and one
-/// digest each over the two shared projections. Two converged peers differ in
-/// `personae_root` and agree on every id and digest.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct PlaceFacts {
     pub personae_root: String,
@@ -35,17 +11,12 @@ pub struct PlaceFacts {
     pub root: String,
     pub chat: String,
     pub default_channel: String,
-    /// This bind's own dialable tickets at the last refresh.
     pub local_rendezvous: Vec<String>,
-    /// Effective Gemot membership at the last refresh.
     pub members: usize,
     pub graph_nodes: usize,
     pub chat_messages: usize,
-    /// Group-key frames not yet applicable, and refused since this open.
     pub group_frames_pending: usize,
     pub group_frames_refused: usize,
-    /// Records held for an epoch not yet installed, admitted once it arrived,
-    /// and dropped for good at the parking bound.
     pub parked_records: u64,
     pub readmitted_records: u64,
     pub evicted_records: u64,
@@ -54,7 +25,6 @@ pub struct PlaceFacts {
     pub lanes: Vec<PlaceLaneFacts>,
 }
 
-/// One lane's local observation. Not peer reachability or delivery.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct PlaceLaneFacts {
     pub name: String,
@@ -63,23 +33,12 @@ pub struct PlaceLaneFacts {
     pub ops_received: u64,
 }
 
-/// One Knot document this session has open, and where it is held.
-///
-/// The comparison two windows are made on: the same `address` and the same
-/// `derived_digest` on both sides is the whole claim that a place-held
-/// document is one document and not two copies.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct KnotDocumentFacts {
     pub address: String,
-    /// The holder's Personae root, for a place-held address. `None` for a
-    /// document this profile holds under its own local address.
     pub holder: Option<String>,
-    /// `local`, `visiting`, `unavailable`, or `refused`.
     pub status: String,
-    /// Blake3 hex over the derived source text the surface currently holds.
-    /// Absent for a refusal: there is no surface, so there is no text.
     pub derived_digest: Option<String>,
-    /// Exact source/selection witness for an explicit retained-content action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retained_selection: Option<crate::producer_retention::KnotSelection>,
 }

@@ -1,5 +1,3 @@
-# Fresh loopback origin; ?app=local&fixture=reading-typography.
-# Real saved accesses and layout edits. Peek adds no visit or content session.
 assert snap source == saved graph
 remember initial
 click role:button Map
@@ -35,7 +33,6 @@ click role:button Panes
 click role:button Read selected
 wait 120
 assert snap forme-accesses == 2
-# Use the two accesses' existing arrangement; no layout edits are needed.
 assert snap forme-cells == 2
 click role:button Map
 wait 120
@@ -88,7 +85,6 @@ same reading scope-focus
 same initial node-count
 capture graphshell_field_returned
 
-# The product's saved command menu shares the same field operations.
 click role:button Map
 wait 120
 click role:button Panes

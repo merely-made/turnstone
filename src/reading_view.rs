@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Projection-owned reading intent and temporary Find, separate from graph truth.
 use crate::{
     action::{Action, Effect},
     app::App,
@@ -70,7 +66,6 @@ struct Choice {
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
 }
-/// Whether a saved visit's `anchor` is the reading anchor itself, not a bookmark.
 fn bare_anchor(saved: &serde_json::Value) -> bool {
     fn visit(value: &serde_json::Value) -> bool {
         match value {

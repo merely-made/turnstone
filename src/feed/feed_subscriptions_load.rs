@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl FeedSubscriptions {
@@ -172,8 +169,6 @@ impl FeedSubscriptions {
             match subscription.entries.get_mut(&identity) {
                 Some(stored) if stored.same_document(&entry) && stored.member.is_some() => {},
                 Some(stored) if stored.same_document(&entry) => {
-                    // The document is unchanged, but its placement is missing.
-                    // Repair that binding without changing its stored read status.
                     merge.entries.push(EntryProjection {
                         member: None,
                         entry,
@@ -214,8 +209,6 @@ impl FeedSubscriptions {
         Some(merge)
     }
 
-    /// Compatibility for an unambiguous address. A URL cannot choose among
-    /// different GUID entries, even when they describe the same resource.
     pub fn bind_entry(&mut self, source: Uuid, url: &str, member: Uuid) {
         let Some(subscription) = self.subscriptions.get_mut(&source) else {
             return;
@@ -235,7 +228,6 @@ impl FeedSubscriptions {
         }
     }
 
-    /// Bind the exact entry that was projected, rather than the first URL match.
     pub(crate) fn bind_projected_entry(
         &mut self,
         source: Uuid,
@@ -254,9 +246,6 @@ impl FeedSubscriptions {
         true
     }
 
-    /// The subscribed episode an address names: its own page, its bound
-    /// graph member's page, or its enclosure. Only entries with playable
-    /// audio answer.
     pub fn episode_for_address(&self, url: &str) -> Option<FeedEpisodeProjection> {
         self.subscriptions.values().find_map(|subscription| {
             subscription.entries.iter().find_map(|(identity, entry)| {
@@ -284,9 +273,6 @@ impl FeedSubscriptions {
         })
     }
 
-    /// The graph member bound to one subscribed episode. This is the durable
-    /// association between a listening item and its node: the feed store is
-    /// saved beside the session graph, while derived node fields are not.
     pub fn episode_member(&self, feed_url: &str, guid: &str) -> Option<Uuid> {
         self.subscriptions
             .values()
@@ -299,8 +285,6 @@ impl FeedSubscriptions {
             })
     }
 
-    /// The subscribed episode one graph member projects, for the open verb on
-    /// a feed-entry node.
     pub fn episode_for_member(&self, member: Uuid) -> Option<FeedEpisodeProjection> {
         let url = self.subscriptions.values().find_map(|subscription| {
             subscription
@@ -359,15 +343,10 @@ impl FeedSubscriptions {
                         .get_node_by_id(*member)
                         .is_some_and(|(_, node)| node.url() == url)
                 });
-                // Equal URLs do not prove placement identity; never adopt a sibling.
-                // Retain the sidecar's read status while this exact placement
-                // is absent. It is projected only after an explicit binding exists.
             }
         }
     }
 
-    /// Projection for exactly one Surface. An old sidecar can explicitly bind
-    /// it in several feeds; unread stays true while any such binding is unread.
     pub(crate) fn surface_flags(&self, member: Uuid) -> (bool, bool, bool) {
         let source = self.subscriptions.contains_key(&member);
         let mut entry_member = false;

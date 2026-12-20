@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 struct LimitedBytes {
@@ -64,7 +61,6 @@ pub(super) fn prepare(
     Ok(bytes.bytes)
 }
 
-/// Caller has already claimed publication authority before any file exists.
 pub(super) fn publish(bytes: &[u8], file: &Path, replace: bool) -> Result<(), String> {
     let parent = file
         .parent()

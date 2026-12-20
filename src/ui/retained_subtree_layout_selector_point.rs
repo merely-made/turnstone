@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RetainedSubtreeLayout {
-    /// `node`'s visible box from the last layout, in layout pixels.
     pub(crate) fn node_rect(
         &self,
         dom: &ScriptedDom,
@@ -39,8 +35,6 @@ impl RetainedSubtreeLayout {
             (0.0, 0.0),
             viewport,
         )?;
-        // The Win32 non-client handler bypasses normal pointer dispatch. Withdraw
-        // the Snap target if another retained surface covers the button.
         let hit = snapshot_hit_test(
             &view,
             snapshot,
@@ -112,22 +106,14 @@ impl RetainedSubtreeLayout {
         }
     }
 
-    /// Compose this root at `scale`, as [`RetainedLayout::set_scale`].
     pub(crate) fn set_scale(&mut self, scale: f32) {
         self.scale = clean_scale(scale);
     }
 
-    /// How many full cascades this root has paid for.
-    ///
-    /// Expected to reach 1 and stay there while the chrome is merely being
-    /// repainted, rising when its DOM changes, its window resizes, or the
-    /// appearance sheet is replaced.
     pub fn rebuilds(&self) -> u32 {
         self.rebuilds
     }
 
-    /// Mark this root's layout stale. Called by the owner after it has
-    /// drained the shared DOM and found the batch non-empty.
     pub fn invalidate(&mut self) {
         self.dirty = true;
     }
@@ -152,8 +138,6 @@ impl RetainedSubtreeLayout {
         {
             return;
         }
-        // DOM replacement and resizes can invalidate both the owner and its
-        // extent; return to the start instead of retaining a stale offset.
         self.element_scroll.clear();
         self.rebuilds = self.rebuilds.saturating_add(1);
         tracing::debug!(
@@ -163,8 +147,6 @@ impl RetainedSubtreeLayout {
             rebuilds = self.rebuilds,
             "chrome subtree layout rebuilt"
         );
-        // The text system survives the rebuild; throwing it away would
-        // discard the shaping caches that make a rebuild affordable.
         let text = self
             .snapshot
             .take()
@@ -179,7 +161,6 @@ impl RetainedSubtreeLayout {
         self.mutation_cursor = revision;
     }
 
-    /// Visible semantic nodes from the same fragments that paint and hit-test this root.
     pub(crate) fn visible_accessibility_nodes(
         &mut self,
         dom: &ScriptedDom,
@@ -229,7 +210,6 @@ impl RetainedSubtreeLayout {
         Some((update.nodes, map, self.mutation_cursor))
     }
 
-    /// This root's scene, cascading only when something actually changed.
     pub fn scene(
         &mut self,
         dom: &ScriptedDom,
@@ -252,7 +232,6 @@ impl RetainedSubtreeLayout {
         composite(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
-    /// The same retained forest-root layout, with shared Cambium paint leaves.
     pub fn scene_with_leaves(
         &mut self,
         dom: &ScriptedDom,
@@ -318,7 +297,6 @@ impl RetainedSubtreeLayout {
         composite(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
-    /// Scroll a named overflow owner while keeping paint and hit testing aligned.
     pub(crate) fn scroll_element(
         &mut self,
         dom: &ScriptedDom,
@@ -368,11 +346,6 @@ impl RetainedSubtreeLayout {
         }
     }
 
-    /// Hit-test this root against the same retained layout the frame painted.
-    ///
-    /// Sharing the layout with [`scene`](Self::scene) is the point: a hit test
-    /// that built its own cascade could disagree with what is on screen, and
-    /// it paid the full cost on every pointer press besides.
     pub fn hit_test(
         &mut self,
         dom: &ScriptedDom,

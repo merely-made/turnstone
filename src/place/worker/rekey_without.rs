@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Remove `member`'s recipient from the group and rotate, so what is authored
-/// next is sealed to an epoch it never receives.
-///
-/// The recipient comes from the group session's own pre-key bindings, not
-/// from a record beside them: this profile resolves whoever it registered,
-/// which is every root it welcomed. A root it cannot resolve is REFUSED
-/// rather than skipped, because revoking in Gemot without rotating would
-/// leave the member reading. One already removed has been rotated away from,
-/// so it authors nothing.
 pub(super) fn rekey_without(
     open: &mut OpenPlace,
     identity: &dyn IdentityProvider,
@@ -34,14 +22,10 @@ pub(super) fn rekey_without(
     let authored = open
         .group
         .commit(&open.directory, identity, next, &dispatches)?;
-    // A key-handle refresh: what the rotation makes readable is re-admitted
-    // before the caller's snapshot folds.
     open.readmit_parked()?;
     Ok(authored)
 }
 
-/// Compute removal and rotation on the caller's isolated, uncommitted session.
-/// The selected group's owner persists it and decides when old epochs can go.
 pub(super) fn rotate_without(
     session: &mut GroupSession,
     recipients: impl IntoIterator<Item = stickleback::GroupRecipientId>,

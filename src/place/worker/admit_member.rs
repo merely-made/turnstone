@@ -1,24 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Add one invited root to this place's Moot membership at `access`, and for
-/// a writer delegate both Commons domains to it. Idempotent in membership: a
-/// root already admitted is left at the access it holds.
-///
-/// A reader gets membership and no delegation. That is the whole difference:
-/// reading a place is a membership question answered by the welcome, while
-/// authoring into it is a capability question, and a profile nobody delegated
-/// to fails its own worker's preflight before anything is authored.
-///
-/// Takes the already-open Moot rather than opening its own, because the
-/// caller is the worker holding this place's only store handle.
-///
-/// Returns what it authored so the caller can publish it. Storing is what
-/// makes an admission survive; publishing is what makes it arrive at a peer
-/// that is already connected.
-/// Projection authority is included only for a separately offered host.
 pub(super) fn admit_member(
     moot: &MootFile,
     binding: &PlaceBindingV1,
@@ -33,10 +14,6 @@ pub(super) fn admit_member(
     let moot_id = binding.moot.0;
     let snapshot = pollster::block_on(moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
-    // A place may offer graph/chat without a document projection host. Do not
-    // require that unrelated authority to admit a writer. When offered,
-    // prepare its grant before changing membership or delegation, so refusal
-    // cannot leave an admission partially authored.
     let projection = if projection_offered && matches!(access, PlaceInviteAccess::Writer) {
         Some(crate::place::projection_host::issue_projection_grant(
             identity,

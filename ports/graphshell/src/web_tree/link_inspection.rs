@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Independent, read-only link and exact-assertion inspection.
 use super::*;
 use cambium::{DetailRow, DetailSection, button, detail_panel};
 use graphshell::link_inspection::{
@@ -373,8 +366,6 @@ fn owner_rows(owner: &LinkOwner) -> Vec<DetailRow> {
     ]
 }
 
-/// A predicate's pack label (declared-lens D29, D38); an undeclared
-/// predicate takes the core pack's label defaults (D39).
 fn recognized_kind(predicate: &str) -> &'static str {
     kernel::workspace::relation_label(kernel::workspace::id(predicate), false)
 }
@@ -478,8 +469,6 @@ fn opened_event(page: &mut TreePage, event: cambium::OpenedLinkEvent) {
             page.opened_link_error = None;
         },
         cambium::OpenedLinkEvent::Member { target, action } => {
-            // A retained UI callback resolves against today's source reading.
-            // A view ordinal never becomes an assertion or an action target.
             let valid = opened_reading(page).is_ok_and(|reading| {
                 reading.source == target.source
                     && reading.links.iter().any(|link| {
@@ -637,8 +626,6 @@ pub(super) fn section(page: &TreePage) -> Child {
                 let swatch = scenograph::swatch::Swatch {
                     id: format!("opened-link-{index}"),
                     scope: scenograph::swatch::Scope::Link(link.key.clone()),
-                    // This host resolves the ephemeral preset to `layout`;
-                    // no authored recipe or pair entity is persisted.
                     mode: scenograph::swatch::SwatchMode::Projection {
                         definition_id: "opened-link".into(),
                         variant_id: None,
@@ -663,7 +650,6 @@ pub(super) fn section(page: &TreePage) -> Child {
                             }
                             .into(),
                         }];
-                        // A follower stores no hidden assertions.
                         if !page.product.as_ref().is_some_and(|p| p.following()) {
                             actions.push(cambium::LinkMemberAction {
                                 id: "hide".into(),

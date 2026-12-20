@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Cambium projection of this device's resident receipt cards.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -53,9 +45,6 @@ fn card_view(card: &ReceiptCardView) -> DeviceReceiptsPaneView {
         el::<_, DeviceReceiptsPaneState, ()>("div", format!("{}{badges}", card.title))
             .attr("class", "list-section-title"),
     )];
-    // A size here means the bytes were actually read out of the resident
-    // store on the last refresh, not merely promised by the card. First,
-    // because reachability is the fact this pane exists to show.
     for (index, size) in card.capture_bytes.iter().enumerate() {
         rows.push(Box::new(
             el::<_, DeviceReceiptsPaneState, ()>(
@@ -114,15 +103,11 @@ fn device_receipts_pane_view(state: &DeviceReceiptsPaneState) -> DeviceReceiptsP
     )
 }
 
-/// Retained reader panel over the resident host's cards.
 pub struct DeviceReceiptsPane {
     dom: DomHandle,
     runner: DeviceReceiptsPaneRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding it per paint re-shaped every card's text
-    /// to draw an unchanged list, which measured 24 ms a frame on its own.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -210,14 +195,10 @@ impl DeviceReceiptsPane {
         }
     }
 
-    /// Wheel delta from the shell. The pane holds far more cards than fit, so
-    /// without this the ones past the fold are unreachable rather than merely
-    /// out of view.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }

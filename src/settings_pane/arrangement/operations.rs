@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn apply_operation(
@@ -442,9 +439,6 @@ pub(super) fn effect(
             _ => {},
         }
     }
-    // CompositionEdit's semantic locations omit ancestor sibling indexes. The
-    // retained runtime tracks them, so prepare every child whose full route
-    // signature changes (for example when inserting a group before a group).
     let old = route_signatures(before);
     let new = route_signatures(after);
     let keys = old

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The viewer pane kinds follow the project list (mod projects MP7c; D60, D63): an installed
-//! viewer gets a runtime pane definition and its own provider, an uninstalled or no longer
-//! viewer loses both, and a retitle renames the definition.
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -18,17 +11,13 @@ use crate::panes::{
 
 const ACCEPTED: &[FixedSourceKind] = &[FixedSourceKind::External(SOURCE_SCHEMA)];
 
-/// What one sync changed.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Synced {
     pub changed: bool,
-    /// Kinds that lost their provider: the shell drops their panes' open sessions.
     pub removed: Vec<PaneKindId>,
-    /// Kinds that gained one: a pane of such a kind that was a placeholder draws afresh.
     pub added: Vec<PaneKindId>,
 }
 
-/// The runtime definition of viewer `mod_id`: a contributed pane kind titled `title`.
 pub(crate) fn definition(mod_id: &str, title: &str) -> PaneDefinition {
     PaneDefinition::runtime_contributed(
         kind_id(mod_id),
@@ -41,7 +30,6 @@ pub(crate) fn definition(mod_id: &str, title: &str) -> PaneDefinition {
     )
 }
 
-/// Make the viewer kinds exactly `viewers` (mod id and title, as the project list has them).
 pub(crate) fn sync_kinds(
     registry: &mut SurfaceProviderRegistry,
     viewers: &[(String, String)],

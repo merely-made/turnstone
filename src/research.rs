@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! App-owned admission and view intents for capture and retained-text Answers.
 use crate::{
     panes::SessionId,
     saved_sources::{Admission, Entry},
@@ -8,7 +5,6 @@ use crate::{
 use eidetic::models::recall::{RecallSourceId, RecallSourceKind, RetainedSourceText};
 use std::sync::{Arc, Mutex};
 
-/// Persist identities only. The untagged capture arm preserves existing Answers v2 data.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub enum Target {
@@ -179,9 +175,6 @@ impl Bridge {
             .clone()
             .unwrap_or_else(|| Ok(Default::default()))
     }
-    /// Invalidate session-scoped projections while preserving the live custody
-    /// connection. The next session can publish a fresh context after its
-    /// admissions have been loaded.
     pub fn invalidate_projection(&self) {
         let mut state = self.0.lock().unwrap();
         state.context = None;
@@ -373,7 +366,6 @@ impl Bridge {
         Ok((view.clip.title, text))
     }
 }
-/// Construct a reader only from the exact sealed text named by the citation.
 pub(crate) fn clip_document(
     view: &crate::retained_clip::ClipView,
     target: &ClipTarget,
@@ -450,7 +442,6 @@ pub(crate) fn source_id(target: &Target) -> Result<RecallSourceId, String> {
 }
 pub(crate) fn target(source: &RecallSourceId, version: &str) -> Result<Target, String> {
     let target = if source.source.starts_with("mere://retained-text/") {
-        // Reuse the strict canonical UUID/hash parser, then recheck the full typed identity.
         let capture = crate::saved_sources::parse_address(&source.source.replacen(
             "mere://retained-text/",
             "mere://saved-source/",

@@ -1,24 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests for `frame`. Split out of `lib.rs` to keep the parent
-//! module under the workspace's 600-LOC ceiling.
-
 use accesskit::{Node, Role};
 use uxtree::{UxTree, node_id_for_path};
 
 use crate::panes::*;
 
 fn fixture_three_pane_frame() -> FrisketLayout {
-    // Layout:
-    //   ┌──────────┬─────────┐
-    //   │          │ orrery  │
-    //   │ workbench├─────────┤
-    //   │          │settings│
-    //   └──────────┴─────────┘
     let g = GraphId::from_uuid(uuid::Uuid::from_u128(0xc01));
     FrisketLayout {
         id: FrisketId::new("reading"),
@@ -116,8 +101,6 @@ fn project_frame_with_attaches_subtree_to_matching_leaf() {
 
     let tree = project_frisket_with(&layout, |content, _| match content {
         PaneContent::Workbench => {
-            // Build a fresh subtree on each call so the closure can be
-            // FnMut without needing Clone on UxTree.
             let mut sub_root = Node::new(Role::Group);
             sub_root.set_label("workbench-content");
             Some(UxTree {
@@ -139,12 +122,10 @@ fn project_frame_with_attaches_subtree_to_matching_leaf() {
 #[test]
 fn set_split_ratio_clamps_and_finds_path() {
     let mut layout = fixture_three_pane_frame();
-    // Root split is horizontal, ratio 0.6
     assert_eq!(layout.split_at(&[]), Some((SplitAxis::Horizontal, 0.6)));
     assert!(layout.set_split_ratio(&[], 0.3));
     assert_eq!(layout.split_at(&[]), Some((SplitAxis::Horizontal, 0.3)));
 
-    // Inner vertical split is at root.second
     assert_eq!(
         layout.split_at(&[SplitChoice::Second]),
         Some((SplitAxis::Vertical, 0.5))
@@ -155,13 +136,11 @@ fn set_split_ratio_clamps_and_finds_path() {
         Some((SplitAxis::Vertical, 0.75))
     );
 
-    // Out-of-range ratios clamp.
     assert!(layout.set_split_ratio(&[], 5.0));
     assert_eq!(layout.split_at(&[]), Some((SplitAxis::Horizontal, 0.95)));
     assert!(layout.set_split_ratio(&[], -1.0));
     assert_eq!(layout.split_at(&[]), Some((SplitAxis::Horizontal, 0.05)));
 
-    // Path into a leaf returns None / no-op.
     assert!(!layout.set_split_ratio(&[SplitChoice::First], 0.5));
     assert_eq!(layout.split_at(&[SplitChoice::First]), None);
 }
@@ -177,28 +156,19 @@ fn frame_layout_round_trips_through_serde() {
 #[test]
 fn reparent_leaf_moves_leaf_without_losing_pane_id() {
     let mut layout = fixture_three_pane_frame();
-    // Fixture has 3 leaves: workbench (pane 1), orrery (pane 2),
-    // settings (pane 3). Move pane 3 to be on the left of pane 1.
-    // Paths: workbench at [First]; settings at [Second, Second].
     let settings_path = vec![SplitChoice::Second, SplitChoice::Second];
     let workbench_path = vec![SplitChoice::First];
     assert!(layout.reparent_leaf(&settings_path, &workbench_path, InsertSide::Left));
 
-    // After: settings should be present somewhere in the tree.
     let settings_after = crate::panes::layout::path_for_pane_id(&layout.root, PaneId(3))
         .expect("settings still present");
     let workbench_after = crate::panes::layout::path_for_pane_id(&layout.root, PaneId(1))
         .expect("workbench still present");
     let orrery_after = crate::panes::layout::path_for_pane_id(&layout.root, PaneId(2))
         .expect("orrery still present");
-    // All three leaves present, no duplication.
     let leaves: Vec<_> = layout.iter_leaves().collect();
     assert_eq!(leaves.len(), 3);
-    // Settings + workbench now share a parent (the new split
-    // wraps them), distinct from the orrery's parent.
     assert_ne!(settings_after, workbench_after);
-    // Both should have one shared prefix step less than their
-    // depths (siblings under a common split).
     assert_eq!(settings_after.len(), workbench_after.len());
     assert!(orrery_after != settings_after && orrery_after != workbench_after);
 }
@@ -213,14 +183,12 @@ fn reparent_leaf_refuses_self_move() {
 #[test]
 fn reparent_leaf_refuses_when_target_is_not_a_leaf() {
     let mut layout = fixture_three_pane_frame();
-    // Empty path = root, which is a Split, not a Leaf.
     let workbench_path = vec![SplitChoice::First];
     assert!(!layout.reparent_leaf(&workbench_path, &[], InsertSide::Right));
 }
 
 #[test]
 fn graph_bound_panes_are_classified_apart_from_window_chrome() {
-    // Graph-bound: the graph + its objects re-source on a session switch.
     for c in [
         PaneContent::Orrery,
         PaneContent::Workbench,
@@ -235,7 +203,6 @@ fn graph_bound_panes_are_classified_apart_from_window_chrome() {
             c.tag()
         );
     }
-    // Window-chrome: about the window / system, not any one graph.
     for c in [
         PaneContent::Comms,
         PaneContent::Registered(PaneKindId::new(kind::SETTINGS)),
@@ -252,8 +219,6 @@ fn graph_bound_panes_are_classified_apart_from_window_chrome() {
 
 #[test]
 fn retag_graph_bound_repoints_only_graph_bound_leaves() {
-    // Fixture: workbench (pane 1) + orrery (pane 2) are graph-bound;
-    // settings (pane 3) is window-chrome.
     let mut layout = fixture_three_pane_frame();
     let old = GraphId::from_uuid(uuid::Uuid::from_u128(0xc01));
     let new = GraphId::from_uuid(uuid::Uuid::from_u128(0xbeef));
@@ -281,9 +246,6 @@ fn retag_graph_bound_repoints_only_graph_bound_leaves() {
 
 #[test]
 fn retag_graph_bound_from_repoints_only_the_outgoing_graph() {
-    // Two Orrery panes pinned to different graphs (a second graph-pane). Switching
-    // the active session `a -> c` must move only the pane on `a`, leaving the pane
-    // pinned to `b`. (Pane-as-unit: a session switch doesn't clobber a pinned pane.)
     let a = GraphId::from_uuid(uuid::Uuid::from_u128(0xa));
     let b = GraphId::from_uuid(uuid::Uuid::from_u128(0xb));
     let c = GraphId::from_uuid(uuid::Uuid::from_u128(0xc));
@@ -321,7 +283,6 @@ fn retag_graph_bound_from_repoints_only_the_outgoing_graph() {
 fn dedupe_graph_panes_keeps_one_orrery_per_graph() {
     let a = GraphId::from_uuid(uuid::Uuid::from_u128(0xa));
     let b = GraphId::from_uuid(uuid::Uuid::from_u128(0xb));
-    // [ [orrery@a | orrery@a(dup)] | orrery@b ] — three Orrery panes, two on `a`.
     let mut layout = FrisketLayout {
         id: FrisketId::new("content"),
         label: "content".to_string(),

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ContributedSurfacePane {
@@ -79,18 +76,10 @@ impl ContributedSurfacePane {
         self.session.as_mut()
     }
 
-    /// Borrow the provider-owned retained DOM through a stable, erased seam.
-    ///
-    /// Probe, accessibility, and other host readers should inspect this DOM
-    /// rather than downcasting the concrete session or rebuilding its view.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }
 
-    /// The complete stylesheet used to lay out and hit-test this pane.
-    ///
-    /// Semantic automation must resolve controls under the same rules as the
-    /// presented surface, including both Turnstone chrome and provider CSS.
     pub fn stylesheet(&self) -> &str {
         &self.stylesheet
     }
@@ -137,11 +126,6 @@ impl ContributedSurfacePane {
             .cursor_area(&self.dom.borrow(), self.session.focus())
     }
 
-    /// Render using the same retained layout that subsequent hit testing uses.
-    /// `width` and `height` are the pane's physical size: the provider's DOM is
-    /// laid out at `size / scale_factor`, the scene is rasterized at
-    /// `scale_factor`, and the pointer coordinates the provider receives are in
-    /// the same layout pixels.
     pub fn scene(&mut self, width: u32, height: u32, scale_factor: f32) -> netrender::Scene {
         let scale_factor = crate::ui::clean_scale(scale_factor);
         self.viewport = (width, height, scale_factor);
@@ -159,8 +143,6 @@ impl ContributedSurfacePane {
         )
     }
 
-    /// Poll a retained session at its last real viewport without painting it.
-    /// Hidden panes are refreshed only when a mounted Inspector follows them.
     pub(crate) fn refresh_viewport(&mut self) -> bool {
         self.sync_viewport()
     }
@@ -184,7 +166,6 @@ impl ContributedSurfacePane {
         matches!(self.apply(effects), SurfaceRequest::Redraw)
     }
 
-    /// A point and the viewport size, in the layout pixels providers see.
     pub(super) fn logical(&self, x: f32, y: f32) -> ((f32, f32), (f32, f32)) {
         let (width, height, scale) = self.viewport;
         (
@@ -213,17 +194,11 @@ impl ContributedSurfacePane {
             return SurfaceRequest::None;
         };
         self.dispatch(ResolvedSurfaceEvent::Click {
-            // Click dispatch owns DOM capture/target/bubble routing and may
-            // discover an `on_click` handler on any ancestor of the hit node.
-            // `pointer_target` is deliberately narrower: it resolves only an
-            // `on_pointer` drag target and must not gate ordinary buttons.
             target: hit,
             event: PointerClick::at(self.logical(x, y).0),
         })
     }
 
-    /// Ordinary host mouse gesture entry points. Keep this separate from
-    /// semantic Click, which remains available for accessibility and commands.
     pub(crate) fn mouse_press(&mut self, x: f32, y: f32) -> SurfaceRequest {
         if self.mouse_gesture.is_some() {
             self.mouse_cancel(x, y);
@@ -294,9 +269,6 @@ impl ContributedSurfacePane {
         } else {
             self.dispatch(match phase {
                 PointerPhase::Move => ResolvedSurfaceEvent::PointerMove(event),
-                // This terminal envelope preserves the event's Cancel phase.
-                // The retained runner clears custody by pointer identity and
-                // delivers Cancel, without synthesizing an Up or activation.
                 PointerPhase::Up | PointerPhase::Cancel => ResolvedSurfaceEvent::PointerUp(event),
                 PointerPhase::Down => unreachable!("down is resolved above"),
             })
@@ -324,8 +296,6 @@ impl ContributedSurfacePane {
         })
     }
 
-    /// Wheel policy is product-first: a product wheel target receives the
-    /// event, and only an unhandled hit moves Turnstone's viewport scroll.
     pub fn wheel(&mut self, dx: f32, dy: f32, x: f32, y: f32) -> SurfaceRequest {
         let (local, size) = self.logical(x, y);
         let scale = self.viewport.2;
@@ -367,10 +337,6 @@ impl ContributedSurfacePane {
         self.apply(effects)
     }
 
-    /// Route one platform accessibility action through the same semantic
-    /// session paths used by the Cambium reference host. Focus only moves the
-    /// cursor; Click performs activation without inventing a pointer hit.
-    /// `None` refuses admission; `Some(None)` admits without a host effect.
     pub(crate) fn accessibility_action(
         &mut self,
         action: accesskit::Action,

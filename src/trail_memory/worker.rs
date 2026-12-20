@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn run(
@@ -28,14 +25,9 @@ pub(super) fn run(
     let mut custody: Option<SourceCustody> = None;
     let mut sealed_store: Option<FjallStore> = None;
     let mut sealed_error: Option<crate::research_storage::SourceReadError> = None;
-    // The derived lexical/behavioural projection and whether the corpus has
-    // moved since it was minted. Built on the first recall, not at
-    // spawn: a session that never searches never pays for one.
     let mut index: Option<RecallIndex> = None;
     let mut index_stale = true;
     let mut indexed_sources = Vec::new();
-    // Per-owner origin chain: the last destination becomes the next
-    // event's `from`.
     let mut last_to: HashMap<String, PageRef> = HashMap::new();
     while let Ok(command) = commands.recv() {
         match command {
@@ -415,8 +407,6 @@ pub(super) fn run(
                 } else {
                     let binding = custody.as_ref().expect("custody checked");
                     (|| {
-                        // Recovery can admit a completed source receipt immediately. Make every
-                        // held resource durable before allowing that receipt to exist.
                         if request.keep && fetch::peer::is_address(&request.url) {
                             let store = sealed_store
                                 .as_mut()
@@ -532,12 +522,9 @@ pub(super) fn run(
                     flush(store, memory);
                 }
                 last_to.clear();
-                // The departing session's index is recreated on first recall.
                 index = None;
                 index_stale = true;
                 indexed_sources.clear();
-                // A warm reopen can target this same directory. Release
-                // its Fjall lock before evaluating the new open.
                 drop(state.take());
                 drop(sealed_store.take());
                 let opened = match &limits {

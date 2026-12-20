@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Translate an effect into the fetch actor's command, if it is fetch-shaped.
-/// The shell notes the requester in [`PendingFetches`] and commands the
-/// actor; the mapping stays beside the enrichment it feeds.
 pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<FetchCommand> {
     match effect {
         Effect::FetchPage {

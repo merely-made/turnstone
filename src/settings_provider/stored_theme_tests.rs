@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn scratch_root(label: &str) -> PathBuf {
@@ -16,7 +13,6 @@ fn scratch_root(label: &str) -> PathBuf {
 
 #[test]
 fn a_settings_file_written_before_the_stored_theme_split_loads_the_same_theme() {
-    // Bytes as `ThemeChoice` wrote them, flattened into the settings file.
     let written = r#"{"theme_id":"theme:dark","theme_mode":"hc_dark","fonts":{"interface":["Absent face","serif"],"reading":["monospace"]},"ui_zoom":1.5}"#;
     let root = scratch_root("legacy-theme-bytes");
     let path = application_settings_path(&root);
@@ -29,7 +25,6 @@ fn a_settings_file_written_before_the_stored_theme_split_loads_the_same_theme() 
         serde_json::from_str(r#"{"interface":["Absent face","serif"],"reading":["monospace"]}"#)
             .unwrap();
     assert_eq!(choice, expected);
-    // Saving another setting writes the same theme fields back.
     provider
         .apply(
             &SettingsRef(APPLICATION_REFERENCE.into()),

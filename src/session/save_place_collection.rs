@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The place worker writes its local choice before acknowledging it. Atomic
-/// replacement keeps a failed write from losing the previously saved scope.
 pub(crate) fn save_place_collection(
     directory: &Path,
     selection: Option<&crate::place::PlaceCollectionVersion>,

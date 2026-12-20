@@ -1,8 +1,3 @@
-# Serve scenarios/fixtures/browser_hosted on a loopback HTTP origin.
-# Use a fresh TURNSTONE_ROOT and TURNSTONE_DOWNLOAD_DIR for each run.
-# HOSTED_BASE = origin without trailing slash; HOSTED_LABEL / HOSTED_ENGINE
-# = System webview / scrying.web or Chromium / weld.chromium.
-# Compare the downloaded file to transfer.txt after the run.
 settle 30
 key escape
 open ${HOSTED_BASE}/index.html

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Exercise Keep, offline reopen, and current-version reopen against an isolated custody endpoint on macOS."""
 import argparse
 import json
 import os
@@ -11,6 +10,8 @@ import time
 from urllib.parse import urlsplit
 
 from check_ipns_edition import check
+
+CLI_DESCRIPTION = """Exercise Keep, offline reopen, and current-version reopen against an isolated custody endpoint on macOS."""
 
 SCRIPTS = Path(__file__).resolve().parent
 SCENARIOS = SCRIPTS.parent / "scenarios"
@@ -141,7 +142,7 @@ def verify(root):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--launcher", required=True, type=Path, help="Mere's run_macos_scenario.py")
     parser.add_argument("--custody", required=True, help="isolated, unlocked Djinn Unix socket with Turnstone payload custody")

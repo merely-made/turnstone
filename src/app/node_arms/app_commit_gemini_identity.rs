@@ -1,16 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// How an opened address joins the graph.
 #[derive(Clone, Copy)]
 enum Landing {
-    /// Select the node holding the address, or add one off the selection.
     Visit,
-    /// A link followed from `source`.
     Link { source: Uuid, new_surface: bool },
-    /// A typed address replacing `member`'s page: same node, longer history.
     Replace { member: Uuid },
 }
 
@@ -163,7 +156,6 @@ impl App {
         self.open_address_beside(source, url, Landing::Link { source, new_surface })
     }
 
-    /// A typed address replaces the page `member` shows (synthesis plan D13).
     pub(in super::super) fn open_address_in_tile(&mut self, member: Uuid, url: String) -> Vec<Effect> {
         self.open_address_beside(member, url, Landing::Replace { member })
     }
@@ -207,17 +199,10 @@ impl App {
         }
         let mut effects = self.invalidate_micron_submission();
         self.events.push(AppEvent::AddressOpened(url.clone()));
-        // Podcast audio is a listening tile, not a reader page. One decision
-        // point: a subscribed feed entry answers with its show, GUID and
-        // artwork; a bare audio address answers with itself.
         if !local_recording && let Some(episode) = self.redshank_episode_for_address(&url) {
             effects.extend(self.open_redshank_episode(episode));
             return effects;
         }
-        // A graph pane owns its selection. Visiting through the compatibility
-        // canvas cursor selected the node only until the next render installed
-        // that pane's saved selection, at which point an address opened from
-        // the omnibar became unfocused and could not spawn or retarget content.
         let pane = pane.unwrap_or_else(|| {
             self.focused_graph_pane()
                 .unwrap_or_else(|| self.default_graph_pane())
@@ -231,9 +216,6 @@ impl App {
             return self.saved_source_refusal("The reader view belongs to another session".into());
         }
         if saved.is_some() {
-            // A saved citation can originate inside an authored document.
-            // Reveal its reader and retire the previous content focus just as
-            // the saved-source palette and Answers routes do.
             self.reveal_pane(pane);
             self.focus = FocusTarget::Graph(pane);
         }
@@ -242,8 +224,6 @@ impl App {
             Ok(Some(crate::retained_clip::ClipRequest::Read(_)))
         );
         let titan = url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan");
-        // Addresses with their own opening rules keep them: only an ordinary
-        // page is replaced where it stands.
         let landing = match landing {
             Landing::Replace { .. }
                 if saved.is_some()
@@ -285,8 +265,6 @@ impl App {
             return effects;
         }
         if saved.is_some() {
-            // The internal address is durable reader intent, never a new origin
-            // fetch or source capture. Every explicit open revalidates locally.
             self.saved_readers.remove(&node);
             self.browser.entry(node).content_on = true;
             self.content.note_requested(node);
@@ -301,11 +279,6 @@ impl App {
             effects.push(Effect::SpawnContent { node, url });
             return effects;
         }
-        // A place-held document names the mere that holds it. Outside a
-        // place there is nobody to ask, so this is refused at the door with
-        // a reason rather than left as a node that spins. The node stays:
-        // the person asked for it, and it opens the moment they are in the
-        // place that can reach it.
         if let Some((holder_root, _)) = crate::knot_authoring::parse_place_held_address(&url) {
             let mine = matches!(
                 &self.place,
@@ -373,17 +346,12 @@ impl App {
             .and_then(|canvas| canvas.graph().get_node_by_id(member))
             .is_some_and(|(_, node)| node.url() == url)
         {
-            // A duplicate observation of the old address can precede the
-            // queued traversal. It must not consume that traversal's intent.
             return Vec::new();
         }
         let traversal = self.content.take_surface_traversal(member);
         let Some(canvas) = self.graph_runtimes.canvas_mut(graph) else {
             return Vec::new();
         };
-        // A browser traversal commits only after its actual address matches
-        // the requested neighbour. Ordinary links back to an old URL remain
-        // new visits, and a refusal never moves the host history cursor.
         let traversed = traversal.is_some_and(|step| {
             if step.target != url
                 || !canvas
@@ -403,8 +371,6 @@ impl App {
         if !traversed && !canvas.navigate_member(member, &url) {
             return Vec::new();
         }
-        // A retained read belongs to this view's exact address. Dropping it
-        // also cancels the pending-read dedup fence when navigating away.
         self.saved_readers.remove(&member);
         self.events
             .push(AppEvent::ContentNavigated { node: member, url });
@@ -527,9 +493,6 @@ impl App {
         effects
     }
 
-    /// Whether `node`'s live content is a web surface, by the lane its
-    /// content reported rather than by engine id, so every surface engine
-    /// (Weld, Scry, Servo) takes the web plane's own navigation.
     pub(crate) fn node_uses_web_surface(&self, node: Uuid) -> bool {
         self.content
             .facts(node)

@@ -1,18 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Found a new place in `directory` and return its durable binding.
-///
-/// The founding counterpart to [`admit_invitation`]: it creates the Moot,
-/// its constitution, its membership fold, this profile's own delegation, the
-/// crypto group, and the default channel. Nothing here dials, writes
-/// `place.json`, or claims app state; the worker does that once this returns.
-///
-/// The self-delegation is not ceremony. Without it the founder's own writes
-/// project as pending against its own Moot, because authority is evaluated
-/// through the converged delegation fold for everyone, the founder included.
 pub fn found_place(
     directory: &Path,
     identity: &Arc<dyn crate::place::lanes::PlaceIdentity>,
@@ -80,8 +67,6 @@ pub fn found_place(
         .map_err(|error| format!("open Commons chat cache: {error}"))?;
     let mut chat = ChatReplica::for_identity(chat_backend, binding.chat.0, provider(identity), keyring)
         .map_err(|error| format!("bind Commons chat writer: {error}"))?;
-    // The place's name lives where peers converge on it, as the default
-    // channel's title, rather than in a local sidecar only the founder reads.
     pollster::block_on(
         chat.author(commons::chat::ChatEvent::Channel(commons::chat::Channel {
             id: binding.default_channel.clone(),

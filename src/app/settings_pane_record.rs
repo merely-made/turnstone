@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Admission and persistence handoff for the Settings pane's authored record.
-
 use crate::{
     action::Effect,
     app::App,
@@ -17,8 +12,6 @@ const CONFIG_SCHEMA: &str = "turnstone.settings.config";
 const VIEW_SCHEMA: &str = "turnstone.settings.view";
 
 impl App {
-    /// Capture the current process-local admission for this exact Settings
-    /// pane. It expires whenever pane context or its owning scope changes.
     pub(crate) fn settings_pane_record_admission(
         &self,
         pane: PaneId,
@@ -32,8 +25,6 @@ impl App {
         Ok(self.pane_context.admission())
     }
 
-    /// Read the durable Settings pane record. Legacy layouts without an
-    /// explicit descriptor/view entry receive schema-versioned empty defaults.
     pub(crate) fn read_settings_pane_record(
         &self,
         pane: PaneId,

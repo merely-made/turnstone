@@ -1,32 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The surface plan: the ordered list of composited surfaces, their rects, and
-//! which one has focus. Rung 5 slice A.
-//!
-//! Before this module, `Shell::render` bound one full-window placement and
-//! reused it for all three layers, and focus routing was the single boolean
-//! `omnibar.open`. There was no surface list, no ids, no z-order, no rects. The
-//! architecture plan booked this seam as "born minimal at rung 3"; it was not.
-//! Every later rung-5 slice (panes, content input, a11y stitching) needs it, so
-//! it is built first.
-//!
-//! Everything here is pure: rects, hit-testing, and focus resolution are
-//! functions of app truth and the window size, with no GPU and no winit. The
-//! shell rasterizes each surface's scene and composes it at the rect this module
-//! computes; the geometry itself is testable headless, which is the whole point
-//! of separating it from `shell.rs`.
-
 use crate::panes::PaneId;
 use uuid::Uuid;
 
 #[path = "surface/appearance.rs"]
 pub(crate) mod appearance;
 
-/// A rectangle in physical window pixels. `x`/`y` are the top-left corner.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub x: f32,
@@ -40,68 +17,34 @@ impl Rect {
         Self { x, y, w, h }
     }
 
-    /// The whole window.
     pub fn full(w: u32, h: u32) -> Self {
         Self::new(0.0, 0.0, w as f32, h as f32)
     }
 
-    /// The `dest_rect` `netrender::ExternalTexturePlacement::new` takes:
-    /// `[x0, y0, x1, y1]` MIN/MAX CORNERS, not `[x, y, w, h]`. The compositor's
-    /// vertex shader reads it as `mix(dest.xy, dest.zw, local)`, interpolating
-    /// the quad between the two corners. Every prior placement in the codebase
-    /// was the full window at the origin, `[0, 0, w, h]`, where corners and
-    /// offset+size happen to coincide; a non-origin rect does not, so this must
-    /// emit corners. Keeping the conversion here means the shell never
-    /// hand-builds a placement and never re-learns this.
     pub fn dest(&self) -> [f32; 4] {
         [self.x, self.y, self.x + self.w, self.y + self.h]
     }
 
-    /// Whether a window-space point falls inside this rect. Half-open on the
-    /// far edges so abutting rects never both claim a point.
     pub fn contains(&self, px: f32, py: f32) -> bool {
         px >= self.x && px < self.x + self.w && py >= self.y && py < self.y + self.h
     }
 
-    /// Transform a window-space point into this rect's local space. The caller
-    /// hit-tests first; the result is only meaningful for a point the rect
-    /// contains, but the arithmetic is defined everywhere.
     pub fn to_local(&self, px: f32, py: f32) -> (f32, f32) {
         (px - self.x, py - self.y)
     }
 }
 
-/// What a surface shows. The z-order of the composite is the order of these
-/// variants as the shell lists them, lowest first; `SurfaceKind` names the
-/// class so input routing and observation can speak about a surface without
-/// holding its scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceKind {
-    /// A graph projection owned by one `PaneId`. The pane resolves its
-    /// `GraphId`, Forme runtime, camera, and selection independently.
     Graph(PaneId),
-    /// A node's live content session (rung 4). Carries the node id it renders.
     Content(Uuid),
-    /// A non-canvas frisket pane (rung 5 slice C), by its `PaneId`. What it
-    /// shows (Roster, Trail, ...) lives in the layout; the surface only needs
-    /// the id to key its tile and its hit.
     Pane(PaneId),
-    /// A pane-tiling divider band (the split's seam), by its walk-order index
-    /// in the current tiling. The index is stable within a layout (the walk is
-    /// deterministic); a press resolves it back through the same walk.
     Divider(u32),
-    /// The chrome layer: the omnibar and caption, composited on top.
     Chrome,
-    /// Shared Frisket furniture; pointer headers are resolved through its DOM.
     Frame,
-    /// A measured shared-frame float, interleaved above tiled body surfaces.
     FloatFrame(PaneId),
 }
 
-/// One entry in the surface plan: a class, the rect it occupies, and a stable
-/// id. The id is the u64 key `genet_winit_host`'s keyed rasterizer wants, so a
-/// surface that did not change can reuse its texture instead of rebuilding
-/// every tile every frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surface {
     pub id: SurfaceId,
@@ -110,9 +53,6 @@ pub struct Surface {
 }
 
 impl SurfaceKind {
-    /// A compact, stable label for observation, scenario asserts, and
-    /// accessible names. Content drops the node id so the label is stable
-    /// across runs (the id is available on the variant when needed).
     pub fn label(&self) -> &'static str {
         match self {
             SurfaceKind::Graph(_) => "graph",
@@ -126,60 +66,39 @@ impl SurfaceKind {
     }
 }
 
-/// A stable per-surface id. Canvas and chrome are fixed; content surfaces are
-/// derived from the node id so the same node keeps the same surface id across
-/// frames (the property the keyed rasterizer needs).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct SurfaceId(pub u64);
 
 impl SurfaceId {
     pub const GRAPH_BASE: u64 = 0x0047_5241_0000_0000;
-    // Shared native child hosts allocate low presentation identities on this
-    // same render core. Keep application chrome in Turnstone's named range,
-    // just as graph and pane surfaces already have their own ranges.
     pub const CHROME: SurfaceId = SurfaceId(0x0054_4348_0000_0000);
 
     pub fn graph(pane: PaneId) -> Self {
         SurfaceId(Self::GRAPH_BASE | pane.0)
     }
 
-    /// A content surface's id, folded from the node's uuid into the u64 key
-    /// space. The two reserved ids above are avoided by construction (a folded
-    /// uuid hitting 0 or 1 is astronomically unlikely, and a collision only
-    /// costs a redundant tile rebuild, never correctness).
     pub fn content(node: Uuid) -> Self {
         let (hi, lo) = node.as_u64_pair();
         SurfaceId(hi ^ lo)
     }
 
-    /// A distinct retained presentation of one document. The document id
-    /// remains the content authority; `appearance` names only the viewport,
-    /// focus, and raster state that belongs to one visible placement.
     pub fn content_appearance(node: Uuid, appearance: u64) -> Self {
         let (hi, lo) = node.as_u64_pair();
         SurfaceId((hi ^ lo).rotate_left(17) ^ appearance.wrapping_mul(0x9e37_79b9_7f4a_7c15))
     }
 
-    /// A non-canvas pane's id, offset past the reserved canvas(0)/chrome(1). A
-    /// pane keeps this id across frames (its `PaneId` is stable), so the tile
-    /// cache reuses its texture.
     pub fn pane(id: PaneId) -> Self {
         SurfaceId(id.0.wrapping_add(2))
     }
 
-    /// A divider surface's id, in a high band ("DIV" << 32) clear of the small
-    /// counter-derived pane ids.
     pub fn divider(index: u32) -> Self {
         SurfaceId(0x0044_4956_0000_0000 | index as u64)
     }
 
-    /// One shared frame raster per native window. Floating apertures reuse
-    /// their owning window raster; independent windows retain independent caches.
     pub(crate) fn frame_window(slot: usize) -> Self {
         SurfaceId(0x0054_4652_0000_0000 | slot as u64)
     }
 
-    /// The id for a surface of `kind`.
     pub fn for_kind(kind: SurfaceKind) -> Self {
         match kind {
             SurfaceKind::Graph(pane) => Self::graph(pane),
@@ -193,20 +112,11 @@ impl SurfaceId {
     }
 }
 
-/// Which surface currently receives semantic input. This replaces the bare
-/// `omnibar.open` boolean: it is an explicit target, so pane products join
-/// without threading another focus boolean through `render`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FocusTarget {
-    /// A graph pane has focus. There is no singleton graph focus target.
     Graph(PaneId),
-    /// The chrome layer has focus: the omnibar is open and taking keys.
     Chrome,
-    /// One visible appearance of a node's live content session has focus. The
-    /// node identifies shared document content; the surface id identifies
-    /// local viewport/focus/render state.
     Content { node: Uuid, appearance: SurfaceId },
-    /// A retained pane surface has focus and takes product-neutral input.
     Pane(PaneId),
 }
 
@@ -217,8 +127,6 @@ impl Default for FocusTarget {
 }
 
 impl FocusTarget {
-    /// A compact, stable label for observation and scenario asserts. Content
-    /// drops the node id so the label is stable across runs.
     pub fn label(&self) -> &'static str {
         match self {
             FocusTarget::Graph(_) => "graph",
@@ -229,16 +137,6 @@ impl FocusTarget {
     }
 }
 
-/// Assemble the ordered surface plan for a frame, bottom-to-top: the frisket
-/// panes (canvas and any summoned panes) as the base layer at the rects the
-/// pane walker computed, then the workbench tiles' live documents at their
-/// cell-body rects (rung 5 slice E), then the focused node's live content
-/// inset over the canvas, then chrome on top.
-///
-/// Pure: the shell walks the frisket tree (`crate::pane`) and the workbench
-/// geometry (`crate::workbench_tiling`) and passes the placed pieces; this
-/// only orders them and assigns ids. Keeping it a function of plain data is
-/// what lets the plan be tested without a `Shell`, a GPU, or a window.
 pub fn assemble(
     base: &[(SurfaceKind, Rect)],
     tiles: &[(Uuid, Rect)],
@@ -277,23 +175,11 @@ pub fn assemble(
     surfaces
 }
 
-/// The rect a content surface occupies within the window. A right-hand pane
-/// leaving the left ~40% of the canvas visible. Placeholder geometry: slice C
-/// replaces this with a `frisket` leaf's computed rect. The number lives here,
-/// as one named function, rather than being sprinkled through `render`.
 pub fn content_rect(full: Rect) -> Rect {
     let split = (full.w * 0.4).round();
     Rect::new(split, full.y, full.w - split, full.h)
 }
 
-/// Resolve which surface a window-space pointer event targets. Walks the plan
-/// top-down (last surface is topmost) and returns the first surface whose rect
-/// contains the point, with the point transformed into that surface's local
-/// space.
-///
-/// Chrome is only hit when focused: an open omnibar takes the click, but the
-/// caption chip (chrome present, not focused) must not swallow pointer events
-/// meant for the canvas or content beneath it.
 pub fn hit_test(surfaces: &[Surface], focus: FocusTarget, px: f32, py: f32) -> Option<HitResult> {
     for surface in surfaces.iter().rev() {
         if surface.kind == SurfaceKind::Frame {
@@ -314,8 +200,6 @@ pub fn hit_test(surfaces: &[Surface], focus: FocusTarget, px: f32, py: f32) -> O
     None
 }
 
-/// Where a pointer event landed: the surface it hit and the point in that
-/// surface's local coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HitResult {
     pub id: SurfaceId,
@@ -323,9 +207,6 @@ pub struct HitResult {
     pub local: (f32, f32),
 }
 
-/// The focus target implied by a pointer press on the surface plan. Pressing a
-/// surface focuses it; a press that hits nothing leaves focus unchanged.
-/// Keyboard focus follows this so keys route to whatever was last pressed.
 pub fn focus_for_press(surfaces: &[Surface], focus: FocusTarget, px: f32, py: f32) -> FocusTarget {
     match hit_test(surfaces, focus, px, py) {
         Some(hit) => match hit.kind {
@@ -335,10 +216,6 @@ pub fn focus_for_press(surfaces: &[Surface], focus: FocusTarget, px: f32, py: f3
                 node,
                 appearance: hit.id,
             },
-            // This pure plan has no product registry, so ordinary pane presses
-            // preserve keyboard focus. The shell promotes a registered
-            // contributed pane to `FocusTarget::Pane` after admission. A seam
-            // press likewise stays a pointer gesture.
             SurfaceKind::Pane(_)
             | SurfaceKind::Divider(_)
             | SurfaceKind::Frame
@@ -356,8 +233,6 @@ mod tests {
         Uuid::from_u128(n)
     }
 
-    /// Assemble a single-canvas plan the way the shell does when no panes are
-    /// summoned: canvas full-window, content inset over it, chrome full.
     fn plan(w: u32, h: u32, content_node: Option<Uuid>, chrome_present: bool) -> Vec<Surface> {
         let full = Rect::full(w, h);
         assemble(
@@ -368,8 +243,6 @@ mod tests {
         )
     }
 
-    /// Workbench tiles compose as content surfaces at their cell-body rects,
-    /// above the base pane and below the focused inset and chrome.
     #[test]
     fn workbench_tiles_compose_as_content_surfaces() {
         let full = Rect::full(1000, 800);
@@ -394,7 +267,6 @@ mod tests {
                 SurfaceKind::Chrome,
             ]
         );
-        // A pointer over a tile hits THAT tile's content in local space.
         let hit = hit_test(&plan, FocusTarget::Graph(PaneId(4)), 760.0, 100.0).expect("hit");
         assert_eq!(hit.kind, SurfaceKind::Content(node(3)));
         assert_eq!(hit.local, (10.0, 70.0));
@@ -410,8 +282,6 @@ mod tests {
 
     #[test]
     fn content_is_inset_so_the_canvas_stays_visible() {
-        // The rung-4 occlusion bug, as a test: a live content surface must not
-        // cover the whole window.
         let full = Rect::full(1000, 800);
         let content = content_rect(full);
         assert!(content.w < full.w, "content must not span the full width");
@@ -453,11 +323,9 @@ mod tests {
     fn pointer_over_content_hits_content_in_local_space() {
         let full = Rect::full(1000, 800);
         let plan = plan(1000, 800, Some(node(1)), false);
-        // The content pane starts at x=400; a point at x=500 is 100px into it.
         let hit = hit_test(&plan, FocusTarget::Graph(PaneId(0)), 500.0, 300.0).expect("hit");
         assert_eq!(hit.kind, SurfaceKind::Content(node(1)));
         assert_eq!(hit.local, (100.0, 300.0));
-        // A point at x=100 is left of the pane: it falls through to the canvas.
         let hit = hit_test(&plan, FocusTarget::Graph(PaneId(0)), 100.0, 300.0).expect("hit");
         assert_eq!(hit.kind, SurfaceKind::Graph(PaneId(0)));
         let _ = full;
@@ -466,10 +334,8 @@ mod tests {
     #[test]
     fn chrome_swallows_input_only_when_focused() {
         let plan = plan(800, 600, None, true);
-        // Chrome present but not focused: the click reaches the canvas beneath.
         let hit = hit_test(&plan, FocusTarget::Graph(PaneId(0)), 400.0, 300.0).expect("hit");
         assert_eq!(hit.kind, SurfaceKind::Graph(PaneId(0)));
-        // Chrome focused (omnibar open): it takes the click.
         let hit = hit_test(&plan, FocusTarget::Chrome, 400.0, 300.0).expect("hit");
         assert_eq!(hit.kind, SurfaceKind::Chrome);
     }
@@ -477,7 +343,6 @@ mod tests {
     #[test]
     fn pressing_a_surface_focuses_it() {
         let plan = plan(1000, 800, Some(node(5)), false);
-        // Press inside the content pane -> content focus.
         assert_eq!(
             focus_for_press(&plan, FocusTarget::Graph(PaneId(0)), 700.0, 400.0),
             FocusTarget::Content {
@@ -485,7 +350,6 @@ mod tests {
                 appearance: SurfaceId::content(node(5)),
             }
         );
-        // Press on the canvas -> canvas focus.
         assert_eq!(
             focus_for_press(
                 &plan,
@@ -502,22 +366,13 @@ mod tests {
 
     #[test]
     fn dest_emits_corners_not_offset_plus_size() {
-        // The compositor reads dest_rect as [x0, y0, x1, y1] corners. A rect at
-        // x=410 width=614 must emit x1=1024, not 614 — the bug that squished the
-        // content pane to a third of its width because [x,y,w,h] was read as
-        // corners. At the origin the two conventions coincide (which is why it
-        // hid), so test a NON-origin rect.
         let r = Rect::new(410.0, 0.0, 614.0, 600.0);
         assert_eq!(r.dest(), [410.0, 0.0, 1024.0, 600.0]);
-        // Origin rect: corners and offset+size coincide, as the old full-window
-        // placements relied on.
         assert_eq!(Rect::full(800, 600).dest(), [0.0, 0.0, 800.0, 600.0]);
     }
 
     #[test]
     fn abutting_rects_never_both_claim_a_point() {
-        // The canvas/content seam at x=split: the boundary pixel belongs to
-        // exactly one surface (half-open rects).
         let left = Rect::new(0.0, 0.0, 400.0, 800.0);
         let right = Rect::new(400.0, 0.0, 600.0, 800.0);
         assert!(left.contains(399.0, 0.0) && !right.contains(399.0, 0.0));

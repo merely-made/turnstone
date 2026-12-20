@@ -1,4 +1,3 @@
-# Explicit fixture=retained-content-query. Definition uses held source Resources.
 assert snap source == saved graph
 reveal role:button New query view
 click role:button New query view

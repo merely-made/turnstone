@@ -1,14 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn modal_touch_terminal(window: u64, terminal: PointerPhase) {
     let mut f = CallerCaptureFixture::new(window, None);
     let lifetime = interception_page(&mut f, 0);
     let mut touch = TouchInput::default();
-    // A second real appearance is admitted in another window, as in the
-    // existing window-cancellation fixture. It must survive this gate.
     let own = f
         .contents
         .pool
@@ -84,14 +79,11 @@ pub(super) fn modal_touch_terminal(window: u64, terminal: PointerPhase) {
         "modal touch rejection cancels without Up activation or focus loss"
     );
     assert_eq!(f.pointers[1].lock().unwrap().len(), 1);
-    // Repeated terminal while blocked does not resend cancellation.
     assert!(!modal_touch_delivery(
         &mut f, &mut touch, window, 70, terminal, 0
     ));
     assert_eq!(f.pointers[0].lock().unwrap().len(), 2);
     modal_touch_close(&mut f, request);
-    // A stale move after withdrawal cannot revive the old contact; this is
-    // intentionally not another physical Up used to repair the test state.
     assert!(!modal_touch_delivery(
         &mut f,
         &mut touch,

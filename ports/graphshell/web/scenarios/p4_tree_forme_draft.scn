@@ -1,10 +1,7 @@
-# Same local origin after p4_tree_forme.scn and p4_tree_forme_reopen.scn.
-# Graph drags queue real HostPointer input; no direct draft mutations.
 assert snap source == saved graph
 assert snap forme-accesses == 2
 assert snap forme-draft == false
 assert snap forme-locked == true
-# A fresh page starts in Mere; workbench visibility is page-local.
 settle 2
 remember committed
 click role:button Unlock forme
@@ -26,7 +23,6 @@ release-at
 settle 2
 same committed forme-geometry
 assert snap forme-dirty == false
-# Moving outside clears the cue and cannot accept the last valid candidate.
 press-node file:///Graphshell/reference-notes.md
 settle 1
 move-to-forme https://example.test/i2p-port center
@@ -68,7 +64,6 @@ click role:button Unlock forme
 settle 2
 assert snap forme-can-redo == false
 assert snap forme-can-undo == false
-# Add an existing source node by dropping its handle into a tile region.
 press-node i2p://reference/service
 settle 1
 move-to-forme https://example.test/i2p-port bottom
@@ -85,7 +80,6 @@ assert snap forme-accesses == 3
 click role:button Discard changes
 settle 2
 assert snap forme-accesses == 2
-# The source survives removal of its proposed Forme membership.
 click-node i2p://reference/service
 settle 1
 assert snap focus-kind == graph

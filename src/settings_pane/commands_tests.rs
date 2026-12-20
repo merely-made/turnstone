@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
@@ -93,8 +87,6 @@ fn unrelated_behaviors_revision_preserves_dirty_toggle_draft_and_apply_succeeds(
 
 fn same_domain_aba(first: &mut SettingsPane, second: &mut SettingsPane) {
     draft_toggle_off(first);
-    // Change the same domain away and back. The committed value equals the
-    // pane's original baseline, while the owner's revision has advanced twice.
     for _ in 0..2 {
         click_shellbar_toggle(second);
         apply_toggle(second);
@@ -188,9 +180,6 @@ fn own_zoom_commit_does_not_rebase_visibility_guard_staler_than_that_commit() {
     assert_eq!(pane_a.settings().ui_zoom, 1.5);
     assert_eq!(visible_draft(&pane_a).as_deref(), Some("false"));
 
-    // The changed zoom spec adopts the external revision. The visibility row
-    // remains based on revision zero, so this local zoom commit must not grant
-    // that older visibility draft the intervening write's newer baseline.
     pane_a.runner.update(|state| {
         apply_value(state, "ui.zoom", SettingValue::Number(2.0));
     });

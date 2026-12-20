@@ -1,4 +1,3 @@
-# The same retained Gemini content moves from primary to a native lens.
 settle 30
 key escape
 open gemini://127.0.0.1:${TURNSTONE_A11Y_GEMINI_PORT}/capsule.gmi

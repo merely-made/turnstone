@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{NodeSurfaces, Shell, window_input};
 use inker::{DataTransfer, DataTransferItem, DragOperationSet, PhysicalPosition};
 use winit::data_transfer::{DataTransferId, DataTransferSendBuilder, TypeHint};
@@ -80,8 +77,6 @@ impl Shell {
         position: PhysicalPosition,
         data: DataTransfer,
     ) {
-        // Weld has already accepted this into its source loop. Either admit
-        // the transfer here or send a terminal NONE back to this producer.
         if !cfg!(all(any(windows, target_os = "macos"), feature = "weld"))
             || !self.content_sessions.get(&node).is_some_and(|content| {
                 content.route().active_engine() == inker::routing::ENGINE_WELD_CHROMIUM
@@ -154,8 +149,6 @@ impl Shell {
         }
     }
 
-    /// Windows admits the drag in RedrawRequested before the synchronous OLE
-    /// loop. AppKit needs the source window's current mouse-dragged event.
     pub(super) fn start_pending_page_drag(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
@@ -194,9 +187,6 @@ impl Shell {
 
     #[cfg(windows)]
     pub(super) fn settle_missing_page_drag_completion(&mut self) {
-        // On Win32, AboutToWait runs only on the outer message pump. A
-        // successful or canceled DoDragDrop already delivered completion
-        // before this point. beta.4 can return an error without an event.
         if let Some((id, source)) = self.page_drag.active.take() {
             tracing::warn!(?id, "native page drag ended without completion");
             self.finish_page_drag(source, DragOperationSet::NONE);
@@ -410,7 +400,6 @@ mod tests {
 
     #[test]
     fn retiring_a_source_allows_another_drag_and_ignores_late_completion() {
-        // Synthetic IDs exercise correlation only. They are never sent to winit.
         let window = WindowId::from_raw(1);
         let old_id = DataTransferId::from_raw(1);
         let new_id = DataTransferId::from_raw(2);

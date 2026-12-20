@@ -1,18 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotHub {
-    /// Host the Knot endpoint in this process, over the in-memory carrier.
-    ///
-    /// The default path. A spawned endpoint cannot exist in a browser tab or
-    /// an iOS app, so hosting is what lets the editor reach the targets the
-    /// product is aimed at; `connect` remains for the case where an endpoint
-    /// really is a separate program.
-    ///
-    /// Everything past construction is identical, because the carrier seam is
-    /// where the two differ and `run_hub` never sees it.
     pub(super) fn start_host(
         source: HostedKnot,
         effects: Option<HostedEffects>,
@@ -74,8 +62,6 @@ impl KnotHub {
                         Ok((endpoint, publish_source))
                     })
                     .and_then(|(endpoint, publish_source)| {
-                        // Resume is the endpoint's own answer; the carrier has
-                        // no business inventing one.
                         let carrier = graphshell_endpoint::local::LocalCarrier::new(
                             endpoint,
                             |endpoint: &mut knot::KnotEndpoint, request| {
@@ -116,16 +102,6 @@ impl KnotHub {
         ))
     }
 
-    /// Visit a document another mere holds, over an admitted place session.
-    ///
-    /// The same shape as [`Self::host`], with the carrier at the far end of a
-    /// dialed stream instead of an in-process endpoint, and the same
-    /// [`run_hub`] behind it: the document surface edits a visited document
-    /// with no knowledge that it is visiting.
-    ///
-    /// The dial runs ON this thread, not before it. The retained session and
-    /// its carrier never cross a thread boundary, so the thread that opens
-    /// the stream is the thread that reads it until the visit ends.
     #[cfg(feature = "peers")]
     pub(super) fn visit(
         dial: crate::place::lanes::HolderDial,
@@ -217,8 +193,6 @@ impl KnotHub {
         }))
     }
 
-    /// Connect Turnstone to the resident Knot route. The resident process is
-    /// the only owner of persona files, evidence custody, and p2p sync.
     pub(super) fn start_resident(wake: Wake) -> Result<Arc<Self>, String> {
         let (commands, receiver) = mpsc::channel();
         let review_wake = wake.clone();

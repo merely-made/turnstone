@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -63,10 +60,6 @@ impl Shell {
                 },
             }
         }
-        // The shared taproot driver, when active, takes the frame: take the
-        // scenario out (so `tick(self)` can borrow the Shell mutably), tick it,
-        // put it back — or, on Done, write the `scenario.done` sentinel in
-        // turnstone's format and exit. Mutually exclusive with the turnstone driver.
         if let Some(mut shared) = self.shared_scenario.take() {
             match self.finish_contributed_click() {
                 Ok(true) => {

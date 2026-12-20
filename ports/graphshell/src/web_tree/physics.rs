@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The "Graph tools" side region's first section: arrangement and physics.
-//!
-//! Cambium controls hold the form; a button reads them into
-//! `cartography::canvas::physics_form`, the model Turnstone's Arrange pane drives
-//! too. The model owns the composing fields (role, role groups, two-law mix,
-//! grouping, two-stage schedule, speed): their choices, defaults, read-back,
-//! validation and refusals, and the edit each Apply makes. This file draws
-//! them and carries the scenario hooks.
 use super::*;
 use cambium::{
     SelectState, TextInput, button, checkbox, checkbox_disabled, disclosure, lens, select,
@@ -31,38 +17,26 @@ use cartography::canvas::{
 };
 use std::collections::HashMap;
 
-/// The profile picker's first entry, read when the live pair names no profile.
 const CUSTOM_LABEL: &str = "Custom (no profile)";
 
-/// The panel's control state and the arrangement it last applied.
 pub(super) struct PhysicsPanel {
     pub(super) arrangement: SelectState,
     pub(super) law: SelectState,
     pub(super) kind: SelectState,
     pub(super) mass: SelectState,
     pub(super) depth: SelectState,
-    /// Group pull's channel (any kind source; F37).
     pub(super) groups: SelectState,
-    /// Index 0 is custom; profile `i` is at `i + 1`.
     pub(super) profile: SelectState,
-    /// One per `CANVAS_PHYSICS_OVERLAYS` entry, in catalog order.
     pub(super) overlays: Vec<bool>,
     pub(super) layout_id: String,
     pub(super) status: String,
     pub(super) transition: Option<ArrangementTransition>,
-    /// The layout where the last law was applied.
     pub(super) law_start: Option<LawStart>,
-    /// The composing form, as of the last time the controls were read into it.
     form: PhysicsForm,
-    /// What the canvas authored when the controls last followed it.
     readback: Readback,
-    /// The controls that edit the form, one per field: a choice's select, a
-    /// number's text, a toggle's box. Text keeps its authored digits.
     selects: HashMap<FieldId, SelectState>,
     inputs: HashMap<FieldId, TextInput>,
     ticks: HashMap<FieldId, bool>,
-    /// The speed preset the canvas runs, and the note on the speed reached
-    /// while the budget binds. The picked preset is the speed select's.
     pub(super) applied_speed: usize,
     pub(super) speed_note: Option<String>,
 }
@@ -75,7 +49,6 @@ fn labels(catalog: &[(&'static str, &'static str)]) -> Vec<&'static str> {
     catalog.iter().map(|(_, label)| *label).collect()
 }
 
-/// Every field of the composing form, in the order it is drawn.
 fn composing_fields() -> Vec<FieldId> {
     [FieldId::Role, FieldId::RoleGroups, FieldId::Speed]
         .into_iter()
@@ -136,8 +109,6 @@ impl PhysicsPanel {
         panel
     }
 
-    /// Set every physics control to the canvas's live choice. A mix root is
-    /// custom because its first flat law does not describe the full profile.
     pub(super) fn sync(&mut self, canvas: &Canvas) {
         self.readback = Readback::of(canvas);
         let live = &self.readback.physics;
@@ -164,20 +135,16 @@ impl PhysicsPanel {
         self.push();
     }
 
-    /// Set the role controls to the canvas's role and role groups, leaving
-    /// the composing forms' unapplied values as they are.
     fn sync_roles(&mut self, canvas: &Canvas) {
         self.pull();
         self.form.follow_roles(&Readback::of(canvas));
         self.push();
     }
 
-    /// Read the controls into the form.
     fn pull(&mut self) {
         self.form = self.pulled();
     }
 
-    /// Show the form in the controls.
     fn push(&mut self) {
         for id in composing_fields() {
             match self.form.field(id).control {
@@ -200,12 +167,8 @@ impl PhysicsPanel {
         }
     }
 
-    /// The form as the controls hold it now, applied or not.
     pub(super) fn pulled(&self) -> PhysicsForm {
         let mut panel_form = self.form.clone();
-        // These are widget indexes only; the shared form owns their ids and
-        // typed values. The separate profile picker is applied by Apply profile,
-        // so merely reading the panel must not overwrite staged law/overlay edits.
         for (id, selected) in [
             (FieldId::PhysicsLaw, self.law.selected),
             (FieldId::PhysicsKind, self.kind.selected),
@@ -238,8 +201,6 @@ impl PhysicsPanel {
         panel_form
     }
 
-    /// The panel's form controls as observation fields: what the scenarios
-    /// read back of the editors, unapplied values included.
     pub(super) fn observed(&self) -> Vec<(&'static str, String)> {
         let form = self.pulled();
         let stop = |slot| match form.value(FieldId::StageStop(slot)).as_str() {
@@ -302,9 +263,6 @@ impl PhysicsPanel {
         fields
     }
 
-    /// The choice the controls hold. Overlays the picked law refuses are
-    /// left out, whatever was ticked before it was picked. Keep their authored
-    /// order among the overlays the law admits.
     pub(super) fn choice(&self) -> PhysicsChoice {
         let mut choice = self.pulled().physics_choice();
         let law = choice.law;
@@ -314,7 +272,6 @@ impl PhysicsPanel {
         choice
     }
 
-    /// The profile id the picker shows, or custom.
     pub(super) fn profile_id(&self) -> &'static str {
         let Control::Choice { options, .. } = self.form.field(FieldId::PhysicsProfile).control
         else {
@@ -325,7 +282,6 @@ impl PhysicsPanel {
             .map_or(CUSTOM_PROFILE, |(id, _)| *id)
     }
 
-    /// The overlay ids ticked in the panel, comma-joined.
     pub(super) fn ticked(&self) -> String {
         self.choice()
             .overlays
@@ -335,12 +291,10 @@ impl PhysicsPanel {
             .join(",")
     }
 
-    /// Whether the speed picker names a preset the canvas does not run yet.
     pub(super) fn speed_pending(&self) -> bool {
         self.selects[&FieldId::Speed].selected != self.applied_speed
     }
 
-    /// The law the picker names (applied or not).
     pub(super) fn picked_law(&self) -> PhysicsLaw {
         PhysicsLaw::ALL[self.law.selected.min(PhysicsLaw::ALL.len() - 1)]
     }
@@ -381,13 +335,10 @@ impl TreePage {
         self.shared.dirty.set(true);
     }
 
-    /// A form button: read the controls into the model, and run what it asks.
     fn press(&mut self, command: Command) {
         self.physics.pull();
         match self.physics.form.action(command) {
             Ok(FormAction::SingleLaw(_)) => {
-                // Preserve the panel's historical law-based filter while the
-                // shared form continues to expose raw typed checkbox values.
                 self.run_form(FormAction::SingleLaw(self.physics.choice()));
             },
             Ok(action) => self.run_form(action),
@@ -395,9 +346,6 @@ impl TreePage {
         }
     }
 
-    /// Run an edit the form asked for. A law-changing edit remembers where
-    /// the law started and refreshes the controls from the canvas; a role
-    /// edit refreshes the role controls alone.
     fn run_form(&mut self, action: FormAction) {
         let mut canvas = self.shared.canvas.borrow_mut();
         let law_start = action.changes_law().then(|| LawStart::of(&canvas));
@@ -436,7 +384,6 @@ impl TreePage {
         self.shared.dirty.set(true);
     }
 
-    /// The picked speed, applied when chosen (ruled 2026-10-04, "Speed select").
     pub(super) fn apply_speed(&mut self) {
         self.physics.pull();
         let mut canvas = self.shared.canvas.borrow_mut();
@@ -445,11 +392,7 @@ impl TreePage {
         self.shared.dirty.set(true);
     }
 
-    /// Step a running arrangement transition at host time `host_ms`. Under
-    /// reduced motion it lands on this frame: a second step, far enough on
-    /// to finish any schedule.
     pub(super) fn advance_arrangement(&mut self, host_ms: f64) {
-        /// Past the end of any arrangement transition, in ms.
         const LAND_MS: f64 = 3_600_000.0;
         let reduced = self.shared.reduced_motion();
         let mut canvas = self.shared.canvas.borrow_mut();
@@ -471,8 +414,6 @@ impl TreePage {
         self.shared.dirty.set(true);
     }
 
-    /// Apply the arrangement last applied again, onto a new graph: a host
-    /// history's checkpoint keeps the reader's arrangement.
     pub(super) fn reapply_arrangement(&mut self) {
         let layout_id = self.physics.layout_id.clone();
         let mut canvas = self.shared.canvas.borrow_mut();
@@ -487,7 +428,6 @@ impl TreePage {
     }
 }
 
-/// A labelled select bound to one of the panel's states.
 fn picker(
     caption: &'static str,
     options: Vec<&'static str>,
@@ -502,7 +442,6 @@ fn picker(
     ))
 }
 
-/// The attributes a scenario finds a composing control by.
 fn hooks(id: FieldId) -> Vec<(&'static str, &'static str)> {
     use FieldId::*;
     let stage = |slot: Slot, part| {
@@ -530,7 +469,6 @@ fn hooks(id: FieldId) -> Vec<(&'static str, &'static str)> {
     }
 }
 
-/// `label` with the attributes a scenario finds the field by.
 fn hooked<Seq, State, Action>(
     mut label: cambium::El<Seq, State, Action>,
     id: FieldId,
@@ -541,9 +479,6 @@ fn hooked<Seq, State, Action>(
     label
 }
 
-/// One of the form's fields as a labelled control bound to the panel's
-/// state for it. Parsing and validity checks happen at Apply, where a
-/// refusal leaves the live canvas untouched.
 fn field_view(field: Field) -> Child {
     let id = field.id;
     let caption = field.label;
@@ -607,8 +542,6 @@ fn tools_note(text: &'static str) -> Child {
     Box::new(el("p", text).attr("class", "tools-note"))
 }
 
-/// Common schedule overlays are intentionally never filtered or disabled by
-/// either stage law. The complete selected set is offered to the binder.
 fn overlay_fieldset(page: &TreePage, group: &Group) -> Child {
     let mut body: Vec<Child> = vec![Box::new(el("legend", group.title.unwrap_or_default()))];
     body.extend(group.note.map(tools_note));
@@ -623,7 +556,6 @@ fn overlay_fieldset(page: &TreePage, group: &Group) -> Child {
     Box::new(el("fieldset", body).attr("data-physics-schedule-overlays", "common"))
 }
 
-/// A form button. Role's sits bare; the others carry an id for scenarios.
 fn command_button(command: Command) -> Child {
     let button = button(command.label(), move |page: &mut TreePage, _| {
         page.press(command)
@@ -635,8 +567,6 @@ fn command_button(command: Command) -> Child {
     }
 }
 
-/// One composing editor: its fields in groups, its notes and buttons, and
-/// what the canvas authored for it.
 fn editor(page: &TreePage, section: Section) -> Child {
     let mut body: Vec<Child> = vec![Box::new(el("h3", section.title()))];
     body.extend(section.intro().iter().copied().map(tools_note));
@@ -667,8 +597,6 @@ fn apply(label: &'static str, action: fn(&mut TreePage)) -> Child {
     Box::new(button(label, move |page: &mut TreePage, _| action(page)))
 }
 
-/// The overlay checkboxes, each greyed and inert while the picked law
-/// refuses it, with the law's reason beneath.
 fn overlay_group(page: &TreePage) -> Child {
     let law = page.physics.picked_law();
     let mut reason = None;
@@ -731,7 +659,6 @@ fn overlay_group(page: &TreePage) -> Child {
     }
 }
 
-/// The speed reached, beneath the speed picker, while the budget binds.
 fn speed_note(page: &TreePage) -> Child {
     match &page.physics.speed_note {
         Some(note) => Box::new(status_note_labelled(
@@ -743,7 +670,6 @@ fn speed_note(page: &TreePage) -> Child {
     }
 }
 
-/// The "Graph tools" region's arrangement and physics section.
 pub(super) fn section(page: &TreePage) -> Child {
     let profiles: Vec<&'static str> = std::iter::once(CUSTOM_LABEL)
         .chain(CANVAS_PHYSICS_PROFILES.iter().map(|profile| profile.label))

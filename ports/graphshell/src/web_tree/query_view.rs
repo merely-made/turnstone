@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Browser adapter for the reusable query editor and retained query readings.
 use super::*;
 use cambium::{button, lens};
 use graphshell::query_views::{PresentedLink, QueryFreezeCorrelation, presented_links};
@@ -77,8 +71,6 @@ pub(super) fn poll(page: &mut TreePage) {
     let pane = &mut page.query_views;
     pane.editor
         .set_available(page.product.as_ref().is_some_and(|p| !p.selection_locked()));
-    // While a store task owns the app, a missing reading is temporary. Only
-    // an actual new binding (or removal) retires the editor's interest.
     if (current.is_some() || page.product.is_none()) && current != pane.source {
         if current.as_ref().map(|(scope, _)| scope) != pane.source.as_ref().map(|(scope, _)| scope)
         {
@@ -187,9 +179,6 @@ pub(super) fn poll(page: &mut TreePage) {
         super::forme::open_retained(page, access);
     }
 }
-/// The legacy Graph tools retry uses the same component request when its
-/// editor is still listening. Two retry controls cannot start distinct attempts.
-/// With no listening editor, the owner retains its ordinary retry affordance.
 pub(super) fn retry_pending(page: &mut TreePage) -> bool {
     if let Some(pending_freeze) = page.query_views.pending_freeze.clone() {
         let retry = page.product.as_mut().and_then(|product| {
@@ -338,7 +327,6 @@ pub(super) fn section(page: &TreePage) -> Child {
     )
 }
 
-/// Resolve a retained tile by its explicit shown binding, not by address matching.
 pub(super) fn appearance(
     page: &TreePage,
     access: Uuid,

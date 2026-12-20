@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use layout_dom_api::LayoutDom;
 
 use super::*;
@@ -151,8 +148,6 @@ fn findable_app() -> App {
     app
 }
 
-/// One key through the chrome's find field, lowered and applied the way
-/// the shell does.
 fn find_press(
     chrome: &mut ChromeSurfaces,
     app: &mut App,
@@ -173,7 +168,6 @@ fn find_press(
     actions
 }
 
-/// The actual retained Confirm row, shared with the staged-install test.
 pub(crate) fn assert_install_review_layout(app: &App, expected_review: &str) -> f32 {
     let review = app
         .omnibar
@@ -276,7 +270,6 @@ fn research_comparison_rows_wrap_fit_and_keep_their_click_indices() {
         "Source unavailable: {}",
         "long-source-identity-".repeat(12)
     ));
-    // Movement rebuilds the same research view through the ordinary input path.
     app.update(Action::OmnibarMove(0));
     let expected = app
         .omnibar

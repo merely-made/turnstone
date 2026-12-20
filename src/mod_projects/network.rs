@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A granted mod's way to the network (mod projects D8, MP4): HTTP requests to the
-//! sites its `mod.toml` names, with no cookies or credentials, under the browser's
-//! resource limits. document-host checks the URL a mod asks for; this backend checks
-//! every hop, so a redirect cannot leave those sites either.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -19,11 +11,8 @@ use tokio::sync::{Semaphore, watch};
 
 use super::{ModProjectHost, Project, lock, manifest};
 
-/// The largest body a mod is handed, whatever the browser's own limit: its memory
-/// is capped at 64 MiB and decoding can triple a body that is not UTF-8.
 const MAX_BODY: usize = 16 * 1024 * 1024;
 
-/// The network every mod shares. The shell sets it once.
 pub struct ModNetwork {
     wire: Wire,
     limits: ResourceFetchPolicy,
@@ -32,7 +21,6 @@ pub struct ModNetwork {
 
 enum Wire {
     Live(Arc<dyn netfetcher::Transport>),
-    /// `TURNSTONE_OFFLINE`: every attempt is counted and refused.
     Offline(Arc<AtomicUsize>),
 }
 
@@ -67,7 +55,6 @@ impl ModNetwork {
         }
         let _permit = self.open.acquire().await.map_err(|e| e.to_string())?;
         let cap = self.limits.max_response_bytes.min(MAX_BODY);
-        // A context of its own for each request: nothing is kept from one to the next.
         let left = Arc::new(std::sync::Mutex::new(None));
         let context = netfetcher::FetchContext::permissive()
             .with_redirect_limit(self.limits.max_redirects)
@@ -92,7 +79,6 @@ impl ModNetwork {
             }
             body.extend_from_slice(&chunk);
         }
-        // UTF-8 with replacement and no byte-order mark, as a page's `Response.text()`.
         let text = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&body);
         Ok(NetResponse {
             status: u32::from(response.status),
@@ -106,7 +92,6 @@ impl ModNetwork {
     }
 }
 
-/// The wire under one request: a hop to another site is refused and remembered.
 struct SiteTransport {
     sites: Arc<[String]>,
     left: Arc<std::sync::Mutex<Option<String>>>,
@@ -127,11 +112,8 @@ impl netfetcher::Transport for SiteTransport {
     }
 }
 
-/// Held by a project for as long as its attached instance may fetch. Dropping it ends
-/// the fetches under way and refuses later ones.
 pub(super) struct NetGate(#[allow(dead_code, reason = "held, and dropped to close")] watch::Sender<()>);
 
-/// One attached instance's backend.
 struct SiteFetcher {
     network: Arc<ModNetwork>,
     sites: Arc<[String]>,
@@ -145,7 +127,6 @@ impl NetFetcher for SiteFetcher {
         Box::pin(async move {
             tokio::select! {
                 biased;
-                // Nothing is ever sent, so this ends only when the gate is dropped.
                 _ = gate.changed() => Err("this mod's network access has ended".into()),
                 answer = network.get(&url, sites) => answer,
             }
@@ -153,7 +134,6 @@ impl NetFetcher for SiteFetcher {
     }
 }
 
-/// What an attach or a reload hands document-host to reach the network with.
 pub(super) struct NetAccess {
     pub fetcher: Option<Arc<dyn NetFetcher>>,
     pub sites: Vec<String>,
@@ -161,9 +141,6 @@ pub(super) struct NetAccess {
 }
 
 impl Project {
-    /// The grant the component links under: `log` and `document`, and `net` only
-    /// when the manifest declares `network` and the user granted it. The same at
-    /// both levels.
     pub(super) fn grant(&self) -> Grant {
         let net = self.manifest.capabilities.contains(&ModCapability::Network)
             && self.granted.contains(&ModCapability::Network);
@@ -174,8 +151,6 @@ impl Project {
         }
     }
 
-    /// Keep the grants the manifest still declares. The network grant covers the sites
-    /// the manifest named when the user gave it, and lapses when it names another.
     pub(super) fn prune_grants(&mut self) {
         let (manifest, sites) = (&self.manifest, &self.granted_sites);
         let covered = manifest.document_script_origins.iter().all(|site| sites.contains(site));
@@ -186,13 +161,10 @@ impl Project {
 }
 
 impl ModProjectHost {
-    /// Give mods the network; the first call counts. Without one, a granted mod's
-    /// fetches are refused.
     pub fn set_network(&self, network: ModNetwork) {
         let _ = self.network.set(Arc::new(network));
     }
 
-    /// The limits a turn runs under: one fetch may take what the browser's own may.
     pub(super) fn quota(&self) -> Quota {
         let default = Quota::default();
         let fetch_wait: Duration =
@@ -200,7 +172,6 @@ impl ModProjectHost {
         Quota { fetch_wait, ..default }
     }
 
-    /// A new instance's access: the sites the manifest names, when the grant is on.
     pub(super) fn net_access(&self, p: &Project) -> NetAccess {
         let none = NetAccess { fetcher: None, sites: Vec::new(), gate: None };
         if p.grant().net != CapPermission::Allow {
@@ -215,8 +186,6 @@ impl ModProjectHost {
         NetAccess { fetcher: Some(Arc::new(fetcher)), sites, gate: Some(NetGate(gate)) }
     }
 
-    /// Grant or revoke a capability the manifest declares. A grant takes effect at the
-    /// next attach or reload. A revoked network also ends at once for an attached mod.
     pub fn set_grant(&self, id: &str, capability: &str, granted: bool) -> Result<(), String> {
         let cap = manifest::capability(capability)?;
         self.with(id, |p, _| {

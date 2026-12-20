@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -89,10 +86,6 @@ fn shared_knot_pane_is_a_summonable_reader_control() {
     );
 }
 
-/// Composition ORDER is the config's order, so reordering is the same leaf
-/// edit as add/remove: it moves within the stack, clamps at the ends
-/// rather than wrapping, and the palette only offers a move that would do
-/// something.
 #[test]
 fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
     let mut app = App::test_stub();
@@ -112,12 +105,10 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
         })
     };
 
-    // Start with a configured bare minimap for the one/two-section checks.
     app.update(Action::TogglePaneSection {
         pane,
         section: "downloads".into(),
     });
-    // With ONE section there is nothing to reorder, so no move row.
     app.update(Action::TogglePaneSection {
         pane,
         section: "removed".to_string(),
@@ -129,14 +120,12 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
         "a lone section offers no move"
     );
 
-    // Compose a second: it stacks BELOW, in config order.
     app.update(Action::TogglePaneSection {
         pane,
         section: "nodes".to_string(),
     });
     assert_eq!(sections(&app), vec!["removed", "nodes"]);
 
-    // Moving it up swaps the stack, and persists with the layout.
     let fx = mv(&mut app, "nodes", -1);
     assert_eq!(sections(&app), vec!["nodes", "removed"]);
     assert!(
@@ -144,8 +133,6 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
         "a reorder persists like any leaf edit: {fx:?}"
     );
 
-    // At the top, up is a no-op: clamped, NOT wrapped to the bottom. It
-    // reports no move, so the receipt cannot mistake it for one.
     let fx = mv(&mut app, "nodes", -1);
     assert_eq!(
         sections(&app),
@@ -156,7 +143,6 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
         !fx.iter().any(|e| matches!(e, Effect::SaveSession)),
         "a no-op move saves nothing: {fx:?}"
     );
-    // And the palette does not offer it.
     assert!(
         !app.session_actions()
             .iter()
@@ -164,16 +150,11 @@ fn moving_a_composed_section_reorders_that_leaf_and_clamps() {
         "no up-row on the first section"
     );
 
-    // An id this pane has not composed moves nothing.
     let fx = mv(&mut app, "recent", 1);
     assert_eq!(sections(&app), vec!["nodes", "removed"]);
     assert!(!fx.iter().any(|e| matches!(e, Effect::SaveSession)));
 }
 
-/// Composition is a property of a PANE, not of the Gloss: the Overmap
-/// composes the same sections, through the same renderer, with the same
-/// leaf config and the same actions. Its palette rows name it, derived from
-/// the pane's own tag rather than a second table.
 #[test]
 fn the_overmap_composes_sections_too() {
     let mut app = App::test_stub();
@@ -182,12 +163,10 @@ fn the_overmap_composes_sections_too() {
     )));
     let pane = app.active_pane.expect("the summoned overmap is active");
 
-    // A fresh Overmap composes nothing (its swatch fills the pane).
     assert_eq!(
         app.pane_content(pane).and_then(|c| c.composition()),
         Some(&crate::panes::PaneComposition::default())
     );
-    // The palette offers ITS rows, named for IT.
     assert!(
         app.session_actions()
             .iter()
@@ -196,7 +175,6 @@ fn the_overmap_composes_sections_too() {
         app.session_actions()
     );
 
-    // The same action composes it, onto ITS OWN leaf.
     app.update(Action::TogglePaneSection {
         pane,
         section: "removed".to_string(),
@@ -207,10 +185,6 @@ fn the_overmap_composes_sections_too() {
     }
 }
 
-/// The rung7_lens_ops receipt's exact op sequence, app-level: tear out
-/// the roster, summon the trail beside it (in the lens), reweight, close
-/// the ACTIVE pane. The close must remove the TRAIL (the summon made it
-/// active), never the roster.
 #[test]
 fn lens_ops_close_removes_the_summoned_pane() {
     let mut app = App::test_stub();
@@ -231,9 +205,6 @@ fn lens_ops_close_removes_the_summoned_pane() {
     );
 }
 
-/// Browser controls act on the focused node's own lineage. Back and Forward
-/// keep its identity and refetch the revealed address; a new in-node
-/// navigation truncates Forward; Reload refreshes the same member.
 #[test]
 fn back_forward_and_reload_flow_through_the_spine() {
     let mut app = App::test_stub();
@@ -366,9 +337,6 @@ fn nomadnet_omnibar_stop_and_reload_keep_native_request_identity() {
         Effect::FetchPage { url, request, .. } if url == address && *request == next)));
 }
 
-/// The workbench lane end to end at the App tier: opening the focused
-/// node tiles it, summons the Workbench pane, and spawns its content;
-/// stacking collapses cells; closing empties honestly.
 #[test]
 fn workbench_actions_flow_through_the_spine() {
     let mut app = App::test_stub();
@@ -389,10 +357,8 @@ fn workbench_actions_flow_through_the_spine() {
             .any(|e| matches!(e, Effect::SpawnContent { .. })),
         "a tile wants live content: {effects:?}"
     );
-    // Re-opening the same node adds nothing.
     app.update(Action::OpenInWorkbench);
     assert_eq!(app.active_workbench().unwrap().tile_count(), 1);
-    // A second node tiles beside it; stacking collapses to one cell.
     app.update(Action::OpenAddress("mere://beta".to_string()));
     let b = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::OpenInWorkbench);
@@ -403,7 +369,6 @@ fn workbench_actions_flow_through_the_spine() {
     });
     assert_eq!(app.active_workbench().unwrap().slot_count(), 1);
     assert_eq!(app.active_workbench().unwrap().tile_count(), 2);
-    // Activate the buried tab; Close tile closes it, not Map's selection (D17).
     app.update(Action::WorkbenchActivate(a));
     app.update(Action::CloseWorkbenchTile);
     assert_eq!(app.active_workbench().unwrap().tile_count(), 1);

@@ -1,19 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use gemot_site::clip::{ClipPayloadV1, clip_body};
 use gemot_site::editions::{EditionOperation, EditionWriter};
 
-/// Provenance `source` for editions this engine signs.
 const CLIP_TOOL: &str = "turnstone";
 
-/// A clip as the first edition of a fresh log, with its payload bytes.
-///
-/// The edition names the payload by digest and records the producing engine
-/// and time; the payload keeps the source URL, title and selector, so the
-/// clip's provenance travels with every fork. The caller supplies the writer:
-/// which key signs (and where it is held) is the release-log key-tier
-/// decision, not this engine's.
 pub fn clip_edition(
     source_url: &str,
     title: Option<&str>,

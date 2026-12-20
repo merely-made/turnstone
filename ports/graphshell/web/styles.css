@@ -1,12 +1,3 @@
-/* Colours read Tabard's roles (--tabard-color-<role>, published by web_appearance.rs) and fall back to the
-   values this sheet always had, so nothing changes until a theme is applied. Hairlines read
-   --tabard-color-border; control and floating-panel outlines read --tabard-color-border-strong (3:1); the
-   focus outline reads --tabard-color-focus. The "working" capture status is ink plus its word (activity is never a
-   colour change). Mapping: the Merely design system's design_docs/2026-10-16_graphshell_theme_and_font_brief.md (that
-   project, not this repository). */
-/* The component is its own box: the canvas fills it and the semantic
-   overlay is positioned within it, whether it fills the page (index.html)
-   or sits in a column of someone else's (embed.html). */
 graphshell-view {
   display: block;
   position: relative;
@@ -29,7 +20,6 @@ body.full-page:has(graphshell-view[data-practice-workspace]) { overflow:auto; }
 #gs-practice-controls > button[data-practice-body] { touch-action:none;cursor:grab; }
 #gs-practice-controls > button:focus-visible { outline:2px solid var(--tabard-color-focus, #d4e6b9);outline-offset:3px; }
 
-/* These semantic buttons use the same rectangles as Genet's painted views. */
 #gs-projection-live { position: absolute; inset: 0; pointer-events: none; }
 #gs-projection-live[hidden] { display: none; }
 #gs-semantic-host #gs-projection-live button {
@@ -52,8 +42,6 @@ body.full-page graphshell-view {
   height: 100%;
 }
 
-/* The one-tree page (tree.html): a Cambium tree on its own canvas, with the
-   web host's accessibility mirror placed over it inside this box. */
 graphshell-tree {
   display: block;
   position: relative;
@@ -522,7 +510,6 @@ nav button:nth-child(8) { left: 254px; }
   color: var(--tabard-color-text, #dce5e8);
 }
 
-/* The command context menu (Scenograph editor plan, track C1). */
 #gs-command-menu {
   position: fixed;
   z-index: 20;
@@ -588,7 +575,6 @@ nav button:nth-child(8) { left: 254px; }
   font-size: 11px;
 }
 
-/* The projection editor's arrangement rows (Scenograph editor plan, E5). */
 #gs-projection-arrangement-options .option-row {
   margin-top: 6px;
 }
@@ -609,8 +595,6 @@ nav button:nth-child(8) { left: 254px; }
   font-size: 11px;
 }
 
-/* Appearance belongs to the component. These browser controls share the
-   computed roles used by Genet and Canvas, including authored Tabard CSS. */
 :is(graphshell-view, graphshell-tree) {
   background: var(--gs-app-background, var(--tabard-color-bg, #071015));
   color: var(--gs-app-text, var(--tabard-color-text, #dce5e8));

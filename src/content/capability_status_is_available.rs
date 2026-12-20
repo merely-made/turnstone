@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl CapabilityStatus {
@@ -8,7 +5,6 @@ impl CapabilityStatus {
         matches!(self, Self::Supported | Self::Partial { .. })
     }
 
-    /// Stable person- and probe-facing description.
     pub fn describe(&self) -> String {
         match self {
             Self::Supported => "supported".to_string(),

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
@@ -16,8 +13,6 @@ pub(super) fn insert_clip(
     wake: &Wake,
     visiting: bool,
 ) {
-    // Signed before the clip's fields move into the intent; kept only if the
-    // Knot accepts the clip.
     let signed = clip.signing.clone().map(|signing| {
         let created_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)

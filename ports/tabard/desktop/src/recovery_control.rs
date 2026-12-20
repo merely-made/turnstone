@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicitly armed acceptance control for this application's owned device.
-//! It retains copied authority and weak identities, never old GPU resources.
 use super::Context;
 use cambium_rootstock::ProducerImageIdentity;
 use genet_render_host::{DeviceLossNotice, RecoveryStatus, RenderCore, SharedRenderCore};
@@ -236,8 +228,6 @@ impl RecoveryControl {
         let weak_core = Arc::downgrade(core);
         let weak_owner = Arc::downgrade(&owner);
         let runner = ctx.runner as *const _ as usize;
-        // The actual callback enters the production monitor. No synthesized
-        // notice, extra host subscription, retained Device, or blocking wait.
         core.device().destroy();
         let _ = core.device().poll(wgpu::PollType::Poll);
         let notice = core
@@ -405,8 +395,6 @@ impl RecoveryControl {
                 && *height == frame.height
                 && pixels.len() == frame.rgba.len();
             if self.pixels_verified {
-                // Apply the existing stricter interior limits uniformly. The
-                // renderer's looser edge/neighbor allowances are not needed.
                 let mut max_rgba = 0_u8;
                 let mut max_alpha = 0_u8;
                 let mut sum = 0_u64;

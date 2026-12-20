@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The physics controls that compose rather than pick: role, mix, grouping,
-//! schedule, single law and speed. Each carries out the same
-//! `cartography::canvas::physics_form::FormAction` the web host's form makes and keeps
-//! its status line on the graph runtime for the Arrange pane to read.
-
 use super::*;
 use cartography::canvas::physics_controls::SPEED_PRESETS;
 use cartography::canvas::physics_form::FormAction;

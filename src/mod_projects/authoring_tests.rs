@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The authoring loop (mod projects MP6): a pass snapshots the sources, the row
-//! diffs and counts outside edits, and rollback restores the component only.
-
 use super::*;
 
 fn fixtures() -> PathBuf {
@@ -92,7 +86,6 @@ fn a_mod_project_diff_is_a_line_diff_and_counts_the_files_that_moved() {
         root.join("component.wasm"),
     )
     .unwrap();
-    // Nothing runs unasked: the row still holds the last scan until an action or pane open.
     assert!(row(&host).changes.contains(": 0 files"));
     host.refresh_changes();
     let now = row(&host);

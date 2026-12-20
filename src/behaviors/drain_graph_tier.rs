@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn drain_graph_tier(
@@ -10,7 +7,6 @@ pub(super) fn drain_graph_tier(
     let Some((boundary, entries)) = projected_tail(app, origin, app.behavior_cursor) else {
         return Vec::new();
     };
-    // A foreign-only tail is consumed without constructing a local trigger.
     app.behavior_cursor = boundary;
     if entries.is_empty() {
         return Vec::new();
@@ -60,8 +56,6 @@ pub(super) fn drain_graph_tier(
         round_entries = produced.clone();
         produced
     });
-    // A body may have loaded another session or replaced this same graph.
-    // Its newly loaded table is authoritative; never put the old one over it.
     let current = app.behavior_execution_origin();
     if crate::host_journal::restore_table(&mut app.watches, watches, origin, current) {
         report(app, &cascade);

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -139,28 +136,15 @@ impl Shell {
             .with_field("inline-component-count", self.surface_plan().iter().filter(|surface|
                 self.app.blueprint_space(crate::action::SpaceRef::Primary).is_none() &&
                 matches!(surface.kind, crate::surface::SurfaceKind::Pane(pane) if self.renderers.inline_mount(pane).is_some())).count().to_string())
-            // The panes and surfaces as joined tags, so a generic scenario can
-            // `assert snap panes ~ roster` without an app-specific verb. This is
-            // minimal-shared-and-grow: the app adds the fields its scenarios name.
             .with_field("panes", snap.panes.join(","))
             .with_field("surfaces", snap.surfaces.join(","))
             .with_field("floats", snap.floating_panes.join(","))
             .with_field("float-count",snap.floating_panes.len().to_string())
             .with_field("lens-float-count",snap.lens_floating_panes.len().to_string())
             .with_field("lens-floats", snap.lens_floating_panes.join(","))
-            // What the app will DO right now, by label — the automation half of
-            // a coherent snapshot. `assert snap actions ~ Fit to view` asks whether
-            // a verb is on offer before spending a step on it.
             .with_field("actions", snap.available_actions.join(","))
-            // The omnibar's offered rows as their display strings, so a
-            // recall receipt can name the row it expects ("recall <url>")
-            // without a verb of its own — the same minimal-shared-and-grow
-            // rule the panes and actions fields follow.
             .with_field("suggestions", snap.omnibar.suggestions.join(","))
             .with_field("kept", kept.to_string())
-            // The person's command-menu choices by id, as the view sidecar
-            // stores them: the bare `>` lane is bounded by the row limit, so a
-            // kept command can be stored and still sit past the visible rows.
             .with_field("commands-added", self.app.command_choices.added.join(","))
             .with_field(
                 "commands-removed",
@@ -279,8 +263,6 @@ impl Shell {
             .with_field("host-foreign-a11y-surfaces", foreign_surfaces.to_string())
             .with_field("host-foreign-a11y-trees", foreign_trees.to_string())
             .with_field("host-foreign-a11y-nodes", foreign_nodes.to_string())
-            // These observe successful in-process composition. The OS adapter
-            // may be inactive; neither the counts nor text qualify native AT.
             .with_field(
                 "host-foreign-a11y-text",
                 if public_fixture_a11y_receipt().unwrap_or(false) {
@@ -309,10 +291,6 @@ impl Shell {
                 .with_field("page-capture-capability", capabilities.page_capture)
                 .with_field("navigation-capability", capabilities.navigation);
         }
-        // The requested scale is always known for a focused node; the applied
-        // half appears only for engines that read their effective value back,
-        // so a scenario asserting `page-zoom-applied` is also asserting the
-        // read-back seam exists.
         if let Some(node) = snap.focused.as_ref() {
             out = out.with_field("page-zoom-requested", node.page_zoom_percent.to_string());
             out = out.with_field(
@@ -327,12 +305,6 @@ impl Shell {
                 out = out.with_field("page-zoom-applied", applied.to_string());
             }
         }
-        // Page zoom is a DOCUMENT scale. The other two scales a receipt could
-        // confuse it with are the chrome's UI zoom and the graph camera's
-        // zoom, so both are projected here: an E0.2 receipt asserts they held
-        // across a page-zoom step rather than trusting that they did. Chrome
-        // zoom is a percentage like the page-zoom pair; the camera keeps three
-        // decimals, because it is a continuous gesture value and not a ladder.
         out = out.with_field(
             "ui-zoom",
             ((self.app.shell_chrome_config().appearance.ui_zoom.max(0.0) * 100.0).round() as i64)
@@ -363,12 +335,7 @@ impl Shell {
                     decision.remember_for_process.to_string(),
                 );
         }
-        // Fold the url in with the caption, so `assert snap focused ~ example.com`
-        // can name the navigated address, not only the display caption.
         out.focused = snap.focused.map(|n| format!("{}  {}", n.caption, n.url));
-        // Count completed, engine-owned transfers. Neither paths nor source
-        // addresses belong in the diagnostic field. Downloads from the host
-        // byte store always carry a hash and are not evidence for this gate.
         let downloads = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
         let completed = self
             .app
@@ -389,8 +356,6 @@ impl Shell {
             })
             .count();
         out = out.with_field("browser-downloads-completed", completed.to_string());
-        // Browser commands and page input have a pane/member owner independent
-        // of the graph cursor. Keep the graph snapshot's meaning intact.
         if let Some((member, url)) = self.app.browser_command_target() {
             let title = self
                 .app
@@ -445,13 +410,6 @@ impl Shell {
     }
 
     pub(super) fn adapter_act(&mut self, label: &str) -> bool {
-        // Resolve against THE catalog the palette offers, in its order, so a
-        // scenario acts on exactly what a person would see and pick. An exact
-        // label wins anywhere before any prefix is considered; ties inside each
-        // pass go to the earlier row, which is the contextual one. (This used to
-        // resolve static-first while the palette showed dynamic-first — the two
-        // could have disagreed about a shadowed label.) The prefix pass keeps
-        // `act Switch to session` working without spelling out the whole row.
         let rows = self.app.available_actions();
         let action = rows
             .iter()

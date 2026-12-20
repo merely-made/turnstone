@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
@@ -57,9 +54,6 @@ impl KnotDocumentSession {
         matches && self.citation_jump() == Some((range.start, range.end))
     }
 
-    // Review packets, public keys and artifact paths are separate fields.
-    // Pointer caret mapping, citation jumps and restore focus belong only
-    // to the native source control.
     pub(super) fn source_control(&self) -> Option<NodeId> {
         let dom = self.dom.borrow();
         self.runner.focusables().into_iter().find(|&node| {
@@ -109,7 +103,6 @@ impl KnotDocumentSession {
         }
     }
 
-    /// Report the live editor selection only while a selected fragment is visible.
     pub(crate) fn citation_jump(&self) -> Option<(usize, usize)> {
         let state = self.runner.state();
         let selection = state.editor.selection();
@@ -177,10 +170,6 @@ impl DocumentSession<Scene> for KnotDocumentSession {
         false
     }
 
-    /// Keys reach the editor through its Cambium key dispatch, the focused
-    /// channel a pane's keys take, so the browsing controller's neutral input
-    /// drives Knot as it drives every other document. A key the editor holds
-    /// no focus for is left to the host.
     fn key_input(
         &mut self,
         key: SessionKey,

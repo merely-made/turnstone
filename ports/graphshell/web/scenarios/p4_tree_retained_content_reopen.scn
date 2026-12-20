@@ -1,4 +1,3 @@
-# Same dedicated origin/profile after retained content acceptance.
 assert snap source == saved graph
 assert snap storage-reopened == true
 assert snap forme-accesses == 3

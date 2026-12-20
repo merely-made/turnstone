@@ -1,4 +1,3 @@
-# Same owner filtering, reached through the retained panel.
 click role:button Find and filter
 click role:textbox Search
 input-text graphshell-nonexistent-unique-query

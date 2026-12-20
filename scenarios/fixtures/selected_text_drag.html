@@ -16,7 +16,6 @@ The document should still contain one copy. Drag once more to confirm the source
 <script>
   const events = document.getElementById("events");
   let sequence = 0;
-  // Observe the browser's selection drag without changing the offered data or action.
   document.addEventListener("dragstart", event => {
     events.append(`#${++sequence} start ${JSON.stringify(getSelection().toString())} [${event.dataTransfer.types.join(", ")}]\n`);
   });

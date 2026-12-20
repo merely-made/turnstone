@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Lens captures use the same owned-copy helper with its five-second bound.
 pub(in super::super) fn read_texture_rgba(
     host: &SurfaceHost,
     texture: &wgpu::Texture,

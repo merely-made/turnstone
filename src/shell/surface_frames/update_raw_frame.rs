@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[cfg(feature = "weld")]
@@ -45,10 +42,6 @@ pub(super) fn update_raw_frame(
         },
     };
     if reuse {
-        // A reusable producer may emit several paints for one allocation. Its
-        // existing imported texture sees those writes directly. A transferred
-        // handle is never reusable; close a malformed duplicate rather than
-        // turning it into a per-frame handle leak.
         close_if_transferred(&frame.texture);
         return Ok(());
     }
@@ -66,15 +59,6 @@ pub(super) fn update_raw_frame(
     }
 
     let texture = if ownership == FrameHandleOwnership::Transferred {
-        // Weld's callback copier has a D3D11-to-D3D12 cache-visible import
-        // finish that is specific to CEF's shared texture path. Consume the
-        // transferred handle through that helper; its frame Drop closes the
-        // Win32 handle after OpenSharedHandle takes a resource reference.
-        //
-        // SAFETY: `handle` is non-null (checked above) and, per
-        // `FrameHandleOwnership::Transferred`, is an owned Win32 shared-texture
-        // handle this host is responsible for closing; `OwnedHandle` takes that
-        // obligation once.
         let owned = unsafe {
             <std::os::windows::io::OwnedHandle as std::os::windows::io::FromRawHandle>::from_raw_handle(
                 handle as *mut std::ffi::c_void,
@@ -100,9 +84,6 @@ pub(super) fn update_raw_frame(
                 ))
             })?
     } else {
-        // `FrameHandleOwnership::Borrowed` means the producer keeps custody of
-        // this handle for the resource epoch. Duplicate it so Graft's safe frame
-        // owns its own handle; the producer's stays untouched.
         let host = grafting::HostWgpuContext::new(device.clone(), queue.clone());
         let metadata = grafting::FrameMetadata {
             size: PhysicalSize::new(frame.width, frame.height),
@@ -110,8 +91,6 @@ pub(super) fn update_raw_frame(
             generation: frame.resource_epoch,
             producer_sync: grafting::SyncMechanism::ImplicitGlFlush,
         };
-        // SAFETY: `handle` is non-null (checked above) and, per
-        // `FrameHandleOwnership::Borrowed`, stays valid for this call.
         let borrowed = unsafe {
             std::os::windows::io::BorrowedHandle::borrow_raw(handle as *mut std::ffi::c_void)
         };

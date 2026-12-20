@@ -1,5 +1,3 @@
-# Real Sky provider: scoped role/name matching, native wrapping-label field,
-# held below-fold Calculate click and following-step observation of its result.
 settle 30
 key escape
 act Open Sky reference

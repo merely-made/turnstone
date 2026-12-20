@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Map the outline's coarse role strings (genet's `role_of`) onto AccessKit
-/// roles. Unknown strings stay groups.
 pub(super) fn outline_role(entry: &OutlineFact) -> Role {
     match entry.role {
         "link" => Role::Link,

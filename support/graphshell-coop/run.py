@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Existing graph co-op, two machines with no forwarded data-plane ports; or `--mode baseline`,
-the owner alone on one Linux or macOS desktop: resident, seed and viewer over the app door, then
-the same viewer with the resident stopped as the positive control (engine-split D130)."""
 import argparse
 import base64
 import hashlib
@@ -169,7 +160,6 @@ class Worker:
 
 
 def ssh_command(host, command, socket=None):
-    # This stream carries only control and public handoff artifacts.
     options = ['-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
                '-o', 'ForwardAgent=no', '-o', 'ForwardX11=no', '-o', 'ClearAllForwardings=yes']
     if socket:
@@ -377,14 +367,12 @@ def workflow(args, relay=None):
 
 
 def owned_processes(roots):
-    """Processes still running an executable from this run's binaries or private trees."""
     listing = subprocess.check_output(['ps', '-axo', 'pid=,command='], text=True)
     return [line.strip() for line in listing.splitlines()
             if len(line.split()) > 1 and any(line.split()[1].startswith(str(root)) for root in roots)]
 
 
 def baseline(args):
-    """One desktop: resident, seed, the baseline phase, then the positive control."""
     out = args.output.resolve()
     out.mkdir(mode=0o700)
     packet = out / 'receipt'
@@ -408,8 +396,6 @@ def baseline(args):
         assert not result['final'].get('await-failed'), result['final']['await-failed']
         assert len(result['captures']) == 2
         first = owner.call('stop')
-        # Positive control: the same viewer, profile and domain with the resident
-        # stopped (the custodian still serving) must not reach ready.
         owner.launch('control', 'settle 20\n' + capture('control-not-ready')
                      + await_(status='ready', attached=chosen), domain)
         control = owner.call('outcome', name='control')

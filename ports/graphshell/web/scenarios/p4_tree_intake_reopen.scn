@@ -1,5 +1,3 @@
-# Independent browser load with p4_tree_intake's dedicated profile.
-# The receipt's graph-session/detail-member must match the prior run externally.
 assert snap source == saved graph
 assert snap storage-reopened == true
 click role:button Fit graph

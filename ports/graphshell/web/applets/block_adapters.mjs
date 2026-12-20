@@ -1,37 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The supplying host for guest block adapters: it discloses the packs it was given, shows the
-// person a review, and loads a component into a Worker only after they approve.
-//
-// Flow (mirrors `host.mjs` for applets, and `CapsuleMount::review` on the Rust side):
-//   1. The pane's "Review block adapters" sets a request; this host's pump sees it and opens the
-//      review panel, which lists the disclosed packs.
-//   2. "Review" fetches a pack and its component and hands the exact bytes to
-//      `block_adapter_review`, which verifies the signature, the component's address and size,
-//      and that the pack asks for `power:block-adapter` alone. Nothing runs; the panel shows
-//      the pack's name, author key, ask, component address and size, and the Moot, collection
-//      and revision that disclosed it (`build_block_adapters.mjs --moot` writes a real one;
-//      `--pack` writes a local-test disclosure that says so).
-//   3. "Approve block adapter" grants that one power (`block_adapter_approve`), starts the
-//      Worker (`block_worker.mjs`, which verifies everything again), asks the component to
-//      describe itself, and registers the class it claims (`block_adapter_install`).
-//   4. From then on the pane's calls cross here: the pump takes the requests, the Worker
-//      answers, and the replies go back. A Worker that overruns its deadline is terminated and
-//      its class is removed, so its blocks return to plain text.
-// Declining, or closing the panel, loads nothing.
-
 import { Runtime } from './runtime.mjs';
 import { fetchBytes } from './verify.mjs';
 
 const hosts = new WeakSet();
 const TURN_MS = 5000;
 
-// jco lifts a list of numbers as a typed array and a 64-bit integer as a BigInt. JSON has a
-// form for both, but `JSON.stringify` does not choose it.
 const json = value => JSON.stringify(value, (_, v) => {
   if (ArrayBuffer.isView(v)) return Array.from(v);
   return typeof v === 'bigint' ? JSON.rawJSON(v.toString()) : v;
@@ -52,12 +24,11 @@ export async function mountBlockAdapters(root, gs, supplied) {
   if (root.dataset.ready !== 'true') throw new Error('Mount Graphshell before its block adapter host');
   hosts.add(root);
   const base = new URL(supplied.baseURL, location.href);
-  const runtimes = new Map(); // class -> Runtime
+  const runtimes = new Map();
   const transport = { reviews: 0, approvals: 0, installs: 0, calls: 0, refusals: 0, interrupted: 0, errors: [] };
-  let reviewed; // { entry, pack, component_hash, receipt }
+  let reviewed;
   let disposed = false;
 
-  // --- the review panel -----------------------------------------------------------------
   const status = el('p', { role: 'status', className: 'block-adapter-status' });
   const list = el('div', { className: 'block-adapter-list' });
   const detail = el('div', { className: 'block-adapter-detail' });
@@ -96,7 +67,6 @@ export async function mountBlockAdapters(root, gs, supplied) {
       fetchBytes(new URL(entry.pack_file, base)),
       fetchBytes(new URL(entry.component_file, base)),
     ]);
-    // New material verifies completely before it replaces a review in progress.
     const receipt = JSON.parse(gs.block_adapter_review(packBytes, entry.pack_hash, component, JSON.stringify(entry.disclosure)));
     transport.reviews++;
     reviewed = { entry, pack: JSON.parse(new TextDecoder().decode(packBytes)), component_hash: receipt.component_hash, receipt };
@@ -153,7 +123,6 @@ export async function mountBlockAdapters(root, gs, supplied) {
     root.dataset.blockAdapterClasses = [...runtimes.keys()].join(',');
   }
 
-  // --- the pump ---------------------------------------------------------------------------
   const inflight = new Set();
   async function serve({ class: klass, id, request }) {
     const runtime = runtimes.get(klass);
@@ -195,7 +164,6 @@ export async function mountBlockAdapters(root, gs, supplied) {
     }
     setTimeout(pump, 25);
   }
-  // A launcher for the document editor that does not depend on the page's toolbar.
   const launcher = el('button', { type: 'button', textContent: 'Open block pane', className: 'block-pane-open', onclick: () => gs.block_pane_open(true) });
   Object.assign(launcher.style, { position: 'fixed', right: '12px', bottom: '12px', zIndex: 19, padding: '6px 10px', background: '#22262c', color: '#e8e6e1', border: '1px solid #6d7783', font: '14px sans-serif' });
   if (!root.hasAttribute('data-n2-woodshed')) document.body.append(launcher);
@@ -204,7 +172,6 @@ export async function mountBlockAdapters(root, gs, supplied) {
   return {
     openPane: () => gs.block_pane_open(true),
     receipt: () => ({ ...(typeof gs.block_adapter_receipt === 'function' ? JSON.parse(gs.block_adapter_receipt()) : {}), transport: structuredClone(transport) }),
-    // Test hooks that do what the buttons do.
     review: name => review(supplied.adapters.find(a => a.name === name) ?? supplied.adapters[0]),
     approve,
     close() {

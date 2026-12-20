@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The speed dial's receipts on the tree page: the window of recent frames
-//! they read (did the drawing move, did the simulation step, what did
-//! stepping cost against that frame's budget), and the worst frame above
-//! real time across every window since the page opened. The options, the
-//! clock, the frame-share budget and the presets are [`crate::web_speed`]'s,
-//! shared with the main page.
-
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -21,14 +8,10 @@ use taproot::ProbeSnapshot;
 
 use super::Shared;
 
-/// Frames the receipts' window holds.
 const WINDOW: usize = 30;
-/// Nodes whose drawn positions stand for the drawing.
 const SAMPLE: usize = 8;
-/// Pace lines a dial run writes into the receipt, at most.
 const LOG_LINES: usize = 40;
 
-/// The last frames while the layout moved.
 #[derive(Default)]
 pub(super) struct PaceWindow {
     sample: Vec<NodeKey>,
@@ -36,28 +19,15 @@ pub(super) struct PaceWindow {
     frames: VecDeque<Frame>,
     since_log: usize,
     logged: usize,
-    /// Every frame above real time since the page opened in which the gate
-    /// admitted ticks past the 1x floor (ruled 2026-10-05, "Only ticks past
-    /// the floor"): how many, the most the admitted ticks ran past the
-    /// frame's budget (µs), and how many ran past it and the clock's grain.
     above: usize,
     worst_over_budget_us: Option<i64>,
     over_grain: usize,
-    /// The worst such frame's own budget, the end of its admitted ticks, its
-    /// ticks in all, and which frame above real time it was (from 1).
     worst_frame: Option<(Duration, Duration, u32, usize)>,
-    /// Frames above real time whose floor alone ran past the budget and the
-    /// grain, the gate admitting nothing: the floor's, not the gate's.
     floor_over: usize,
-    /// The effective speed `mark-pace` recorded, to compare a later speed
-    /// with on the same page (ruled 2026-10-06, "Relative to the page's 1x").
     marked: Option<f32>,
-    /// The page's measured clock step, in us: what "past the grain" means.
     grain_us: i64,
 }
 
-/// Record the frame just drawn under `budget`; on a dial run, every `WINDOW`
-/// moving frames, write the pace into the receipt's physics log.
 pub(super) fn record(shared: &Shared, canvas: &Canvas, moving: bool, budget: Duration) {
     let wall = Duration::from_secs_f64(shared.frame_budget.borrow().last_interval_ms() / 1000.0);
     let mut window = shared.pace.borrow_mut();
@@ -107,28 +77,20 @@ struct Frame {
     drawn_moved: bool,
     stepped: bool,
     compute: Duration,
-    /// When the ticks the gate admitted past the floor ended, if any.
     admitted_until: Option<Duration>,
-    /// The step budget this frame ran under.
     budget: Duration,
-    /// Above real time, what the speed bar reads of the frame.
     fit: Option<FitFrame>,
 }
 
-/// What the window holds, for the snapshot and the log.
 struct Summary {
     frames: usize,
     moved: usize,
     stepped: usize,
     compute_max: Duration,
-    /// The most the ticks the gate admitted ran past their frame's budget,
-    /// in µs (negative when every frame stayed under; floor-only frames are
-    /// not the gate's).
     over_budget_us: i64,
 }
 
 impl PaceWindow {
-    /// A window whose "past the grain" is the page's measured clock step.
     pub(super) fn with_grain(grain_us: i64) -> Self {
         Self {
             grain_us,
@@ -202,9 +164,6 @@ impl PaceWindow {
         });
     }
 
-    /// The bar `speed` must reach (ruled 2026-10-06, "Half of the lesser"),
-    /// and what the budget fits, over the window's frames above real time;
-    /// `None` at or below 1x, at Max, or before `mark-pace` or a timed tick.
     fn bar(&self, speed: Speed, margin: Duration) -> Option<(f32, BudgetFit)> {
         if speed <= Speed::REAL_TIME || speed == Speed::UNCAPPED {
             return None;
@@ -215,7 +174,6 @@ impl PaceWindow {
         Some((speed_bar::bar(speed.factor(), marked, fit), fit))
     }
 
-    /// The worst frame above real time so far, or "none".
     fn worst_field(&self) -> String {
         self.worst_over_budget_us
             .map_or_else(|| "none".into(), |worst| worst.to_string())
@@ -248,8 +206,6 @@ impl PaceWindow {
     }
 }
 
-/// `log-pace <label>`: the budget and every window's worst frame, for the
-/// receipt.
 pub(super) fn pace_line(label: &str, canvas: &Canvas, shared: &Shared) -> String {
     let window = shared.pace.borrow();
     let frame_budget = shared.frame_budget.borrow();
@@ -292,7 +248,6 @@ pub(super) fn pace_line(label: &str, canvas: &Canvas, shared: &Shared) -> String
     )
 }
 
-/// The speed bar and what it was made of, for the pace line.
 fn bar_field(
     window: &PaceWindow,
     canvas: &Canvas,
@@ -315,8 +270,6 @@ fn bar_field(
     )
 }
 
-/// `mark-pace <label>`: record the effective speed now, for the receipt to
-/// compare a later one with, and log it.
 pub(super) fn mark_line(label: &str, canvas: &Canvas, shared: &Shared) -> String {
     let effective = canvas.physics_pace().effective_speed;
     shared.pace.borrow_mut().marked = effective;
@@ -327,8 +280,6 @@ pub(super) fn mark_line(label: &str, canvas: &Canvas, shared: &Shared) -> String
     )
 }
 
-/// `log-intervals <label>`: the recent frame intervals the display period is
-/// read from, for a diagnostic to fit offline.
 pub(super) fn intervals_line(label: &str, shared: &Shared) -> String {
     let frame_budget = shared.frame_budget.borrow();
     let main: Vec<String> = frame_budget
@@ -346,7 +297,6 @@ pub(super) fn intervals_line(label: &str, shared: &Shared) -> String {
     )
 }
 
-/// The dial's fields on the lane's snapshot.
 pub(super) fn fields(snapshot: ProbeSnapshot, canvas: &Canvas, shared: &Shared) -> ProbeSnapshot {
     let pace = canvas.physics_pace();
     let step = canvas.elapsed_step_report().unwrap_or_default();
@@ -420,9 +370,6 @@ pub(super) fn fields(snapshot: ProbeSnapshot, canvas: &Canvas, shared: &Shared) 
             },
         )
         .with_field(
-            // The effective speed over the bar a capped speed above 1x must
-            // reach (`speed_bar`); "none" at or below 1x, at Max, or before
-            // `mark-pace`.
             "physics-effective-over-bar",
             match (
                 pace.effective_speed,

@@ -1,19 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The palette's action registry: every Action an app-intent lane (the `>`
-/// omnibar lane today; automation and a context menu later) may offer, with
-/// its display label. The registry is the single catalog those lanes filter;
-/// an Action absent here is reachable only by its dedicated input path.
-/// Every action the palette offers, label and all.
-///
-/// The `Layout:` rows are derived from the canvas's
-/// `CANVAS_LAYOUT_STRATEGIES` registry
-/// rather than written out here, so the plain arrangement names (Spiral,
-/// Board, Fractal) have exactly one home and a registry rename reaches the
-/// palette without a second edit. Ids stay the technical persistence keys.
 pub fn palette_actions() -> Vec<(String, Action)> {
     let mut actions = vec![
         shared(Action::NavBack),
@@ -56,10 +42,6 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Expand all folds", Action::ExpandAllFolds),
         ("Undo fold", Action::UndoFold),
         ("Redo fold", Action::RedoFold),
-        // The per-arrangement `Layout:` rows are derived from the canvas
-        // registry below, so the plain display names live in one place.
-        // Force-directed is the orrery surface's native arrangement
-        // (revert = None) and has no registry row of its own.
         ("Layout: Force-directed", Action::SetLayoutStrategy(None)),
         ("Toggle isometric view", Action::ToggleIsometric),
         ("Toggle height-by-degree", Action::ToggleHeightByDegree),
@@ -102,8 +84,6 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             },
         ),
     ];
-    // A pane the stack names (Settings, Trail, Workbench) takes the
-    // catalogue's label, as the verbs above do.
     actions.extend(
         crate::panes::builtin_palette_entries()
             .into_iter()
@@ -147,8 +127,6 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         .map(|(label, action)| (label.to_string(), action))
         .collect();
 
-    // Insert the registry's arrangements ahead of Force-directed, so every
-    // `Layout:` row sits together and the native arrangement closes the group.
     let anchor = rows
         .iter()
         .position(|(_, action)| matches!(action, Action::SetLayoutStrategy(None)))
@@ -163,10 +141,6 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         );
     }
 
-    // The physics catalog's rows, derived the same way so the plain names
-    // have one home: the laws, then each overlay as an on/off pair, the
-    // profiles, and the three attribute sources. They follow the Layout
-    // group, after Force-directed. (Physics catalog — P2.)
     let after_layout = rows
         .iter()
         .position(|(_, action)| matches!(action, Action::SetLayoutStrategy(None)))

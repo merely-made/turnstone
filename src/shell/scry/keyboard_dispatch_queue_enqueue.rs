@@ -1,12 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KeyboardDispatchQueue {
     pub(super) fn navigation_started(&mut self) {
-        // Do not replay unsent keystrokes or a composition in another document.
-        // The old command may still complete, but it cannot release a new one.
         self.pending.clear();
         self.in_flight = None;
         self.document = Rc::default();
@@ -54,7 +49,6 @@ impl KeyboardDispatchQueue {
     }
 
     pub(super) fn complete(&mut self, result: Result<(), String>) {
-        // A timed-out or retired request cannot revive a failed stream.
         if self.in_flight.take().is_none() || self.failure.is_some() {
             return;
         }

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ShellServices {
@@ -25,7 +22,6 @@ impl ShellServices {
         &self.transcript
     }
 
-    /// Begin an omnibar interaction and freeze the caller-resolved target.
     pub fn begin_omnibar(&mut self, target: ContextSnapshot) {
         self.omnibar_context = Some(target);
     }
@@ -50,8 +46,6 @@ impl ShellServices {
         self.transcript.complete(id, outcome)
     }
 
-    /// Resolve a repeat request to a frozen intent and target, then record the
-    /// new attempt as a separately correlated entry.
     pub fn repeat(&mut self, id: ShellEntryId) -> Option<(ShellEntryId, ShellReplay)> {
         let replay = self.transcript.replay(id)?;
         let repeated = self.transcript.record(
@@ -63,8 +57,6 @@ impl ShellServices {
         Some((repeated, replay))
     }
 
-    /// Ask the eventual focused-context router to open an entry's original
-    /// target.  A2 consumes this value when graph runtimes become pane-scoped.
     pub fn request_target(&mut self, id: ShellEntryId) -> bool {
         let Some(entry) = self.transcript.entry(id) else {
             return false;

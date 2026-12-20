@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use apparatus_core::SourceId;
 use cambium::reactive_diagnostics::{
@@ -87,7 +81,6 @@ fn reordered_edge_resolves_as_new_observation_with_exact_parent_record() {
             }),
         )
         .unwrap();
-    // Edge waits until both child and parent records exist.
     assert_eq!(ingress.pending.len(), 1);
     ingress
         .project(

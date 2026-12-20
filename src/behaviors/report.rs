@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Say what the cascade did, loudly when it hit the budget.
 pub(super) fn report(app: &mut App, cascade: &Cascade) {
     app.denizens.authority.set_now(crate::denizen::now_ms());
     if let CascadeOutcome::BudgetExhausted { still_waking } = &cascade.outcome {

@@ -1,4 +1,3 @@
-# Same native effect path as the Djot scenario, with an ordinary Markdown code example.
 settle 30
 key escape
 settle 3
@@ -21,7 +20,6 @@ wait
 assert text ran 1; denied 0; failed 0
 assert text 42
 capture knot_authoring_markdown
-# Locked history must refuse Keep but leave the existing file grant intact.
 click .knot-keep-version Keep version
 settle 8
 assert text Personal custody is locked
@@ -42,7 +40,6 @@ click .knot-reload Reload
 settle 25
 wait
 assert text EditedNote
-# A repeat Save receives no endpoint change notice.
 click .knot-save Save
 settle 25
 wait

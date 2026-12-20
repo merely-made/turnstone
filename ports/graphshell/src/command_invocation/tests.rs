@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::viewer_commands::Availability;
 use cambium::EffectClass;
@@ -22,8 +16,6 @@ fn fixture() -> Canvas {
 }
 
 fn request(commands: &CommandSet, id: &str) -> Invocation {
-    // Match the script/serialized scenario edge, rather than invoking a typed
-    // operation directly. Effect facts come from this host's current offer.
     let invocation = commands.get(id).unwrap().invocation(SCHEMA, Vec::new());
     serde_json::from_slice(&serde_json::to_vec(&invocation).unwrap()).unwrap()
 }
@@ -95,8 +87,6 @@ fn a_failed_script_exposes_no_partial_requests_to_the_viewer() {
     });
     assert!(result.is_err());
     assert_eq!(state(&canvas), before);
-    // A later successful script starts a fresh batch; the failed toggle cannot
-    // leak into it and reverse the observed one-toggle result.
     let requests = script_requests(&commands, r#"command("physics:toggle", "");"#).unwrap();
     assert_eq!(requests.len(), 1);
     assert_eq!(

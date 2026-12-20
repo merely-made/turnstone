@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Same inner-border clip used by the owned Cambium paint geometry. Turnstone
-/// retains its own fragments, so this reads those fragments rather than creating
-/// another OwnedLayout with a separate cascade or font ledger.
 pub(super) fn snapshot_visible_rect<D>(
     dom: &D,
     snapshot: &LiverySnapshot<D::NodeId>,
@@ -28,8 +22,6 @@ where
     let mut rect = snapshot_node_rect(dom, snapshot, node, element_scroll, viewport_scroll)?;
     let mut ancestor = dom.parent(node);
     while let Some(parent) = ancestor {
-        // Genet's paint policy clips the inner border box on both axes when either
-        // overflow axis clips. Keep semantic visibility aligned with that policy.
         let clips = |property| {
             snapshot
                 .styles

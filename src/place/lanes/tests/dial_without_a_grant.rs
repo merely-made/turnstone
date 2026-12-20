@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// `dial_holder` without the certificate: the same hello on the same
-/// transport, presenting no delegation at all.
 pub(super) fn dial_without_a_grant(
     lanes: &super::super::LiveLanes,
     ticket: &str,

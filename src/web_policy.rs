@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Profile-scoped browser policy and credential-provider state.
-//!
-//! Permission decisions are durable profile/origin facts. Credentials are
-//! process-memory provider values and never enter the serialized registry or
-//! the node-facing summary projection.
-
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -64,14 +52,12 @@ struct PersistedPolicy {
     permissions: Vec<PermissionRecord>,
 }
 
-/// The durable permission authority for one browser profile.
 pub struct PermissionRegistry {
     profile_id: String,
     storage: ProfileStorage,
     remembered: BTreeMap<PermissionKey, PermissionState>,
 }
 
-/// Process-memory credential provider. This type has no serialization API.
 #[derive(Default)]
 pub struct CredentialProvider {
     credentials: BTreeMap<ProtectionSpaceKey, HttpCredentials>,
@@ -140,9 +126,6 @@ pub struct NodePolicySummary {
     pub authentication: Vec<AuthenticationSummary>,
 }
 
-/// Pending request coordinator around one profile registry and credential
-/// provider. `node + id` is the correlation key because inker ids are scoped
-/// to their emitting surface.
 pub struct WebPolicyService {
     registry: PermissionRegistry,
     credentials: CredentialProvider,

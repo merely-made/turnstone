@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Hit-test a pane at its scroll offset.
-///
-/// Separate from the unscrolled path because a click must resolve against what
-/// the person is *looking at*: hit-testing an unscrolled layout under a
-/// scrolled pane activates whatever row happens to share those coordinates at
-/// offset zero.
 pub fn hit_test_scrolled(
     dom: &ScriptedDom,
     sheet: &str,

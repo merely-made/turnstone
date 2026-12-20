@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Native machine owner with an isolated UDP-blackholed guest network."""
 import json
 import os
 from pathlib import Path
@@ -52,7 +45,6 @@ def await_file(path, process):
 
 
 class NativeProcess:
-    """Own Pasta's lifecycle while observing its unchanged native child PID."""
     def __init__(self, process, pid):
         self.process, self.pid = process, pid
     @property

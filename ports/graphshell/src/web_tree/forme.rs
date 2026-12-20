@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Workbench reading tiles and their scoped Forme draft in the retained page.
 use super::*;
 use cambium::{Slot, button, frisket_with, lens};
 use graphshell::forme_workspace::{
@@ -19,9 +12,6 @@ use workbench::{ContentSource, SplitAxis, Tile, TileEvent, TileTree};
 
 type WriteDone = Rc<RefCell<Option<Result<Outcome, String>>>>;
 
-/// The reading pane's Forme session and its slot. `slot_guard::replace` is the
-/// only writer of that slot: a save carries the bytes the session loaded or
-/// last wrote, and a changed slot refuses it with the draft kept.
 pub(super) struct Pane {
     pub(super) session: FormeSession,
     backend: IndexedDbBackend,
@@ -98,7 +88,6 @@ impl Pane {
             },
         };
         if self.backend.is_read_only() {
-            // A follower keeps its arrangement for this view only.
             self.status = match self.session.finish_save(proposal, Ok(())) {
                 Ok(()) => "Viewing only · this arrangement is not saved".into(),
                 Err(error) => error,
@@ -158,8 +147,6 @@ impl Pane {
                     self.retry = None;
                     "Workbench saved".into()
                 },
-                // The slot differs from the loaded baseline until the page
-                // reloads, so a retry would be refused again.
                 Err(error) if refused => {
                     self.retry = None;
                     format!("Save refused · {error} · Draft retained; reload to review it")
@@ -233,8 +220,6 @@ pub(super) fn owner_busy(page: &TreePage) -> bool {
     page.forme_owner.gate.active().is_some()
 }
 fn retire_owner(page: &mut TreePage, owner: Uuid) {
-    // Dropping the pane/loading cell prevents old acknowledgements from being
-    // installed here. An already admitted old-slot write may finish there.
     if let Some(pane) = page.forme.take() {
         if pane.saving {
             let ticket = page
@@ -258,8 +243,6 @@ pub(super) fn after_graph_change(page: &mut TreePage) {
         (p.forme_new_session.take(), p.forme_reconcile_session.take())
     });
     if new_owner.is_some() || same_owner.is_some() {
-        // Durable anchors may survive a graph reopen. An unfinished click is
-        // only valid for the exact live canvas that received its first press.
         page.instrument.scope.gesture_epoch = page
             .instrument
             .scope
@@ -285,9 +268,6 @@ pub(super) fn after_graph_change(page: &mut TreePage) {
                 let missing_move = pane
                     .moving
                     .is_some_and(|member| canvas.graph().get_node_by_id(member).is_none());
-                // A same-owner edit can remove a target while the moving
-                // member survives. Retire its transient proposal and cue;
-                // keep committed/draft layout and re-resolve the next gesture.
                 pane.candidate = None;
                 pane.feedback = None;
                 if missing_drag || missing_move {
@@ -301,7 +281,6 @@ pub(super) fn after_graph_change(page: &mut TreePage) {
                 }
             }
         } else if page.forme_owner.gate.active().is_some() {
-            // A graph changed while loading: use a fresh snapshot/request.
             retire_owner(page, owner);
         }
         page.shared.dirty.set(true);
@@ -317,7 +296,6 @@ pub(super) fn poll_owner(page: &mut TreePage) {
             true
         }
     });
-    // No actual App while a save owns it means unknown, not a new owner.
     let Some((backend, owner)) = page.product.as_ref().and_then(|p| p.forme_source()) else {
         return;
     };
@@ -445,8 +423,6 @@ pub(super) fn poll(page: &mut TreePage) {
     if completed {
         changed(page);
     } else if dispatched_effect {
-        // Consuming a refused action should refresh the status/buttons without
-        // clearing an in-progress tile preview or drag candidate.
         if let Some(pane) = &mut page.forme {
             pane.refresh_controls();
         }
@@ -517,7 +493,6 @@ pub(super) fn edit(
 }
 pub(super) fn open_selected(page: &mut TreePage) {
     let selected = page.shared.canvas.borrow().selected_members();
-    // A node naming a correspondent opens Comms, not a tile.
     let tiles: Vec<_> = selected
         .iter()
         .copied()
@@ -550,8 +525,6 @@ pub(super) fn open_selected(page: &mut TreePage) {
         super::scope_navigation::record_reading(page, member);
     }
 }
-/// Switch projections of the same graph and saved Forme arrangement. Only a
-/// first Read with an empty arrangement admits the already-selected members.
 pub(super) fn show_projection(page: &mut TreePage, map: bool) {
     if map {
         super::scope_navigation::command(
@@ -931,8 +904,6 @@ pub(super) fn shortcut(page: &mut TreePage, event: &cambium::KeyEvent) -> bool {
     }
     false
 }
-/// An unlocked Forme explicitly turns graph nodes into tile handles. A
-/// click remains selection; only motion past the threshold previews a drop.
 pub(super) fn pointer(page: &mut TreePage, event: &cambium::PointerEvent) -> bool {
     let Some(pane) = &mut page.forme else {
         return false;
@@ -1008,8 +979,6 @@ pub(super) fn pointer(page: &mut TreePage, event: &cambium::PointerEvent) -> boo
                 },
             }
             let _ = pane.install(&mut page.shared.canvas.borrow_mut());
-            // Rebuild only when the displayed target/effect changes. Motion
-            // within one drop zone keeps the retained cue and pointer capture.
             if previous_feedback == pane.feedback {
                 event.defer_rebuild();
             }
@@ -1019,8 +988,6 @@ pub(super) fn pointer(page: &mut TreePage, event: &cambium::PointerEvent) -> boo
                 return false;
             };
             if active {
-                // Resolve the release point as well; a final release outside
-                // the field must not accept the last in-bounds preview.
                 let canvas = page.shared.canvas.borrow();
                 let preview = pane.session.drop_preview(
                     member,
@@ -1054,8 +1021,6 @@ pub(super) fn pointer(page: &mut TreePage, event: &cambium::PointerEvent) -> boo
     true
 }
 
-/// A view-only cue above the graph. It neither catches pointer input nor
-/// changes the draft; geometry and intent come from the resolved drop proposal.
 pub(super) fn drop_feedback(page: &TreePage) -> Option<Child> {
     let pane = page.forme.as_ref()?;
     let (effect, bounds) = pane.feedback?;
@@ -1293,8 +1258,6 @@ pub(super) fn section(page: &TreePage) -> Child {
             },
         )));
     }
-    // Only Forme chrome owns these shortcuts; another field's controls keep
-    // their own edit/history routing.
     for field in fields {
         let id = field.id;
         children.push(Box::new(el("h3", field.name.clone())));
@@ -1328,8 +1291,6 @@ pub(super) fn section(page: &TreePage) -> Child {
     )
 }
 
-/// Offer an opened page's unvisited links as suggestions, once per page and
-/// only while suggestions are on (`link_suggestions.rs` in pictograph).
 fn offer_link_values(page: &TreePage, member: Uuid, links: Vec<String>) {
     let Ok(mut canvas) = page.shared.canvas.try_borrow_mut() else {
         return;
@@ -1347,7 +1308,6 @@ struct ReadingTile {
     tags: Vec<String>,
 }
 
-/// Each tile showing a graph node, with its node's face (iconography T4).
 fn tile_faces(
     tree: &TileTree,
     metadata: &std::collections::BTreeMap<Uuid, ReadingTile>,
@@ -1438,8 +1398,6 @@ pub(super) fn workbench(page: &TreePage) -> Option<Child> {
             let reading_store = page.product.as_ref().and_then(|p| p.retained_store());
             let mut query_appearances = std::collections::BTreeMap::new();
             let mut appearances = std::collections::BTreeMap::new();
-            // Seed the portable owner/access leases before a clip tile can
-            // start its first asynchronous read during this initial render.
             super::reading::prepare(page);
             for member in super::reading::active_members(&tree) {
                 if let Some(snapshot) = super::query_view::appearance(page, member) {
@@ -1517,8 +1475,6 @@ pub(super) fn workbench(page: &TreePage) -> Option<Child> {
                         .collect::<Vec<_>>()
                 })
                 .collect();
-            // Frisket clones its fill closure for retained slots. Share these
-            // immutable render snapshots instead of copying every tile's map.
             let tile_metadata = Rc::new(tile_metadata);
             let query_appearances = Rc::new(query_appearances);
             let appearances = Rc::new(appearances);
@@ -1638,7 +1594,6 @@ pub(super) const SHEET: &str = " .forme-workbench { width:100%;height:100%;min-h
     .reading-pane button { padding:4px 8px;min-height:28px;border:1px solid currentColor; } .reading-map-control { align-self:flex-start;margin-bottom:6px; } \
     .reading-address { overflow-wrap:anywhere; } .reading-body { white-space:pre-wrap;overflow-wrap:anywhere; } ";
 
-/// Activate an already arranged member without changing its tile or split.
 pub(super) fn activate_from_rail(page: &mut TreePage, member: Uuid) {
     super::scope_navigation::capture_origin(page);
     if !page

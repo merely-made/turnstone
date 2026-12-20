@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -11,14 +5,11 @@ use super::{
     ContextBinding, PaneContext, PaneId, PaneSource, PaneSpec, SourceRef, SourceSelector, SpaceId,
 };
 
-/// Runtime index for resolving focus-following pane sources without storing a
-/// mutable graph id on every follower.
 #[derive(Clone, Debug, Default)]
 pub struct ContextIndex {
     admission: uuid::Uuid,
     application: PaneContext,
     published: HashMap<PaneId, PaneContext>,
-    /// What a contributed surface presents, for panes that follow it (D1).
     records: HashMap<PaneId, cambium::SurfaceRecord>,
     actions: HashMap<PaneId, cambium::SurfaceActions>,
     action_followers: RefCell<HashMap<PaneId, (ContextBinding, Option<PaneId>, uuid::Uuid)>>,
@@ -27,8 +18,6 @@ pub struct ContextIndex {
 }
 
 impl ContextIndex {
-    /// Process-only admission for captured context controls. Returning through
-    /// A/B/A never restores an old control; unchanged frame publication does.
     pub fn admission(&self) -> uuid::Uuid {
         self.admission
     }
@@ -37,8 +26,6 @@ impl ContextIndex {
         self.admission = uuid::Uuid::new_v4();
     }
 
-    /// Remove closed publishers so an explicit follower cannot resolve a stale
-    /// context and a focused follower cannot resurrect a closed pane.
     pub(crate) fn retain_panes(&mut self, live: &std::collections::HashSet<PaneId>) {
         let changed = self.space_of.keys().any(|pane| !live.contains(pane))
             || self.published.keys().any(|pane| !live.contains(pane))
@@ -84,7 +71,6 @@ impl ContextIndex {
         }
     }
 
-    /// Returns whether the pane's record changed.
     pub fn publish_record(&mut self, pane: PaneId, record: Option<cambium::SurfaceRecord>) -> bool {
         if self.records.get(&pane) == record.as_ref() {
             return false;
@@ -98,8 +84,6 @@ impl ContextIndex {
         true
     }
 
-    /// The record of the pane `requester` follows. In its own space that is
-    /// the last focused publisher, and only if that publisher has a record.
     pub fn resolve_record(
         &self,
         requester: PaneId,

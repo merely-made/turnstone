@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{NodeSurfaces, Shell};
 
-/// Native factories bind a device at registration. Discard them even if the
-/// last tab was closed before loss. Keep the device-free process identities
-/// and bind lazily on a user-initiated reload, never replay a form or URL.
 impl Shell {
     pub(super) fn retire_hosted_device(&mut self) {
         let nodes: Vec<_> = self
@@ -41,8 +35,6 @@ impl Shell {
             all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
         ))]
         self.surface_frames.clear();
-        // This is the dedicated on-demand registry. Pelt's document registry
-        // and the separately managed scripted WebGL device stay untouched.
         self.surface_engines = inker::SurfaceEngineRegistry::new();
         self.publish_engine_inventory();
     }

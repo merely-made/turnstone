@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's read-only tooling JSON for a composed primary-window frame.
-//! The output carries no stability promise and grants no action authority.
-//! Turnstone applies its text policy before reading any snapshot text fields.
-//! Ordinary captures omit text. The existing public-fixture opt-in allows
-//! text from fixture nodes outside protected subtrees.
-
 use std::io::Write;
 
 use accesskit::{Node, NodeId, TreeId, TreeUpdate};
@@ -64,8 +55,6 @@ fn tooling_snapshot(
                 .iter()
                 .map(|(id, node)| {
                     let text_allowed = public_fixture && !protected.contains(&(tree.tree_id, *id));
-                    // Keep the accessors inside the decision, before any JSON
-                    // buffer can receive text, even transiently.
                     let text = text_allowed.then(|| node_text(node));
                     let envelope = (tree.tree_id == TreeId::ROOT)
                         .then(|| routes.get(id))
@@ -137,8 +126,6 @@ fn observed_envelope(envelope: &ActionEnvelope, text_allowed: bool) -> Value {
     } else {
         (None, None, None)
     };
-    // Payloads and publication witnesses are process-local. Describe the
-    // owner without traversing its route or inventing a generation.
     json!({
         "address": {"instance": address, "node_id": envelope.address.local.0.to_string()},
         "stability": stability,

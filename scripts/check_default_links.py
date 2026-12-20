@@ -1,29 +1,25 @@
 #!/usr/bin/env python3
-"""Enforce the selected package's engine/service composition with Cargo's target tree.
-
-Workspace metadata unifies Turnstone features requested by the Windows sandbox
-helper. `cargo tree -p turnstone -e normal --target ...` selects the application
-and platform being shipped, omitting dev/build edges and unrelated workspace roots.
-"""
 import argparse
 from collections import deque
 import re
 import subprocess
 from pathlib import Path
 
+CLI_DESCRIPTION = """Enforce the selected package's engine/service composition with Cargo's target tree.
+
+Workspace metadata unifies Turnstone features requested by the Windows sandbox
+helper. `cargo tree -p turnstone -e normal --target ...` selects the application
+and platform being shipped, omitting dev/build edges and unrelated workspace roots.
+"""
+
 ROOT = Path(__file__).resolve().parent.parent
-# Consumers opt in to these implementations; keeping a package in Cargo.lock
-# (which resolves all optional features) does not mean it is compiled or linked.
 OPTIONAL = {
     "sky": {"turquet"},
-    # Native output remains opt-in. The practice pane decodes local files by default.
     "audio": {"firewheel", "cpal"},
     "authoring": {"knot-editor"},
     "inference": {"distillery"},
     "servo": {"servo", "graft-engine", "grafting-servo"},
     "weld": {"welding", "weld-engine", "cef"},
-    # `grafting` is deliberately absent: it is the shared-texture import under
-    # Cue and the default build links it (Mark, 2026-11-13: "Grafting is plumbing").
     "scry": {"scrying", "scrying-engine", "webview2-com"},
     "nomadnet": {"retinue", "tulle", "radio-hand", "outrider", "sennet", "tucket"},
     "wasm": {"app-host"},
@@ -48,7 +44,6 @@ PEER_TRANSPORT = {"mere-transport", "mere-p2panda-net", "p2mere-net", "murm-over
 
 
 def parse_tree(text):
-    """Keep every edge. Cargo prints a repeated subtree once and marks later edges (*)."""
     edges = {}
     stack = []
     root = None
@@ -87,7 +82,6 @@ def package_features(edges):
 
 
 def paths_matching(edges, start, matches, skip_edge):
-    """Return a shortest witness for each matching node reachable along allowed edges."""
     queue = deque([start])
     parents = {start: None}
     while queue:
@@ -111,7 +105,6 @@ def unexpected_routes(tree, guarded, owners):
 
 
 def check_coop_features(tree, selected):
-    """In the inverse feature tree, each child explains who enabled its parent."""
     root, edges = tree
     if name(root) != "graphshell-host":
         raise ValueError("expected the inverse graphshell-host feature tree")
@@ -121,7 +114,7 @@ def check_coop_features(tree, selected):
 
     def admitted(parent, child):
         if name(parent) == "turnstone":
-            return True  # The first Turnstone row identifies the request.
+            return True
         if parent == native and child in service_requests:
             return True
         return parent == coop and child.startswith("turnstone v")
@@ -181,8 +174,6 @@ def peer_routes(tree, packages):
     else:
         failures.append("invited graphs require turnstone -> graphshell-host/coop")
     if "authoring" in selected:
-        # Knot enables its peer assembly for the blob evidence store. Cargo
-        # also shares that assembly with Turnstone's knot-composition dependency.
         owners.update({"knot-editor", "knot-composition"})
         for dep in edges[root]:
             if name(dep) == "knot-composition":
@@ -224,7 +215,7 @@ def violations(tree, packages, target):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--features")
     parser.add_argument("--online", action="store_true", help="allow Cargo to fetch missing sources")
     parser.add_argument("--target", help="target triple; defaults to the active toolchain host")

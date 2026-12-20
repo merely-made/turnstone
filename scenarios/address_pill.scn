@@ -1,6 +1,3 @@
-# Fresh private stores. The centre pill names the current page's address and
-# its trust mark, and Reload stays at every width (synthesis plan D10, D20).
-# Offline: mere:// fetches nothing and the http address is never reached.
 settle 12
 key escape
 resize 1180 800

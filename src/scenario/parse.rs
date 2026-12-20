@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub fn parse(body: &str) -> Result<Vec<Step>, String> {
@@ -96,8 +93,6 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 }
             }
             "drag-tab" => {
-                // `drag-tab <a> out` releases OUTSIDE the workbench pane (on
-                // the canvas): the tear-out trichotomy's branch arm.
                 if let Some(from) = rest
                     .strip_suffix(" out")
                     .map(str::trim)
@@ -221,7 +216,6 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 let mut it = rest.split_whitespace();
                 let vals: Vec<f32> = it.by_ref().filter_map(|t| t.parse().ok()).collect();
                 match vals.as_slice() {
-                    // `scroll <x> <y> <dy>` (horizontal delta defaults to 0).
                     [x, y, dy] => Step::Scroll(*x, *y, 0.0, *dy),
                     [x, y, dx, dy] => Step::Scroll(*x, *y, *dx, *dy),
                     _ => return err("scroll wants '<x> <y> <dy>' or '<x> <y> <dx> <dy>'"),

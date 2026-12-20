@@ -1,4 +1,3 @@
-"""Offline regression checks for nested lock selection and portable provenance."""
 import os
 import json
 from pathlib import Path
@@ -58,7 +57,7 @@ class CargoModeTests(unittest.TestCase):
         self.assertEqual((self.root / ".cargo/local/Cargo.lock").read_bytes(), root_local)
         self.assertIn(b'nested_probe', (self.root / "nested/.cargo/local/Cargo.lock").read_bytes())
         self.assertEqual(before, [(self.root / p).read_bytes() for p in ["Cargo.lock", "nested/Cargo.lock"]])
-        self.mode("setup")  # Idempotent: preserve existing local resolution.
+        self.mode("setup")
         self.assertEqual((self.root / ".cargo/local/Cargo.lock").read_bytes(), root_local)
         self.mode("verify", "--metadata-only")
 

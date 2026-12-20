@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The scenario verbs that drive command packs (command packs CP4):
-//! `pack-install <dir> [dev]`, `pack-reload <id>` and `write-file <path> <text>`
-//! (`\n` in the text is a newline). Parsed here, run by the shell's `app_step`.
-
 use super::expand_env::expand_env;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -14,7 +7,6 @@ pub(crate) enum PackVerb {
     WriteFile { path: String, text: String },
 }
 
-/// `None` when `line` is not a pack verb.
 pub(crate) fn parse(line: &str) -> Option<Result<PackVerb, String>> {
     let (verb, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
     if !matches!(verb, "pack-install" | "pack-reload" | "write-file") {

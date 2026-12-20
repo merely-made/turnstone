@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product chrome placement, independent of pane topology and document identity.
 use serde::{Deserialize, Serialize};
 use std::{io, path::Path};
 
@@ -15,8 +11,6 @@ pub enum TabEdge {
     Right,
 }
 
-/// Icon size of the minimize, maximize and close buttons. Their 30px boxes
-/// stay put, so the toolbar's width budget does not depend on it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WindowButtonIcons {
@@ -29,7 +23,6 @@ pub enum WindowButtonIcons {
 impl WindowButtonIcons {
     pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
 
-    /// Icon width and height in layout pixels.
     pub fn px(self) -> f32 {
         match self {
             Self::Small => 10.0,
@@ -93,9 +86,7 @@ mod tests {
 #[serde(default)]
 pub struct ChromeLayout {
     pub toolbar_bottom: bool,
-    /// Optional activity navigation; the browser toolbar is the default.
     pub activity_rail: bool,
-    /// Show the grouped reading-tab navigator beside the activity buttons.
     pub document_rail: bool,
     pub document_tabs: TabEdge,
     pub window_button_icons: WindowButtonIcons,

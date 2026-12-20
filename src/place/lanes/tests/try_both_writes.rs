@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Share one node and send one message; both answers are returned.
 pub(super) fn try_both_writes(
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
     updates: &std::sync::mpsc::Receiver<Update>,

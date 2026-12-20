@@ -1,4 +1,3 @@
-# Activity controls are projections of the current graph and Forme.
 assert snap shell-projection == Map
 click role:button Panes
 click role:button Graph controls

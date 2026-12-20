@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -16,9 +13,6 @@ fn hest_keyboard_command_reaches_the_reducer_and_reports_model_completion() {
     assert_eq!(outcome, Some(cambium::Outcome::Done));
 }
 
-/// The content scroll-key mapping: the page-scroll keys map, Space pages
-/// (down, or up with Shift — the browser convention), and a non-scroll key
-/// declines so the caller lets it fall through to the Action path.
 #[test]
 fn content_scroll_keys_map_page_navigation() {
     let named = |n| WinitKey::Named(n);
@@ -42,7 +36,6 @@ fn content_scroll_keys_map_page_navigation() {
         content_scroll_key(&named(WinitNamedKey::ArrowDown), false),
         Some(SessionScrollKey::LineDown)
     );
-    // Space pages down; Shift+Space pages up.
     let space = WinitKey::Character(" ".into());
     assert_eq!(
         content_scroll_key(&space, false),
@@ -52,8 +45,6 @@ fn content_scroll_keys_map_page_navigation() {
         content_scroll_key(&space, true),
         Some(SessionScrollKey::PageUp)
     );
-    // A non-scroll key is not a content-scroll key: it must fall through to
-    // become an Action (e.g. Delete forgets the node).
     assert_eq!(
         content_scroll_key(&named(WinitNamedKey::Delete), false),
         None
@@ -64,8 +55,6 @@ fn content_scroll_keys_map_page_navigation() {
     );
 }
 
-/// The page-zoom chords, and the claim that keeps them off the page: a
-/// focused surface must never also receive Ctrl+F or a zoom chord.
 #[test]
 fn page_zoom_chords_bind_the_browser_keys_and_are_claimed() {
     let member = uuid::Uuid::nil();
@@ -86,15 +75,12 @@ fn page_zoom_chords_bind_the_browser_keys_and_are_claimed() {
         );
     }
     assert!(!is_claimed_ctrl_chord(&WinitKey::Character("1".into())));
-    // The browser chords are configured, and asked through `browser_command`.
     assert!(!is_claimed_ctrl_chord(&WinitKey::Character("l".into())));
     assert!(!is_claimed_ctrl_chord(&WinitKey::Named(
         WinitNamedKey::PageDown
     )));
 }
 
-/// One table serves Map, a page and a pane (D12), and a held Ctrl never
-/// falls through to Map's plain keys.
 #[test]
 fn browser_chords_bind_the_conventional_keys() {
     use crate::shell_services::{BrowserChords, BrowserCommand::*, KeyChord};
@@ -134,7 +120,6 @@ fn browser_chords_bind_the_conventional_keys() {
     assert_eq!(run(&chords, &key, true, true, false), None, "AltGr");
     assert_eq!(run(&chords, &key, true, false, true), None, "reopen");
 
-    // A rebound command answers to its new chord and no longer to the old (D24).
     let mut rebound = chords.clone();
     rebound.set(Trail, KeyChord::parse_list("ctrl+y").unwrap());
     let h = WinitKey::Character("h".into());

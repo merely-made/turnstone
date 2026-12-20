@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The block pane, independent of the host that shows it.
-//!
-//! One ordinary source editor, contextual operations, and an independent preview. The pane
-//! edits Djot documents and offers each attributed block to the adapter that claims its class
-//! (`block_editing::adapter`). Rhyme is built in; any other adapter is a guest component loaded
-//! under review (the web Worker's `WorkerAdapter`, or the native `GuestAdapter`). A block whose
-//! class no adapter claims stays editable as text, its command disabled and named.
-//!
-//! A host (the web page, the native window) implements [`PaneHost`]: it owns a [`Pane`], says how
-//! big the window is and what colours to use, and supplies the effects the pane cannot perform
-//! itself ([`PanePorts`]: storage, exporting a file, running a future).
 use crate::block_editing::{
     DefaultEditors, Document, Preview,
     adapter::{Registry, unclaimed_message},
@@ -46,7 +30,6 @@ use std::rc::Rc;
 mod woodshed_passage;
 pub use woodshed_passage::woodshed_passage;
 
-/// The retained canvas's clear colour, independent of any presentation adapter.
 const SHELL_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.027,
     g: 0.047,
@@ -54,14 +37,10 @@ const SHELL_CLEAR: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// A view of the pane's host page.
 pub type Child<P> = Box<dyn AnyView<P, (), GenetCtx, GenetElement>>;
-/// The host's view function.
 pub type Logic<P> = fn(&P) -> Child<P>;
-/// A future the host runs to completion on its own executor.
 pub type Task = Pin<Box<dyn Future<Output = ()>>>;
 
-/// Where the document lives: one slot, read and replaced with a compare.
 pub trait Storage {
     fn load(&self, slot: &str)
     -> Pin<Box<dyn Future<Output = Result<Option<(StoredDocument, Vec<u8>)>, String>>>>;
@@ -71,17 +50,13 @@ pub trait Storage {
         expected: Option<Vec<u8>>,
         document: StoredDocument,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, String>>>>;
-    /// A store that refuses every save: the pane shows the saved document and
-    /// offers nothing that edits it.
     fn read_only(&self) -> bool {
         false
     }
 }
 
-/// What a read-only pane answers when asked to edit or save.
 pub const VIEW_ONLY: &str = "Viewing only · this view stores no document";
 
-/// A [`Storage`] that reads through `S` and refuses every save.
 pub struct ReadOnly<S>(pub S);
 
 impl<S: Storage> Storage for ReadOnly<S> {
@@ -102,7 +77,6 @@ impl<S: Storage> Storage for ReadOnly<S> {
     }
 }
 
-/// Any muniment backend is a [`Storage`].
 pub struct BackendStorage<B>(pub B);
 
 impl<B: DocumentStore + Clone + 'static> Storage for BackendStorage<B> {
@@ -122,42 +96,30 @@ impl<B: DocumentStore + Clone + 'static> Storage for BackendStorage<B> {
     }
 }
 
-/// The effects a host performs for the pane.
 pub trait PanePorts {
-    /// Run `task` on the host's executor.
     fn spawn(&self, task: Task);
-    /// Offer `bytes` for download; returns a handle the pane gives back to [`Self::release_export`].
     fn export(&self, bytes: &[u8], mime: &str, name: &str) -> Result<String, String>;
     fn release_export(&self, handle: &str);
 }
 
-/// What the swatch's producer asks the host for each frame.
 pub struct SwatchStyle {
     pub revision: u64,
     pub font_roles: String,
     pub theme: SurfaceTheme,
 }
 
-/// The page that owns a [`Pane`].
 pub trait PaneHost: 'static + Sized {
     fn pane(&self) -> &Pane;
     fn pane_mut(&mut self) -> &mut Pane;
-    /// The window's logical size.
     fn size(&self) -> (u32, u32);
     fn sheet_theme(&self) -> SheetTheme;
-    /// The pane's background colour, which a sheet's text must read against. A host that does
-    /// not say keeps each text role's colour as the theme gives it.
     fn sheet_ground(&self) -> Option<ColorF> {
         None
     }
-    /// A source of the swatch's style that outlives the borrow of the page.
     fn swatch_style(&self) -> Rc<dyn Fn() -> SwatchStyle>;
-    /// Whether the pane may show at all (the web page needs its product loaded).
     fn available(&self) -> bool {
         true
     }
-    /// How many times the host has read its store again since the pane
-    /// loaded. A read-only pane reads its document again when this changes.
     fn refreshes(&self) -> u64 {
         0
     }
@@ -191,7 +153,6 @@ pub const SHEET: &str = r#"
 pub const SWATCH_KEY: u64 = 0x626c_6f63;
 const SOURCE_LABEL: &str = "Document source";
 const QUERY_LABEL: &str = "Search block commands";
-/// The disabled command offered for a block whose class no adapter claims.
 const UNCLAIMED_COMMAND: &str = "block:unclaimed";
 const WAITING: &str = "Waiting for the block adapter…";
 const INITIAL: &str = "# Composition\n\n{#verse}\n::: metre\nThe path runs quiet through the night\nThe rain is gathering on the stone\nA window holds its little light\nAnd leaves the farthest field alone\n:::\n";
@@ -205,14 +166,12 @@ struct Display {
 type Saved = Result<(Vec<u8>, String), String>;
 type Loaded = Result<Option<(StoredDocument, Vec<u8>)>, String>;
 
-/// Work the pane retries when the adapter's answer arrives.
 enum Pending {
     Preview(String),
     Apply,
     Run(String, String),
 }
 
-/// The latest view an adapter returned for the selected block.
 struct ViewState {
     view: Result<GuestView, String>,
     generation: u64,
@@ -220,7 +179,6 @@ struct ViewState {
 
 mod source_input;
 
-/// Presentation of a command claimed by the current document block.
 #[cfg(target_arch = "wasm32")]
 pub struct ContextBlockCommand {
     pub id: String,
@@ -230,10 +188,7 @@ pub struct ContextBlockCommand {
 
 pub struct Pane {
     document: Document,
-    /// The source text widget. The pane owns it; the document's editor is told of
-    /// its edits as messages ([`Self::push_input`]) and read back ([`Self::pull_input`]).
     source_input: TextInput,
-    /// Makes the editor behind every document this pane opens.
     editors: Rc<dyn EditorFactory>,
     storage: Option<Rc<dyn Storage>>,
     ports: Rc<dyn PanePorts>,
@@ -246,7 +201,6 @@ pub struct Pane {
     woodshed_passage_proof: bool,
     selected: usize,
     selected_rows: Option<Vec<usize>>,
-    /// Pattern and argument text fields, by key (`pattern:<class>`, `arg:<class>:<command>`).
     fields: BTreeMap<String, TextInput>,
     query: TextInput,
     registry: Registry,
@@ -258,7 +212,6 @@ pub struct Pane {
     pending: Option<Pending>,
     display: Rc<RefCell<Display>>,
     canvas: bool,
-    /// The selected view mode per class; none shows the swatch.
     view_modes: BTreeMap<String, String>,
     view: Option<ViewState>,
     view_leaf_signature: Option<String>,
@@ -269,18 +222,14 @@ pub struct Pane {
     export_url: Option<String>,
     wake: Option<cambium_rootstock::HostWake>,
     refresh_key: Option<String>,
-    /// Set by "Review block adapters"; the host that discloses adapters opens its review.
     review_requested: bool,
-    /// The host refresh a read-only pane last read its document at, and that read's answer.
     refreshed: Option<u64>,
     reloaded: Rc<RefCell<Option<Loaded>>>,
 }
 impl Pane {
-    /// A pane over `storage` (the backend and the document's slot id), if the host has one.
     pub async fn load(storage: Option<(Rc<dyn Storage>, String)>, ports: Rc<dyn PanePorts>) -> Self {
         Self::load_with(storage, ports, Rc::new(DefaultEditors)).await
     }
-    /// [`Self::load`], editing through the editors `editors` makes.
     pub async fn load_with(
         storage: Option<(Rc<dyn Storage>, String)>,
         ports: Rc<dyn PanePorts>,
@@ -357,11 +306,9 @@ impl Pane {
         }
         pane
     }
-    /// Whether this pane stores nothing: it shows the saved source only.
     pub fn read_only(&self) -> bool {
         self.storage.as_ref().is_some_and(|storage| storage.read_only())
     }
-    /// Read the stored document again; [`register`] adopts the answer.
     fn reload(&mut self, refreshes: u64, wake: cambium_rootstock::HostWake) {
         self.refreshed = Some(refreshes);
         let Some(storage) = self.storage.clone() else {
@@ -395,7 +342,6 @@ impl Pane {
             Err(error) => self.status = format!("Document could not be read again: {error}"),
         }
     }
-    /// Give every registered adapter's pattern and argument fields their default text.
     fn install_defaults(&mut self) {
         let claims: Vec<_> = self
             .registry
@@ -418,21 +364,17 @@ impl Pane {
             }
         }
     }
-    /// Register an adapter (a guest answering in process, or through a Worker). Two claims for
-    /// one class are refused.
     pub fn add_adapter(&mut self, adapter: Box<dyn BlockAdapter>) -> Result<(), String> {
         self.registry.register(adapter)?;
         self.install_defaults();
         Ok(())
     }
-    /// Register a guest's adapter, answered by `worker`.
     pub fn add_worker(&mut self, worker: WorkerAdapter) -> Result<(), String> {
         self.registry.register(Box::new(worker.clone()))?;
         self.workers.push(worker);
         self.install_defaults();
         Ok(())
     }
-    /// A guest's adapter was revoked or stopped: blocks of its class return to plain text.
     pub fn remove_adapter(&mut self, class: &str) {
         self.registry.remove(class);
         self.workers.retain(|w| w.claim().class != class);
@@ -441,7 +383,6 @@ impl Pane {
         self.preview = None;
         self.refresh_key = None;
     }
-    /// Deliver a Worker's reply for `class`; true means the pane should wake.
     pub fn deliver(&self, class: &str, id: u64, reply: &str) -> bool {
         self.workers
             .iter()
@@ -451,8 +392,6 @@ impl Pane {
     pub fn open(&self) -> bool {
         self.open
     }
-    /// Whether an adapter has been asked something it has not answered yet: work waiting to be
-    /// retried, or a chosen reading with no view yet. A scenario's waits settle on this.
     pub fn awaiting_adapter(&self) -> bool {
         self.pending.is_some()
             || (self.open
@@ -464,7 +403,6 @@ impl Pane {
             self.open = open;
         }
     }
-    /// Whether the user asked to review block adapters; reading it clears it.
     pub fn take_review_request(&mut self) -> bool {
         std::mem::take(&mut self.review_requested)
     }
@@ -493,13 +431,11 @@ impl Pane {
             .cloned()
             .ok_or("Select a current document block".into())
     }
-    /// The first class of `div` that an adapter claims.
     fn class_of(&self, div: &crate::block_editing::Div) -> Option<String> {
         classes(div)
             .into_iter()
             .find(|c| self.registry.get(c).is_some())
     }
-    /// A class on `div` that no adapter claims, if the block names one.
     fn unclaimed_class(&self, div: &crate::block_editing::Div) -> Option<String> {
         if self.class_of(div).is_some() {
             None
@@ -539,7 +475,6 @@ impl Pane {
             Err(AdapterError::Refused(text)) => Err(text),
         }
     }
-    /// The block's rows, or why there are none.
     fn rows(&self, class: &str, div: &crate::block_editing::Div) -> Result<Vec<Row>, String> {
         let adapter = self.adapter(class).ok_or_else(|| unclaimed_message(class))?;
         let source = self.source();
@@ -549,7 +484,6 @@ impl Pane {
             Err(AdapterError::Refused(text)) => Err(text),
         }
     }
-    /// The rows the user chose; every row until the user chooses.
     fn selection(&self, class: &str, div: &crate::block_editing::Div) -> Result<Vec<u32>, String> {
         match &self.selected_rows {
             Some(rows) => Ok(rows.iter().map(|&r| r as u32).collect()),
@@ -595,8 +529,6 @@ impl Pane {
         }
         set
     }
-    /// Why each disabled block command is disabled, as the pane says it. The unclaimed command's
-    /// reason is left out: the unclaimed note beside it already says so.
     fn command_reasons(&self) -> Vec<String> {
         self.commands()
             .menu(&CommandChoices::default(), Some("block"), self.query.text())
@@ -605,7 +537,6 @@ impl Pane {
             .filter_map(|command| command.disabled_reason.clone())
             .collect()
     }
-    /// How many times the pane tells the person the selected block's class is unclaimed.
     fn unclaimed_notices(&self) -> usize {
         let Some(class) = self.target().ok().and_then(|d| self.unclaimed_class(&d)) else {
             return 0;
@@ -709,7 +640,6 @@ impl Pane {
         }
     }
 
-    /// An explicit write or text export of the selected block's adapter.
     fn run_command(&mut self, command: &str, arg: &str) -> Result<(), String> {
         if self.preview.is_some() {
             return Err("Apply or cancel the current preview first".into());
@@ -732,7 +662,6 @@ impl Pane {
             RunResult::Attrs(attrs) => {
                 let preview = Preview::new(&source, div, Vec::new())?;
                 self.edit(|d| d.apply(&preview, attrs))?;
-                // A write that gives the block something to show shows the adapter's first view.
                 if let Some(first) = self.adapter(&class).and_then(|a| a.claim().views.first().cloned()) {
                     self.view_modes.insert(class.clone(), first.id);
                 }
@@ -758,7 +687,6 @@ impl Pane {
         }
         Ok(())
     }
-    /// Try the work an adapter's late answer was needed for.
     fn retry_pending(&mut self) {
         let Some(pending) = self.pending.take() else {
             return;
@@ -774,7 +702,6 @@ impl Pane {
             Err(text) => self.status = text,
         }
     }
-    /// Insert the example the class's adapter offers, at the end of the document.
     fn insert_example(&mut self, class: &str) -> Result<(), String> {
         let example = self
             .adapter(class)
@@ -817,8 +744,6 @@ impl Pane {
             (usize::MAX, usize::MAX)
         }
     }
-    /// Ask the selected block's adapter for the view in the chosen mode. Returns true when a
-    /// new result replaced the old one. A pending answer keeps the previous view as stale.
     fn refresh_view(&mut self, width: f32) -> bool {
         let Ok(div) = self.target() else {
             return self.view.take().is_some();
@@ -903,8 +828,6 @@ impl Pane {
         }));
         Ok(())
     }
-    /// Rebuild the swatch for the selected block. Returns true when an adapter has not answered
-    /// yet, so the caller asks again next frame.
     fn refresh(&mut self) -> bool {
         let result: Result<Option<SceneInput>, String> = (|| {
             let div = self.target()?;
@@ -983,7 +906,6 @@ impl Pane {
         pending
     }
 }
-/// The class tokens of a block's `class` attribute, in order.
 fn classes(div: &crate::block_editing::Div) -> Vec<String> {
     div.attributes
         .get("class")
@@ -1064,7 +986,6 @@ pub fn toolbar<P: PaneHost>(page: &P) -> Option<Child<P>> {
         .attr("class", "blocks-close"),
     )];
     if read_only {
-        // A read-only pane stores nothing, so it offers no save, edit or command.
         children.push(Box::new(el("div", export).attr("class", "blocks-actions")));
         children.push(Box::new(el("p", VIEW_ONLY)));
     } else {
@@ -1181,7 +1102,6 @@ pub fn workspace<P: PaneHost>(page: &P) -> Option<Child<P>> {
             ),
         )),
         Box::new(status_note("blocks-status", pane.status.clone())),
-        // The label stays visible text: an aria-label would replace the source for readers.
         if read_only {
             Box::new(el(
                 "div",
@@ -1298,7 +1218,6 @@ pub fn workspace<P: PaneHost>(page: &P) -> Option<Child<P>> {
     } else {
         children.push(Box::new(el("p", "Use an attributed Djot block to offer domain commands. Unrecognized content remains editable.")));
     }
-    // A following view runs no block commands, so it offers no search for them.
     if !read_only {
         children.push(Box::new(el(
             "label",
@@ -1513,7 +1432,6 @@ fn view_width<P: PaneHost>(page: &P) -> f32 {
     }
 }
 
-/// The view modes an adapter offers, and the selected one's drawing with its event regions.
 fn view_panel<P: PaneHost>(page: &P, class: &str) -> Child<P> {
     let pane = page.pane();
     let Some(claim) = pane.adapter(class).map(|a| a.claim().clone()) else {
@@ -1536,7 +1454,6 @@ fn view_panel<P: PaneHost>(page: &P, class: &str) -> Child<P> {
                 } else {
                     p.pane_mut().view_modes.insert(class_owned.clone(), id.clone());
                 }
-                // The selected event carries across the readings.
                 p.pane_mut().view = None;
             })
             .attr("aria-pressed", is_selected.to_string())
@@ -1640,8 +1557,6 @@ fn view_panel<P: PaneHost>(page: &P, class: &str) -> Child<P> {
     Box::new(el("div", children).attr("class", "blocks-guest-reading"))
 }
 
-/// The block pane's focused text field, if one is focused. `has_label(dom, node, label)` is the
-/// host's test that the focused DOM node is the field authored with that `aria-label`.
 pub fn focused_text<P: PaneHost>(
     runner: &cambium_rootstock::Runner<P, Logic<P>, Child<P>>,
     has_label: impl Fn(&ScriptedDom, NodeId, &str) -> bool,
@@ -1786,12 +1701,9 @@ impl TextureProducer for Producer {
     }
 }
 pub fn register<P: PaneHost>(ctx: &mut AppCtx<'_, P, Logic<P>, Child<P>>) {
-    // The person's keys reach the editor, and an undo or redo comes back.
     if ctx.runner.state().pane().has_pending_input() {
         ctx.runner.update(|p| p.pane_mut().sync_input());
     }
-    // A read-only pane reads its document again after each of the host's
-    // refreshes, so it shows what the writing view last saved.
     let refreshes = ctx.runner.state().refreshes();
     match ctx.runner.state().pane().refreshed {
         None => ctx.runner.update(|p| p.pane_mut().refreshed = Some(refreshes)),
@@ -1893,7 +1805,6 @@ pub fn register<P: PaneHost>(ctx: &mut AppCtx<'_, P, Logic<P>, Child<P>>) {
             let pane = p.pane_mut();
             pane.wake = Some(wake);
             pane.refresh_key = Some(refresh_key);
-            // An adapter that has not answered is asked again next frame.
             if pane.refresh() {
                 pane.refresh_key = None;
             }
@@ -1925,7 +1836,6 @@ impl Drop for Pane {
 }
 
 impl Pane {
-    /// The probe fields a host publishes for scenarios (`blocks-view-mode`, `blocks-source`, ...).
     pub fn probe_fields(&self) -> Vec<(&'static str, String)> {
         let pane = self;
         let class = pane.current_class();
@@ -1982,7 +1892,6 @@ pub(super) mod editor_tests {
         fn release_export(&self, _handle: &str) {}
     }
 
-    /// A buffer that always reports itself dirty: distinguishable from the default.
     struct AlwaysDirty(BufferEditor);
     impl BlockEditor for AlwaysDirty {
         fn source(&self) -> &str {
@@ -2037,8 +1946,6 @@ pub(super) mod editor_tests {
 
     #[test]
     fn no_editor_choice_leaks_between_panes_or_documents() {
-        // A custom pane opened first does not change what later panes or bare
-        // documents are made of: there is no process-wide editor.
         let _custom = pane(Some(always_dirty()));
         assert!(!pane(None).document.editor.is_dirty());
         assert!(!Document::new("memory:fresh", "text").editor.is_dirty());

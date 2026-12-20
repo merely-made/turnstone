@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone admission for Redshank's compact listening dock.
-//!
-//! The fourth independent provider over the contributed-surface seam, and the
-//! first from outside Mere's own workspace: the descriptor, stylesheet, and
-//! erased session all come from `redshank-surfaces`, so there is no Turnstone
-//! copy of the dock. The versioned source carries only projection facts the
-//! feed already selected — mounting a tile grants a projection, never
-//! Redshank's library, store, or device authority, which the app owns once in
-//! [`crate::redshank_host`].
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -37,16 +21,9 @@ use notes_session::NoteDock;
 pub(crate) use notes_session::{NoteCommand, NoteProjection, NoteScope};
 
 pub const PANE_KIND: &str = "turnstone.redshank-episode";
-/// The schema a pane source must name. It is Redshank's word, not Turnstone's:
-/// the port publishes the source kind its descriptor accepts, and a registry
-/// refuses a provider whose schema disagrees with the descriptor.
 pub const SOURCE_SCHEMA: &str = EPISODE_SOURCE_KIND;
 pub const SOURCE_VERSION: u32 = 1;
 
-/// The durable source payload for one podcast episode tile.
-///
-/// Every field is a projection fact Turnstone's feed store already holds.
-/// Nothing here opens a feed, a cache, or an output device.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct RedshankEpisodeSourceV1 {
     pub feed_url: String,
@@ -57,8 +34,6 @@ pub struct RedshankEpisodeSourceV1 {
     pub published: Option<String>,
     #[serde(default)]
     pub artwork: Option<String>,
-    /// The graph member this episode already projects to, when the feed bound
-    /// one. Progress and notes hang off it.
     #[serde(default)]
     pub member: Option<Uuid>,
     #[serde(default)]
@@ -66,14 +41,10 @@ pub struct RedshankEpisodeSourceV1 {
 }
 
 impl RedshankEpisodeSourceV1 {
-    /// The library identity: GUID-stable, as the feed projection is, so a
-    /// moved enclosure keeps one item, its progress, and its notes.
     pub fn item_id(&self) -> ItemId {
         item_id(&self.feed_url, &self.guid)
     }
 
-    /// Mint the library item these projection facts describe. Nothing here
-    /// opens a feed, a store, or a device.
     pub fn library_item(&self) -> LibraryItem {
         LibraryItem::FeedEpisode {
             id: self.item_id(),
@@ -93,12 +64,10 @@ impl RedshankEpisodeSourceV1 {
     }
 }
 
-/// One library identity from a feed URL and an episode GUID.
 pub fn item_id(feed_url: &str, guid: &str) -> ItemId {
     ItemId(format!("{feed_url}#{guid}"))
 }
 
-/// Mint the versioned pane source for one episode tile.
 pub fn episode_source(payload: RedshankEpisodeSourceV1) -> PaneSource {
     PaneSource::Fixed(SourceRef::External {
         schema: SourceSchemaId::new(SOURCE_SCHEMA),
@@ -110,12 +79,6 @@ pub fn episode_source(payload: RedshankEpisodeSourceV1) -> PaneSource {
     })
 }
 
-/// Every mounted dock, by library identity.
-///
-/// One dock per episode, not per pane: the app owns one Redshank authority,
-/// so two tiles on the same episode are two views of one transport. The
-/// handles are `Rc`-shared with the admitted sessions, so this lives in the
-/// shell beside the other retained product state.
 #[derive(Clone, Default)]
 pub struct RedshankDocks {
     docks: Rc<RefCell<BTreeMap<ItemId, NoteDock>>>,
@@ -126,7 +89,6 @@ impl RedshankDocks {
         Self::default()
     }
 
-    /// The dock for `item`, minting one seeded with `seed` if it is new.
     fn dock(&self, item: &ItemId, seed: CompactPlayerState) -> NoteDock {
         self.docks
             .borrow_mut()
@@ -143,7 +105,6 @@ impl RedshankDocks {
         self.docks.borrow().is_empty()
     }
 
-    /// Show `state` on `item`'s dock, if one is mounted.
     pub fn project(&self, item: &ItemId, state: CompactPlayerState) {
         if let Some(dock) = self.docks.borrow().get(item) {
             let mut projection = dock.snapshot();
@@ -162,7 +123,6 @@ impl RedshankDocks {
         self.docks.borrow().get(item).map(NoteDock::snapshot)
     }
 
-    /// Take every command the listener issued on every mounted dock.
     pub(crate) fn drain_scoped(&self) -> Vec<(ItemId, NoteCommand)> {
         let docks = self.docks.borrow();
         let mut drained = Vec::new();
@@ -185,7 +145,6 @@ impl RedshankDocks {
     }
 }
 
-/// Reconcile retained captures before applying the commands queued by docks.
 pub(crate) fn reconcile_redshank_captures(app: &mut crate::app::App, docks: &RedshankDocks) {
     for item in docks.items() {
         if let Some(old) = docks.note_projection(&item)
@@ -196,8 +155,6 @@ pub(crate) fn reconcile_redshank_captures(app: &mut crate::app::App, docks: &Red
     }
 }
 
-/// What a tile shows before the host's first projection reaches it: the facts
-/// the source payload carries, and an honest "loading" transport.
 fn seed_state(source: &RedshankEpisodeSourceV1) -> CompactPlayerState {
     let mut state = CompactPlayerState::default();
     state.transport = TransportState::Buffering;
@@ -222,7 +179,6 @@ fn seed_state(source: &RedshankEpisodeSourceV1) -> CompactPlayerState {
     state
 }
 
-/// The registry adapter for one Redshank episode tile.
 pub struct RedshankEpisodeProvider {
     pane_kind: PaneKindId,
     source_schema: SourceSchemaId,
@@ -443,9 +399,6 @@ mod tests {
         ));
     }
 
-    /// The done-condition the port plan calls "the same action and snapshot
-    /// contract": the assertions `redshank-surfaces`' own dock tests make,
-    /// re-run against a session admitted through Turnstone's registry.
     #[test]
     fn the_dock_emits_the_same_commands_through_turnstones_registry() {
         let docks = RedshankDocks::new();
@@ -475,7 +428,6 @@ mod tests {
             });
         assert_eq!(docks.drain(), [(item.clone(), CompactCommand::AddTextNote)]);
 
-        // Voice is disabled honestly: Turnstone has no microphone adapter.
         let voice = node_with_label(
             &pane.dom_ref(),
             pane.session().root(),

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::panes::GraphId;
 use crate::scene_state::{self, ViewState};
 use cartography::canvas::Canvas;
@@ -41,8 +38,6 @@ fn fixture() -> (Canvas, Vec<Uuid>) {
 
 fn fresh_canvas(source: &Canvas) -> Canvas {
     let mut snapshot = source.graph().to_snapshot_at(0);
-    // Deliberately allocate the members in the other order. Facets must bind
-    // UUIDs, rather than the old Canvas's arena keys.
     snapshot.nodes.reverse();
     let mut canvas = Canvas::with_graph(Graph::from_snapshot(&snapshot));
     canvas.resize(800, 600);
@@ -72,7 +67,6 @@ fn assert_same_mosaic(a: &SavedMosaic, b: &SavedMosaic) {
     assert_eq!(a.member_order, b.member_order);
 }
 
-/// A scene staged on the container and reopened from the real facet file.
 fn reopen(source: &mut Canvas, container: Uuid) -> Canvas {
     scene_state::stage_scene(source, container, &ViewState::default());
     let dir = tempfile::tempdir().unwrap();
@@ -111,7 +105,6 @@ fn scene_state_round_trips_through_the_real_facet_file_into_a_fresh_canvas() {
         restored.iter().collect::<BTreeMap<_, _>>(),
         geometry.iter().collect::<BTreeMap<_, _>>()
     );
-    // Reset must use the restored saved seed, even after a subsequent move.
     reopened.seed_cartography(members.iter().map(|id| (*id, (900.0, 700.0))));
     reopened.reset_to_seed();
     let positions: BTreeMap<_, _> = reopened.cartography_geometry().iter().collect();
@@ -289,8 +282,6 @@ fn stale_foreign_future_and_overlapping_fold_records_are_retained() {
     for raw in rejected {
         assert!(saved["retained_folds"].as_array().unwrap().contains(&raw));
     }
-    // Expanding an accepted record cannot resurrect an overlapping one from
-    // the retained set at the next ordinary reopen.
     canvas.expand_selected_fold();
     scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).unwrap();
     let reopened = scene_state::open_view(dir.path(), graph, &mut canvas);

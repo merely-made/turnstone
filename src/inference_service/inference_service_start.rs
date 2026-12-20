@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl InferenceService {
@@ -123,8 +120,6 @@ impl InferenceService {
         if !run.starts_with(&format!("{}/", self.owner)) {
             return Err("The citation belongs to another browsing session.".into());
         }
-        // A repeated activation must resolve again even when its contents are
-        // identical; retaining the previous result would suppress its revision.
         {
             let mut snapshot = self.snapshot.lock().unwrap();
             snapshot.source = None;

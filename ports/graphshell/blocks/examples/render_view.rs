@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Headless receipt: a reviewed guest's view, painted by the host's own sheet painter and
-//! rasterised through Netrender and Vello CPU, one PNG per reading.
-//!
-//! `render_view COMPONENT.wasm OUT_DIR [CLASS-EXAMPLE-ARG]` signs the component with a
-//! throwaway test key, reviews and approves it, loads the guest, inserts its example block,
-//! runs its `write-notation` command when it has one, and writes `<mode>.png` for every view
-//! mode the guest claims. Not a window: no display is needed.
-
 use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
 use eidetic::{ManifestId, TrustEnvelope};
 use block_adapter::{BlockAdapter, BlockInput, CommandKind, RunResult, ViewAsk};
@@ -76,7 +63,6 @@ fn main() {
             block.attrs = next;
         }
     }
-    // `RENDER_THEME=dark` paints the dark pane the web host shows by default.
     let dark = std::env::var("RENDER_THEME").is_ok_and(|t| t == "dark");
     let (page, ink, accent) = if dark {
         (DARK_PAGE, ColorF { r: 0.91, g: 0.90, b: 0.88, a: 1.0 }, ColorF { r: 0.85, g: 0.72, b: 0.45, a: 1.0 })
@@ -114,8 +100,6 @@ fn main() {
             "{}: {}x{}, {} regions, {} text runs, {}",
             mode.id, w, h, view.regions().len(), leaf.texts().len(), view.description
         );
-        // This receipt paints paths only; a host draws the text runs over it in its own fonts.
-        // Print what each run would be drawn in, and how it reads against the page.
         for run in leaf.texts() {
             println!(
                 "  text {:?} at ({:.0},{:.0}) {} contrast {:.2}",

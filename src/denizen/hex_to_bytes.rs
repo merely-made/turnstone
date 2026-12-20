@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn hex_to_bytes(hex: &str) -> Result<[u8; 32], ()> {
     if hex.len() != 64 {
         return Err(());

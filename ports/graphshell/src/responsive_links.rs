@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Deterministic real-link reference fixture for responsive path evaluation.
-//!
-//! This is an in-memory Graphshell fixture, not persisted source truth. It
-//! obtains real P1 LinkPairReadings from a small kernel graph and sends those
-//! readings through Pictograph's adapter into Numen. The model reports path
-//! geometry and its source correspondence; it does not observe force vectors
-//! or allocate any share of the graph's spring force.
-
 use std::collections::BTreeMap;
 
 use cartography::canvas::responsive_link_adapter::{
@@ -32,7 +18,6 @@ const PREDICATE: &str = "urn:graphshell:responsive-link-fixture:related";
 const COMPATIBLE_GROUP: &str = "urn:graphshell:responsive-link-fixture:compatible-a";
 const INCOMPATIBLE_GROUP: &str = "urn:graphshell:responsive-link-fixture:incompatible";
 
-/// The three reproducible analytic fields used by the visible fixture.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FieldKind {
     #[default]
@@ -41,7 +26,6 @@ pub enum FieldKind {
     Vortex,
 }
 
-/// Six fixed displayed endpoints, each retained with its real graph identity.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FixedEndpoint {
     pub id: Uuid,
@@ -49,7 +33,6 @@ pub struct FixedEndpoint {
     pub position: (f32, f32),
 }
 
-/// Source references and temporary geometry for one visible path appearance.
 #[derive(Clone, Debug)]
 pub struct ResponsivePathAppearance<'a> {
     pub label: &'static str,
@@ -59,26 +42,22 @@ pub struct ResponsivePathAppearance<'a> {
     pub buckets: Vec<&'a scenograph::link::LinkBucket>,
     pub assertion_ids: Vec<&'a str>,
     pub path: ResponsivePath,
-    /// Maximum sample-point distance from the fixed endpoint chord, in fixture units.
     pub max_chord_deviation: f32,
     pub endpoints_preserved: bool,
     pub source_bucket_refs: Vec<SourceBucketRef>,
 }
 
-/// One raw configured field vector for the parent view to scale as a direction arrow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ConfiguredFieldSample {
     pub position: (f32, f32),
     pub vector: (f32, f32),
 }
 
-/// Explicit disclosure that spring allocation is not observable in this probe.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpringShareAvailability {
     Unavailable,
 }
 
-/// One immutable-input evaluation with its declared controls and observed paths.
 #[derive(Clone, Debug)]
 pub struct ResponsiveLinksSnapshot<'a> {
     pub field: FieldKind,
@@ -94,7 +73,6 @@ pub struct ResponsiveLinksSnapshot<'a> {
     pub spring_share_note: &'static str,
 }
 
-/// The fixed source graph and view-local response settings for the fixture.
 #[derive(Clone)]
 pub struct ResponsiveLinksFixture {
     graph: Graph,
@@ -261,7 +239,6 @@ impl ResponsiveLinksFixture {
         &self.readings
     }
 
-    /// Evaluate once and return complete geometry plus reversible P1 provenance.
     pub fn evaluate(&self) -> Result<ResponsiveLinksSnapshot<'_>, ResponsiveLinksFixtureError> {
         let field = field_expression(self.field);
         let registry = FieldRegistry::default();
@@ -399,7 +376,6 @@ impl ResponsiveLinksFixture {
         ))
     }
 
-    /// The fixture graph is exposed read-only for host source inspection.
     pub fn graph(&self) -> &Graph {
         &self.graph
     }

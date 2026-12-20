@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn snapshot(body: &str, source: &str) -> crate::place::OfflinePlaceSnapshot {
@@ -197,7 +194,6 @@ fn saved_search_unselected_private_text_never_becomes_a_navigation_or_history_en
     app.update(Action::OmnibarInsert(
         "https://private.example/secret".into(),
     ));
-    // An unavailable or empty result must not use the regular address fallback.
     app.omnibar.suggestions.clear();
     let before = app.shell_transcript().entries().count();
     let effects = app.update(Action::OmnibarCommit);

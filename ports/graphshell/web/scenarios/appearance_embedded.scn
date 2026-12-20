@@ -1,4 +1,3 @@
-# After saving the app preference, embed.html still belongs to its host.
 assert snap ready == true
 assert title An embedding page
 assert host {"selector":"#host-title","text":"An embedding page"}

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::Shell;
 use crate::{
     action::{Action, SpaceRef},
@@ -43,7 +40,6 @@ fn retire_header_focus(owner: &mut Option<HeaderFocus>, window: u64) -> Option<H
     }
 }
 
-/// Host editors retain first claim; a focused header then precedes body focus.
 pub(super) fn accessibility_focus(
     host: Option<accesskit::NodeId>,
     header: Option<accesskit::NodeId>,
@@ -74,7 +70,6 @@ impl Shell {
             self.act(Action::SaveSession);
         }
     }
-    /// Withdrawal cannot restore old body focus into a different physical window.
     pub(super) fn retire_frame_focus(&mut self, window: u64) {
         if let Some(owner) = retire_header_focus(&mut self.outer_focus, window) {
             if let Some(frame) = self.outer_frames.borrow_mut().get_mut(&owner.slot) {
@@ -418,8 +413,6 @@ mod tests {
     fn header_accessibility_focus_precedes_body_but_keeps_host_editor_priority() {
         let app = crate::app::App::test_stub();
         let mut frame = crate::outer_frame::OuterFrame::default();
-        // This fixture exercises a visible retained tab header, rather than
-        // the default shell-owned Map/Read switch.
         frame.set_main_view_switch(false);
         frame
             .prepare(
@@ -457,8 +450,6 @@ mod tests {
     fn actual_frame_prepare_uses_session_identity_and_refuses_retired_route() {
         let app = crate::app::App::test_stub();
         let mut frame = crate::outer_frame::OuterFrame::default();
-        // This fixture exercises a visible retained tab header, rather than
-        // the default shell-owned Map/Read switch.
         frame.set_main_view_switch(false);
         let scope = app.session_id.as_uuid().as_u128();
         let bodies = frame

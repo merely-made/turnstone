@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::retained_clip::owner_worker::Pending;
 
@@ -254,7 +251,6 @@ impl Shell {
                 },
                 Ok(_) => {},
             }
-            // No event dispatch or await may occur between current validation and claim.
             let Some(claim) = pending.snapshot.bound.claim() else {
                 self.app
                     .note_retained_clip_refusal(crate::identity::PENDING.into());
@@ -294,7 +290,6 @@ impl Shell {
             let Some(pending) = self.pending_clip_export_commits.remove(&id) else {
                 continue;
             };
-            // A claimed publication reports its actual outcome after view changes.
             match result {
                 Ok(()) => self
                     .app

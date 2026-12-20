@@ -1,28 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scenario steps for the page's gestures: synthetic browser events through
-//! the listeners a real wheel or touch reaches (`gestures`).
-//!
-//! Each step is dispatched from the event loop, as `reader-click` is, since
-//! the step runs while the host is busy with its frame. What happened lands
-//! in the `gesture` snapshot field: whether the host heard of the event
-//! (`withheld`), and whether the page's default was taken (`kept` for a
-//! wheel, `prevented` for a touch). A synthetic wheel never scrolls a page,
-//! so `kept` is the receipt that a real one would.
 use web_sys::{
     PointerEventInit, Touch, TouchEvent, TouchEventInit, TouchInit, WheelEvent, WheelEventInit,
 };
 
 use super::*;
 
-/// A gesture to dispatch, and what it found.
 type Gesture = Box<dyn FnOnce(&Shared) -> Option<String>>;
 
-/// A scenario's pointer ids, apart from any a real device uses.
 const FIRST_FINGER: i32 = 801;
 const SECOND_FINGER: i32 = 802;
 
@@ -32,7 +15,6 @@ fn canvas() -> Option<Element> {
         .get_element_by_id("gs-graphshell-canvas")
 }
 
-/// A graph-local point in client px.
 fn client_point(shared: &Shared, canvas: &Element, at: (f32, f32)) -> Option<(i32, i32)> {
     let (left, top, _, _) = shared.gestures.borrow().graph?;
     let zoom = shared
@@ -52,7 +34,6 @@ fn note(shared: &Shared, text: String) {
     shared.gestures.borrow_mut().probe = text;
 }
 
-/// Run `step` from the event loop.
 fn later(step: impl FnOnce() + 'static) -> Result<(), String> {
     let step = Closure::once_into_js(step);
     web_sys::window()
@@ -72,9 +53,6 @@ fn pointer(canvas: &Element, kind: &str, id: i32, (x, y): (i32, i32)) -> Option<
     init.set_client_x(x);
     init.set_client_y(y);
     let event = web_sys::PointerEvent::new_with_event_init_dict(kind, &init).ok()?;
-    // Dispatch clears the stop-propagation flag before returning (DOM event
-    // dispatch, https://dom.spec.whatwg.org/#concept-event-dispatch). Observe
-    // whether the event reaches the host's canvas instead of reading that flag.
     let reached = Rc::new(Cell::new(false));
     let heard = reached.clone();
     let observer = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| heard.set(true));
@@ -89,8 +67,6 @@ fn pointer(canvas: &Element, kind: &str, id: i32, (x, y): (i32, i32)) -> Option<
     Some(!reached.get())
 }
 
-/// Dispatch a touch event with `fingers` down; whether its default was
-/// prevented.
 fn touch(canvas: &Element, kind: &str, fingers: &[(i32, (i32, i32))]) -> Option<bool> {
     let touches = js_sys::Array::new();
     for &(id, (x, y)) in fingers {
@@ -108,7 +84,6 @@ fn touch(canvas: &Element, kind: &str, fingers: &[(i32, (i32, i32))]) -> Option<
     Some(!canvas.dispatch_event(&event).ok()?)
 }
 
-/// One finger's tap at graph-local `at`: down, then up.
 fn tap(shared: &Shared, at: (f32, f32)) -> Option<String> {
     let canvas = canvas()?;
     let point = client_point(shared, &canvas, at)?;
@@ -119,8 +94,6 @@ fn tap(shared: &Shared, at: (f32, f32)) -> Option<String> {
     Some(format!("touch withheld {withheld} prevented {prevented}"))
 }
 
-/// Two fingers 80 px apart about the graph's centre, spread by `scale` and
-/// moved by `(dx, dy)` over four moves.
 fn pinch(shared: &Shared, scale: f32, (dx, dy): (f32, f32)) -> Option<String> {
     let canvas = canvas()?;
     let (width, height) = shared.size.get();
@@ -150,7 +123,6 @@ fn pinch(shared: &Shared, scale: f32, (dx, dy): (f32, f32)) -> Option<String> {
     Some(format!("pinch prevented {prevented}"))
 }
 
-/// One wheel notch of `dy` at the graph's centre.
 fn wheel(shared: &Shared, dy: f64, ctrl: bool, meta: bool) -> Option<String> {
     let canvas = canvas()?;
     let (width, height) = shared.size.get();
@@ -182,12 +154,6 @@ fn numbers(rest: &str, want: usize, usage: &str) -> Result<Vec<f32>, String> {
     }
 }
 
-/// The gesture verbs, or `None` for any other.
-///
-/// - `wheel-graph <dy> [ctrl|meta]`: a wheel notch at the graph's centre;
-/// - `touch-graph <x> <y>`: a one-finger tap at a graph-local point;
-/// - `touch-node <url>`: the same tap on a node;
-/// - `pinch <scale> [<dx> <dy>]`: two fingers spread and moved.
 pub(super) fn step(shared: &Rc<Shared>, verb: &str, rest: &str) -> Option<Result<(), String>> {
     let rest = rest.trim();
     let gesture: Gesture = match verb {

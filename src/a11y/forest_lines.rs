@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Traverse the exact host/guest forest supplied to the adapter. Local IDs
-/// remain local to their tree, and sibling order comes from children.
 pub(crate) fn forest_lines(forest: &[accesskit::TreeUpdate]) -> Vec<String> {
     forest_nodes(forest)
         .into_iter()
@@ -19,7 +14,6 @@ pub(crate) fn forest_lines(forest: &[accesskit::TreeUpdate]) -> Vec<String> {
         .collect()
 }
 
-/// A node in the last complete publication, positioned in window space.
 pub(crate) struct ObservedNode<'a> {
     pub tree: accesskit::TreeId,
     pub node: &'a accesskit::Node,

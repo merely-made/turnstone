@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::behaviors::TriggerContext;
 
 #[test]
@@ -28,17 +25,11 @@ fn a_behavior_reports_exactly_one_signed_output() {
     assert!(error.contains("only once"), "refused by name: {error}");
 }
 
-/// A body can read what woke it, and act only when something did.
 #[test]
 fn a_woken_body_reads_its_trigger_and_a_hand_run_sees_an_empty_one() {
     use crate::behaviors::TriggerEntry;
 
     let app = App::test_stub();
-    // The same script both times: dispatch only if something woke us.
-    // Compared against the empty wire form rather than searched, because
-    // the sandbox carries no `string` library; the exact form is pinned by
-    // `an_unwoken_context_is_empty_rather_than_absent`, so the two tests
-    // fail together if it ever changes.
     let source = "local t = mere.trigger()
                       if t ~= '{\"woken_by\":[]}' then mere.dispatch('save_session') end";
 
@@ -67,10 +58,6 @@ fn a_woken_body_reads_its_trigger_and_a_hand_run_sees_an_empty_one() {
     );
 }
 
-/// A body cannot read wall time. Scheduling is the host's to decide and
-/// feed in, so a replayed session wakes the same behaviors at the same
-/// points; a body sampling its own clock would make that untrue and
-/// nothing would catch it.
 #[test]
 fn a_body_has_no_way_to_read_the_clock() {
     let app = App::test_stub();
@@ -90,14 +77,12 @@ fn a_body_has_no_way_to_read_the_clock() {
     }
 }
 
-/// The digest is gated like the snapshot: it describes the graph.
 #[test]
 fn reading_the_trigger_needs_the_read_capability() {
     let app = App::test_stub();
     let err = run(
         &app,
         "mere.trigger()",
-        // Every capability except reading the app.
         ScriptCapabilities::without_read(),
         200,
         &TriggerContext::default(),
@@ -107,9 +92,6 @@ fn reading_the_trigger_needs_the_read_capability() {
 }
 use super::*;
 
-/// B2: capabilities derive from the participant's grant. A subject granted
-/// only its own world evaluates without the app classes (the denial is
-/// the capability system's, by name); a subject granted `app/` runs.
 #[test]
 fn grant_derived_capabilities_deny_the_ungranted() {
     use servitor::{Cap, Grant, GrantTable, Mode, Subject};
@@ -135,10 +117,6 @@ fn grant_derived_capabilities_deny_the_ungranted() {
         "the ungranted class denies by name: {err}"
     );
 
-    // Every ring at once: the fully-granted script. Since rings became
-    // powers there is nothing above them to hold, so a total grant is
-    // spelled by enumerating them, which is exactly the property that
-    // stops a later ring from widening an earlier grant.
     let mut control = GrantTable::new();
     for ring in crate::ring::GRANTABLE_RINGS {
         control.grant(Grant::new(subject, ring.cap().unwrap(), Mode::Write));
@@ -211,16 +189,10 @@ fn denied_capability_does_not_emit_an_action() {
     assert!(err.contains("action.dispatch"), "unexpected error: {err}");
 }
 
-/// One description, two runners (the deletion-matrix row): a Piccolo
-/// script and the equivalent keyboard-Action sequence, both lowered
-/// through `App::update`, reach the SAME observed state. This is the
-/// automation runner proving it lowers to the same spine as the
-/// keyboard/scenario runner — doctrine 2 in the small.
 #[test]
 fn the_automation_runner_matches_the_keyboard_runner() {
     use crate::observe::snapshot;
 
-    // Runner A: the keyboard/scenario path — ordinary Actions.
     let mut by_keyboard = App::test_stub();
     for action in [
         Action::OpenAddress("mere://alpha".into()),
@@ -230,8 +202,6 @@ fn the_automation_runner_matches_the_keyboard_runner() {
         by_keyboard.update(action);
     }
 
-    // Runner B: the Piccolo automation path — a script emitting the same
-    // intents, applied through the identical spine.
     let mut by_script = App::test_stub();
     let actions = run_control(
         &by_script,
@@ -244,8 +214,6 @@ fn the_automation_runner_matches_the_keyboard_runner() {
         by_script.update(action);
     }
 
-    // The two runners agree on the observable state (focused node, panes,
-    // view mode) — the whole point of "one description, two runners".
     let a = snapshot(&by_keyboard);
     let b = snapshot(&by_script);
     assert_eq!(a.focused.map(|f| f.url), b.focused.map(|f| f.url));
@@ -260,7 +228,6 @@ fn the_automation_runner_matches_the_keyboard_runner() {
     );
 }
 
-/// The new lanes are reachable from automation: nav, workbench, window.
 #[test]
 fn automation_reaches_nav_workbench_and_window_actions() {
     let app = App::test_stub();

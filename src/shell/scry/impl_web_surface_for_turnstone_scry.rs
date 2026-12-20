@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller3;
 use windows::core::Interface;
@@ -9,8 +6,6 @@ fn view_scale(producer: &PlatformWebSurfaceProducer) -> windows::core::Result<(f
     let controller = producer.controller();
     let density = controller.cast::<ICoreWebView2Controller3>()?;
     let (mut raster, mut zoom) = (0., 0.);
-    // SAFETY: both interfaces belong to the live producer on this UI thread.
-    // Each out-parameter points to a local f64 for the entire call.
     unsafe {
         density.RasterizationScale(&mut raster)?;
         controller.ZoomFactor(&mut zoom)?;
@@ -119,12 +114,8 @@ impl WebSurface for TurnstoneScryProducer {
     }
 
     fn poll_web_event(&mut self) -> Option<WebSurfaceEvent> {
-        // Drain native callbacks first so navigation can retire a late find
-        // completion before it is attributed to the replacement document.
         if let Some(mut event) = self.inner.poll_web_event() {
             if let WebSurfaceEvent::ContextMenuRequested { x, y, .. } = &mut event {
-                // Scry reports CSS pixels. The shell adds the physical tile
-                // origin separately, so apply only the actual WebView scale.
                 let point = view_scale(&self.producer.borrow())
                     .ok()
                     .and_then(|(raster, zoom)| physical_menu_point(*x, *y, raster, zoom));
@@ -136,8 +127,6 @@ impl WebSurface for TurnstoneScryProducer {
                 };
                 (*x, *y) = point;
             }
-            // Prompts retire in NavigationStarting itself. By the time this
-            // queue drains the replacement page may already be awaiting one.
             if matches!(event, WebSurfaceEvent::ProcessCrashed { .. }) {
                 self.prompts.withdraw();
             }

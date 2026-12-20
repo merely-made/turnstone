@@ -1,5 +1,3 @@
-# Ordinary link cohort, one authored global flow, separate fixture store.
-# tree.html?app=local&fixture=link-effects&scenario=scenarios/p9_tree_field_effects.scn
 click role:button Fit graph
 settle 2
 assert snap link-rest-ready == true
@@ -32,7 +30,6 @@ same field-effects-paused dynamics-inspector-coupling-observation
 reveal .tree-dynamics
 capture p9_authored_endpoint_effects
 
-# Choosing again starts a new bounded observation window without ticking.
 reveal role:button Explain pair dynamics
 click role:button Explain pair dynamics
 settle 2

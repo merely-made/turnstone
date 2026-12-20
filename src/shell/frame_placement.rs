@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Reuse one full-window frame texture for each measured float crop. This
-/// preserves the DOM's paint/clip coordinates without a second layout owner.
 pub(super) fn frame_placement(
     surface: &crate::surface::Surface,
     w: u32,

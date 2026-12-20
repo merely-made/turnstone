@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Viewer command composition over Cambium's shared set, menu and text input.
 use super::*;
 use cambium::{
     Command, CommandChoices, CommandSet, MenuSession, TextInput, button, focusable_if, lens,
@@ -43,7 +36,6 @@ pub(super) struct Open {
 
 pub(super) enum Request {
     Context {
-        /// Position in the retained root, not document/client coordinates.
         at: (f32, f32),
         node: Option<uuid::Uuid>,
     },
@@ -162,7 +154,6 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
 }
 
 pub(super) fn open(page: &mut TreePage, request: Request) {
-    // A local Product owns its pending operation and its command menu.
     if page.shared.selection_locked() {
         return;
     }
@@ -189,8 +180,6 @@ pub(super) fn open(page: &mut TreePage, request: Request) {
     };
     #[cfg(feature = "product")]
     if let Some(product) = &mut page.product {
-        // DOM secondary capture and keyboard invocation use the same persisted
-        // local command owner as retained HostPointer delivery.
         page.commands.open = None;
         let mut canvas = page.shared.canvas.borrow_mut();
         product.open_menu(cartography::canvas::ContextRequest { at, node }, &mut canvas);
@@ -202,7 +191,6 @@ pub(super) fn open(page: &mut TreePage, request: Request) {
     }
     if let Some(node) = node {
         let mut canvas = page.shared.canvas.borrow_mut();
-        // Opening on an already-selected member retains a multi-selection.
         if !canvas.selected_members().contains(&node) {
             canvas.select_member(node);
         }
@@ -247,7 +235,6 @@ pub(super) fn close(page: &mut TreePage) {
 }
 
 pub(super) fn run(page: &mut TreePage, id: &str) {
-    // Re-read current capabilities instead of trusting a row from a prior frame.
     let set = catalog(page);
     let Some(command) = set.get(id) else {
         return;

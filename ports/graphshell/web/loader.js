@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The receipt pages' harness: the error gate, the semantic tree and receipt
-// readers, the Chronicle binding receipt and the scenario lane, around the
-// same mount any page uses (`mount.js`). A page that only shows the viewer
-// loads `viewer.js` instead.
 import { defineElements, loadHostDataset } from "./mount.js";
 
-// Rust panic frames otherwise stop at the JavaScript glue. Keep enough of the
-// existing receipt stack to identify the actual host or library caller.
 if (new URLSearchParams(location.search).has("scenario")) Error.stackTraceLimit = 64;
 
 const originalError = console.error.bind(console);
@@ -25,7 +13,6 @@ function failureTitle(message) {
 console.error = (...args) => {
   const text = args.map(String).join(" ");
   (window.graphshellErrors ??= []).push(text);
-  // A Rust panic reaches the page as console_error_panic_hook's message.
   if (text.includes("panicked at")) (window.graphshellGateFailures ??= []).push(`panic: ${text}`);
   if (!document.title.startsWith("GRAPHSHELL H3 FAIL")) {
     failureTitle(args.map(String).join(" ").slice(0, 240));
@@ -33,11 +20,7 @@ console.error = (...args) => {
   originalError(...args);
 };
 
-// Every page error, kept: the host rewrites the title each frame, so a title
-// alone can hide one. A scenario receipt carries this list.
 window.graphshellErrors = [];
-// The receipt gate: every uncaught page error, unhandled rejection or panic.
-// Any entry fails the scenario receipt, whatever its steps asserted.
 window.graphshellGateFailures ??= [];
 window.addEventListener("error", (event) => {
   window.graphshellErrors.push(String(event.message));
@@ -69,7 +52,6 @@ function semanticNode(element) {
     ...(element.getAttribute("aria-description")
       ? { description: element.getAttribute("aria-description") }
       : {}),
-    // Where the mirror places a drawn item, CSS px, to compare with the paint.
     ...(["listitem", "img"].includes(role) && element.getBoundingClientRect().width > 0
       ? { box: (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(element.getBoundingClientRect()) }
       : {}),
@@ -83,8 +65,6 @@ function semanticNode(element) {
   };
 }
 
-// The component's root and its parts. Everything the receipt reads comes
-// from under the root; the page's own ids are not consulted.
 const graphshellRoot = () => document.querySelector("graphshell-view, graphshell-tree");
 const part = (name) => graphshellRoot()?.querySelector(`#gs-${name}`);
 
@@ -106,9 +86,6 @@ window.graphshellScenario = () => ({
   })),
 });
 
-// The one-tree page (tree.html) has none of the component's parts below; its
-// state is in the scenario result and its timings, so its receipt says only
-// which page ran and how it was shown.
 const treeReceipt = () => ({
   page: "tree",
   semanticTree: window.graphshellSemanticTree(),
@@ -218,11 +195,6 @@ window.graphshellReceipt = () => graphshellRoot()?.dataset.presenter === "tree" 
   semantics: window.graphshellSemanticTree(),
 });
 
-// A headed W2 run receives this compact, host-generated report in addition to
-// the admitted scene. Graphshell checks the report's portable shape before
-// exposing it to a scenario; it does not reconstruct Distillery or Djinn
-// authority in browser JavaScript. The host remains responsible for the two
-// actual reads and their authority-emitted generations.
 const CHRONICLE_BINDING_RECEIPT_SCHEMA = "mere.chronicle-binding-receipt/1";
 const SHELFMARK_V1_SCHEMA = "mere.shelfmark/1";
 
@@ -407,27 +379,17 @@ try {
     await import("./capture-model.js");
     await import("./follower-queue.js");
     const extensionProfile = await import("./extension-profile.js");
-    // Another view may already write this profile; this one then follows it.
     const role = await extensionProfile.claimWriter();
     await extensionProfile.publishLocalProfile();
     if (role === "writer") await extensionProfile.prepareCapture();
   }
   const module = await import("./pkg/graphshell_web.js");
   await module.default();
-  // The host dataset (scenomise.host-dataset/v1 or a v2 history; mer3ly site
-  // canvas plan, S1 and S3): fetched before mounting so the viewer and the
-  // practice proof read one input, the root's `data-dataset`.
   const params = new URLSearchParams(location.search);
   if (params.has("n2-woodshed")) graphshellRoot()?.setAttribute("data-n2-woodshed", "");
   await loadHostDataset(graphshellRoot());
-  // Two ways in, one component. `mountGraphshell(element)` is the plain
-  // entry; both custom elements use the retained tree. The shared mount
-  // setup fetches a supplied dataset before mounting either element.
   window.mountGraphshell = (element) => module.mount_tree(element);
   defineElements({ ...module, mount: module.mount_tree });
-  // The remote link: `?signal=<url>` joins a host over WebRTC through its
-  // signaling server (`GET /invite` unless `?invite=` is given, `POST
-  // /offer`). Without it the in-process fixture stays mounted.
   const signal = params.get("signal");
   if (signal) {
     await new Promise((resolve) => {
@@ -441,11 +403,7 @@ try {
       console.warn("This Graphshell build does not include remote sessions; ignoring ?signal=.");
     }
   }
-  // W2 binds the mounted scene to a host-generated report. It is loaded before
-  // the page-side scenario, so its verified fields and the remote carrier are
-  // recorded together in the same headed receipt.
   await loadChronicleBindingReceipt(params);
-  // Optional, explicitly supplied local owner fixture for the community controls.
   if (params.has("resource-owner")) {
     const {mountResourceOwner} = await import('./moot_resource_host.js');
     await new Promise((resolve) => {
@@ -454,9 +412,6 @@ try {
     });
     await mountResourceOwner(module, params.get("resource-owner"));
   }
-  // Guest block adapters: `?block_adapters=<url of adapters.json>` discloses signed packs the person
-  // can review from the block pane's "Review block adapters" and load into a Worker after approving.
-  // The config and its host modules are produced by `applets/build_block_adapters.mjs`.
   const adaptersConfig = params.get("block_adapters");
   if (adaptersConfig) {
     await new Promise((resolve) => {
@@ -467,9 +422,6 @@ try {
     const config = await (await fetch(configURL, { cache: "no-store" })).json();
     const { mountBlockAdapters } = await import(new URL("block_adapters.mjs", configURL));
     window.blockAdapters = await mountBlockAdapters(graphshellRoot(), module, { ...config, baseURL: configURL.href });
-    // Headed qualification only: a scenario cannot press the review panel's buttons, so a run that
-    // names both `scenario` and `block_adapters_approve=<adapter name>` reviews and approves that
-    // adapter before the scenario starts. Without `scenario` this is ignored and the person reviews.
     const approve = params.get("block_adapters_approve");
     if (approve && params.has("scenario")) {
       await window.blockAdapters.review(approve);
@@ -480,13 +432,8 @@ try {
       });
     }
   }
-  // The scenario lane: `?scenario=<path>` names a script the page runs on
-  // itself once the host reports ready. Results land in the DOM (see
-  // src/web_scenario.rs); nothing here interprets them.
   const scenarioPath = params.get("scenario");
   if (scenarioPath) {
-    // Never from the HTTP cache: a receipt profile persists across runs, and
-    // a scenario edited between them must be the one that runs.
     const response = await fetch(scenarioPath, { cache: "no-store" });
     if (!response.ok) {
       throw new Error(`scenario ${scenarioPath}: HTTP ${response.status}`);
@@ -497,15 +444,8 @@ try {
         graphshellRoot().dataset.ready === "true" ? resolve() : setTimeout(poll, 50);
       poll();
     });
-    // `?sink=<url>` names a receipt sink: when the run completes, the result,
-    // the host receipt and every capture (as data URLs) are POSTed there as
-    // one JSON body, so a driver outside the page collects files rather
-    // than reading a DOM it may not be able to reach.
     const sink = new URLSearchParams(location.search).get("sink");
     if (sink) {
-      // Progress while the run is alive, so a run that never completes
-      // still says how far it got: the same state the DOM shows, posted
-      // every two seconds to the sink's `/scenario-progress`.
       const progress = sink.replace(/\/scenario-receipt$/, "/scenario-progress");
       const beat = setInterval(async () => {
         if (document.body.dataset.scenario !== "running") {
@@ -528,15 +468,12 @@ try {
             }),
           });
         } catch (_) {
-          // The sink may be gone; the receipt is what matters.
         }
       }, 2000);
       document.addEventListener(
         "graphshell-scenario-complete",
         async () => {
           const scenario = window.graphshellScenario();
-          // The receipt gate: a run whose page threw, rejected or panicked
-          // fails, even when every step passed.
           if (scenario.gate_failures.length > 0 && scenario.result) {
             scenario.result.result = "fail";
             (scenario.result.log ??= []).push(
@@ -565,8 +502,6 @@ try {
         { once: true },
       );
     }
-    // The gate's positive control: `?plant_page_error=throw` raises an
-    // uncaught error, `=panic` logs a panic message, once the run is live.
     const planted = params.get("plant_page_error");
     if (planted) {
       setTimeout(() => {

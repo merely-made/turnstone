@@ -1,14 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The shell's fetch ingress: Mere's bounded actor, or the offline receiver.
-
 use fetch::FetchCommand;
 use std::time::Duration;
 
 pub(crate) enum FetchPort {
-    /// Capacity is reserved before enqueue; refusals answer with the
-    /// command's correlated failure update.
     Network(fetch::FetchActor),
     Offline(armillary::ActorHandle<FetchCommand>),
     Closed,
@@ -38,7 +31,6 @@ impl FetchPort {
         (Self::Offline(handle), updates)
     }
 
-    /// False means the command was not admitted.
     pub(crate) fn command(&self, command: FetchCommand) -> bool {
         match self {
             Self::Network(actor) => actor.command(command),
@@ -47,9 +39,6 @@ impl FetchPort {
         }
     }
 
-    /// Fence ingress at once, then wait up to `within` for every fetch task and
-    /// the worker to join. The join runs on its own thread, so a transport stuck
-    /// in blocking work delays exit by at most `within`.
     pub(crate) fn close_and_join(&mut self, within: Duration) {
         let port = std::mem::replace(self, Self::Closed);
         if matches!(port, Self::Closed) {

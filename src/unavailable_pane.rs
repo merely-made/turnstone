@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use std::{cell::Ref, marker::PhantomData, sync::Arc};
 pub(crate) struct UnavailablePane<S> {
@@ -92,9 +89,6 @@ mod tests {
     }
 }
 
-/// Saved contributed-pane identities remain readable in a reduced build, and a viewer mod's pane
-/// whose mod is gone says which mod (mod projects MP7c, D62). A pane that reaches here has no
-/// provider, so a `mod:<id>` kind is one that is not installed.
 pub(crate) fn contributed_label(kind: &crate::panes::PaneKindId) -> Option<String> {
     if let Some(mod_id) = crate::mod_viewer::mod_of_kind(kind.as_str()) {
         return Some(format!("Viewer mod {mod_id} is not installed"));

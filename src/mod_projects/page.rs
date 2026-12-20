@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A mod on a live Livery page (graphshell mod-projects MP5b; D14, D15, D20,
-//! D22 to D25): the host keeps the `PageScript` and the page it is bound to;
-//! the shell lends the live session for each turn.
-
 use document_host::mod_loader::InstallRecord;
 use document_host::{PageScript, PageSurface, PageTurn};
 use genet_documents::engines::LiveryDocumentSession;
@@ -14,27 +7,19 @@ use netrender::Scene;
 
 use super::{ModProjectHost, doc};
 
-/// The page a project is attached to: the node, and what identifies the content
-/// it showed. Either changing means the page was navigated or closed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PageBinding {
     pub node: uuid::Uuid,
-    /// The node's content admission (a new load is a new admission).
     pub admission: Option<uuid::Uuid>,
-    /// The controller's `(instance_id, generation)` for the retained session.
     pub session: (u64, u64),
 }
 
-/// A project's page attachment.
 pub(super) struct PageAttach {
     pub script: PageScript,
     pub binding: PageBinding,
-    /// A turn run on the copy and not yet on the page, with its event's kind.
     pub pending: Option<(String, PageTurn)>,
 }
 
-/// The shell's lent session as a [`PageSurface`], counting what the engine
-/// restyled for the batches it took.
 pub struct LivePage<'a> {
     pub session: &'a mut dyn DocumentSession<Scene>,
     pub restyled: usize,
@@ -61,7 +46,6 @@ impl PageSurface for LivePage<'_> {
     }
 }
 
-/// The page's DOM, when `session` is a Livery session.
 #[must_use]
 pub fn livery_dom(session: &dyn DocumentSession<Scene>) -> Option<&ScriptedDom> {
     session
@@ -71,7 +55,6 @@ pub fn livery_dom(session: &dyn DocumentSession<Scene>) -> Option<&ScriptedDom> 
 }
 
 impl ModProjectHost {
-    /// Where a project is attached, when it is attached to a page.
     pub fn page_binding(&self, id: &str) -> Option<PageBinding> {
         super::lock(&self.state)
             .projects
@@ -79,7 +62,6 @@ impl ModProjectHost {
             .and_then(super::Project::bound_to)
     }
 
-    /// Every page-attached project and its page.
     pub fn page_bindings(&self) -> Vec<(String, PageBinding)> {
         super::lock(&self.state)
             .projects
@@ -88,8 +70,6 @@ impl ModProjectHost {
             .collect()
     }
 
-    /// Attach the checked component to a copy of `page`, bound to `binding` (D14,
-    /// D15). Refused, naming why, when the copy does not match the page.
     pub fn attach_page(
         &self,
         id: &str,
@@ -135,8 +115,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Detach a page mod because its page went away or changed (D25); the row
-    /// says why. The page keeps the last applied turn.
     pub fn detach_page(&self, id: &str, why: &str) {
         let _ = self.with(id, |p, _| {
             if p.bound_to().is_some() {
@@ -147,7 +125,6 @@ impl ModProjectHost {
         });
     }
 
-    /// The page copy as an outline, for the row (capped).
     pub(super) fn page_outline(attach: &PageAttach) -> Vec<String> {
         let mut lines = doc::outline(attach.script.dom());
         lines.truncate(24);

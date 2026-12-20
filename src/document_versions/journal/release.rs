@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One signed release targets exactly one claim. Reapplying the same
-//! tombstone after interruption is safe. The live file is never touched.
 use super::*;
 use eidetic::custody::holds;
 use pandect::document::policy::{Claim, Thinning};
@@ -55,9 +47,6 @@ impl Journal<'_> {
             Hash::of(&message(retained)?),
         ))
         .map_err(err)?;
-        // This directory belongs exclusively to this writer. Native working
-        // bases and unadmitted recovery inputs have their own bytes; staged
-        // closures and all other live claims are counted by the ledger.
         block_on(holds::collect_released(
             &self.storage.db,
             self.keys.scope(),

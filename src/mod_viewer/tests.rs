@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Mod viewer: the feed, the re-run gate, the failures and the provider (mod projects MP7b).
 use super::*;
 use crate::contributed_surface::SurfaceProviderRegistry;
 use kernel::geometry::PortablePoint;
@@ -369,7 +365,6 @@ fn each_viewer_is_its_own_kind_that_follows_the_project_list() {
     let mut registry = SurfaceProviderRegistry::new();
     let a = PaneKindId::new(kind_id("a"));
     let b = PaneKindId::new(kind_id("b"));
-    // Installing two viewers adds two kinds, each with a definition and a provider.
     let synced = sync_kinds(&mut registry, &viewers(&["a", "b"]), &mods, &handles);
     assert!(synced.changed && synced.removed.is_empty());
     assert_eq!(synced.added, [a.clone(), b.clone()]);
@@ -382,25 +377,20 @@ fn each_viewer_is_its_own_kind_that_follows_the_project_list() {
         definition.multiplicity,
         crate::panes::PaneMultiplicity::PerSpaceAndSource
     );
-    // The same list is no change.
     assert!(!sync_kinds(&mut registry, &viewers(&["a", "b"]), &mods, &handles).changed);
-    // A retitle renames the definition and the palette row, and the kind keeps its provider.
     let retitled = vec![("a".to_owned(), "Alpha".to_owned()), ("b".to_owned(), "Title of b".to_owned())];
     let synced = sync_kinds(&mut registry, &retitled, &mods, &handles);
     assert!(synced.changed && synced.added.is_empty(), "a retitle does not restart open panes");
     assert_eq!(&*crate::panes::pane_definition("mod:a").unwrap().display_name, "Alpha");
     assert!(registry.contains_pane_kind(&a));
-    // Uninstalling one removes its definition, palette row and provider; the other stays.
     let synced = sync_kinds(&mut registry, &viewers(&["b"]), &mods, &handles);
     assert_eq!(synced.removed, [a.clone()]);
     assert!(crate::panes::pane_definition("mod:a").is_none());
     assert!(!registry.contains_pane_kind(&a) && registry.contains_pane_kind(&b));
     assert_eq!(palette_labels(), ["Open Title of b pane"]);
-    // Reinstalling brings the kind back, and a pane of it admits again.
     let synced = sync_kinds(&mut registry, &viewers(&["a", "b"]), &mods, &handles);
     assert_eq!(synced.added, [a.clone()]);
     assert!(registry.admit(&a, &source("a")).is_ok());
-    // No viewers left: no viewer kind remains, and the single pane is not among them.
     let synced = sync_kinds(&mut registry, &[], &mods, &handles);
     assert_eq!(synced.removed.len(), 2);
     assert!(registry.is_empty() && palette_labels().is_empty());

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Uses the exact UA gate called by Shell before retained touch delivery.
-/// App admission, NodeDocuments, TouchInput and producer receivers are real;
-/// native Window creation and OS event decoding remain outside this fixture.
 pub(super) fn modal_touch_open(
     f: &mut CallerCaptureFixture,
 ) -> crate::user_agent_decision::UserAgentRequestKey {

@@ -9,8 +9,6 @@ description = "A stdio Model Context Protocol server over an admitted Graphshell
 
 [features]
 default = []
-# The `mere-mcp` binary: dials djinn's owner-only application door. The library
-# serves any `chirograph::Carrier`, so it needs none of this.
 door = ["dep:ostiary", "dep:graphshell-door"]
 
 [[bin]]
@@ -25,7 +23,6 @@ sceno.workspace = true
 scenotime.workspace = true
 serde_json.workspace = true
 serde = "1"
-# The payload types mere_invoke translates agents' JSON into (D232).
 mere-overmap.workspace = true
 eidetic = { workspace = true, features = ["kept_text"] }
 graphshell-door = { workspace = true, optional = true, features = ["projection-door"] }

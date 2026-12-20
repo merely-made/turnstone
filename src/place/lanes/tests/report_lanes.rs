@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Print one snapshot's ten lane counters, plus the two folds this
-/// diagnostic is about.
 pub(super) fn report_lanes(what: &str, snapshot: &crate::place::OfflinePlaceSnapshot) {
     eprintln!(
         "{what}: members {} nodes {} channels {}",

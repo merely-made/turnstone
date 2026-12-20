@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -74,7 +71,6 @@ fn a_relation_delta_yields_both_ends() {
 
 #[test]
 fn a_field_delta_names_no_node() {
-    // The physics tier is outside the behavior vocabulary on purpose.
     let delta = CapturedDelta::ReplaySetImportRecords {
         import_records: Vec::new(),
     };
@@ -98,8 +94,6 @@ fn a_node_the_graph_does_not_hold_falls_back_to_its_bare_id() {
 
 #[test]
 fn a_digest_names_the_nodes_that_changed_not_their_containers() {
-    // Ancestry is written outermost-first, so the tail of each scope is
-    // the node that actually moved. A body wants that, not the folder.
     let entries = vec![
         CommittedEntry::new(4, "user", vec![ScopePath::parse("folder/leaf").unwrap()]),
         CommittedEntry::new(5, "user", vec![ScopePath::parse("elsewhere").unwrap()]),

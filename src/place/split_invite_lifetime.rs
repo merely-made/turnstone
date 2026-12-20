@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Split an invite prompt line into its pre-key path and optional grant
-/// lifetime, `<path> for <n><s|m|h|d>`. Read from the right, so a path with
-/// spaces survives; a tail that is not a lifetime is part of the path.
 pub fn split_invite_lifetime(line: &str) -> Result<(&str, Option<u64>), String> {
     let Some((path, tail)) = line.rsplit_once(" for ") else {
         return Ok((line, None));

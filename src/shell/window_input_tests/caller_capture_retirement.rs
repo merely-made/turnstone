@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn caller_capture_retirement(window: u64) {
@@ -9,7 +6,7 @@ pub(super) fn caller_capture_retirement(window: u64) {
         f.press(0, inker::MouseButton::Left);
         f.assert_a_custody();
         match retirement {
-            0 => f.sync(false), // Genuine native focus loss.
+            0 => f.sync(false),
             1 => {
                 let placements = f
                     .plan()

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -34,8 +31,6 @@ fn engine_inventory_saved_unknown_is_selected_disabled_and_refuses_click() {
         state.research_expanded = true;
     });
     let _ = pane.scene(400, 2000, 1.0);
-    // Match identity and both accessibility states against the same painted
-    // row. Estimated probe geometry can land on a different engine option.
     let points: Vec<_> = [
         ("data-engine-id", "unknown.lane"),
         ("aria-checked", "true"),
@@ -114,8 +109,6 @@ fn engine_inventory_human_label_keeps_engine_id_scenario_target() {
             viewer: Some("genet.reader".into()),
         }]
     );
-    // Unavailable engines stay out of the compact picker unless they are the
-    // saved choice. Unknown saved choices have a separate disabled-row test.
     let _ = pane.scene(400, 2000, 1.0);
     assert!(
         pane.selector_point(
@@ -210,9 +203,6 @@ fn narrow_inspector_probe_selects_registered_scry_for_followed_b_after_a() {
             .expect("the registered System webview row is probe-visible")
             .point
         };
-        // The document controls above Viewer can wrap below this narrow
-        // viewport. Scroll the actual retained row into view before probing
-        // its visible point, as the shell does for a user scrolling the pane.
         let (row_x, row_y, row_w, row_h) = {
             let dom = pane.dom_ref();
             let rows = pane.layout.matching_nodes(&dom, &selector);
@@ -258,9 +248,6 @@ fn narrow_inspector_probe_selects_registered_scry_for_followed_b_after_a() {
                 .and_then(|state| state.viewer_override.as_deref()),
             reuse_after_on_demand_a.then_some("scrying.web")
         );
-        // A short pane clips the row until a real scroll paints it in view.
-        // Scenario geometry must follow that scroll, rather than the DOM's
-        // unchanged estimated coordinates.
         let (scroll_x, scroll_y) = pane.scroll.offset();
         pane.scroll_by(-scroll_x, -scroll_y);
         pane.sync(&app, inspector, 251.0, 100.0, None, None, "unconfigured");
@@ -380,7 +367,6 @@ fn engine_inventory_valid_selection_recovers_failed_pin_but_keeps_at_rest_closed
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/closed".into()));
     let member = app.graph_runtimes.focused_member().unwrap();
-    // Visiting an address does not itself open its document surface.
     assert!(app.content.get(member).is_none());
     let effects = app.update(Action::SetViewerOverride {
         member,

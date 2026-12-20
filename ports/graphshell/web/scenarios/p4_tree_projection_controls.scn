@@ -1,4 +1,3 @@
-# The public editor entry must exist on the one retained tree.
 click role:button Projection editor
 click role:button Load practice set
 assert snap projection-executable == true

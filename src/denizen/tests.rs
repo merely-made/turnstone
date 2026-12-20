@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::{Action, Update};
 
@@ -32,7 +29,6 @@ fn staged_installs_are_content_derived_and_reviewable() {
         review.ends_with("Confirm"),
         "the ask names its decision: {review}"
     );
-    // Review rows may wrap; exercise the actual Confirm projection.
     let mut app = App::test_stub();
     app.viewport = (1024.0, 320.0);
     app.pending_install = Some(a.clone());

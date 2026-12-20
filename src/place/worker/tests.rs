@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use periplus::{Author, Container};
 use commons::chat::{Channel, ChatEvent, Message};
@@ -29,15 +26,9 @@ use insigne::delegation::{
 use crate::place::PlaceInviteAccess::{Reader, Writer};
 use crate::place::{ChatSpaceId, PlaceId, SharedContainerId};
 
-/// Pinned so a delegation window, and therefore an authority verdict, is
-/// reproducible. `commons/container/...` and `commons/chat/...` both sit
-/// under the `commons` prefix these fixtures grant.
 const AUTHORITY_AT_MS: u64 = 50;
 const COLLECTION_GRANT: [u8; 32] = [0x68; 32];
 
-/// How long a test waits for an answer the worker must give. Generous,
-/// since a full parallel suite can stall a worker for seconds; a
-/// passing run never waits it out.
 const ANSWER: std::time::Duration = std::time::Duration::from_secs(60);
 
 #[cfg(feature = "place-reticulum")]

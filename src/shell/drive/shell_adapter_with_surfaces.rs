@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -166,7 +163,6 @@ impl Shell {
                 sheet,
             }
         }));
-        // Shared forest targets use selector_target's actual scoped fragments.
         f(&surfaces)
     }
 
@@ -220,8 +216,6 @@ impl Shell {
                         Ok(None) => continue,
                         Err(_) => return taproot::SelectorTarget::Miss,
                     };
-                    // Preserve ordinary physical routing and attribution:
-                    // covered targets and duplicate panes cannot claim a hit.
                     if crate::surface::hit_test(&plan, self.app.focus, point.0, point.1)
                         .is_none_or(|hit| hit.id != surface.id)
                         || selected.is_some()
@@ -253,9 +247,6 @@ impl Shell {
                         Ok(None) => continue,
                         Err(_) => return taproot::SelectorTarget::Miss,
                     };
-                    // Retained pane geometry still goes through ordinary
-                    // physical routing. An overlapping toolbar or another
-                    // surface must not receive an attributed Inspector click.
                     if crate::surface::hit_test(&plan, self.app.focus, point.0, point.1)
                         .is_none_or(|hit| hit.id != surface.id)
                     {
@@ -282,7 +273,6 @@ impl Shell {
                     }),
                 Err(_) => taproot::SelectorTarget::Miss,
             },
-            // Other ordinary pane scopes use their retained pane owner.
             Some(_) => self.retained_pane_selector_target(selector),
         }
     }

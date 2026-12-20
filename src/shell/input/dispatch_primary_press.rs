@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Dispatch a hit admitted by the primary caller's chrome/modal/context gates.
-/// A returned hit continues into Shell's pane/graph/divider renderer handling.
 pub(in super::super) fn dispatch_primary_press(
     host: &mut impl PrimaryPointerHost,
     hit: Option<crate::surface::HitResult>,
@@ -12,8 +7,6 @@ pub(in super::super) fn dispatch_primary_press(
     y: f32,
     button: MouseButton,
 ) -> Option<crate::surface::HitResult> {
-    // Pool custody wins over a fresh hit, including a position outside the
-    // plan, only after current placement/window admission is revalidated.
     host.sync_pointer_placements();
     let hit = {
         let (focus, pool, _) = host.pointer_state();

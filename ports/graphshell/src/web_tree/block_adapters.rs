@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The browser side of loading a guest block adapter: review, grant, install, calls.
-//!
-//! Mirrors the applet bridge (`applet.rs`). The supplying host (JavaScript) fetches a signed pack
-//! and its component; this module verifies them (`CapsuleMount::review`), grants the one
-//! `power:block-adapter` only when the host reports the person approved, and registers the
-//! adapter the Worker described. The Worker runs the component; this module never does. A
-//! [`Mailbox`] in the page's shared state carries the traffic in both directions: requests the
-//! pane's `WorkerAdapter` wants answered go out, replies come back, and the page's frame hook
-//! moves them between the mailbox and the pane.
-//!
-//! Review is the host's job to show: `block_adapter_review` returns what the person should read
-//! (name, author key, what the pack asks for, component address and size) and nothing runs
-//! until `block_adapter_approve`.
-
 use super::*;
 use block_adapter::BlockAdapter;
 use graphshell::block_editing::worker::{Transport, WorkerAdapter};
@@ -27,21 +8,14 @@ use serde_json::{Value, json};
 
 #[derive(Default)]
 pub(super) struct Mailbox {
-    /// The pack being reviewed, then approved.
     mount: Option<CapsuleMount>,
     receipt: Option<Value>,
-    /// Claims the Worker described, waiting for the frame hook to register them.
     installs: Vec<Value>,
     removals: Vec<String>,
-    /// `(class, id, reply)` from the Worker, waiting for the frame hook.
     replies: Vec<(String, u64, String)>,
-    /// `(class, id, request)` the pane wants answered, waiting for the JS pump.
     requests: Vec<(String, u64, String)>,
-    /// Set by the pane's "Review block adapters"; the JS host reads and clears it.
     review_requested: bool,
-    /// Classes registered, for the receipt.
     installed: Vec<String>,
-    /// Open or close the block pane from outside the page's own controls.
     open_request: Option<bool>,
 }
 
@@ -71,8 +45,6 @@ fn with_mailbox<R>(f: impl FnOnce(&mut Mailbox) -> Result<R, String>) -> Result<
     .map_err(|e: String| JsValue::from_str(&e))
 }
 
-/// Verify a pack and its component and keep the mount for approval. Nothing runs and nothing
-/// is granted. Returns the receipt the host shows the person.
 #[wasm_bindgen]
 pub fn block_adapter_review(
     pack_bytes: &[u8],
@@ -111,7 +83,6 @@ pub fn block_adapter_review(
     })
 }
 
-/// The person approved the reviewed pack: grant the one power. A new grant needs a new review.
 #[wasm_bindgen]
 pub fn block_adapter_approve() -> Result<(), JsValue> {
     with_mailbox(|m| {
@@ -122,8 +93,6 @@ pub fn block_adapter_approve() -> Result<(), JsValue> {
     })
 }
 
-/// The Worker described the approved component: register its claim. Refused unless the pack
-/// was approved and the claim names one class.
 #[wasm_bindgen]
 pub fn block_adapter_install(claim_json: &str) -> Result<String, JsValue> {
     if claim_json.len() > MAX_DISCLOSURE_BYTES {
@@ -142,8 +111,6 @@ pub fn block_adapter_install(claim_json: &str) -> Result<String, JsValue> {
     })
 }
 
-/// Requests the pane's adapters want the Worker to answer, as a JSON array of
-/// `{class, id, request}`; taking them clears the queue.
 #[wasm_bindgen]
 pub fn block_adapter_take_requests() -> Result<String, JsValue> {
     with_mailbox(|m| {
@@ -158,7 +125,6 @@ pub fn block_adapter_take_requests() -> Result<String, JsValue> {
     })
 }
 
-/// The Worker's reply (`{"ok": ...}` or `{"err": ...}`) to request `id` of `class`.
 #[wasm_bindgen]
 pub fn block_adapter_reply(class: &str, id: f64, reply: &str) -> Result<(), JsValue> {
     if reply.len() > 4 * MAX_DISCLOSURE_BYTES {
@@ -170,7 +136,6 @@ pub fn block_adapter_reply(class: &str, id: f64, reply: &str) -> Result<(), JsVa
     })
 }
 
-/// The Worker stopped or the person revoked the adapter: its blocks return to plain text.
 #[wasm_bindgen]
 pub fn block_adapter_remove(class: &str) -> Result<(), JsValue> {
     with_mailbox(|m| {
@@ -182,8 +147,6 @@ pub fn block_adapter_remove(class: &str) -> Result<(), JsValue> {
     })
 }
 
-/// Open or close the block pane (the document editor) without the page's toolbar. The same pane
-/// that "Editable document" opens; its own "Return to graph" closes it.
 #[wasm_bindgen]
 pub fn block_pane_open(open: bool) -> Result<(), JsValue> {
     with_mailbox(|m| {
@@ -192,13 +155,11 @@ pub fn block_pane_open(open: bool) -> Result<(), JsValue> {
     })
 }
 
-/// Whether the pane asked for a review since the last call; clears the request.
 #[wasm_bindgen]
 pub fn block_adapter_review_requested() -> Result<bool, JsValue> {
     with_mailbox(|m| Ok(std::mem::take(&mut m.review_requested)))
 }
 
-/// The classes installed and the last review receipt, as JSON, for the host's probes.
 #[wasm_bindgen]
 pub fn block_adapter_receipt() -> Result<String, JsValue> {
     with_mailbox(|m| {
@@ -212,8 +173,6 @@ pub fn block_adapter_receipt() -> Result<String, JsValue> {
     })
 }
 
-/// The page's frame hook: move claims, replies and removals from the mailbox into the pane, and
-/// the pane's review request out to the host.
 pub(super) fn sync(ctx: &mut AppCtx<'_, TreePage, Logic, Child>) {
     let mailbox = ctx.runner.state().shared.block_adapters.clone();
     let review = ctx.runner.state().blocks.review_requested();

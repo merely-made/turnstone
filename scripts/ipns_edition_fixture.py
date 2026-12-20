@@ -1,4 +1,3 @@
-"""Loopback trustless gateway for the Turnstone retained-edition regression."""
 import argparse
 import base64
 import hashlib
@@ -55,7 +54,6 @@ def serve(directory, openssl):
         blocks[base32(cid)] = payload
         return cid
     def folder(entries):
-        # UnixFS directory Data.Type = Directory. UnixFS links are ordered by name.
         links = [field(2, field(1, cid) + field(2, name.encode())) for name, cid in sorted(entries.items())]
         return block(0x70, b"".join(links) + field(1, field(1, 1)))
 

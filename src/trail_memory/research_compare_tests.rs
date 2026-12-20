@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::research::{Bridge, ClipAccess, Context, Target};
 use std::sync::Arc;
@@ -130,7 +128,6 @@ fn model_free_comparison_retained_capture_series_and_withdrawal() {
     assert!(error.contains("Right withdrawn"), "{error}");
     assert!(!error.contains("unavailable"), "{error}");
     std::mem::swap(&mut request.left, &mut request.right);
-    // The exact stored bytes become readable again only after explicit re-admission.
     bridge.project(context.clone());
     request.context = context;
     request.revision = bridge.context_revision().unwrap().1;

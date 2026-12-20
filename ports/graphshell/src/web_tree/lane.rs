@@ -1,34 +1,20 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product observations and actions for Mandrake on the tree page.
 use super::*;
 #[cfg(feature = "product")]
 mod link_attachment;
 mod link_paths;
 pub(super) mod overlay_observation;
 
-/// The tree page's half of the scenario lane.
 pub(super) struct TreeLane {
     pub(super) shared: Rc<Shared>,
     pub(super) errors: Vec<String>,
     pub(super) pointer: Option<(f32, f32)>,
-    /// Page px where the last `release-at` let go, for `drag-return`.
     pub(super) drop: Option<(f32, f32)>,
-    /// The same drop in world units, for `drag-return-world`.
     pub(super) drop_world: Option<(f32, f32)>,
     pub(super) camera_mark: Option<(f32, f32)>,
 }
 
-/// `layout-*` fields are a pairwise pass plus all-pairs hop distances, so a
-/// snapshot computes them only for graphs up to this size.
 const LAYOUT_STATS_LIMIT: usize = 512;
 
-/// The page's own accessibility instrument, `window.graphshellSemanticTree()`
-/// (loader.js), read as JSON (dynamics grammar plan, F68).
 fn semantic_tree() -> Option<serde_json::Value> {
     use wasm_bindgen::JsCast;
     let window = web_sys::window()?;
@@ -41,8 +27,6 @@ fn semantic_tree() -> Option<serde_json::Value> {
     serde_json::from_str(&text).ok()
 }
 
-/// The host dataset as the semantic tree tells it (S1): the labels of the
-/// "Relations" region's list items, and the text of the first alert.
 fn heard_dataset(tree: &serde_json::Value) -> (Vec<String>, Option<String>) {
     let field = |node: &serde_json::Value, name: &str| {
         node.get(name).and_then(|v| v.as_str()).map(str::to_owned)
@@ -78,8 +62,6 @@ fn heard_dataset(tree: &serde_json::Value) -> (Vec<String>, Option<String>) {
     (relations, alert)
 }
 
-/// The named region's list items and its status line, as the semantic tree
-/// tells them (S3's "History" region).
 fn heard_region(tree: &serde_json::Value, name: &str) -> (Vec<String>, Option<String>) {
     let field = |node: &serde_json::Value, key: &str| {
         node.get(key).and_then(|v| v.as_str()).map(str::to_owned)
@@ -113,16 +95,12 @@ fn heard_region(tree: &serde_json::Value, name: &str) -> (Vec<String>, Option<St
     (Vec::new(), None)
 }
 
-/// One item of the canvas slot as the semantic tree tells it: its name, its
-/// buttons' names, and how many of them carry a description.
 struct HeardItem {
     name: String,
     buttons: Vec<String>,
     described: usize,
 }
 
-/// The canvas slot in the page's semantic tree: the group named "... shown",
-/// and its items (F65, F67).
 fn heard_canvas(tree: &serde_json::Value) -> Option<(String, Vec<HeardItem>)> {
     let field = |node: &serde_json::Value, name: &str| {
         node.get(name).and_then(|v| v.as_str()).map(str::to_owned)
@@ -169,12 +147,10 @@ fn heard_canvas(tree: &serde_json::Value) -> Option<(String, Vec<HeardItem>)> {
     None
 }
 
-/// A CSS attribute value, quoted.
 fn css_string(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// The canvas leaf's painted rect in page px.
 fn leaf_rect(ctx: &AppCtx<'_, TreePage, Logic, Child>) -> Option<(f32, f32, f32, f32)> {
     let leaf = {
         let dom = ctx.runner.dom();
@@ -186,8 +162,6 @@ fn leaf_rect(ctx: &AppCtx<'_, TreePage, Logic, Child>) -> Option<(f32, f32, f32,
     ctx.painted_rect(leaf)
 }
 
-/// Source-backed observations for the isolated P4 fixture. This deliberately
-/// uses the same reader as the opened-link inspector and Canvas adapter.
 fn link_rest_fields(canvas: &Canvas, snapshot: ProbeSnapshot) -> ProbeSnapshot {
     use graphshell_host::mere_host::{
         LINK_REST_A1_ADDRESS, LINK_REST_A2_ADDRESS, LINK_REST_B1_ADDRESS, LINK_REST_B2_ADDRESS,
@@ -412,7 +386,6 @@ fn link_rest_fields(canvas: &Canvas, snapshot: ProbeSnapshot) -> ProbeSnapshot {
 }
 
 impl TreeLane {
-    /// The focused node's page point, for `press-focused`.
     fn focused_point(
         &self,
         ctx: &AppCtx<'_, TreePage, Logic, Child>,
@@ -427,7 +400,6 @@ impl TreeLane {
         Ok((left + x, top + y))
     }
 
-    /// The physics panel's and canvas's observations.
     fn physics_fields(
         &self,
         ctx: &AppCtx<'_, TreePage, Logic, Child>,
@@ -436,9 +408,6 @@ impl TreeLane {
         let page = ctx.runner.state();
         let canvas = self.shared.canvas.borrow();
         let choice = cartography::canvas::PhysicsChoice::live(&canvas);
-        // The authored grouping partition belongs to the grouped root. It is
-        // independent of Group pull (`choice.groups`) and the role target's
-        // group source, both of which can be edited on this panel.
         let grouping_partition = canvas
             .dynamics_spec()
             .ok()
@@ -469,7 +438,6 @@ impl TreeLane {
                 .collect::<Vec<_>>()
                 .join(",")
         };
-        // The overlay boxes greyed: those the picked law refuses.
         let disabled = {
             let projection = ctx.a11y_projection();
             let dom = ctx.runner.dom();
@@ -525,8 +493,6 @@ impl TreeLane {
             )
             .with_field("physics-kind-source", choice.kind.id())
             .with_field("physics-group-source", choice.groups.id())
-            // The Meaning channel (dynamics grammar plan, G2): what the next
-            // run computes on, and how many runs the page has made.
             .with_field("meaning-backend", canvas.meaning_backend().id())
             .with_field("meaning-runs", canvas.meaning_runs().to_string())
             .with_field("meaning-pending", canvas.meaning_pending().to_string())
@@ -606,9 +572,6 @@ impl TreeLane {
                     .map(|distance| format!("{distance:.0}"))
                     .unwrap_or_default(),
             )
-            // The drop distance on the first frame after a release that
-            // executed physics steps, and how many it executed: keyed to
-            // steps, not render frames.
             .with_field(
                 "drag-return-step",
                 self.shared
@@ -625,10 +588,6 @@ impl TreeLane {
                     .map(|distance| format!("{distance:.1}"))
                     .unwrap_or_default(),
             )
-            // The same world-unit distance divided by the ticks the stepped
-            // frame ran (`drag-return-steps`): a per-tick reading, the same
-            // quantity whether the frame ran 2 steps inline or folded 13
-            // ticks from a remote backend.
             .with_field(
                 "drag-return-tick-world",
                 self.shared
@@ -670,8 +629,6 @@ impl TreeLane {
                 }
             }
         } else {
-            // Past the all-pairs limit, spread and overlaps (same
-            // definition, a grid) still report; stretch does not.
             let stats = canvas.layout_stats_without_stretch();
             snapshot = snapshot
                 .with_field("layout-spread", format!("{:.0}", stats.spread))
@@ -680,12 +637,9 @@ impl TreeLane {
         for (name, value) in cartography::canvas::physics_controls::framing_fields(&canvas) {
             snapshot = snapshot.with_field(name, value);
         }
-        // The composing editors' controls, applied or not.
         for (name, value) in page.physics.observed() {
             snapshot = snapshot.with_field(name, value);
         }
-        // The GPU repulsion lane (P5c): whether the page has a device, and
-        // the lane's counts, the receipt's proof the device ran.
         let device = self.shared.physics_device.borrow();
         let lane = canvas.repulsion_stats().unwrap_or_default();
         snapshot = snapshot
@@ -714,7 +668,6 @@ impl TreeLane {
         snapshot
     }
 
-    /// The remote session's observations, named as the old page names them.
     #[cfg(feature = "remote")]
     fn remote_fields(
         &self,
@@ -819,8 +772,6 @@ impl TreeLane {
                 remote.form().draft.is_some().to_string(),
             )
             .with_field("action-status", remote.form().status.clone())
-            // What the board's slot tells a reader: each card's name and the
-            // rectangle it is painted in, leaf-local px.
             .with_field(
                 "board-nodes",
                 if self.shared.remote_shown.get() {
@@ -840,8 +791,6 @@ impl TreeLane {
             )
     }
 
-    /// `click-node <url>`: press and release over a node, through the host's
-    /// pointer path, so the pick runs as a real click's would.
     fn node_point(
         &self,
         ctx: &mut AppCtx<'_, TreePage, Logic, Child>,
@@ -1082,8 +1031,6 @@ impl Product for TreeLane {
                     && (offset.1 - size.1 as f32 / 2.0).abs() < 0.005)
                     .to_string()
             })
-            // Arrangement roles (dynamics grammar plan, G7): the recipe's role
-            // and how many settles Settled has recorded.
             .with_field("arrangement-role", canvas.arrangement_roles().default.id())
             .with_field("role-group-source", canvas.role_group_source().id())
             .with_field("effective-roles", {
@@ -1226,8 +1173,6 @@ impl Product for TreeLane {
             )
             .with_field("nodes", page.nodes.to_string())
             .with_field("source", page.source.clone())
-            // The host dataset (S1): its state, the edges the canvas draws,
-            // and what a reader reaches of its relations or its refusal.
             .with_field("dataset", page.dataset.state())
             .with_field(
                 "dataset-error",
@@ -1240,7 +1185,6 @@ impl Product for TreeLane {
                 "edges",
                 canvas.graph().projected_relations().count().to_string(),
             )
-            // The host history (S3): which checkpoint shows, and its changes.
             .with_field(
                 "history-checkpoints",
                 page.history
@@ -1268,7 +1212,6 @@ impl Product for TreeLane {
                     .and_then(|hosted| hosted.error.clone())
                     .unwrap_or_default(),
             )
-            // The page's gestures and motion preference.
             .with_field("reduced-motion", self.shared.reduced_motion().to_string())
             .with_field("gesture", self.shared.gestures.borrow().probe.clone())
             .with_field("wheel-mode", self.shared.wheel_mode.get().name())
@@ -1287,9 +1230,6 @@ impl Product for TreeLane {
                 "gpu-timed",
                 self.shared.timing.borrow().gpu_timed().to_string(),
             );
-        // What a screen reader reaches of the canvas, read from the page's
-        // own semantic tree, and the keyboard move (dynamics grammar plan,
-        // F65 to F68).
         let tree = semantic_tree();
         let (heard_relations, heard_alert) = tree.as_ref().map(heard_dataset).unwrap_or_default();
         let heard = tree.as_ref().and_then(heard_canvas);
@@ -1381,8 +1321,6 @@ impl Product for TreeLane {
         let snapshot = ordinary_link_paths::fields(page, snapshot);
         #[cfg(feature = "product")]
         let snapshot = link_attachment::fields(page, snapshot);
-        // Host-boundary receipts come from the existing validated loader and
-        // Tabard adapter. Missing evidence stays absent, never a passing default.
         let snapshot = [
             "appearance-owner",
             "appearance-theme",
@@ -1411,9 +1349,6 @@ impl Product for TreeLane {
         });
         #[cfg(feature = "product")]
         if let Some(product) = &page.product {
-            // Detail observations describe the selected node. Before selection,
-            // observe the faces actually on the canvas rather than conflating
-            // an absent detail selection with an absent representation.
             let face = if let Some(id) = product.selected {
                 canvas
                     .graph()
@@ -1521,7 +1456,6 @@ impl Product for TreeLane {
         snapshot
     }
 
-    /// `timing start <label>` and `timing stop`, and `click-node <url>`.
     fn app_step(
         &mut self,
         ctx: &mut AppCtx<'_, TreePage, Logic, Child>,
@@ -1550,8 +1484,6 @@ impl Product for TreeLane {
             return result;
         }
         match verb {
-            // Translate the original explicit focus fixture without activating
-            // the target. Subsequent keys still traverse shared host input.
             "focus-retained" | "hover-retained" | "secondary-retained" | "hold-retained"
             | "release-retained" => {
                 let (head, label) = rest.split_once(' ').unwrap_or((rest, ""));
@@ -1632,10 +1564,6 @@ impl Product for TreeLane {
                 ctx.pointer.push(pointer);
                 Ok(())
             },
-            // The browser instrument cannot operate an empty chooser. Exercise
-            // the platform cancel event through the real chooser listener,
-            // including its pending FileAnswer and the retained callback target.
-            // This is a DOM-event fixture, not proof of the OS dialog's Cancel.
             "cancel-file-choice" => {
                 let input = super::super::document()?
                     .get_element_by_id("cambium-file-input")
@@ -1658,8 +1586,6 @@ impl Product for TreeLane {
                     }
                 })
             },
-            // `log-layout <label>`: room by mass now and where the law
-            // started, into the receipt.
             "log-layout" => {
                 let canvas = self.shared.canvas.borrow();
                 let start = ctx.runner.state().physics.law_start;
@@ -1672,9 +1598,6 @@ impl Product for TreeLane {
                 );
                 Ok(())
             },
-            // `log-physics <label>`: the layout's signature and the GPU
-            // lane's counts into the receipt, so a run can be read without
-            // a failing assert to show the values.
             "log-physics" => {
                 let canvas = self.shared.canvas.borrow();
                 let stats = canvas.layout_stats_without_stretch();
@@ -1715,8 +1638,6 @@ impl Product for TreeLane {
                 ));
                 Ok(())
             },
-            // `log-pace <label>`: the speed dial's budget and every
-            // window's worst frame into the receipt.
             "log-pace" => {
                 let line = super::speed::pace_line(
                     rest.trim(),
@@ -1726,8 +1647,6 @@ impl Product for TreeLane {
                 self.shared.physics_log.borrow_mut().push(line);
                 Ok(())
             },
-            // `mark-pace <label>`: the effective speed now, for a later
-            // comparison on the same page.
             "mark-pace" => {
                 let line = super::speed::mark_line(
                     rest.trim(),
@@ -1737,14 +1656,11 @@ impl Product for TreeLane {
                 self.shared.physics_log.borrow_mut().push(line);
                 Ok(())
             },
-            // `log-intervals <label>`: the frame intervals the display
-            // period is read from, into the receipt.
             "log-intervals" => {
                 let line = super::speed::intervals_line(rest.trim(), &self.shared);
                 self.shared.physics_log.borrow_mut().push(line);
                 Ok(())
             },
-            // `set-zoom <z>`: the zoom exactly, about the canvas centre.
             "set-zoom" => {
                 let zoom = rest.trim().parse().map_err(|_| "set-zoom wants a number")?;
                 let size = self.shared.size.get();
@@ -1752,8 +1668,6 @@ impl Product for TreeLane {
                 self.shared.dirty.set(true);
                 Ok(())
             },
-            // `measure-faces <label>`: each face in view against its drawn
-            // body, into the snapshot and the receipt.
             "measure-faces" => {
                 let faces = cartography::canvas::face_alignment::FaceAlignment::measure(
                     &*self.shared.canvas.borrow(),
@@ -1766,9 +1680,6 @@ impl Product for TreeLane {
                     .push(faces.line(rest.trim()));
                 Ok(())
             },
-            // `reader-click <item> | <button>`: press a canvas item's button
-            // in the accessibility mirror, as a screen reader's activation
-            // does: a click on the mirror element (F65, F66).
             "reader-click" => {
                 use wasm_bindgen::JsCast;
                 let (item, button) = rest
@@ -1800,8 +1711,6 @@ impl Product for TreeLane {
                         let element = element
                             .dyn_into::<web_sys::HtmlElement>()
                             .map_err(|_| "reader-click: not an element")?;
-                        // From the event loop, as a reader's click arrives: the
-                        // mirror's listener takes the host, which this step holds.
                         let click = wasm_bindgen::closure::Closure::once_into_js(move || {
                             element.click();
                         });
@@ -1911,9 +1820,6 @@ impl Product for TreeLane {
                 ctx.pointer.push(HostPointer::Release(x, y));
                 Ok(())
             },
-            // Pick a source-owned P4 appearance through the ordinary canvas
-            // pointer route. The stratum offset selects one of the two
-            // parallel strokes when both are present on the same surfaces.
             "click-link-path" => link_paths::click(self, ctx, rest),
             #[cfg(feature = "product")]
             "link-attachment-profile" => {
@@ -1968,9 +1874,6 @@ impl Product for TreeLane {
                     } else {
                         1.0
                     };
-                    // The renderer offsets strata by 3 world units. Two more
-                    // screen units put this pointer closer to the chosen line
-                    // so nearest-segment picking selects this stratum.
                     let offset = 3.0 * canvas.camera().zoom + 2.0;
                     let point = (
                         (x1 + x2) * 0.5 - dy / length * direction * offset,
@@ -2010,9 +1913,6 @@ impl Product for TreeLane {
                 ctx.pointer.push(HostPointer::Moved(point.0, point.1));
                 Ok(())
             },
-            // The same move in world units, so a receipt's gesture means the
-            // same distance to the law at any zoom; at zoom 1 it is `move-by`
-            // (ruled 2026-10-04, "Measure in world units").
             "move-by-world" => {
                 let args: Vec<f32> = rest
                     .split_whitespace()
@@ -2037,7 +1937,6 @@ impl Product for TreeLane {
             "release-at" => {
                 let point = self.pointer.take().ok_or("release-at without a press")?;
                 self.drop = Some(point);
-                // Watch for the first stepped frame after the release.
                 let (left, top, _, _) = leaf_rect(ctx).ok_or("the canvas leaf is not painted")?;
                 self.shared
                     .release_watch
@@ -2054,9 +1953,6 @@ impl Product for TreeLane {
                 ctx.pointer.push(HostPointer::Release(point.0, point.1));
                 Ok(())
             },
-            // `reveal <role:name|.class> [text]`: scroll the first match into
-            // view in its scrolling ancestors, as a click would, without
-            // pressing it, so a capture can show a scrolled state.
             "reveal" => {
                 let (head, text) = rest.trim().split_once(' ').unwrap_or((rest.trim(), ""));
                 let mut selector = if let Some(role) = head.strip_prefix("role:") {
@@ -2083,9 +1979,6 @@ impl Product for TreeLane {
                 ctx.scroll_into_view(node, cambium_rootstock::ScrollAlign::Nearest);
                 Ok(())
             },
-            // `center-node <url>`: bring a node into view by panning the camera
-            // so it sits at the canvas centre. Zoom is kept, so screen-px
-            // distances keep their meaning; the layout is untouched.
             "center-node" => {
                 let url = rest.trim();
                 let mut canvas = self.shared.canvas.borrow_mut();
@@ -2104,7 +1997,6 @@ impl Product for TreeLane {
                 self.shared.dirty.set(true);
                 Ok(())
             },
-            // The drag gesture from the selected node: press where it is drawn.
             "press-focused" => {
                 let point = self.focused_point(ctx)?;
                 self.pointer = Some(point);
@@ -2116,8 +2008,6 @@ impl Product for TreeLane {
                 ctx.pointer.push(HostPointer::Press(point.0, point.1));
                 Ok(())
             },
-            // `add-node <x> <y> <url>`: the empty-space add gesture at a
-            // canvas-local point the receipt picks.
             "add-node" => {
                 let mut words = rest.split_whitespace();
                 let (Some(x), Some(y), Some(url), None) =
@@ -2155,8 +2045,6 @@ impl Product for TreeLane {
                     );
                 },
             };
-            // Selector holds one attribute predicate. Use the independent
-            // accessible-name filter for the action so the exact ID survives.
             let action_label = match action {
                 "inspect" => "Inspect assertion",
                 "hide" => "Hide this assertion from the view",
@@ -2271,7 +2159,6 @@ impl Product for TreeLane {
         Some(outcome)
     }
 
-    /// Events emitted by the same command owners as the visible controls.
     fn drain_events(&mut self, _ctx: &mut mandrake::Ctx<'_, Self>) -> Vec<String> {
         let mut events = std::mem::take(&mut *self.shared.events.borrow_mut());
         #[cfg(feature = "remote")]
@@ -2279,9 +2166,6 @@ impl Product for TreeLane {
         events
     }
 
-    /// Busy while a capture is pending, a remote answer is still to come, the
-    /// local canvas moves while it is the one shown, or a timing window's GPU
-    /// times are out ("Moving counts only when local is shown").
     fn busy_mut(
         &mut self,
         ctx: &mut AppCtx<'_, TreePage, Logic, Child>,
@@ -2293,8 +2177,6 @@ impl Product for TreeLane {
         let local_shown = ctx.runner.state().session == remote::Session::Local;
         #[cfg(not(feature = "remote"))]
         let local_shown = true;
-        // A hidden canvas cannot advance its last motion flag. Workbench
-        // waits still need workspace store writes to finish before reopening.
         let canvas_shown = local_shown
             && leaf_rect(ctx).is_some_and(|(_, _, width, height)| width > 0. && height > 0.);
         #[cfg(feature = "product")]
@@ -2378,7 +2260,6 @@ impl Product for TreeLane {
     }
 }
 
-/// Read actual authority/model/canvas owners once at canonical completion.
 #[cfg(feature = "product")]
 fn owner_receipt(page: &TreePage) -> serde_json::Value {
     let actual = page.product.as_ref().and_then(|p| p.actual_session());

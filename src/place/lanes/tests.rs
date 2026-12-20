@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -39,20 +36,13 @@ use moot_port::coop;
 
 use crate::place::worker::GRAPH_STORE;
 
-/// How long a test waits for an answer the worker must give. Generous,
-/// since a full parallel suite can stall a worker for seconds; a
-/// passing run never waits it out.
 const ANSWER: Duration = Duration::from_secs(60);
 
-/// A founder's own carrier with gossip mounted, for tests that host lanes by
-/// hand.
 async fn gossip_host(seed: &[u8; 32]) -> Result<IrohOverlay, transport::TransportError> {
     let carrier = IrohTransport::builder_from_seed_ref(seed).bind().await?;
     IrohOverlay::builder().gossip().mount(Arc::new(carrier)).await
 }
 
-/// One founder, live and serving a vault, plus the envelope a joiner was
-/// admitted with. The founder half of both projection tests.
 struct ServedFounder {
     root: std::path::PathBuf,
     vault: std::path::PathBuf,
@@ -66,16 +56,8 @@ struct ServedFounder {
     guest: std::path::PathBuf,
 }
 
-/// Classifies every operation revoked, so a projection names each by id.
 struct EveryOperation;
 
-/// K3 of the coop lifecycle parity plan: the place worker driving
-/// `moot_port::coop`'s shared conformance harness over its own founder
-/// and member workers, render-free. Both run the system clock rather
-/// than the fixed clock most of this file's tests use, so a short-lived
-/// grant expires for real -- matching Turnstone's declared
-/// [`coop::Clock::System`], where the fixture instead drives a clock it
-/// owns.
 struct ConformanceDriver {
     founder: (
         armillary::ActorHandle<PlaceWorkerCommand>,
@@ -94,19 +76,8 @@ struct ConformanceDriver {
     )>,
     invite: Option<Box<crate::place::invite::PlaceInviteV1>>,
     grant_expires_at_ms: Option<u64>,
-    /// This profile's last-refreshed retained view, `None` before join
-    /// and after leave. Standing in for `PlaceState::Offline`'s
-    /// snapshot the way the app itself holds it.
     snapshot: Option<crate::place::OfflinePlaceSnapshot>,
-    /// Set by `leave`, cleared by `join`/`rejoin`. Standing in for
-    /// `PlaceState::Left`'s retained summary the way the app builds it
-    /// in `finish_leave_place`.
     left: Option<crate::place::PlaceLeftSummary>,
-    /// The clock reading `report()` carries. Refreshed only by a step
-    /// that actually re-reads standing, so a duplicate delivery that
-    /// changes no retained state also reports no clock tick -- the same
-    /// "as of last refresh" story every other snapshot field already
-    /// tells.
     now_ms: u64,
     next_request: u64,
 }

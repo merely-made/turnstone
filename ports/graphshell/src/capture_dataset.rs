@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Browser capture's graph, disclosed as a host dataset.
-//!
-//! [`crate::capture`] lands captured visits as page nodes carrying the
-//! [`BROWSER_HISTORY_FACET`]. This reads those nodes and the document relations
-//! the facet holds back out of a [`MereHost`] and discloses them as a
-//! `scenomise.host-dataset/v1` envelope, the input the read-only Graphshell
-//! viewer mounts. Pages become occurrences; each directed pair of pages a
-//! relation kind joins becomes one relationship, with its encounter count in
-//! the explanation. Nodes without the facet are not browsing and are left out.
-
 use std::collections::BTreeMap;
 
 use graphshell_host::mere_host::MereHost;
@@ -30,24 +14,16 @@ use crate::capture::{
     BROWSER_HISTORY_FACET, BrowserHistoryFacetV1, BrowserRelationKind, CaptureError,
 };
 
-/// The adapter named by each page occurrence's source reference.
 pub const PAGE_ADAPTER: &str = "turnstone.browser-page/v1";
-/// The adapter named by each relationship's evidence.
 pub const RELATION_ADAPTER: &str = "turnstone.browser-relation/v1";
-/// The method each relationship's provenance records.
 pub const RELATION_METHOD: &str = "turnstone.browser-capture";
 
-/// What the disclosure is called and where it says it came from.
 #[derive(Clone, Debug)]
 pub struct CaptureDisclosure {
-    /// The source binding's resource, such as a named trail.
     pub resource: String,
-    /// Who ran the capture, as provenance records it.
     pub provider: String,
 }
 
-/// The occurrence id a captured page discloses: its address without the
-/// scheme, so ids stay readable and distinct pages stay distinct.
 pub fn occurrence_id(url: &str) -> String {
     url.split_once("://")
         .map_or(url, |(_, rest)| rest)
@@ -77,7 +53,6 @@ fn text(value: impl Into<String>) -> ProjectionValue {
     ProjectionValue::Text(value.into())
 }
 
-/// Disclose every captured page on `host` and the relations between them.
 pub fn capture_host_dataset<B: Backend>(
     host: &MereHost<B>,
     disclosure: &CaptureDisclosure,
@@ -93,8 +68,6 @@ pub fn capture_host_dataset<B: Backend>(
         pages.insert(url.to_owned(), facet);
     }
 
-    // One relationship per (from, to, kind), counting its encounters. Both
-    // ends must be disclosed pages; a relation to a forgotten page is dropped.
     let mut pairs: BTreeMap<(String, String, &'static str), (BrowserRelationKind, u64)> =
         BTreeMap::new();
     for facet in pages.values() {
@@ -148,8 +121,6 @@ pub fn capture_host_dataset<B: Backend>(
                 .clone()
                 .filter(|title| !title.trim().is_empty())
                 .unwrap_or_else(|| url.clone());
-            // The address stays in `page_url`; prose next to it would run
-            // its punctuation into the link a reader or scanner extracts.
             let summary = format!(
                 "Visited {} time{} in this capture.",
                 facet.visit_count,
@@ -190,7 +161,6 @@ pub fn capture_host_dataset<B: Backend>(
                 to_occurrence: occurrence_id(&to),
                 kind: kind_slug(kind).into(),
                 label: kind_label(kind).into(),
-                // The viewer prints the label and both ends beside this.
                 explanation: format!(
                     "Turnstone's browser capture recorded {count} encounter{}.",
                     if count == 1 { "" } else { "s" },
@@ -274,7 +244,6 @@ mod tests {
                 },
             )
             .unwrap();
-            // The fixture host's own nodes carry no capture facet.
             let ids: Vec<_> = envelope
                 .dataset
                 .occurrences
@@ -288,7 +257,6 @@ mod tests {
             assert_eq!(relation.to_occurrence, "example.net/to");
             assert_eq!(relation.kind, "followed_link");
 
-            // It round-trips through the viewer's own reader and graph view.
             let json = serde_json::to_string(&envelope).unwrap();
             let parsed = scenomise::host_dataset::parse_host_dataset(&json).unwrap();
             let view = crate::host_dataset_view::host_dataset_view(&parsed).unwrap();

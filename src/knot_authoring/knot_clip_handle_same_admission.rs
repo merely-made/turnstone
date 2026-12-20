@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotClipHandle {
@@ -8,13 +5,11 @@ impl KnotClipHandle {
         self.same_endpoint(other) && self.expected_base == other.expected_base
     }
 
-    /// Sign each accepted clip as an edition (release log R7).
     pub fn with_signing(mut self, signing: Arc<ClipSigning>) -> Self {
         self.signing = Some(signing);
         self
     }
 
-    /// The signer, to read what it issued.
     pub fn signing(&self) -> Option<&Arc<ClipSigning>> {
         self.signing.as_ref()
     }

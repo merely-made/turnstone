@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The caption buttons keep the toolbar commands' 30px box and 2px gap.
 const CAPTION_BUTTON_WIDTH: f32 = 30.0;
 const CAPTION_GAP: f32 = 2.0;
 

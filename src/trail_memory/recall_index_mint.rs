@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The recall mint is `eidetic_search::recall_mint::MintedRecall`; this holds
-//! the timing receipt Turnstone takes around it.
-
 use super::*;
 
-/// Times the mint's phases. Eidetic reads no clock, so the host takes the
-/// instants as each phase reports done.
 struct PhaseTimer {
     last: Instant,
     page_table: Duration,
@@ -31,8 +23,6 @@ impl MintObserver for PhaseTimer {
 }
 
 impl RecallIndex {
-    /// The mint takes no [`RecallConfig`]: both lanes are minted whole and the
-    /// only live setting left, the frecency weight, applies at fusion time.
     pub(super) fn mint(
         dir: &Path,
         traces: &[BrowsingTrace],
@@ -59,7 +49,6 @@ impl RecallIndex {
             corpus_bytes: counts.corpus_bytes,
             lexical: timer.lexical,
             frecency: timer.frecency,
-            // Includes the corpus walk that precedes the page table.
             page_table: timer.page_table,
             candidates: timer.candidates,
             candidate_bytes: counts.candidate_bytes,
@@ -73,7 +62,6 @@ impl RecallIndex {
         })
     }
 
-    /// Answer a typed query.
     pub(super) fn search(
         &self,
         query: &str,
@@ -94,14 +82,11 @@ impl RecallIndex {
             .map_err(|err| format!("search: {err}"))
     }
 
-    /// Pages the typed text could mean, best-frecency first.
     #[cfg(test)]
     pub(super) fn frecency_urls(&self, query: &str, limit: usize) -> Vec<String> {
         self.minted.frecency_urls(query, limit)
     }
 
-    /// Every page's frecency score, keyed by the address a hit opens, for the
-    /// harnesses that rank them against another browser's.
     #[cfg(test)]
     pub(super) fn frecency_scores(
         &self,

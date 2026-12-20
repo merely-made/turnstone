@@ -1,20 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Drop for Shell {
     fn drop(&mut self) {
-        // Close fetch ingress and give cancelled requests time to join before
-        // the shell releases its update receiver and session state.
         self.fetch_handle
             .close_and_join(std::time::Duration::from_millis(1500));
         self.retire_all_page_drags();
         self.close_native_frame_workers();
         self.clip_owner.close();
-        // Driver drop cancels and joins its worker. Keep App's session writer
-        // leases alive until that join completes, including unwind paths;
-        // normal window close persists shutdown before removing the window.
         drop(self.alembic_workshop.take());
         if let Some(binding) = self.custody_binding.take() {
             binding.bound.retire();
@@ -37,8 +29,6 @@ impl Drop for Shell {
 }
 
 impl Shell {
-    /// Cancel host publication, then retire all completion workers while their
-    /// devices and windows are still owned. Also used when the shell unwinds.
     pub(super) fn close_native_frame_workers(&mut self) {
         self.cancel_native_frames("host shutting down");
         let mut owners = Vec::new();

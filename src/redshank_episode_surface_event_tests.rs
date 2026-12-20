@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 #[test]
 fn redshank_session_routes_typed_draft_and_note_privacy() {
     use cambium::{Key, KeyEvent, ResolvedSurfaceEvent};

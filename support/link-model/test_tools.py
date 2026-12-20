@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Controls for the split verifiers and caller-owned qualification site."""
 import base64
 from functools import partial
 import hashlib
@@ -96,7 +89,6 @@ class Tools(unittest.TestCase):
                     self.assertEqual(response.status, 204)
                 self.assertEqual((output / 'p7/image.png').read_bytes(), b'capture bytes')
                 self.assertEqual(json.loads((output / 'p7/result.json').read_text())['scenario']['state'], 'ok')
-                # A new server invocation must not reuse the collected directory.
                 retry = subprocess.run([sys.executable, str(Path(__file__).with_name('qualification_server.py')),
                                         '--site', str(site), '--package', str(package),
                                         '--output', str(output), '--port', '0'], capture_output=True, timeout=10)

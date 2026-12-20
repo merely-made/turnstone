@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Recall never displaces what the line already commits to: with an
-/// address-shaped needle, the go row keeps the first-committed position and
-/// the recalled pages sit under it.
 #[test]
 fn recall_never_outranks_the_typed_address() {
     let mut app = App::test_stub();
@@ -34,8 +28,6 @@ fn recall_never_outranks_the_typed_address() {
     assert!(go < recalled, "the typed address commits first: {rows:?}");
 }
 
-/// A late answer to text the user has typed past is dropped: the lane can
-/// never show hits for a needle that is no longer in the line.
 #[test]
 fn superseded_recall_answers_drop() {
     let mut app = App::test_stub();
@@ -61,9 +53,6 @@ fn superseded_recall_answers_drop() {
     );
 }
 
-/// The lane's footing inside the configured row budget: a graph full of
-/// matches displaces its least-recent node rows rather than swallowing every
-/// recalled page, and the total still honors the setting.
 #[test]
 fn recall_keeps_a_footing_inside_the_row_budget() {
     let mut state = crate::ui::OmnibarState {
@@ -105,8 +94,6 @@ fn recall_keeps_a_footing_inside_the_row_budget() {
     );
 }
 
-/// The `>` actions lane searches intents, not pages: it asks for no recall,
-/// and a needle narrowed below the floor drops the cached hits.
 #[test]
 fn the_actions_lane_and_short_needles_never_recall() {
     let mut app = App::test_stub();
@@ -149,9 +136,6 @@ fn the_actions_lane_and_short_needles_never_recall() {
     );
 }
 
-/// The row count is the configured maximum clamped by the window: a tall
-/// window offers the whole setting, a short one offers what fits, and an
-/// explicit setting is never raised by geometry.
 #[test]
 fn the_row_count_follows_the_viewport_under_the_configured_ceiling() {
     use crate::panes::ChromePlacement;
@@ -163,8 +147,6 @@ fn the_row_count_follows_the_viewport_under_the_configured_ceiling() {
         "a tall window offers the whole configured maximum"
     );
 
-    // Use the actual card and font geometry. On this Mac the 24px rows
-    // and 48px card chrome legitimately fit ten rows in the old 400px case.
     let (row_height, card_chrome_height) = crate::ui::ordinary_chrome_row_metrics(1.0);
     assert!(row_height.is_finite() && row_height > 0.0);
     assert!(card_chrome_height.is_finite() && card_chrome_height > 0.0);
@@ -179,9 +161,6 @@ fn the_row_count_follows_the_viewport_under_the_configured_ceiling() {
     let cramped = visible_row_limit(10, &ChromePlacement::Overlay, 120.0, 1.0);
     assert_eq!(cramped, 3, "a window with no room still offers the floor");
 
-    // Zoom only bites once the rows stop fitting: a 1080px window still has
-    // room for the whole ceiling at 2.5x, so compare inside a window where
-    // the text size is what runs out of room.
     let plain = visible_row_limit(10, &ChromePlacement::Overlay, 600.0, 1.0);
     let zoomed = visible_row_limit(10, &ChromePlacement::Overlay, 600.0, 2.5);
     assert!(

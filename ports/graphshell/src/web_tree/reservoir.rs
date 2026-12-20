@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The ordinary shared mere component beside the selected resident graph.
 use super::*;
 pub(super) fn view(page: &TreePage) -> Option<Child> {
     let remote = page.shared.remote.borrow();

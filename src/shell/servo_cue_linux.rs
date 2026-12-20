@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Completed Servo GL snapshots enter Cue as move-owned DMA-BUF frames.
 use inker::cue_browser::FrameReader;
 use inker::{NativeTextureHandle, SurfaceSyncHandle, SurfaceTextureFormat};
 use wgpu_cue::webcue::{self, *};
@@ -61,9 +59,6 @@ pub(crate) fn frame_reader(_device: wgpu::Device, _queue: wgpu::Queue) -> FrameR
     })
 }
 
-/// Provision the primary/lens/producer device once, with native Vulkan import
-/// extensions enabled before any renderer is constructed. This is boot-time
-/// device creation; ordinary import and presentation never wait for completion.
 pub(crate) fn boot_render_core(
     options: netrender::NetrenderOptions,
 ) -> std::result::Result<genet_render_host::RenderCore, String> {

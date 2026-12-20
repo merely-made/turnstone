@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use super::{DetailRow, DetailSection, PinnedValidation, ValidationEvidence, schema};
@@ -204,8 +201,6 @@ fn explains(quad: &Quad, finding: &mere_shacl::Finding, shapes: &Graph) -> bool 
     else {
         return false;
     };
-    // SHACL results for a property reference the property shape; its parent
-    // node shape may carry the selector that admitted the focus.
     let mut owners = HashSet::from([shape]);
     loop {
         let old = owners.len();

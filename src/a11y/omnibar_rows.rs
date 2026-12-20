@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The open omnibar's suggestion rows, each a button that commits it, with a
-/// Keep or Drop button beside each command in the `>` lane. Both run through
-/// the same actions a click does. The install review projects on its own.
 pub(super) fn omnibar_rows(app: &App) -> Vec<(String, Node, Option<A11yRoute>)> {
     if !app.omnibar.open {
         return Vec::new();

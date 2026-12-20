@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use cambium_rootstock::TextureProducer;
 
@@ -203,7 +198,6 @@ fn readonly_tests_producer_actions_keep_owner_identity_and_reject_retired_source
             .any(|node| node.key == target.0)
     );
     assert_eq!(slot.borrow().semantic_keys, keys);
-    // Activation resolves against the owner without a priming semantic read.
     let mut unobserved = ContentProducer::new(slot.clone(), 93);
     assert_eq!(unobserved.act_checked(target.0, &target.1, Some(&old_token)), cambium_rootstock::ProducerActionDispatch::Dispatched);
     let effects = host.get(access).unwrap().borrow_mut().take_effects();
@@ -769,8 +763,6 @@ fn content_view_cancel_with_auxiliary_button_retires_actual_genet_press_before_r
         assert!(runner.pointer_capture().is_none());
     }
     host.release();
-    // A late document-level release must also find the actual Genet press
-    // retired. Runner capture retirement alone cannot establish this fence.
     slot.borrow_mut().input(SessionInput::PointerButton {
         x: point.x,
         y: point.y,

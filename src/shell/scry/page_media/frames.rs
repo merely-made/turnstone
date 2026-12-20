@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Private selection listener in each frame of this WebView. Chromium puts
-//! cross-site frames in separate renderer targets; WebView2 delivers those
-//! targets' events on the same UI thread, tagged with the target session.
 use super::*;
 use webview2_com::{
     DevToolsProtocolEventReceivedEventHandler,
@@ -69,7 +63,6 @@ pub(super) fn call(
     ));
     let method = CoTaskMemPWSTR::from(method);
     let params = CoTaskMemPWSTR::from(params.to_string().as_str());
-    // The WebView retains callback. All COM invocations stay on its UI apartment.
     unsafe {
         if session.is_empty() {
             web.CallDevToolsProtocolMethod(
@@ -119,9 +112,6 @@ fn configure(web: &ICoreWebView2, session: &str) {
     }
 }
 
-// Runtime.enable announces existing documents and future same-process child
-// navigations. The default world only identifies the frame; the listener is
-// evaluated exclusively in its named isolated world, using a non-recycled ID.
 fn initialize_context(web: &ICoreWebView2, session: &str, context: &Value) {
     let kind = context.pointer("/auxData/type").and_then(Value::as_str);
     let (method, params) = match kind {
@@ -209,7 +199,6 @@ impl Frames {
 
     fn event(&mut self, event: &str, session: &str, data: &Value) -> Option<String> {
         tracing::debug!(%event, child = !session.is_empty(), world = ?data.pointer("/context/name"), "page player event");
-        // Ignore targets attached by other DevTools consumers or non-iframe targets.
         if !session.is_empty() && !self.parents.contains_key(session) {
             return None;
         }
@@ -384,7 +373,6 @@ mod tests {
             "frame-session",
             &replacement,
         );
-        // A recycled numeric ID without another real click never rebinds the take.
         assert_eq!(frames.selected.as_ref().unwrap().context, "old");
         frames.event("Runtime.bindingCalled", "frame-session", &click);
         assert_eq!(frames.selected.as_ref().unwrap().context, "new");

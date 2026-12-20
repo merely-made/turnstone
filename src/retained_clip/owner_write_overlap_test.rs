@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -193,8 +190,6 @@ fn acknowledged_write_process_child() {
         .into_inner()
         .unwrap();
     std::fs::write(root.join("ack.json"), serde_json::to_vec(&id).unwrap()).unwrap();
-    // Bypass ordinary Rust destructors: only an acknowledged worker sync can
-    // have completed before this child exits. OS/page-cache survival is not a power-loss test.
     std::process::exit(0);
 }
 

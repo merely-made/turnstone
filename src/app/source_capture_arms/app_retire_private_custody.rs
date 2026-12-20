@@ -1,18 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Drop private projections and invalidate every queued source reply before
-    /// the Shell drains its actors. Durable records remain for explicit reopen.
     pub(crate) fn retire_private_custody(&mut self) -> Vec<Effect> {
         self.clear_private_research();
         self.source_capture_generation = uuid::Uuid::new_v4();
         self.identity = None;
         self.catalogue_open = None;
-        // Derived catalogue labels and unfinished disclosure prompts belong to
-        // the retired identity, even when they were already in the palette.
         let catalogue_ui = matches!(
             self.omnibar.mode,
             crate::ui::OmnibarMode::CatalogueSites { .. }

@@ -1,4 +1,3 @@
-# Scene and codicil entry points belong to the retained product tree.
 click role:button Scenes and transfers
 click role:button Save scene
 settle 3

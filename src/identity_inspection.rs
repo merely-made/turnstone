@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product-side identity inspection for one explicitly kept page capture.
-//!
-//! This module keeps the browser's acquisition, capture binding, and display
-//! states separate from Mere's document and relationship checks.
-
 use crate::saved_sources::KeptSource;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -16,12 +8,9 @@ pub(crate) const MAX_CONTROLLER_BYTES: usize = MAX_DOCUMENT_BYTES;
 pub(crate) const DOCUMENT_KEY_PREFIX: &str = "identity-document/v1/";
 pub const ALSO_KNOWN_AS_IRI: &str = "https://www.w3.org/ns/activitystreams#alsoKnownAs";
 
-/// The identity document requested by one explicit Inspect action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DocumentKind {
-    /// A DID Core controller document used to validate a `did:web` subject.
     DidController,
-    /// The HTTPS representation of a WebID profile, retrieved without its fragment.
     WebIdProfile,
 }
 impl DocumentKind {
@@ -33,50 +22,26 @@ impl DocumentKind {
     }
 }
 
-/// A bounded, host-acquired identity document. The subject retains its exact
-/// identifier; a WebID fragment is removed only from the requested URL.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AcquiredDocument {
-    /// Hash of the kept source capture that selected this document.
     pub source_capture_hash: String,
-    /// Document route used for this acquisition.
     pub kind: DocumentKind,
-    /// Full DID or WebID, including a WebID fragment.
     pub subject: String,
-    /// Initial HTTPS URL sent to Fetch.
     pub requested_url: String,
-    /// Final same-origin HTTPS URL after redirects.
     pub response_url: String,
-    /// Response media type, if present.
     pub content_type: Option<String>,
-    /// Unix time in milliseconds when the response was acquired.
     pub acquired_at_ms: u64,
-    /// BLAKE3 digest of the exact response body bytes.
     pub body_hash: String,
-    /// Exact response body bytes.
     pub body: Vec<u8>,
 }
 
-/// Host policy for one identity-document request.
 #[derive(Clone, Copy, Debug)]
 pub struct AcquisitionPolicy {
-    /// Maximum decoded response body size.
     pub max_response_bytes: usize,
-    /// Maximum Fetch redirects for this request.
     pub max_redirects: u32,
-    /// Wall-clock limit covering redirects and body reading.
     pub timeout: std::time::Duration,
 }
 
-/// Fetch one DID controller or WebID profile through an anonymous, isolated
-/// Fetch context. Every redirect hop must remain on the original HTTPS origin.
-/// The caller supplies the host transport so tests and native hosts can apply
-/// their own wire implementation without sharing page cookies.
-///
-/// # Errors
-///
-/// Returns an error for invalid subjects, non-HTTPS or cross-origin redirects,
-/// unsuccessful responses, oversized bodies, transport failures, or timeouts.
 pub async fn acquire_document(
     kind: DocumentKind,
     subject: &str,
@@ -173,13 +138,6 @@ impl netfetcher::Transport for CheckedTransport {
     }
 }
 
-/// Map a WebID to its HTTPS retrieval address while preserving its full IRI
-/// separately as the RDF subject.
-///
-/// # Errors
-///
-/// Returns an error if the WebID is malformed, not HTTPS, or contains user
-/// information.
 pub fn webid_profile_url(webid: &str) -> Result<url::Url, String> {
     let mut url = url::Url::parse(webid).map_err(|error| error.to_string())?;
     if url.scheme() != "https"
@@ -193,12 +151,6 @@ pub fn webid_profile_url(webid: &str) -> Result<url::Url, String> {
     Ok(url)
 }
 
-/// Map a `did:web` identifier to its controller document's HTTPS address.
-///
-/// # Errors
-///
-/// Returns an error when the DID is malformed or outside Mere's supported
-/// `did:web` URL profile.
 pub fn did_web_controller_url(did: &str) -> Result<url::Url, String> {
     mere::identity::did_web_document_url(did).map_err(|error| error.to_string())
 }

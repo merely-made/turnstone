@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Missing means the original all-effective default. An unreadable saved
-/// choice must not silently broaden the search on restart.
 pub(crate) fn load_place_collection(
     directory: &Path,
 ) -> Result<Option<crate::place::PlaceCollectionVersion>, String> {

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-// Explicit local acceptance host, not an implicit peer or application authority.
 export async function mountResourceOwner(wasm, endpoint) {
   const readUrl = new URL(endpoint, location.href);
   if (readUrl.origin !== location.origin) throw new Error('Resource owner fixture must share this origin');

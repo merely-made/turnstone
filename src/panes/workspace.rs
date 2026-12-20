@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Outer-pane custody over the shared Workspace. Payloads stay host-owned.
 use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
@@ -13,11 +9,8 @@ use workbench::{
 pub struct PaneWorkspace<C> {
     pub workspace: Workspace,
     pub panes: BTreeMap<u64, C>,
-    /// Optional host-owned descriptors travel with the payload, never its station.
     #[serde(default)]
     pub descriptors: BTreeMap<u64, serde_json::Value>,
-    /// Optional pane-local view state travels and persists with the same pane
-    /// identity, independently of its durable `PaneSpec` descriptor.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub view_states: BTreeMap<u64, serde_json::Value>,
 }
@@ -44,7 +37,6 @@ impl<C: Clone> PaneWorkspace<C> {
         }
     }
 
-    /// Reject duplicate stations and orphaned payloads before installing a load/edit.
     pub fn validate(&self) -> Result<(), String> {
         let tiles = self.workspace.tiles();
         let mut seen = HashSet::new();
@@ -150,8 +142,6 @@ impl<C: Clone> PaneWorkspace<C> {
         true
     }
 
-    /// Append a new tile into the `TabStack` that currently owns `target_tile`
-    /// and activate it, without introducing another split.
     pub fn insert_in_stack(
         &mut self,
         target_tile: u64,
@@ -200,7 +190,6 @@ impl<C: Clone> PaneWorkspace<C> {
         true
     }
 
-    /// Visible bodies, independently of retained inactive-tab custody.
     pub fn active_ids(&self) -> Vec<TileId> {
         let mut out = self.active_tiled_ids();
         out.extend(
@@ -239,8 +228,6 @@ impl<C: Clone> PaneWorkspace<C> {
         self.panes.remove(&id)
     }
 
-    /// Move one station and all its host custody atomically between windows.
-    /// Floats retain geometry and policy; the destination assigns local z.
     pub fn transfer_to(
         &mut self,
         destination: &mut Self,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -21,11 +18,6 @@ impl Shell {
         }
         let session = controller.session_mut();
         tracing::info!(%node, %url, engine = %route.decision.engine_id, "content session live");
-        // Mirror the spawn-time facts into app truth (the
-        // adapter conversion): the engine id plus the
-        // structural read through the trait accessor —
-        // None stays None (a lane without introspection
-        // is reported, not synthesized).
         let report = session.inspect();
         let lineage = report.as_ref().and_then(|report| {
             report
@@ -60,18 +52,9 @@ impl Shell {
             lineage,
         };
         project_reader_lineage_facet(&mut self.app, node, facts.lineage.as_ref());
-        // The one seed point for a retained session's
-        // requested page scale: first spawn, restart replay
-        // and the engine-switch respawn all arrive here.
-        // The effective level it answers with is kept; a
-        // refusal is reported and dropped, and what the
-        // node asked for stays persisted either way.
         replay_retained_page_scale(&mut self.app, node, session);
         let subresources = fetch_subresources.then(|| session.subresources());
         self.clear_reader_appearances(node);
-        // A document replacing a live surface takes the
-        // node's one content entry, so what the shell
-        // kept beside the surface retires with it.
         if self.content_sessions.has_surface(&node) {
             self.withdraw_user_agent_requests(node, "surface-replaced");
             self.interrupt_hosted_downloads(node);
@@ -111,8 +94,6 @@ impl Shell {
                     self.run_effects(effects);
                     return;
                 }
-                // Resolve private saved-source addresses before the ordinary
-                // host visit, retained-clip, or fetch paths can claim them.
                 let saved_source_namespace = url::Url::parse(&url).ok().is_some_and(|parsed| {
                     parsed.scheme() == "mere" && parsed.host_str() == Some("saved-source")
                 }) || url.starts_with("mere://saved-source");
@@ -165,10 +146,6 @@ impl Shell {
                 } else {
                     None
                 };
-                // A document another mere holds is dialed before it is
-                // opened. The visit is one place-worker round trip; the
-                // spawn waits for it and then runs unchanged, so the
-                // authoring engine never learns that anything was dialed.
                 if saved_target.is_none() && self.request_visit_if_held_elsewhere(node, &url) {
                     return;
                 }
@@ -211,7 +188,6 @@ impl Shell {
                     }
                 };
                 let fetched = self.app.content.fetched(node, &url);
-                // The saved-source admission above binds this private view to the current graph.
                 let replay = saved_target
                     .as_ref()
                     .and_then(|_| self.app.saved_readers.get(&node))
@@ -259,10 +235,6 @@ impl Shell {
                     self.smolweb_pack.parser_availability(id)
                         != Some(crate::content::EngineAvailability::Disabled)
                 });
-                // An installed parser mod takes the page's media type unless a
-                // stronger pin already chose, and a built-in's type only when the
-                // user turned it on (mod projects D38, D39). Decided at spawn, so
-                // an install needs no restart.
                 let mod_pin = if pinned.is_none() {
                     self.app
                         .mods
@@ -283,8 +255,6 @@ impl Shell {
                     address: url.clone(),
                     content_type: fetched.and_then(|document| document.content_type.clone())
                         .or_else(|| crate::shell::gestures::local_page_mime(&url).map(str::to_owned)),
-                    // The settings row: a sidecar viewer override pins the
-                    // route, so a respawn lands on the chosen lane.
                     pinned_engine: pinned,
                 };
                 let decision = super::super::routing::route_for_enabled_engines(
@@ -316,8 +286,6 @@ impl Shell {
                         return;
                     }
                 }
-                // An internal address with no handler of its own shows the
-                // node view the host builds from the graph.
                 let mut node_view = None;
                 match dispatch_content_spawn(
                     &decision.engine_id,
@@ -344,14 +312,8 @@ impl Shell {
                     },
                     ContentSpawnDispatch::Session => {},
                 }
-                // Network document sessions consume the actor's body. If
-                // the toggle arrived before that body, leave the app in
-                // Requested and let PageFetched re-issue this spawn. The
-                // engine must not perform a second top-level request.
                 let fetched = self.app.content.fetched_for_spawn(node, &url).cloned();
                 if crate::browse::is_fetchable(&url) && fetched.is_none() {
-                    // Restoring an open peer page restores its current-version intent.
-                    // Offline, the kept edition can be opened separately from the trail.
                     if live_peer && self.network_offline {
                         let effects = self.app.apply_update(Update::ContentFailed {
                             node,
@@ -447,8 +409,6 @@ impl Shell {
                     || engine == crate::mod_parser::ENGINE_ID
                     || fetch::peer::is_address(&url)
                 {
-                    // Generic smolweb body replacement selects by URL scheme.
-                    // Re-enter the explicit Micron parser for this native address.
                     self.run_effects(vec![Effect::SpawnContent { node, url }]);
                     return;
                 }

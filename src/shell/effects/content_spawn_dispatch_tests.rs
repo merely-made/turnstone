@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{ContentSpawnDispatch, dispatch_content_spawn};
 
 #[test]
@@ -27,7 +24,6 @@ fn graft_spawn_waits_for_host_in_browser_surface_queue() {
     );
     assert_eq!(pending, vec![earlier, (node, url.to_string())]);
 
-    // Retry the held node/address once host initialization has completed.
     let (queued_node, queued_url) = pending.pop().unwrap();
     assert_eq!(
         dispatch_content_spawn(

@@ -1,16 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Prepare the dial to one holder, or say why this profile cannot.
-///
-/// Three things have to be true and each failure reads differently: the place
-/// is live (there is a transport at all), admission stored a projection grant
-/// (this profile was admitted as a writer), and the holder's ticket is known.
-/// For this slice the only ticket a member has is the founder's saved
-/// rendezvous, so a holder who is not the founder is unreachable rather than
-/// searched for.
 pub(super) fn visit_dial(
     open: &OpenPlace,
     directory: &Path,
@@ -18,8 +7,6 @@ pub(super) fn visit_dial(
     holder_root: [u8; 32],
     settings: &PlaceWorkerSettings,
 ) -> Result<crate::place::lanes::HolderDial, String> {
-    // A withdrawn profile is refused here with the reason, not at the door
-    // with a handshake fault.
     let at_ms = settings.authority_clock.now_ms();
     let snapshot = pollster::block_on(open.moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
@@ -56,8 +43,6 @@ pub(super) fn visit_dial(
     .into_iter()
     .next()
     .ok_or_else(|| "no rendezvous for the mere holding this document".to_string())?;
-    // Domain-separated per holder and per open, so two visits in one session
-    // never present the same handshake nonce.
     let nonce = place_tag(
         b"turnstone.place.visit-nonce.v1/",
         *blake3::hash(

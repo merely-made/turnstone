@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's `weld.chromium` host implementation.
-//!
-//! The inker adapter stays CEF-free. This module owns the process runtime,
-//! per-tile CEF producer, and product limits. Mere's version-pinned adapter
-//! owns input, capability and ordered completion translation.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -77,7 +65,6 @@ impl WeldProducerFactory for TurnstoneWeldFactory {
         #[cfg(windows)]
         {
             let profile_dir = PathBuf::from(&request.profile.user_data_dir);
-            // Create the profile directory so a failure cannot silently select a different profile.
             std::fs::create_dir_all(&profile_dir).map_err(|error| {
                 SurfaceError::SpawnFailed(format!(
                     "could not create Weld profile {}: {error}",
@@ -111,7 +98,6 @@ fn weld_surface_config(
     if let Err(error) = std::fs::create_dir_all(download_dir) {
         tracing::warn!(%error, "could not prepare Weld download folder");
     }
-    // Never silently substitute a different destination on failure.
     surface.download_dir = Some(download_dir.to_path_buf());
     surface.initial_url = request.url.clone();
     surface.initial_size = PhysicalSize::new(request.width.max(1), request.height.max(1));
@@ -123,11 +109,6 @@ fn weld_surface_config(
     surface
 }
 
-/// Explicit `TURNSTONE_WELD_SANDBOX` override. Absent, the launch route
-/// decides: `Sandboxed` under the bootstrap, `UnsandboxedTrustedContent` for
-/// the direct executable. Present, it must match what the route can
-/// deliver — an unsupported combination is a clear error, never a silent
-/// downgrade.
 #[derive(Clone, Copy, Debug)]
 enum SandboxPreference {
     Sandboxed,
@@ -333,7 +314,6 @@ impl WeldSurface for TurnstoneWeldSurface {
     }
 
     fn accepts_ime(&self) -> bool {
-        // The macOS pending producer has no browser to receive text yet.
         self.inner.as_ref().is_some_and(WeldSurface::accepts_ime)
     }
 
@@ -482,16 +462,9 @@ fn apply_weld_surface_settings(
     settings: &SurfaceSettings,
     mut set_zoom_level: impl FnMut(f64) -> Result<(), SurfaceError>,
 ) -> Result<(), SurfaceError> {
-    // Refuse at the host boundary before dispatching any producer operation.
-    // Welding's native DevTools call is deliberately unavailable; its CDP
-    // transport requires a separate control surface and opt-in configuration.
     if settings.dev_tools {
         return Err(SurfaceError::Unsupported(WELD_DEVTOOLS_UNAVAILABLE.into()));
     }
-    // The contract carries a scale factor; CEF takes a logarithmic level,
-    // where the scale is 1.2^level. A factor that is not a positive finite
-    // number has no level, so it is refused here rather than handed to CEF
-    // as a NaN.
     if !settings.zoom_factor.is_finite() || settings.zoom_factor <= 0.0 {
         return Err(SurfaceError::InputFailed(format!(
             "zoom factor {} is not a positive scale",

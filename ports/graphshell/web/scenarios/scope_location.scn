@@ -1,4 +1,3 @@
-# Shared compass, editable trail and view-only close controls over real readings.
 assert snap source == saved graph
 remember initial
 wait 120
@@ -56,8 +55,6 @@ assert snap scope-level == Document
 same origin reading-anchor
 click role:button Up:
 wait 120
-# The restored tiny neighborhood can overlap. Separate its topmost note with
-# an ordinary drag, then fit; a drag must keep the scope at Neighborhood.
 press-node mere://reading/related-note
 settle 1
 move-by 180 -90

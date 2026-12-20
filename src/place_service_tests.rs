@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 #[test]
 fn release_and_custody_retirement_before_use_do_not_start_places() {

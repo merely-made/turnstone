@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl InspectorPane {
@@ -151,7 +148,6 @@ impl InspectorPane {
         }
     }
 
-    /// Refresh from app truth at the pane's size.
     pub fn sync(
         &mut self,
         app: &App,
@@ -253,7 +249,6 @@ impl InspectorPane {
         });
     }
 
-    /// The pane's scene at its size, under the host's cambium sheet.
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
@@ -265,24 +260,18 @@ impl InspectorPane {
         )
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// Borrow the retained DOM for Genet Probe target resolution.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }
 
-    /// Resolve a scenario against the shaped fragments actually painted by
-    /// this pane. The generic probe's estimated text layout can put its row
-    /// centre on a different option, especially in a narrow Inspector.
     pub(crate) fn selector_point(
         &self,
         selector: &taproot::Selector,

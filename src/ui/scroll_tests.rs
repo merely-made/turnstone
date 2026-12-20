@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A DOM shaped like a real pane: a `.pane` root sized to the viewport
-/// with more rows inside than fit.
-///
-/// The root element matters. CSS propagates the *root's* overflow to the
-/// viewport, so a fixture that hangs rows straight off the document has a
-/// row as its root and does not scroll at all — which is a property of the
-/// fixture, not of the pane it was standing in for.
 fn tall_dom() -> ScriptedDom {
     let mut dom = ScriptedDom::new();
     let root = dom.document();
@@ -41,7 +31,6 @@ fn scrolling_past_the_end_clamps_to_the_content() {
     );
 }
 
-/// Scrolling up from the top is a no-op rather than a negative offset.
 #[test]
 fn scrolling_above_the_top_stays_at_the_top() {
     let dom = tall_dom();
@@ -51,8 +40,6 @@ fn scrolling_above_the_top_stays_at_the_top() {
     assert_eq!(scroll.offset().1, 0.0);
 }
 
-/// A pane that has never been scrolled shows no bar at all; one just
-/// scrolled shows it fully. This is the auto-hide, at its two ends.
 #[test]
 fn bars_are_hidden_until_scrolled() {
     let mut scroll = PaneScroll::new();
@@ -62,9 +49,6 @@ fn bars_are_hidden_until_scrolled() {
     assert!(scroll.bars_visible(), "and it is still worth repainting");
 }
 
-/// The bar is actually emitted into the paint list when the pane is
-/// scrolled, and not when it is idle. Asserted on the command count rather
-/// than on pixels, so a timing-sensitive screenshot is not the only proof.
 #[test]
 fn a_scrolled_pane_emits_its_bar() {
     let dom = tall_dom();
@@ -102,9 +86,6 @@ fn a_scrolled_pane_emits_its_bar() {
     );
 }
 
-/// A hit lands on the row under the pointer, not the row that would be
-/// there unscrolled. The regression this guards is a click activating the
-/// wrong thing on any scrolled pane.
 #[test]
 fn hit_testing_follows_the_scroll() {
     let dom = tall_dom();

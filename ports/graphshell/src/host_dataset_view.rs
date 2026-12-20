@@ -1,23 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host-supplied dataset as the viewer's graph (mer3ly site canvas plan,
-//! S1; Rulings 124, 125 and 128).
-//!
-//! The page hands the viewer a `scenomise.host-dataset/v1` envelope. The
-//! viewer compiles it through its own definition, [`viewer_definition`], and
-//! the relationships are routed onto that arrangement by
-//! [`HostDatasetV1::compile`]. Each placed occurrence becomes a graph node
-//! where the arrangement put it, titled by its label, and each routed
-//! relation becomes an edge carrying the disclosed kind as an open
-//! predicate, so the canvas draws it. The relations are also returned as
-//! text, for the page's semantic tree. Nothing here knows any one host's
-//! schema: the viewer reads the generic projection contract (`occurrence_id`
-//! as the reading key, a text `label`) and nothing else.
-
 use std::collections::BTreeMap;
 
 use kernel::geometry::PortablePoint;
@@ -37,45 +17,34 @@ use scenograph::{
 };
 use scenomise::projection::ProjectionDataset;
 
-/// The viewer's recipe id.
 pub const VIEWER_DEFINITION_ID: &str = "host-dataset-viewer";
 
-/// One disclosed relationship as the viewer presents it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ViewedRelation {
     pub id: String,
     pub kind: String,
     pub label: String,
-    /// The labels of the two occurrences it joins.
     pub from: String,
     pub to: String,
-    /// Original assertions, with their explanations and source provenance.
     pub witnesses: Vec<scenomise::projection::DisclosedRelationship>,
 }
 
 impl ViewedRelation {
-    /// What a reader hears for this relation.
     pub fn spoken(&self) -> String {
         format!("{}: {} to {}", self.label, self.from, self.to)
     }
 }
 
-/// A host dataset ready for the viewer's canvas.
 pub struct HostDatasetView {
     pub graph: Graph,
-    /// Where the viewer's arrangement placed each node, in scene units.
     pub positions: Vec<(NodeKey, PortablePoint)>,
     pub relations: Vec<ViewedRelation>,
     pub revision: String,
     pub occurrences: BTreeMap<String, NodeKey>,
-    /// Complete portable scene, including the folds that determine disclosure.
     pub scene: sceno::Scene,
-    /// Exact reading identity of each portable scene instance.
     pub instances: BTreeMap<String, sceno::InstanceId>,
 }
 
-/// The viewer's definition: every occurrence in id order on a spiral,
-/// labelled by its `label` field.
 pub fn viewer_definition(dataset: &ProjectionDataset) -> ProjectionDefinition {
     ProjectionDefinition {
         dynamics: None,
@@ -121,7 +90,6 @@ pub fn viewer_definition(dataset: &ProjectionDataset) -> ProjectionDefinition {
     }
 }
 
-/// Compile `envelope` for the viewer and build its graph.
 pub fn host_dataset_view(envelope: &HostDatasetV1) -> Result<HostDatasetView, String> {
     let compiled = envelope
         .compile(practice_compiler(), &viewer_definition(&envelope.dataset))
@@ -195,15 +163,12 @@ pub fn host_dataset_view(envelope: &HostDatasetV1) -> Result<HostDatasetView, St
     })
 }
 
-/// A shared host-input controller. It compiles the complete arrangement once;
-/// opening a group changes disclosure, never the remaining nodes' coordinates.
 pub struct GroupedHostDataset {
     envelope: HostDatasetV1,
     pub hierarchy: scenomise::host_dataset::folds::HostDatasetFolds,
     pub state: scenomise::host_dataset::folds::FoldViewState,
     positions: BTreeMap<String, PortablePoint>,
     labels: BTreeMap<String, String>,
-    /// Each occurrence's node address, the key its face derives from.
     addresses: BTreeMap<String, String>,
 }
 
@@ -250,14 +215,10 @@ impl GroupedHostDataset {
         &self.labels[id]
     }
 
-    /// The node address of occurrence `id`, as the canvas keys its face.
     pub fn address(&self, id: &str) -> Option<&str> {
         self.addresses.get(id).map(String::as_str)
     }
 
-    /// Recompile a checkpoint of the same authority. Surviving groups retain
-    /// their view choices and every surviving identity keeps its placement.
-    /// Choices naming removed groups are dropped rather than refusing history.
     pub fn at_revision(&self, envelope: HostDatasetV1) -> Result<Self, String> {
         if envelope.dataset.source != self.envelope.dataset.source {
             return Err("Fold history cannot change its source authority".into());
@@ -283,8 +244,6 @@ impl GroupedHostDataset {
         self.envelope.dataset.occurrences.len()
     }
 
-    /// Remember current coordinates, including a user's drag, before changing
-    /// the visible graph. Hidden nodes retain their last remembered position.
     pub fn remember_positions(
         &mut self,
         positions: impl IntoIterator<Item = (String, PortablePoint)>,
@@ -299,7 +258,6 @@ impl GroupedHostDataset {
 
     pub fn projection(&self) -> Result<scenomise::host_dataset::folds::FoldProjection, String> {
         let mut projection = self.hierarchy.project(&self.state)?;
-        // The complete scene keeps hidden coordinates as well as visible drags.
         for (id, instance) in self.hierarchy.instances() {
             let position = self.positions[id];
             projection.scene.items[instance.0 as usize]
@@ -332,8 +290,6 @@ impl GroupedHostDataset {
         Ok(projection)
     }
 
-    /// Apply disclosure while retaining the viewport, surviving focus and the
-    /// current coordinates of every visible source identity. Physics pauses.
     pub fn apply_to_canvas(
         &mut self,
         canvas: &mut cartography::canvas::Canvas,
@@ -341,8 +297,6 @@ impl GroupedHostDataset {
         self.apply_to_canvas_with(canvas, |_| {})
     }
 
-    /// Apply the same disclosure with optional presentation marks, such as
-    /// checkpoint changes, on the fresh view before it reaches the canvas.
     pub fn apply_to_canvas_with(
         &mut self,
         canvas: &mut cartography::canvas::Canvas,
@@ -452,13 +406,11 @@ mod tests {
     use super::*;
     use scenomise::host_dataset::parse_host_dataset;
 
-    /// The served relations scenario's dataset.
     fn served() -> HostDatasetV1 {
         parse_host_dataset(include_str!("../web/fixtures/host-dataset-relations.json")).unwrap()
     }
 
     fn assert_canvas_projects_all_relations(view: &HostDatasetView) {
-        // Content assertions live on Resources; the former Surface-only read is empty.
         assert_eq!(view.graph.relations().count(), 0);
         assert_eq!(
             view.graph.projected_relations().count(),
@@ -473,8 +425,6 @@ mod tests {
         for node in &projection.nodes {
             assert_eq!(node.position, positions[&node.node]);
         }
-        // The canvas draws one stroke per undirected pair, preserving every
-        // disclosed connection while collapsing parallel/directional strokes.
         let pair = |from: NodeKey, to: NodeKey| {
             let (a, b) = (from.index(), to.index());
             (a.min(b), a.max(b))
@@ -588,7 +538,6 @@ mod tests {
         grouped.state.entered = Some("workspace:mere:root".into());
         let projected = grouped.projection().unwrap();
         assert_eq!(projected.breadcrumbs, ["repo:mere", "workspace:mere:root"]);
-        // Each crumb's face keys on the address its canvas node carries.
         let address = grouped.address("workspace:mere:root").unwrap();
         assert_eq!(address, "urn:host-dataset:workspace:mere:root");
         let view = grouped.view().unwrap();
@@ -735,9 +684,6 @@ mod tests {
         ));
     }
 
-    /// The site exporter's output (merelyllc.com `9df5e96`), with the
-    /// canonical Murm URLs adopted by the published 2026-10-13 fixture.
-    /// Pin its bytes so later export changes remain deliberate fixture updates.
     #[test]
     fn the_site_export_compiles_with_every_relation_drawn() {
         use sha2::{Digest, Sha256};
@@ -748,7 +694,6 @@ mod tests {
             .collect();
         assert_eq!(
             digest,
-            // 9c734945e canonicalized the fixture's Murm repository URLs.
             "83b1bdd6491c0d636a364dc479153208f3ddbcca8180410c431ddff347ba1525"
         );
         let envelope = parse_host_dataset(std::str::from_utf8(bytes).unwrap()).unwrap();

@@ -1,8 +1,3 @@
-# Fresh private stores. The address line follows the pill: it opens holding
-# the pill's address, selected and quiet, and Enter replaces that page in its
-# own node (synthesis plan D23, D26, D27). Typing replaces the selection and
-# the web row leads; no provider is chosen, so nothing is sent (D18, D19).
-# Offline: mere:// fetches nothing.
 settle 12
 key escape
 resize 1180 800

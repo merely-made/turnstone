@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The web page's binding of the block pane (`graphshell::block_pane`): IndexedDB storage, object
-//! URLs for exports, `spawn_local` for futures, the page's appearance for colours.
 use super::*;
 use graphshell::sheet_theme;
 use sheet_leaf::{ColorF, SheetTheme};
@@ -35,7 +28,6 @@ pub(super) async fn load(product: Option<&product::SavedProduct>, proof: bool) -
         return pane;
     }
     let storage = product.and_then(|p| p.forme_source()).map(|(backend, id)| {
-        // A follower's handle refuses writes; the pane shows it read-only.
         let read_only = backend.is_read_only();
         let storage = BackendStorage(backend);
         let storage: Rc<dyn Storage> = if read_only {

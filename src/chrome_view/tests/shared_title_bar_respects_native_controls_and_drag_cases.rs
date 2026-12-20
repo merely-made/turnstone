@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -105,14 +102,10 @@ fn shared_title_bar_respects_native_controls_and_drag_regions() {
         let area = workspace_area_for_window(app.shell_chrome_config(), slot, width, height);
         assert_eq!(area.y, expected_height);
     }
-    // The adjacent navigation row uses ordinary controls, outside the
-    // shared title bar's inherited drag region.
     assert_eq!(
         chrome.app_region_at(0, 20.0, 80.0, 1024, 600),
         cambium_rootstock::AppRegion::NoDrag
     );
-    // Authored descendants can explicitly opt out of the inherited drag
-    // region without changing the window bridge or its hit geometry.
     let mut config = app.shell_chrome_config().clone();
     config.appearance.theme_presentation =
         Some(tabard::ThemePresentation::AuthoredStylesheet(vec![
@@ -296,7 +289,6 @@ fn admitted_document_title_reaches_tabs_and_the_pill_keeps_the_address() {
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let dom = chrome.dom.borrow();
-    // The location slot names the address; the title stays on the tile (D10).
     let context = dom.all_with_class(dom.document(), "cambium-scope-location")[0];
     assert!(dom.outer_html(context).contains("mere://clip/"));
     assert!(!dom.outer_html(context).contains("Knot selection"));
@@ -335,7 +327,6 @@ fn active_fetch_switches_reload_to_stop_and_projects_link_preview() {
             dom.all_with_class(dom.document(), "browser-loading").len(),
             1
         );
-        // The hovered link's target reads in the status row (D10).
         let status = dom.all_with_class(dom.document(), "whereami");
         assert!(
             dom.outer_html(status[0])
@@ -434,7 +425,6 @@ fn find_field_edits_at_the_caret_through_the_shared_key_map() {
         false,
     );
     assert_eq!(app.document_find.query(), "c");
-    // The projected field carries the app's caret, not the end of the text.
     find_press(&mut chrome, &mut app, Key::Named(NamedKey::Home), false);
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     assert_eq!(chrome.runner.state().find.input.caret(), 0);

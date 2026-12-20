@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shell-owned retained-place worker.
-//!
-//! This is the product composition boundary. It opens Gemot, Commons graph,
-//! Commons chat, and Stickleback group state for one Turnstone session, then
-//! emits only app-owned summaries tagged with the session and open generation.
-
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -51,34 +39,17 @@ use crate::place::{
 };
 
 const GROUP_SESSION_RECORD: &str = "group.session";
-/// This profile's OWN published pre-key bundle, which every invitation it
-/// authors carries as `inviter_prekey`. Kept sealed on the side because it is
-/// the publishable half of a secret the session never exports; the per-root
-/// copies this once kept beside it are gone, the group session's own
-/// `recipient_for_root` having replaced them.
 const GROUP_PREKEY_RECORD: &str = "group.prekey";
 
-/// Why a revoke stops before it touches Gemot: without a recipient there is
-/// nothing to remove from the group, and revoking membership alone would
-/// leave that member still reading.
 pub(crate) const NO_GROUP_RECIPIENT: &str = "that member has no group recipient to remove";
 
-/// The group-key lane's store.
 pub(crate) const GROUP_KEY_STORE: &str = "group-keys.redb";
-/// The encrypted shared graph's store. A name of its own, so a plaintext
-/// store from before encryption is never read as an encrypted one.
 pub(crate) const GRAPH_STORE: &str = "commons-graph-encrypted.redb";
-/// The plaintext graph store places kept before encryption.
 pub(crate) const LEGACY_GRAPH_STORE: &str = "commons-graph.redb";
 pub(crate) const LEGACY_GRAPH_REFUSAL: &str = "this place predates encrypted shared graphs";
 
-/// How long an authored invitation stays usable: seven days. Long enough to
-/// hand over out of band, short enough that a forwarded envelope dies.
 const INVITE_LIFETIME_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 
-/// The same ceiling `knot_authoring`'s directory mode uses. Restated rather
-/// than shared because that module reads the whole `TURNSTONE_KNOT_*` set for
-/// the authoring surface, and the place serves the vault, not the surface.
 const DEFAULT_KNOT_MAX_SOURCE_BYTES: u64 = 8 * 1024 * 1024;
 
 pub use super::protocol::*;
@@ -99,93 +70,47 @@ mod reopen_connected_place;
 use reopen_connected_place::reopen_connected_place;
 
 pub(crate) struct OpenPlace {
-    /// Session-owned view sidecars are written only by this worker.
     pub(crate) directory: PathBuf,
-    /// Live lane handles, when this open dialed. First live field: the
-    /// lane tasks must stop before the stores they drain into close.
     pub(crate) lanes: Option<crate::place::lanes::LiveLanes>,
     #[cfg(feature = "place-reticulum")]
     reticulum: Option<reticulum_graph::AutoGraphSync>,
-    /// The binding this place was opened under, so a later command names the
-    /// same scopes the projections fold from.
     pub(crate) binding: PlaceBindingV1,
-    /// Stable local root used for the refresh-time capability projection.
-    /// Writes still recheck the current identity and authority immediately
-    /// before authoring.
     pub(crate) subject: [u8; 32],
-    /// Session-scoped capture library expected for this open. This prevents a
-    /// cross-actor session switch from briefly resolving against the departed
-    /// session's in-memory records.
     pub(crate) capture_directory: PathBuf,
-    /// Exact local view state restored before the first capture projection.
     pub(crate) collection_selection: Option<PlaceCollectionVersion>,
     pub(crate) moot: MootFile,
     pub(crate) graph: EncryptedReplica<RedbBackend>,
     pub(crate) chat: ChatReplica<RedbBackend>,
     pub(crate) group: PlaceGroup,
-    /// Records re-admitted since this open, both encrypted lanes together.
     pub(crate) readmitted: u64,
 }
 
-/// The place's one live group: the session, the key handle chat and the graph
-/// read at every admission, and the lane carrying every member's frames.
-///
-/// Invites and revocations change `session` only through [`Self::commit`],
-/// and received frames only through [`Self::drain`]; both refresh `keys`, so
-/// a joined lane follows a rotation without rejoining.
 pub(crate) struct PlaceGroup {
     pub(crate) session: GroupSession,
     pub(crate) keys: GroupKeys,
     pub(crate) lane: GroupKeyLane<RedbBackend>,
-    /// Frames the last drain could not apply yet.
     pub(crate) pending: usize,
-    /// Frames refused since this open; refused frames are settled, not retried.
     pub(crate) refused: usize,
 }
 
-/// The channel a founded place opens with. Renaming is a later product
-/// decision; founding without one would leave nowhere to speak.
 pub const DEFAULT_CHANNEL: &str = "general";
 
-/// `SignedDelegationCertificate::issue` takes a sized provider and the worker
-/// holds a trait object. Borrowing through this bridges the two without
-/// copying key material or widening any public signature.
 pub(crate) struct ProviderRef<'a>(pub(crate) &'a dyn IdentityProvider);
 
-/// What one admission authored. Any may be absent: a root already admitted
-/// authors no membership fact, and a reader gets neither delegation nor grant.
 #[derive(Default)]
 struct AdmittedOps {
     membership: Option<stickleback::Operation<gemot::moot::MootGroupExt>>,
     delegation: Option<stickleback::Operation<gemot::moot::delegation::MootDelegationExt>>,
-    /// The projection-connect grant a writer's invitation carries. Not a
-    /// Gemot operation and never published on a lane: it travels in the
-    /// envelope, because the door it opens is this host's, not the Moot's.
     projection: Option<SignedDelegationCertificate>,
 }
 
-/// One admitted place. Deliberately carries no store handle, key, or frame:
-/// the caller persists the binding and reopens through the ordinary path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdmittedPlace {
     pub binding: PlaceBindingV1,
-    /// Governance membership: Gemot's converged fold.
     pub moot: MootCache,
-    /// Crypto membership: the DCGKA group this welcome joined.
-    ///
-    /// Deliberately not the same number as `moot.members`, and not asserted
-    /// equal to it. They are different folds and can legitimately disagree the
-    /// moment a join completes, because the joiner has processed exactly one
-    /// welcome while Gemot's evidence may already carry later membership. A
-    /// lasting divergence is worth surfacing; an immediate one is normal.
     pub group_members: usize,
 }
 
-/// How long a same-process reopen waits out the store lock a closed bind
-/// still holds. Each space sync lane drives its sessions on a `std::thread`
-/// of its own. `leave_and_wait` waits for that thread to drop its store
-/// handles; this budget covers what is left: the lane runtime's shutdown and
-/// the backend's own lock release.
 pub(crate) const RECONNECT_REOPEN_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 
 #[cfg(test)]

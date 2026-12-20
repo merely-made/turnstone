@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! In-process carrier for the headed Cards receipt. It sends real NDJSON
-//! snapshots and resume diffs into the remote client without transport jitter.
-
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
@@ -347,8 +341,6 @@ pub(in super::super) fn observe_frame(
                 let shared = &ctx.runner.state().shared;
                 let remote = shared.remote.borrow();
                 let (width, height) = shared.size.get();
-                // Deliberately use the authoritative full projection only when an
-                // explicit correctness probe asks, outside measured frame loops.
                 let cards = remote.board.scene().card_rects(
                     remote.board.board(),
                     width,
@@ -548,8 +540,6 @@ pub fn cards_receipt_take() -> Option<String> {
     RESULT.take()
 }
 
-/// Ask the next presented frame for a full geometry oracle. This is separate
-/// from timing samples so verification never adds scene work to timed frames.
 #[wasm_bindgen]
 pub fn cards_receipt_geometry_request() {
     GEOMETRY_RESULT.set(None);

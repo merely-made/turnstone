@@ -1,13 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::observe::AppEvent;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-/// A session this build saved, with one page in it and no app holding it.
 struct Saved {
     root: tempfile::TempDir,
     id: crate::panes::SessionId,
@@ -44,7 +40,6 @@ impl Saved {
         }
     }
 
-    /// A later run over the same root.
     fn reopen(&self) -> App {
         let mut app = App::test_stub_at(self.root.path().to_path_buf());
         app.sessions = session::load_manifests(self.root.path());
@@ -62,8 +57,6 @@ impl Saved {
             .collect()
     }
 
-    /// The session is refused by `file`'s name, nothing in its folder moves,
-    /// and a new session still starts beside it.
     fn assert_refused(&self, file: &Path, form: &str) {
         let before = self.files();
         let mut app = self.reopen();
@@ -98,7 +91,6 @@ impl Saved {
         );
     }
 
-    /// Edit the saved graph as written, for columns only an old build wrote.
     fn edit_graph(&self, edit: impl FnOnce(&mut serde_json::Value)) -> PathBuf {
         let path = self.dir.join(pandect::session_graph_store::GRAPH_FILE);
         let mut wire = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -120,7 +112,6 @@ fn a_session_this_build_saved_opens() {
     Saved::new().assert_opens();
 }
 
-/// The engine is gone, so the page fails by name; the choice is not changed.
 #[test]
 fn a_saved_genet_web_viewer_is_kept_as_saved() {
     let engine = inker::routing::ENGINE_GENET_WEB;
@@ -185,7 +176,6 @@ fn browser_state_outside_the_facets_is_refused() {
     let state = serde_json::json!({"nodes": {(saved.node.to_string()): {"scroll": [0.0, 5.0]}}});
     std::fs::write(&old, state.to_string()).unwrap();
     saved.assert_refused(&old, "browser state outside facets.json");
-    // An old build kept the file beside the facets that took its state.
     saved.edit_facets(|facets| {
         let mut states = crate::session::browser_node_state::BrowserNodeStates::new();
         states.entry(saved.node).scroll = Some((0.0, 5.0));
@@ -201,7 +191,6 @@ fn controls_saved_as_node_tags_are_refused() {
     saved.assert_refused(&graph, "keep, feed, feed-entry or unread as a node tag");
 }
 
-/// The same word as a person's tag lands on the page, not in the old column.
 #[test]
 fn a_tag_named_keep_is_not_the_old_form() {
     let saved = Saved::new();
@@ -269,7 +258,6 @@ fn pane_files_before_the_workspace_file_are_refused() {
     }
 }
 
-/// An old build left these beside the files that took their place.
 #[test]
 fn old_pane_files_beside_current_ones_are_spent() {
     let saved = Saved::new();
@@ -324,7 +312,6 @@ fn an_arrangement_outside_a_saved_scene_is_refused() {
             [(saved.node, (4.0, 5.0))],
         );
     };
-    // Beside a saved scene the old facets are spent.
     saved.edit_facets(place);
     saved.assert_opens();
     let facets = saved.edit_facets(|facets| {
@@ -346,7 +333,6 @@ fn an_arrangement_outside_a_saved_scene_is_refused() {
     saved.assert_refused(&facets, form);
 }
 
-/// The reading file refuses on its own: the session opens, and nothing saves over it.
 #[test]
 fn a_scope_bookmark_that_is_only_its_anchor_is_refused() {
     use crate::scope_navigation::{ScopeBookmark, ScopeLevel, ScopePlace};
@@ -395,7 +381,6 @@ fn a_scope_bookmark_that_is_only_its_anchor_is_refused() {
             }),
         });
     reading.save(&saved.dir).unwrap();
-    // The bookmark as this build writes it opens.
     assert_eq!(saved.reopen().reading.load_error, None);
     let path = saved.dir.join("reading-projections.json");
     let mut wire = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();

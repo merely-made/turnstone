@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The effect runner and session save: the one place effects meet ports.
-//!
-//! `App::update` returns effects; every port call the app asked for happens
-//! here, and every answer comes back as a typed `Update`. Nothing else in the
-//! shell talks to a port.
-
 use super::{NodeSessions, NodeSurfaces};
 use std::sync::mpsc::Receiver;
 
@@ -35,11 +23,9 @@ enum ContentSpawnDispatch {
     PendingBrowser,
     Browser,
     Session,
-    /// An internal address the host answers itself; no engine is asked.
     HostHandled,
 }
 
-/// A held body and its optional newly acquired source stay with one spawn.
 struct PreparedContentController {
     node: uuid::Uuid,
     url: String,
@@ -76,8 +62,6 @@ mod http_response_tests;
 #[path = "effects/browser_profile_path_tests.rs"]
 mod browser_profile_path_tests;
 
-/// How many recalled pages the omnibar asks for. The lane sits below the
-/// node and go rows, so a handful is what there is room to read.
 const RECALL_ROW_LIMIT: usize = 5;
 
 #[cfg(test)]

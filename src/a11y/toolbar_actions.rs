@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The same semantic view and tool verbs remain available to assistive input
-/// without depending on whether the responsive toolbar currently has room.
 pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::Action)> {
     use crate::action::Action;
     if !app.shell_chrome_config().projects_shellbar() {

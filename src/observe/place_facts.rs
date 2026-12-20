@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The place facts, when this session holds an opened place.
 pub fn place_facts(app: &App) -> Option<PlaceFacts> {
     let crate::place::PlaceState::Offline {
         binding, snapshot, ..

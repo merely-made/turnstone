@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// turnstone drives through the shared taproot harness: implementing this
-/// small surface grants the `resolve` / `click` verbs (used by the collapsed
-/// `click_pane_*` above) for free. `with_surfaces` hands the retained pane DOMs
-/// to a visitor — the borrow guards live only for the callback, which is why the
-/// trait takes a visitor rather than returning a `Vec` (turnstone's DOMs are behind
-/// `RefCell`). Inspector/Workbench panes join by adding their `dom_ref` here when
-/// they grow click verbs.
 impl Shell {
     pub(super) fn focused_saved_reader_node(&self) -> Option<uuid::Uuid> {
         focused_saved_reader_node_for(&self.app, |node| self.app.saved_readers.contains_key(&node))
@@ -99,8 +89,6 @@ impl Shell {
         if !matches!(hit.kind, crate::surface::SurfaceKind::Content(_)) {
             return Err("click-content-window hit is not document content".into());
         }
-        // The same native mouse prelude, focus admission and content dispatch
-        // used by a lens press. Release keeps its exact captured appearance.
         self.input_window = window as u64;
         self.window_mouse_input(
             window as u64,
@@ -174,11 +162,6 @@ impl Shell {
         use crate::scenario::EditKey;
         use winit::keyboard::{Key as WinitKey, NamedKey as WinitNamedKey};
 
-        // Route through the SAME key seam winit uses, so `key` drives
-        // whatever holds focus (the omnibar, a focused page, the
-        // canvas) exactly as a real press would — one description, two
-        // runners, for keys as well as pointers. The former direct
-        // EditKey->omnibar-Action map only ever reached the omnibar.
         let (winit_key, ctrl): (WinitKey, bool) = match key {
             EditKey::Enter | EditKey::ShiftEnter => (WinitKey::Named(WinitNamedKey::Enter), false),
             EditKey::Escape => (WinitKey::Named(WinitNamedKey::Escape), false),
@@ -225,17 +208,11 @@ impl Shell {
                 | EditKey::PreviousTile
         );
         self.ctrl |= ctrl;
-        // Match the text accompanying a native winit key press. In
-        // Chromium, Enter's carriage-return char event activates the
-        // focused button after rawKeyDown.
         let text = match &winit_key {
             WinitKey::Named(WinitNamedKey::Enter) => Some("\r"),
             WinitKey::Character(text) if text.as_str() == " " => Some(" "),
             _ => None,
         };
-        // Purpose-built self-drive enters after OS admission. Native
-        // input keeps its physical activation guard; this fixture
-        // validates current window custody without stealing OS focus.
         self.input_window = window as u64;
         if self.deliver_surface_key(&winit_key, true, text) {
             self.deliver_surface_key(&winit_key, false, None);

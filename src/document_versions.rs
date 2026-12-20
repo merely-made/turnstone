@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's personal file tile. One serialized writer per profile. The
-//! long-lived bridge follows custody changes; individual tickets do not.
 use crate::custody_binding::BoundSealer;
 use crate::identity::RootIdentity;
 use eidetic::{Hash, PrivacyClass, Store, custody::CustodyScope};
@@ -116,8 +108,6 @@ impl Bridge {
         principal: [u8; 32],
     ) -> Result<(), String> {
         let keys = Keys::new(data, root, bound, principal)?;
-        // Capture the recovery set before publishing this connection. A new
-        // guarded write can still be in flight when the worker starts.
         keys.recover_owned()?;
         let outstanding = keys.outstanding()?;
         let mut state = self.0.lock().map_err(err)?;
@@ -131,17 +121,11 @@ impl Bridge {
         Ok(())
     }
 
-    /// Maintain the held index on graph publication, never scan a mutable
-    /// graph on the native Save path. The revision is an owner frontier,
-    /// not a claim about a Pandect journal prefix.
     pub(crate) fn project(&self, session: Uuid, graph: &kernel::graph::Graph) {
         let Ok(mut state) = self.0.lock() else { return };
         if state.keys.is_none() {
             return;
         }
-        // The note profile is a producer-owned native facet, distinct from
-        // the graph's assertions, attention state and research-note choice.
-        // A facet-only edit need not change the RDF projection key.
         let note = periplus::FacetId::new(crate::content_classes::NOTE_DOCUMENT_FACET);
         let profiles: BTreeMap<_, _> = graph
             .facets()
@@ -282,7 +266,6 @@ impl Bridge {
         {
             state.reservation_errors.insert(id, message);
         }
-        // Keep every in-flight ticket until its own acknowledgement.
         state.pending.insert(id, (path.to_owned(), reason));
         state
             .last_capture
@@ -310,8 +293,6 @@ impl Projection {
             _=>return Err("Several showings share this address. Select the document showing before keeping context.".into()),
         };
         let mut owned_facets = BTreeMap::new();
-        // Undo of the first published override reaches the inherited
-        // value from before Save, even after the live graph has caught up.
         let profile = if source.draft_facets_dirty && source.draft_facets.is_none() {
             graph
                 .inherited

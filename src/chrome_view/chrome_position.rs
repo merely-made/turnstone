@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Map a configured projection placement to this pre-A4 chrome surface. A
-/// `Pane` placement has no station yet, so it deliberately renders nothing
-/// rather than fabricating a second pane tree.
 pub(crate) fn chrome_position(
     placement: &ChromePlacement,
     width: f32,
@@ -26,7 +20,6 @@ pub(crate) fn chrome_position(
     }
 }
 
-/// The pointer palette's card, in layout pixels (D21).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PointerCard {
     pub at: (f32, f32),
@@ -50,14 +43,8 @@ impl PointerCard {
     }
 }
 
-/// The data attribute marking the bar's inline address field.
 pub(crate) const INLINE_ADDRESS_ATTR: &str = "data-inline-address";
 
-/// The omnibar card's left, top and width. The pointer palette opens at its
-/// pointer, pulled inside the window; a card under the inline address field
-/// (`inline`: its left, bottom and width) hangs from that field's left edge,
-/// never narrower than the card its rows are fitted to;
-/// otherwise the card sits where its placement puts it.
 pub(crate) fn omnibar_card_frame(
     pointer: Option<PointerCard>,
     inline: Option<(f32, f32, f32)>,

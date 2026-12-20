@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Found a Moot with both roots in its membership fold, as the authoring
-/// side would already have.
 pub(crate) fn found_place_for_authoring(
     directory: &Path,
     binding: &PlaceBindingV1,

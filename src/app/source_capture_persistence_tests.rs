@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Request-correlated save controls over real session files. The artifact IDs
-//! here are fixtures; trail-memory tests independently prove Fjall custody and
-//! verified artifact resolution. These tests claim process restart, not power
-//! loss survival.
-
 use super::App;
 use crate::action::{Action, Effect, StoredSourceDocument, Update};
 use crate::observe::AppEvent;

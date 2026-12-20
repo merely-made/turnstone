@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Persist a resident's nested log (whole-log JSON; the log IS the graph).
-/// Best-effort like every sidecar: a failed save warns, never panics.
 pub fn save_nested(session_dir: &Path, log_id: &str, nested: &GraphLog<Container, Relation>) {
     let target = nested_log_path(session_dir, log_id);
     let result = (|| -> std::io::Result<()> {

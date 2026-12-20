@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -92,7 +89,6 @@ impl Shell {
                         Self::describe_reader_appearances(&appearances)
                     ));
                 };
-                // The reader is laid out in layout pixels, as pelt sizes it.
                 let expected = (
                     (appearance.rect.w / appearance.layout_scale)
                         .max(1.0)
@@ -543,9 +539,6 @@ impl Shell {
                 }
             },
             Step::ChooseSuggestion(label) => {
-                // Saved Sources scrolls the rendered window rather than moving
-                // omnibar.selected. Discover the complete ordered row labels,
-                // reject ambiguity, then scroll via the actual keyboard seam.
                 if !self.app.omnibar.open
                     || !matches!(self.app.omnibar.mode, crate::ui::OmnibarMode::SavedSources)
                 {

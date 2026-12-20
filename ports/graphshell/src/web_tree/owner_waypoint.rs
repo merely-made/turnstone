@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Optional passive owner markers. No persistence, input or scheduling action.
 use super::*;
 use serde_json::{Value,json};
 const ATTR:&str="data-graphshell-owner-waypoint";
@@ -33,7 +27,6 @@ pub(super) fn configure(root:&Element) {
 }
 pub(super) struct OpenContext { root:Element, view:Value, model:Option<uuid::Uuid> }
 pub(super) fn context(page:&TreePage)->Option<OpenContext> {
-    // No query marker means no additional model/canvas reads.
     let _=read(&page.root)?;
     let product=page.product.as_ref()?;let pane=page.forme.as_ref()?;
     let canvas=page.shared.canvas.try_borrow().ok()?;
@@ -69,7 +62,6 @@ pub(super) fn ready(page:&TreePage) {
 pub(super) fn pre_open(ctx:Option<&OpenContext>,actual:uuid::Uuid) {
     let Some(ctx)=ctx else { return; };
     let Some(mut marker)=read(&ctx.root) else { return; };
-    // At most one exact synchronous Open marker in this diagnostic document.
     if !marker["pre_open"].is_null() { return; }
     let Some((origin,at))=clock() else { return; };
     marker["pre_open"]=json!({"phase":"immediately_before_codicil_replace",
@@ -82,7 +74,6 @@ fn import_saved(page:&TreePage) {
     let Some(mut marker)=read(&page.root) else { return; };
     if marker["pre_open"].is_null() || !marker["import_saved"].is_null() { return; }
     let Some(product)=page.product.as_ref() else { return; };
-    // These flags/status follow the actual operation Result consumed by Product.poll.
     if product.saving || product.save_state!="saved" || product.status!="Opened codicil" { return; }
     let Some(actual)=product.actual_session() else { return; };
     if marker["pre_open"]["actual_owner"]==json!(actual) || product.observed_session_changes!=1 { return; }

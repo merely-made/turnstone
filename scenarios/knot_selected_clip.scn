@@ -1,11 +1,3 @@
-# Selected-range Knot clipping through the real static Genet session.
-#
-# The harness serves scenarios/fixtures/knot_authoring on 127.0.0.1:18765 and
-# configures TURNSTONE_KNOT_ROOT plus TURNSTONE_KNOT_CLIP_TARGET with the
-# target's advertised file:/// address for a writable directory endpoint.
-# Genet resolves the phrase to retained caret geometry;
-# Probe then drives the ordinary press/move/release route before Inspector sends
-# the resulting typed range clip through Knot.
 settle 10
 key escape
 open http://127.0.0.1:18765/clip_source.html

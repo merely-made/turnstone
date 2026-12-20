@@ -1,5 +1,3 @@
-# Native page APIs qualify the exact SpiderMonkey C API source-family boundary.
-# Assertions read normal upstream title callbacks, with no host evaluation.
 settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/intl.html

@@ -1,4 +1,3 @@
-# Isolated local fixture: navigation projects the graph; bindings belong to the workspace.
 assert snap source == saved graph
 click role:button Panes
 click role:button Graph controls

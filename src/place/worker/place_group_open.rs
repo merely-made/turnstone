@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlaceGroup {
@@ -31,7 +28,6 @@ impl PlaceGroup {
         })
     }
 
-    /// A copy to change, so a failed change leaves the live session as it was.
     pub(super) fn copy(&self) -> Result<GroupSession, String> {
         self.session
             .to_bytes()
@@ -45,9 +41,6 @@ impl PlaceGroup {
             .map_err(|error| format!("refresh group keys: {error}"))
     }
 
-    /// Adopt a locally changed session: persist it, refresh the handle, then
-    /// author its dispatches on the lane. Persisting first is the lane's rule:
-    /// a frame whose transition the author lost would fork its sequence.
     pub(super) fn commit(
         &mut self,
         directory: &Path,
@@ -67,8 +60,6 @@ impl PlaceGroup {
             .collect()
     }
 
-    /// Apply every ready frame the lane holds, persisting the sealed session
-    /// before frames settle, then refresh the handle.
     pub(crate) fn drain(
         &mut self,
         directory: &Path,

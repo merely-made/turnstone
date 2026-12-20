@@ -1,6 +1,3 @@
-//! A starter document mod that imports no capability: `set` rewrites the first
-//! text node and `append` adds a paragraph under `<body>`.
-
 wit_bindgen::generate!({
     path: "wit",
     world: "document-core",

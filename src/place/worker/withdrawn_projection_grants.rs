@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Revocations of every projection grant this profile issued and has since
-/// withdrawn, for a door that binds after the withdrawal. Rebuilt from the
-/// Gemot fold rather than kept on the side, so the door follows Gemot.
 pub(crate) fn withdrawn_projection_grants(
     open: &OpenPlace,
     identity: &dyn IdentityProvider,
@@ -20,8 +14,6 @@ pub(crate) fn withdrawn_projection_grants(
         .projections(moot_id, &snapshot.governance.rules, 0)
         .into_iter()
         .filter(|grant| grant.issuer == local && grant.directly_revoked)
-        // The statement's time is not retained in the fold; the ledger
-        // records only which certificate is withdrawn and by whom.
         .map(|grant| {
             crate::place::projection_host::projection_grant_revocation(
                 identity,

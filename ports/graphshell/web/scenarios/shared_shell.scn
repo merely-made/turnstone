@@ -1,4 +1,3 @@
-# Isolated local fixture origin/profile. Both projections retain the same graph.
 assert snap source == saved graph
 assert snap shell-projection == Map
 assert snap shell-inspector-open == false
@@ -53,7 +52,6 @@ same reading forme
 same reading forme-accesses
 same reading node-count
 capture shared_shell_compact_read
-# The editor owns its own toolbar while open; returning restores shell controls.
 click role:button Map
 click role:button Panes
 click role:button Graph controls

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::panes::{PaneSource, SerializedSource, SourceRef, SourceSchemaId};
 use serde::Deserialize;
 
@@ -23,8 +20,6 @@ pub(super) struct Destination {
 }
 
 impl Destination {
-    /// The address identifies what to look for. Only the live app projection
-    /// can confirm which mere, sessions and actions Turnstone actually sees.
     pub(super) fn attach(
         &self,
         model: &mere_view::MereViewModel,

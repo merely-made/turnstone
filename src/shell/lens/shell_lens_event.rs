@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Route one lens window's event: pane presses dispatch into the SHARED
-    /// retained runners (the same round trips the primary uses); canvas
-    /// gestures run with the lens's own camera installed around the pass
-    /// (pan, zoom, grab); resize, close.
     pub(in super::super) fn lens_event(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
@@ -143,8 +136,6 @@ impl Shell {
                 }
                 self.app.window_count = 1 + self.lens_windows.len();
                 self.app.note(crate::observe::AppEvent::WindowClosed);
-                // Persist the departure: a window closed on purpose stays
-                // closed across a restart (its slot saves as null).
                 self.act(Action::SaveSession);
                 return;
             },
@@ -174,11 +165,6 @@ impl Shell {
             } if super::super::input::surface_mouse_button(button)
                 .is_some_and(super::super::window_input::lens_button) =>
             {
-                // A press routes by the lens's OWN plan: a pane press
-                // dispatches into the shared runner; a tile press routes into
-                // the shared SESSION (a link is a durable navigation through
-                // the spine); a canvas press falls through to the
-                // camera-gesture block below.
                 let (x, y) = lens.cursor;
                 let (lw, lh, ordinal) = (lens.width, lens.height, lens.ordinal);
                 if button != MouseButton::Left {
@@ -196,8 +182,6 @@ impl Shell {
                     return;
                 }
                 let plan = self.lens_plan(ordinal, lw, lh);
-                // Revalidate while the retained content focus still names its
-                // receiver, before a fresh Pane/None branch can change it.
                 self.sync_content_placements();
                 if let Some(hit) = lens_press_hit(
                     &self.content_sessions.pool,
@@ -208,10 +192,6 @@ impl Shell {
                 ) {
                     match hit.kind {
                         crate::surface::SurfaceKind::Pane(pid) => {
-                            // The press anchors pane ops here, exactly as in
-                            // the primary — the active pane is GLOBAL (ids are
-                            // unique across spaces), so close/divider/summon-
-                            // beside now aim at this lens's tree.
                             if button != MouseButton::Left {
                                 return;
                             }
@@ -281,9 +261,6 @@ impl Shell {
                             }
                             return;
                         },
-                        // A lens seam drag: capture the band; moves lower
-                        // SetSplitRatio at THIS lens's space (same spine as
-                        // the primary's seam, different target tree).
                         crate::surface::SurfaceKind::Divider(index)
                             if button == MouseButton::Left =>
                         {
@@ -301,7 +278,6 @@ impl Shell {
                         _ => {},
                     }
                 }
-                // Canvas press: handled by the gesture block below.
             },
             WindowEvent::PointerMoved {
                 source: winit::event::PointerSource::Mouse,
@@ -330,9 +306,6 @@ impl Shell {
                     }
                     return;
                 }
-                // A held lens seam: each move becomes a ratio through the
-                // same component math as the primary's seam, lowered at the
-                // LENS's space. Falls through to the camera block otherwise.
                 if let Some((ord, drag)) = self.lens_divider_drag.clone() {
                     let split = crate::pane::cambium_split(drag.axis, drag.ratio);
                     let ratio =
@@ -371,15 +344,12 @@ impl Shell {
                     }
                     return;
                 }
-                // Like the primary seam: moves rode Redraw; persist once.
                 if self.lens_divider_drag.take().is_some() {
                     self.act(Action::SaveSession);
                     return;
                 }
             },
             WindowEvent::MouseWheel { delta, .. } => {
-                // Wheel over a tile scrolls the PAGE (the rung-5 slice-B rule,
-                // per window); off-tile falls through to the camera pan below.
                 let (dx, dy) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (
                         x * cartography::canvas::WHEEL_PAN_SCALE,
@@ -426,9 +396,6 @@ impl Shell {
             },
             _ => {},
         }
-        // Continuous graph gestures route to the captured graph PaneId. The
-        // graph runtime supplies truth; `GraphPaneViews` installs and stashes
-        // this pane's camera and selection around every call.
         let Some(lens) = self.lens_windows.get(&id) else {
             return;
         };

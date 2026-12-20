@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(in super::super) fn append_foreign_lens(
     frame: &mut super::super::document_a11y::Projected,
     forest: &cambium_winit_a11y::guest::ForeignA11y,
@@ -14,7 +11,6 @@ pub(in super::super) fn append_foreign_lens(
         };
         graft.set_label("browser page");
         let graft_id = uxtree::node_id_for_path(&format!("turnstone/doc/{node}"));
-        // Replace any structural outline, retaining its existing pane parent.
         let mut pending = frame
             .tree
             .nodes

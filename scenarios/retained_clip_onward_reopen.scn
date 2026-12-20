@@ -1,4 +1,3 @@
-# Both sending app and all package paths are unavailable during this restart.
 settle 20
 key escape
 assert snap network-offline == true
@@ -17,7 +16,6 @@ settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_VOICE}
 capture 07_second_mere_voice_reopened
-# Find the playback link in the current two-cell Workbench.
 click surface:content role:link Play voice note
 settle 150
 assert snap retained-voice ~ Ended

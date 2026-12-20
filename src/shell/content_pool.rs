@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host identities and Reader appearance custody over the shared Pelt pool.
 use super::reading_edge::{lanes_anchor, lanes_preferences};
 use crate::surface::{Surface, SurfaceId};
 use netrender::Scene;
@@ -11,7 +7,6 @@ use std::sync::Arc;
 mod colors;
 pub(super) use colors::PlacementColors;
 
-// Held fallback for reading symbols missing from native prose families.
 const READING_SYMBOL_FONT: &[u8] = include_bytes!("../../assets/NotoSansMath-Regular.ttf");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -24,19 +19,12 @@ pub(super) enum ContentKey {
 }
 
 pub(super) struct HostPlacement {
-    /// The surface in the window's physical plan.
     pub surface: Surface,
     pub window: u64,
     pub focused: bool,
-    /// The window's layout scale. The pool keeps `rect` in layout pixels
-    /// (`surface.rect / scale_factor`): documents are laid out and rasterized
-    /// at that size and scale, and surface producers convert to physical
-    /// pixels at their own boundary.
     pub scale_factor: f32,
     pub reading_preferences: tabard::ReadingPreferences,
     pub reading_anchor: Option<tabard::ReadingAnchor>,
-    /// The app theme's mode, under which themed smolweb and Reader
-    /// appearances derive their colours.
     pub color_mode: mere_document_lanes::ModeProfile,
     pub colors: Arc<PlacementColors>,
 }
@@ -284,8 +272,6 @@ impl NodeDocuments {
     }
 }
 
-/// Request admitted pending windows before advancing a due document turn too:
-/// its terminal pump may change the painted state while retiring pending work.
 pub(super) fn pump_document_turn<T>(
     host: &mut T,
     mut request_redraws: impl FnMut(&T),
@@ -296,8 +282,6 @@ pub(super) fn pump_document_turn<T>(
     request_redraws(host);
 }
 
-/// Event-loop document work shares the existing configured polling cadence;
-/// pending work schedules ticks independently of window paint requests.
 pub(super) struct DocumentClock {
     clock: super::surface_poll::SurfacePollClock,
     pending: bool,

@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The page's gestures over the graph (mer3ly site canvas plan, P2 parity),
-//! and its motion preference.
-//!
-//! The Cambium web host claims every wheel notch and pointer on its canvas,
-//! which would trap an embedding page's scroll. These listeners sit on the
-//! mount root in the capture phase, ahead of the host's, and keep from it
-//! what belongs to the page, by `cartography::canvas::gestures`' policy: a
-//! wheel follows the view preference (pointer zoom by default); one finger
-//! on empty canvas scrolls the page and one on a node
-//! drags it; two fingers pan and pinch. Outside the graph leaf (the toolbar,
-//! the tools, the lists) scrollable controls retain the host's wheel route;
-//! the remaining chrome leaves scrolling to the embedding page.
 use std::collections::HashSet;
 
 use cambium_genet_web_host::{WHEEL_LINE_PX, WHEEL_PAGE_PX, wheel_delta_from_dom};
@@ -26,10 +8,8 @@ use web_sys::{AddEventListenerOptions, PointerEvent, TouchEvent, TouchList};
 
 use super::*;
 
-/// A page-px rectangle: left, top, width, height.
 pub(super) type Rect = graphshell::retained_policy::Rect;
 
-/// A host can set `data-wheel-mode`; the page's `?wheel=` overrides it.
 pub(super) fn requested_wheel(root: &Element) -> Result<WheelMode, String> {
     let query = web_sys::window()
         .and_then(|window| window.location().search().ok())
@@ -41,45 +21,27 @@ pub(super) fn requested_wheel(root: &Element) -> Result<WheelMode, String> {
         .unwrap_or(Ok(WheelMode::default()))
 }
 
-/// What the gestures share with the page.
 #[derive(Default)]
 pub(super) struct Gestures {
-    /// The secondary pointer captured for right-click/right-drag arbitration.
     right: Option<i32>,
-    /// The graph leaf's painted rect, from the last frame.
     pub(super) graph: Option<Rect>,
-    /// Painted panels over the leaf which keep their host input.
     pub(super) overlays: Vec<Rect>,
-    /// Touch pointers down on the graph.
     touches: Vec<i32>,
-    /// Pointers the host never hears of.
     withheld: HashSet<i32>,
-    /// The one touch the host drags with.
     host_touch: Option<i32>,
-    /// The two fingers' last points, while they pan and pinch.
     two: Option<Fingers>,
-    /// The last wheel over the graph and the last touch, for receipts.
     pub(super) last_wheel: Option<WheelUse>,
     pub(super) last_touch: Option<TouchUse>,
-    /// What the last scenario gesture found (`gesture_steps`).
     pub(super) probe: String,
-    /// The host's UI zoom, once mounted.
     pub(super) ui_zoom: Option<Rc<dyn Fn() -> f32>>,
 }
 
-/// What the gestures need of the mounted host.
 pub(super) struct HostHandle {
-    /// The host's UI zoom, which page px are divided by.
     pub(super) ui_zoom: Rc<dyn Fn() -> f32>,
-    /// End the host's press, as a pointer release would.
     pub(super) release: Box<dyn Fn()>,
     pub(super) window: WebWindow,
 }
 
-/// Whether the page asks for reduced motion: the root's
-/// `data-reduced-motion` when it says, then the page-local `?motion=normal`
-/// or `?motion=reduced` override, else the browser's
-/// `prefers-reduced-motion`.
 pub(super) fn reduced_motion(root: &Element) -> bool {
     match root.get_attribute("data-reduced-motion").as_deref() {
         Some("true") => return true,
@@ -101,7 +63,6 @@ pub(super) fn reduced_motion(root: &Element) -> bool {
         .is_some_and(|query| query.matches())
 }
 
-/// The graph leaf's rect and the overlays over it, from a laid-out frame.
 pub(super) fn layout_rects(ctx: &AppCtx<'_, TreePage, Logic, Child>) -> (Option<Rect>, Vec<Rect>) {
     let first = |class: &str| {
         let dom = ctx.runner.dom();
@@ -129,8 +90,6 @@ struct Listeners {
 }
 
 impl Listeners {
-    /// A client point as graph-local px, when it is on the graph and not
-    /// under an overlay.
     fn graph_point(&self, client_x: i32, client_y: i32) -> Option<(f32, f32)> {
         let rect = self.canvas.get_bounding_client_rect();
         let zoom = (self.host.ui_zoom)();
@@ -155,7 +114,6 @@ impl Listeners {
             .is_some()
     }
 
-    /// The first two touches as graph-local points, when both are on it.
     fn fingers(&self, touches: &TouchList) -> Option<Fingers> {
         let point = |index| {
             let touch = touches.get(index)?;
@@ -179,8 +137,6 @@ impl Listeners {
                     .iter()
                     .any(|rect| graphshell::retained_policy::contains_point(*rect, at))
             {
-                // The web host claims every notch. Keep ordinary chrome from
-                // trapping page scroll, while its actual scroll panes still work.
                 event.stop_propagation();
             }
             return;
@@ -191,7 +147,6 @@ impl Listeners {
             event.meta_key(),
         );
         self.shared.gestures.borrow_mut().last_wheel = Some(wheel);
-        // The host never hears of it: unclaimed, the page scrolls.
         event.stop_propagation();
         if wheel == WheelUse::Page {
             return;
@@ -265,7 +220,6 @@ impl Listeners {
                 || self.shared.selection_locked()
                 || self.shared.remote_is_shown();
             if cancelled || (ends && graph.is_none()) {
-                // Cancellation never becomes a release, selection or menu.
                 self.shared.canvas.borrow_mut().pointer_cancel();
             } else if let Some(graph) = graph {
                 let at = (
@@ -315,7 +269,6 @@ impl Listeners {
             if hosts {
                 gestures.host_touch = None;
             }
-            // The host has no cancel: a cancelled drag is released.
             hosts && event.type_() == "pointercancel"
         };
         if release {
@@ -339,7 +292,6 @@ impl Listeners {
                 gestures.withheld.extend(touches);
                 gestures.host_touch.take()
             };
-            // A drag the first finger began ends where it is.
             if host_touch.is_some() {
                 (self.host.release)();
                 self.redraw();
@@ -354,7 +306,6 @@ impl Listeners {
         };
         let touch = touch_use(1, self.on_node(at));
         self.shared.gestures.borrow_mut().last_touch = Some(touch);
-        // A finger on a node drags it, so the page must not scroll.
         if touch == TouchUse::Drag {
             event.prevent_default();
         }
@@ -382,9 +333,6 @@ impl Listeners {
     }
 }
 
-/// Listen on `root`, ahead of the host's listeners on `canvas`. The canvas's
-/// `touch-action` (set where it is made) lets one finger scroll the page and
-/// leaves pinching to these listeners.
 pub(super) struct GestureOwner {
     root: Element,
     shared: Rc<Shared>,
@@ -403,7 +351,6 @@ impl Drop for GestureOwner {
             );
         }
         let listeners = std::mem::take(&mut self.listeners);
-        // Defer closure destruction until an active event callback returns.
         wasm_bindgen_futures::spawn_local(async move {
             drop(listeners);
         });

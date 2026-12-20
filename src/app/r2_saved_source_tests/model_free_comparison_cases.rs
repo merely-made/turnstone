@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 
 #[test]
@@ -80,7 +78,6 @@ fn model_free_comparison_side_opens_and_stale_results_are_refused() {
             })
         })
         .collect();
-    // The same manifest and text admitted under another node must remain distinguishable.
     let mut other = targets[0].clone();
     let crate::research::Target::Clip(other_clip) = &mut other else {
         unreachable!()

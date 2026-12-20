@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Verify shared attachment receipts using the existing link evidence checks."""
 from __future__ import annotations
 
 import argparse
@@ -12,6 +6,8 @@ from pathlib import Path
 import sys
 
 import ordinary_paths as CHECK
+
+CLI_DESCRIPTION = """Verify shared attachment receipts using the existing link evidence checks."""
 
 SEED = "p4_tree_link_attachments"
 REOPEN = "p4_tree_link_attachments_reopen"
@@ -23,7 +19,7 @@ REOPEN_CAPTURES = {PREFIX + name for name in ("reopened_default", "reopened_tilt
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("qualification_root", type=Path)
     root = parser.parse_args().qualification_root.resolve()
     revision, records = CHECK.verify_build_manifest(root)

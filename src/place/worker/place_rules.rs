@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Founder-only constitution with ONE root grant over both Commons domains.
-///
-/// `checkpoint_signer` is the key that authors constitutional events;
-/// `grant_subject` is the Personae root that may delegate beneath the grant.
-/// They differ in product (a derived founding key signs, the root holds
-/// authority) and coincide in fixtures.
 pub fn place_rules(
     checkpoint_signer: [u8; 32],
     grant_subject: [u8; 32],

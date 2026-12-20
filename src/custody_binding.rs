@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A single custody binding for the source owner and private workshop.
-//! A lock, disconnect, profile change, or host generation change permanently
-//! retires this binding; a new connection must explicitly rebind it.
 use std::sync::{
     Arc,
     atomic::{AtomicBool, AtomicU64, Ordering},
@@ -13,7 +7,6 @@ use std::time::Duration;
 
 pub trait BindingAuthority: eidetic::PayloadSealer + Send + Sync {
     fn custody_epoch(&self) -> Option<u64>;
-    /// Fresh bounded observation of unlocked profile and exact master key.
     fn check_bound_status(&self) -> bool;
 }
 
@@ -26,7 +19,6 @@ impl BindingAuthority for crate::identity::RootIdentity {
     }
 }
 
-/// Zero permanently means exhausted. A generation is never reused.
 pub fn advance_generation(host: &AtomicU64) -> u64 {
     let mut observed = host.load(Ordering::SeqCst);
     loop {
@@ -41,7 +33,6 @@ pub fn advance_generation(host: &AtomicU64) -> u64 {
     }
 }
 
-/// Proof that this binding was current at the local publication ordering point.
 pub struct PublicationClaim {
     bound: Arc<BoundSealer>,
     epoch: u64,
@@ -96,9 +87,6 @@ impl BoundSealer {
         }
         Some(self.host_epoch)
     }
-    /// Linearize an already validated local operation against retirement.
-    /// After a successful claim the caller reports the actual I/O outcome;
-    /// retirement cannot retract a claimed write.
     pub fn claim(self: &Arc<Self>) -> Option<PublicationClaim> {
         let epoch = self.epoch()?;
         self.claim_epoch(epoch)?;
@@ -231,8 +219,6 @@ impl Drop for Watcher {
     }
 }
 
-/// Completion of the off-UI binding operation. The owning Shell verifies that
-/// this still corresponds to its current identity before adopting it.
 pub enum SetupEvent {
     Ready {
         root: Arc<crate::identity::RootIdentity>,
@@ -255,8 +241,6 @@ impl Setup {
     pub fn request_stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
     }
-    /// Obtain the current identity only on this joined background task.
-    /// All connection/status attempts have finite deadlines.
     pub fn connect(
         host: Arc<AtomicU64>,
         wake: Arc<dyn Fn() + Send + Sync>,

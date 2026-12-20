@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Inspector pane on cambium's `detail_panel` — the catalog entry the
-//! surfaces-in-cambium mapping named for it (key/value sections plus declared
-//! actions).
-//!
-//! `inspector_view` is the data half (app truth -> sections); this is the
-//! view half: sections handed to the panel, composited at the pane's rect
-//! like every other Cambium pane. Viewer controls write the followed graph
-//! member through the product action spine; the Knot clip button uses its
-//! configured endpoint handle.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -99,18 +83,12 @@ type InspectorRunner = cambium::GenetAppRunner<
     InspectorIntent,
 >;
 
-/// The Inspector pane: a retained cambium runner over the detail sections.
-/// Held by the shell like the other panes.
 pub struct InspectorPane {
     admission: uuid::Uuid,
     dom: DomHandle,
     runner: InspectorRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole pane to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 

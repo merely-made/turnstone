@@ -1,19 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Roster's three-column tabs: Links and Fields.
-
 use cambium::{GridColumn, GridSpec, PointerClick, data_grid_with, el, on_click};
 use incipit::roster::RosterTab;
 
 use super::{RosterAction, RosterState, RosterView, sort};
 
 const MIN_COLUMN: f32 = 60.0;
-/// The first two columns' shares of the pane width; the third takes the rest.
 const LINK_SHARES: [f32; 2] = [0.36, 0.28];
 const FIELD_SHARES: [f32; 2] = [0.38, 0.32];
 
-/// A cell's text and the address a click on it opens, if any.
 type Cell = (String, Option<String>);
 
 fn spec(viewport_w: f32, titles: [&str; 3], shares: [f32; 2]) -> GridSpec {
@@ -37,8 +30,6 @@ pub(super) fn empty(message: &str) -> RosterView {
     )
 }
 
-/// Which tab a three-column grid shows: its index in `sorts` and its
-/// column field names.
 struct Tab {
     index: usize,
     fields: &'static [&'static str; 3],

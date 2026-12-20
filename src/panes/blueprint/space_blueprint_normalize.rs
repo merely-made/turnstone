@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SpaceBlueprint {
@@ -12,8 +9,6 @@ impl SpaceBlueprint {
             .and_then(|tree| tree.normalized(&known, self.normalization));
     }
 
-    /// All pane ids in the tiled topology, including inactive tab children.
-    /// They still own one station and retained state even while hidden.
     pub fn tiled_panes(&self) -> Vec<PaneId> {
         let mut panes = Vec::new();
         if let Some(tree) = &self.tiled {
@@ -22,9 +17,6 @@ impl SpaceBlueprint {
         panes
     }
 
-    /// The tiled panes whose surfaces are currently live. Hosts use this for
-    /// rendering, hit testing, accessibility focus, and pumping; inactive
-    /// tab children are intentionally absent.
     pub fn active_tiled_panes(&self) -> Vec<PaneId> {
         let mut panes = Vec::new();
         if let Some(tree) = &self.tiled {
@@ -37,8 +29,6 @@ impl SpaceBlueprint {
         self.panes.iter().find(|pane| pane.id == id)
     }
 
-    /// Move one tiled pane beside another. This is the topology half of a
-    /// pane drag; the host keeps renderer state keyed by the unchanged id.
     pub fn move_pane_beside(
         &mut self,
         pane: PaneId,
@@ -63,7 +53,6 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Move one tiled pane into a tabbed subtree over `target` and select it.
     pub fn stack_pane_onto(&mut self, pane: PaneId, target: PaneId) -> bool {
         if pane == target
             || !self.tiled_panes().contains(&pane)
@@ -82,26 +71,18 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Select the tab containing `pane`. The pane remains in the same station;
-    /// only its visibility and active surface lifecycle change.
     pub fn activate_tab(&mut self, pane: PaneId) -> bool {
         self.tiled
             .as_mut()
             .is_some_and(|tree| tree.activate_tab_containing(pane))
     }
 
-    /// Apply a complete N-ary split weighting at `path`. Fractions are
-    /// normalized as one topology edit, so a resize cannot leave a zero-width
-    /// sibling behind.
     pub fn set_split_fractions(&mut self, path: &[LayoutPathStep], fractions: &[f32]) -> bool {
         self.tiled
             .as_mut()
             .is_some_and(|tree| tree.set_split_fractions(path, fractions))
     }
 
-    /// Receive a pane that was torn out of another space as this space's tiled
-    /// root. The pane id and its spec are transferred intact; A5 adds the
-    /// floating station and window geometry around this same operation.
     pub fn insert_tiled_root(&mut self, spec: PaneSpec) -> Result<(), BlueprintViolation> {
         if self.panes.iter().any(|pane| pane.id == spec.id) {
             return Err(BlueprintViolation::DuplicatePaneSpec(spec.id));
@@ -115,9 +96,6 @@ impl SpaceBlueprint {
         Ok(())
     }
 
-    /// Insert a new tiled pane beside an existing station, preserving the
-    /// caller's pane id, source, and config as one blueprint operation. The
-    /// topology is changed only after all identity checks pass.
     pub fn insert_tiled_beside(
         &mut self,
         spec: PaneSpec,
@@ -157,10 +135,6 @@ impl SpaceBlueprint {
         Ok(())
     }
 
-    /// Floats that are live in the current window. Hiding the float layer
-    /// suppresses ordinary floats, but a pinned float remains visible by
-    /// definition. The host owns the toggle because it is transient window
-    /// presentation state, not a second layout tree.
     pub fn visible_floating_panes(&self, float_layer_visible: bool) -> Vec<&FloatingPane> {
         let mut floats: Vec<_> = self
             .floating
@@ -202,9 +176,6 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Update the proportional placement without changing the pane's station
-    /// or z-order. A shell calls this while a float drag is in flight and
-    /// persists once the gesture settles.
     pub fn set_float_rect(&mut self, pane: PaneId, rect: RelativeRect) -> bool {
         let Some(float) = self.floating.iter_mut().find(|item| item.pane == pane) else {
             return false;
@@ -241,9 +212,6 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Raise the clicked float above every other float in this space. Equal or
-    /// stale persisted z-values are normalized first so order is deterministic
-    /// and the counter cannot drift indefinitely across saves.
     pub fn raise_float(&mut self, pane: PaneId) -> bool {
         if !self.floating.iter().any(|item| item.pane == pane) {
             return false;
@@ -260,9 +228,6 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Dock a floating pane back into the serializable tiled topology. The
-    /// pane spec remains in this space and keeps the same identity; only its
-    /// station changes.
     pub fn dock_floating_pane(&mut self, pane: PaneId, target: FloatDockTarget) -> bool {
         let Some(float_index) = self.floating.iter().position(|item| item.pane == pane) else {
             return false;
@@ -296,18 +261,11 @@ impl SpaceBlueprint {
         true
     }
 
-    /// Transfer one floating station to another OS-window space, preserving
-    /// its relative rectangle, constraints, pin, visibility, spec, and
-    /// therefore its `PaneId`-keyed retained runner. The destination gives it
-    /// its own topmost z-order because float order is scoped to a window.
     pub fn tear_out_floating_pane(
         &mut self,
         pane: PaneId,
         destination: &mut SpaceBlueprint,
     ) -> Result<(), BlueprintViolation> {
-        // Check the destination before taking anything from the source. A
-        // rejected tear-out must leave the originating pane and its runner
-        // lookup reachable where they started.
         if destination.panes.iter().any(|spec| spec.id == pane)
             || destination.station_ids().contains(&pane)
         {
@@ -322,9 +280,6 @@ impl SpaceBlueprint {
         destination.insert_transferred_floating(spec, floating)
     }
 
-    /// Remove a floating pane's spec and station together for a window move.
-    /// Unlike [`Self::take_pane`], callers also receive the persisted float
-    /// geometry rather than discarding it.
     pub fn take_floating_pane(&mut self, pane: PaneId) -> Option<(PaneSpec, FloatingPane)> {
         let float_index = self.floating.iter().position(|item| item.pane == pane)?;
         let spec_index = self.panes.iter().position(|item| item.id == pane)?;

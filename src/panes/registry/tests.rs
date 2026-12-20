@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::HashSet;
 
 use super::*;
@@ -117,12 +114,10 @@ fn a_runtime_kind_is_added_found_listed_and_removed() {
         )
     );
     assert_eq!(alpha.default_source, Some(crate::mod_viewer::source("mod:a")));
-    // The built-ins keep their own table, and a runtime kind never shadows one.
     assert!(matches!(
         pane_definition(kind::SETTINGS),
         Some(DefinitionRef::Builtin(_))
     ));
-    // Palette entries: the built-ins, then the runtime kinds by label.
     let entries = pane_palette_entries();
     assert_eq!(entries.len(), before + 2);
     let labels: Vec<&str> = entries[before..].iter().map(|(l, _)| l.as_str()).collect();
@@ -132,7 +127,6 @@ fn a_runtime_kind_is_added_found_listed_and_removed() {
             .iter()
             .all(|(_, kind)| !kind.as_str().starts_with("mod:"))
     );
-    // The same id replaces: a retitle.
     define_runtime_pane(runtime("mod:a", "Alef"));
     assert_eq!(runtime_pane_ids(), ["mod:b", "mod:a"]);
     assert_eq!(&*pane_definition("mod:a").unwrap().display_name, "Alef");

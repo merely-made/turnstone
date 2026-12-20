@@ -1,20 +1,11 @@
-# Tree version of physics_add.scn: the same receipt through the docked Graph tools
-# panel's Cambium controls and the tree lane's observations.
-# Adding a node under every law. A structural change reheats the layout
-# (the new body is not left frozen where it landed), and the graph never
-# ends up with bodies on top of each other. Under Still the reheat holds
-# everything, the newcomer included.
 assert snap ready == true
-# The viewer toolbar now hides the Graph tools region: open View controls, then Graph tools.
 click role:button View controls
 settle 1
 click role:button Graph tools
 settle 1
-# The boot arrangement pauses the canvas; the receipt wants the law running.
 click role:button Play physics
 settle 1
 assert snap physics-paused == false
-# No arrangement: the boot Spiral's anchor springs would pull under every law.
 click role:combobox Arrangement
 settle 1
 click role:option Free (physics alone)
@@ -24,7 +15,6 @@ settle 1
 assert snap layout == free
 assert snap canvas-nodes == 11
 
-# --- Springs ---
 log add Springs
 click role:combobox Physics law
 settle 1
@@ -42,7 +32,6 @@ assert snap physics-energy <= 500
 capture physics_add_springs
 settle 2
 
-# --- Charge ---
 log add Charge
 click role:combobox Physics law
 settle 1
@@ -57,7 +46,6 @@ assert snap canvas-nodes == 13
 settle 300
 assert snap layout-overlaps == 0
 
-# --- Stress ---
 log add Stress
 click role:combobox Physics law
 settle 1
@@ -72,7 +60,6 @@ assert snap canvas-nodes == 14
 settle 300
 assert snap layout-overlaps == 0
 
-# --- Energy ---
 log add Energy
 click role:combobox Physics law
 settle 1
@@ -87,7 +74,6 @@ assert snap canvas-nodes == 15
 settle 300
 assert snap layout-overlaps == 0
 
-# --- Orbit ---
 log add Orbit
 click role:combobox Physics law
 settle 1
@@ -102,7 +88,6 @@ assert snap canvas-nodes == 16
 settle 120
 assert snap physics-energy >= 1
 
-# --- Kinds ---
 log add Kinds
 click role:combobox Physics law
 settle 1
@@ -117,7 +102,6 @@ assert snap canvas-nodes == 17
 settle 120
 assert snap physics-energy >= 1
 
-# --- Flock ---
 log add Flock
 click role:combobox Physics law
 settle 1
@@ -132,7 +116,6 @@ assert snap canvas-nodes == 18
 settle 120
 assert snap physics-energy >= 1
 
-# --- Sync ---
 log add Sync
 click role:combobox Physics law
 settle 1
@@ -147,7 +130,6 @@ assert snap canvas-nodes == 19
 settle 120
 assert snap physics-energy >= 1
 
-# --- Flow ---
 log add Flow
 click role:combobox Physics law
 settle 1
@@ -162,7 +144,6 @@ assert snap canvas-nodes == 20
 settle 120
 assert snap physics-energy >= 1
 
-# --- Anneal ---
 log add Anneal
 click role:combobox Physics law
 settle 1
@@ -178,7 +159,6 @@ settle 300
 assert snap layout-overlaps == 0
 assert snap physics-energy <= 5
 
-# --- Still ---
 log add Still
 click role:combobox Physics law
 settle 1

@@ -1,24 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! What an agent reads: a projection snapshot as one JSON document.
-//!
-//! The scene's geometry is for a renderer and costs tokens for nothing here, so
-//! the document keeps what a reader can use: each instance with its source
-//! identity, the presentation offers bound to it (with the endpoint's own
-//! label, role and advertised actions) and the cards and text the endpoint
-//! disclosed, plus the relations between instances. Nothing is invented;
-//! everything is the endpoint's answer to the same snapshot request any
-//! Graphshell client makes, so what the grant withholds is absent.
-
 use chirograph::{PresentationCodec, PresentationOffer, ProjectionSnapshot};
 use sceno::InstanceId;
 use serde_json::{Value, json};
 
-/// The decoded body of an offer the endpoint disclosed, when it is words.
 pub fn decode_content(offer: &PresentationOffer, bytes: &[u8]) -> Option<Value> {
     match offer.codec {
         PresentationCodec::PortableCardV1 => serde_json::from_slice(bytes).ok(),
@@ -27,7 +10,6 @@ pub fn decode_content(offer: &PresentationOffer, bytes: &[u8]) -> Option<Value> 
     }
 }
 
-/// Whether an offer's body is worth fetching for a reader.
 pub fn is_readable(offer: &PresentationOffer) -> bool {
     matches!(
         offer.codec,
@@ -42,8 +24,6 @@ fn offers(snapshot: &ProjectionSnapshot, index: usize) -> &[PresentationOffer] {
         .unwrap_or(&[])
 }
 
-/// The snapshot as an agent reads it. `content` supplies a readable offer's
-/// bytes through the carrier, or `None` when it is too large or unavailable.
 pub fn digest(
     snapshot: &ProjectionSnapshot,
     content: &mut dyn FnMut(&PresentationOffer) -> Option<Vec<u8>>,
@@ -98,9 +78,6 @@ pub fn digest(
     })
 }
 
-/// Every action the endpoint advertises in this snapshot, one row each, with
-/// the instance it targets. Discoverability is not permission: the endpoint
-/// still decides each invocation against the caller's grant.
 pub fn actions(snapshot: &ProjectionSnapshot) -> Vec<Value> {
     let tables = &snapshot.scene.tables;
     let mut rows = Vec::new();

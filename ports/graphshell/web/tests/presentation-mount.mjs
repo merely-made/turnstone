@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +8,6 @@ globalThis.HTMLElement=class {querySelector(){return null}};
 globalThis.customElements={get:name=>definitions.get(name),define:(name,type)=>definitions.set(name,type)};
 globalThis.location={search:'?render_backend=webgl2'};
 const source=fs.readFileSync(process.env.MOUNT_SOURCE ?? 'ports/graphshell/web/mount.js','utf8');
-// Import from a real file: mount.js resolves the physics Worker's URL against import.meta.url.
 const sandbox=fs.mkdtempSync(path.join(os.tmpdir(),'mount-test-'));fs.writeFileSync(path.join(sandbox,'mount.js'),source);
 globalThis.MutationObserver=class{observe(){}disconnect(){}};
 const {defineElements,chooseArtifact}=await import(pathToFileURL(path.join(sandbox,'mount.js')).href);
@@ -36,9 +29,6 @@ root.attrs.set('data-dataset-src','slow.json');
 const connecting=root.connectedCallback();root.isConnected=false;root.disconnectedCallback();release();await connecting;assert.equal(mounts,2);
 console.log('invalid policy and stale asynchronous fetch: pass');
 
-// The viewer's one artifact: every policy, with or without a WebGPU device,
-// loads the WebGL2 artifact; only an explicit `webgpu` names the opt-in
-// comparison build. There is no probe and no remount.
 const setNavigator=(value)=>Object.defineProperty(globalThis,'navigator',{value,configurable:true,writable:true});
 let probed=0;
 for(const nav of [{},{gpu:{requestAdapter:async()=>{probed++;return {requestDevice:async()=>({destroy(){}})}}}},{gpu:{requestAdapter:async()=>null}}]){

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Compare-and-swap persistence for an editable document declaration.
-
 use pandect::slot_guard::{self, Outcome};
 use serde::{Deserialize, Serialize};
 
@@ -34,7 +26,6 @@ impl StoredDocument {
     }
 }
 
-/// Load the current declaration without changing bytes on any refusal.
 pub async fn load<B: DocumentStore>(
     backend: &B,
     key: &str,
@@ -54,10 +45,6 @@ pub async fn load<B: DocumentStore>(
     Ok(Some((document, bytes)))
 }
 
-/// Save only if the bytes still match the version the caller loaded.
-///
-/// The transaction must acknowledge before the new bytes are returned. A read
-/// error inside the transaction is reported separately from a stale value.
 pub async fn save<B: DocumentStore>(
     backend: &B,
     key: &str,

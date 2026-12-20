@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RetainedLayout {
-    /// Per-line paint boxes for an inline element in this document viewport.
     pub(crate) fn inline_box_rects(
         &self,
         dom: &ScriptedDom,
@@ -56,8 +52,6 @@ impl RetainedLayout {
         .map(|rect| self.physical(rect))
     }
 
-    /// Resolve a painted text point to a byte in this control's descendants.
-    /// Keep the retained shaping, transforms, and scroll offsets used by paint.
     pub(crate) fn text_caret_at(
         &mut self,
         dom: &mut ScriptedDom,
@@ -71,8 +65,6 @@ impl RetainedLayout {
             return layout.text_caret_at(dom, node, x + ox, y + oy);
         }
         self.snapshot.as_ref()?;
-        // Selection and caret projection can replace styled text nodes between
-        // moves in one native event batch. Resolve against their current shape.
         let sheet = self.sheet.clone();
         self.ensure(dom, &sheet, self.size.0, self.size.1);
         let (x, y) = (x / self.scale, y / self.scale);
@@ -101,9 +93,6 @@ impl RetainedLayout {
         })
     }
 
-    /// Request the nearest viewport movement; the next paint clamps it and
-    /// supplies a new visible rectangle. Ancestor clips remain authoritative:
-    /// moving the viewport cannot make a hidden nested target clickable.
     pub fn reveal(&self, dom: &ScriptedDom, node: DomNodeId, scroll: &mut PaneScroll) -> bool {
         let Some((x, y, width, height)) = self.painted_rect(dom, node) else {
             return false;
@@ -132,17 +121,7 @@ impl RetainedLayout {
         true
     }
 
-    /// Bring the retained layout up to date for this frame.
-    ///
-    /// Each observer reads its own mutation cursor. The shell drains the
-    /// shared forest after recording current owner revisions; an observer
-    /// behind that drain rebuilds conservatively rather than losing a sibling's
-    /// changes. Standalone owners use the same retained path.
-    /// Geometry readers use this preparation without emitting a paint list;
-    /// `scene_resources` owns explicit scene production.
     pub(crate) fn ensure(&mut self, dom: &mut ScriptedDom, sheet: &str, w: u32, h: u32) {
-        // Every window and body observes the same forest. Reading a sibling
-        // cannot consume mutations that another window still needs to see.
         let (base, pending) = dom.pending_mutations();
         let end = base + pending.len() as u64;
         let missed = self.mutation_cursor < base;
@@ -196,7 +175,6 @@ impl RetainedLayout {
         }
     }
 
-    /// [`scene_from_dom`] against the retained layout.
     pub fn scene(
         &mut self,
         dom: &mut ScriptedDom,
@@ -213,8 +191,6 @@ impl RetainedLayout {
         }
     }
 
-    /// Keep the GPU mask requests together with the exact emitted scene.
-    /// The rendering owner builds these resources before rasterization.
     pub(crate) fn scene_resources(
         &mut self,
         dom: &mut ScriptedDom,
@@ -283,7 +259,6 @@ impl RetainedLayout {
         if highlight.is_none() && self.native_sources.is_empty() {
             return;
         }
-        // The node's paint slot already carries its scroll, clipping and stacking.
         list.splice_text_paint_slots(|node, phase| match phase {
             TextPaintPhase::BeforeContent => highlight
                 .as_ref()
@@ -293,9 +268,6 @@ impl RetainedLayout {
         });
     }
 
-    /// Native producer pixels are staged separately under stable image keys.
-    /// A new content generation updates the resource metadata without changing
-    /// the translated paint. Layout, placement, or leaf paint changes rebuild it.
     pub(crate) fn native_scene_resources(
         &mut self,
         dom: &mut ScriptedDom,
@@ -355,7 +327,6 @@ impl RetainedLayout {
         self.native_paint.as_ref().map(|memo| memo.identity.clone())
     }
 
-    /// [`scene_from_dom_scrolled`] against the retained layout.
     pub fn scene_scrolled(
         &mut self,
         dom: &mut ScriptedDom,
@@ -382,8 +353,6 @@ impl RetainedLayout {
             let mut layout = layout.borrow_mut();
             let scale = layout.scale;
             let root = self.inline_scroll_root.unwrap_or(owner);
-            // The pane's scroll is physical; the frame's fragments are in
-            // layout pixels.
             let mut offset = (scroll.offset.0 / scale, scroll.offset.1 / scale);
             if let Some(snapshot) = &layout.snapshot {
                 if let Some(fragment) = snapshot.fragments.get(owner) {
@@ -466,7 +435,6 @@ impl RetainedLayout {
         composite(viewport, &plist)
     }
 
-    /// [`scene_from_dom_with_leaves`] against the retained layout.
     pub fn scene_with_leaves(
         &mut self,
         dom: &mut ScriptedDom,
@@ -557,11 +525,6 @@ impl RetainedLayout {
         composite(viewport, &plist)
     }
 
-    /// Hit-test against the layout the last frame painted.
-    ///
-    /// Sharing the retained layout with paint is the point, not only a saving:
-    /// a click must resolve against the fragments on screen, and a
-    /// freshly-built layout matches them only by coincidence.
     pub fn hit_test(
         &mut self,
         dom: &mut ScriptedDom,

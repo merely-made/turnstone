@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -307,9 +304,6 @@ fn nary_tabs_mixed_surfaces_drag_resize_save_reload_and_tear_out() {
         },
     );
 
-    // The primary presenter, a11y projection, and pump gate see the same
-    // active leaves: graph + document + two Cambium panes, never the hidden
-    // roster tab.
     assert_eq!(
         primary.active_tiled_panes(),
         vec![PaneId(1), PaneId(2), PaneId(4), PaneId(5)]
@@ -345,28 +339,21 @@ fn nary_tabs_mixed_surfaces_drag_resize_save_reload_and_tear_out() {
     );
     assert_eq!(project_space_blueprint(&primary).nodes.len(), 8);
 
-    // Resize the root, then drag the inspector beside the graph. Its PaneId
-    // stays the runtime key across the topology edit.
     assert!(primary.set_split_fractions(&[], &[3.0, 2.0, 5.0]));
     assert!(primary.move_pane_beside(PaneId(5), PaneId(1), SplitAxis::Horizontal, true));
     let runner_state = std::collections::HashMap::from([(PaneId(5), "inspector-scroll")]);
     assert_eq!(runner_state.get(&PaneId(5)), Some(&"inspector-scroll"));
 
-    // A second drag stacks Gloss onto the document tab. Only that active tab
-    // remains live until the user selects Roster.
     assert!(primary.stack_pane_onto(PaneId(4), PaneId(2)));
     assert!(primary.active_tiled_panes().contains(&PaneId(4)));
     assert!(!primary.active_tiled_panes().contains(&PaneId(2)));
 
-    // Save/reload preserves the nested N-ary topology and tab selection.
     assert!(primary.activate_tab(PaneId(3)));
     let saved = serde_json::to_string(&primary).expect("blueprint serializes");
     let mut restored: SpaceBlueprint = serde_json::from_str(&saved).expect("blueprint restores");
     assert!(restored.active_tiled_panes().contains(&PaneId(3)));
     assert!(!restored.active_tiled_panes().contains(&PaneId(2)));
 
-    // Tear-out transfers the one spec and its unchanged id into a fresh tiled
-    // space, leaving one global pane station and the same retained runner.
     let moved = restored.take_pane(PaneId(5)).expect("inspector exists");
     let mut lens = SpaceBlueprint {
         id: SpaceId::new("lens-0"),

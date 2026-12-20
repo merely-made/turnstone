@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl GraphPaneViews {
@@ -38,7 +35,6 @@ impl GraphPaneViews {
         }
     }
 
-    /// Returns true when this pane is opening a different or previously unseen graph.
     pub(crate) fn bind_graph(&mut self, pane: PaneId, graph: GraphId) -> bool {
         if let Some(owner) = self.owners.get(&pane) {
             if *owner == graph {
@@ -65,7 +61,6 @@ impl GraphPaneViews {
         self.neighborhoods.get(&pane).copied()
     }
 
-    /// Finish an explicit fit after this pane receives its actual render size.
     pub(crate) fn request_fit(&mut self, pane: PaneId) {
         self.pending_fits.insert(pane);
     }
@@ -74,8 +69,6 @@ impl GraphPaneViews {
         self.pending_fits.remove(&pane)
     }
 
-    /// Install `pane`'s saved viewport, or capture the runtime's current
-    /// viewport for a fresh pane. Call before the pane's input/render pass.
     pub fn install(&mut self, pane: PaneId, canvas: &mut Canvas) {
         if canvas.forme_region() != self.forme_regions.get(&pane) {
             let _ = canvas.set_forme_region(self.forme_regions.get(&pane).cloned());
@@ -105,7 +98,6 @@ impl GraphPaneViews {
         }
     }
 
-    /// Save the working viewport after the pane's input/render pass.
     pub fn stash(&mut self, pane: PaneId, canvas: &Canvas) {
         self.scopes.insert(pane, canvas.scope_members());
         self.viewports.insert(pane, canvas.viewport());
@@ -127,9 +119,6 @@ impl GraphPaneViews {
         self.viewports.remove(&pane)
     }
 
-    /// The one selected graph member this pane publishes, if its selection is
-    /// unambiguous. Multiple selections deliberately do not manufacture a
-    /// focused member for followers.
     pub fn focused_member(&self, pane: PaneId) -> Option<uuid::Uuid> {
         let selection = self.selections.get(&pane)?;
         if selection.len() == 1 {

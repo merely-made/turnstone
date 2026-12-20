@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A small editor adapter for the existing Knot `rhyme` attribute.
-//!
-//! This module records authored expectations only. It does not infer rhyme
-//! from spelling, pronunciation, or sound.
-
 use block_adapter::Change;
 use sceno::SourceRef;
 use sceno_backdrops::{MetreGrid, SceneFacts, SceneInput, Syllable, VerseLine};
@@ -19,12 +8,6 @@ const MAX_ATTRIBUTE_BYTES: usize = 16 * 1024;
 const MAX_PATTERN_BYTES: usize = 512;
 const MAX_LINES: usize = 256;
 
-/// Produce one proposed authored rhyme-group change per selected nonblank line.
-///
-/// The `rhyme` attribute is whitespace separated, aligned with nonblank body
-/// lines. `-` means that no expectation is authored for that line. If the
-/// attribute exists but no longer has one token per current nonblank line, the
-/// caller must ask for review instead of silently shifting the labels.
 pub fn choices(
     body: &str,
     attrs: &BTreeMap<String, String>,
@@ -60,11 +43,6 @@ pub fn choices(
         .collect())
 }
 
-/// Apply accepted rhyme changes, preserving every other attribute verbatim.
-///
-/// When any change is applied, `-` placeholders retain the absence of an
-/// expectation on unselected rows. This is a provisional, source-compatible
-/// Knot adapter format; canonical adoption remains a separate decision.
 pub fn attributes(
     body: &str,
     attrs: &BTreeMap<String, String>,
@@ -115,8 +93,6 @@ pub fn attributes(
     Ok(result)
 }
 
-/// Build the existing portable metre preview from source text and authored
-/// rhyme expectations. Syllables, stress, and actual rhyme tails stay unknown.
 pub fn scene(
     address: &str,
     revision: &str,
@@ -363,7 +339,7 @@ mod tests {
                 .iter()
                 .any(|label| label.text == "Another line")
         );
-        assert_eq!(compiled.marks.len(), 2); // Text captions, no invented syllable marks.
+        assert_eq!(compiled.marks.len(), 2);
         assert!(compiled.scene.bounds.size.w > 200.0);
         let SceneFacts::MetreGrid(grid) = input.facts else {
             panic!("expected a metre-grid preview")

@@ -1,7 +1,3 @@
-# W2 headed path: the host-generated binding receipt is fetched by loader.js
-# before this scenario begins. It names one authored Chronicle definition,
-# records two successful source reads, verifies each shelfmark generation, and
-# applies the era-bands-off variant without replacing that definition.
 assert snap chronicle-receipt == verified
 assert snap chronicle-definition == distillery.chronicle
 assert snap chronicle-datasets == 2

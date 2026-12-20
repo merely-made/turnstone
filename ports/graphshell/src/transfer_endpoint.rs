@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Read-only Graphshell projection that discloses one prepared transfer.
-//!
-//! The carrier vocabulary already has every operation this needs: an admitted
-//! intent begins disclosure, a snapshot advertises a portable card, and
-//! content-addressed resources carry the manifest and blobs independently.
-
 use std::collections::BTreeMap;
 
 use chirograph::{
@@ -66,8 +54,6 @@ impl std::fmt::Display for TransferSourceError {
 
 impl std::error::Error for TransferSourceError {}
 
-/// One prepared transfer projected as a card plus independently fetchable
-/// manifest and blob resources.
 pub struct TransferSourceEndpoint {
     manifest: TransferManifestV1,
     session: ProjectionSession,

@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlacePrompt {
-    /// The one-line hint shown while this prompt is open.
     pub fn hint(self) -> &'static str {
         match self {
             Self::FoundPlace => "Enter a place name and press Enter to found it",

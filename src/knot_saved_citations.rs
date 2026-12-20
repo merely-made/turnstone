@@ -1,25 +1,16 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The product's private-reader navigation over Knot-owned citation records.
-//! No origin fetch, new evidence format, or alternate text resolver.
 use chirograph::{KnotClipArtifactRoleV1, KnotClipSelectorV1};
 use std::collections::HashMap;
 use std::ops::Range;
 
 use crate::saved_sources::{Key, Target, address, parse_address};
 
-/// One citation block in the current Knot note revision. Repeated citations
-/// have separate handles even when they open the same exact passage.
 pub(crate) struct Occurrence {
     pub id: String,
     pub ordinal: usize,
     pub address: String,
     pub target: Target,
     pub title: String,
-    /// Exact words recorded in the clip's text-quote selector.
     pub excerpt: Option<String>,
-    /// Bytes of the matched clip paragraph in the current note revision.
     pub note_range: Option<Range<usize>>,
 }
 
@@ -28,7 +19,6 @@ pub(crate) struct Passage {
     pub target: Target,
     pub title: String,
     pub excerpt: Option<String>,
-    /// Zero-based indexes into the inventory's occurrences.
     pub occurrence_indexes: Vec<usize>,
 }
 
@@ -54,14 +44,11 @@ impl Inventory {
     }
 }
 
-/// Read this note's exact saved passage citations. Grouping retains the first
-/// appearance of each source and counts each full passage target once.
 #[cfg(test)]
 pub(crate) fn inventory(source: &str) -> Result<Inventory, String> {
     inventory_at_revision(source, blake3::hash(source.as_bytes()))
 }
 
-/// `revision` is the digest of `source`, supplied by the caller's note cache.
 pub(crate) fn inventory_at_revision(
     source: &str,
     revision: blake3::Hash,
@@ -210,8 +197,6 @@ fn saved_occurrences(
 const FENCE_OPEN: &str = "```knot.clip.provenance\n";
 const FENCE_CLOSE: &str = "\n```";
 
-/// Locate the envelope boundaries emitted by Knot. Its parser still owns
-/// schema/version checks and typed receipt extraction for each envelope.
 fn citation_fences(source: &str) -> Result<Vec<Range<usize>>, String> {
     let mut fences = Vec::new();
     let mut offset = 0;

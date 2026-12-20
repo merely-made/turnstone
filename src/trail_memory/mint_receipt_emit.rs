@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl MintReceipt {
-    /// One line per mint. Tracing is the receipt's only surface: threading it
-    /// through `Update::RecallHits` would widen the omnibar API for a number
-    /// the omnibar does not render.
     pub(super) fn emit(&self) {
         tracing::info!(
             traces = self.traces,

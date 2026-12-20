@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Portable graph-selection transfer between independent Graphshell stores.
-//!
-//! The graph selection is an immutable Eidetic codicil. File bytes remain
-//! separate Muniment blobs, addressed and verified by BLAKE3. Applying a
-//! package is explicit about identity: replicate preserves container ids;
-//! copy mints stable-per-transfer ids and records `CopiedFrom` provenance.
-
 use crate::product::ProductHost;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -153,9 +140,6 @@ impl From<eidetic::Error> for TransferError {
     }
 }
 
-/// Build a carrier-ready manifest and stage its external blobs in the source
-/// blob store. Local file locations are always removed from the selection and
-/// from the source access records, by the export's one rule.
 pub async fn prepare_transfer<HB: Backend, AB: Backend, BB: Backend>(
     host: &MereHost<HB>,
     source_authority: &mut AB,
@@ -268,9 +252,6 @@ pub async fn prepare_transfer<HB: Backend, AB: Backend, BB: Backend>(
     })
 }
 
-/// Apply a verified package to another host and store. The authorization check
-/// is deliberately first, so a revoked transfer cannot fetch bytes or mutate
-/// destination truth.
 pub async fn apply_transfer<HB, SB, DB, AB>(
     host: &mut MereHost<HB>,
     source_blobs: &BlobStore<SB>,
@@ -567,8 +548,6 @@ pub(crate) fn verify_manifest(
     manifest.selection.verify_integrity()?;
     let actual_schema_ref = schema_ref(&manifest.selection_schema);
     let schema_id = manifest.selection_schema.schema_id.as_str();
-    // Version 3 carries a version-4 scene; version 2 and the engram are read
-    // and their scene converted (dynamics grammar plan, F159).
     let supported_schema = schema_id == "graphshell.GraphCodicil/v3"
         || schema_id == "graphshell.GraphCodicil/v2"
         || schema_id == "graphshell.GraphEngram/v1";
@@ -644,13 +623,6 @@ fn selected_ids(product: &ProductCodicilV3) -> Result<HashSet<Uuid>, TransferErr
         .collect()
 }
 
-/// Lowercase hex of a SHA-256 digest.
-///
-/// Written out rather than `format!("{:x}", …)`: on the digest 0.11 row a
-/// digest is a `hybrid_array::Array`, which does not implement `LowerHex`
-/// the way `generic_array::GenericArray` did on 0.10. The test below already
-/// spelled it this way after the row bump; these call sites did not compile
-/// until the sha2 feature was actually turned on, so they kept the old form.
 fn hex_digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -707,8 +679,6 @@ fn verify_content_facet(
                 reason: "RFC 6920 SHA-256 does not match the graph content facet".to_string(),
             })?;
     } else if let Some(expected) = content.get("sha256").and_then(serde_json::Value::as_str) {
-        // Compatibility for graph content facets authored before C1 moved new
-        // records to RFC 6920 names.
         let actual = hex_digest(&input.bytes);
         if !expected.eq_ignore_ascii_case(&actual) {
             return Err(TransferError::ContentMismatch {
@@ -1989,7 +1959,6 @@ mod tests {
                 records
             );
 
-            // Input is valid alone; the reused handle conflicts only with destination truth.
             let bucket = product
                 .graph
                 .resource_edges
@@ -2187,9 +2156,6 @@ mod tests {
             )
             .unwrap();
 
-            // The counts are advisory, so they are worth pinning against what
-            // applying the same manifest produces. The protocol counts Surface
-            // records; Resource content remains in the immutable selection.
             assert_eq!(offer.nodes, 2);
             let product = verify_manifest(&manifest).unwrap();
             assert_eq!(offer.relations, 0);
@@ -2214,8 +2180,6 @@ mod tests {
         });
     }
 
-    /// G4a: a copy carries a scene's dynamics spec, its target's item roles
-    /// under the copy's new ids, as the scene's own item roles are (F105).
     #[test]
     fn a_copy_remaps_the_spec_targets_item_roles() {
         use cartography::canvas::Role;
@@ -2240,9 +2204,6 @@ mod tests {
         assert_eq!(copied.root, spec.root, "the rest is carried as it is");
     }
 
-    /// F159: a copied node's saved scene, version 4 or earlier, has its
-    /// selection, representations and item roles under the copy's new ids;
-    /// any other facet is copied as it was.
     #[test]
     fn a_copied_scene_facet_is_remapped() {
         use cartography::canvas::Role;

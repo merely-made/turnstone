@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! One shared authority for tiled and floating pane stations in every window.
 use super::App;
 use crate::{
     action::{Effect, SpaceRef},
@@ -12,7 +8,6 @@ use workbench::{Edge, FloatDockTarget, FloatEvent, RelativeRect, TileId};
 
 impl App {
     pub(crate) fn prepare_shared_stations_for_save(&mut self) -> Result<(), String> {
-        // Validate every window before publishing any migrated authority.
         let primary = self.frisket.clone();
         let lenses = self.lenses.clone();
         let primary_blueprint = self.primary_blueprint.clone();
@@ -46,7 +41,6 @@ impl App {
         if let Some(blueprint) = self.blueprint_space(space) {
             frame = crate::panes::workspace_blueprint::import(blueprint, &frame)?;
         }
-        // Validate and decode all descriptors before retiring the former authority.
         crate::panes::workspace_bridge::validate_descriptors(&frame)?;
         self.space_mut(space).ok_or("Pane window is closed")?.root =
             PaneNode::Workspace(Box::new(frame));

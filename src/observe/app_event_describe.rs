@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl AppEvent {
-    /// A grep-friendly one-line rendering (what `assert event` matches).
     pub fn describe(&self) -> String {
         match self {
             AppEvent::PhysicsRefused(refusal) => format!(

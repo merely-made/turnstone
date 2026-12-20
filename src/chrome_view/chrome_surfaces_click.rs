@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ChromeSurfaces {
@@ -116,9 +113,6 @@ impl ChromeSurfaces {
             .find(|intent| matches!(intent, ChromeIntent::WindowCaption(_) | ChromeIntent::OpenMere(_)))
     }
 
-    /// Route a click at window-local `(x, y)` into `slot`'s chrome: hit-test
-    /// that window-root's own subtree layout, dispatch through the runner,
-    /// return what bubbled (a row commit).
     pub fn click(&mut self, slot: usize, x: f32, y: f32, w: u32, h: u32) -> Vec<ChromeIntent> {
         let Some(&id) = self.projections.get(slot) else {
             return Vec::new();
@@ -151,9 +145,6 @@ impl ChromeSurfaces {
             if intents.iter().any(closes_navigation_menu) {
                 self.runner.update(|state| state.menu = None);
             }
-            // Focus may emit a view-only hint before the actual click. The
-            // pointer host consumes one intent, so keep the admitted action
-            // ahead of ephemeral chrome updates.
             intents.retain(|intent| !matches!(intent, ChromeIntent::MenuChanged));
         }
         if had_menu && intents.is_empty() {
@@ -186,8 +177,6 @@ impl ChromeSurfaces {
             return crate::ui::ElementScroll::Outside;
         };
         layout.set_scale(scale);
-        // The outer menu is the clipping/scrolling owner. A wheel over it
-        // must not go through to the document or the research pager.
         let scroller = if self.runner.state().menu.is_some() { "chrome-menu" } else { "omni-research-scroll" };
         let Some(owner) = dom
             .all_with_class(root, scroller)
@@ -199,8 +188,6 @@ impl ChromeSurfaces {
         layout.scroll_element(&dom, root, &sheet, w, h, owner, x, y, dy)
     }
 
-    /// Screen attachments use the same measured surface aperture as rendering
-    /// and input, and the viewport stashed by that exact graph pane.
     pub(crate) fn sync_forme_fields(
         &mut self,
         app: &App,
@@ -283,9 +270,6 @@ impl ChromeSurfaces {
         context_cards_visible(self.runner.state())
     }
 
-    /// Deliver a key to the open find field and return what the field's
-    /// shared key map reported. Focus returns to the field first, so a click
-    /// on a neighbouring control does not strand the typing.
     pub(crate) fn find_key(&mut self, event: cambium::KeyEvent) -> Vec<cambium::ReadEvent> {
         let id = self.projections[0];
         let field = {
@@ -332,7 +316,6 @@ impl ChromeSurfaces {
         self.runner.dispatch_key(id, event)
     }
 
-    /// Menu keys use the same retained buttons and click dispatch as a pointer.
     pub(crate) fn menu_key(&mut self, key: &str) -> Option<Vec<ChromeIntent>> {
         self.runner.state().menu?;
         if key == "escape" {
@@ -342,9 +325,6 @@ impl ChromeSurfaces {
         if !matches!(key, "up" | "down" | "left" | "right" | "enter") {
             return None;
         }
-        // Keyboard activation targets the retained control itself. Measuring
-        // every menu row with a separate full cascade made arrow navigation
-        // increasingly expensive as the shared shell gained more controls.
         let targets = {
             let dom = self.dom.borrow();
             let root = self.runner.window_root(self.projections[0])?;

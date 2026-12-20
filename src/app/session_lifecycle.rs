@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Session lifecycle: boot, mint, adopt, fork, trash.
-//!
-//! Adopting is the load half of boot AND the whole of a switch, so both go
-//! through one path: swap the graph in place, re-dress it from the facet
-//! store, rebuild the participant runtime, and reopen the session's own windows.
-//! A session owns its arrangement, so its lens spaces travel with it.
-
 use std::path::PathBuf;
 
 use cartography::canvas::Canvas;

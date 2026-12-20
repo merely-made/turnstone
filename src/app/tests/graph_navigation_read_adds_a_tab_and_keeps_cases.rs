@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -78,7 +75,6 @@ fn graph_navigation_fit_after_read_uses_the_new_pane_aperture() {
 
 #[test]
 fn boot_fits_the_sample_and_a_distant_saved_graph_to_the_first_sized_pane() {
-    // Boot reads the family identity and the profile. Isolate both from other tests.
     const CHILD: &str = "TURNSTONE_STARTUP_FIT_TEST";
     if std::env::var_os(CHILD).is_none() {
         let dir = tempfile::tempdir().unwrap();

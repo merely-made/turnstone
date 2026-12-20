@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! H6 destination: fetch, reconnect, resume, apply, then test revocation.
-
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
@@ -454,7 +446,6 @@ async fn verify_destination(
     let carried: ProductCodicilV3 =
         serde_json::from_slice(&manifest.selection.payload).map_err(|error| error.to_string())?;
     if receipt.nodes != 2
-        // This v1 receipt counts carried Surface edge records.
         || receipt.relations != carried.graph.edges.len() as u64
         || receipt.destination_access_records.len() != 2
         || receipt

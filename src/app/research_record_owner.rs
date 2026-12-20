@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Host admission and current-graph checks for structured research.
 use super::App;
 use crate::action::Effect;
 use crate::research_records::{

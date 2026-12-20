@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Reserved immutable references in the existing graph assertion owner.
 use kernel::graph::Graph;
 use mere::model::SemanticStatementSpec;
 use mere::model::{AssertionBasis, AssertionMethod, GraphScope};
@@ -13,8 +10,6 @@ const RESULT_PREDICATE: &str = "https://merely.computer/ns/research#structured-r
 const RESULT_METHOD: &str = "https://merely.computer/ns/research#structured-query-v1";
 const RESULT_REFERENCE: &str = "urn:turnstone:sealed-result:v1:";
 
-/// Reserve enough for a new self-loop and its assertion in both scope scans.
-/// The kernel's local ID comprises at most three 16-digit hex values and two separators.
 pub(crate) fn attachment_reservation(
     result: bool,
     author: &str,
@@ -129,8 +124,6 @@ fn bindings_for(
                         .iter()
                         .fold(0usize, |total, value| total.saturating_add(value.len())),
                 );
-            // Bindings include saved history and unselected evidence. Their traversal and
-            // metadata are bounded here; max_records applies to eligible query records.
             budget.charge(0, 0, bytes)?;
             if from.id() != to.id()
                 || statement.graph_scope != GraphScope::Default
@@ -375,8 +368,6 @@ pub(crate) fn withdraw_owned(graph: &mut Graph, statement_id: &str) -> Result<bo
 #[path = "research_record_graph_tests.rs"]
 mod tests;
 
-/// Restore one receipt-carried assertion by adding it to the current bucket.
-/// The receipt must contain the complete canonical statement, never a stale bucket.
 pub(crate) fn restore(
     graph: &mut Graph,
     expected: &GraphBinding,

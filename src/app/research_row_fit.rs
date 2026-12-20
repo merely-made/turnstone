@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn fit(app: &mut App, chrome: &crate::shell_services::ShellChromeConfig) {
-    // Research rows carry source identities and excerpts. Estimate height at
-    // the standard card width; narrower cards use their bounded scroll owner.
     let mut extra = 0.0;
     let mut fitted = 0;
     for suggestion in &app.omnibar.suggestions {

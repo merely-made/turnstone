@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OpenPlace {
@@ -11,9 +8,6 @@ impl OpenPlace {
             .is_some()
     }
 
-    /// Drain the group-key lane, then re-admit what the old key handle could
-    /// not read. Every drain goes through here: a rotation that arrives with
-    /// the content sealed to it is the race this closes.
     pub(crate) fn follow_group_keys(
         &mut self,
         identity: &dyn IdentityProvider,
@@ -22,9 +16,6 @@ impl OpenPlace {
         self.readmit_parked()
     }
 
-    /// Offer both encrypted lanes their parked records again, chat first.
-    /// Called after every key-handle refresh, drains and local rotations
-    /// alike; a record whose epoch is still unheld simply stays parked.
     pub(crate) fn readmit_parked(&mut self) -> Result<(), String> {
         let chat = pollster::block_on(self.chat.readmit_parked())
             .map_err(|error| format!("re-admit parked messages: {error}"))?;
@@ -44,10 +35,6 @@ impl OpenPlace {
         Ok(())
     }
 
-    /// What both encrypted lanes hold parked right now, and how many records
-    /// they have evicted for good. Read at snapshot time rather than carried
-    /// from the last re-admission, because a live lane arrival parks between
-    /// passes.
     pub(crate) fn parking(&self) -> Result<(u64, u64), String> {
         let chat = pollster::block_on(self.chat.parking_status())
             .map_err(|error| format!("read parked messages: {error}"))?;

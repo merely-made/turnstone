@@ -1,5 +1,3 @@
-# Restart twin for settings_arrangement.scn. Reuse its TURNSTONE_ROOT and start
-# a new Turnstone process; `Remove empty Group 1` exists only if the saved group restored.
 settle 30
 key escape
 open mere://alpha

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Replace a smolweb input target's query with one UTF-8, percent-encoded
-/// answer. Form-style `+` encoding is wrong here: Gemini input is a URL query,
-/// where a space is `%20`.
 pub(crate) fn smolweb_query_url(input_url: &str, answer: &str) -> Option<String> {
     use std::fmt::Write as _;
 

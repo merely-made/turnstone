@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::contributed_surface::tests::{provider, root_text, source};
 use crate::contributed_surface::{ContributedSurfaceSessions, SurfaceProviderRegistry};
@@ -293,9 +290,6 @@ fn replacement_and_removal_recreation_reject_reused_local_dom_ids() {
         );
         assert_ne!(replacement.identity.generation, held.generation);
         assert!(revalidate(&held, reading(&spec, pane)).is_err());
-        // Isolate the admission guard even if a carrier were to resolve an
-        // old local index to this arena's live node. It still has no right
-        // to activate a newly admitted session under the old generation.
         let mut translated_old_target = held.clone();
         translated_old_target.node = replacement.identity.node;
         assert!(revalidate(&translated_old_target, reading(&spec, pane)).is_err());

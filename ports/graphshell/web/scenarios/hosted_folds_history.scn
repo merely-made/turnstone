@@ -1,5 +1,3 @@
-# Fold controls and checkpoint changes share one host history.
-# tree.html?dataset=fixtures/grouped-host-history.json&grouping=contains
 assert snap ready == true
 settle 3
 assert snap dataset == loaded
@@ -25,8 +23,6 @@ settle 2
 assert snap history-index == 2
 assert snap reader-changes >= 18
 assert snap reader-item-names ~ ~ mere next
-# A workspace that is no longer a group drops its entry choice. The surviving
-# repository keeps its expansion, so its collapse control is available.
 click role:button Collapse mere next
 settle 2
 assert snap reader-item-names ~ ~ mere next

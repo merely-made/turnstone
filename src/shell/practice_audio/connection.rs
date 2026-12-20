@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::{path::PathBuf, sync::mpsc, thread};
 
 use crate::woodshed_client::{ClientError, WoodshedSession, connect_or_launch};

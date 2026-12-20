@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::PendingScenarioWait;
 #[test]
 fn pending_file_wait_observes_empty_then_populated_file_on_later_frames() {

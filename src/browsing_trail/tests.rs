@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use kernel::geometry::PortablePoint;
 use kernel::graph::apply::{
     GraphDelta, add_node, apply_graph_delta, assert_relation, node_history_back,
@@ -83,8 +80,6 @@ fn fixture() -> Graph {
         .unwrap();
     }
     let second = graph.get_node_key_by_id(SECOND_ID).unwrap();
-    // A second observation on the same endpoints and millisecond is a distinct
-    // event too. An RDF set must not collapse identical payloads.
     apply_graph_delta(
         &mut graph,
         GraphDelta::AppendTraversal {
@@ -123,8 +118,6 @@ fn clicks(graph: &Graph) -> Vec<(Uuid, Uuid, u64, NavigationTrigger)> {
     events
 }
 
-/// Inspect the saved graph and the independently reopened product exchange
-/// from a headed browsing run. The caller supplies both product session IDs.
 #[test]
 #[ignore = "requires a headed browsing session and product CLI export/reopen"]
 fn real_browsing_trail_product_acceptance() {
@@ -405,8 +398,6 @@ fn graphshell_rdf_browsing_trail_reopens_in_a_fresh_turnstone_store() {
         Some(FOLLOWUP)
     );
 
-    // Re-export through the public command to check the durable session
-    // provenance and the RDF event/visit identities independently of Graph.
     let exported_again = exchange.path().join("again.trig");
     export(&fresh, reopened, &exported_again).unwrap();
     assert_eq!(fs::read_to_string(&exported_again).unwrap(), rdf);
@@ -419,8 +410,6 @@ fn graphshell_rdf_browsing_trail_reopens_in_a_fresh_turnstone_store() {
     let quads: Vec<_> = parsed.quads(mere::dataset::View::Live).collect();
     let scope = format!("urn:graphshell:browsing-trail:{}", id.as_uuid());
     let history = format!("urn:graphshell:browsing-history:{}", id.as_uuid());
-    // Events and metrics sit in the workspace history graph, apart from the
-    // trail graph (mere:engine-split D197).
     assert!(quads.iter().all(|q| {
         let graph = q.graph_name.to_string();
         graph == format!("<{scope}>") || graph == format!("<{history}>")
@@ -435,7 +424,6 @@ fn graphshell_rdf_browsing_trail_reopens_in_a_fresh_turnstone_store() {
         })
         .map(|q| q.subject.to_string())
         .collect();
-    // Each event is named by its minted UUID (D195).
     assert_eq!(events.len(), 3);
     assert!(events.iter().all(|event| event.starts_with("<urn:uuid:")));
     let rows: Vec<_> = quads
@@ -455,7 +443,6 @@ fn graphshell_rdf_browsing_trail_reopens_in_a_fresh_turnstone_store() {
         quads.len()
     );
 
-    // A wrong source cannot be admitted under the original graph.
     let foreign = "urn:graphshell:browsing-trail:00000000-0000-0000-0000-000000000000";
     let old = format!("<{derived}> <{scope}>");
     assert!(rdf.contains(&old));

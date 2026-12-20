@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -9,8 +6,6 @@ impl Shell {
             self.theme_editor_requested,
             self.theme_editor.is_some(),
         ) {
-            // Shared `wait` yields to winit while the child owns native work.
-            // The legacy synchronous file wait cannot drive a child window.
             return Some(true);
         }
         if self.pending_capture.is_some()
@@ -20,9 +15,6 @@ impl Shell {
         {
             return Some(true);
         }
-        // Keep the hot `wait` poll allocation-free and short-circuiting. The
-        // explicit `record-idle` and content-ready assertions call
-        // `idle_diagnosis` when a receipt needs every concurrent cause.
         if self.pending_fetches.any_in_flight() {
             return Some(true);
         }
@@ -32,8 +24,6 @@ impl Shell {
         if self.app.graph_runtimes.is_settling() {
             return Some(true);
         }
-        // Wait polls also advance clocks when a hidden finite animation has
-        // stopped asking the render loop for frames.
         let _ = self.pump_visible_documents();
         Some(
             self.content_sessions

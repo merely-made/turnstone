@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared in-process owner for application settings.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -35,15 +27,6 @@ const THEME_CATALOG: &str = "theme-catalog";
 const HISTORY: &str = "document-history";
 const DOMAINS: [&str; 5] = [APPEARANCE, SHELL_CHROME, BEHAVIORS, THEME_CATALOG, HISTORY];
 
-/// A shared in-process authority for Turnstone's application settings.
-///
-/// Clones serialize writes through one `RefCell` and compare revisions before
-/// persistence. This guarantee covers callers that participate through these
-/// shared-owner clones. The backend file replacement is not cross-process
-/// compare-and-swap; another process or a direct writer can race between a
-/// durable read and replacement, and the next owner read only observes the
-/// resulting state. `provider_snapshot` is a detached projection for existing
-/// readers and does not join that write-coordination boundary.
 #[derive(Clone)]
 pub struct SharedApplicationSettingsOwner {
     inner: Rc<RefCell<OwnerState>>,
@@ -164,9 +147,6 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
     }
 }
 
-/// A value-free causal head for one owner revision. Domain names are the
-/// owner's fixed bounded vocabulary; setting identities and values are never
-/// exposed through this diagnostic projection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct OwnerRevisionCause {
     pub domain: String,
@@ -175,7 +155,6 @@ pub(crate) struct OwnerRevisionCause {
 }
 
 impl SharedApplicationSettingsOwner {
-    /// Create a shared owner around one loaded persistence provider.
     pub fn new(provider: ApplicationSettingsProvider) -> Self {
         let revisions = DOMAINS
             .into_iter()
@@ -193,8 +172,6 @@ impl SharedApplicationSettingsOwner {
         }
     }
 
-    /// Return the latest value-free causal head for every changed domain.
-    /// Consumers match these to the same coherent snapshot's revisions.
     pub(crate) fn latest_revision_causes(&self) -> Vec<OwnerRevisionCause> {
         self.inner
             .borrow()
@@ -208,18 +185,14 @@ impl SharedApplicationSettingsOwner {
             .collect()
     }
 
-    /// Return the persistence root selected by the application.
     pub fn data_root(&self) -> PathBuf {
         self.inner.borrow().provider.data_root().to_path_buf()
     }
 
-    /// Clone a provider projection for existing read-only consumers.
     pub fn provider_snapshot(&self) -> ApplicationSettingsProvider {
         self.inner.borrow().provider.clone()
     }
 
-    /// Reload authored themes and advance only the catalog revision when its
-    /// semantic contents or read status changed.
     pub fn reload_themes(&self) -> Result<(), SettingsError> {
         let mut state = self.inner.borrow_mut();
         observe_durable_settings(&mut state)?;
@@ -239,9 +212,6 @@ impl SharedApplicationSettingsOwner {
         Ok(())
     }
 
-    /// Serialized compatibility entry point for the existing theme workshop.
-    /// It uses the same in-process owner lock and advances the choice revision
-    /// only after the backend persists the choice successfully.
     pub fn apply_theme_choice(&self, choice: ThemeChoice) -> Result<(), SettingsError> {
         let mut state = self.inner.borrow_mut();
         observe_durable_settings(&mut state)?;
@@ -521,8 +491,6 @@ fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
     }
 }
 
-/// Read the durable base and fold externally observed axis changes into
-/// this in-process owner's cache and revisions before any snapshot or write.
 fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSettings, SettingsError> {
     let durable = state.provider.current_write_base()?;
     let cached = state.provider.settings();

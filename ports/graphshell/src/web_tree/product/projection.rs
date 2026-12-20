@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The projection editor and its two views share one typed draft and occurrence selection.
 use super::*;
 use cambium::{
     TabBar, TabBarNames, TabItem, button, disclosure_trigger, el, lens, tab_bar_view,
@@ -111,7 +104,6 @@ pub(super) struct ProjectionControls {
     solves: u64,
     reuses: u64,
     saves: u64,
-    /// Counts editors installed, so a save names the one it was sent from.
     generation: u64,
     pending_save: Option<PendingSave>,
     pub(super) options: Vec<options::OptionRow>,
@@ -424,8 +416,6 @@ impl ProjectionControls {
         self.contexts = contexts::State::default();
         self.generation += 1;
     }
-    /// The host stored a save. Only the editor the save was sent from becomes
-    /// clean; one that replaced it meanwhile keeps its own state.
     pub(super) fn saved(&mut self) {
         let Some(pending) = self.pending_save.take() else {
             return;
@@ -901,7 +891,6 @@ pub(in crate::web_tree) fn editor(page: &TreePage) -> Option<Child> {
     if !p.open {
         return None;
     }
-    // A follower may arrange a draft here but stores no projection.
     let stores = !product.following();
     let mut children: Vec<Child> = vec![
         Box::new(el("h2", "Projection editor")),
@@ -1246,7 +1235,6 @@ fn relation_reports(scene: &sceno::Scene) -> impl Iterator<Item = Child> + '_ {
     })
 }
 
-/// The subdivision owns the box and, for Partition rings, the sector outline.
 fn assigned_clip(style: &mut String, footprint: &sceno::Footprint, bounds: sceno::Rect) {
     use std::fmt::Write as _;
     let sceno::Footprint::Polygon { points } = footprint else {

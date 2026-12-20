@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Encrypted deposit intents and save acknowledgements for structured records.
 use super::sealed_result_receipts::{
     ResultReceipt, read_result_receipt, result_receipts, write_result_receipt,
 };

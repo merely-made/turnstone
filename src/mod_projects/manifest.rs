@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A project's `mod.toml`: what the folder names and what it declares.
-
 use std::path::{Component, Path, PathBuf};
 
 use document_host::mod_loader::{ModCapability, ModManifest, ModType};
@@ -38,17 +33,14 @@ struct Disk {
     provides: Vec<String>,
     #[serde(default)]
     document_script_origins: Vec<String>,
-    /// `document` (the default), `parser` or `viewer` (mod projects MP7).
     #[serde(default)]
     kind: Option<String>,
-    /// The media types a parser takes; the guest's `describe` must report the same set.
     #[serde(default)]
     media_types: Vec<String>,
 }
 
 pub(super) struct Spec {
     pub kind: ModKind,
-    /// Normalized, sorted, unique; empty unless the project is a parser.
     pub media_types: Vec<String>,
     pub manifest: ModManifest,
     pub version: String,
@@ -67,7 +59,6 @@ pub(super) fn capability(name: &str) -> Result<ModCapability, String> {
     }
 }
 
-/// A path the folder owns: relative, with no `..`.
 fn inside(root: &Path, field: &str, name: &str) -> Result<PathBuf, String> {
     let path = Path::new(name);
     if path.components().all(|c| matches!(c, Component::Normal(_))) {

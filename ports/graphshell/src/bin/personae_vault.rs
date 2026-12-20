@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Terminal client for djinn's vault. This binary links no custody implementation.
-
 use ostiary::app_admission::{AppId, configured_app_endpoint};
 use castellan_client::custody::{CustodyAnswer, CustodyCall};
 use castellan_client::custody_client::BlockingCustodyClient;
@@ -15,8 +7,6 @@ const USAGE: &str = "usage: personae-vault [--app-endpoint <endpoint>] [--profil
 commands: profiles, new-profile, list, show, generate-ssh, add-ssh, pub, remove, ca, mint, enroll-host, face, revoke, krl, cxf-preview, cxf-import\n\
 Unlock through djinn's own surface. Vault location and passphrase belong to djinn.";
 
-/// What the vault's command line declares (Mere's capability door D24): the
-/// roster, status and the administrative commands djinn runs for it.
 fn declaration() -> ostiary::declaration::AppDeclaration {
     use ostiary::declaration::{AppDeclaration, CustodyOperation, CustodyUse, NamePattern};
     AppDeclaration {
@@ -62,8 +52,6 @@ fn run(args: Vec<String>) -> Result<String, String> {
         }
     };
     let mut rest: Vec<String> = args.collect();
-    // File arguments retain the caller's working directory when the resident
-    // runs elsewhere. These are import/certificate paths, never vault roots.
     let cwd = std::env::current_dir().map_err(|error| error.to_string())?;
     if command == "add-ssh" {
         if let Some(path) = rest.iter_mut().find(|arg| arg.as_str() != "--per-use") {

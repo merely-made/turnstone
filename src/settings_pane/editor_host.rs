@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{
     arrangement::{ArrangementOperation, DeletionApproval, PreparedArrangement},
     editor::{ConfirmationDecision, ConfirmationTarget, EditConfirmation, EditorIntent},
@@ -19,8 +16,6 @@ pub(super) enum HistoryCommit {
 }
 
 impl SettingsPane {
-    /// Call after native/scenario input dispatch. View callbacks only queue
-    /// structural intents; route preparation must run outside the view walk.
     pub(super) fn flush_editor_commands(&mut self) {
         let intents = self
             .runner
@@ -50,10 +45,6 @@ impl SettingsPane {
                                 *no_pending_write = snapshot.pending_generation.is_none();
                             },
                             None => {
-                                // A restored unavailable descriptor may never
-                                // have realized an editor. It has no draft or
-                                // pending write to settle; the arrangement
-                                // validator still admits the target binding.
                                 *draft_clean = true;
                                 *no_pending_write = true;
                             },
@@ -245,7 +236,6 @@ impl SettingsPane {
         withdraw.extend(prepared.candidate().unplaced.iter().cloned());
         self.prepare_keys(&retiring, PreparationPurpose::Retire)?;
         self.prepare_keys(&withdraw, PreparationPurpose::Hide)?;
-        // IME preparation may itself turn a clean row into a dirty row.
         if retiring.iter().any(|key| {
             self.runner
                 .state()

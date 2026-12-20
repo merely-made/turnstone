@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The current graph location is also the local document search. Editing is
-//! transient; only accepting a destination enters scope history.
 use super::*;
 use graphshell::scope_policy::{ScopeCommand, ScopeLevel};
 use cambium::{KeyEvent, TextFieldMode, TextInput, caret_field_children, on_key, request_focus};
@@ -113,8 +105,6 @@ fn accept(page: &mut TreePage, destination: Destination) {
     }
     page.shared.dirty.set(true);
 }
-/// Read the member that was activated, retaining its identity while a save
-/// finishes instead of resolving a potentially changed canvas focus later.
 pub(super) fn read_document(page: &mut TreePage, member: Uuid) {
     accept(page, Destination::Document(member));
 }

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graphshell's reference-host composition over local and remote projections.
-
 use crate::MereSessions;
 use crate::product::ProductHost;
 use chirograph::{
@@ -56,8 +48,6 @@ impl From<MereHostError> for AppError {
     }
 }
 
-/// One Graphshell process: a local Mere endpoint and the same portable client
-/// state used for remote endpoints.
 pub struct GraphshellApp<B> {
     pub host: MereHost<B>,
     pub client: ClientState,
@@ -72,8 +62,6 @@ impl<B: Backend + Clone> GraphshellApp<B> {
         )?))
     }
 
-    /// Reopen Graphshell's durable truth, seeding the reference fixture only
-    /// when this backend holds neither a session nor the old single slot.
     pub async fn open_or_fixture(
         backend: B,
         selected_persona: SelectedPersonaRef,
@@ -81,7 +69,6 @@ impl<B: Backend + Clone> GraphshellApp<B> {
         Self::open_or_fixture_kind(backend, selected_persona, false).await
     }
 
-    /// The field-inspection study must be hosted in its own backend namespace.
     pub async fn open_or_field_inspection_fixture(
         backend: B,
         selected_persona: SelectedPersonaRef,
@@ -125,8 +112,6 @@ impl<B: Backend + Clone> GraphshellApp<B> {
 }
 
 impl<B: Backend + Clone> GraphshellApp<B> {
-    /// Open the installed browser profile's store: its latest session, or an
-    /// empty one. It never seeds a fixture or names a fixture persona.
     pub async fn open_local(
         backend: B,
         profile: &LocalProfile,
@@ -142,7 +127,6 @@ impl<B: Backend + Clone> GraphshellApp<B> {
         Ok(Self::new(host))
     }
 
-    /// Observe the installed profile's store while another view writes it.
     pub async fn observe_local(
         backend: B,
         profile: &LocalProfile,
@@ -167,8 +151,6 @@ impl<B: Backend> GraphshellApp<B> {
         }
     }
 
-    /// Mount the local Mere endpoint through the same Graphshell client path as
-    /// any remote scene, then fetch its portable card resources.
     pub fn mount_local(&mut self) -> Result<ProjectionSession, AppError> {
         let request = self.host.local_request();
         let session = request.session.clone();
@@ -195,7 +177,6 @@ impl<B: Backend> GraphshellApp<B> {
         Ok(session)
     }
 
-    /// Mount an independently supplied endpoint snapshot.
     pub fn mount_remote(
         &mut self,
         snapshot: ProjectionSnapshot,
@@ -207,7 +188,6 @@ impl<B: Backend> GraphshellApp<B> {
         Ok(session)
     }
 
-    /// Mount the deterministic G1 endpoint as H1's remote peer.
     pub fn mount_fixture_remote(&mut self) -> Result<ProjectionSession, AppError> {
         let mut remote = graphshell_host::canary::FixtureEndpoint::new();
         let request = remote.request();
@@ -217,8 +197,6 @@ impl<B: Backend> GraphshellApp<B> {
         self.mount_remote(snapshot)
     }
 
-    /// Copy one user-selected exportable portable card into the local Mere
-    /// graph as an explicitly non-authoritative projection.
     pub fn pin_portable_card(
         &mut self,
         session: &ProjectionSession,
@@ -297,8 +275,6 @@ impl<B: Backend> GraphshellApp<B> {
         Ok(id)
     }
 
-    /// Invoke a typed local open intent and refresh the mounted local scene when
-    /// its access record changes.
     pub fn open_address(&mut self, address: &str, handler: &str) -> Result<IntentResult, AppError> {
         let session = self.host.session();
         let mounted = self
@@ -424,7 +400,6 @@ mod tests {
                 uuid::Uuid::from_u128(8),
                 crate::local_profile::Browser::Firefox,
             );
-            // Before the writer stores anything, an observer sees an empty graph.
             let empty = GraphshellApp::observe_local(backend.clone(), &profile, 1)
                 .await
                 .expect("observe an empty store");
@@ -462,7 +437,6 @@ mod tests {
                 .expect("nothing to store");
             assert_eq!(bytes(&backend).await, frozen, "the observer stored nothing");
 
-            // The writer's next commit is seen by the next observation.
             crate::local_intake::create_address(&mut writer, "https://example.com/", "Next")
                 .expect("writer edits");
             writer
@@ -671,7 +645,6 @@ mod tests {
     async fn h4_exportable_identity_cards_and_access_survive_scene_reopen_as_projections() {
         use pandect::CartographyGeometry;
 
-        // Built live from the resident's identity endpoint (engine split U4, F8 ruling).
         let (snapshot, resources) =
             mere_resident::door::identity_endpoint::test_support::identity_cards_projection();
         let device_id = uuid::Uuid::from_u128(0x45);
@@ -739,8 +712,6 @@ mod tests {
             .1
             .id;
         selected_ids.push(access);
-        // Written as a version-3 scene and converted, so the save is a
-        // version-4 scene (dynamics grammar plan, F142).
         let scene = pandect::SavedSceneV2 {
             name: "Identity and access".to_string(),
             selected: selected_ids.clone(),

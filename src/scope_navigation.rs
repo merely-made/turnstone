@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scope routes are view intent. Reading, graph truth and pane arrangement keep
-//! their owners; history records accepted projections, never synthetic parents.
 use crate::{
     action::{Action, Effect},
     app::App,
@@ -59,8 +54,6 @@ enum CompassStep<'a> {
 }
 
 impl App {
-    /// Shared by the compass snapshot and activation. A pending traversal
-    /// temporarily disables both directions; it isn't the end of the stack.
     fn compass_step(
         &self,
         place: &ScopePlace<GraphId, Uuid>,

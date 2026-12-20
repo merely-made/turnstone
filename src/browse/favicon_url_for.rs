@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The favicon URL for a fetched page: the document's declared
-/// `<link rel=icon>` href resolved against the page URL, else the well-known
-/// `/favicon.ico` for web pages. `None` when neither applies.
 pub(super) fn favicon_url_for(
     page_url: &str,
     doc: &genet_static_dom::StaticDocument,

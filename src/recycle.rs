@@ -1,35 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The recycle-bin port: the eidetic deleted-node bin behind an armillary
-//! actor (design_docs/2026-07-20_recycle_bin_athanor.md, slice 1).
-//!
-//! The bin IS `eidetic::deleted` — `DeletedNode` records staged into a
-//! session-scoped `muniment::FjallStore` at `sessions/<id>/bin`. This
-//! module is the port adapter on turnstone's spine: the app lowers
-//! [`Effect::RecordDeleted`](crate::action::Effect), the shell forwards a
-//! [`BinCommand`] to the actor, and the actor answers with app-owned
-//! [`Update`]s ([`Update::BinListed`] / [`Update::BinFailed`]) — eidetic's
-//! concrete types never cross the boundary (the port-agnostic rule).
-//!
-//! The actor answers EVERY command — record, reopen, and its own spawn —
-//! with the refreshed list, so the app's cache can never sit stale behind a
-//! write, and a store failure is a loud [`Update::BinFailed`], never an empty
-//! list masquerading as "nothing deleted". Store ops run under
-//! [`pollster::block_on`] on the actor thread: they are serial disk IO over
-//! one LSM store, which wants ordering, not a runtime.
-//!
-//! Pandect's furnace speaks through this actor two ways: on command,
-//! [`BinCommand::Empty`] clears the whole bin (`eidetic::clear_deleted`); on
-//! each session open, [`retire_then_list`] runs Pandect's retirement pass to
-//! permanently forget only the tombstones past the retention window. The
-//! remaining halves are the continuous background timer (this runs at session
-//! open, not on a clock), the engram bake (distill before forget), and the
-//! application retention setting.
-
 use std::path::{Path, PathBuf};
 
 use std::sync::mpsc::Receiver;
@@ -41,41 +9,20 @@ use muniment::FjallStore;
 
 use crate::action::{RemovedRecord, Update};
 
-/// How long a deleted node sits in the recycle bin before the graph's retention
-/// pass permanently forgets it. A generous default; the application setting (per the
-/// Alembic plan's §8 config home) is the follow-on that makes it a real setting.
 const RETENTION_DAYS: u64 = 30;
 const DAY_MS: u64 = 86_400_000;
 
-/// Commands the bin actor takes (the shell sends these; ordering on the one
-/// channel is the consistency story).
 pub enum BinCommand {
-    /// Stage a removed node, then answer with the refreshed list.
     Record(RemovedRecord),
-    /// Re-point the store at another session's bin (a session switch), then
-    /// answer with ITS list.
     Reopen(PathBuf),
-    /// Permanently forget EVERY staged node ("empty the recycle bin"), then
-    /// answer with the (now empty) list. Athanor's oven, on command. (Per-item
-    /// purge — `eidetic::purge_deleted` — lands with its Removed-row affordance
-    /// and the scheduled age-out pass.)
     Empty,
-    /// Drop the open store and ack — the close path's handshake: Windows
-    /// cannot rename a directory whose files are open, so the shell releases
-    /// the bin BEFORE moving the session dir to the trash. No list is emitted
-    /// (the store is closed); the follow-up Reopen answers with the adopted
-    /// session's list.
     Release(std::sync::mpsc::SyncSender<()>),
 }
 
-/// One session's bin directory (under its `sessions/<id>/` dir).
 pub fn bin_dir(session_dir: &Path) -> PathBuf {
     session_dir.join("bin")
 }
 
-/// eidetic's record, in app-owned terms. A record whose `node_id` fails to
-/// parse is dropped with a warn (a foreign or corrupt record must not wedge
-/// the whole list).
 fn to_record(d: DeletedNode) -> Option<RemovedRecord> {
     let Ok(node_id) = d.node_id.parse::<uuid::Uuid>() else {
         tracing::warn!(node_id = %d.node_id, "recycle bin: unparseable node id; record skipped");
@@ -110,12 +57,6 @@ fn open(dir: &Path) -> Result<FjallStore, String> {
     FjallStore::open(dir).map_err(|e| e.to_string())
 }
 
-/// The steady-heat trigger: on each session open, retire (permanently forget)
-/// the tombstones past the retention window, then list the survivors. Pandect's
-/// retirement pass decides which; a failed retire logs and
-/// still lists (forgetting is best-effort, never blocks the bin from showing).
-/// This runs at session open, not on a background timer — the continuous actor
-/// is the remaining half.
 fn retire_then_list(store: &mut dyn Store, bin_dir: &Path, out: &Emitter<Update>) {
     if let Ok(deleted) = pollster::block_on(list_deleted(store)) {
         let now_ms = SystemTime::now()
@@ -124,9 +65,6 @@ fn retire_then_list(store: &mut dyn Store, bin_dir: &Path, out: &Emitter<Update>
             .unwrap_or(0);
         let proposal = incipit_session::furnace::propose_retirement(&deleted, RETENTION_DAYS * DAY_MS, now_ms);
         if !proposal.is_empty() {
-            // A retired tombstone takes its archived world with it — the
-            // forget half of archive-never-orphan (the bin dir sits inside
-            // the session dir, where the archive slot lives).
             if let Some(session_dir) = bin_dir.parent() {
                 for d in &deleted {
                     if proposal.node_ids.contains(&d.node_id)
@@ -145,7 +83,6 @@ fn retire_then_list(store: &mut dyn Store, bin_dir: &Path, out: &Emitter<Update>
     emit_list(store, out);
 }
 
-/// List the bin and emit it (newest first), or emit the failure.
 fn emit_list(store: &mut dyn Store, out: &Emitter<Update>) {
     match pollster::block_on(list_deleted(store)) {
         Ok(deleted) => {
@@ -160,9 +97,6 @@ fn emit_list(store: &mut dyn Store, out: &Emitter<Update>) {
     }
 }
 
-/// Spawn the bin actor over the session bin at `dir`, waking the event loop
-/// on every answer (the fetch actor's exact shape). Returns the command
-/// handle plus the update receiver the shell drains.
 pub fn spawn_bin(wake: Wake, dir: PathBuf) -> (ActorHandle<BinCommand>, Receiver<Update>) {
     spawn_bin_for_session(wake, Some(dir))
 }
@@ -198,8 +132,6 @@ pub(crate) fn spawn_bin_for_session(
                             });
                             continue;
                         };
-                        // graph_id: sessions are directory-scoped (one graph per
-                        // session dir), so the record needs no graph scoping here.
                         let deleted = to_deleted(&record, None);
                         if let Err(err) = pollster::block_on(record_deleted(store, &deleted)) {
                             out.emit(Update::BinFailed {
@@ -216,8 +148,6 @@ pub(crate) fn spawn_bin_for_session(
                             });
                             continue;
                         };
-                        // Emptying the bin completes every forget: each staged
-                        // world's archived file goes with its tombstone.
                         if let (Ok(deleted), Some(session_dir)) = (
                             pollster::block_on(list_deleted(store)),
                             current_dir.parent().map(std::path::Path::to_path_buf),

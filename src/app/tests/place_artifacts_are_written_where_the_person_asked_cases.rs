@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The same vocabulary from inside a place: the card carries public ids and
-/// this bind's own rendezvous, an invitation answer is written where the
-/// person asked, a message goes to the binding's default channel, and a
-/// stale answer writes nothing.
 #[test]
 fn place_artifacts_are_written_where_the_person_asked() {
     use crate::ui::{OmnibarMode, PlacePrompt};
@@ -33,7 +26,6 @@ fn place_artifacts_are_written_where_the_person_asked() {
         },
     };
 
-    // The card: public ids, the founder's root, the current rendezvous.
     app.update(Action::BeginExportPlaceCard);
     assert_eq!(
         app.omnibar.mode,
@@ -59,7 +51,6 @@ fn place_artifacts_are_written_where_the_person_asked() {
         "the card names this profile's own root"
     );
 
-    // A message commits on the binding's default channel.
     app.update(Action::BeginSendPlaceMessage);
     app.omnibar.text = "hello".to_string();
     let effects = app.update(Action::OmnibarCommit);
@@ -71,7 +62,6 @@ fn place_artifacts_are_written_where_the_person_asked() {
         } if channel == "general" && body == "hello"
     )));
 
-    // An invitation answer is written to the path the offer named.
     let effects = app.update(Action::InviteToPlaceWithPrekey {
         prekey: vec![1, 2, 3],
         out: "offer.json.invite.json".into(),
@@ -88,7 +78,6 @@ fn place_artifacts_are_written_where_the_person_asked() {
             lifetime_ms: None,
         }]
     );
-    // A stale answer writes nothing and does not consume the pending path.
     assert!(
         app.apply_update(Update::PlaceInvited {
             session: app.session_id,
@@ -112,9 +101,6 @@ fn place_artifacts_are_written_where_the_person_asked() {
     )));
 }
 
-/// The reader invitation and the share row: both are place-shaped, so both
-/// are offered only inside a place, the reader prompt commits the access its
-/// label promises, and Escape leaves the session exactly as it was.
 #[test]
 fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
     use crate::ui::{OmnibarMode, PlacePrompt};
@@ -127,8 +113,6 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
             .collect()
     };
 
-    // Personal: neither row is offered, and both actions refuse out loud
-    // rather than opening a prompt that could only fail.
     for label in ["Invite to place as reader", "Share focused node"] {
         assert!(
             !labels(&app).iter().any(|row| row == label),
@@ -163,7 +147,6 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
         );
     }
 
-    // Each invite prompt carries its own access into the read.
     for (action, prompt, access) in [
         (
             Action::BeginInviteToPlaceAsReader,
@@ -194,7 +177,6 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
         assert!(!app.omnibar.open, "commit closes the bar");
     }
 
-    // Escape cancels without lowering anything.
     app.update(Action::BeginInviteToPlaceAsReader);
     assert_eq!(
         app.omnibar.mode,
@@ -204,14 +186,12 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
     assert!(!app.omnibar.open);
     assert_eq!(app.omnibar.mode, OmnibarMode::Address);
 
-    // Sharing: nothing focused is a refusal, not an empty address.
     assert_eq!(app.update(Action::ShareFocusedNode), vec![Effect::Redraw]);
     assert!(app.take_events().iter().any(|event| matches!(
         event,
         crate::observe::AppEvent::PlaceRefused(reason) if reason.contains("no focused node")
     )));
 
-    // A focused node with an address lowers the place command unchanged.
     app.update(Action::OpenAddress("https://example.com/page".to_string()));
     let effects = app.update(Action::ShareFocusedNode);
     assert!(
@@ -227,9 +207,6 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
     );
 }
 
-/// The status row elides a ~200-character ticket; the copy action is the one
-/// route to the whole of it. Offered only where there IS a ticket, and
-/// refusing out loud where there is not.
 #[test]
 fn copying_the_local_rendezvous_carries_the_whole_ticket() {
     let ticket: String = "abcdefghijklmnopqrstuvwxyz234567"
@@ -238,7 +215,6 @@ fn copying_the_local_rendezvous_carries_the_whole_ticket() {
         .take(200)
         .collect();
 
-    // Personal: no row, and the action refuses rather than copying nothing.
     let mut app = App::test_stub();
     assert!(
         !app.available_actions()
@@ -262,7 +238,6 @@ fn copying_the_local_rendezvous_carries_the_whole_ticket() {
     )
     .unwrap();
 
-    // Open but ticketless: still no row, still a refusal.
     app.place = crate::place::PlaceState::Offline {
         binding: binding.clone(),
         generation: 2,
@@ -282,8 +257,6 @@ fn copying_the_local_rendezvous_carries_the_whole_ticket() {
         crate::observe::AppEvent::PlaceRefused(reason) if reason.contains("no local rendezvous")
     )));
 
-    // Live: the row is offered and the effect carries the FULL ticket, while
-    // the status row and the palette label stay one line.
     app.place = crate::place::PlaceState::Offline {
         binding,
         generation: 2,
@@ -317,7 +290,6 @@ fn copying_the_local_rendezvous_carries_the_whole_ticket() {
             .any(|event| matches!(event, crate::observe::AppEvent::PlaceRendezvousCopied(2)))
     );
 
-    // The observation keeps the whole ticket; the row a person reads does not.
     let facts = crate::observe::place_facts(&app).expect("a live place reports facts");
     assert_eq!(facts.local_rendezvous[0], ticket);
     let row = app
@@ -333,8 +305,6 @@ fn copying_the_local_rendezvous_carries_the_whole_ticket() {
     assert!(row.contains('…'));
 }
 
-/// A pre-key offer is composed from the worker's answer and this profile's
-/// own root, and lands beside the card it answers.
 #[test]
 fn place_prekey_offer_is_written_beside_its_card() {
     let mut app = App::test_stub();
@@ -389,7 +359,6 @@ fn place_prekey_offer_is_written_beside_its_card() {
     );
     assert_eq!(offer.prekey_bytes().unwrap(), vec![7, 8, 9]);
 
-    // The answer was consumed; a replay writes nothing.
     assert!(app.pending_place_artifact.is_none());
     assert!(
         app.apply_update(Update::PlacePrekeyOffered {
@@ -401,10 +370,6 @@ fn place_prekey_offer_is_written_beside_its_card() {
     );
 }
 
-/// T5c's rootless half, at the route the shell keys on: with no vault
-/// configured, `from_env` must still hand the shell an engine to register.
-/// `Ok(None)` is what left a returning joiner's `knot://<holder>/...` address
-/// falling through to `host.external-protocol` in run 23.
 #[cfg(feature = "authoring")]
 #[test]
 fn a_profile_with_no_vault_still_registers_a_knot_engine() {
@@ -424,22 +389,12 @@ fn a_profile_with_no_vault_still_registers_a_knot_engine() {
     );
 }
 
-/// Why run 23's reader could not click a Roster row (`click-row field.knot`
-/// and a coordinate click on the same pixels both left focus on reader.html).
-/// `Place status` opens the omnibar and leaves it open; `Shell::deliver_press`
-/// (src/shell/input.rs) consumes the next press to dismiss it, so the row
-/// never sees a click. The row path itself is sound — see
-/// `cambium_pane::tests::a_row_in_a_long_narrow_roster_navigates_to_its_own_url`.
-/// A scenario that has run `act Place status` must `key escape` before any
-/// click verb.
 #[test]
 fn place_status_leaves_the_omnibar_open_over_a_pane_open() {
     let mut app = App::test_stub();
     app.update(Action::ShowPlaceStatus);
     assert!(app.omnibar.open, "Place status shows in the omnibar");
 
-    // Opening a pane afterwards does not put it away, so the omnibar is still
-    // standing when the next pointer press arrives.
     let open_roster = app
         .available_actions()
         .into_iter()

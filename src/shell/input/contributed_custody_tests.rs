@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 #[test]
 fn content_pool_host_contributed_custody_checks_placement_and_provider() {

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A private strength draft bound to one coupling, with acknowledged saved history.
 use super::product::CouplingOperation;
 use super::*;
 use cambium::{TextInput, button, lens, text_field_typed};
@@ -278,7 +271,6 @@ pub(super) fn section(page: &TreePage) -> Child {
                 children.push(Box::new(el("p", "Preview is not current")));
             }
         } else if page.field_inspector.coupling.is_some()
-            // A follower stores no coupling change, so it offers no editor.
             && !page.product.as_ref().is_some_and(|p| p.following())
         {
             children.push(Box::new(button(

@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native scene state, held as Graphshell holds it. The canvas's saved scene
-//! (`Canvas::capture_scene`: dynamics spec, selection, camera, pause and the
-//! cartography geometry) rides one `graphshell.saved-scene/v4` facet on the
-//! graph's container node in `facets.json`; the rest of the view (folds, the
-//! command menu) is an `incipit::view::ViewIntent` in `view-intent.json`. A session
-//! saved before this (`arrangement.*` and `scene.*` facets, a flat
-//! `view-intent.json`, `folds.json`) is refused by name.
-
 use std::io;
 use std::path::Path;
 
@@ -25,7 +11,6 @@ use uuid::Uuid;
 
 use crate::panes::GraphId;
 
-/// The fold sidecar the view intent replaced.
 const OLD_FOLDS_FILE: &str = "folds.json";
 const WORKING_SCENE: &str = "Turnstone working scene";
 
@@ -33,22 +18,14 @@ pub(crate) fn scope(graph: GraphId) -> String {
     format!("turnstone:graph:{}", graph.as_uuid())
 }
 
-/// What a runtime holds about the files its view reads and writes.
 #[derive(Default)]
 pub(crate) struct ViewState {
-    /// An unreadable or interrupted view-intent file: saves leave its bytes
-    /// intact.
     pub(crate) read_only: bool,
-    /// The saved scene this build refused to read: the next save leaves the
-    /// facet alone rather than replacing what a newer host wrote.
     scene_refused: bool,
-    /// Fold records the canvas did not take (another scope, a newer version,
-    /// a member since gone), kept as written.
     retained: Vec<Value>,
 }
 
 impl ViewState {
-    /// The saved scene did not read: the next save leaves it as written.
     pub(crate) fn refuse_scene(&mut self) {
         self.scene_refused = true;
     }
@@ -59,7 +36,6 @@ impl ViewState {
     }
 }
 
-/// Top-level keys only the flat view intent had.
 const OLD_KEYS: [&str; 8] = [
     "layout_strategy",
     "physics_law",
@@ -71,10 +47,8 @@ const OLD_KEYS: [&str; 8] = [
     "command_menu",
 ];
 
-/// Refuses the view files in the forms before the view intent.
 pub(crate) fn refuse_old_files(dir: &Path) -> Result<(), String> {
     let path = crate::session::view_intent_path(dir);
-    // An unreadable view intent is `open_view`'s to preserve.
     if let Ok(Some(object)) = read_object(&path)
         && OLD_KEYS.iter().any(|key| object.contains_key(*key))
     {
@@ -90,7 +64,6 @@ pub(crate) fn refuse_old_files(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Refuses arrangement or scene facets that no saved scene replaced.
 pub(crate) fn refuse_old_facets(
     dir: &Path,
     facets: &NodeFacetStore,
@@ -110,14 +83,11 @@ pub(crate) fn refuse_old_facets(
     Ok(())
 }
 
-/// What opening a session's view found.
 pub(crate) struct OpenedView {
     pub(crate) state: ViewState,
     pub(crate) commands: cambium::CommandChoices,
 }
 
-/// Read the view-intent file, restoring the canvas's folds. A missing or
-/// malformed file never prevents the session from opening.
 pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> OpenedView {
     canvas.restore_folds(vec![]);
     let mut opened = OpenedView {
@@ -132,7 +102,6 @@ pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> Open
             if let Some(Value::Array(records)) = object.remove("folds") {
                 raw_folds.extend(records);
             }
-            // Kept as written, never taken up again on a later open.
             if let Some(Value::Array(records)) = object.remove("retained_folds") {
                 opened.state.retained.extend(records);
             }
@@ -173,8 +142,6 @@ pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> Open
     opened
 }
 
-/// A JSON object read from `path`: `None` when absent, an error when it is
-/// interrupted, unreadable or not an object.
 fn read_object(path: &Path) -> io::Result<Option<serde_json::Map<String, Value>>> {
     if !crate::session_persistence::require_complete_file(path)? {
         return Ok(None);
@@ -191,9 +158,6 @@ fn read_object(path: &Path) -> io::Result<Option<serde_json::Map<String, Value>>
     }
 }
 
-/// Write the view intent: the canvas's folds, the records it could not take
-/// and the command menu. Built whole from the live state, so every save is
-/// the same save.
 pub(crate) fn save_view(
     dir: &Path,
     canvas: &Canvas,
@@ -227,8 +191,6 @@ pub(crate) fn save_view(
     Ok(())
 }
 
-/// Capture `canvas` as its graph's saved scene, on `container`. A scene this
-/// build refused to read is left as it was written.
 pub(crate) fn stage_scene(canvas: &mut Canvas, container: Uuid, state: &ViewState) {
     if state.scene_refused {
         return;
@@ -249,7 +211,6 @@ pub(crate) fn stage_scene(canvas: &mut Canvas, container: Uuid, state: &ViewStat
     }
 }
 
-/// The saved scene on `container`, if there is one.
 pub(crate) fn read_scene(
     facets: &NodeFacetStore,
     container: Uuid,

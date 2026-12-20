@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use mere::{
     ContextCache,
     dataset::View,
@@ -42,7 +39,6 @@ impl Passage {
         temporal(self.address.fragment()?)
     }
 
-    /// A listening note may have an audio body and no textual title.
     pub fn label(&self) -> String {
         let title = self.title.as_deref().unwrap_or("Open passage");
         let source = self.source_address();
@@ -60,7 +56,6 @@ impl Passage {
     }
 }
 
-/// The native action understands just the declared annotation and temporal selector terms.
 fn enabled(profile: &Profile) -> bool {
     [
         (ANNOTATION, TermKind::Class),
@@ -97,7 +92,6 @@ fn node(term: TermRef<'_>) -> Option<NamedOrBlankNodeRef<'_>> {
     }
 }
 
-// Redshank expresses Normal Play Time in seconds with millisecond precision.
 fn milliseconds(seconds: &str) -> Option<u64> {
     let (whole, fraction) = match seconds.split_once('.') {
         None => (seconds, ""),
@@ -153,8 +147,6 @@ fn passage(profile: &Profile, graph: &Graph, note: NamedNodeRef<'_>) -> Option<P
         return None;
     };
     let mut address = Url::parse(source.as_str()).ok()?;
-    // A received record may only offer an ordinary web navigation. In particular,
-    // a note received from the web cannot ask the host to open a local file.
     if !matches!(address.scheme(), "http" | "https")
         || address.fragment().is_some()
         || !address.username().is_empty()
@@ -190,7 +182,6 @@ fn passage(profile: &Profile, graph: &Graph, note: NamedNodeRef<'_>) -> Option<P
     })
 }
 
-/// Projections of one document's default graph. Received graph names do not establish custody.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Reading {
     pub passages: Vec<Passage>,
@@ -256,7 +247,6 @@ pub(super) fn read_format(
     let mut names = BTreeMap::new();
     const LABEL: &str = "http://www.w3.org/2000/01/rdf-schema#label";
     for iri in links.records() {
-        // Conflicting labels do not silently choose which name to show.
         if let Some(TermRef::Literal(value)) =
             only(&graph, NamedNodeRef::new_unchecked(iri).into(), LABEL)
             && !value.value().trim().is_empty()
@@ -278,8 +268,6 @@ pub(super) fn read_format(
             );
         }
     }
-    // A source can give the same title to a work and an occurrence of it.
-    // Qualify shared names with the type first. Preserve the IRI when ambiguity remains.
     let repeated = repeated_names(&links, &names);
     if !repeated.is_empty() {
         for (iri, name) in &mut names {
@@ -320,7 +308,6 @@ fn repeated_names(links: &RecordIndex, names: &BTreeMap<String, String>) -> BTre
     repeated
 }
 
-/// Select timed notes without constructing the relationship browsing index.
 pub fn passages(profile: &Profile, bytes: &[u8]) -> Result<Vec<Passage>, String> {
     if !enabled(profile) {
         return Ok(Vec::new());
@@ -349,7 +336,6 @@ fn timed_notes(profile: &Profile, graph: &Graph) -> Vec<Passage> {
     found
 }
 
-/// Read timed selections from an explicitly chosen local export.
 pub fn passages_from_file(profile: &Profile, path: &Path) -> Result<Vec<Passage>, String> {
     let mut bytes = Vec::new();
     File::open(path)
@@ -369,7 +355,6 @@ pub fn passages_from_file(profile: &Profile, path: &Path) -> Result<Vec<Passage>
     Ok(timed_notes(profile, &default_graph(&bytes, format, None)?))
 }
 
-/// Resolve one named annotation from a local export and return its standard media-fragment address.
 pub fn open_annotation(profile: &Profile, path: &Path, note: &str) -> Result<Url, String> {
     passages_from_file(profile, path)?
         .into_iter()

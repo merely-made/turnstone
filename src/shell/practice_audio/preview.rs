@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::path::Path;
 
 pub(crate) fn duration_ms(path: &Path) -> Result<u64, String> {
@@ -45,7 +42,6 @@ mod windows {
     fn issue(command: &str) -> Result<String, String> {
         let wide: Vec<_> = command.encode_utf16().chain([0]).collect();
         let mut output = [0u16; 256];
-        // Both APIs synchronously read/write the supplied NUL-terminated strings.
         let error = unsafe { mciSendStringW(wide.as_ptr(), output.as_mut_ptr(), 256, 0) };
         if error != 0 {
             output.fill(0);

@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained Cambium surface for Turnstone's daily Sky consumer.
-//!
-//! The pane source is immutable opening provenance. Editable fields live in
-//! one retained session as an explicitly ephemeral draft; a successful
-//! calculation atomically replaces that session's applied source, timeline,
-//! and receipt. Durable Sky settings need a host-owned source-replacement seam
-//! and are deliberately outside this first consumer surface.
-
 mod view;
 
 use std::time::Duration;
@@ -63,7 +49,6 @@ pub const SKY_SURFACE_CSS: &str = r#"
 .sky-alert { padding: 8px; }
 "#;
 
-/// The supported first-consumer body vocabulary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SkyPaneBodyV1 {
@@ -87,7 +72,6 @@ impl SkyPaneBodyV1 {
     }
 }
 
-/// A named, inspectable bundle of refraction, limb, and horizon choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SkyRiseSetPresetV1 {
@@ -162,7 +146,6 @@ pub struct SkyPaneEarthOrientationV1 {
     pub reference_date: String,
 }
 
-/// Immutable opening provenance for one retained Sky pane.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SkyPaneSourceV1 {
@@ -176,9 +159,6 @@ pub struct SkyPaneSourceV1 {
 }
 
 impl SkyPaneSourceV1 {
-    /// The deterministic reference source used by the first palette action and
-    /// the headed receipt. The pane says that it is a Boston reference rather
-    /// than presenting it as detected location.
     pub fn boston_eclipse_reference() -> Self {
         Self {
             date: "2024-04-08".into(),

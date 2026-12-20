@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The owning device can apply a reviewed patch to its live editor. The
-//! personal review log carries votes and receipts, not permission to write.
 use super::*;
 use pandect::document::{
     Capture,
@@ -39,8 +34,6 @@ fn owns(keys: &Keys, local: Actor) -> bool {
     local.device != [0; 32] && keys.scope() == CustodyScope::Persona(local.principal) && keys.live()
 }
 
-/// Sign as the petitioner's already connected persona. The offer refers to
-/// the owner's review audience, not to the petitioner's resident.
 pub(crate) fn petition(
     bridge: &Bridge,
     offer: &GrantOffer,
@@ -77,9 +70,6 @@ fn observed(
     let saved_facets = live.saved_facets.as_deref().map(Hash::of);
     let (capture, saved, working) = graph.observe(keys, document, generation, live)?;
     let disk = draft::disk_digest(path)?;
-    // The profile's graph projection nonce and custody generation are
-    // process-local. This witness survives a restart with the same exact
-    // editable content, persisted draft generation and local disk basis.
     let basis = eidetic::pack::to_canonical(&(
         "turnstone.paired-draft/v1",
         &capture.binding,
@@ -93,8 +83,6 @@ fn observed(
     Ok((capture, Hash::of(&basis).to_hex(), disk))
 }
 
-/// Give one other principal a draft-only grant for this exact editable
-/// revision. The grant belongs to this device and is revocable here.
 pub(crate) fn grant(
     bridge: &Bridge,
     path: &Path,
@@ -192,8 +180,6 @@ fn check_grant(
     Ok(())
 }
 
-/// Compare on the owner only. Seeing a comparison does not reserve a
-/// mutation; the live state and grant are both checked again at Apply.
 pub(crate) fn compare(
     bridge: &Bridge,
     path: &Path,
@@ -223,8 +209,6 @@ pub(crate) fn compare(
     Ok((source, changed_facets != prior_facets))
 }
 
-/// Recover an already materialized receipt independently of the latest
-/// vote. A conflict may have arrived while the acknowledgement was lost.
 pub(crate) fn receipt(
     bridge: &Bridge,
     path: &Path,
@@ -252,9 +236,6 @@ pub(crate) fn receipt(
     Ok(record.receipt)
 }
 
-/// The callback changes only this active editor, synchronously, as one undo
-/// step. This function never calls Save. The protected local receipt is
-/// independent of whether the paired resident has acknowledged it yet.
 pub(crate) fn apply(
     bridge: &Bridge,
     path: &Path,

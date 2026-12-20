@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Live graph assertion writes and the existing session snapshot boundary.
 use super::App;
 use crate::research_record_graph::{self, GraphBinding};
 use crate::research_records::Binding;

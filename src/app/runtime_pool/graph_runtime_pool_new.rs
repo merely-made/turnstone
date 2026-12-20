@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl GraphRuntimePool {
@@ -36,7 +33,6 @@ impl GraphRuntimePool {
         pool
     }
 
-    /// Recorder installation changes host instrumentation, not graph truth.
     pub(crate) fn suspend_recording(&mut self, graph: GraphId) {
         if let Some(runtime) = self.runtimes.get_mut(&graph) {
             runtime.origin = None;
@@ -128,8 +124,6 @@ impl GraphRuntimePool {
         let _ = self.bind_recording(self.active);
     }
 
-    /// Unqualified graph replacement revokes any prior placement. It cannot
-    /// unlock a refused destination. Adoption carries graph and state together.
     pub fn set_graph(&mut self, graph: kernel::graph::Graph) {
         let runtime = self.runtimes.get_mut(&self.active).expect("active runtime");
         runtime.persistence.clear_placement();
@@ -146,8 +140,6 @@ impl GraphRuntimePool {
         self.active
     }
 
-    /// Primary native host's display budget, including an explicit unknown
-    /// rate. New/reopened graph runtimes inherit it.
     pub fn set_physics_display_rate(&mut self, millihertz: Option<u32>) {
         if self.display_rate == Some(millihertz) {
             return;
@@ -158,9 +150,6 @@ impl GraphRuntimePool {
         }
     }
 
-    /// Give every graph runtime, now and later, the host's repulsion device,
-    /// or (`None`) return them all to the CPU path. The device comes from the
-    /// renderer's own wgpu handles; see `shell::physics_gpu`.
     #[cfg(feature = "canvas-gpu")]
     pub fn set_physics_device(&mut self, device: Option<cartography::canvas::PhysicsDevice>) {
         for runtime in self.runtimes.values_mut() {
@@ -169,8 +158,6 @@ impl GraphRuntimePool {
         self.physics_device = device;
     }
 
-    /// Give every graph runtime, now and later, the node tier's device (the
-    /// renderer's own handles), or (`None`) return them all to the DOM path.
     #[cfg(feature = "canvas-gpu")]
     pub fn set_node_device(&mut self, device: Option<cartography::canvas::GpuNodeDevice>) {
         for runtime in self.runtimes.values_mut() {
@@ -226,7 +213,6 @@ impl GraphRuntimePool {
         self.get_mut(graph).map(|runtime| &mut runtime.canvas)
     }
 
-    /// Edit the active graph's runtime facets through validated graph deltas.
     pub(crate) fn edit_facets<R>(
         &mut self,
         edit: impl FnOnce(&mut kernel::graph::NodeFacetStore) -> R,
@@ -254,11 +240,6 @@ impl GraphRuntimePool {
             .canvas
     }
 
-    /// Insert or replace one graph runtime, then make it the legacy cursor.
-    ///
-    /// A session switch still reloads its persisted graph through this method;
-    /// a two-graph space instead inserts both runtimes and resolves each pane
-    /// with [`Self::canvas`] or [`Self::canvas_mut`].
     pub fn activate_or_insert(
         &mut self,
         graph: GraphId,
@@ -283,7 +264,6 @@ impl GraphRuntimePool {
             .expect("the runtime was just inserted")
     }
 
-    /// Select an already-open runtime without reloading graph truth.
     pub fn activate(&mut self, graph: GraphId) -> bool {
         if self.runtimes.contains_key(&graph) {
             self.active = graph;
@@ -293,8 +273,6 @@ impl GraphRuntimePool {
         }
     }
 
-    /// Number of live graph authorities. Exposed for receipts and lifecycle
-    /// checks, not as a window or pane count.
     pub fn len(&self) -> usize {
         self.runtimes.len()
     }
@@ -303,7 +281,6 @@ impl GraphRuntimePool {
         self.runtimes.is_empty()
     }
 
-    /// Stable Surface IDs across every live graph authority.
     pub(crate) fn member_ids(&self) -> Vec<uuid::Uuid> {
         self.runtimes
             .values()
@@ -311,9 +288,6 @@ impl GraphRuntimePool {
             .collect()
     }
 
-    /// Resolve graph authority from member identity instead of the legacy
-    /// active-runtime cursor. A live content callback carries its member, so
-    /// focus changes must not retarget the mutation to another graph.
     pub fn graph_containing_member(&self, member: uuid::Uuid) -> Option<GraphId> {
         self.runtimes.iter().find_map(|(graph, runtime)| {
             runtime

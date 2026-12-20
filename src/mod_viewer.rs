@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A viewer mod's pane: a contributed pane that feeds an installed viewer mod the live graph and
-//! paints the scene and sheet it returns (mod projects MP7b, MP7c; D45, D50, D51, D52, D60, D63).
-//!
-//! Each installed viewer is its own pane kind, `mod:<id>`, with its own provider (`kinds`
-//! follows the project list), opened with the mod's id as its source (`source`). The shell
-//! publishes the live graph to a [`Handles`] before a pane draws; the session asks the mod only
-//! when the graph (its revision) or the pane's width changed, never every frame.
-
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use cambium::{
@@ -42,20 +31,16 @@ const CSS: &str = "
 .mod-viewer-region { position: absolute; box-sizing: border-box; border: 1px dashed var(--tabard-color-text-dim, rgb(150, 158, 172)); pointer-events: none; }
 ";
 
-/// The prefix of a viewer's pane kind, as its engine id has (`guests.rs`).
 const KIND_PREFIX: &str = "mod:";
 
-/// The pane kind of viewer mod `mod_id`.
 pub(crate) fn kind_id(mod_id: &str) -> String {
     format!("{KIND_PREFIX}{mod_id}")
 }
 
-/// The viewer mod a pane kind belongs to, when it is a `mod:<id>` kind.
 pub(crate) fn mod_of_kind(kind: &str) -> Option<&str> {
     kind.strip_prefix(KIND_PREFIX).filter(|id| !id.is_empty())
 }
 
-/// The pane's source: the viewer mod to run, by id.
 pub(crate) fn source(mod_id: &str) -> PaneSource {
     PaneSource::Fixed(SourceRef::External {
         schema: SourceSchemaId::new(SOURCE_SCHEMA),
@@ -72,20 +57,10 @@ struct ViewerSource {
     mod_id: String,
 }
 
-// ---- the feed -------------------------------------------------------------------------
-
-/// The graph as `mere.graph-snapshot-and-facets/json`, the object a viewer reads:
-/// `{"snapshot": ..., "facets": ...}`, written by authority-host, the format's one home.
-///
-/// # Errors
-///
-/// The graph could not be serialised.
 pub(crate) fn encode_feed(graph: &Graph) -> Result<Vec<u8>, String> {
     authority_host::encode_graph_feed(graph)
 }
 
-/// What a graph change is read from: the structural revision and the content revision. A
-/// title edit moves only the second, and a viewer reads titles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct FeedKey {
     revision: u64,
@@ -108,8 +83,6 @@ struct Published {
     theme: Option<(SheetTheme, ColorF)>,
 }
 
-/// What the shell publishes and the sessions read: the encoded live graph, keyed by its
-/// revisions, and the sheet theme. Encoding happens only when the key moved.
 #[derive(Clone, Default)]
 pub(crate) struct Handles(Arc<Mutex<Published>>);
 
@@ -120,7 +93,6 @@ impl Handles {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Publish the live graph, and the theme panes paint a sheet in.
     pub(crate) fn publish(&self, graph: &Graph, theme: (SheetTheme, ColorF)) {
         let mut published = self.lock();
         published.theme = Some(theme);
@@ -144,10 +116,6 @@ impl Handles {
     }
 }
 
-// ---- what a run leaves ----------------------------------------------------------------
-
-/// One region the viewer named, as the box its first member item occupies: the item's
-/// translate is its centre (block-adapter's `regions()` reads it the same way).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RegionBox {
     pub label: String,
@@ -196,16 +164,13 @@ struct State {
     mod_id: String,
     mods: Arc<ModProjectHost>,
     handles: Handles,
-    /// What the viewer last ran on: the graph's key and the pane's logical width.
     ran: Option<(FeedKey, u32)>,
-    /// How many times the viewer has been asked: what the gate saves.
     runs: u32,
     theme: Option<(SheetTheme, ColorF)>,
     outcome: Outcome,
 }
 
 impl State {
-    /// Ask the viewer again when the graph or the width moved; whether anything changed.
     fn refresh(&mut self, width: f32) -> bool {
         let Some((key, graph, theme)) = self.handles.read() else {
             return false;
@@ -236,7 +201,6 @@ impl State {
         true
     }
 
-    /// The sheet's text runs in the current theme, for the host to draw as text.
     fn paint_runs(&mut self) {
         let Some((theme, ground)) = self.theme else {
             return;
@@ -248,8 +212,6 @@ impl State {
         }
     }
 }
-
-// ---- the view -------------------------------------------------------------------------
 
 type Child = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
 type Runner = GenetAppRunner<State, fn(&State) -> Child, Child, ()>;
@@ -328,10 +290,6 @@ fn view(state: &State) -> Child {
     Box::new(el("div", body).attr("class", "mod-viewer"))
 }
 
-// ---- the provider and its session -----------------------------------------------------
-
-/// One viewer mod's provider: its kind and surface id are the mod's own, because the registry
-/// dedups on both.
 pub(crate) struct ModViewerProvider {
     mod_id: String,
     kind: PaneKindId,

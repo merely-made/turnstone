@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use uuid::Uuid;
 
-/// Authority captured at an explicit export action. Completion is useful only
-/// while the same owner, access and content session are still shown. Bytes are
-/// resolved by Fleece; this lease does not grant storage or disclosure access.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipExportScope {
     pub persona: String,
@@ -42,9 +33,9 @@ mod tests {
             clip: eidetic::ManifestId::from_hash(eidetic::Hash::of(b"selected")),
         };
         assert!(scope.is_current(Some(&scope)));
-        assert!(!scope.is_current(None)); // closed or hidden
+        assert!(!scope.is_current(None));
         assert!(scope.is_owned_by(Some(&(scope.graph_session, scope.persona.clone()))));
-        assert!(!scope.is_owned_by(None)); // owner is temporarily unavailable
+        assert!(!scope.is_owned_by(None));
         assert!(!scope.is_owned_by(Some(&(Uuid::new_v4(), scope.persona.clone()))));
         assert!(!scope.is_owned_by(Some(&(scope.graph_session, "bob".into()))));
         let mut changed = scope.clone();

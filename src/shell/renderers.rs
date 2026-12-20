@@ -1,84 +1,31 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The retained per-pane renderers, and the one place that owns their lifetime.
-//!
-//! Each Cambium pane keeps a `GenetAppRunner` whose shared DOM, widget state, and
-//! scroll persist between the frame that draws it and the click that hits it.
-//! They are `!Send`, so they live in the shell rather than in `App`.
-//!
-//! ## Why these are keyed by `PaneId`, and why that is the whole point
-//!
-//! Before A1 the shell held one runner per *kind* (`roster_grid:
-//! Option<RosterGrid>`). Summoning minted a fresh `PaneId` every time, so two
-//! Rosters were two leaves sharing one runtime: one selection, one scroll, one
-//! set of controls between them.
-//!
-//! Keying by `PaneId` fixes that without giving up the property the old shape
-//! had by accident. A pane torn out to a lens window keeps its `PaneId`, so it
-//! keeps its runner, actual mounted subtree and scroll across the move -- which is
-//! what makes tear-out identity-preserving. Sharing a runner across one pane's
-//! stations is the feature; sharing it across two panes was the bug.
-//!
-//! ## Why they live in one struct
-//!
-//! [`PaneRenderers::evict`] must clear *every* map, and a hand-written list of
-//! `remove` calls in the shell is one map behind the moment someone adds an
-//! eleventh pane. Collecting them here means eviction is written once beside
-//! the fields it clears, and the receipt below can prove the routing without
-//! constructing a `Shell` -- which needs a winit event loop and four actors.
-
 use std::collections::HashMap;
 
 use crate::panes::PaneId;
 
-/// Every retained pane renderer, keyed by the pane instance that owns it.
 #[derive(Default)]
 pub(crate) struct PaneRenderers {
-    /// One forest document; each native window lays out its own subtree.
     pub(crate) dom: cambium::DomHandle,
     pub(crate) native_images: super::native_composition::Images,
     pub(crate) native_masks: super::native_composition::Masks,
     pub(crate) placeholder: HashMap<PaneId, crate::inline_pane::InlinePane>,
-    /// Product-contributed retained sessions. This is the only dynamic map;
-    /// concrete product state stays erased behind the shared surface contract.
     pub(crate) contributed: crate::contributed_surface::ContributedSurfaceSessions,
-    /// The Roster pane's cambium grid (rung 5 slice D).
     pub(crate) roster: HashMap<PaneId, crate::cambium_pane::RosterGrid>,
-    /// The Gloss pane (minimap): carries a custom-paint leaf, so it owns a
-    /// leaf registry beside its runner.
     pub(crate) gloss: HashMap<PaneId, crate::swatch_pane::SwatchPane>,
-    /// The Trail pane: the sectioned list's first consumer.
     pub(crate) trail: HashMap<PaneId, crate::trail_pane::TrailPane>,
-    /// The Inspector pane: detail sections over app truth.
     pub(crate) inspector: HashMap<PaneId, crate::inspector_pane::InspectorPane>,
-    /// The Workbench pane (rung 5 slice E): platen's tiling in cambium strips.
     pub(crate) workbench: HashMap<PaneId, crate::workbench_pane::WorkbenchPane>,
-    /// The application-settings projection over the host provider.
     pub(crate) settings: HashMap<PaneId, crate::settings_pane::SettingsPane>,
-    /// The Arrange pane: the active canvas's arrangement and physics, as controls.
     pub(crate) arrange: HashMap<PaneId, crate::arrange_pane::ArrangePane>,
-    /// Owner controls for the retained Knot publishing service.
     pub(crate) publish: HashMap<PaneId, crate::publish_pane::PublishPane>,
-    /// Recipient controls for a private ticket.
     pub(crate) shared_knot: HashMap<PaneId, crate::share_reader_pane::SharedKnotPane>,
-    /// This device's resident receipt cards, read through the first-party door.
     pub(crate) device_receipts: HashMap<PaneId, crate::device_receipts_pane::DeviceReceiptsPane>,
-    /// The disclosed scene as navigable semantics, with satisfaction chrome.
     pub(crate) frozen_projection:
         HashMap<PaneId, crate::frozen_projection_pane::FrozenProjectionPane>,
-    /// The Shell Transcript pane: the ledger's visible projection.
     pub(crate) transcript: HashMap<PaneId, crate::transcript_pane::TranscriptPane>,
-    /// The Overmap pane (O1): the switcher as a graph view.
     pub(crate) overmap: HashMap<PaneId, crate::swatch_pane::SwatchPane>,
 }
 
 impl PaneRenderers {
-    /// Refresh host leaf paint and scroll from the measured shared fragments.
-    /// State/data sync already ran before mounting, so this does not rebuild owners.
     pub(crate) fn refresh_inline_paint(
         &mut self,
         pane: PaneId,
@@ -321,12 +268,6 @@ impl PaneRenderers {
             transcript
         );
     }
-    /// Drop every renderer belonging to `pane`.
-    ///
-    /// Called when a pane closes and when a lens window tears down. The
-    /// runners are `!Send` and retained for the pane's lifetime, so instance
-    /// keying without eviction would leak on every close -- a leak the old
-    /// one-per-kind shape could not have had.
     pub(crate) fn evict(&mut self, pane: PaneId) {
         let Self {
             dom: _,
@@ -348,9 +289,6 @@ impl PaneRenderers {
             overmap,
             transcript,
         } = self;
-        // Destructured on purpose: adding an eleventh map makes this fail to
-        // compile until it is named here, which a list of `self.x.remove(..)`
-        // lines would not.
         contributed.remove(pane);
         placeholder.remove(&pane);
         roster.remove(&pane);
@@ -368,10 +306,6 @@ impl PaneRenderers {
         transcript.remove(&pane);
     }
 
-    /// Deliver a wheel delta to whichever renderer holds `pane`.
-    ///
-    /// Returns whether anything took it, so the caller only redraws when it
-    /// did. Graph swatches can scroll their inspector below the canvas.
     pub(crate) fn scroll_pane(
         &mut self,
         pane: PaneId,
@@ -410,9 +344,6 @@ impl PaneRenderers {
         false
     }
 
-    /// Whether any pane still has a visible overlay bar, so the shell knows to
-    /// keep drawing the fade out rather than stopping on the last scrolled
-    /// frame.
     pub(crate) fn any_bars_visible(&mut self) -> bool {
         if self.contributed.any_bars_visible() {
             return true;
@@ -440,7 +371,6 @@ impl PaneRenderers {
         false
     }
 
-    /// Fade activity belongs only to panes admitted in this window's plan.
     pub(crate) fn bars_visible_in(&mut self, surfaces: &[crate::surface::Surface]) -> bool {
         surfaces.iter().any(|surface| {
             let crate::surface::SurfaceKind::Pane(pane) = surface.kind else {
@@ -469,8 +399,6 @@ impl PaneRenderers {
         })
     }
 
-    /// How many renderers are retained across every kind. Test seam: it is how
-    /// a receipt observes retention and eviction without reaching into fields.
     #[cfg(test)]
     pub(crate) fn retained(&self) -> usize {
         self.contributed.len()

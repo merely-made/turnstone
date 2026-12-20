@@ -1,5 +1,3 @@
-# Dedicated TABARD_CONTROLLED_DEVICE_LOSS=1 and fresh TABARD_RECOVERY_RUN
-# opt in. Controlled destruction of this process's owned device, not a driver reset.
 log Native device recovery preserves the actual workshop and preview sources
 resize 1280 1100
 settle 4

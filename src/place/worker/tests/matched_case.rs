@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A joiner directory with a prepared identity, plus an invitation whose
-/// welcome is genuinely addressed to it.
 pub(super) fn matched_case(
     root: &Path,
     name: &str,

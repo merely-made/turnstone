@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{ALL_COMMANDS_ROW, DEFAULT_KEPT_COMMANDS};
 use crate::action::{Action, Effect};
 use crate::app::App;
@@ -11,7 +8,6 @@ fn labels(rows: &[(String, Action)]) -> Vec<&str> {
     rows.iter().map(|(label, _)| label.as_str()).collect()
 }
 
-/// The lane for `query`, bare or expanded, as the omnibar's session asks.
 fn lane(app: &App, query: &str, all: bool, rows: usize) -> Vec<(String, Action)> {
     let mut menu = cambium::MenuSession::open(Some(super::CONTEXT_COMMANDS));
     menu.set_query(query);
@@ -35,8 +31,6 @@ fn offered_actions_carry_the_hosts_effect_and_destructive_declarations() {
     use cambium::{EffectClass, catalogue::ids};
     let app = App::test_stub();
     let catalog = app.command_catalog();
-    // Exercise actual static and contextual registrations, including the
-    // fallback constructor for Turnstone-owned ids.
     assert!(!catalog.actions.is_empty());
     for (id, action) in &catalog.actions {
         let offered = catalog.set.get(id).expect("each action is offered");
@@ -185,8 +179,6 @@ fn all_commands_expands_the_lane_and_keeps_the_palette_open() {
     app.update(Action::OmnibarCommitRow(last));
     assert!(app.omnibar.open, "expanding is not a command");
     assert!(app.omnibar.menu.all);
-    // The whole catalog in its composed order, bounded by the row limit as
-    // the bare lane always was; typing narrows it.
     let shown: Vec<String> = app
         .omnibar
         .suggestions
@@ -234,9 +226,6 @@ fn the_highlighted_command_toggles_with_ctrl_d() {
     assert!(app.omnibar.open, "keeping does not run or close");
 }
 
-/// The canvas, not Turnstone, decides what a right press was: a click
-/// within the slop asks for the menu (naming the node under it), and a
-/// right-drag past it selects and asks for nothing (SE26).
 #[test]
 fn a_right_click_asks_for_the_menu_and_a_right_drag_does_not() {
     use cartography::canvas::PointerButton;
@@ -296,8 +285,6 @@ fn palette_rows_and_their_keep_controls_are_accessible() {
     );
 }
 
-/// The verbs the stack shares register under the catalogue's ids and
-/// labels (SE49, SE50); Turnstone's own keep their label as their id.
 #[test]
 fn shared_verbs_register_under_catalogue_ids() {
     use cambium::catalogue::{self, ids};
@@ -333,8 +320,6 @@ fn shared_verbs_register_under_catalogue_ids() {
     );
 }
 
-/// A choice stored under a shared verb's old label falls away: no alias
-/// table maps it (SE50).
 #[test]
 fn a_label_keyed_choice_for_a_shared_verb_falls_away() {
     let mut app = App::test_stub();
@@ -342,7 +327,6 @@ fn a_label_keyed_choice_for_a_shared_verb_falls_away() {
     assert!(labels(&lane(&app, "", false, 100)).contains(&"Fit to view"));
 }
 
-/// The highlight moves through the lane's menu session and wraps.
 #[test]
 fn the_lane_highlight_moves_through_its_menu_session() {
     let mut app = App::test_stub();
@@ -388,7 +372,6 @@ fn runtime_pane_rows_join_the_pack_rows_outside_the_contextual_count() {
         ));
     }
     let catalog = app.command_catalog();
-    // Two more commands, each a static one that summons its kind; the contextual rows did not move.
     assert_eq!(catalog.actions.len(), before.0 + 2);
     assert_eq!(static_rows(&app), before.1);
     for (label, kind) in [("Open Alpha pane", "mod:a"), ("Open Beta pane", "mod:b")] {
@@ -399,7 +382,6 @@ fn runtime_pane_rows_join_the_pack_rows_outside_the_contextual_count() {
             Some(&Action::SummonPane(PaneKindId::new(kind)))
         );
     }
-    // Summoning the kind opens its contributed pane on its own source.
     app.update(Action::SummonPane(PaneKindId::new("mod:a")));
     let pane = app.active_pane.expect("the pane opened");
     assert_eq!(app.pane_content(pane).unwrap().kind_id().as_str(), "mod:a");

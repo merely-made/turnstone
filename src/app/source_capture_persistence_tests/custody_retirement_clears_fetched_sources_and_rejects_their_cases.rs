@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -201,11 +198,6 @@ fn recovered_receipt_retries_partial_facet_graph_write_without_duplicate_attachm
         let blocked = if fail_facets {
             pandect::node_facets_path(&directory)
         } else {
-            // Exercise the real interruption boundary directly: the exact
-            // candidate facet sidecar has reached disk, but its matching graph
-            // envelope has not. Current admission validates the existing graph
-            // before writing facets, so a blocked graph target must not be used
-            // to pretend the writer can newly produce this partial state.
             let candidate = app.graph_runtimes.facets().clone();
             pandect::save_node_facets(&directory, &candidate).unwrap();
             directory.join(pandect::session_graph_store::GRAPH_FILE)
@@ -387,8 +379,6 @@ fn disappeared_live_response_is_refused_but_verified_recovered_receipt_can_retry
             .is_none()
     );
     retry(&mut reopened, &request);
-    // This update models the trail owner's verified receipt replay, not a
-    // replacement network response. Actual Fjall verification has its own tests.
     deposited(&mut reopened, &request);
     let result = reopened.persist_source_capture(request.id);
     assert!(result.is_ok(), "{result:?}");

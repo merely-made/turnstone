@@ -1,18 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pane kinds defined after startup (mod projects MP7c, D60): a table beside `BUILTIN_PANES`
-//! of owned definitions, so every consumer of `pane_definition` reads a runtime kind exactly as
-//! it reads a built-in.
-//!
-//! The table is per thread: the shell publishes kinds and reads them on the UI thread, and a
-//! test's table is its own.
-
 use std::{cell::RefCell, ops::Deref, sync::Arc};
 
 use super::{PaneDefinition, PaneKindId};
 
-/// A definition read from either table; it derefs to the definition.
 #[derive(Clone, Debug)]
 pub enum DefinitionRef {
     Builtin(&'static PaneDefinition),
@@ -29,7 +18,6 @@ impl Deref for DefinitionRef {
     }
 }
 
-/// Where runtime kinds sort in the palette, after the built-ins (the last is 85).
 const RUNTIME_ORDER: u16 = 100;
 
 thread_local! {
@@ -46,7 +34,6 @@ pub(super) fn runtime_pane(id: &str) -> Option<DefinitionRef> {
     })
 }
 
-/// Add a runtime kind, or replace the one with the same id.
 pub fn define_runtime_pane(definition: PaneDefinition) {
     RUNTIME.with_borrow_mut(|table| {
         let definition = Arc::new(definition);
@@ -57,7 +44,6 @@ pub fn define_runtime_pane(definition: PaneDefinition) {
     });
 }
 
-/// Remove a runtime kind; whether it was there.
 pub fn remove_runtime_pane(id: &str) -> bool {
     RUNTIME.with_borrow_mut(|table| {
         let before = table.len();
@@ -66,12 +52,10 @@ pub fn remove_runtime_pane(id: &str) -> bool {
     })
 }
 
-/// The ids of the runtime kinds, in the order they were added.
 pub fn runtime_pane_ids() -> Vec<String> {
     RUNTIME.with_borrow(|table| table.iter().map(|d| d.id.to_string()).collect())
 }
 
-/// The runtime kinds' palette entries, by label.
 pub fn runtime_palette_entries() -> Vec<(String, PaneKindId)> {
     let mut entries: Vec<_> = RUNTIME.with_borrow(|table| {
         table
@@ -90,8 +74,6 @@ pub fn runtime_palette_entries() -> Vec<(String, PaneKindId)> {
 }
 
 impl PaneDefinition {
-    /// A contributed pane kind defined at runtime: opening it opens `source` on the provider
-    /// registered under `id`. Many panes may differ by source.
     pub fn runtime_contributed(
         id: String,
         display_name: String,

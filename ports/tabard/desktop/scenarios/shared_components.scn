@@ -1,5 +1,3 @@
-# Run against a fresh --library path. These are real shared reader/syntax/graph
-# components; the scenario never mutates their models directly.
 log Shared component specimens follow the authored draft and explicit mode
 settle 4
 assert snap mode == light

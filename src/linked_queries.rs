@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Saved linked queries are portable definitions. Bindings and source readings
-//! belong to the current session and must be admitted again for every run.
 use crate::{
     research,
     saved_sources::{Admission, Key},

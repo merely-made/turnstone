@@ -1,19 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Run one headed receipt using the established Linux receipt harness.
-
-Derived from testing/mere/viewer-cone/run-linux-receipt.py, SHA256
-d408973608a57e54de5f03bce8cb9530e7bfec082e07a875bea21ff236ce76f5.
-Adds explicitly shared managed profiles for reopen chains and outer-page captures.
-No builds. Explicit external-fixture input uses the allowlisted CDP bridge. Output must be new. The sink and
-Chrome process group belong to this run; unrelated processes are untouched.
-Linux /proc/stat samples record total CPU use, including the receipt itself.
-"""
-
 import argparse
 import hashlib
 import json
@@ -25,6 +9,16 @@ import socket
 import subprocess
 import time
 import urllib.request
+
+CLI_DESCRIPTION = """Run one headed receipt using the established Linux receipt harness.
+
+Derived from testing/mere/viewer-cone/run-linux-receipt.py, SHA256
+d408973608a57e54de5f03bce8cb9530e7bfec082e07a875bea21ff236ce76f5.
+Adds explicitly shared managed profiles for reopen chains and outer-page captures.
+No builds. Explicit external-fixture input uses the allowlisted CDP bridge. Output must be new. The sink and
+Chrome process group belong to this run; unrelated processes are untouched.
+Linux /proc/stat samples record total CPU use, including the receipt itself.
+"""
 
 
 def cpu_ticks():
@@ -43,7 +37,7 @@ def sink_command(args, origin):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument('--web', required=True, type=pathlib.Path)
     parser.add_argument('--out', required=True, type=pathlib.Path)
     parser.add_argument('--sink', type=pathlib.Path, default=DEFAULT_SINK)

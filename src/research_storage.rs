@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Configurable limits for the retained research storage owners.
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RecoveryLimits {
@@ -306,7 +302,6 @@ impl StorageLimits {
     }
 }
 
-// The owner and operation ledger still apply when a call does not add a tighter cap.
 pub(crate) fn unrestricted_call_limits() -> muniment::FjallReadLimits {
     muniment::FjallReadLimits {
         max_value_bytes: usize::MAX,
@@ -323,7 +318,6 @@ pub(crate) fn unrestricted_call_limits() -> muniment::FjallReadLimits {
     }
 }
 
-/// All reads in an operation share this ledger, including across owner actors.
 pub(crate) struct BudgetStore<'a> {
     pub store: &'a muniment::FjallStore,
     pub budget: SharedReadBudget,

@@ -1,4 +1,3 @@
-# Same profile as diagnostic_inspection.scn; fresh observation run.
 settle 30
 assert pane gloss
 assert text Downloads

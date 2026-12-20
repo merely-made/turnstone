@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlaceWorkerSettings {
-    /// What a live place needs to serve its vault, or `None` when it has none.
     pub(crate) fn projection_setup(
         &self,
         binding: &PlaceBindingV1,

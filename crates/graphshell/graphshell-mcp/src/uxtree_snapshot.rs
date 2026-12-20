@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Relays an explicitly selected, product-redacted Turnstone capture as
-//! read-only tooling JSON. The format has no stability promise. The adapter
-//! deals only in export bytes, so it cannot fetch a node's text or run actions.
-
 use std::io::{self, Read};
 
 use chirograph::Carrier;
@@ -16,9 +9,6 @@ pub(super) const UXTREE_URI: &str = "uxtree://snapshot";
 const MAX_SNAPSHOT_BYTES: u64 = 8 * 1024 * 1024;
 
 impl<C: Carrier> Server<C> {
-    /// Attach bytes exported by Turnstone's `record-uxtree` scenario step.
-    /// The caller selects and trusts the product export. Read it once at
-    /// startup so resource requests cannot choose or reopen files.
     pub fn with_uxtree_snapshot(mut self, input: impl Read) -> io::Result<Self> {
         let mut text = String::new();
         input

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SwatchPane {
@@ -153,8 +150,6 @@ impl SwatchPane {
             && self.layout.scroll_element(&dom, owner, dy)
     }
 
-    /// Scroll the sections column so `section`'s title is at its top (D15).
-    /// False until the section has been laid out.
     pub(crate) fn reveal_section(&mut self, section: &str) -> bool {
         let dom = self.dom.borrow();
         let root = self
@@ -176,15 +171,10 @@ impl SwatchPane {
         false
     }
 
-    /// Set the composed section providers for this pane (the host resolves
-    /// them from the leaf's `PaneComposition` each frame). Cheap: providers are
-    /// `Copy` descriptors, and the rows themselves are gathered in `sync`.
     pub fn set_sections(&mut self, sections: Vec<crate::sections::SectionProvider>) {
         self.sections = sections;
     }
 
-    /// Refresh from app truth at the pane's size: run the preset's gather,
-    /// project it into the swatch, re-register the paint leaf.
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
         let model = (self.preset.gather)(app);
         self.sync_model(app, pane_w, pane_h, model);
@@ -265,8 +255,6 @@ impl SwatchPane {
             })
             .collect();
 
-        // Composed sections shrink the swatch to the top fraction; without
-        // them it fills the pane (the Overmap's shape, unchanged).
         let mut sections: Vec<(&'static str, &'static str, Vec<crate::sections::SectionRow>)> =
             self.sections
                 .iter()
@@ -365,7 +353,6 @@ impl SwatchPane {
         );
     }
 
-    /// The pane's scene at its size (the shared cambium leaf pipeline).
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_with_leaves(
@@ -378,8 +365,6 @@ impl SwatchPane {
         )
     }
 
-    /// Route a pointer MOVE at pane-local `(x, y)`: Enter/Leave transitions;
-    /// returns whether the hover target changed (the host redraws on true).
     pub fn hover(&mut self, x: f32, y: f32, w: u32, h: u32) -> bool {
         let hit = self.layout.hit_test(
             &mut self.dom.borrow_mut(),
@@ -408,7 +393,6 @@ impl SwatchPane {
         true
     }
 
-    /// The pointer left this pane: deliver the pending Leave so emphasis clears.
     pub fn hover_leave(&mut self) -> bool {
         let Some(prev) = self.last_hover.take() else {
             return false;
@@ -420,7 +404,6 @@ impl SwatchPane {
         true
     }
 
-    /// Route a click at pane-local `(x, y)`; drain the recorded intents.
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<SwatchIntent> {
         let hit = self.layout.hit_test(
             &mut self.dom.borrow_mut(),
@@ -462,8 +445,6 @@ impl SwatchPane {
         drained
     }
 
-    /// Resolve a probe selector within this pane's DOM (nodes carry their
-    /// stable identity as `data-key`).
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {
         if !sel.matches_surface(self.preset.id) {
             return None;
@@ -474,9 +455,6 @@ impl SwatchPane {
             .map(|(x, y)| (rect[0] + x, rect[1] + y))
     }
 
-    /// The promoted read-only Diagnostics section, from its producer identities
-    /// and the actual retained visible DOM geometry. Active rows and swatch
-    /// leaves remain outside this subtree and gain no invented actions/focus.
     pub(crate) fn diagnostic_tree(
         &self,
         pane: crate::panes::PaneId,
@@ -537,7 +515,6 @@ impl SwatchPane {
             });
         }
         let region = region?;
-        // DOM traversal uses a stack; restore the producer's stable display order.
         lines.sort_by_key(|line| {
             rows.iter().position(|row| {
                 row.id
@@ -559,7 +536,6 @@ impl SwatchPane {
         Some(tree)
     }
 
-    /// Borrow this pane's DOM for the shared driver's `with_surfaces`.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Mod projects section, beside Command packs (mod projects MP5; D5).
-//! Per project: level, status, last check, build and trap, the document and
-//! the last turn, fixture results and the guest's log, with the actions.
-
 use super::*;
 use crate::action::{Action, ModProjectAction as Step};
 use crate::mod_projects::{Level, ProjectRow};
@@ -39,8 +32,6 @@ fn line(text: String) -> SettingsView {
     Box::new(el::<_, SettingsState, ()>("div", text).attr("class", "list-row muted"))
 }
 
-/// One line for a group of outline, diff or log lines (the pane flows its
-/// rows, so a group is a single wrapped line).
 fn group(heading: &str, body: &[String]) -> (String, SettingsView) {
     let joined: Vec<&str> = body.iter().map(|l| l.trim()).collect();
     (heading.to_string(), line(format!("{heading}: {}", joined.join(" | "))))
@@ -56,7 +47,6 @@ fn step_button(label: &'static str, id: &str, step: impl Fn(String) -> Step + 's
     )
 }
 
-/// What kind of project it is and, for a parser, who reads which media type.
 fn kind_text(row: &ProjectRow) -> String {
     if row.media_types.is_empty() {
         return format!("Kind: {}", row.kind);
@@ -76,7 +66,6 @@ fn kind_text(row: &ProjectRow) -> String {
     format!("Kind: {}; {}", row.kind, each.join(", "))
 }
 
-/// The capabilities the manifest declares and whether each is granted.
 fn grants_text(row: &ProjectRow) -> String {
     if row.capabilities.is_empty() {
         return "Grants: none declared in mod.toml".into();

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[cfg(feature = "scry")]
@@ -18,14 +15,11 @@ pub(super) fn update_scrying_frame(
     stats.frames = stats.frames.saturating_add(1);
     importer.stats.set(stats);
     if reuse_allocation(cached.as_ref().map(|existing| existing.identity), expected)? {
-        // Reimporting is unnecessary for a reused allocation, but its new
-        // paint has a new producer fence. Wait on every acquired frame.
         synchronize_reused_scrying_frame(importer.synchronizer.as_ref(), &native)?;
         stats.waits = stats.waits.saturating_add(1);
         importer.stats.set(stats);
         return Ok(());
     }
-    // The importer waits on this same synchronizer before consuming custody.
     let imported = importer
         .importer
         .import_frame(native, &ImportOptions::default())

@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Verify counted-topology receipts through the existing link evidence checks."""
 from __future__ import annotations
 
 import argparse
@@ -14,6 +8,8 @@ import subprocess
 import sys
 
 import ordinary_paths as CHECK
+
+CLI_DESCRIPTION = """Verify counted-topology receipts through the existing link evidence checks."""
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 SEED = "p8_tree_counted_topology"
@@ -35,7 +31,7 @@ def git_bytes(*arguments: str) -> bytes:
 
 def main() -> int:
     global REPOSITORY
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("qualification_root", type=Path)
     parser.add_argument("--repo", type=Path, default=REPOSITORY)
     args = parser.parse_args()

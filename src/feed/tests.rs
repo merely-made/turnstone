@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -70,8 +67,6 @@ fn unchanged_unbound_entry_gets_an_explicit_view_without_adopting_a_sibling() {
     feeds.merge(source, parsed.clone(), 1).unwrap();
     feeds.bind_entry(source, entry_url, entry_view);
     feeds.mark_read(entry_view);
-    // Reopen/reconcile refuses an arbitrary equal-URL sibling and retains
-    // the prior read status while there is no explicit view.
     feeds.reconcile(&graph);
     assert_eq!(feeds.surface_flags(sibling), (false, false, false));
     let repaired = feeds.merge(source, parsed.clone(), 2).unwrap();
@@ -94,7 +89,6 @@ fn unchanged_unbound_entry_gets_an_explicit_view_without_adopting_a_sibling() {
             .entries
             .is_empty()
     );
-    // A changed document is new unread evidence, independently of repair.
     let mut changed = parsed;
     changed.entries[0].title = "Changed".into();
     assert_eq!(feeds.merge(source, changed, 4).unwrap().entries.len(), 1);
@@ -135,7 +129,7 @@ fn unread_entry_missing_binding_retains_status_through_restart_and_repair() {
         }
         feeds.save(root.path()).unwrap();
         let mut feeds = FeedSubscriptions::load(root.path());
-        feeds.reconcile(&graph); // The exact bound view is absent.
+        feeds.reconcile(&graph);
         assert_eq!(feeds.unread_count(), usize::from(unread));
         let repair = feeds.merge(source, parsed.clone(), 2).unwrap();
         assert_eq!(repair.entries.len(), 1);
@@ -190,7 +184,6 @@ fn separate_guid_entries_with_one_url_keep_distinct_bindings() {
     for member in members {
         assert_eq!(feeds.surface_flags(member), (false, true, true));
     }
-    // A URL alone must not choose between these two entries.
     feeds.bind_entry(source, "https://guid-binding.test/shared", Uuid::new_v4());
     for member in members {
         assert_eq!(feeds.surface_flags(member), (false, true, true));

@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Freeze the separate relay; verify compiled registry packages against locked archives."""
 import argparse
 import hashlib
 import json
@@ -68,7 +61,6 @@ def main():
     result = {'source_commit': subprocess.check_output(['git', '-C', str(root), 'rev-parse', 'HEAD'], text=True).strip(),
               'sha256': sha(out / 'relay'), 'bytes': (out / 'relay').stat().st_size,
               'architecture': platform.machine(), 'files': files,
-              # The fixture's lock is untracked: the one this build resolved, checked below by its archives.
               'lock_sha256': sha(fixture / 'Cargo.lock'),
               'rustc': subprocess.check_output([str(Path.home()/'.cargo/bin/rustc'), '-Vv'], cwd=root, text=True),
               'registry_files_verified': verified, 'registry_packages': audit,

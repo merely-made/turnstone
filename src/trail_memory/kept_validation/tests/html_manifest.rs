@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Consumer scoring for the W3C JSON-LD HTML Content Algorithms manifest.
-//! The suite stays external; set `W3C_JSONLD_HTML_SUITE` to its checkout.
-
 use std::path::PathBuf;
 
 use mere::{

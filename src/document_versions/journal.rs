@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Owner-local recovery and signed C8 events. Only the event is shareable;
-//! paths, active handles and pending intents remain in personal custody.
 use super::*;
 mod facets;
 mod locator;
@@ -226,8 +218,6 @@ impl Keys {
         let kept = self.historical(id)?;
         let capture = kept.capture();
         let bytes = capture.working.parts[&capture.working.entry].bytes.clone();
-        // Keep the inspector's textual context valid TriG. A captured
-        // native profile is not an RDF assertion or an instruction to run.
         let mut context = capture.context.export_rdf(Syntax::TriG)?;
         if let Some(facet) = capture
             .owned_facets
@@ -417,9 +407,6 @@ impl Admission for Gate<'_, '_> {
             )?;
             j.verified(id)?.ok_or("retention event missing")?;
         }
-        // Completion can be out of order. Siblings remain tips until a
-        // later capture names them. Replaying a lost acknowledgement must
-        // not make a parent into a tip again.
         let key = format!("heads/{}", event.binding.document);
         let mut heads = j.read::<BTreeSet<String>>(&key)?.unwrap_or_default();
         for parent in &event.request.parents {

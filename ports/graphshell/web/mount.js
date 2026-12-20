@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// What any page needs to mount Graphshell: the host dataset fetch and the
-// custom elements. No side effects; `viewer.js` (the plain viewer's entry)
-// and `loader.js` (the receipt pages' harness) both import it.
-
-// `?dataset=<url>`, else the root's `data-dataset-src`, names the page's host
-// dataset: a `scenomise.host-dataset/v2` history or a v1 dataset. Its text
-// becomes the root's `data-dataset`; a fetch that fails becomes
-// `data-dataset-error`, which the page shows as a refusal rather than falling
-// back to anything. A page may also set `data-dataset` itself. The page, not
-// this script, parses and checks the envelope.
 export async function loadHostDataset(root) {
   if (!root || root.hasAttribute("data-dataset") || root.hasAttribute("data-dataset-error")) return;
   const url =
@@ -30,12 +14,6 @@ export async function loadHostDataset(root) {
   }
 }
 
-// The read-only viewer ships one artifact, `pkg/webgl2/` (the WebGL2 presenter,
-// built without Classic Vello), for every browser, with or without WebGPU
-// (Mark, 2026-11-08, after the WebGL2 receipts: see the host plan, T7). Auto,
-// `webgl2` and the element's own policy all load it. `pkg/webgpu/` exists only as
-// an opt-in comparison build (`build-viewer.py --with-webgpu`), loaded only by an
-// explicit `?render_backend=webgpu`; without it that request fails to load.
 const artifacts = new Map();
 export function loadArtifact(name) {
   if (!artifacts.has(name)) {
@@ -57,11 +35,6 @@ export async function viewerArtifact(choice) {
   return { artifact, module: await loadArtifact(artifact) };
 }
 
-// A build without the force engine runs its physics only in the Worker. When the
-// page says it has none (`data-physics-backend="unavailable"`, with the reason in
-// `data-physics-unavailable`: the Worker did not start, or died), the element
-// says so itself, visibly and to assistive technology, instead of leaving a graph
-// that silently does not move. The graph stays where it was first drawn.
 function watchPhysics(element) {
   element._physicsWatch?.disconnect();
   const show = () => {
@@ -95,12 +68,6 @@ function watchPhysics(element) {
   show();
 }
 
-// Two elements, one retained tree. `mount` remains the full bundle's public
-// compatibility entry and delegates to `mount_tree`; the viewer-only bundle
-// exposes `mount_tree`. Each fetches its dataset, if it names one, before it
-// mounts. Elements already in the document upgrade on define. `source` is a
-// loaded module, or `viewerArtifact`, which loads the viewer's
-// artifact per element policy (and so defines only `graphshell-tree`).
 export function defineElements(source) {
   const loads = typeof source === "function";
   const define = (name, entry) => {
@@ -111,8 +78,6 @@ export function defineElements(source) {
         async connectedCallback() {
           if (this.dataset.mounted) return;
           this.dataset.mounted = "true";
-          // Where the physics Worker's script is, for a page that runs its
-          // simulation there (`?physics=worker`).
           this.setAttribute("data-physics-worker", new URL("./pkg/physics/worker.js", import.meta.url).href);
           watchPhysics(this);
           const epoch = this._mountEpoch = (this._mountEpoch ?? 0) + 1;

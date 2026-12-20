@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::Update;
 
@@ -36,8 +33,6 @@ fn overmap_pane_on_fork_pair() -> (SwatchPane, App, crate::panes::SessionId) {
     (pane, app, donor)
 }
 
-/// The leaf pipeline end to end, headless, for the minimap preset — the
-/// pipeline every leaf consumer reuses (the old GlossPane's charter).
 #[test]
 fn minimap_preset_paints_through_the_pipeline() {
     let (mut pane, _app) = gloss_pane_on_sample_graph();
@@ -59,8 +54,6 @@ fn minimap_preset_paints_through_the_pipeline() {
     );
 }
 
-/// A minimap node click drains the Open activation for that node's url —
-/// the intent riding the node as preset data.
 #[test]
 fn clicking_a_minimap_node_activates_open() {
     let (mut pane, _app) = gloss_pane_on_sample_graph();
@@ -262,8 +255,6 @@ fn diagnostic_subtree_omits_clipped_hidden_and_removed_rows() {
     );
 }
 
-/// The overmap draws a fork's lineage and a picked-off part's apart: each
-/// a kinded relation with its own line and words.
 #[test]
 fn overmap_preset_draws_pick_lineage_beside_fork_lineage() {
     let (mut pane, mut app, donor) = overmap_pane_on_fork_pair();
@@ -304,8 +295,6 @@ fn overmap_preset_draws_pick_lineage_beside_fork_lineage() {
     );
 }
 
-/// The overmap preset renders both sessions + the lineage edge, labels
-/// on, and a session-node click drains the Switch activation.
 #[test]
 fn overmap_preset_renders_lineage_and_switches() {
     let (mut pane, _app, donor) = overmap_pane_on_fork_pair();
@@ -337,11 +326,6 @@ fn overmap_preset_renders_lineage_and_switches() {
     );
 }
 
-/// Hover transitions set and clear the emphasis, preset-agnostically.
-///
-/// The emphasis is the canvas component's own state, so this reads it
-/// where it is now observable: the rendered node's class. The pane no
-/// longer holds a hover field to assert against, which is the point.
 #[test]
 fn hovering_sets_and_clears_emphasis() {
     let (mut pane, _app, donor) = overmap_pane_on_fork_pair();
@@ -380,8 +364,6 @@ fn hovering_sets_and_clears_emphasis() {
     assert!(!hovered_class(&pane), "emphasis cleared");
 }
 
-/// A recovered content state colors the minimap node open — the preset
-/// gather reads the same lifecycle the canvas colors by.
 #[test]
 fn minimap_nodes_color_by_content_state() {
     let (mut pane, mut app) = gloss_pane_on_sample_graph();

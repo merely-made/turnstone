@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The contributed surfaces the shell registers without any product wiring of their own:
-//! each needs only the registry, plus the handles the shell shares with it.
-
 use super::structured_source;
 use crate::contributed_surface::SurfaceProviderRegistry;
 
-/// Register the built-in providers. Viewer mods' providers come and go with the project list.
 pub(super) fn register(
     registry: &mut SurfaceProviderRegistry,
     structured_source: &structured_source::Reader,

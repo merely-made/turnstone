@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone admission for Distillery's installed authority surface.
-//!
-//! This is the second independent provider over the contributed-surface seam
-//! (the Knot shared-surface plan's P0): the same descriptor and erased
-//! retained-session mechanism, registered through the same
-//! `SurfaceProviderRegistry`, with no Distillery-specific renderer arm. The
-//! versioned source carries only the projection facts the installed bootstrap
-//! already selected — mounting the pane grants projection, never Distillery
-//! authority.
-
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -33,7 +17,6 @@ pub const PANE_KIND: &str = "turnstone.distillery-installed";
 pub const SOURCE_SCHEMA: &str = "distillery.installed.v1";
 pub const SOURCE_VERSION: u32 = 1;
 
-/// Resident cadence facts, serialized in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DistilleryResidentSourceV1 {
     pub tick_every_ms: u64,
@@ -43,15 +26,10 @@ pub struct DistilleryResidentSourceV1 {
     pub collect_after_checkpoint: bool,
 }
 
-/// The durable source payload for one installed Distillery mesh pane.
-///
-/// Every field is a projection fact the installed bootstrap already selected;
-/// nothing here opens a vault, store, or resident.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DistilleryInstalledSourceV1 {
     pub profile: String,
     pub protection: String,
-    /// The mesh id as 64 lowercase hex characters.
     pub mesh_id: String,
     pub mesh_root: PathBuf,
     pub mesh_store_path: PathBuf,
@@ -60,7 +38,6 @@ pub struct DistilleryInstalledSourceV1 {
     pub resident: Option<DistilleryResidentSourceV1>,
 }
 
-/// Mint the versioned pane source for one installed Distillery projection.
 pub fn installed_source(payload: DistilleryInstalledSourceV1) -> PaneSource {
     PaneSource::Fixed(SourceRef::External {
         schema: SourceSchemaId::new(SOURCE_SCHEMA),
@@ -72,7 +49,6 @@ pub fn installed_source(payload: DistilleryInstalledSourceV1) -> PaneSource {
     })
 }
 
-/// The product-neutral registry adapter for one installed Distillery mesh.
 pub struct DistilleryInstalledProvider {
     pane_kind: PaneKindId,
     source_schema: SourceSchemaId,

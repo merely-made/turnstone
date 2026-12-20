@@ -1,7 +1,3 @@
-# Fresh dedicated browser profile/origin. Build with product and use
-# tree.html?app=local&fixture=field-inspection&scenario=scenarios/p4_tree_field_inspection.scn
-# Fixture has its own IndexedDB namespace; follow with the reopen page.
-# Picking queues real HostPointer input, never sets the inspector target.
 assert snap source == saved graph
 assert snap field-inspection-fixture == true
 assert snap field-inspector-open == false
@@ -70,7 +66,6 @@ settle 2
 same overlap field-region-ids
 same exact field-inspector-target
 same exact coupling-inspector-id
-# Choosing a candidate is explicit and keeps selection intact.
 click role:button Inspect region: Region overlap
 settle 2
 assert snap field-inspector-id == 00000000-0000-0000-0000-000000000066

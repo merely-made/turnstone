@@ -1,25 +1,14 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Codicil open and graph reconciliation around the canvas's saved scene
-//! (`Canvas::capture_scene` and `Canvas::restore_scene`, shared with Turnstone).
 use crate::product::ProductHost;
 use cartography::canvas::Canvas;
 use kernel::graph::Graph;
 use pandect::SavedSceneV3;
 
-/// A successful import is authority even if its optional view cannot restore.
 pub struct OpenedCodicil {
     pub receipt: crate::product::ImportReceipt,
     pub owner: uuid::Uuid,
     pub scene: Option<SavedSceneV3>,
     pub view_error: Option<String>,
 }
-/// Restore a view of an already accepted graph. Every return leaves Canvas
-/// attached to that graph; no old graph-local keys survive a restoration error.
 pub(crate) fn install_accepted_codicil(
     canvas: &mut Canvas,
     owner: &Graph,
@@ -36,7 +25,6 @@ pub(crate) fn install_accepted_codicil(
     }
     None
 }
-/// The retained Scene Open operation, shared with native lifecycle tests.
 pub fn open_codicil<B: muniment::Backend + Clone>(
     host: &mut graphshell_host::mere_host::MereHost<B>,
     canvas: &mut Canvas,
@@ -59,9 +47,6 @@ pub fn open_codicil<B: muniment::Backend + Clone>(
     })
 }
 
-/// Install the host's graph after a completed App operation: the canvas adopts
-/// the graph through [`reconcile_completed_graph`] and the host's withdraw rule
-/// (`promoted_links::can_withdraw`) for its pair gesture.
 pub fn adopt_host_graph<B: muniment::Backend + Clone>(
     canvas: &mut Canvas,
     previous_owner: Option<uuid::Uuid>,
@@ -74,10 +59,6 @@ pub fn adopt_host_graph<B: muniment::Backend + Clone>(
     reconcile_completed_graph(canvas, previous_owner, actual_owner, host.graph());
 }
 
-/// Install the returned App graph before Forme reconciliation, including a
-/// retained in-memory edit whose persistence failed.
-/// Same-owner stable keys retain view and physics state. Reused keys or a new
-/// actual owner use the graph replacement path, which releases old local holds.
 pub fn reconcile_completed_graph(
     canvas: &mut Canvas,
     previous_owner: Option<uuid::Uuid>,

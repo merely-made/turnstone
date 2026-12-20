@@ -1,4 +1,3 @@
-# Fresh private profile/session stores. Shared floats now persist in v2 sidecars.
 settle 30
 key escape
 act Open Roster pane
@@ -21,5 +20,4 @@ assert pane roster
 assert snap floats == roster
 assert snap lens-float-count == 0
 capture 03_shared_float_returned
-# Leave the floating station saved for the reopen fixture.
 log shared pane station draft saved

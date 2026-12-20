@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Stage real same-device producer views at retained CSS body apertures.
-//! Source acquisition, session identity, input and accessibility remain owned
-//! by their existing producers. Only their presentation joins the window scene.
-
 use super::{CompositeLayer, Shell};
 use crate::{
     app::App,
@@ -31,10 +21,6 @@ use std::{
 static NEXT_SOURCE: AtomicU64 = AtomicU64::new(1);
 static NEXT_PRODUCER: AtomicU64 = AtomicU64::new(1);
 static NEXT_MASK: AtomicU64 = AtomicU64::new(1);
-// Turnstone reserves this named producer range below 1<<61. Rootstock
-// physical bindings reserve the upper half of the external producer domain.
-// Keys are allocated, never
-// hashes truncated into aliases, and never reused for another live appearance.
 const PRODUCER_BASE: u64 = 0x1054_5350_0000_0000;
 const MASK_BASE: u64 = 0xFFFF_5453_0000_0000;
 pub(crate) type Masks = HashMap<usize, HashMap<(u128, u64), MaskState>>;
@@ -175,8 +161,6 @@ impl Shell {
                 if !self.main_receipt.errors.contains(&error) {
                     self.main_receipt.errors.push(error.clone());
                 }
-                // Preserve the producer and its valid staging, but finish a
-                // capture bound to this refused presentation explicitly.
                 self.refuse_window_capture(
                     window,
                     cambium_rootstock::CaptureRefusal::SurfaceUnavailable { generation, error },
@@ -286,7 +270,6 @@ pub(super) fn compose(
         current.insert(identity, image);
         accepted.push((layer, image, alpha, same_raster.is_none()));
     }
-    // Preflight appearance and alpha/encoding before replacing staging.
     let split_sources = if pane_raster::arrange_visible(app, surfaces) {
         match accepted.as_slice() {
             [(graph, image, _, _)] if matches!(graph.kind, SurfaceKind::Graph(_)) => {
@@ -343,8 +326,6 @@ pub(super) fn compose(
                     .map_err(|error| {
                         Failure::Aperture(layer.id, format!("source raster diagnostic: {error}"))
                     })?;
-                // Store the same-device producer pixels before staging. This
-                // is never a crop or a reconstruction from final frame pixels.
                 let adapter = core.renderer().wgpu_device.core.adapter.get_info();
                 source_metadata.push(serde_json::json!({
                     "window":slot, "session":app.session_id.as_uuid(),
@@ -392,8 +373,6 @@ pub(super) fn compose(
         )
     })?;
     let paint_ms = paint_started.elapsed().as_secs_f64() * 1000.0;
-    // The scene's blurred-shadow image keys refer to these actual GPU masks.
-    // Dropping the side table makes correctly authored shadows disappear.
     stage_masks(
         masks,
         slot,

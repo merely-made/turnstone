@@ -1,5 +1,3 @@
-# Host-page gesture routing with an entered Fold and selected member.
-# grouped-dataset.html?wheel=page (explicit embedding-page preference)
 assert snap ready == true
 assert snap wheel-mode == page
 settle 3

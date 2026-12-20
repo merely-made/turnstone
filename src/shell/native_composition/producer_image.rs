@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{CompositeLayer, RenderCore, SurfaceKind};
 use netrender::{SourceAlpha, external_image_key};
 use std::{collections::HashMap, sync::Arc};
@@ -15,10 +12,6 @@ pub(crate) struct ProducerImage {
     pub(super) direct: bool,
 }
 
-/// A graph layer comes from the native batch's straight RGBA8 scene raster
-/// and uses the full, unorm view of that texture. The staging pass would
-/// sample the same mip at the same size with nearest filtering. Imported
-/// sources still go through staging for format and alpha normalization.
 pub(super) fn direct_graph_texture(layer: &CompositeLayer, alpha: SourceAlpha) -> bool {
     matches!(layer.kind, SurfaceKind::Graph(_))
         && alpha == SourceAlpha::Straight

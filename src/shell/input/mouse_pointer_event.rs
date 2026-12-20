@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(in super::super) fn mouse_pointer_event(
     x: f32,
     y: f32,

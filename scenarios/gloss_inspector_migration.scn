@@ -1,5 +1,3 @@
-# Configurable operations beside navigation; object handling lives in Inspector.
-# Fresh profile, local mere URL, no network fixture. Restore with the twin scenario.
 settle 30
 key escape
 open mere://pane-migration

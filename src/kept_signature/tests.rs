@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::path::PathBuf;
 
 use super::*;
@@ -89,8 +83,6 @@ fn published_signatures_are_checked_by_exact_dom_ordinal() {
     );
     assert!(check(&page, u64::MAX, &controller, &contexts).is_err());
 
-    // An alternate context URL with the same context bytes leaves the
-    // authenticated RDF unchanged and exercises a genuinely local input.
     let alias = "https://contexts.example/offline-credential-examples";
     let aliased = document(page.body.replacen(
         "https://www.w3.org/ns/credentials/examples/v2",
@@ -112,8 +104,6 @@ fn published_signatures_are_checked_by_exact_dom_ordinal() {
     let local = ContextSet::local(&local).unwrap().cache();
     assert!(check(&aliased, ordinal, &controller, &local).is_ok());
 
-    // Use the HTML base to resolve the signed issuer, while keeping the
-    // controller preference scoped to the actual kept response origin.
     let relative = document(
         page.body
             .replacen("<title>", r#"<base href="https://vc.example/"><title>"#, 1)

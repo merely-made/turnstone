@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -18,15 +15,11 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
         parse_place_held_address(&rewritten),
         Some((root, "notes/field.djot".to_string()))
     );
-    // The resident vault form rewrites by the same rule.
     assert_eq!(
         place_held_rewrite("knot://vault/field-note", &vault, &root),
         Some(place_held_address(&root, "field-note"))
     );
-    // Already place-held: left alone, so re-sharing cannot re-attribute
-    // somebody else's document to whoever passed it along.
     assert_eq!(place_held_rewrite(&rewritten, &vault, &root), None);
-    // Outside the vault: not this mere's to offer.
     let outside = temp.path().join("elsewhere.djot");
     std::fs::write(&outside, "# Elsewhere\n").unwrap();
     assert_eq!(
@@ -38,8 +31,6 @@ fn sharing_rewrites_a_locally_held_document_to_its_holder() {
 #[test]
 fn a_place_held_address_matches_the_holder_own_disclosed_address() {
     let requested = place_held_address(&[0x22; 32], "notes/field.djot");
-    // The holder discloses its own local path, which the visitor has no
-    // way to know; the path inside the vault is what both ends agree on.
     assert!(address_matches(
         &requested,
         "file:///C:/someone-else/vault/notes/field.djot"
@@ -49,7 +40,6 @@ fn a_place_held_address_matches_the_holder_own_disclosed_address() {
         "file:///C:/vault/other/field.djot"
     ));
     assert!(!address_matches(&requested, "notes/field.djot"));
-    // An ordinary address is still matched exactly and nothing else.
     assert!(address_matches("knot://vault/one", "knot://vault/one"));
     assert!(!address_matches("knot://vault/one", "knot://vault/one-two"));
 }

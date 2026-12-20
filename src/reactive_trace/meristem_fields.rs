@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use tracing::field::{Field, Visit};
 
 use super::{MeristemKind, MeristemReactiveEvent, MeristemReason, ReactiveDiagnosticPayload};
@@ -70,9 +64,6 @@ impl MeristemFieldsVisitor {
 
 impl Visit for MeristemFieldsVisitor {
     fn record_debug(&mut self, field: &Field, _value: &dyn std::fmt::Debug) {
-        // tracing records a fixed string literal message through `record_debug`.
-        // It is ignored here and never enters the typed payload; every other
-        // debug-formatted field remains rejected.
         if field.name() != "message" {
             self.invalid = true;
         }

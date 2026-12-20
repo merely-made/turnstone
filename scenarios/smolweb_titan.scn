@@ -1,5 +1,3 @@
-# Titan headed mutation receipt. Run with the local acceptance fixture on
-# 127.0.0.1:19651; the fixture independently validates the wire request.
 settle 30
 key escape
 open titan://127.0.0.1:19651/upload

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::cell::Cell;
 use workbench::{ContentSource, SplitAxis, Tile, TileBranch};
@@ -65,7 +62,6 @@ fn settled_sync_skips_and_every_input_resumes_it() {
     assert_eq!(settle(&mut frame, &even), 0);
     assert_eq!(divider_value(&frame).as_deref(), Some("50"));
 
-    // An outside DOM write resumes the pass that restores the control.
     let divider = {
         let dom = frame.dom.borrow();
         nodes(&dom, frame.root())
@@ -81,7 +77,6 @@ fn settled_sync_skips_and_every_input_resumes_it() {
     assert_eq!(divider_value(&frame).as_deref(), Some("50"));
     assert_eq!(settle(&mut frame, &even), 0);
 
-    // Runner focus moved without a DOM write is restored to the host's focus.
     assert!(frame.set_focus(Some(Control::Tab(TileId(2)))));
     assert_eq!(settle(&mut frame, &even), 0);
     let focused = frame.focus_node();
@@ -90,7 +85,6 @@ fn settled_sync_skips_and_every_input_resumes_it() {
     assert_eq!(passes(|| frame.sync(1, even.clone(), Some(TileId(1)))), 1);
     assert_eq!(frame.runner.focus(), focused);
 
-    // A changed workspace and an outside invalidation each resume it.
     let wide = workspace(0.75);
     frame.sync(1, wide.clone(), Some(TileId(1)));
     assert_eq!(divider_value(&frame).as_deref(), Some("75"));

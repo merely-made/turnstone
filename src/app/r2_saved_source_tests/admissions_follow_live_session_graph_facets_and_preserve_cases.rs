@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -15,8 +12,6 @@ fn admissions_follow_live_session_graph_facets_and_preserve_occurrences() {
     let same_session_graph = crate::panes::GraphId::new();
     app.graph_runtimes
         .activate_or_insert(same_session_graph, Some(app.session_id), Canvas::new());
-    // This auxiliary in-memory graph shares the SessionId for admission
-    // filtering, but does not own the session's one durable graph writer.
     let second_graph_node = visit(&mut app, "https://saved-source.test/second-graph");
     attach(
         &mut app,
@@ -123,8 +118,6 @@ fn asynchronous_corpus_answers_are_rejected_after_generation_or_facets_change() 
     assert_eq!(app.saved_sources.request, Some(request));
     assert!(app.saved_sources.entries.is_empty());
 
-    // Start a new current-generation request, then remove the reference before
-    // its reply. The late corpus cannot restore the detached source.
     let effects = vec![app.begin_saved_source_load()];
     let (generation, request, session, admissions) = effects
         .into_iter()
@@ -301,8 +294,6 @@ fn retargeted_or_old_generation_read_replies_cannot_install_saved_text() {
         Some(away)
     );
 
-    // Restore the live attachment and dispatch a fresh request. Its response
-    // still belongs to the prior opening generation and must be ignored.
     attach(&mut app, graph, source_node, &key.annotation_manifest);
     app.commit_content_navigation(reader_node, saved_url.clone());
     let second = app.request_saved_source_read(reader_node, saved_url.clone(), target.clone());

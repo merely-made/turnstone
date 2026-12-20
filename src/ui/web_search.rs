@@ -1,23 +1,13 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Web search from the Omnibar: the provider presets, and the lane the
-//! address line resolves when it opens (synthesis D18, D19).
-
 use super::Suggestion;
 use crate::shell_services::OmnibarConfig;
 pub use pandect::OmnibarEnter;
 
-/// Turnstone's shipped Enter targets; a stored choice overrides each (D18).
 pub const ENTER_FROM_PAGE: OmnibarEnter = OmnibarEnter::Web;
 pub const ENTER_FROM_MAP: OmnibarEnter = OmnibarEnter::Graph;
 
-/// The provider id whose address is the stored template.
 pub const CUSTOM_PROVIDER: &str = "custom";
-/// Where the query goes in a search address.
 pub const QUERY_SLOT: &str = "%s";
 
-/// One preset: its stored id, its label and its search address.
 pub struct SearchPreset {
     pub id: &'static str,
     pub label: &'static str,
@@ -57,13 +47,11 @@ pub const SEARCH_PRESETS: &[SearchPreset] = &[
     },
 ];
 
-/// Whether `template` is a web address with a query slot.
 pub fn is_search_template(template: &str) -> bool {
     template.contains(QUERY_SLOT)
         && crate::browse::is_http_address(&template.replace(QUERY_SLOT, "q"))
 }
 
-/// A chosen provider: its label and its search address.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchProvider {
     pub label: String,
@@ -71,8 +59,6 @@ pub struct SearchProvider {
 }
 
 impl SearchProvider {
-    /// The provider stored as `id`. `None` for no choice, an unknown id, or a
-    /// custom template that is not a search address.
     pub fn resolve(id: Option<&str>, custom: Option<&str>) -> Option<Self> {
         let id = id?;
         if id == CUSTOM_PROVIDER {
@@ -98,17 +84,14 @@ impl SearchProvider {
     }
 }
 
-/// Where a web row goes when committed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WebTarget {
     pub provider: String,
     pub url: String,
 }
 
-/// What plain text does for the focus the address line opened from.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct WebLane {
-    /// The web row leads, so Enter on plain text searches the web.
     pub leads: bool,
     pub provider: Option<SearchProvider>,
 }
@@ -129,8 +112,6 @@ impl WebLane {
         }
     }
 
-    /// The web row for `query`. With no provider it carries no target, and
-    /// committing it opens Settings and sends nothing.
     pub fn row(&self, query: &str) -> Suggestion {
         Suggestion::Web {
             query: query.to_string(),

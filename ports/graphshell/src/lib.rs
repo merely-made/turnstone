@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graphshell's presentation host.
-//!
-//! G1 adds a native semantic view over the portable client state. Networking,
-//! product models, and source authority remain injected at the edge.
-
 #[cfg(feature = "editable-blocks")]
 pub mod block_editing;
 #[cfg(feature = "editable-blocks")]
@@ -19,8 +8,6 @@ pub mod sheet_theme;
 #[cfg(feature = "native")]
 pub use graphshell_door::declaration;
 
-// pandect's kernel-specialised loads over this crate's graph, through their
-// `_with` twins (engine split D254, D257).
 #[cfg(feature = "web")]
 pub(crate) fn decode_profiled_codicil(
     bytes: &[u8],
@@ -48,7 +35,6 @@ pub(crate) fn profiled_codicil_graph(
     pandect::product_codicil::profiled_codicil_graph_with(snapshot, facets, placement)
 }
 
-// pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
 #[cfg(feature = "web")]
 pub(crate) type Kept = pandect::Kept<kernel::graph::Graph>;
 #[cfg(feature = "web")]
@@ -131,8 +117,6 @@ pub mod mere_host_alembic;
 pub mod node_presentation;
 #[cfg(feature = "web")]
 pub mod pane_source;
-// Scene-spec cases of the personal graph record, which need the canvas
-// (pandect::personal_sync cannot name it: pictograph depends on pandect).
 #[cfg(all(test, feature = "personal-sync", not(target_arch = "wasm32")))]
 mod personal_sync_scene_tests;
 #[cfg(feature = "web")]
@@ -173,6 +157,5 @@ pub mod transfer_endpoint;
 #[cfg(all(feature = "webrtc-browser", target_arch = "wasm32"))]
 pub mod webrtc_browser;
 
-/// Graph browser policy shared by the product projections.
 #[cfg(feature = "web")]
 pub mod scope_policy;

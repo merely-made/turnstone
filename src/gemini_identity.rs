@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capsule-scoped Gemini client identities.
-//!
-//! The durable record contains only an approval mapping: active Personae root
-//! + capsule origin. Certificate and private-key bytes are reproduced from a
-//! domain-separated child key when needed, so private material never lands in
-//! Turnstone's files. The same persona and capsule reproduce the same X.509
-//! fingerprint; another capsule receives a different key.
-
 use std::collections::BTreeSet;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -30,8 +16,6 @@ struct Binding {
     origin: String,
 }
 
-/// Non-secret approvals for capsules allowed to receive an identity from a
-/// particular Personae root.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GeminiIdentityBindings {
     #[serde(default = "format_version")]
@@ -153,7 +137,6 @@ fn mint_identity(
     origin: &str,
 ) -> Result<fetch::GeminiClientIdentity, String> {
     let salt = [SALT_DOMAIN, origin.as_bytes()].concat();
-    // A released secret, never a keypair (dramatis persona document D93).
     let seed = provider
         .derive_secret(&salt)
         .map_err(|error| format!("derive Gemini identity: {error}"))?;
@@ -193,10 +176,6 @@ fn bindings_path(data_root: &Path) -> PathBuf {
 }
 
 impl crate::app::App {
-    /// The client certificate a remembered capsule approval projects for
-    /// `url`. None while the identity is pending (the vault is locked): the
-    /// request goes without one, and a capsule that needs it asks again,
-    /// when binding refuses until the vault unlocks.
     pub(crate) fn gemini_identity_for(
         &self,
         url: &str,
@@ -207,9 +186,6 @@ impl crate::app::App {
         }
     }
 
-    /// Build the one page-fetch effect. A remembered capsule approval is
-    /// projected into transient certificate bytes here, before the command
-    /// crosses the fetch port.
     pub(crate) fn fetch_page_effect(
         &mut self,
         node: uuid::Uuid,

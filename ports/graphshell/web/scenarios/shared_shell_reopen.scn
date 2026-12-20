@@ -1,4 +1,3 @@
-# Cold reopen after shared_shell.scn at the same isolated fixture origin.
 assert snap storage-reopened == true
 assert snap shell-projection == Map
 assert snap shell-inspector-open == false

@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Check that a hidden Settings row publishes no accessibility nodes.
-
-Inputs are snapshots written by scenarios/settings_hidden_a11y.scn (run with
-TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT=1 so labels are present):
-  visible.uxtree.json   Theme row shown, with an unapplied draft
-  hidden.uxtree.json    the same row hidden through the arrangement editor
-  restored.uxtree.json  the row shown again
-  h00..h14.uxtree.json  a Tab walk while the row is hidden
-
-The check is not vacuous: the visible snapshot must contain the row's radio buttons as
-focusable nodes and the draft marker, or it fails before looking at the hidden one.
-"""
 import argparse
 import json
 import sys

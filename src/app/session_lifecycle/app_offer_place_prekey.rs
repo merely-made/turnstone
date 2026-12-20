@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Read a card, so a pre-key can be offered against the Moot it names.
     pub fn offer_place_prekey(&mut self, path: String) -> Vec<Effect> {
         if self.place.binding().is_some() {
             return self.refuse_place("leave this place before offering a pre-key elsewhere");
@@ -15,7 +11,6 @@ impl App {
         }]
     }
 
-    /// Publish this profile's group identity for the card's Moot.
     pub(crate) fn offer_place_prekey_for_card(
         &mut self,
         card: Box<crate::place::PlaceCardV1>,
@@ -38,9 +33,6 @@ impl App {
         }]
     }
 
-    /// Read a pre-key offer, so an invitation can be authored for it. The
-    /// access travels with the read: the prompt that asked for the path is
-    /// what decided whether this admits a writer or a reader.
     pub fn invite_to_place(
         &mut self,
         path: String,
@@ -50,7 +42,6 @@ impl App {
         if self.place.binding().is_none() {
             return self.refuse_place("open a place before inviting anyone");
         }
-        // Refused, not ignored: a lifetime the grant cannot carry is a mistake.
         if lifetime_ms.is_some() && access == crate::place::PlaceInviteAccess::Reader {
             return self.refuse_place("a reader invitation carries no grant to bound");
         }
@@ -90,8 +81,6 @@ impl App {
         }]
     }
 
-    /// Revoke one member of the open place. The worker decides whether this
-    /// profile may; the app only refuses when there is no place to ask.
     pub fn revoke_place_member(&mut self, member: [u8; 32]) -> Vec<Effect> {
         if !matches!(self.place, crate::place::PlaceState::Offline { .. }) {
             return self.refuse_place("open a place before revoking a member");
@@ -99,7 +88,6 @@ impl App {
         self.run_place_command(crate::place::worker::PlaceCommand::RevokeMember { member })
     }
 
-    /// Read an invitation file, so the existing join path can admit it.
     pub fn join_place_file(&mut self, path: String) -> Vec<Effect> {
         if self.place.binding().is_some() {
             return self.refuse_place("leave this place before joining another");
@@ -110,12 +98,6 @@ impl App {
         }]
     }
 
-    /// Ask the worker to admit `invite` into the current session.
-    ///
-    /// The app claims nothing while it waits. `Joining` carries a generation
-    /// and no binding, because the envelope naming a place is not the same as
-    /// the place having admitted this profile, and a refusal must leave the
-    /// session exactly as personal as it was.
     pub fn join_place(&mut self, invite: Box<crate::place::invite::PlaceInviteV1>) -> Vec<Effect> {
         self.next_place_generation = self.next_place_generation.wrapping_add(1);
         let generation = self.next_place_generation;
@@ -127,7 +109,6 @@ impl App {
         }]
     }
 
-    /// Reopen admitted state and dial its saved contact hints on an explicit gesture.
     pub fn reconnect_place(&mut self) -> Vec<Effect> {
         self.reconnect_place_with_contact(None)
     }
@@ -136,8 +117,6 @@ impl App {
         &mut self,
         contact: Option<Box<crate::place::PlaceCardV1>>,
     ) -> Vec<Effect> {
-        // `binding()` reads `Left` as not joined, so a left session cannot
-        // reconnect around its own mark; `rejoin_place` is its route back.
         let Some(binding) = self.place.binding().cloned() else {
             self.events.push(AppEvent::PlaceRefused(
                 "join a place before reconnecting".into(),
@@ -163,10 +142,6 @@ impl App {
         }]
     }
 
-    /// Reconnect a locally left place: clear its left mark, then dial saved
-    /// contact hints the same way `reconnect_place` does for a still-live
-    /// one. Valid only from `PlaceState::Left`, and the only route out of
-    /// it: `reconnect_place` reads `Left` as not joined.
     pub fn rejoin_place(&mut self) -> Vec<Effect> {
         let Some(binding) = self.place.left_binding().cloned() else {
             self.events.push(AppEvent::PlaceRefused(
@@ -193,10 +168,6 @@ impl App {
         ]
     }
 
-    /// Request local departure. The shell releases the worker and marks this
-    /// place locally left -- binding, rendezvous hints and every retained
-    /// store stay in place, so `Rejoin` has what it needs -- before
-    /// completing the transition.
     pub fn leave_place(&mut self) -> Vec<Effect> {
         let Some(generation) = self.place.generation() else {
             self.events.push(AppEvent::PlaceRefused(
@@ -204,13 +175,6 @@ impl App {
             ));
             return vec![Effect::Redraw];
         };
-        // Retained counts come from the Offline snapshot in hand right now;
-        // any other prior state (Degraded, a retried leave) has no snapshot
-        // to read, so the summary reads zero rather than guessing at what
-        // the stores hold. Computed here, once, rather than recomputed in
-        // `finish_leave_place`: the shell needs the same counts to write the
-        // left mark, and `self.place` does not change while the effect is
-        // in flight.
         let retained = match &self.place {
             crate::place::PlaceState::Offline { snapshot, .. } => crate::place::PlaceLeftSummary {
                 graph_nodes: snapshot.graph.nodes,
@@ -238,10 +202,6 @@ impl App {
         }
         match result {
             Ok(_) => {
-                // A binding is what makes Left rejoinable; a leave from
-                // Joining (admission never finished, so there was never one)
-                // has nothing to remember and reads as Personal, as it
-                // always has.
                 self.place = match self.place.binding().cloned() {
                     Some(binding) => crate::place::PlaceState::Left { binding, retained },
                     None => crate::place::PlaceState::Personal,
@@ -270,17 +230,6 @@ impl App {
         }
     }
 
-    /// Bring the shared graph's addresses into this session's Canvas.
-    ///
-    /// Additive by construction. The place decides what the PLACE holds, never
-    /// what this person's canvas holds, so a node the person put there is
-    /// never moved, relabelled, or removed by shared state converging; a
-    /// shared node that leaves the place simply stops arriving here. The only
-    /// mutation is minting what is missing, which is why this can run on every
-    /// resync without accumulating damage.
-    ///
-    /// Returns how many nodes it minted, so a caller can tell "nothing new"
-    /// from "nothing happened".
     pub fn reconcile_shared_graph(
         &mut self,
         shared: &crate::place::projection::SharedGraph,
@@ -295,8 +244,6 @@ impl App {
             })
             .map(str::to_string)
             .collect();
-        // Selection is the person's, so restore it: `visit` selects what it
-        // mints, and a background resync must not move the cursor.
         let selected = self.graph_runtimes.selected_members();
         for address in &missing {
             self.graph_runtimes.visit(address);
@@ -309,7 +256,6 @@ impl App {
         missing.len()
     }
 
-    /// The focused node's address, for sharing it into the place.
     pub fn focused_address(&self) -> Option<String> {
         let member = self.graph_runtimes.focused_member()?;
         let (_, node) = self.graph_runtimes.graph().get_node_by_id(member)?;
@@ -317,12 +263,6 @@ impl App {
         (!url.is_empty()).then(|| url.to_string())
     }
 
-    /// Lower one place command, if this session actually has an open place.
-    ///
-    /// Refused locally when there is no place rather than sent to a worker
-    /// that would refuse it anyway: "you are not in a place" is a different
-    /// answer from "the place refused you", and only one of them is about
-    /// authority.
     pub fn run_place_command(
         &mut self,
         command: crate::place::worker::PlaceCommand,
@@ -342,7 +282,6 @@ impl App {
         }]
     }
 
-    /// Ask the worker to re-fold what the lanes have drained in.
     pub fn resync_place(&mut self) -> Vec<Effect> {
         let Some(generation) = self.place.generation() else {
             return Vec::new();
@@ -353,8 +292,6 @@ impl App {
         }]
     }
 
-    /// Ask the open place worker to remint captured search through one exact
-    /// collection version. This is a local view choice and authors no Moot fact.
     pub fn set_place_collection(
         &mut self,
         selection: Option<crate::place::PlaceCollectionVersion>,

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turns, off the window's thread: a turn may stand still for the network. While one
-//! runs its script is out of the project and the list stays unlocked, so the window
-//! and the other mods go on. A turn on a page runs over the mod's copy there; the
-//! shell then lends the page for the replay ([`TurnEnd::Replay`]).
-
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -16,18 +8,14 @@ use netrender::Scene;
 use super::page::{LivePage, PageAttach, PageBinding};
 use super::{ModProjectHost, Project, doc};
 
-/// How a turn left the worker.
 #[derive(Debug)]
 pub enum TurnEnd {
     Done { id: String, result: Result<String, String> },
-    /// A page mod's turn is ready for [`ModProjectHost::replay_page_turn`].
     Replay { id: String },
 }
 
-/// Told of each [`TurnEnd`], on the worker's thread.
 pub type OnTurn = Box<dyn Fn(TurnEnd) + Send + Sync>;
 
-/// What a project keeps while its script is out on a turn.
 pub(super) struct Running {
     ticket: u64,
     kind: String,
@@ -41,7 +29,6 @@ enum Script {
     Page(PageAttach),
 }
 
-/// A turn to run: the script and the event.
 struct Job {
     id: String,
     ticket: u64,
@@ -50,13 +37,11 @@ struct Job {
     script: Script,
 }
 
-/// A turn that ran, or trapped.
 struct Ran {
     id: String,
     ticket: u64,
     kind: String,
     script: Script,
-    /// `None` is a page's turn, waiting in its `pending`.
     outcome: Result<Option<TurnOutcome>, String>,
 }
 
@@ -88,7 +73,6 @@ impl Project {
         self.script.is_some() || self.page.is_some() || self.running.is_some()
     }
 
-    /// Refuse a step that would swap the script out from under its turn.
     pub(super) fn settled(&self) -> Result<(), String> {
         match &self.running {
             Some(run) => Err(format!(
@@ -104,7 +88,6 @@ impl Project {
         self.page.as_ref().map(|page| page.binding).or(running)
     }
 
-    /// The row's status and the document's outline.
     pub(super) fn attachment_words(&self) -> (String, Vec<String>) {
         if let Some(run) = &self.running {
             let to = if run.page.is_some() { " to a page" } else { "" };
@@ -124,14 +107,11 @@ impl Project {
         }
     }
 
-    /// Take the script off the project, ending its fetches. A turn under way keeps the
-    /// script until it ends, and then finds it is no longer wanted.
     pub(super) fn release(&mut self) -> bool {
         self.gate = None;
         let attached = self.attached();
         self.running = None;
         if let Some(page) = self.page.take() {
-            // The page keeps what the last applied turn made it (D14).
             Script::Page(page).let_go();
         }
         if let Some(script) = self.script.take() {
@@ -140,7 +120,6 @@ impl Project {
         attached
     }
 
-    /// A trapped turn: the script is gone (D20).
     fn trapped(&mut self, id: &str, kind: &str, error: &str) -> String {
         let why = format!("turn '{kind}' trapped: {error}");
         self.last_trap = Some(why.clone());
@@ -151,14 +130,10 @@ impl Project {
 }
 
 impl ModProjectHost {
-    /// Who hears of each ended turn; the first call counts.
     pub fn on_turn(&self, told: OnTurn) {
         let _ = self.on_turn.set(told);
     }
 
-    /// Deliver one event to the attached script on a worker thread. `Ok` is the turn
-    /// begun; [`on_turn`](Self::on_turn) and the row tell how it ended. A trap detaches
-    /// the script and is the project's last trap.
     pub fn turn(self: &Arc<Self>, id: &str, kind: &str, payload: &str) -> Result<(), String> {
         let job = self.begin(id, kind, payload)?;
         let host = self.clone();
@@ -199,7 +174,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Put a turn's script back. `None` when the project let go of it meanwhile.
     fn settle(&self, ran: Ran) -> Option<TurnEnd> {
         let Ran { id, ticket, kind, script, outcome } = ran;
         let mut unwanted = None;
@@ -226,7 +200,6 @@ impl ModProjectHost {
                         p.keep_logs(script.guest_logs());
                         p.script = Some(script);
                     },
-                    // Still running until the replay.
                     Script::Page(page) => p.page = Some(page),
                 }
                 Ok(Some(match outcome {
@@ -246,9 +219,6 @@ impl ModProjectHost {
         end
     }
 
-    /// Apply the turn a page mod has ready to the lent page. The line ends with the
-    /// engine's restyled count for the turn. `None` when no turn is waiting: the mod
-    /// was detached since.
     pub fn replay_page_turn(
         &self,
         id: &str,
@@ -276,7 +246,6 @@ impl ModProjectHost {
         line.ok().flatten()
     }
 
-    /// [`turn`](Self::turn) to its end on this thread.
     #[cfg(test)]
     pub(crate) fn turn_blocking(&self, id: &str, kind: &str, payload: &str) -> Result<String, String> {
         match self.settle(self.begin(id, kind, payload)?.run()) {
@@ -285,7 +254,6 @@ impl ModProjectHost {
         }
     }
 
-    /// A page turn and its replay on this thread.
     #[cfg(test)]
     pub(crate) fn turn_page_blocking(
         &self,

@@ -1,11 +1,3 @@
-# Hidden Settings row publishes no accessibility nodes, keeps its draft, and takes no focus.
-# Hiding here is the arrangement editor's Hide on the Theme row (the first row), which the
-# product parks while keeping its session. Run headed with a fresh TURNSTONE_ROOT, a
-# TURNSTONE_CAPTURE_DIR and TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT=1, then:
-#   scripts/check-settings-hidden-a11y.py <capture dir>
-# The Hide click is by window position (resize 1180 950, maximized pane): a role selector for
-# "Hide" matches every row's button and did not act on the first. Show is unambiguous once
-# one row is hidden.
 settle 20
 key escape
 resize 1180 950

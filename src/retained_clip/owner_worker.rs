@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Bounded admission and a single physical retained-clip owner.
-//! The standard unbounded sender does not wait for the consumer; atomic
-//! reservations bound every accepted job and its payload until delivery.
-
 use super::super::research_storage::{SourceReadError, StorageLimits};
 #[cfg(test)]
 use std::time::Duration;
@@ -34,7 +27,6 @@ struct Shared {
     bytes: AtomicUsize,
     wake: armillary::Wake,
 }
-/// An admission begun before close must finish sending before the worker exits.
 struct Admission {
     shared: Arc<Shared>,
 }
@@ -71,7 +63,6 @@ impl Shared {
         self.admissions.load(Ordering::SeqCst) & CLOSED != 0
     }
 }
-/// Charge the job until its delivered response is consumed or discarded.
 struct Reservation {
     shared: Arc<Shared>,
     bytes: usize,
@@ -240,7 +231,6 @@ impl Worker {
             cancelled,
         })
     }
-    /// Reserve named payload bytes through delivery; no allocator/RSS claim.
     pub(crate) fn submit<T: Send + 'static>(
         &self,
         limits: QueueLimits,
@@ -296,8 +286,6 @@ impl Owner {
                 return Err(error);
             },
         };
-        // Where stable directory identity is unavailable, retire the previous
-        // owner before the next operation rather than reuse its handle.
         #[cfg(not(unix))]
         {
             self.current = None;
@@ -325,7 +313,6 @@ impl Owner {
                 *held != path || *held_identity != identity || *held_policy != policy
             })
         {
-            // Dropping the old owner before opening is required by Fjall's exclusive lock.
             self.current = None;
             let store = muniment::FjallStore::open_with_limits(&path, policy.clone())
                 .map_err(|error| SourceReadError::open_retry("Retained clip", error))?;
@@ -349,7 +336,6 @@ fn directory_identity(path: &Path) -> Result<(u64, u64), String> {
     if !std::fs::metadata(path).map_err(|e| e.to_string())?.is_dir() {
         return Err("Retained clip path is not a directory".into());
     }
-    // The prior owner is retired before every call on these platforms.
     Ok((0, 0))
 }
 

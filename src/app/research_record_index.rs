@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Checked once-per-result identity index for bounded presentation.
 use super::research_record_owner::Controller;
 use crate::research_records::{Binding, ScopeToken};
 use eidetic::records::{LifecycleState, RecordResult};

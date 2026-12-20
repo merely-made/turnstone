@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeSet;
 
-/// The application-wide engine setting projected from Pandect.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct EngineEnableSet(BTreeSet<String>);
 
@@ -13,8 +9,6 @@ impl EngineEnableSet {
     }
 
     pub(crate) fn is_enabled(&self, engine: &str) -> bool {
-        // These routes belong to the host, including the sessions that
-        // present already-kept sources and clips.
         matches!(
             engine,
             crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -26,7 +23,6 @@ impl App {
         if let crate::ui::OmnibarMode::SmolwebInput(input) = self.omnibar.mode.clone() {
             return self.commit_smolweb_input(input);
         }
-        // Search terms and value prompts stay out of ordinary command history.
         if matches!(self.omnibar.mode, crate::ui::OmnibarMode::SavedSources) {
             if matches!(self.research_search.view, crate::app::research_search_state::View::Structured) {
                 if matches!(self.research_search.structured.view, crate::app::research_structured_state::View::Input(_)) {
@@ -44,12 +40,9 @@ impl App {
             }
             return vec![Effect::Redraw];
         }
-        // Place prompts capture the whole line, exactly like rename.
         if let crate::ui::OmnibarMode::Place(prompt) = self.omnibar.mode {
             return self.commit_place_prompt(prompt);
         }
-        // Rename mode captures the whole line as the new name and
-        // commits it, bypassing the find/go/actions lanes.
         if let crate::ui::OmnibarMode::RenameSession(id) = self.omnibar.mode {
             let name = self.omnibar.text.clone();
             let target = self.fallback_shell_context();
@@ -79,8 +72,6 @@ impl App {
             fx.push(Effect::Redraw);
             return fx;
         }
-        // "All commands…" expands the lane rather than running a command, so
-        // the palette stays open and keeps focus.
         if matches!(
             self.omnibar.selection(),
             Some(Suggestion::Act {
@@ -101,10 +92,6 @@ impl App {
             || self
                 .active_pane
                 .is_some_and(|pane| self.pane_content(pane) == Some(&PaneContent::Workbench));
-        // Commit always ends with the omnibar closed, so chrome hands
-        // focus back to Map, or to where the pointer palette opened from.
-        // (A committed OpenAddress may later spawn content; routing focus
-        // onto it is slice B.)
         if self.focus == FocusTarget::Chrome {
             self.focus = self.focus_after_omnibar();
         }
@@ -119,7 +106,6 @@ impl App {
         }
         let mut effects = match committed {
             Some(Suggestion::Node { url, .. }) => {
-                // Find lane: select the existing node; never refetch.
                 let target = self.fallback_shell_context();
                 let entry = self.shell.record_omnibar(
                     ShellInput::Omnibar(self.omnibar.text.clone()),
@@ -133,8 +119,6 @@ impl App {
                     .unwrap_or_else(|| self.default_graph_pane());
                 let mut effects = vec![Effect::Redraw];
                 if reading {
-                    // Resolve without selecting first: Read captures the current
-                    // reading before it changes graph focus or the active tab.
                     let target = self.graph_for_pane(pane).and_then(|graph| {
                         self.graph_runtimes
                             .canvas(graph)
@@ -158,9 +142,6 @@ impl App {
             Some(Suggestion::Go { url }) => {
                 return self.commit_address(url, reading, page, "opened address");
             },
-            // The recall lane: a page out of browsing memory opens exactly
-            // as a typed address does. Where the row came from is
-            // provenance; the act is still opening an address.
             Some(Suggestion::Recall { url, .. }) => {
                 return self.commit_address(url, reading, page, "opened a recalled address");
             },
@@ -168,7 +149,6 @@ impl App {
                 target: Some(target),
                 ..
             }) => return self.commit_address(target.url, reading, page, "searched the web"),
-            // No provider is chosen: nothing is sent, and Settings opens (D19).
             Some(Suggestion::Web { target: None, .. }) => {
                 self.update(Action::SummonPane(crate::panes::PaneKindId::new(
                     crate::panes::kind::SETTINGS,
@@ -176,9 +156,6 @@ impl App {
             },
             Some(Suggestion::Act { label, action }) => {
                 self.record_command_use(&label);
-                // An action row normally records a command. A row that opens
-                // an address, including captured-page sources, remains
-                // navigation in the transcript so replay keeps its meaning.
                 let target = self.fallback_shell_context();
                 let (intent, summary) = match &action {
                     Action::OpenAddress(url) => (
@@ -216,7 +193,6 @@ impl App {
         effects
     }
 
-    /// Open a committed address, recorded as navigation in the transcript.
     fn commit_address(
         &mut self,
         url: String,
@@ -268,9 +244,6 @@ impl App {
             Some(crate::content::NodeContent::AwaitingInput)
         );
 
-        // Ordinary search input is addressable browsing state. Status 11 is
-        // password-like: the query goes over the wire but never enters graph
-        // truth, history, observation, or the interaction transcript.
         let owner_url = if input.sensitive {
             input.requested_url.clone()
         } else {

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// T1: a founder is offered one revoke row per other member while its place
-/// is open, a row lowers the worker's revoke command, and everywhere else the
-/// rows are absent and the action refuses out loud.
 #[test]
 fn place_revoke_rows_are_a_founders_one_per_other_member() {
     use crate::place::PlaceMember;
@@ -36,7 +30,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
         ]
     };
 
-    // Personal: no rows, and the action refuses.
     assert!(revoke_rows(&app).is_empty());
     assert_eq!(
         app.update(Action::RevokePlaceMember { member: [0x22; 32] }),
@@ -48,7 +41,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
             if reason == "open a place before revoking a member"
     )));
 
-    // A founder: one row per other member, never itself.
     app.place = open_place(local, with_local(Manage));
     let rows = revoke_rows(&app);
     assert_eq!(
@@ -71,7 +63,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
         );
     }
 
-    // A writer in the same place, or a founder alone, is offered none.
     app.place = open_place(local, with_local(Write));
     assert!(revoke_rows(&app).is_empty());
     app.place = open_place(
@@ -83,7 +74,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
     );
     assert!(revoke_rows(&app).is_empty());
 
-    // A place that is not open offers none and refuses.
     app.place = crate::place::PlaceState::Degraded {
         binding: open_place(local, Vec::new()).binding().unwrap().clone(),
         generation: 5,
@@ -99,8 +89,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
         Some(crate::observe::AppEvent::PlaceRefused(_))
     ));
 
-    // The row lowers the worker command; the worker's refusal is a place
-    // refusal and changes nothing.
     app.place = open_place(local, with_local(Manage));
     let effects = app.update(Action::RevokePlaceMember { member: [0x22; 32] });
     let request = match effects.as_slice() {
@@ -131,9 +119,6 @@ fn place_revoke_rows_are_a_founders_one_per_other_member() {
     );
 }
 
-/// T3: the writer invitation prompt reads an optional ` for <n><s|m|h|d>`
-/// from the right, so a path with spaces survives and no suffix means no
-/// expiry; a reader invitation with a suffix, or a zero lifetime, is refused.
 #[test]
 fn place_invite_lifetime_suffix_is_read_from_the_right() {
     use crate::action::PlaceArtifactKind;
@@ -187,7 +172,6 @@ fn place_invite_lifetime_suffix_is_read_from_the_right() {
         );
     }
 
-    // The read hands the lifetime on to the worker unchanged.
     let effects = app.update(Action::InviteToPlaceWithPrekey {
         prekey: vec![4, 5, 6],
         out: "offer.json.invite.json".into(),
@@ -203,7 +187,6 @@ fn place_invite_lifetime_suffix_is_read_from_the_right() {
         }]
     ));
 
-    // A reader invitation carries no grant, so a lifetime on it is refused.
     app.take_events();
     let effects = commit(
         &mut app,
@@ -231,7 +214,6 @@ fn place_invite_lifetime_suffix_is_read_from_the_right() {
         )]
     );
 
-    // A zero lifetime would issue a grant already expired.
     let effects = commit(&mut app, Action::BeginInviteToPlace, "offer.json for 0s");
     assert!(reads(&effects).is_empty(), "{effects:?}");
     assert!(app.take_events().iter().any(|event| matches!(
@@ -248,13 +230,10 @@ fn place_invite_lifetime_suffix_is_read_from_the_right() {
     );
 }
 
-/// T2: an invitation refused as expired is reported with its expiry time, in
-/// the status line and in the place-refused event.
 #[test]
 fn an_expired_invitation_is_reported_with_its_time() {
     let mut app = App::test_stub();
     app.place = crate::place::PlaceState::Joining { generation: 3 };
-    // The worker's wording for an invitation whose bound was 1050 ms.
     let refusal = format!("invitation expired at {}", crate::place::utc_ms(1_050));
     assert_eq!(refusal, "invitation expired at 1970-01-01T00:00:01Z");
 
@@ -280,7 +259,6 @@ fn an_expired_invitation_is_reported_with_its_time() {
     );
 }
 
-/// DR-C receipt through the production custody binding, rather than a fixture root.
 #[test]
 #[ignore = "run mere/scripts/dr_c_receipts.py against the isolated receipt keeper"]
 fn dr_c_turnstone_identity_stays_pending() {
@@ -392,7 +370,6 @@ fn place_contact_refresh_is_local_scoped_and_rechecks_the_request_session() {
     }] if *session == app.session_id && actual == &binding && **actual_card == card));
 }
 
-/// A typed address replaces the page the pill names, in its own node (D27).
 #[test]
 fn toolbar_address_navigation_replaces_the_page_the_pill_names() {
     let mut app = App::test_stub();
@@ -423,8 +400,6 @@ fn toolbar_repeated_map_returns_keep_a_real_graph_scene() {
     app.graph_pane_frame(pane, 1024, 521).unwrap();
     app.update(Action::SetWorkspaceMap(false));
     app.content.note_live(first, None);
-    // Changing the graph selection retains the previously read member. That
-    // decoration used to make the native translator refuse the whole scene.
     app.update(Action::OpenAddress("https://example.test/b".into()));
     for _ in 0..3 {
         app.update(Action::SetWorkspaceMap(true));

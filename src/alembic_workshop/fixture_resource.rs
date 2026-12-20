@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn fixture_resource(graph: &Graph, surface: Uuid, resource: Uuid) -> bool {

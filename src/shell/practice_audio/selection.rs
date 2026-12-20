@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicitly match a graph's media clock to the recording opened by the user.
-
 use super::view::{PracticeView, button, label, row};
 use super::{State, format_time};
 use cambium::TextInput;

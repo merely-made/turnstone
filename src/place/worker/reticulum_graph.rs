@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::io::Read;
 use std::net::SocketAddr;
 use std::path::Path;
@@ -56,7 +53,6 @@ enum SyncMode {
     ListenGraph,
 }
 
-/// The TCP interface for place catch-up.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReticulumGraphRoute {
@@ -64,11 +60,8 @@ pub enum ReticulumGraphRoute {
     Dial(SocketAddr),
 }
 
-/// The optional per-place route read when the worker reconnects.
 pub const RETICULUM_GRAPH_FILE: &str = "place-reticulum-graph.json";
 
-/// Host-selected contact and polling interval for an already enrolled place.
-/// Automatic catch-up reconciles membership, delegations, and group keys before the graph.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReticulumGraphConfig {
@@ -243,8 +236,6 @@ impl GraphTransport {
         limits: StreamSyncLimits,
         setup_timeout: Duration,
     ) -> Result<StreamSyncOutcome, SyncLaneError> {
-        // The owner's bounds replace what the carrier's facts would derive,
-        // setup deadline included.
         let lane = SyncLane::new(
             self.protocol.clone(),
             1,
@@ -362,13 +353,11 @@ impl AutoGraphSync {
         let result = result?;
         tracing::debug!(?mode, ?result, "Reticulum place sync round finished");
         if matches!(mode, SyncMode::Listen | SyncMode::Dial(PlaceLane::Keys)) {
-            // Even a failed round can have stored a usable prefix.
             open.follow_group_keys(identity)?;
         }
         match result {
             Ok(outcome) => {
                 if matches!(mode, SyncMode::Dial(lane) if !matches!(lane, PlaceLane::Graph)) {
-                    // Let queued worker commands run before the next lane.
                     self.phase = phase + 1;
                     self.due = Instant::now();
                 }
@@ -378,8 +367,6 @@ impl AutoGraphSync {
                 Ok(outcome.received != 0)
             },
             Err(SyncLaneError::Sync(error)) => {
-                // Admission may already have stored operations when the round
-                // failed. Publish the retained state and let the next poll retry.
                 self.report_failure(format!("{mode:?}: {error}"));
                 Ok(true)
             },
@@ -410,8 +397,6 @@ impl StreamSession for PlaceSync<'_> {
         S: AsyncRead + AsyncWrite + Unpin,
     {
         let Self { open, mode } = self;
-        // One Reticulum announcement covers all lanes. Select one domain per
-        // stream, after Murm has authenticated and admitted the peer.
         let lane = tokio::time::timeout(POLL_SETUP, async {
             if let SyncMode::Dial(lane) = mode {
                 stream.write_u8(lane as u8).await?;
@@ -510,8 +495,6 @@ pub(super) fn next_command(
         return commands.recv().ok();
     }
     loop {
-        // A queued close or generation change takes precedence over starting
-        // a new round against the old place.
         match commands.try_recv() {
             Ok(command) => return Some(command),
             Err(TryRecvError::Disconnected) => return None,

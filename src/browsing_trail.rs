@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit local file exchange for a saved session's browsing trail.
-
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
@@ -82,8 +77,6 @@ fn reopen(file: &Path, profile: &Path) -> Result<SessionId, String> {
     fs::create_dir_all(sessions_root(profile)).map_err(|error| error.to_string())?;
     fs::create_dir(&directory).map_err(|error| error.to_string())?;
 
-    // The manifest is the catalog admission. Publish it after the whole graph
-    // is stored. The original workspace ID is attribution, not a local parent.
     crate::session_graph_file::save(
         &directory.join(pandect::session_graph_store::GRAPH_FILE),
         &reopened.graph,

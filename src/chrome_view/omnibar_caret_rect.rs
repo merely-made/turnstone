@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ChromeSurfaces {
-    /// The omnibar caret's box in the primary window, in layout pixels, read
-    /// from the last chrome layout: in the bar's inline field while the line
-    /// edits there, else in the card.
     pub(crate) fn omnibar_caret_rect(&self) -> Option<(f32, f32, f32, f32)> {
         let state = self.runner.state();
         if !state.open {

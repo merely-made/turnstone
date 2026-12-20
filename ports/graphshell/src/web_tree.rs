@@ -1,25 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The one-tree page: Graphshell's graph canvas inside a Cambium tree.
-//!
-//! Phase 3 of the one-tree plan proves the canvas can live in a mounted
-//! Cambium tree before any control moves there. Pictograph's canvas renders
-//! through a [`TextureProducer`] into a custom-leaf slot, rasterized with the
-//! web host's own renderer under a key of its own. A click on the slot picks
-//! the node under it, the wheel zooms by default (configurable in `commands`),
-//! two fingers pan/pinch (`gestures`), and the arrow keys pan and plus and
-//! minus zoom. `tree.html` mounts it with [`mount_tree`]; `nodes` and `seed`
-//! in the URL swap the fixture graph for a generated one, and a host history
-//! (`data-dataset`) replaces both, stepped by checkpoint (`history`).
-//!
-//! The page drives itself through Mandrake's scenario lane with the web
-//! host's [`WebCapture`], and times its frames with the same
-//! [`FrameTiming`] as the main page, so the two are measured alike.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -47,7 +25,6 @@ use taproot::Selector;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, Event, HtmlCanvasElement};
 
-// The retained canvas's clear colour, independent of any presentation adapter.
 const SHELL_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.027,
     g: 0.047,
@@ -58,18 +35,11 @@ use super::web_graphs;
 use super::web_scenario;
 use super::web_timing::{FrameTiming, now_ms};
 
-/// The canvas's custom-leaf key, shared by the view and its producer.
 const CANVAS_KEY: u64 = 1;
-/// The tile cache the canvas's scene rasterizes under, apart from the
-/// document's own.
 const CANVAS_RASTER: u64 = 0x7472_6565;
-/// How far an arrow key pans and plus or minus zooms, as the main page does.
 const PAN_STEP: f32 = 42.0;
 const ZOOM_STEP: f32 = 40.0;
 
-// Text routing already has the runner's focused node. Identify the authored
-// field directly rather than performing a second semantic selector query
-// against a DOM with no retained layout attached to this callback.
 fn focused_field_has_label(
     dom: &genet_scripted_dom::ScriptedDom,
     node: genet_scripted_dom::NodeId,
@@ -84,13 +54,7 @@ fn focused_field_has_label(
             )
             .is_some()
 }
-/// The docked "Graph tools" region's width, logical px. The canvas takes the
-/// rest of the row.
 const TOOLS_WIDTH: u32 = 300;
-/// Below this tree width the region collapses to a "Graph tools" toggle that
-/// opens it over the canvas. Docked, the canvas keeps at least 600 px: a
-/// centred node dragged 220 px needs 476, and the fitted fixture spans
-/// about 320.
 const TOOLS_DOCK_MIN_WIDTH: u32 = TOOLS_WIDTH + 600;
 
 const SHEET: &str = "\
@@ -182,7 +146,6 @@ const SHEET: &str = "\
     .history-summary { margin:2px 0; color:var(--tabard-color-text, #f0dfb8); } \
     .history-changes { margin:0; padding:0 0 0 16px; overflow-y:auto; }";
 
-// Applets retain their host stylesheet; application appearance enters last.
 fn tree_stylesheet(appearance: &str) -> String {
     #[cfg(feature = "product")]
     let workspace_sheet = format!(
@@ -212,7 +175,6 @@ fn tree_stylesheet(appearance: &str) -> String {
     )
 }
 
-/// What the page, its producer and its hooks share.
 struct Shared {
     adapter_info: RefCell<Option<serde_json::Value>>,
     events: RefCell<Vec<String>>,
@@ -230,70 +192,39 @@ struct Shared {
     appearance_revision: Cell<u64>,
 
     canvas: RefCell<Canvas>,
-    /// Faces beside node names in tabs, rows and text, in the canvas's face
-    /// palette held against the page (iconography T4).
     inline_faces: RefCell<std::sync::Arc<cartography::canvas::InlineFaces>>,
-    /// Input or a new graph since the producer last drew.
     dirty: Cell<bool>,
-    /// Fit once the producer has the real canvas aperture, not the full page.
     fit_pending: Cell<bool>,
-    /// Whether the layout moved on the last frame, so frames keep coming.
     moving: Cell<bool>,
-    /// The canvas's size in logical px, as last laid out.
     size: Cell<(u32, u32)>,
     physical_size: Cell<[u32; 2]>,
-    /// The host's device and queue, from the producer's first frame; the
-    /// timing marks are written on them.
     gpu: RefCell<Option<(wgpu::Device, wgpu::Queue)>>,
     timing: RefCell<FrameTiming>,
     physics_config: cartography::canvas::ElapsedStepConfig,
-    /// The page's simulation speed and budget, and the frames the receipts read.
     speed: crate::web_speed::SpeedOptions,
     pace: RefCell<speed::PaceWindow>,
-    /// The speed reached, under the speed picker while the budget binds.
     reached: RefCell<crate::web_speed::ReachedNote>,
-    /// The step budget, a share of the measured frame interval.
     frame_budget: RefCell<crate::web_speed::FrameBudget>,
     period_worker: crate::web_period_worker::PeriodWorker,
     gpu_options: controls::GpuOptions,
-    /// The page's device for the canvas's and the board's repulsion, built
-    /// once from the host's render core on the producer's first frame.
     physics_device: RefCell<Option<PhysicsDevice>>,
     visibility: Option<RefCell<visibility::Visibility>>,
-    /// A released drag's drop point, canvas-local px, until the first frame
-    /// that executes a physics step after the release.
     release_watch: Cell<Option<(f32, f32)>>,
-    /// The focused node's distance from that drop point on that frame, and
-    /// how many physics steps the frame executed.
     release_step: Cell<Option<(f32, u32)>>,
-    /// The same drop point in world units, and the same distance in world
-    /// units on that frame, whatever the zoom.
     release_watch_world: Cell<Option<(f32, f32)>>,
     release_step_world: Cell<Option<f32>>,
-    /// Where the last scripted press landed, canvas-local px, for the receipt.
     press_point: Cell<Option<(f32, f32)>>,
-    /// Every recorded release, for the receipt.
     release_log: RefCell<Vec<String>>,
-    /// Lines `log-physics` recorded, for the receipt.
     physics_log: RefCell<Vec<String>>,
-    /// The last `measure-faces` reading, for the snapshot.
     faces: Cell<Option<cartography::canvas::face_alignment::FaceAlignment>>,
-    /// The remote session; its channel's pumps reach it from outside the runner.
     #[cfg(feature = "remote")]
     remote: Rc<RefCell<remote::TreeRemote>>,
-    /// Whether the canvas leaf shows the remote board rather than the graph.
     #[cfg(feature = "remote")]
     remote_shown: Cell<bool>,
-    /// Keep reader actions aligned with the local editor during a file answer
-    /// or an unacknowledged write. Updated at each dispatch and frame.
     #[cfg(feature = "product")]
     selection_locked: Cell<bool>,
-    /// A planted accessibility defect, the receipts' positive control
-    /// (`?plant_a11y=`; dynamics grammar plan, G9). `None` in use.
     plant: graphshell::canvas_reader::Plant,
-    /// The mount root, which carries the page's motion preference.
     root: Element,
-    /// The page's gestures over the graph, and where the graph is.
     gestures: RefCell<gestures::Gestures>,
 }
 
@@ -320,13 +251,10 @@ impl Shared {
         }
     }
 
-    /// Whether the page asks for reduced motion: transitions land at once,
-    /// the camera jumps rather than glides, and physics starts paused.
     fn reduced_motion(&self) -> bool {
         gestures::reduced_motion(&self.root)
     }
 
-    /// Pan the camera by a keyboard step, gliding unless motion is reduced.
     fn pan(&self, dx: f32, dy: f32) {
         let mut canvas = self.canvas.borrow_mut();
         if self.reduced_motion() {
@@ -343,7 +271,6 @@ impl Shared {
     }
 }
 
-/// Pictograph's canvas as a texture producer.
 struct CanvasProducer {
     shared: Rc<Shared>,
     generation: u64,
@@ -354,22 +281,15 @@ struct CanvasProducer {
     remote_semantic_revision: u64,
     #[cfg(feature = "remote")]
     remote_semantic_labels: Option<(u64, Vec<(u64, String)>)>,
-    /// The last frame's texture, kept alive while the host samples its view.
     texture: Option<wgpu::Texture>,
 }
 
-/// Bind the page's WebGPU device for canvas compute once per device lifetime.
-/// Runs from the frame hook, so a route that draws the graph's portable scene
-/// in the page pass, and never calls the texture callback, keeps GPU physics.
 fn attach_gpu(shared: &Shared, core: &genet_render_host::RenderCore) {
     if shared.gpu.borrow().is_some() {
         return;
     }
     #[cfg_attr(not(feature = "canvas-gpu"), allow(unused_variables))]
     let options = shared.gpu_options;
-    // The host's own device, never one of ours: the render core's handles are
-    // the ones every producer on this page draws with. Renderer access is one
-    // operation; a refused frame gate or lost device retries next frame.
     #[cfg(feature = "canvas-gpu")]
     let physics = if options.enabled {
         let Ok(renderer) = cambium_rootstock::try_renderer(core) else {
@@ -474,10 +394,6 @@ impl TextureProducer for CanvasProducer {
         self.shared.timing.borrow_mut().release_device();
     }
 
-    /// While the board is shown, the slot is a list of its cards, each named
-    /// by its title and placed where it is painted. Otherwise it is the
-    /// graph's items on screen, each a group whose drag and pin are buttons
-    /// (dynamics grammar plan, F62, F65 to F67).
     fn semantics(&self) -> Option<cambium_rootstock::ProducerSemantics> {
         #[cfg(feature = "remote")]
         if self.shared.remote_is_shown() {
@@ -515,8 +431,6 @@ impl TextureProducer for CanvasProducer {
         self.remote_visual.as_ref()?.geometry
     }
 
-    /// A reader pressed one of an item's buttons: Pin pins it, Drag starts
-    /// a keyboard move the arrows steer.
     fn act(&mut self, key: u64, id: &str) -> bool {
         if self.shared.remote_is_shown() || self.shared.selection_locked() {
             return false;
@@ -534,7 +448,6 @@ impl TextureProducer for CanvasProducer {
     }
 }
 
-/// The application state the tree renders.
 pub(crate) struct TreePage {
     #[cfg(feature = "moot-resources")]
     moot_resources_seen: u64,
@@ -576,7 +489,6 @@ pub(crate) struct TreePage {
     dynamics_inspector: dynamics_inspection::Pane,
     #[cfg(feature = "product")]
     node_presentation: node_presentation::Pane,
-    /// The Comms pane a node naming a correspondent opens.
     #[cfg(feature = "product")]
     comms: comms_pane::Pane,
     #[cfg(feature = "applets")]
@@ -589,64 +501,43 @@ pub(crate) struct TreePage {
     root: Element,
     projection_source: Option<String>,
     appearance_controls: appearance::Controls,
-    /// Where the graph came from, for the status line and receipts.
     source: String,
     nodes: usize,
-    /// The address of the node the last click picked.
     picked: Option<String>,
     #[cfg(feature = "product")]
     product: Option<product::SavedProduct>,
     #[cfg(feature = "product")]
     practice: Option<practice::Practice>,
     responsive_links: Option<graphshell::responsive_links::ResponsiveLinksFixture>,
-    /// The host dataset the page supplied, if any (S1).
     dataset: HostedDataset,
-    /// Optional explicit containment reading over the same host authority.
     grouping: Option<graphshell::host_dataset_view::GroupedHostDataset>,
     grouping_evidence: bool,
     grouping_error: Option<String>,
-    /// Its history and the checkpoint shown (S3); a v1 dataset is one.
     history: Option<history::HostedHistory>,
-    /// The "Graph tools" arrangement and physics section.
     physics: physics::PhysicsPanel,
-    /// Shared viewer/product disclosure state for the physics section.
     physics_section: DisclosureState,
-    /// Which session the canvas leaf shows.
     #[cfg(feature = "remote")]
     session: remote::Session,
-    /// Which Graph tools sections are open.
     #[cfg(feature = "remote")]
     sections: remote::Sections,
-    /// The open remote draft's field selects.
     #[cfg(feature = "remote")]
     draft: remote::DraftControls,
-    /// The remote generation the view last rebuilt for.
     #[cfg(feature = "remote")]
     remote_seen: u64,
     #[cfg(feature = "remote")]
     mere_view: mere_view::MereViewState,
-    /// Whether a remote link has been seen, so its section opens once.
     #[cfg(feature = "remote")]
     remote_link_seen: bool,
-    /// Whether the collapsed Graph tools region is open over the canvas.
     tools_open: bool,
     viewer_controls_open: bool,
     #[cfg(feature = "product")]
     instrument: instrument::State,
-    /// The tree's logical size, followed from the host each frame. Genet sizes
-    /// a custom leaf's cross axis from its intrinsic size and does not stretch
-    /// an absolutely placed box between its insets, so the view is told its
-    /// size, as mere-view's harness tells its view.
     size: (u32, u32),
 }
 
-/// What became of the page's host dataset (S1).
 pub(crate) enum HostedDataset {
-    /// The page supplied none.
     None,
-    /// Compiled, with its relations as the viewer presents them.
     Loaded(Vec<graphshell::host_dataset_view::ViewedRelation>),
-    /// Refused, and why.
     Refused(String),
 }
 
@@ -660,8 +551,6 @@ impl HostedDataset {
     }
 }
 
-/// The host dataset's refusal as an alert, or its relations as a list a
-/// reader reaches beside the canvas.
 fn hosted_dataset(page: &TreePage) -> Option<Child> {
     match &page.dataset {
         HostedDataset::None => None,
@@ -826,8 +715,6 @@ fn view(page: &TreePage) -> Child {
         return applet::view(page);
     }
     let (width, height) = page.size;
-    // Genet does not stretch a custom leaf across its cross axis, so the
-    // canvas column is told the width the tools region leaves it.
     let document_active = blocks_active(page);
     let docked = !document_active && tools_docked(page);
     let canvas_width = if presenter::docked(page) {
@@ -837,7 +724,6 @@ fn view(page: &TreePage) -> Child {
     } else {
         width.max(1)
     };
-    // Wheel and touch use the graph policy; hover uses target-local coordinates.
     let graph = cambium::request_focus(
         on_key(
             on_pointer(
@@ -1177,7 +1063,6 @@ fn instrument_class(page: &TreePage) -> &'static str {
     ""
 }
 
-/// Whether an editable document owns the current scene canvas.
 fn blocks_active(page: &TreePage) -> bool {
     #[cfg(feature = "product")]
     return blocks::active(page);
@@ -1188,7 +1073,6 @@ fn blocks_active(page: &TreePage) -> bool {
     }
 }
 
-/// Whether the Graph tools region docks beside the canvas at this width.
 fn tools_docked(page: &TreePage) -> bool {
     if !page.tools_open {
         return false;
@@ -1196,7 +1080,6 @@ fn tools_docked(page: &TreePage) -> bool {
     page.presenter.is_none() && page.size.0 >= TOOLS_DOCK_MIN_WIDTH
 }
 
-/// The Graph tools region: the storage line on `app=local`, then its sections.
 fn tools_region(page: &TreePage) -> Child {
     let mut children: Vec<Child> = Vec::new();
     children.extend(appearance::view(page));
@@ -1263,11 +1146,7 @@ fn tools_region(page: &TreePage) -> Child {
     )
 }
 
-/// Arrows pan and plus or minus zoom, as on the main page. During a
-/// keyboard move the arrows nudge the item instead, Enter drops it and
-/// Escape puts it back (F67).
 impl TreePage {
-    /// The command contract used by menus and explicit command-API scenarios.
     fn command(&mut self, command: &str) -> bool {
         #[cfg(feature = "remote")]
         if remote::run_command(self, command) {
@@ -1368,8 +1247,6 @@ fn keys(page: &mut TreePage, key: &Key) -> bool {
     }
     use graphshell::canvas_reader::{MoveKey, key_move};
     if page.shared.selection_locked() {
-        // Keep Tab and other non-graph keys available to leave the graph and
-        // reach Retry intake; only commands that could change this view wait.
         return match key {
             Key::Named(
                 NamedKey::ArrowLeft
@@ -1438,7 +1315,6 @@ fn keys(page: &mut TreePage, key: &Key) -> bool {
     page.command(command)
 }
 
-/// The mounted page, for the scenario entry that reaches it from JavaScript.
 struct Tree {
     shared: Rc<Shared>,
     window: WebWindow,
@@ -1449,7 +1325,6 @@ struct Tree {
     requested_presenter: Option<String>,
 }
 
-/// Startup owns a mounted host until all viewer listeners are installed.
 struct MountedTreeGuard(Option<cambium_genet_web_host::Mounted<TreePage, Logic, Child>>);
 impl std::ops::Deref for MountedTreeGuard {
     type Target = cambium_genet_web_host::Mounted<TreePage, Logic, Child>;
@@ -1480,12 +1355,10 @@ thread_local! {
     static TREE_PENDING_CANVAS: RefCell<Option<(u64, HtmlCanvasElement)>> = const { RefCell::new(None) };
 }
 
-/// Whether the tree page is mounted, rather than the main page.
 pub(crate) fn mounted() -> bool {
     TREE.with(|tree| tree.borrow().is_some())
 }
 
-/// Dispose only the appearance (or pending boot) owned by this element.
 #[wasm_bindgen]
 pub fn dispose_tree(root: Element) {
     let pending = TREE_PENDING.with(|pending| {
@@ -1538,7 +1411,6 @@ pub fn dispose_tree(root: Element) {
     }
 }
 
-/// Mount the one-tree page into `root`.
 #[wasm_bindgen]
 pub fn mount_tree(root: Element) -> Result<(), JsValue> {
     if !root.is_connected() {
@@ -1560,7 +1432,6 @@ pub fn mount_tree(root: Element) -> Result<(), JsValue> {
     wasm_bindgen_futures::spawn_local(async move {
         if let Err(error) = boot(root.clone(), epoch).await {
             remove_epoch_canvas(&failure_root, epoch);
-            // dispose_tree already released a pending boot it cancelled.
             if TREE_EPOCH.with(|current| current.get() != epoch) {
                 return;
             }
@@ -1610,9 +1481,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     if !root.is_connected() || TREE_EPOCH.with(|current| current.get() != epoch) {
         return Err("appearance boot cancelled".into());
     }
-    // The embedding root and this boot's epoch own startup admission. Keep the
-    // checkpoint passive: a late private acquisition reaches the host's
-    // post-boot destruction path; dispose_tree advances the epoch.
     let live_root = root.clone();
     let lifetime = MountLifetime::with_liveness(move || {
         live_root.is_connected() && TREE_EPOCH.with(|current| current.get() == epoch)
@@ -1629,7 +1497,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     canvas
         .set_attribute("data-graphshell-canvas", &epoch.to_string())
         .map_err(|_| "cannot identify owned canvas")?;
-    // One finger may scroll the page; pinching is the viewer's (`gestures`).
     canvas
         .set_attribute(
             "style",
@@ -1642,8 +1509,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     let width = canvas.client_width().max(1) as u32;
     let height = canvas.client_height().max(1) as u32;
 
-    // A host dataset (S1) or history (S3) replaces every other source, and a
-    // refused one shows its refusal over an empty graph, never the fixture.
     #[cfg(feature = "product")]
     let practice = practice::open(&root)?;
     let responsive_links = responsive_links::open(&root)?;
@@ -1876,8 +1741,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     }
     let options = HostOptions {
         presentation_choice: choice,
-        // WebGPU draws the graph's portable scene in the page pass, as WebGL2
-        // does, rather than resampling a producer texture at fractional scale.
         wgpu_portable_scene: true,
         #[cfg(feature = "remote-cards-receipt")]
         force_full_dom_layout: root.has_attribute("data-force-full-layout"),
@@ -2011,10 +1874,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
             },
             logic: view as Logic,
             sheet: initial_sheet,
-            // A browser lends genet no system faces, so the page brings its own: the
-            // design system's interface face, and in the product its code and reading
-            // faces (OFL; notices in web/). The viewer carries one face to hold its
-            // size budget.
             fonts: page_fonts(),
             images: Vec::new(),
         },
@@ -2099,8 +1958,6 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// The graph the main page opens with, from its fixture, without touching the
-/// main page's IndexedDB.
 fn fixture_graph() -> Result<Graph, String> {
     let persona = SelectedPersonaRef {
         persona: FIXTURE_PERSONA_ADDRESS.to_string(),
@@ -2111,8 +1968,6 @@ fn fixture_graph() -> Result<Graph, String> {
     Ok(app.host.graph().clone())
 }
 
-// A hidden writer still owns the profile. Drain its application work from
-// a browser event-loop wake even when no presentation frames are delivered.
 #[cfg(feature = "product")]
 fn poll_saved_product(ctx: &mut AppCtx<TreePage, Logic, Child>, shared: &Shared) {
     if ctx
@@ -2134,9 +1989,6 @@ fn poll_saved_product(ctx: &mut AppCtx<TreePage, Logic, Child>, shared: &Shared)
         shared.dirty.set(true);
     }
     {
-        // A pane's own save counts too: followers read the store again when
-        // this view reports idle, and it hands over only while nothing is
-        // unsaved.
         let page = ctx.runner.state();
         let locked = page
             .product
@@ -2211,8 +2063,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
             }
             if let Some(request) = frame_shared.command_request.borrow_mut().take() {
                 if matches!(&request, commands::Request::Selection) {
-                    // Secondary capture bypasses the host's focus routing.
-                    // Pulse the one-shot request even after an earlier close.
                     ctx.runner.update(|page| page.commands.focus_graph = false);
                 }
                 ctx.runner.update(|page| commands::open(page, request));
@@ -2311,8 +2161,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                         .update(|page| dynamics_inspection::update(page, report));
                 }
             }
-            // The remote session moves outside the runner (its channel's
-            // pumps); rebuild the view when it has.
             #[cfg(feature = "remote")]
             let (generation, linked) = {
                 let remote = frame_shared.remote.borrow();
@@ -2326,21 +2174,17 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                     remote::cards_receipt::show_fixture(page);
                     #[cfg(feature = "remote")]
                     reservoir::relayout(page);
-                    // The section starts closed and opens when a link exists.
                     if linked && !page.remote_link_seen {
                         page.remote_link_seen = true;
                         page.sections.remote.expanded = true;
                     }
                 });
             }
-            // A stop that returned anchored items (G7, F24) starts its own.
             if ctx.runner.state().physics.transition.is_some()
                 || frame_shared.canvas.borrow().has_stop_return()
             {
                 ctx.runner.update(|page| page.advance_arrangement(now_ms()));
             }
-            // The speed picker applies when chosen ("Speed select"), and the
-            // speed reached shows beneath it while the budget binds.
             if ctx.runner.state().physics.speed_pending() {
                 ctx.runner.update(TreePage::apply_speed);
             }
@@ -2449,10 +2293,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 }
             }
             frame_shared.with_gpu(|gpu| frame_shared.timing.borrow_mut().frame_begin(gpu));
-            // This comparison page continuously renders, like GpuPresenter.
-            // It also keeps asynchronous Vello recovery alive when the graph
-            // is settled. An event-driven host needs a renderer completion
-            // signal before it can safely cache its last texture.
             true
         }),
         after_dispatch: Box::new(|ctx| {
@@ -2498,8 +2338,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                     .root
                     .set_attribute("data-presentation-sequence", &stamp.sequence.to_string());
             }
-            // The Chronicle loader waits on the same live session that the
-            // retained board presents. This is host-boundary observation only.
             #[cfg(feature = "remote")]
             {
                 let remote = after_shared.remote.borrow();
@@ -2535,7 +2373,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 }
             }
 
-            // Where the graph is, for the page's gestures.
             let (graph, overlays) = gestures::layout_rects(ctx);
             {
                 let mut gestures = after_shared.gestures.borrow_mut();
@@ -2602,7 +2439,6 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
     }
 }
 
-/// Arm a scenario on the tree page. The lane runs from the next frame.
 pub(crate) fn run(text: &str) -> Result<(), String> {
     let shared = TREE
         .with(|tree| tree.borrow().as_ref().map(|tree| tree.shared.clone()))
@@ -2632,10 +2468,8 @@ pub(crate) fn run(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Write the receipt where `loader.js` collects it, and say the run is done.
 fn publish(ok: bool, text: &str, shared: &Shared, saved: Option<serde_json::Value>) {
     let result = if ok { "ok" } else { "fail" };
-    // The sink writes its own RESULT line from `result`.
     let log: Vec<&str> = text.lines().skip(1).collect();
     let report = json!({
         "result": result,
@@ -2666,7 +2500,6 @@ fn publish(ok: bool, text: &str, shared: &Shared, saved: Option<serde_json::Valu
 #[cfg(feature = "canvas-gpu")]
 use cartography::canvas::PhysicsDevice;
 
-/// Without `canvas-gpu` the page never has a physics device.
 #[cfg(not(feature = "canvas-gpu"))]
 enum PhysicsDevice {}
 
@@ -2681,8 +2514,6 @@ impl PhysicsDevice {
     }
 }
 
-/// Without `canvas-gpu` there is no lagged repulsion lane, so its counts stay
-/// zero; the fields are seiche's `LaggedStats`.
 #[cfg(not(feature = "canvas-gpu"))]
 #[derive(Clone, Copy, Debug, Default)]
 struct RepulsionStats {
@@ -2785,7 +2616,6 @@ mod source_binding;
 mod speed;
 mod visibility;
 
-/// Join a host over WebRTC as the tree's remote session (`?signal=`).
 #[cfg(feature = "remote")]
 pub(crate) fn connect_remote(signal_url: String, invite: Option<String>) -> Result<(), String> {
     remote::connect(signal_url, invite)

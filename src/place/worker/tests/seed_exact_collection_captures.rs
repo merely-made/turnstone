@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Seed only the local Fleece records and their read-only projection.
-/// This deliberately creates no Moot or group state, so a live receiver
-/// can retain its own captures while its governed history arrives from a
-/// peer over the normal admission and lane paths.
 pub(crate) fn seed_exact_collection_captures(
     directory: &Path,
 ) -> (PlaceWorkerSettings, [u8; 32], [u8; 32]) {
@@ -70,8 +63,6 @@ pub(crate) fn seed_exact_collection_captures(
     };
 
     let settings = settings();
-    // These records belong to an admitted local source owner. The production
-    // cache remains closed until custody is explicitly bound.
     let custody = crate::trail_memory::custody_test_fixture::custody();
     assert!(settings.capture_library.bind_custody(&custody));
     {

@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Persist only the frame that owns this Settings pane. The caller sends
-    /// the matching pane acknowledgment after this fallible write completes.
     pub(in super::super) fn persist_settings_pane_record(
         &mut self,
         pane: crate::panes::PaneId,
@@ -24,7 +19,6 @@ impl Shell {
         }
     }
 
-    /// Record a refusal and tell the app, without disturbing the node.
     pub(super) fn refuse_visit(&mut self, node: uuid::Uuid, url: &str, reason: &str) {
         self.app.note_place_refusal(format!("{url}: {reason}"));
         let effects = self.app.apply_update(Update::ContentFailed {
@@ -45,8 +39,6 @@ impl Shell {
             });
     }
 
-    /// Fold one prepared dial: open the visiting hub, then replay every spawn
-    /// that was waiting on this holder.
     pub(in super::super) fn apply_document_visit(
         &mut self,
         holder_root: [u8; 32],
@@ -81,10 +73,6 @@ impl Shell {
         }
     }
 
-    /// Re-mirror what the live Knot surfaces hold, plus what was refused.
-    ///
-    /// Also carries this profile's own root into the visit registry, which is
-    /// what makes a place-held address naming this mere resolve locally.
     pub(in super::super) fn refresh_knot_documents(&mut self) {
         let local_root = match &self.app.place {
             crate::place::PlaceState::Offline { snapshot, .. } => Some(snapshot.personae_root),
@@ -127,9 +115,6 @@ impl Shell {
     }
 
     pub(super) fn release_place_worker_result(&mut self) -> Result<(), String> {
-        // Every visiting hub drives its carrier on the lane runtime the
-        // worker is about to drop. Letting go first is what keeps a visit
-        // from reading a runtime that is shutting down under it.
         if let Ok(mut visits) = self.knot_visits.lock() {
             visits.clear();
         }
@@ -147,8 +132,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Scene edits settle in a rendered owner pane before their geometry is
-    /// saved. Both native windows call this after that pane's frame.
     pub(in super::super) fn save_ready_graph_scene(&mut self, pane: crate::panes::PaneId) {
         let Some(graph) = self.app.graph_for_pane(pane) else {
             return;
@@ -159,7 +142,6 @@ impl Shell {
         if !ready {
             return;
         }
-        // A refusal is reported once; another explicit edit can retry.
         self.app
             .graph_runtimes
             .get_mut(graph)
@@ -174,7 +156,6 @@ impl Shell {
         }
     }
 
-    /// Save the resolved graph runtime's curation beside its own session.
     pub(in super::super) fn save_graph_folds(&mut self, graph: crate::panes::GraphId) {
         let Some(runtime) = self.app.graph_runtimes.get(graph) else {
             return;
@@ -197,12 +178,7 @@ impl Shell {
         }
     }
 
-    /// Persist the live session's whole sidecar set under ITS directory
-    /// (`sessions/<id>/`) — the SaveSession effect's body, shared by the
-    /// session switch (which must save the DEPARTING session first).
     pub(in super::super) fn save_session(&mut self) {
-        // Explicit save/close also captures views whose panes have just closed.
-        // Each write rechecks that runtime's own session authority.
         for graph in self.app.graph_runtimes.pending_scene_graphs() {
             self.app
                 .graph_runtimes
@@ -229,9 +205,6 @@ impl Shell {
         if let Some(binding) = self.app.place.binding() {
             match session::update_place_binding(&sdir, binding) {
                 Ok(true) => {},
-                // Loud rather than silent: app state holding a binding with no
-                // admitted sidecar means something bound a place without going
-                // through admission, which is the exact ordering T3a inverts.
                 Ok(false) => tracing::warn!(
                     "place state carries a binding with no admitted place.json; \
                      refusing to create one outside admission"
@@ -243,18 +216,11 @@ impl Shell {
         if swept > 0 {
             tracing::info!(swept, "reclaimed orphaned session image blobs");
         }
-        // The shared pane stations persist to workspace.json alongside the graph
-        // (rung 5 slice C), so summon/close/divider survive a restart.
         session::save_frisket_layout(&sdir, &self.app.frisket);
-        // The workbench tiling persists as platen's canonical pair
-        // (rung 5 slice E), so tiles/stacks/fractions survive too.
         if let Some(workbench) = self.app.active_workbench() {
             session::save_workbench(&sdir, workbench);
         }
-        // The lens-window spaces (rung 7 depth): torn-out panes
-        // survive a restart as windows again.
         session::save_lens_spaces(&sdir, &self.app.lenses);
-        // Browser, canonical facets and graph were persisted together above.
         if let Err(error) = self.app.gemini_identities.save(&self.app.data_root) {
             tracing::warn!(%error, "failed to persist Gemini identity bindings");
         }
@@ -262,9 +228,6 @@ impl Shell {
             session::save_projection_score(&sdir, score);
         }
         self.save_graph_folds(self.app.graph_runtimes.active_graph());
-        // Stamp a derived display name the first time the session has content
-        // to name it after (unset -> "Example Domain"), then bump recency so
-        // the switcher orders by last-used. Derive before the mutable borrow.
         let id = self.app.session_id;
         let derived = self
             .app

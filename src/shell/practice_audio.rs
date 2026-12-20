@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Phrase marking and Woodshed transport for recordings opened by the native host.
-
 mod clip;
 mod compressed;
 mod selection;
@@ -58,8 +53,6 @@ pub(crate) fn local_recording(address: &str) -> Option<PathBuf> {
     {
         return None;
     }
-    // A bare drive (`file:///C:`, an address half typed) is no absolute
-    // path, and `to_file_path` asserts on it in debug builds.
     let mut parts = url.path_segments()?;
     if parts.next().is_some_and(|drive| drive.len() == 2 && drive.ends_with(':'))
         && parts.next().is_none()
@@ -217,7 +210,6 @@ impl State {
         if self.attached {
             return Err("Detach the Woodshed transport before previewing the source.".into());
         }
-        // A WAV already has a marking clock while its optional device conversion runs.
         if self.duration > 0 && self.preparing.take().is_some() {
             self.status.clear();
             return Ok(());
@@ -300,8 +292,6 @@ impl State {
         self.preparing = None;
         let result = result.and_then(|converted| {
             self.duration = preview::duration_ms(converted.path())?;
-            // MCI opens wave files denying shared write. Keep ownership of the
-            // temp path after releasing the writable file handle.
             self.prepared = Some(Arc::new(converted.into_temp_path()));
             if autoplay {
                 self.play()?;

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The receiving Knot endpoint owns evidence. The authored source carries the
-/// visible excerpt and an ordinary link to where it came from.
 pub(super) fn clip_knot_body(fragment: &gather::clip::ClipFragment) -> String {
     let mut blocks = gather::clip::fragment_blocks(fragment);
     let label = if fragment.source_url.starts_with("mere://saved-source/") {

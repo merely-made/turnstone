@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The goal surface and tag suggestions on the browser mere.
-//!
-//! A goal reads what this profile's IndexedDB retains (`goal_surface`): page
-//! text when something stored it, otherwise the title and address of each
-//! captured object. It runs in either view, since it only reads. Tag
-//! suggestions are written to the suggestion ledger in the same store by the
-//! writer alone; a follower shows them and what was decided, read-only.
 use super::*;
 use cambium::{button, el, lens};
 use graphshell::goal_surface::suggest::{self, Held, Review, SuggestionRow};
@@ -18,7 +5,6 @@ use graphshell::goal_surface::{GoalSurface, Snippet};
 use graphshell_host::goal_surface::{GraphFacts, Origin, RetainedPages};
 use std::collections::BTreeSet;
 
-/// The most retained text one load reads.
 const MAX_BYTES: usize = 4 << 20;
 
 pub(in crate::web_tree) const SHEET: &str = "\
@@ -59,10 +45,8 @@ pub(super) struct GoalPanel {
     facts: GraphFacts,
     held: Held,
     rows: Vec<SuggestionRow>,
-    /// A read of the store is wanted: the panel was opened or refreshed.
     stale: bool,
     loading: bool,
-    /// A suggestion write is in flight.
     busy: bool,
     status: String,
     completed: Rc<RefCell<Option<Done>>>,
@@ -86,7 +70,6 @@ impl GoalPanel {
         }
     }
 
-    /// Whether the goal fields are on screen.
     pub(super) fn shown(&self) -> bool {
         self.open && self.surface.is_some()
     }
@@ -142,7 +125,6 @@ impl GoalPanel {
                 self.facts = facts;
                 self.held = held;
                 self.rebuild_rows();
-                // A decision's note stays on screen across the read it triggers.
                 if self.status.starts_with("Reading") {
                     self.status =
                         format!("Read {total} retained records · {} tag suggestion(s) kept", self.rows.len());
@@ -167,7 +149,6 @@ fn micros() -> i64 {
 }
 
 impl SavedProduct {
-    /// A finished read or write waits, or a refresh can start.
     pub(in crate::web_tree) fn goal_ready(&self) -> bool {
         self.goal.completed.borrow().is_some()
             || (self.goal.open
@@ -177,7 +158,6 @@ impl SavedProduct {
                 && self.app.is_some())
     }
 
-    /// Take a finished read or write, or start the read a refresh asked for.
     pub(super) fn goal_poll(&mut self) -> bool {
         let done = self.goal.completed.borrow_mut().take();
         if let Some(done) = done {
@@ -212,8 +192,6 @@ impl SavedProduct {
         true
     }
 
-    /// **Suggest tags**: propose the graph's existing tag concepts for the
-    /// pages the last goal cited, or for every retained page.
     fn goal_suggest(&mut self, cited_only: bool) {
         if let Err(error) = self.view_only() {
             self.goal.status = error;
@@ -274,8 +252,6 @@ impl SavedProduct {
         });
     }
 
-    /// **Accept** adds your own tag citing the suggestion; **Reject** records
-    /// the decision and changes no tag.
     fn goal_review(&mut self, id: String, accept: bool) {
         if let Err(error) = self.view_only() {
             self.goal.status = error;
@@ -323,7 +299,6 @@ impl SavedProduct {
         self.save_state = "saving";
         self.status = "Saving an accepted tag…".into();
         let completed_app = self.completed.clone();
-        // The task owns the app. No RefCell borrow crosses the IndexedDB await.
         self.spawn_storage_task(async move {
             let accepted = suggest::accept_one(&mut app, store.clone(), &owner, &id, micros(), now_secs()).await;
             let (done, outcome) = match accepted {
@@ -348,7 +323,6 @@ impl SavedProduct {
         });
     }
 
-    /// An accepted tag has been stored, or has failed.
     pub(super) fn finish_tag(
         &mut self,
         canvas: &mut Canvas,
@@ -379,7 +353,6 @@ impl SavedProduct {
         }
     }
 
-    /// The writer saved elsewhere or a follower reread: read the store again.
     pub(in crate::web_tree) fn goal_stale(&mut self) {
         self.goal.stale = true;
     }

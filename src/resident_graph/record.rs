@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The record a resident or invited graph session publishes to the panes
-//! that follow it (synthesis plan D1, D4, D7).
-
 use cambium::{DetailRow, DetailSection, SurfaceRecord};
 use chirograph::PortableCardV1;
 use mere_view::ViewStatus;
@@ -17,7 +11,6 @@ fn status_label(status: &ViewStatus) -> &str {
     }
 }
 
-/// The graph's state first, then the focused record's card as rows.
 pub(crate) fn surface_record(
     kind: &str,
     graph_title: &str,

@@ -1,6 +1,3 @@
-# Serve fixtures/browser_decisions_server.ps1 on a fresh loopback port.
-# HOSTED_BASE = http://127.0.0.1:<port>. Use a fresh TURNSTONE_ROOT.
-# Cancel a real HTTP challenge, then deny location without an OS location fix.
 settle 30
 key escape
 open ${HOSTED_BASE}/decisions

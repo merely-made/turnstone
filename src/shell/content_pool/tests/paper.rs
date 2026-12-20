@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::shell_services::{AppearanceConfig, DocumentPalettes, ThemeMode};
 use genet_documents::LiveryDocumentSession;
@@ -157,8 +154,6 @@ fn livery_gets_both_schemes_before_first_paint_and_follows_independent_changes()
     let p = host.document_palettes.dark.paper_ink().paper;
     assert_eq!(defaults.dark.paper.to_srgb8(), Some((p.r, p.g, p.b, p.a)));
     assert_ne!(defaults.light, defaults.dark);
-    // Pelt prepares input for the focused placement by drawing once. This
-    // happens inside set_placements, after sync_appearance, not at spawn.
     assert!(page.document().has_current_frame());
     assert_eq!(page.document().generation(), 1);
     assert_eq!(tile.draw(), p);

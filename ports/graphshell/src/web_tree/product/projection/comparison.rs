@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Realize the comparison scene with the same shared controls as its editor.
 use super::*;
 use graphshell::projection_compare::{FACET_AXIS_ADAPTER, FACET_CELL_ADAPTER};
 use graphshell::projection_compile::practice_compiler;
@@ -14,8 +7,6 @@ pub(super) fn view(p: &ProjectionControls, width: f32) -> Option<Child> {
     let comparison = p.comparison.as_ref()?;
     let scene = &comparison.scene;
     let bounds = scene.bounds;
-    // Fixed-size pages preserve legible dynamics stop labels. The existing
-    // whole Scope comparison keeps its previous layout.
     let paged = p.compare_dynamics
         || p.dynamics_comparison.is_some()
         || p.compare_column > 0

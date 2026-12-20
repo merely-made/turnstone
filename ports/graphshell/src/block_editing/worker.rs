@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A block adapter that answers later: the web host runs the guest component in a Worker.
-//!
-//! The pane calls an adapter in the frame, a Worker cannot answer in the frame, so this
-//! adapter sends each distinct request once through a [`Transport`] (JSON text, a Worker
-//! message on the web), answers [`AdapterError::Pending`] until the reply is [`deliver`]ed,
-//! and then answers from its [`Memo`]. The request is the key, so selecting the same bar
-//! again does not ask the guest again, and a reply to an old request never answers a new one.
-//!
-//! Wire: a request is `{"call": "...", "block": {...}, ...}`; a reply is `{"ok": value}` or
-//! `{"err": text}`. Every value is the WIT type's JSON as jco's objects spell it, which
-//! [`block_adapter::wit`] reads and writes, so the Worker passes its objects through.
-//!
-//! [`deliver`]: WorkerAdapter::deliver
-
 use super::adapter::{Lookup, Memo};
 use block_adapter::{
     AdapterError, Answer, BlockAdapter, BlockInput, Change, Claim, GuestView, Row, RunResult,
@@ -29,9 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-/// Where a request goes: a Worker message on the web, a script in tests.
 pub trait Transport {
-    /// Send one request. The reply comes back through [`WorkerAdapter::deliver`] with `id`.
     fn send(&self, id: u64, request: &str);
 }
 
@@ -42,7 +21,6 @@ struct Shared {
     inflight: RefCell<HashMap<u64, String>>,
 }
 
-/// An adapter whose guest answers asynchronously.
 #[derive(Clone)]
 pub struct WorkerAdapter {
     claim: Claim,
@@ -50,7 +28,6 @@ pub struct WorkerAdapter {
 }
 
 impl WorkerAdapter {
-    /// Decode the claim a Worker's `describe` returned (`reply` is the `ok` value).
     pub fn claim_from_json(v: &Value) -> Result<Claim, String> {
         wit::Claim::deserialize(v)
             .map_err(|e| format!("The claim did not decode: {e}"))?
@@ -69,8 +46,6 @@ impl WorkerAdapter {
         }
     }
 
-    /// Record the reply to request `id` (`{"ok": ...}` or `{"err": ...}`). Returns whether it
-    /// answered an outstanding request, so the host knows to wake the pane.
     pub fn deliver(&self, id: u64, reply: &str) -> bool {
         let Some(key) = self.shared.inflight.borrow_mut().remove(&id) else {
             return false;
@@ -88,7 +63,6 @@ impl WorkerAdapter {
         true
     }
 
-    /// Forget every answer (the document was reopened or the adapter replaced).
     pub fn forget(&self) {
         self.shared.memo.borrow_mut().clear();
         self.shared.inflight.borrow_mut().clear();

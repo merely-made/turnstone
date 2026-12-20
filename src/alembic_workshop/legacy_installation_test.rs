@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -25,8 +22,6 @@ fn sealed_workshop_refuses_a_schema_one_installation_without_replacing_its_bytes
         let [key] = &keys[..] else {
             panic!("expected one installed helper")
         };
-        // An unused schema-1 installation has the same empty runs array and
-        // binding as schema 2. The fixture protection passes its bytes through.
         let mut installation: serde_json::Value =
             serde_json::from_slice(&store.get(key).await.unwrap().unwrap()).unwrap();
         assert_eq!(installation["schema"], 2);

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::super::*;
 use cambium::composition_scheduler::{DependencyStamp, InputVector, LocalInputStamp};
 use cambium::reactive_diagnostics::ProducerRef;
@@ -103,9 +100,6 @@ fn opaque_owner_incarnations_keep_dependencies_and_local_edits_live() {
     assert_eq!(edited_dependency.owner_incarnation(), first_token);
     assert_eq!(edited_dependency.revision(), revision);
 
-    // A second opaque incarnation receives a fresh monotonic token while the
-    // source id remains unchanged. This also makes the owner axis observable
-    // as a dependency change to the retained component.
     let replacement = "owner-incarnation-without-uuid-format".to_owned();
     pane.runner.update(|state| {
         state

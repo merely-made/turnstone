@@ -1,13 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(crate) fn try_load_session_graph_locked(
     data_root: &Path,
 ) -> Result<Option<LoadedSessionGraph>, String> {
-    // Pandect's compatibility reader uses exists(); distinguish inspection
-    // failure here before it can silently treat an unreadable path as absent.
     crate::session_persistence::require_complete_file(&pandect::node_facets_path(data_root))
         .map_err(|error| format!("canonical facets could not be inspected: {error}"))?;
     let canonical = pandect::load_node_facets(data_root)
@@ -58,7 +53,6 @@ pub(crate) fn try_load_session_graph_locked(
     }
     let mut graph = crate::materialize_snapshot(snapshot, placement)?;
     if let Some(canonical) = canonical {
-        // The sidecar is the complete authority, including absent facets.
         graph
             .install_facets(canonical)
             .map_err(|error| format!("canonical graph facets could not be restored: {error}"))?;

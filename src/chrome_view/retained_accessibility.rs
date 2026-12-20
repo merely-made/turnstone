@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ChromeSurfaces {
-    /// Menu controls are projected from the retained DOM and current painted layout.
     pub(crate) fn accessibility_controls(
         &mut self,
         w: u32,
@@ -59,7 +55,6 @@ impl ChromeSurfaces {
                 {
                     return None;
                 }
-                // The retained controls projection omits static popup text.
                 if !toolbar && self.runner.state().menu == Some(ChromeMenu::ConnectionReport) {
                     let summary = self.runner.state().connection_report.iter()
                         .map(|(key, value)| format!("{key}: {value}"))

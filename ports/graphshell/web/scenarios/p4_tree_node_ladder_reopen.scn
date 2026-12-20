@@ -1,5 +1,3 @@
-# Fresh page/process after the ladder case, retained origin/profile, normal motion.
-# Same logical 860x720 viewport; Graph tools begins collapsed.
 assert snap source == saved graph
 assert snap rules-count == 4
 assert snap rules-generation == 3

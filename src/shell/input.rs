@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Input routing: pointer, wheel, keys, and the drag gestures, shared by winit
-//! and the scenario runner so one description drives two runners.
-//!
-//! Focus picks the lane, for keys as for the pointer: the omnibar when open,
-//! the focused page when one holds focus, the canvas otherwise. Ephemeral
-//! input (scroll, hover, blur) rides state directly per the gesture law;
-//! durable intent becomes an `Action`.
-
 use super::{NodeSessions, NodeSurfaces};
 use winit::cursor::CursorIcon;
 use winit::event::MouseButton;
@@ -34,11 +20,6 @@ pub(super) struct ContributedPointer {
     pub window: u64,
 }
 
-/// Platform-independent part of the primary native caller. The host supplies
-/// placement synchronization and receiver delivery; these shared branches own
-/// the shell capture decisions before renderer-specific pane/graph gestures.
-/// Keeping the non-Content branch here lets native input fixtures exercise the
-/// same fresh-hit capture assignment and terminal-event admission as Shell.
 pub(super) trait PrimaryPointerHost {
     fn pointer_state(
         &mut self,
@@ -72,8 +53,6 @@ pub(super) trait PrimaryPointerHost {
     fn pointer_redraw(&mut self);
 }
 
-/// Portable admission for primary presses consumed before surface dispatch.
-/// The host executes the same App action as Shell's chrome/modal handlers.
 pub(super) trait PrimaryPressAdmissionHost: PrimaryPointerHost {
     fn pointer_open_mere(&self, slot: usize);
     fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand);

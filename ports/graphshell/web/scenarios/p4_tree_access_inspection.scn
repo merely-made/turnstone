@@ -1,5 +1,3 @@
-# Dedicated app=local origin/profile. Read-only inspection creates no workspace.
-# Keep this tab visible. Physical keyboard/focus checks remain in the plan.
 assert snap source == saved graph
 assert snap inspector-open == false
 click-node file:///Graphshell/reference-notes.md
@@ -15,7 +13,6 @@ same selected detail-member
 same selected forme
 same selected forme-accesses
 capture access_resource_inspector
-# Picking another object does not retarget the open inspector.
 click-node https://example.test/i2p-port
 settle 2
 assert snap detail-address == https://example.test/i2p-port

@@ -1,8 +1,3 @@
-# The file-drop receipt (the unrunged deletion-matrix row), self-driven:
-# a dropped non-image file becomes a node — a file:// address through the
-# ordinary open path, focused like any other open. (The image-over-node
-# sprite half is unit-pinned: decode classification + the SetNodeSprite
-# spine arm.) Offline; the dropped file is this scenario itself.
 settle 30
 key escape
 

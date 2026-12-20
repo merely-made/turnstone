@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Seal a user-matched interval using the existing page-phrase PCM and clock contract.
-
 use super::selection::MatchedSource;
 use crate::woodshed_client::{ImportWav, PagePhrase};
 use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
@@ -79,8 +74,6 @@ impl RecordingImport {
     }
 }
 
-// Standard RIFF LIST/INFO text, written after the unmodified PCM data chunk.
-// Each string includes a terminating NUL, then padding to the next even byte.
 fn write_info(file: &mut std::fs::File, fields: &[(&[u8; 4], &str)]) -> std::io::Result<()> {
     use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
     let size = |n: usize| {

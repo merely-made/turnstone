@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Window scheduling only. Genet owns completion, attribution and loss checks.
 use super::*;
 use genet_render_host::PendingNativeFrame;
 use std::{
@@ -142,8 +138,6 @@ impl Shell {
         self.main_receipt.errors.extend(captures);
         self.native_frames.clear();
     }
-    // Child hosts retain the checked raster API. Their redraws participate in
-    // this same host-owned queue, while ordinary input is delivered at once.
     fn native_child_windows(&self) -> Vec<Arc<dyn winit::window::Window>> {
         let mut windows = Vec::new();
         if let Some(window) = self
@@ -169,8 +163,6 @@ impl Shell {
             .is_some_and(|host| host.core().native_frame_busy())
     }
     pub(super) fn defer_native_child_open(&self) {
-        // A canceled batch may still be retiring after its staging is gone.
-        // Keep an event clock until the Core's actual admission interval ends.
         if let Some(window) = &self.window {
             window.request_redraw();
         }
@@ -289,8 +281,6 @@ impl Shell {
             })
         }
     }
-    /// Returns (presented, continue rendering). Stage the next needed batch in
-    /// this redraw, avoiding another semantic/event turn per presented frame.
     pub(super) fn poll_native_frame(&mut self, id: WindowId) -> (bool, bool) {
         let Some(mut queued) = self.native_frames.take(id) else {
             return (false, false);

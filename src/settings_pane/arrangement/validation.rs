@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{BindingFingerprint, SETTING_KIND, Sources};
 use cambium::composition::{
     BindingAdmission, ComponentDescriptor, Composition, CompositionValidator, ContainerKey,
@@ -125,10 +122,6 @@ impl cambium::composition::CompositionValidator for RecordValidator {
         let setting_id = binding_id(&candidate.binding)
             .filter(|value| !value.is_empty())
             .ok_or("Settings binding identity is empty")?;
-        // Persisted references are authored identifiers, not provider
-        // capabilities. Keep unavailable sources inert on restore; AddSetting
-        // and Rebind enforce current registry membership before introducing a
-        // new target.
         let _ = (reference, setting_id);
         Ok(BindingAdmission::Available)
     }

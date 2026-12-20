@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -189,8 +186,6 @@ impl App {
         }]
     }
 
-    /// Fence the queued effect before it can acquire the actor's current
-    /// opening. A durable request UUID remains the retry idempotency key.
     pub(crate) fn source_capture_dispatch_owner(
         &self,
         request: &CaptureRequest,
@@ -209,7 +204,6 @@ impl App {
         self.source_capture_owner(request)
     }
 
-    /// The URL is not sufficient to authorize a late response or a retry.
     pub(crate) fn source_capture_owner(&self, request: &CaptureRequest) -> Result<(), String> {
         let attempt = self
             .source_captures
@@ -221,8 +215,6 @@ impl App {
                     .into(),
             );
         }
-        // Once exact evidence is attached, retry completes that historical
-        // save. Current address/source admission applies only before attachment.
         if let Some(stored) = self
             .source_captures
             .get(&request.id)
@@ -237,9 +229,6 @@ impl App {
         {
             return self.saved_capture_owner(request, Some(stored));
         }
-        // Recheck before an asynchronously lowered fresh effect reaches the
-        // actor, and preserve that fence for retries of unattached live work.
-        // Only a fresh actor recovery inventory may rely on persisted evidence.
         if attempt.source_admission.is_some() {
             let current = self.source_capture_target(request.node)?;
             if Some(current.source_admission) != attempt.source_admission
@@ -325,8 +314,6 @@ impl App {
             self.capture_failed(request.id, error);
             return vec![Effect::Redraw];
         }
-        // The owner gate above checks the live admission for an unattached
-        // request, or the exact historical attachment during save repair.
         let runtime = self.graph_runtimes.get_mut(request.graph).unwrap();
         let mut facets = runtime.canvas.graph().facets().clone();
         if let Err(error) =
@@ -377,8 +364,6 @@ impl App {
         ]
     }
 
-    /// Capture's bounded required writes: owning canonical facets and graph.
-    /// View/preferences/feed sidecars neither acknowledge nor gate this save.
     pub(crate) fn persist_source_capture(&mut self, id: uuid::Uuid) -> Result<(), String> {
         let attempt = self
             .source_captures

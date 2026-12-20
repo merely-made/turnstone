@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -198,8 +195,6 @@ fn rehashed_annotation_cannot_bypass_fleece_fact_validation() {
             "target" => record.target.capture_hash = eidetic::Hash::of(b"unrelated target"),
             _ => unreachable!(),
         }
-        // Save through the lower typed layer: payload hash and schema are valid,
-        // but the higher Fleece facts no longer agree. Admission must reject it.
         let changed_id = pollster::block_on(eidetic::save_typed(
             &mut store,
             &record,

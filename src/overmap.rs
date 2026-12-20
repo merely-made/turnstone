@@ -1,33 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The overmap (O0): the session set as a GRAPH, derived from the manifest
-//! store — sessions are container nodes one level up (the overmap ruling,
-//! recorded in mere's node-dissolution facets plan; rungs in the
-//! `2026-07-20_overmap_sessions_graph_plan`).
-//!
-//! Derived, not stored: `GraphSessionManifest` already carries the overmap's
-//! adjacency flat (`root_graph_id` the container id, `parent_session` a fork's
-//! lineage edge, `picked_from` a picked-off part's, `sub_graph_refs`
-//! containment), so this module just projects
-//! it into a kernel [`Graph`] on demand — no second store, no sidecar. The
-//! promotion gate (a stored chartulary overmap) stays consumer-pulled.
-//!
-//! Node identity IS the container id (`root_graph_id` — the same uuid the
-//! session's `scene.*` facets key on; a session with a nil id does not open). Each node's
-//! url is `mere://session/<session-id>` — the DOM-carried targeting key the
-//! probe/automation doctrine wants — and its title is the session's display
-//! label. Lineage renders as a provenance edge, child `CopiedFrom` parent,
-//! matching the per-node derivation records a fork and a pick both stamp; it
-//! is the one provenance kind the kernel admits between surfaces, so which
-//! link is a fork and which a pick (Mark, 2026-10-15: a pick takes part of a
-//! session, not all of it) is [`lineage`]'s to say. Parts torn out before the
-//! pick record existed carry `parent_session` and still read as forks.
-//! `sub_graph_refs` render as containment (`CollectionMember`).
-
 use crate::session::manifest_store::ManifestStore;
 use kernel::graph::RelationClaim;
 use kernel::graph::apply::{self as graph_apply, GraphDelta, apply_graph_delta};
@@ -37,28 +7,17 @@ use std::collections::HashMap;
 
 use crate::panes::SessionId;
 
-/// The url scheme an overmap node carries: `mere://session/<uuid>`.
 const SESSION_URL_PREFIX: &str = "mere://session/";
 
-/// A session-node's url — the overmap's stable targeting key.
 pub fn session_url(id: SessionId) -> String {
     format!("{SESSION_URL_PREFIX}{}", id.0)
 }
 
-/// Parse a session id back out of an overmap node url. `None` for any other
-/// url (an overmap graph holds only session nodes today, but the parser stays
-/// honest for the day it holds more).
 pub fn session_of_url(url: &str) -> Option<SessionId> {
     let raw = url.strip_prefix(SESSION_URL_PREFIX)?;
     uuid::Uuid::parse_str(raw).ok().map(SessionId)
 }
 
-/// Build the overmap graph from the manifest store: one node per session
-/// (keyed by its container id, titled by its label), a provenance edge per
-/// lineage link (child `CopiedFrom` parent), a containment edge per
-/// `sub_graph_refs` entry whose target is itself a session's container.
-/// Positions are no graph truth here either — the view lays the overmap out
-/// (lineage generations), like any other graph.
 pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
     let mut graph = Graph::new();
     let mut key_of: HashMap<SessionId, NodeKey> = HashMap::new();
@@ -66,9 +25,6 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
 
     for (id, manifest) in sessions.iter() {
         let container = *manifest.root_graph_id.as_uuid();
-        // Every session that opens has a real, unique container id; a
-        // duplicate (a hand-edited or old profile) collapses onto the first-seen node rather than
-        // corrupting the graph.
         if let Some(&key) = container_key.get(&container) {
             key_of.insert(id, key);
             continue;
@@ -92,8 +48,6 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
         let Some(&child) = key_of.get(&id) else {
             continue;
         };
-        // Lineage: the child was forked from the parent — the same CopiedFrom
-        // sense the fork stamps on each copied node, one level up.
         if let Some(parent) = manifest.parent_session
             && let Some(&parent_key) = key_of.get(&parent)
         {
@@ -104,7 +58,6 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
                 RelationClaim::of(core_ids::REL_PROVENANCE_COPIED_FROM),
             );
         }
-        // Pick lineage: the child was picked off its source, part of it.
         if let Some(picked) = &manifest.picked_from
             && let Some(&source_key) = key_of.get(&picked.session)
         {
@@ -115,8 +68,6 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
                 RelationClaim::of(core_ids::REL_PROVENANCE_COPIED_FROM),
             );
         }
-        // Containment: a sub-graph ref whose target is some session's
-        // container draws parent-contains-child.
         for sub in &manifest.sub_graph_refs {
             if let Some(&sub_key) = container_key.get(sub.as_uuid()) {
                 let _ = graph_apply::assert_relation(
@@ -131,8 +82,6 @@ pub fn overmap_graph(sessions: &ManifestStore) -> Graph {
     graph
 }
 
-/// How a session came from another: forked (the whole session, its own way
-/// thereafter) or picked off (the component around one node).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lineage {
     Fork,
@@ -140,7 +89,6 @@ pub enum Lineage {
 }
 
 impl Lineage {
-    /// The relation kind the overmap draws the link with.
     pub fn token(self) -> &'static str {
         match self {
             Self::Fork => "forked-from",
@@ -148,7 +96,6 @@ impl Lineage {
         }
     }
 
-    /// The words the link reads as, child first.
     pub fn words(self) -> &'static str {
         match self {
             Self::Fork => "forked from",
@@ -157,8 +104,6 @@ impl Lineage {
     }
 }
 
-/// Every lineage link in the store, as `(child, parent, how)`: a fork's
-/// `parent_session`, or a pick's `picked_from` session.
 pub fn lineage(sessions: &ManifestStore) -> Vec<(SessionId, SessionId, Lineage)> {
     let mut links = Vec::new();
     for (id, manifest) in sessions.iter() {
@@ -257,14 +202,12 @@ mod tests {
 
         let graph = overmap_graph(&store_with(vec![donor_m, fork_m]));
         assert_eq!(graph.nodes().count(), 2);
-        // Node identity is the container id; url carries the session id.
         let (donor_key, donor_node) = graph
             .get_node_by_id(uuid::Uuid::from_u128(0xd0))
             .expect("donor keyed by container");
         assert_eq!(donor_node.url(), session_url(donor));
         assert_eq!(session_of_url(donor_node.url()), Some(donor));
         assert_eq!(graph.node_display_label(donor_key), "home");
-        // The lineage edge: fork CopiedFrom donor, one provenance relation.
         let lineage: Vec<_> = graph.relations().collect();
         assert_eq!(lineage.len(), 1);
         let (fork_key, _) = graph.get_node_by_id(uuid::Uuid::from_u128(0xf0)).unwrap();
@@ -292,7 +235,6 @@ mod tests {
 
     #[test]
     fn duplicate_container_ids_collapse_rather_than_corrupt() {
-        // A hand-edited (or old) profile: two sessions, one container id.
         let shared = GraphId::from_uuid(uuid::Uuid::from_u128(0xcc));
         let a = GraphSessionManifest::new(SessionId::new(), shared);
         let b = GraphSessionManifest::new(SessionId::new(), shared);

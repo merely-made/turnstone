@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Query definitions are shared Resources, written through the current owner journal.
 use crate::app::GraphshellApp;
 use crate::product::ProductHost;
 use mere::model::GraphStratum;
@@ -15,7 +9,6 @@ use sceno::{LinkKey, LinkMarks, LinkStratum};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
 
-/// Correlates an accepted query freeze to its source, retained Resource, and retry attempt.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueryFreezeCorrelation {
     pub scope: (Uuid, String),
@@ -46,9 +39,6 @@ pub fn save<B: Backend>(
         .map_err(|e| e.to_string())??;
     Ok(id)
 }
-/// Save the definition and provide its local appearance as one owner edit.
-/// All fallible admission runs on a candidate before touching the journal, so
-/// an effect refused here cannot leave a newly created query behind.
 pub fn save_with_access<B: Backend>(
     app: &mut GraphshellApp<B>,
     owner: Option<Uuid>,
@@ -235,7 +225,6 @@ mod tests {
     }
 }
 
-/// Explicit acceptance fixture; ordinary saved graphs never call this path.
 pub async fn seed_fixture<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     app: &mut GraphshellApp<B>,
 ) -> Result<(), String> {
@@ -349,9 +338,6 @@ fn legacy_members(payload: &serde_json::Value) -> BTreeSet<(String, Option<Strin
     members
 }
 
-/// Collapse the query projection's repeated/lifted rows into one display
-/// appearance per authoritative source stratum and endpoint pair. Shown
-/// bindings are deliberately left outside this grouping.
 pub fn presented_links(projection: &QueryProjection) -> Vec<PresentedLink> {
     struct Accumulator {
         presented: PresentedLink,
@@ -418,8 +404,6 @@ pub fn presented_links(projection: &QueryProjection) -> Vec<PresentedLink> {
         let records = relation
             .assertions
             .as_deref()
-            // Compatibility for query projections serialized before the
-            // all-family field existed.
             .unwrap_or(&relation.statements);
         for statement in records.iter().filter(|statement| statement.is_held()) {
             eligible = true;
@@ -433,9 +417,6 @@ pub fn presented_links(projection: &QueryProjection) -> Vec<PresentedLink> {
         }
         let members = legacy_members(&relation.families);
         if exact_records {
-            // Traversal remains a separate summary input until its own
-            // assertion-ledger migration. Family rows are represented by
-            // canonical assertions and must not be counted a second time.
             eligible |= members.iter().any(|(family, _)| family == "traversal");
             entry.legacy.extend(
                 members
@@ -711,8 +692,6 @@ mod grouping_tests {
             )],
         };
         projection.relations[0].assertions = Some(vec![held_a, held_b, withdrawn]);
-        // This compatibility summary describes the same family and must not
-        // inflate strength alongside the exact canonical records.
         projection.relations[0].families = serde_json::json!({
             "containment": {"sub_kinds": ["CollectionMember"]},
             "traversal": {"occurrences": []}

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Browser capture input and durable history access, independent of a presenter.
 use crate::window;
 use graphshell::app::GraphshellApp;
 use graphshell::capture::{
@@ -26,23 +19,16 @@ use web_sys::Window;
 
 const CAPTURE_POLICY_GLOBAL: &str = "graphshellCapturePolicyJson";
 const CAPTURE_VISITS_GLOBAL: &str = "graphshellInitialVisitsJson";
-// The kept page text queued while this view was closed: policy and pages.
 const KEPT_PAGES_GLOBAL: &str = "graphshellInitialKeptJson";
 const HISTORY_FILTER_GLOBAL: &str = "graphshellHistoryFilterJson";
 const HISTORY_FORGET_GLOBAL: &str = "graphshellHistoryForgetJson";
-// The installed extension profile; absent on reference and fixture pages.
 const LOCAL_PROFILE_GLOBAL: &str = "graphshellLocalProfileJson";
-// "follower" when another view of the installed profile holds its writer.
 const VIEW_ROLE_GLOBAL: &str = "graphshellViewRole";
-// The writer finished a save; a follower reads the store again.
 const COMMITTED_EVENT: &str = "graphshell-committed";
-// The element `loader.js` reads the page's receipts from.
 const GRAPHSHELL_ROOT: &str = "graphshell-view, graphshell-tree";
 const CAPTURE_COMPLETE_EVENT: &str = "graphshell-capture-complete";
-// A batch the extension pulled while this view stays open, and its answer.
 const CAPTURE_BATCH_EVENT: &str = "graphshell-capture-batch";
 const CAPTURE_BATCH_COMPLETE_EVENT: &str = "graphshell-capture-batch-complete";
-// The extension keeps one batch in flight; more waiting means a misbehaving page.
 const MAX_WAITING_BATCHES: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -51,7 +37,6 @@ pub(crate) struct CaptureSummary {
     pub(crate) accepted: usize,
     pub(crate) dropped: usize,
     pub(crate) buffered: usize,
-    /// Page text the person chose to keep; independent of live remembering.
     pub(crate) kept: KeptSummary,
 }
 
@@ -71,7 +56,6 @@ impl CaptureSummary {
     }
 }
 
-/// One delivery pulled from the extension's durable queue while the view is open.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LiveCaptureBatch {
@@ -82,7 +66,6 @@ pub(crate) struct LiveCaptureBatch {
     pub(crate) keep: Option<KeptBatch>,
 }
 
-/// Batches waiting for the graph to be free; a refused one keeps its number.
 pub(crate) type CaptureInbox = Rc<RefCell<VecDeque<Result<LiveCaptureBatch, (u64, String)>>>>;
 pub(crate) type BatchListener = Closure<dyn FnMut(web_sys::Event)>;
 
@@ -96,8 +79,6 @@ fn parse_batch(detail: &str) -> Result<LiveCaptureBatch, (u64, String)> {
     })
 }
 
-/// Queue each delivered batch for the frame loop, which applies it when no
-/// other save holds the graph. Keep the returned listener for the page's life.
 pub(crate) fn listen_for_batches(inbox: CaptureInbox) -> Result<BatchListener, String> {
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
         let detail = js_sys::Reflect::get(&event, &JsValue::from_str("detail"))
@@ -135,8 +116,6 @@ fn dispatch(name: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Answer a live batch on the Graphshell root. Only `Ok` lets the extension
-/// acknowledge it; an error leaves the visits queued for the next pull.
 pub(crate) fn announce_batch(
     batch: u64,
     result: &Result<CaptureSummary, String>,
@@ -216,12 +195,10 @@ pub(crate) fn local_profile_input(window: &Window) -> Result<Option<LocalProfile
         .transpose()
 }
 
-/// Whether this page observes the installed profile while another view writes.
 pub(crate) fn following_input(window: &Window) -> Result<bool, String> {
     Ok(global_json(window, VIEW_ROLE_GLOBAL)?.as_deref() == Some("follower"))
 }
 
-/// Raise `requested` whenever the writer reports a finished save.
 pub(crate) fn listen_for_commits(
     requested: Rc<std::cell::Cell<bool>>,
 ) -> Result<BatchListener, String> {
@@ -248,7 +225,6 @@ pub(crate) fn initial_capture_input(
     Ok(Some((policy, visits)))
 }
 
-/// The kept page text the extension queued while this view was closed.
 pub(crate) fn initial_kept_input(window: &Window) -> Result<Option<KeptBatch>, String> {
     global_json(window, KEPT_PAGES_GLOBAL)?
         .map(|json| {
@@ -267,9 +243,6 @@ pub(crate) async fn apply_capture(
     device: &str,
     now_secs: u64,
 ) -> Result<CaptureSummary, String> {
-    // Kept text and live remembering are separate controls: text lands under
-    // its own policy whether or not visits are being remembered, and a store
-    // failure there is reported, never allowed to hold back the visits.
     let kept = match &keep {
         Some(batch) if !batch.pages.is_empty() => record_kept_pages(&*store, batch).await,
         Some(batch) => KeptSummary {
@@ -325,9 +298,6 @@ async fn apply_visits(
     })
 }
 
-/// Expose a landed batch's counters on the Graphshell root, then announce it on
-/// the document so the extension acknowledges the visits it pulled. Call it only
-/// after `apply_capture` returned Ok: a failed batch must stay queued.
 pub(crate) fn announce_capture(summary: CaptureSummary) -> Result<(), String> {
     if !summary.active && !summary.kept.active {
         return Ok(());
@@ -427,7 +397,6 @@ pub(crate) async fn apply_history_request(
                 .await
         }
         .await;
-        // Forgetting an address forgets the text kept for it.
         if result.is_ok()
             && let Err(error) = forget_kept_text(&*store, &forget.url).await
         {

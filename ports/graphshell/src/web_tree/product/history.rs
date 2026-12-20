@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capture and history controls over the durable access authority.
 use super::*;
 use crate::web_capture::{
     BatchListener, CaptureInbox, CaptureSummary, HistoryControlSummary, HistoryForgetInput,
@@ -31,16 +24,13 @@ pub(super) struct HistoryControls {
     summary: HistoryControlSummary,
     capture: CaptureSummary,
     completed: Rc<RefCell<Option<HistoryControlSummary>>>,
-    /// The persona slot and device that capture records name.
     attribution: (String, String),
     pub(super) inbox: CaptureInbox,
     _listener: Option<BatchListener>,
 }
 
-/// A live batch's graph returned with its number and committed counts.
 pub(super) type BatchCompletion = (App, u64, Result<CaptureSummary, String>);
 impl HistoryControls {
-    /// `attribution` is the persona slot and device that capture records name.
     pub(super) async fn load(
         app: &mut App,
         mut store: IndexedDbBackend,
@@ -55,7 +45,6 @@ impl HistoryControls {
         let keep = initial_kept_input(&crate::window()?)?;
         let capture =
             apply_capture(app, &mut store, input, keep, persona, device, now_secs()).await?;
-        // The batch has committed; only now may the extension drop what it pulled.
         announce_capture(capture.clone())?;
         let summary = apply_history_controls(app, &mut store, policy.clone(), now_secs()).await;
         let inbox = CaptureInbox::default();
@@ -75,7 +64,6 @@ impl HistoryControls {
         })
     }
 
-    /// A follower's controls: it takes no capture and runs no history action.
     pub(super) fn idle(store: IndexedDbBackend, attribution: (&str, &str)) -> Self {
         Self {
             open: false,
@@ -105,8 +93,6 @@ impl SavedProduct {
                 && !self.history.inbox.borrow().is_empty())
     }
 
-    /// Apply the next delivered batch once no other save holds the graph;
-    /// edits wait for it, as for any save.
     pub(super) fn start_live_capture(&mut self) {
         if self.app.is_none() || self.selection_locked() {
             return;
@@ -156,8 +142,6 @@ impl SavedProduct {
         });
     }
 
-    /// Show a finished batch and answer the extension; only a committed batch
-    /// is acknowledged, so a failed one stays in its durable queue.
     pub(super) fn finish_live_capture(&mut self, canvas: &mut Canvas) -> bool {
         let Some((app, batch, result)) = self.capture_completed.borrow_mut().take() else {
             return false;

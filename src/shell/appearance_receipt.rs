@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Receipts observe the production hosts. Selection still belongs to Settings.
-
 use cambium_genet_winit_host::{CloseDisposition, HostHooks};
 use std::{
     cell::{Cell, RefCell},
@@ -135,8 +130,6 @@ impl MainReceipt {
         self.last_presented = Some(now);
         self.deadline_origin = Some(now);
     }
-    /// A Lens can keep the multiwindow driver alive without supplying any
-    /// evidence that the primary window presented or was captured.
     pub fn lens_presented(&mut self) {
         self.lens_presented_at(Instant::now());
     }
@@ -152,8 +145,6 @@ impl MainReceipt {
             return false;
         }
         if std::mem::take(&mut self.deadline_suspended) {
-            // Returning from a child grants the app windows their normal budget.
-            // This is a deadline reset, never an invented presentation.
             self.deadline_origin = Some(now);
         }
         let origin = self.deadline_origin.get_or_insert(now);
@@ -247,8 +238,6 @@ mod tests {
             deadline_origin: Some(start),
             ..Default::default()
         };
-        // The main window may be occluded for longer than its old deadline,
-        // while actual successful Lens presents continue the scenario.
         for seconds in [8, 16, 24, 32] {
             let presented = start + Duration::from_secs(seconds);
             receipt.lens_presented_at(presented);

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Persist the public binding through an adjacent temporary file. Group
-/// secrets, welcome material, and live rendezvous state have no representation
-/// in this sidecar.
 pub fn save_place_binding(
     session_dir: &Path,
     binding: &PlaceBindingV1,

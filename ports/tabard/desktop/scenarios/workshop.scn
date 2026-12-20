@@ -1,5 +1,3 @@
-# Run against a fresh --library path. Controls are exercised by the runner's
-# keyboard path and the real host's selector/pointer delivery.
 log Tabard authoring: preview, history, persistence and reopen
 settle 3
 assert snap mode == light

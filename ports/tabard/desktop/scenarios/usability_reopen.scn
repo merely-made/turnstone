@@ -1,4 +1,3 @@
-# Fresh process against the library produced by usability.scn.
 log Usable authoring survives a fresh process
 settle 4
 assert snap mode == hc_dark

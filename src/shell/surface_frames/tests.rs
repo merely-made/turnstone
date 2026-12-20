@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::Cell;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::rc::Rc;
@@ -10,8 +7,6 @@ use inker::{OwnedSurfaceFrame, SurfaceSyncHandle};
 use scrying_engine::scrying::{WebSurfaceFrame, native_frame::Dx12SharedTexture};
 
 fn file_backed_frame() -> (SurfaceFrame, u64) {
-    // A real owned Win32 file handle proves custody without requiring a
-    // GPU. Rejected metadata must close it before any texture import.
     let file = std::fs::File::open(std::env::current_exe().unwrap()).unwrap();
     let handle: OwnedHandle = file.into();
     let raw = handle.as_raw_handle() as u64;

@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Route a pointer press to the surface under `(x, y)` and capture it until
-    /// release (rung 5 slice B). A press on content focuses it and delivers the
-    /// click: a link resolves to a durable navigation and goes through
-    /// `Action::OpenAddress`, growing the graph; a press on the canvas begins a
-    /// canvas gesture. Shared by winit and the scenario runner.
     pub(in super::super) fn deliver_press(&mut self, x: f32, y: f32, button: MouseButton) {
         self.surface_pointer_buttons.0 |= surface_button_mask(button).0;
         self.window_mouse_input(
@@ -37,14 +29,9 @@ impl Shell {
         if dispatch_primary_chrome_press(self, chrome_intent) {
             return;
         }
-        // A held user-agent callback is modal with respect to the page that
-        // requested it. A click outside the retained decision card is consumed
-        // rather than leaking through to content behind the prompt.
         if reject_primary_modal_press(self) {
             return;
         }
-        // A press while the omnibar is open dismisses it and is swallowed, so
-        // the surface beneath never also reacts to the same press.
         if reject_primary_omnibar_press(self) {
             return;
         }
@@ -61,14 +48,6 @@ impl Shell {
         let plan = self.surface_plan();
         let hit = crate::surface::hit_test(&plan, self.app.focus, x, y);
         tracing::debug!(x, y, ?hit, "physical surface press selected");
-        // Right-click is the context menu the palette registry names: the
-        // command palette (the `>` actions lane). On the canvas the press goes
-        // to the canvas, so a right-drag selects (Scenograph editor plan
-        // SE26); the menu opens on the release the canvas reports as a click,
-        // in `deliver_release`. Elsewhere the menu opens on the press, as
-        // before.
-        // Weld and Scry resolve link targets in their native context callback.
-        // Let them see the down/up pair before opening the pointer palette.
         let native_context = hit.is_some_and(|h| {
             matches!(h.kind, crate::surface::SurfaceKind::Content(node)
             if self.content_sessions.get(&node).is_some_and(|c| matches!(
@@ -92,18 +71,9 @@ impl Shell {
         }
         if let Some(hit) = dispatch_primary_press(self, hit, x, y, button) {
             match hit.kind {
-                // Content is fully dispatched by the shared native caller.
                 crate::surface::SurfaceKind::Content(_) => unreachable!(),
-                // A press on a pane makes it the active pane (the anchor for
-                // close/maximize/divider). A Trail pane also routes the click to
-                // its row (slice D): a navigable row lowers Action::OpenAddress
-                // through the same spine as a keypress. Other panes are still
-                // placeholders (slice C), so the press is otherwise swallowed.
                 crate::surface::SurfaceKind::Pane(id) => {
                     self.app.active_pane = Some(id);
-                    // A5 floats share this ordinary pane surface path. Raising
-                    // happens before the pane's retained DOM receives the
-                    // click, so the next frame's paint and hit order agree.
                     self.raise_shared_float(id);
                     if button == MouseButton::Left {
                         if let Some(pane) = self.renderers.contributed.get_mut(id) {
@@ -129,7 +99,6 @@ impl Shell {
                         }
                         match self.pane_content(id) {
                             Some(PaneContent::Trail) => {
-                                // The same cambium round trip as the Roster.
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect.w.round().max(1.0) as u32,
@@ -148,8 +117,6 @@ impl Shell {
                                             self.act(Action::OpenAddress(url))
                                         },
                                         crate::trail_pane::TrailPaneAction::RecoverSession(id) => {
-                                            // A Removed-sessions row: restore the
-                                            // trashed session and switch (O3).
                                             if let Ok(id) = id.parse::<uuid::Uuid>() {
                                                 self.act(Action::RecoverSession(
                                                     crate::panes::SessionId::from_uuid(id),
@@ -157,9 +124,6 @@ impl Shell {
                                             }
                                         },
                                         crate::trail_pane::TrailPaneAction::Recover(id) => {
-                                            // The Removed row carries the staged
-                                            // node's ORIGINAL uuid; recovery
-                                            // restores that identity.
                                             match id.parse::<uuid::Uuid>() {
                                                 Ok(id) => self.act(Action::RecoverDeletedNode(id)),
                                                 Err(_) => self.app.note(
@@ -174,11 +138,6 @@ impl Shell {
                                 }
                             },
                             Some(PaneContent::Roster) => {
-                                // Route into the cambium grid: hit-test its DOM
-                                // at the pane's size and dispatch, then lower
-                                // whatever the view emitted through the spine —
-                                // the same path a keypress takes. This is the
-                                // general cambium pane-event round trip.
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect.w.round().max(1.0) as u32,
@@ -188,10 +147,6 @@ impl Shell {
                                 let actions = match (dims, self.renderers.roster.get_mut(&id)) {
                                     (Some((rw, rh)), Some(grid)) => {
                                         let actions = grid.click(hit.local.0, hit.local.1, rw, rh);
-                                        // The strip emits no action — switching a
-                                        // tab is a state change in the widget's
-                                        // own state. Mirror it out so the rest of
-                                        // the host can see which tab is showing.
                                         self.app.roster_tab = grid.selected_tab().0;
                                         actions
                                     },
@@ -209,9 +164,6 @@ impl Shell {
                                 }
                             },
                             Some(content) if content.uses_gloss_renderer() => {
-                                // Same hit-test round trip; the outcome arrives
-                                // as drained intents (the swatch mutates state
-                                // rather than bubbling), lowered here.
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect.w.round().max(1.0) as u32,
@@ -232,8 +184,6 @@ impl Shell {
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Switch(id),
                                         ) => self.act(Action::SelectScopeMere(id)),
-                                        // A composed Removed row: recover the
-                                        // node under its ORIGINAL id.
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Recover(id),
                                         ) => self.act(Action::RecoverDeletedNode(id)),
@@ -300,9 +250,6 @@ impl Shell {
                                         crate::transcript_pane::TranscriptPaneAction::Repeat(
                                             entry,
                                         ) => {
-                                            // The lane already lowers this
-                                            // Action; the pane only names the
-                                            // entry to repeat.
                                             self.act(Action::RepeatShellEntry(entry));
                                         },
                                     }
@@ -391,9 +338,6 @@ impl Shell {
                                 }
                             },
                             Some(PaneContent::Overmap(_)) => {
-                                // A session-node click adopts that session:
-                                // navigating to a container IS the switch
-                                // (overmap v0), through the ordinary spine.
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect.w.round().max(1.0) as u32,
@@ -414,8 +358,6 @@ impl Shell {
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Switch(id),
                                         ) => self.act(Action::SelectScopeMere(id)),
-                                        // A composed Removed row: recover the
-                                        // node under its ORIGINAL id.
                                         crate::swatch_pane::SwatchIntent::Activate(
                                             crate::swatch_pane::SwatchActivate::Recover(id),
                                         ) => self.act(Action::RecoverDeletedNode(id)),
@@ -431,11 +373,6 @@ impl Shell {
                                 }
                             },
                             Some(PaneContent::Workbench) => {
-                                // A press here begins a gesture, resolved on
-                                // RELEASE (a tab click activates; a tab drag
-                                // onto another cell stacks; a seam drag
-                                // re-weights) — so record what was pressed and
-                                // decide in deliver_release / deliver_move.
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect,
@@ -456,8 +393,6 @@ impl Shell {
                                         self.app.publish_member_context(id, Some(member));
                                         self.wb_tab_drag = Some((id, member));
                                     } else {
-                                        // Controls are ordinary pane input. Only tabs
-                                        // and dividers enter the tiling gesture path.
                                         let member = pane
                                             .tiling()
                                             .cell_at(lx, ly)
@@ -494,8 +429,6 @@ impl Shell {
                     self.request_redraw();
                     return;
                 },
-                // A graph pane owns the view gesture. The local point is
-                // essential for side-by-side graph panes.
                 crate::surface::SurfaceKind::Graph(pane) => {
                     self.raise_shared_float(pane);
                     self.app.focus = crate::surface::FocusTarget::Graph(pane);

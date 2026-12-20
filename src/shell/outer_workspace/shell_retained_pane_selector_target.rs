@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -21,8 +18,6 @@ impl Shell {
                 continue;
             }
             if name == "contributed" {
-                // Provider semantics and painted geometry have their own
-                // owner, evaluated with other families below.
                 continue;
             }
             owned_family = true;
@@ -60,9 +55,6 @@ impl Shell {
                 owned_family = true;
                 match knot.selector_point(selector) {
                     Ok(Some(local)) => {
-                        // Unlike ordinary panes, the content pool supplies the
-                        // session a logical viewport. Invert the conversion in
-                        // HostPlacement before routing this primary window hit.
                         let scale = self.app.shell_chrome_config().layout_scale(0);
                         let point = (
                             surface.rect.x + local.0 * scale,
@@ -158,7 +150,6 @@ impl Shell {
             size.0,
             size.1,
         ));
-        // Preparation runs this window frame's style and layout before its scene.
         let _reactive_work = crate::reactive_render::WorkScope::window();
         frame
             .prepare(
@@ -204,14 +195,9 @@ impl Shell {
         true
     }
 
-    /// Sync host-owned components before the shared frame is painted. Pane
-    /// surfaces remain in the input plan, but inline owners are never rasterized
-    /// as an additional texture.
     pub(in super::super) fn prepare_inline_owners(&mut self, slot: usize, size: (u32, u32)) {
         let started = std::time::Instant::now();
         if !self.prepare_outer(slot, size) {
-            // Projection withdrawal detaches only bodies still parented here.
-            // Pane runners and owners survive; a moved destination keeps custody.
             self.retire_frame_focus(slot as u64);
             retire_outer_capture(&mut self.outer_capture, slot as u64);
             self.outer_frames.borrow_mut().remove(&slot);
@@ -286,8 +272,6 @@ impl Shell {
             .controls
             .set_mounts(mounts);
         self.prepare_outer(slot, size);
-        // Paint state, scroll clamps and custom leaves use measured shared
-        // sizes. The first pass already synced app data and owner view state.
         let paint_started = std::time::Instant::now();
         for surface in &plan {
             let crate::surface::SurfaceKind::Pane(pane) = surface.kind else {
@@ -349,7 +333,6 @@ impl Shell {
         x: f32,
         y: f32,
     ) -> bool {
-        // Headers never steal an already admitted pane, document or graph gesture.
         if self.contributed_pointer.is_some()
             || self.pointer_capture.is_some()
             || super::super::window_input::captured_mouse(&self.content_sessions.pool).is_some()

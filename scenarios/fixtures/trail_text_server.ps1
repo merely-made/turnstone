@@ -1,9 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
 param(
     [Parameter(Mandatory = $true)]
     [int] $Port,
@@ -16,16 +10,6 @@ param(
 
     [int] $TimeoutSeconds = 420
 )
-
-# W6c page-text acceptance fixture. Serves two articles whose BODIES carry a
-# distinctive word that appears in neither the URL nor the <title>, so a recall
-# that finds them can only have read the extracted main text:
-#
-#   /notes/7   body word HAGIOSCOPE, title "Field notes", path /notes/7
-#   /notes/8   body word PARBUCKLE, title "More field notes", path /notes/8
-#
-# Each body is real prose so fleece's readability pass accepts it as an
-# article. Nothing here runs script and nothing is timing-dependent.
 
 $ErrorActionPreference = "Stop"
 

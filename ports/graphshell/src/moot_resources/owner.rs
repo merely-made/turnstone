@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! An admitted Graphshell mount over the actual Moot resource owners.
-//!
-//! The carrier supplies Notochord's verified retained authority and the host
-//! supplies its current ledger, signer, Moot and content store. No principal,
-//! grant, payload or activity session is fabricated from a displayed snapshot.
-//! The asynchronous owner calls are scheduled by the embedding application.
-
 use cambium::{AnyView, GenetCtx, GenetElement, button, el, lens};
 use eidetic::Store;
 use gemot::moot::Moot;
@@ -24,8 +11,6 @@ use serde::{Deserialize, Serialize};
 
 pub type View = Box<dyn AnyView<Mount, (), GenetCtx, GenetElement>>;
 
-/// Existing owners borrowed for one operation, with the current host clock and
-/// session revocation ledger. The caller retains all storage and key custody.
 pub struct Owners<'a, B, P: ?Sized> {
     pub moot: &'a Moot<B>,
     pub identity: &'a P,
@@ -66,9 +51,6 @@ impl From<owner::Error> for Error {
     }
 }
 
-/// Local reader output. Bytes remain owned by this particular mount. A plain
-/// UTF-8 preview is available; this does not install a document editor or execute
-/// embedded content. The embedding application may give the bytes to its reader.
 #[derive(Debug)]
 pub struct Opened {
     pub reference: ResourceRef,
@@ -85,8 +67,6 @@ pub enum Update {
     },
 }
 
-/// One independent mount. Drop/selection/appearance never changes membership,
-/// hosting or resource custody. Closing this view cannot erase retained copies.
 #[derive(Debug)]
 pub struct Mount {
     id: String,
@@ -101,8 +81,6 @@ pub struct Mount {
     status: String,
 }
 
-/// Host-local attention, never a credential or replicated community record.
-/// No owner snapshot, grant, payload, destination or queued command is saved.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SavedReading {
@@ -115,10 +93,6 @@ struct SavedReading {
 }
 
 impl Mount {
-    /// Save local attention to an explicitly chosen host-owned Muniment slot.
-    /// Persistence is opt-in; rendering and dropping a mount never writes it.
-    /// The host supplies a separate slot for each independent reading and owns
-    /// its privacy, retention and deletion policy.
     pub async fn save<B: Backend + Clone>(&self, backend: B, key: &str) -> Result<(), Error> {
         if self.closed.is_some() {
             return Err(Error::Resume("A closed reading cannot be saved".into()));
@@ -141,12 +115,6 @@ impl Mount {
             .map_err(Error::Persistence)
     }
 
-    /// Reopen saved attention using newly supplied admitted authority, current
-    /// owners, ledger and clock. The caller supplies the expected collection
-    /// and any freshly reviewed fork destination; saved bytes cannot redirect
-    /// either. Missing, malformed, future-version and mismatched slots refuse.
-    /// A withdrawn selection is cleared. Previously opened content is fetched
-    /// and verified again through its owner, never restored from cached bytes.
     pub async fn reopen<B: Backend + Clone, P: IdentityProvider + ?Sized, S: Backend + Clone>(
         id: impl Into<String>,
         authority: RetainedAuthority,
@@ -191,8 +159,6 @@ impl Mount {
             {
                 mount.reading.select_resource(reference);
                 if saved.reopen_content {
-                    // Prepare a new read from the newly minted owner offers.
-                    // No saved intention or side-effecting command is replayed.
                     match mount
                         .reading
                         .request_resource(moot::resource_coop::ResourceAction::Open)
@@ -212,10 +178,6 @@ impl Mount {
         Ok(mount)
     }
 
-    /// `authority` must come from the existing Graphshell admission path. For
-    /// carriers use `RetainedAuthority::from_admitted`; sans-I/O owners retain
-    /// their verified hello's chain. This is a local composition, not a second
-    /// admission protocol or a serialized credential.
     pub async fn open<B: Backend + Clone, P: IdentityProvider + ?Sized>(
         id: impl Into<String>,
         authority: RetainedAuthority,
@@ -262,9 +224,6 @@ impl Mount {
         self.refresh_requested = true;
     }
 
-    /// Pump after input, on an explicit refresh or when the host observes a
-    /// session ledger change. It returns immediately when there is no work;
-    /// it does not poll content stores on every rendering frame.
     pub async fn poll<B: Backend + Clone, P: IdentityProvider + ?Sized>(
         &mut self,
         owners: &mut Owners<'_, B, P>,
@@ -316,9 +275,6 @@ impl Mount {
                 self.opened = Some(Opened { reference, bytes });
             }
         }
-        // An accepted write remains accepted even if its subsequent read is
-        // refused. The owner's receipt remains in `outcome`; closing the local
-        // projection is never represented as undoing that command.
         let refreshed = self.refresh(owners).await.is_ok();
         Ok(Some(Update::Dispatched {
             outcome,
@@ -331,9 +287,6 @@ impl Mount {
         &mut self,
         owners: &mut Owners<'_, B, P>,
     ) -> Result<(), Error> {
-        // Recheck retained authority after an awaited owner command as well.
-        // The clock and ledger are caller-held inputs for this operation, not
-        // a claim of an atomic transaction across independent owner stores.
         let result: Result<(), Error> = async {
             check_session(&self.authority, owners)?;
             let snapshot = owner::snapshot(
@@ -371,8 +324,6 @@ impl Mount {
         self.closed = Some(reason);
         self.refresh_requested = false;
         self.opened = None;
-        // Invalidate local attention and queued completions and remove cached
-        // disclosure. No content is deleted from an owner store.
         let _ = self.reading.refresh(Snapshot {
             moot: self.moot,
             reader: self.authority.principal().subject,
@@ -406,12 +357,8 @@ fn check_session<B: Backend + Clone, P: IdentityProvider + ?Sized>(
 }
 
 pub const CSS: &str = moot::resource_view::CSS;
-/// Bound the ordinary text projection independently of the owner's byte limit.
-/// The exact opened bytes remain available to an application reader.
 pub const TEXT_PREVIEW_CHARACTERS: usize = 8_192;
 
-/// Ordinary Cambium composition. The embedding host supplies typography,
-/// theme, layout/paint and the operation pump. Rendering performs no I/O.
 pub fn view(mount: &Mount) -> View {
     let mut children: Vec<View> = vec![Box::new(
         el("p", mount.status.clone()).attr("role", "status"),

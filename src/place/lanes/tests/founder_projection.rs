@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The founder's current projection observation, through a product Resync.
 pub(super) fn founder_projection(
     founder: &ServedFounder,
 ) -> Option<crate::place::PlaceProjectionSnapshot> {

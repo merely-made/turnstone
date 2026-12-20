@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One namespaced frame tree, with existing pane bodies below actual apertures.
 use crate::frame_controls::{FrameControls, FrameRoute};
 use accesskit::{Action, NodeId, Role, TreeUpdate};
 use genet_scripted_dom::NodeId as DomNodeId;
@@ -33,7 +26,6 @@ impl FixtureTarget {
         }
     }
 }
-/// Fixture grammar only: delivery still traverses the platform action queue.
 pub(crate) fn fixture_request(text: &str) -> Result<(Action, FixtureTarget), String> {
     let mut words = text.split_whitespace();
     let action = match words.next() {
@@ -177,9 +169,6 @@ pub(crate) fn project(
             if !node.is_hidden() {
                 if let Some(control) = controls.control_at(dom_node) {
                     if matches!(control, crate::frame_controls::Control::Body { .. }) {
-                        // Body dispatch currently owns focus and the native click
-                        // path. Do not advertise document-session actions without
-                        // a corresponding owner handler.
                         node.clear_actions();
                         if !node.is_disabled()
                             && matches!(
@@ -240,7 +229,6 @@ pub(crate) fn project(
     }
 }
 
-/// Replace the former structural containers; preserve each pane body subtree.
 pub(crate) fn graft(
     tree: &mut UxTree,
     parent: NodeId,

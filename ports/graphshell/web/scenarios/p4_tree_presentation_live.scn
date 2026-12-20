@@ -1,7 +1,3 @@
-# Use ?motion=normal for this normal-motion qualification.
-# Fresh dedicated origin/profile, normal motion, product build:
-# tree.html?app=local&fixture=field-inspection&scenario=scenarios/p4_tree_presentation_live.scn
-# Follow with the reopen case on this retained origin. Captures need review.
 assert snap source == saved graph
 assert snap reduced-motion == false
 assert snap field-inspection-fixture == true
@@ -40,7 +36,6 @@ click role:button Add node rule
 reveal role:button Preview rule decisions
 click role:button Preview rule decisions
 assert snap rules-preview-details == node-1
-# Selecting another access updates state but never retargets the bound occurrence.
 click-node file:///Graphshell/reference-notes.md
 settle 2
 same exact-access rules-bound-id
@@ -90,7 +85,6 @@ assert snap rules-live-guides-rule == field-2
 assert snap forme-guides-visible == false
 same before-apply graph-session nodes detail-member forme forme-accesses forme-geometry forme-bounds forme-locked forme-visible
 capture presentation_saved_forme_guides_hidden
-# Numen can preview a decision; it cannot receive the Forme subdivisions effect.
 reveal role:button Inspect field: Region study
 click role:button Inspect field: Region study
 reveal role:button Use inspected field
@@ -100,7 +94,6 @@ click role:button Preview rule decisions
 assert snap rules-preview-guides == field-1
 assert snap forme-guides-visible == false
 capture presentation_numen_unsupported_effect
-# Saved Undo changes the live rules only after acknowledgment.
 reveal role:button Undo saved rules
 click role:button Undo saved rules
 wait 120
@@ -113,7 +106,6 @@ wait 120
 assert snap rules-count == 2
 assert snap rules-generation == 3
 assert snap forme-guides-visible == false
-# Boundary visibility remains owned by Forme and is preserved independently.
 reveal role:button Hide forme boundary
 click role:button Hide forme boundary
 wait 120

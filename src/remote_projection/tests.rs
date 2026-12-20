@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use mere::model::coverage::{CoverageLayer, CoverageLimit, CoverageNote};
 use super::*;
 
@@ -117,8 +114,6 @@ fn coverage_survives_disclosure_and_snapshot_refusal() {
     assert_eq!(endpoint.snapshot.as_ref(), Some(&second));
     assert_eq!(endpoint.resources, prior_resources);
 
-    // V1 carries scene/presentation only. Local retention is not a claim
-    // that remote clients received these known limits.
     let wire = serde_json::to_value(&second).unwrap();
     assert!(wire.get("coverage").is_none());
 }
@@ -151,12 +146,6 @@ fn current_score_accepts_and_previous_score_refuses_without_replacing_snapshot()
     assert_eq!(endpoint.resources, prior_resources);
 }
 
-/// The endpoint's authority is DELEGATED by the user, not self-issued.
-/// Before the capability-model audit its subject was `blake3(session
-/// name)` — not a key — and it granted itself the layout capability, so a
-/// refusal only said "it did not grant itself". Now the refusal is an
-/// authority statement: the capability descends from the profile identity
-/// and is worthless to anyone else.
 #[test]
 fn the_endpoint_holds_a_delegation_from_the_profile_identity() {
     use servitor::AuthorityProvider;
@@ -191,8 +180,6 @@ fn the_endpoint_holds_a_delegation_from_the_profile_identity() {
         "and graph truth was never delegated"
     );
 
-    // The load-bearing half: the SAME certificates under a different root
-    // authorize nothing. A self-issued grant could not fail this way.
     let mut foreign = DelegationTable::new([9u8; 32]);
     for cert in endpoint.authority.certificates() {
         foreign.adopt(cert.clone());

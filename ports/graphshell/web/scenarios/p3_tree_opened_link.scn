@@ -1,5 +1,3 @@
-# Isolated link lifecycle fixture; reference-host and P4 fixtures are unchanged.
-# tree.html?app=local&fixture=link-history&scenario=scenarios/p3_tree_opened_link.scn
 assert snap source == saved graph
 assert snap link-inspector-open == false
 click-node file:///Graphshell/reference-notes.md
@@ -42,7 +40,6 @@ capture p3_link_history_held_default
 click role:button Close assertion inspection
 settle 2
 
-# The default scope is held-only. The toggle exposes the retained tombstones.
 click role:button Show retained history
 settle 2
 assert snap link-inspector-scope == history
@@ -79,7 +76,6 @@ same selected detail-member
 same selected forme
 same selected forme-accesses
 assert snap link-inspector-history-ids == fixture:p2:link-history:withdrawn-timed|fixture:p2:link-history:held-dated|fixture:p2:link-history:withdrawn-undated|fixture:p2:link-history:held-undated
-# Only currently held entries receive an exact-inspection action.
 assert snap link-inspector-history-inspectable-ids == fixture:p2:link-history:held-dated|fixture:p2:link-history:held-undated
 assert text First to lifecycle end
 assert text 1000
@@ -105,8 +101,6 @@ assert text urn:graphshell:link-history:evidence:legacy
 same selected detail-member
 same selected forme
 same selected forme-accesses
-# Reveal the following heading so the preceding assertion span and basis
-# are in view; headings do not edit source or selection.
 click role:heading Retained assertion 2
 settle 2
 capture p3_link_history_retained
@@ -119,7 +113,6 @@ capture p3_link_history_undated
 click role:button Close assertion inspection
 settle 2
 
-# Exact inspection remains available for a held row and names its stable handle.
 click role:button Inspect held assertion 2
 settle 2
 assert snap assertion-inspector-open == true
@@ -132,7 +125,6 @@ settle 2
 assert snap assertion-inspector-open == false
 assert snap link-inspector-scope == history
 
-# Switching back restores the two held records without changing selection or workbench membership.
 click role:button Show held assertions
 settle 2
 assert snap link-inspector-scope == held

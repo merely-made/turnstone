@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Exercise quote wires, source tiles and reverse jumps after an offline restart.
-
-Run on a desktop with an authoring-enabled Turnstone and Graphshell's Unix
-private_workshop_fixture. Pass their executable paths and a new receipt directory.
-"""
 import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -15,6 +10,12 @@ import socket
 import subprocess
 import tempfile
 from threading import Thread
+
+CLI_DESCRIPTION = """Exercise quote wires, source tiles and reverse jumps after an offline restart.
+
+Run on a desktop with an authoring-enabled Turnstone and Graphshell's Unix
+private_workshop_fixture. Pass their executable paths and a new receipt directory.
+"""
 
 
 QUOTE = "Keep the earlier title in the index."
@@ -80,11 +81,9 @@ settle 25
 record-source-captures keep_{index}
 wait-source-capture 600 {index} saved
 """
-    # First make a second note with one use of the same exact Proof passage.
     steps += "act Open Inspector pane\nsettle 8\nact Open research note\nsettle 30\n"
     steps += clip(PROOF, QUOTE, 5, 1, configure_search=True)
     steps += CLOSE_NOTE
-    # The active note retains the original four-wire and two-tile fixture.
     steps += "act New research note\nsettle 30\n"
     for index, (title, literal) in enumerate(PRIMARY_CLIPS, 1):
         steps += clip(title, literal, index, index)
@@ -92,8 +91,6 @@ wait-source-capture 600 {index} saved
 
 
 def note_quote_ranges(note):
-    # Independently read the saved note. Each fixture clip has its own line;
-    # the same words also appear inside provenance JSON, which is not a use.
     uses = []
     offset = 0
     for line in note.read_bytes().splitlines(keepends=True):
@@ -138,8 +135,6 @@ settle 5
 
     steps = ("assert snap network-offline == true\nact Open Inspector pane\n"
              "settle 3\nact Close pane\nsettle 8\n")
-    # Look up and follow backlinks before explicitly opening a research note
-    # or using any in-note swatch. The last backlink lands in the second note.
     steps += reader_jumps(selected, notes) + note + select_group(1)
     steps += f"""assert text 2 of 3 passages
 assert text 1 of 3 passages
@@ -196,8 +191,6 @@ def reader_jumps(selected, notes):
     cases = [(source, reader_index, len(uses), note, ordinal)
              for source, (reader_index, uses) in READER_USES.items()
              for note, ordinal in uses]
-    # Jump to the other note last, immediately before checking the destination
-    # of Open research note.
     cases.sort(key=lambda case: case[3] == "second")
     for index, (source, reader_index, expected_count, note, ordinal) in enumerate(cases):
         reader = selected[reader_index]
@@ -271,7 +264,7 @@ def read_target(directory, name, origin, slug, literal):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     for name in ("binary", "broker", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()

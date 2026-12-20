@@ -1,26 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Serve the Graphshell web page and collect a scenario receipt.
-
-    python graphshell-web-sink.py --web <ports/graphshell/web> --out <dir> [--port 8731]
-
-GET serves the web directory as `python -m http.server` would. POST
-/scenario-receipt takes the JSON body `loader.js` sends when a scenario
-completes and writes, under --out:
-
-    scenario.done   first line `RESULT ok|fail`, then the step log
-    result.json     the whole body minus the capture pixels
-    <name>.png      each capture, decoded from its data URL
-
-A driver launches a real browser at
-`index.html?scenario=<path>&sink=http://127.0.0.1:<port>/scenario-receipt`
-and waits for scenario.done. The page drives itself; this only listens.
-"""
-
 import argparse
 import base64
 import json
@@ -52,8 +29,6 @@ def main() -> None:
             super().__init__(*a, directory=str(web), **kw)
 
         def end_headers(self):
-            # The receipt profile persists across runs; nothing served here
-            # may be reused from the browser's cache on the next one.
             self.send_header("Cache-Control", "no-store")
             if getattr(self, "_cors_allowed", False) and self.command in ("OPTIONS", "POST"):
                 self.send_header("Access-Control-Allow-Origin", allowed_origin)
@@ -63,7 +38,7 @@ def main() -> None:
                     self.send_header("Access-Control-Allow-Headers", "content-type")
             super().end_headers()
 
-        def log_message(self, fmt, *rest):  # quiet GETs; the receipt is the log
+        def log_message(self, fmt, *rest):
             if self.command == "POST":
                 sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % rest))
 
@@ -99,8 +74,6 @@ def main() -> None:
                     return
                 self._cors_allowed = True
             if self.path == "/scenario-progress":
-                # The page's heartbeat while a run is alive: overwritten each
-                # time, so a run that never completes leaves its last state.
                 length = int(self.headers.get("content-length", "0"))
                 (out / "progress.json").write_bytes(self.rfile.read(length))
                 self.send_response(204)

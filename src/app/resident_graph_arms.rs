@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::action::Effect;
 use crate::panes::PaneKindId;
 
@@ -20,8 +17,6 @@ impl App {
                 return vec![Effect::Redraw];
             },
         };
-        // A reused live pane may have navigated away from this session or
-        // record since the address was last opened.
         self.open_contributed_source(kind, source, domain.contains('/'))
     }
 }

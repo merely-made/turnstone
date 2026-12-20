@@ -1,24 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The chrome layer's first tenant: the summonable omnibar (rung 3).
-//!
-//! One line, three intents (the omnibar design, 2026-07-10): **find** matches
-//! existing graph nodes first (the graph is the history made spatial;
-//! committing a match selects, never refetches), **go** engages for
-//! address-shaped input or on Enter with no match, and **do** (`>` prefix) is
-//! the actions lane (a hint row this slice; the filterable action list next).
-//!
-//! Rendering rides the family's proven DOM path: a small `ScriptedDom` +
-//! stylesheet laid out by Livery/Buckram, emitted as a paint list, composited
-//! by the shell as the second surface of the layered-present seam (canvas
-//! below, chrome above; the chrome texture clears transparent and
-//! alpha-blends over). The palette is tiny, so the document rebuilds
-//! wholesale per state change rather than diffing.
-
 use std::{collections::HashMap, hash::Hash};
 
 use genet_livery::{
@@ -45,8 +24,6 @@ pub(crate) fn authored_dom_key(dom: &ScriptedDom, node: DomNodeId) -> Option<&st
     })
 }
 
-// Keep only the current zoom's baseline on each UI thread. Palette queries
-// reuse it instead of paying another text/layout pass for every keystroke.
 thread_local! {
     static CHROME_ROW_METRICS: std::cell::RefCell<Option<(f32, (f32, f32))>> =
         const { std::cell::RefCell::new(None) };
@@ -56,25 +33,8 @@ thread_local! {
 mod omnibar_state;
 pub use omnibar_state::{AddressPage, ContextPalette, OmnibarState};
 
-/// The chrome stylesheet: the palette card, its input line, and the
-/// suggestion rows. Accent values quote the node palette (selection amber)
-/// so a highlighted row reads as the thing it commits to. Its colours and
-/// sizes are control tokens, `--turnstone-<control>-<part>`, listed in
-/// `control_sheets/chrome.rs` and expanded by the build script.
 pub(crate) const CHROME_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/chrome.css"));
 
-/// One pane's retained scroll: how far it is scrolled, and the clock that
-/// auto-hides its bars.
-///
-/// A pane is its own small document — its root box IS its viewport — so this
-/// is *document* scroll rather than nested element scroll, and the engine's
-/// own clamping decides the range. The offset is retained here because panes
-/// rebuild their layout state every frame; anything the engine retained
-/// would be discarded on the next paint.
-///
-/// The fade clock is `cambium_winit`'s, the same one the winit host uses for
-/// its own overlay bars, so a pane's bars hold and fade on exactly the timing
-/// the rest of the shell does rather than on a second set of constants.
 pub struct PaneScroll {
     offset: (f32, f32),
     fade: cambium_winit::ScrollbarFade<()>,
@@ -89,12 +49,6 @@ struct LiverySnapshot<Id> {
 
 type NodeRect = (f32, f32, f32, f32);
 
-/// One pane's Livery/Buckram layout state, retained across frames.
-///
-/// The DOM remains host-owned, so a mutation refreshes the public Livery
-/// style/fragment planes in place here. An unchanged frame retains shaping and
-/// geometry and pays paint only. Structural changes, viewport changes, and
-/// stylesheet changes count as full rebuilds.
 pub(crate) type InlineLayoutHandle = std::rc::Rc<std::cell::RefCell<RetainedLayout>>;
 pub struct RetainedLayout {
     inline_leaves: HashMap<u64, Vec<paint_list_api::PaintCmd>>,
@@ -107,22 +61,13 @@ pub struct RetainedLayout {
     mutation_cursor: u64,
     inline: Option<(std::rc::Weak<std::cell::RefCell<RetainedLayout>>, DomNodeId)>,
     snapshot: Option<LiverySnapshot<DomNodeId>>,
-    /// The surface's size in physical pixels: the layout is laid out at
-    /// `size / scale`, and every coordinate crossing this type's boundary is
-    /// physical. See [`RetainedLayout::set_scale`].
     size: (u32, u32),
     scale: f32,
-    /// The scale `snapshot` was laid out at.
     laid_at: f32,
     sheet: String,
     rebuilds: u32,
-    /// Scroll offsets inside the layout, in layout (logical) pixels.
     viewport_scroll: (f32, f32),
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
-    /// The last semantic projection of each root with every input it was
-    /// derived from. Publication asks several times per frame, and inline
-    /// bodies ask with their own roots; an unchanged DOM, snapshot, focus,
-    /// scroll and scale give the same answer.
     projections: std::cell::RefCell<HashMap<DomNodeId, ProjectionMemo>>,
 }
 
@@ -151,51 +96,19 @@ struct ProjectionKey {
     element_scroll: Vec<(u64, u32, u32)>,
 }
 
-/// A borrowed DOM view re-rooted at one window root. This remains a host
-/// concern: Livery sees the neutral `LayoutDom`, while Turnstone decides which
-/// member of its forest is the document for this window.
 struct SubtreeView<'a, D: LayoutDom> {
     dom: &'a D,
     root: D::NodeId,
 }
 
-/// One window-root's Livery/Buckram layout, retained across frames.
-///
-/// [`scene_from_dom`] re-rooted at `root`: only that subtree lays out (at its
-/// own viewport) and paints — the forest-dom per-window path. The chrome's N
-/// window-roots each render through this with the others untouched.
-///
-/// **Retained since 2026-08-23.** This path was one-shot before that, on the
-/// reasoning that "the chrome card is a handful of rows against a pane's
-/// hundreds, so it is the cheap remaining site rather than an oversight." The
-/// command palette open-lag receipt
-/// (`design_docs/archive_docs/2026-11-02/2026-08-22_command_palette_open_lag.md`) measured that
-/// belief: with the palette open the card is not a handful of rows, and the
-/// one-shot cascade cost 36 ms of a 44 ms frame. The estimate was reasonable
-/// and wrong, which is the argument for measuring a site rather than sizing it
-/// by eye.
-///
-/// The subtree twin of [`RetainedLayout`], with one deliberate difference: it
-/// does **not** drain the DOM's mutation queue. A chrome forest is many roots
-/// over ONE `ScriptedDom`, so a per-root drain would let whichever root ran
-/// first swallow the batch and leave every other root believing nothing had
-/// changed — a stale window, not merely a slow one. The owner drains once and
-/// calls [`RetainedSubtreeLayout::invalidate`] on every root instead.
-///
-/// Resize and stylesheet changes are detected here, because those are
-/// per-root facts the owner would otherwise have to track for each window
-/// separately.
 pub struct RetainedSubtreeLayout {
     snapshot: Option<LiverySnapshot<DomNodeId>>,
-    /// Physical size and scale, as [`RetainedLayout`] keeps them: the layout
-    /// runs at `size / scale` and every coordinate at the boundary is physical.
     size: (u32, u32),
     scale: f32,
     laid_at: f32,
     sheet: String,
     dirty: bool,
     rebuilds: u32,
-    /// DOM revision represented by the painted fragments, even after a drain.
     mutation_cursor: u64,
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
 }
@@ -207,23 +120,8 @@ pub(crate) enum ElementScroll {
     Boundary,
 }
 
-/// The host stylesheet for cambium's classes (rung 5 slice D). cambium ships no
-/// sheet — it names classes a host themes, and its own reference sheet
-/// (`component_catalog.css`) sets no `position` on any of them.
-///
-/// **Theming only.** cambium's inline styles carry ALL the geometry: the grid
-/// root is a block, the body is the `position: relative` containing block, and
-/// the rows/cells are absolutely placed inside it by `Placement`. A host rule
-/// that sets `position` overrides that structure — it still paints, but the
-/// fragment tree Livery hit-tests goes with it, and every pane click
-/// misses. Colour, type, padding, and fills only. Its colours and sizes are
-/// control tokens, `--turnstone-<control>-<part>`, listed in
-/// `control_sheets/cambium_host.rs` and expanded by the build script.
 pub const CAMBIUM_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/cambium_host.css"));
 
-/// The divider band's clear colour: the chrome border tone (rgb(52, 62, 86)),
-/// srgb-to-linear'd for the wgpu clear. An empty scene over this clear IS the
-/// divider's paint.
 pub const SEAM_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.0343,
     g: 0.0483,
@@ -231,11 +129,6 @@ pub const SEAM_CLEAR: wgpu::Color = wgpu::Color {
     a: 1.0,
 };
 
-/// The height `.tablist` occupies in [`CAMBIUM_SHEET`], above a tabbed pane's
-/// body. The host owns the strip's geometry (cambium's strip sets none), so the
-/// host must also state its height: the Roster subtracts it from the grid's
-/// viewport and adds it to a row's y. `tablist_height_matches_the_sheet` holds
-/// this to what the sheet actually lays out.
 pub const TABLIST_HEIGHT: f32 = cambium::ShellMetrics::DOCUMENT_ROW_HEIGHT;
 
 #[cfg(test)]

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -56,8 +53,6 @@ fn app_adoption_reopens_saved_mosaic_seed_regions_and_pause_before_the_next_layo
             .scene_restore_pending
     );
     for _ in 0..3 {
-        // The actual host loop receives a new viewport on reopen. It must
-        // prime its recompute gate rather than replace saved paused geometry.
         reopened.graph_pane_frame(reopened_pane, 960, 720).unwrap();
         reopened
             .with_graph_pane(reopened_pane, |canvas| {
@@ -107,9 +102,6 @@ fn app_adoption_reopens_saved_mosaic_seed_regions_and_pause_before_the_next_layo
             .unwrap()
             .scene_restore_pending
     );
-    // A subsequent resize resumes the ordinary projection contract. Mosaic
-    // is an infinite workspace: its configured aspect and world-area budget
-    // can legitimately produce the same geometry at a different viewport.
     let (projected_positions, projected_regions) = reopened
         .with_graph_pane(reopened_pane, |canvas| {
             let focus = canvas.focused_key();
@@ -153,9 +145,6 @@ fn app_adoption_reopens_saved_mosaic_seed_regions_and_pause_before_the_next_layo
         })
         .unwrap();
 
-    // A person's new arrangement command before the first host frame must
-    // win over the saved Mosaic placement, while keeping their saved seed.
-    // A restart releases the previous writer before adopting its session.
     drop(reopened);
     let mut changed = App::test_stub_at(dir.path().to_path_buf());
     changed
@@ -364,8 +353,6 @@ fn summoned_arrange_pane_binds_its_graph_and_routes_actual_seed_buttons_and_phys
         Some(graph),
         "a registry-declared graph source must be bound on summon"
     );
-    // The physical native press focuses the clicked pane before invoking
-    // its retained handler. Reproduce that real focus transition here.
     app.focus = FocusTarget::Pane(arrange);
     assert_eq!(
         app.scene_command_pane(),

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The centre pill: the current page's address and its trust mark (D10, D20).
-/// Activating it opens the address line over the same slot.
 pub(super) fn address_pill(
     address: &str,
     trust: Option<crate::browse::TrustMark>,
@@ -47,7 +42,6 @@ pub(super) fn address_pill(
     ))
 }
 
-/// Separate siblings keep editing the address and inspecting a page distinct.
 pub(super) fn with_report(state: &ChromeState, pill: ChromeView) -> ChromeView {
     let button = super::toolbar::Item::popup(
         "page.connection-report",

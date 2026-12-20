@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -82,17 +79,12 @@ fn a_revoked_member_reaches_no_projected_place_state() {
     );
     assert!(withdrawn.graph.pending_authority == 0);
     assert!(withdrawn.chat.pending_authority == 0);
-    // The facts stay retained and attributable: revocation withholds them
-    // from the projection, it does not erase them.
     assert_eq!(withdrawn.graph.revoked_authority, 2);
     assert_eq!(withdrawn.chat.revoked_authority, 3);
     assert_eq!(withdrawn.moot.delegated_certificates, 1);
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Vault lock ruling 35: a worker started while the identity is pending
-/// holds what speaks as the profile until the root arrives, then runs it
-/// in order. A release is answered at once and drops what was waiting.
 #[test]
 fn a_pending_worker_holds_commands_until_the_root_arrives() {
     let root = tempfile::tempdir().unwrap();
@@ -215,9 +207,6 @@ fn reconnect_refuses_removed_local_membership_before_dialing_and_keeps_cache() {
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x95; 32])));
     seed_profile(&directory, &identity, &binding, 2);
 
-    // This is retained membership state, not a claim about a remote
-    // revocation that has not arrived. The founder removes this profile
-    // before the worker tries to turn saved contact data into a live lane.
     let founder = founder_for(&binding);
     let moot = pollster::block_on(MootFile::open_existing(
         place_store_dir(&directory).join("gemot"),
@@ -276,10 +265,6 @@ fn reconnect_refuses_removed_local_membership_before_dialing_and_keeps_cache() {
     assert_eq!((cached.graph.nodes, cached.chat.messages), (2, 2));
 }
 
-/// Reconnect pressed while the place is already live. The app bumps the
-/// generation, so the worker closes the bind and reopens the same stores
-/// inside one process: the reopen must not land in Degraded on a lock the
-/// departed lanes are still letting go of.
 #[test]
 fn a_live_place_reconnects_into_a_new_generation_in_one_process() {
     let root = tempfile::tempdir().unwrap();

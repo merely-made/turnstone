@@ -1,4 +1,3 @@
-# Fixed-endpoint responsive paths over Graphshell's three real source links.
 assert snap ready == true
 assert snap responsive-paths == 3
 assert snap responsive-field == attractor

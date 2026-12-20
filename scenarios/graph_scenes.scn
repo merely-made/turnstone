@@ -1,4 +1,3 @@
-# Ordinary product actions over a new isolated graph. Three sites, six members.
 settle 35
 key escape
 act New session
@@ -87,8 +86,6 @@ click role:button Set seed
 settle 3
 assert snap scene-saved-seed == true
 capture 09_controls
-# Keep Arrange in the primary window: tear-out must leave one pane behind.
-# Activate the graph through its ordinary frame accessibility click route.
 frame-a11y-window 0 click tab 0
 key escape
 settle 8
@@ -97,17 +94,13 @@ act id:session:save
 settle 5
 record-graph-scene 09_saved
 capture 09_saved
-# Same graph and scene controls in an actual lens window.
 act Tear out pane
 settle 25
 assert windows == 2
 assert lens-pane 0:orrery
-# Tear-out seeds an extra Orrery. Close that placeholder through its real
-# frame action, retaining the transferred pane and one scene-driving viewport.
 frame-a11y-window 1 click close 2
 settle 8
 key-window 1 escape
-# The still-bound Arrange controls in primary follow this graph into its lens.
 click role:button Restore recipe seed
 settle 3
 assert snap scene-saved-seed == false

@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Snapshot the complete tail boundary, projecting only the loaded runtime.
 pub(super) fn projected_tail(
     app: &App,
     origin: crate::host_journal::RuntimeOrigin,

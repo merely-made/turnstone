@@ -1,20 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Establish this profile's durable group identity for one Moot and return the
-/// publishable pre-key bundle.
-///
-/// This must happen before an invitation can be issued, not after one arrives.
-/// `GroupSession::new` draws its long-term key from the RNG, so the recipient
-/// id is not derivable from the Personae root: the session that generated the
-/// published pre-key is the only one a welcome can be addressed to. Creating a
-/// fresh session at admission time would produce a different recipient and
-/// refuse every genuine welcome.
-///
-/// Idempotent. A second call returns the same bundle rather than rotating the
-/// identity out from under a welcome already in flight.
 pub fn prepare_group_identity(
     directory: &Path,
     identity: &dyn IdentityProvider,

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -35,7 +29,6 @@ const chrome = {
     id: "graphshell",
     getURL: (path) => `chrome-extension://graphshell/${path}`,
     onMessage: runtimeMessage,
-    // No view is open in this harness: the browser rejects the send.
     async sendMessage(message) {
       announced.push(message);
       throw new Error("Could not establish connection. Receiving end does not exist.");
@@ -131,12 +124,10 @@ function send(message, listener = runtimeMessage.listeners[0]) {
   });
 }
 
-// The installed profile's local scope is minted once and kept.
 const profile = await send({ type: "profile.local" });
 assert.deepEqual({ ...profile }, { schema: "graphshell.local-profile/v1", id: "fixture-scope", browser: "chromium" });
 assert.deepEqual({ ...(await send({ type: "profile.local" })) }, { ...profile });
 
-// Only this extension's packaged pages are answered; oversized messages are refused unread.
 function refused(message, sender) {
   return new Promise((resolve) => {
     const keptOpen = runtimeMessage.listeners[0](message, sender, resolve);
@@ -176,8 +167,6 @@ if (fixtureArgument >= 0) {
 await send({ type: "capture.ack", ids: pulled.ids });
 assert.equal((await send({ type: "capture.pull" })).visits.length, 0);
 
-// Two rapid visits returned by one reconciliation survive, including a
-// same-address source parent. Browser HistoryItem.id must never become visitId.
 const originalVisits = chrome.history.getVisits;
 const liveAt = Date.now() + 10;
 chrome.history.getVisits = async ({ url }) => url.includes("/to") ? [
@@ -198,7 +187,6 @@ await send({ type: "capture.ack", ids: rapid.ids });
 assert.ok(announced.length > 0 && announced.every((message) => message.type === "capture.available"),
   "admitted live visits wake an open view; a missing receiver is not an error");
 
-// Worker restart restores source scope and the live observation floor.
 const restarted = vm.createContext({ chrome, console, URL,
   crypto: { randomUUID() { throw new Error("scope must survive restart"); } }, importScripts() {} });
 restarted.globalThis = restarted;
@@ -213,8 +201,6 @@ for (let attempt = 0; attempt < 20; attempt++) {
 }
 assert.equal((await send({ type: "capture.pull" }, lastMessage)).visits[0].source_scope.profile, "fixture-scope");
 
-// End-time filtering is per visit: a page whose latest visit is after the
-// selected range still contributes an older in-range occurrence.
 chrome.history.search = async (query) => {
   assert.equal(query.endTime, undefined);
   return [{ id: "page-1", url: "https://example.net/to", lastVisitTime: liveAt + 100 }];
@@ -227,8 +213,6 @@ const range = await send({ type: "capture.import", start_ms: liveAt - 2, end_ms:
 assert.equal(range.queued, 1);
 assert.equal(range.coverage.source_completeness, "unknown");
 
-// No destination acquisition exists in the adapter. A large candidate set
-// reports saturation and queue loss rather than claiming complete history.
 chrome.history.search = async () => Array.from({ length: 512 }, (_, index) => ({ url: `https://example.net/page-${index}` }));
 chrome.history.getVisits = async ({ url }) => Array.from({ length: 5 }, (_, index) => ({
   visitId: `${url}-${index}`, referringVisitId: "0", transition: "typed", visitTime: liveAt,
@@ -238,8 +222,6 @@ assert.equal(saturated.coverage.candidate_limit_reached, true);
 assert.ok(saturated.coverage.omitted_queue > 0);
 assert.equal((await send({ type: "capture.pull" }, lastMessage)).visits.length, 2048);
 
-// Policy, queue, visit map and live-from share one writer order. A write held
-// mid-flight is never overwritten by another writer's earlier read.
 const POLICY_KEY = "graphshell.capture.policy.v1";
 const settle = async () => { for (let turn = 0; turn < 20; turn++) await new Promise(setImmediate); };
 function holdNextPolicyWrite() {
@@ -285,7 +267,6 @@ await configuring;
 assert.equal((await pulledVisit("race-1"))?.visit_id, "race-1", "a configure racing a queued visit keeps the visit");
 assert.equal((await send({ type: "capture.status" }, lastMessage)).policy.segment_size, 2);
 
-// A conflicting redelivery is refused alone and counted; the batch around it queues.
 chrome.history.getVisits = async () => [
   { visitId: "race-1", referringVisitId: "0", transition: "reload", visitTime: raceAt },
   { visitId: "race-2", referringVisitId: "0", transition: "link", visitTime: raceAt + 1 },
@@ -296,7 +277,6 @@ assert.equal((await pulledVisit("race-1")).transition, "link", "the first visit 
 assert.equal((await send({ type: "capture.status" }, lastMessage)).coverage.refused_conflicts, 1);
 chrome.history.getVisits = visitsBeforeRaces;
 
-// A permission removal waits for the configure in flight and disables on top of it.
 const removalHeld = holdNextPolicyWrite();
 const reconfiguring = send({
   type: "capture.configure", policy: { ...racingPolicy, excluded_origins: ["https://blocked.example"] },
@@ -311,8 +291,6 @@ const afterRemoval = (await send({ type: "capture.status" }, lastMessage)).polic
 assert.equal(afterRemoval.enabled, false, "the removal is not overwritten by the configure it raced");
 assert.deepEqual(Array.from(afterRemoval.excluded_origins), ["https://blocked.example"], "the removal keeps the configure's policy");
 
-// The Firefox browser namespace runs the same production adapters with an
-// independent profile store. This is API simulation, not a headed receipt.
 const firefoxStored = {};
 const firefoxMessages = event();
 const firefox = { ...chrome,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::Action;
 use layout_dom_api::LayoutDomMut;
@@ -306,8 +303,6 @@ fn selector_resolution_waits_for_current_paint() {
     assert!(pane.resolve(&selector, rect).is_some());
 }
 
-/// The press resolution: a point inside a drawn tab maps back to its
-/// member — the tab-drag gesture's anchor.
 #[test]
 fn a_tab_point_resolves_to_its_member() {
     let (mut app, a, b) = app_with_two_tiles();
@@ -337,8 +332,6 @@ fn a_tab_point_resolves_to_its_member() {
     );
 }
 
-/// A click on an inactive tab of a stacked cell reports the activation
-/// for the shell to lower — the strip's own selection is the signal.
 #[test]
 fn clicking_an_inactive_tab_reports_activation() {
     let (mut app, a, b) = app_with_two_tiles();
@@ -346,7 +339,6 @@ fn clicking_an_inactive_tab_reports_activation() {
         dragged: b,
         target: a,
     });
-    // b landed active; a's tab is the inactive one.
     let mut pane = pane_over(&app, 800.0, 600.0);
     assert_eq!(pane.tiling().cells.len(), 1);
     let (x, y) = pane

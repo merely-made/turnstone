@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Command packs in the app: the catalog's pack rows, running a pack command
-//! and the manager's actions (command packs CP4; D13 to D15).
-
 use command_packs::CommandContext;
 
 use super::{App, palette::CONTEXT_COMMANDS};
@@ -17,7 +11,6 @@ fn level(dev: bool) -> Level {
 }
 
 impl App {
-    /// The catalog rows for the pack commands listed on the app target.
     pub(crate) fn pack_rows(&self) -> Vec<(String, Action)> {
         let Some(packs) = &self.packs else {
             return Vec::new();
@@ -32,7 +25,6 @@ impl App {
             .collect()
     }
 
-    /// The registered declaration of pack command `id`.
     pub(crate) fn pack_command(&self, id: &str) -> Option<cambium::Command> {
         let mut command = self
             .packs
@@ -44,7 +36,6 @@ impl App {
         Some(command)
     }
 
-    /// What a script reads as `context`: the focused graph member, if any.
     fn pack_context(&self) -> CommandContext {
         let observed = self.command_observation();
         let mut context = CommandContext::new();
@@ -57,7 +48,6 @@ impl App {
         context
     }
 
-    /// The rows of the pack status view, bounded to `row_limit`.
     pub(super) fn pack_status_rows(&self, row_limit: usize) -> Vec<crate::ui::Suggestion> {
         use crate::ui::Suggestion;
         let mut rows = vec![Suggestion::Hint("Command pack and mod project refusals and failed reloads")];
@@ -90,8 +80,6 @@ impl App {
         effects
     }
 
-    /// Run pack command `id` and dispatch each request it returns through the
-    /// ordinary action path. A refusal shows its reason in the pack status view.
     pub(super) fn run_pack_command(&mut self, id: String) -> Vec<Effect> {
         let Some(packs) = self.packs.clone() else {
             return vec![Effect::Redraw];
@@ -204,7 +192,6 @@ mod tests {
         let command = catalog.set.get("demo-pack:fit").unwrap();
         assert_eq!(command.category, PACK_CATEGORY);
         assert_eq!(catalog.id_of("Demo: fit the view"), Some("demo-pack:fit"));
-        // The host's own rows are unchanged.
         assert!(catalog.set.get(cambium::catalogue::ids::VIEW_FIT).is_some());
     }
 

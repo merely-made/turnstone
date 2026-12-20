@@ -1,5 +1,3 @@
-# Run with a fresh synthetic archive list, after the own-view witness.
-# Click the ordinary advertised Save control for the attached live session.
 settle 3
 wait
 assert snap mere-status == open
@@ -28,5 +26,3 @@ assert snap mere-read-only == true
 assert snap mere-layout == phyllotaxis.default
 assert snap mere-view-saved == false
 capture 04_browser_transient_archive_layout
-# Receipt owner compares resident session count and archived bytes before/after
-# the transient record/layout actions. No SetView or implicit fork is sent.

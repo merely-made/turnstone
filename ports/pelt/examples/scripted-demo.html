@@ -23,10 +23,7 @@
     var log = document.getElementById('log');
     setInterval(function () {
       n = n + 1;
-      // Mutate: replace the counter's text each tick.
       counter.textContent = String(n);
-      // Churn: rebuild a small list each tick (exercises the frame-cadence GC,
-      // since each tick's old rows are orphaned and must be reaped).
       while (log.firstChild) { log.removeChild(log.firstChild); }
       for (var i = 0; i < 5; i++) {
         var row = document.createElement('div');

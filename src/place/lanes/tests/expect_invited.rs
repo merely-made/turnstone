@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Take the next invitation off a worker's update channel, stepping past
-/// the lane nudges that share it.
 pub(super) fn expect_invited(
     updates: &std::sync::mpsc::Receiver<Update>,
     what: &str,

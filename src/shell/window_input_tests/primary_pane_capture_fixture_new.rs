@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PrimaryPaneCaptureFixture {
@@ -19,8 +16,6 @@ impl PrimaryPaneCaptureFixture {
             if !matches!(surface.kind, SurfaceKind::Pane(_)) {
                 continue;
             }
-            // Find an exposed ordinary Pane in the real primary plan, not a
-            // synthetic rectangle placed over content solely for this test.
             for dy in [1., 8., surface.rect.h / 2., surface.rect.h - 1.] {
                 for dx in [1., 8., surface.rect.w / 2., surface.rect.w - 1.] {
                     let position = PhysicalPosition {
@@ -47,7 +42,6 @@ impl PrimaryPaneCaptureFixture {
         use super::super::super::input::{
             PrimaryPointerHost, dispatch_primary_press, surface_mouse_button,
         };
-        // This is Shell::deliver_press's native bookkeeping before admission.
         self.pointer_window_mouse(
             None,
             (position.x, position.y),
@@ -60,23 +54,17 @@ impl PrimaryPaneCaptureFixture {
             position.x,
             position.y,
         );
-        // The shared production dispatch contains the unconditional capture
-        // assignment AND the Content/non-Content decision implicated by I3.
         if let Some(hit) = dispatch_primary_press(self, hit, position.x, position.y, button) {
             let SurfaceKind::Pane(pane) = hit.kind else {
                 panic!("this fixture exercises only admitted Content and ordinary Pane hits");
             };
             assert_eq!(button, winit::event::MouseButton::Middle);
-            // Middle has no pane renderer action. Match its App effects from
-            // the continuation in Shell::deliver_press.
             self.content.app.active_pane = Some(pane);
             self.content.app.raise_floating_pane(pane);
         }
     }
 
     pub(super) fn move_pointer(&mut self, position: PhysicalPosition) {
-        // At the Pane position, Shell's non-content fallthrough has no page
-        // hover receiver. Captured-content movement must go through this gate.
         super::super::super::input::dispatch_primary_content_move(self, position.x, position.y);
     }
 
@@ -88,13 +76,9 @@ impl PrimaryPaneCaptureFixture {
         let _ = super::super::super::input::dispatch_primary_release(
             self, position.x, position.y, button,
         );
-        // Ordinary Middle-pane continuation has no contributed renderer or
-        // graph/divider/workbench drag to finish in this fixture.
     }
 
     pub(super) fn focus_lost(&mut self) {
-        // Actual pool focus-loss entry used by Shell::native_input_focus.
-        // Window bookkeeping matches that caller; no synthetic Up is sent.
         TouchInput::default().focus_lost(&mut self.content.contents.pool, 0);
         self.content.buttons.remove(&0);
         self.capture = None;

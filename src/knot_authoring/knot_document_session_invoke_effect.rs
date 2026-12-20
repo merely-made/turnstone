@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotDocumentSession {
@@ -175,9 +172,6 @@ impl KnotDocumentSession {
                     state.detail = reason;
                 }),
                 HubEvent::Unavailable(reason) => {
-                    // The editor is left exactly as it stands. Clearing it
-                    // would erase the last thing the holder actually said,
-                    // which is the only copy a visitor has any claim to.
                     self.base_token.clear();
                     self.projection_input = None;
                     self.runner.update(|state| {

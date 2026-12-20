@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RedshankHost {
-    /// Apply one command from an episode tile's dock.
-    ///
-    /// Voice capture is deliberately absent this pass: Turnstone has no
-    /// microphone adapter, the projection keeps `voice_capture_available`
-    /// false, and a voice command that arrives anyway is refused in words.
     pub fn command(&mut self, item: &ItemId, command: CompactCommand, now_ms: u64) -> HostOutcome {
         if matches!(
             &command,
@@ -20,8 +12,6 @@ impl RedshankHost {
                 | CompactCommand::SkipForward(_)
         ) {
             self.pending_note_open = None;
-            // A new explicit transport action supersedes an unacknowledged
-            // note seek. Delivery failure still leaves progress held.
             self.pending_note_seek = None;
             self.span_stop_ms = None;
             self.note_warning = None;
@@ -229,8 +219,6 @@ impl RedshankHost {
         span: bool,
         snapshot: &PlaybackSnapshot,
     ) -> Result<Vec<PlaybackCommand>, String> {
-        // Even a missing replacement note cancels the previously deferred
-        // action. A late Ready must not open the superseded note.
         self.pending_note_open = None;
         self.span_stop_ms = None;
         let target = self
@@ -243,7 +231,6 @@ impl RedshankHost {
             .clone();
         let mut commands = Vec::new();
         if self.selected.as_ref() != Some(&target) {
-            // A receipt must precede any saved-position or annotation seek.
             commands.push(
                 self.load_selection(&target, Some(0))
                     .ok_or("The note's recording is no longer in the library")?,
@@ -383,7 +370,6 @@ impl RedshankHost {
             .add_text_annotation(id.clone(), anchor, plain_text, now_ms)
         {
             Ok(()) => {
-                // Keep the target on a rejected save so the editor can retry.
                 self.anchors.remove(item);
                 self.capture_generations.remove(item);
                 self.advance_control_generation();

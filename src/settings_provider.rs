@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's first settings projection provider.
-//!
-//! The provider adapts application-owned settings to Genet's host-facing
-//! settings contract. It does not become a second store or a global registry.
-
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -39,7 +28,6 @@ pub(crate) use binding::{SettingsBinding, SettingsBindingError};
 #[cfg(test)]
 pub(crate) use binding::WriteDisposition;
 
-/// Turnstone's application-owned settings page.
 pub const APPLICATION_REFERENCE: &str = "turnstone/application";
 
 const THEME_MODE_OPTIONS: [(&str, &str); 5] = [
@@ -94,7 +82,6 @@ fn invalid_choice(setting_id: &str, value: &str, options: &[(&str, &str)]) -> Se
     }
 }
 
-/// Whether two settings differ in anything the shell-chrome revision covers.
 fn shell_chrome_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
     a.ui_zoom != b.ui_zoom
         || a.shellbar_edge != b.shellbar_edge
@@ -103,7 +90,6 @@ fn shell_chrome_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> boo
         || omnibar::differs(a, b)
 }
 
-/// Adapts Turnstone's application settings store to the host projection.
 #[derive(Clone)]
 pub struct ApplicationSettingsProvider {
     data_root: PathBuf,
@@ -113,8 +99,6 @@ pub struct ApplicationSettingsProvider {
 }
 
 impl ApplicationSettingsProvider {
-    /// Load application settings from the data root, using typed defaults when
-    /// the application has not written its settings file yet.
     pub fn load(data_root: impl Into<PathBuf>) -> io::Result<Self> {
         let data_root = data_root.into();
         let settings = match std::fs::read_to_string(application_settings_path(&data_root)) {
@@ -122,7 +106,6 @@ impl ApplicationSettingsProvider {
                 let invalid = |error| io::Error::new(io::ErrorKind::InvalidData, error);
                 let settings: ApplicationSettings =
                     serde_json::from_str(&json).map_err(invalid)?;
-                // The typed choice needs an id, so a mode alone would be ignored.
                 if settings.theme.is_none()
                     && serde_json::from_str::<serde_json::Value>(&json)
                         .map_err(invalid)?
@@ -152,7 +135,6 @@ impl ApplicationSettingsProvider {
         })
     }
 
-    /// Construct a provider around already-loaded settings.
     pub fn from_settings(data_root: impl Into<PathBuf>, settings: ApplicationSettings) -> Self {
         let data_root = data_root.into();
         let theme_catalog =
@@ -165,26 +147,21 @@ impl ApplicationSettingsProvider {
         }
     }
 
-    /// Select an explicit authored library without changing selection storage.
-    /// Failed library reads remain visible and prevent theme writes.
     pub fn with_theme_library(mut self, path: impl Into<PathBuf>) -> Self {
         self.theme_catalog = crate::appearance::ThemeCatalog::load(path.into());
         self
     }
 
-    /// Keep a failed read visible without letting a later setting replace its file.
     pub fn from_failed_load(data_root: impl Into<PathBuf>, error: impl Into<String>) -> Self {
         let mut provider = Self::from_settings(data_root, ApplicationSettings::default());
         provider.write_error = Some(error.into());
         provider
     }
 
-    /// Inspect the typed application owner behind the projection.
     pub fn settings(&self) -> &ApplicationSettings {
         &self.settings
     }
 
-    /// Return the data root used for persistence.
     pub fn data_root(&self) -> &Path {
         &self.data_root
     }
@@ -202,8 +179,6 @@ impl ApplicationSettingsProvider {
         self.theme_catalog = crate::appearance::ThemeCatalog::load(self.theme_catalog.path.clone());
     }
 
-    /// Apply one complete, validated selection after the shared workshop has
-    /// actually saved it. Persistence succeeds before the live value changes.
     pub(crate) fn apply_theme_choice(&mut self, choice: ThemeChoice) -> Result<(), SettingsError> {
         if let Some(error) = &self.theme_catalog.error {
             return Err(SettingsError::Storage(error.clone()));
@@ -352,9 +327,6 @@ impl ApplicationSettingsProvider {
         }
     }
 
-    /// Retained panes may cache an older choice. Each edit changes its own
-    /// axis against the current durable owner, rather than overwriting another
-    /// pane's successful selection with its cached snapshot.
     fn current_write_base(&self) -> Result<ApplicationSettings, SettingsError> {
         match std::fs::metadata(application_settings_path(&self.data_root)) {
             Ok(_) => Self::load(&self.data_root)
@@ -437,9 +409,6 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 movement: SettingMovement::LocalOnly,
                 mutability: SettingMutability::Live,
                 security: SettingSecurity::Ordinary,
-                // A number with a floor of 1 and no unlimited value: an
-                // unbounded cascade is the condition the budget exists to
-                // report.
                 control: SettingControl::Number {
                     min: Some(1.0),
                     max: Some(16.0),

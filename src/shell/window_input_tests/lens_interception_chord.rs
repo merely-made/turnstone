@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn lens_interception_chord(none_hit: bool) {
@@ -34,8 +31,6 @@ pub(super) fn lens_interception_chord(none_hit: bool) {
         )
         .is_none()
     );
-    // The production Lens resolver is called before its Pane/None branch,
-    // against the actual App plan and focus-derived placement construction.
     f.sync(true);
     let hit = super::super::super::lens::lens_press_hit(
         &f.contents.pool,
@@ -82,7 +77,6 @@ pub(super) fn lens_interception_chord(none_hit: bool) {
         }
     );
     assert!(f.pointers[1].lock().unwrap().is_empty());
-    // An unrelated release preserves both admitted buttons and receiver.
     let unrelated = native_mouse_input(
         &mut f.contents.pool,
         &mut f.buttons,

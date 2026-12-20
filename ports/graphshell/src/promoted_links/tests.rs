@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::app::GraphshellApp;
 use graphshell_host::mere_host::{
@@ -376,9 +370,6 @@ fn drift_distinguishes_added_changed_missing_and_receiver_coverage() {
     );
 }
 
-/// The pair gesture and the link inspector apply one rule: the persona's own
-/// statement in its own scope with no method goes; a foreign, imported or
-/// method-backed one stays.
 #[test]
 fn the_pair_gesture_withdraws_only_what_the_link_rule_allows() {
     let persona = selected_persona();

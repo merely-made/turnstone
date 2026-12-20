@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[path = "citation_view.rs"]
@@ -155,8 +152,6 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
     if selection.anchor.byte != selection.focus.byte {
         let range = selection.anchor.byte.min(selection.focus.byte)
             ..selection.anchor.byte.max(selection.focus.byte);
-        // Styled fields give smaller ranges precedence. Cover syntax runs
-        // inside the selection as well as the otherwise unstyled passage.
         let overlaps = styles
             .iter()
             .filter_map(|style| {
@@ -261,8 +256,6 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                 state.projection_target.0.to_string(),
             )
             .attr("data-projection-intent", EDITABLE_TEXT_SAVE_INTENT)
-            // Not merely disabled: an unreachable holder has no save to
-            // offer, and a button that cannot work is worse than none.
             .attr(
                 "style",
                 if matches!(state.status, AuthoringStatus::Unavailable) {

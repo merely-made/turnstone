@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! R1 source admission and completion-bound Keep controls.
-
 use super::App;
 use crate::action::{Action, Effect, StoredSourceDocument, Update};
 use crate::observe::AppEvent;
@@ -291,7 +287,6 @@ fn stale_offer_refusal_cannot_be_retried_into_a_capture_effect() {
     admit(&mut app, node, URL_A);
     let stale_offer = target(&app, node);
 
-    // Even an identical response and timestamp is a fresh admission token.
     admit(&mut app, node, URL_A);
     let refused = app.update(Action::CaptureSourceDocument {
         target: stale_offer,
@@ -330,8 +325,6 @@ fn queued_capture_effect_is_refused_after_source_admission_changes() {
     let offer = target(&app, node);
     let request = begin(&mut app, offer);
 
-    // The Effect has been accepted and queued, but its actor call has not
-    // happened. A replacement response invalidates the admission authority.
     admit(&mut app, node, URL_A);
     let refusal = app.source_capture_owner(&request).unwrap_err();
     assert!(refusal.contains("source response changed"), "{refusal}");
@@ -408,8 +401,6 @@ fn legacy_r0_request_defaults_to_no_keep_and_does_not_promote() {
     let offer = target(&app, node);
     let mut request = begin(&mut app, offer);
 
-    // Missing `keep` in a pre-R1 receipt deserializes as false. Match the
-    // in-memory request as if this old receipt was being replayed.
     let legacy: CaptureRequest = serde_json::from_value(serde_json::json!({
         "id": uuid::Uuid::new_v4(), "session": app.session_id, "graph": app.graph_runtimes.active_graph(),
         "node": node, "url": URL_A, "source": null

@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's composition seam between local Fleece custody and Gemot's
-//! effective fauna.
-//!
-//! The trail actor is the sole owner of the session Eidetic store. It
-//! publishes an immutable in-memory library here; the place worker reads that
-//! library and remints an app-owned view. Neither side acquires the other's
-//! store handle.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{
@@ -50,8 +36,6 @@ impl Default for CaptureLibraryState {
     }
 }
 
-/// Read-only bridge shared by the trail and place workers. The lock guards
-/// plain cloned records, never a database handle.
 #[derive(Clone)]
 pub(crate) struct LocalCaptureLibrary {
     state: Arc<RwLock<CaptureLibraryState>>,
@@ -106,9 +90,6 @@ impl LocalCaptureLibrary {
         *state = CaptureLibraryState::Unavailable(reason.into());
     }
 
-    /// Install the live source-custody predicate itself. A stale actor message
-    /// cannot re-enable availability after the bound source retires because
-    /// every cache read and publication rechecks the source epoch.
     pub(crate) fn bind_custody(&self, custody: &crate::trail_memory::SourceCustody) -> bool {
         let callback = custody.epoch.clone();
         let Some(source_epoch) = callback() else {
@@ -194,9 +175,6 @@ impl LocalCaptureLibrary {
         directory: impl Into<PathBuf>,
         library: ReadyCaptureLibrary,
     ) -> bool {
-        // Hold the gate read lock through cache installation. Retirement takes
-        // its write lock first, then clears this projection under the same
-        // lock order.
         let current = self
             .custody_epoch
             .read()
@@ -268,10 +246,6 @@ impl LocalCaptureLibrary {
     }
 }
 
-/// Rebuild the read-only library while the trail actor holds the one mutable
-/// Fjall handle. A bad payload is retained as an explicit status keyed by the
-/// manifest that failed; a failure to enumerate the store makes the whole
-/// library unavailable rather than pretending it is empty.
 pub(crate) fn refresh_local_capture_library(
     store: &mut dyn eidetic::Store,
     directory: &Path,
@@ -321,10 +295,6 @@ fn status(
     }
 }
 
-/// Remint Turnstone's cache from an already authority-filtered roster and the
-/// current local library. `roster` must contain only effective fauna entries;
-/// its retained withdrawal facts remain useful to the Mere projection and do
-/// not become app authority.
 #[cfg(feature = "peers")]
 pub(crate) fn remint(
     roster: &gemot::moot::MootRoster,
@@ -355,9 +325,6 @@ pub(crate) fn remint(
         CaptureLibraryState::Ready { library: ready, .. } => (ready.records, ready.invalid),
     };
 
-    // The Mere projection owns grouping and integrity checks. Locally corrupt
-    // records that could not be decoded are removed before that call and
-    // reported with their real failure rather than downgraded to "missing".
     let mut projectable = roster.clone();
     let mut rejected = Vec::new();
     projectable.fauna.retain(|share| {
@@ -415,9 +382,6 @@ pub(crate) fn remint(
     CapturedCollectionCache { groups, rejected }
 }
 
-/// Keep only Gemot entries the full service authority admitted, including
-/// membership and withdrawal policy, before the generic captured-web
-/// projection sees the roster.
 #[cfg(feature = "peers")]
 pub(crate) fn effective_roster(
     roster: &gemot::moot::MootRoster,

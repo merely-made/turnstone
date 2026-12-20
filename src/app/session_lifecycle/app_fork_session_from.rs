@@ -1,21 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Fork (tear-out G4-R R2): snapshot the connected component containing
-    /// `seed` into a freshly minted session — new `SessionId` + real `GraphId`,
-    /// a `picked_from` record on the new manifest (a pick, not a fork), the
-    /// component's nodes + internal edges copied with `CopiedFrom` provenance,
-    /// and the donor's per-node character carried by **facets** through the
-    /// copy's id remap (`arrangement.*` layout, `web.*` browser state, foreign
-    /// namespaces) plus the container's `scene.*`. Persists the fork's
-    /// `graph.json` + `facets.json`, then returns the switch effect — v0 opens
-    /// by session-switch (the shell saves the departing donor first, as every
-    /// switch does); overmap navigation replaces that when it lands. Donor
-    /// untouched; the two are independent thereafter. Returns no effects if
-    /// `seed` names no node.
     pub fn fork_session_from(&mut self, seed: uuid::Uuid) -> Vec<Effect> {
         let donor_placement = match self
             .graph_runtimes
@@ -31,10 +16,6 @@ impl App {
         if self.graph_runtimes.graph().get_node_by_id(seed).is_none() {
             return Vec::new();
         }
-        // Admission state is session-owned. A malformed existing sidecar must
-        // stop the fork before any new session is minted; treating it as an
-        // empty/default state would silently turn paused or revoked residents
-        // into fresh active bindings in the child.
         let admission_path = crate::resident_admission::path(&self.session_dir());
         let donor_admissions = match admission_path.try_exists() {
             Ok(false) => None,
@@ -50,11 +31,9 @@ impl App {
                 return Vec::new();
             },
         };
-        // The carry must read the moment, not the last save.
         self.refresh_browser_states();
         self.refresh_facets();
 
-        // The kernel half: component copy with the id remap for the carry.
         let donor_graph_label = self.container_id().map(|c| c.to_string());
         let (mut fork_graph, copy) = match session::copy_session_component(
             self.graph_runtimes.graph(),
@@ -71,12 +50,6 @@ impl App {
             return Vec::new();
         }
 
-        // The world-carry: a donor node bearing a nested graph forks with a
-        // REAL copy of its world. The component copy deliberately drops
-        // `nested` (two live nodes must never share one world file); here the
-        // fork re-bears each carried world directly (`bear_nested`, no delta
-        // spine — the fork graph has no journal yet) and the world files copy
-        // below once the fork's session dir exists.
         let mut carried_worlds: Vec<String> = Vec::new();
         for (donor_id, minted_id) in &copy.id_remap {
             let Some(log) = self
@@ -94,8 +67,6 @@ impl App {
             }
         }
 
-        // The facet-carry: whole per-node records through the remap, scene
-        // settings donor-container -> fork-container.
         let fork_graph_id = GraphId::new();
         let mut fork_facets = pandect::NodeFacetStore::new();
         pandect::copy_node_facets(
@@ -150,10 +121,6 @@ impl App {
             return vec![Effect::Redraw];
         }
 
-        // Carry only admission records for members that actually crossed the
-        // component boundary. The member UUID and ResidentId both change;
-        // subject, body revision, lifecycle, generation, and skipped-wake
-        // count remain the resident's durable state.
         let fork_admissions = donor_admissions.as_ref().map(|donor| {
             let mut fork = crate::resident_admission::ResidentAdmissions::default();
             for (donor_id, minted_id) in &copy.id_remap {
@@ -165,8 +132,6 @@ impl App {
             fork
         });
 
-        // Mint the fork's session: manifest with the parent back-reference,
-        // then its on-disk state, so the switch below adopts a real session.
         let fork_placement = donor_placement;
         let fork_facets = fork_graph.facets().clone();
         let mut fork_graph = match crate::materialize_snapshot(
@@ -200,19 +165,11 @@ impl App {
         }
         let mut manifest = pandect::GraphSessionManifest::new(fork_id, fork_graph_id);
         manifest.storage_path = Some(session::session_dir(&self.data_root, fork_id));
-        // A torn-out component is picked off, not forked (Mark, 2026-10-15):
-        // it records where it was picked from, never a fork's parent. The
-        // container is the donor's, which each copied node's CopiedFrom
-        // derivation names; Turnstone keeps no pandect journal for a session,
-        // so the pick's cursor is 0.
         manifest.picked_from = Some(pandect::PickedFrom {
             session: self.session_id,
             at: 0,
             container: self.container_id().unwrap_or_default(),
         });
-        // A torn-out component is a picked-off part (Mark, 2026-10-15): it
-        // names where it was picked from, "Evening reading (picked from
-        // Evening reading)", never reading as its donor.
         let donor_name = self
             .sessions
             .get(self.session_id)
@@ -239,9 +196,6 @@ impl App {
             tracing::warn!(%error, "fork persistence failed before manifest publication");
             return Vec::new();
         }
-        // Each carried world becomes the fork's own file: donor and fork
-        // evolve their copies independently thereafter. A missing donor file
-        // is fine — the resident rebuilds on an empty world, as always.
         let donor_dir = self.session_dir();
         for log_id in &carried_worlds {
             let from = crate::denizen::nested_log_path(&donor_dir, log_id);
@@ -270,8 +224,6 @@ impl App {
         vec![Effect::SwitchSession { id: fork_id }]
     }
 
-    /// A session's display label: the manifest's name when set, else the
-    /// id's first 8 hex chars.
     pub fn session_label(&self, id: crate::panes::SessionId) -> String {
         self.sessions
             .get(id)
@@ -279,13 +231,6 @@ impl App {
             .unwrap_or_else(|| id.as_uuid().to_string()[..8].to_string())
     }
 
-    /// Derive a human name for the live session from its graph: the display
-    /// label of the most recently visited node (the page you were last on).
-    /// `None` for an empty graph, so the uuid label stands until there is
-    /// content to name the session after. The host stamps this into the
-    /// manifest once, when `display_name` is still unset, so the switcher
-    /// reads "Example Domain" instead of eight hex chars without churning as
-    /// you keep browsing.
     pub(crate) fn derive_session_name(&self) -> Option<String> {
         let graph = self.graph_runtimes.graph();
         let key = graph
@@ -297,9 +242,6 @@ impl App {
         (!label.trim().is_empty()).then_some(label)
     }
 
-    /// This profile's Personae root. The same root the worker evaluates
-    /// authority for; read here so a card can name it without a round trip.
-    /// `None` while the vault is locked.
     pub(crate) fn personae_root(&self) -> Option<[u8; 32]> {
         use identity::IdentityProvider as _;
         self.identity
@@ -307,10 +249,6 @@ impl App {
             .map(|root| root.master_public_key().to_bytes())
     }
 
-    /// The vault unlocked: the pending identity becomes the profile root.
-    /// Participants rebuild under it, so their chains verify again; the
-    /// shell starts what speaks as the profile. A second root for the same
-    /// run is ignored: a live persona switch is not this path.
     pub(crate) fn adopt_profile_root(
         &mut self,
         root: std::sync::Arc<crate::identity::RootIdentity>,
@@ -332,7 +270,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Refuse one place gesture out loud, changing nothing.
     pub(crate) fn refuse_place(&mut self, reason: impl Into<String>) -> Vec<Effect> {
         let reason = reason.into();
         tracing::warn!(%reason, "place gesture refused");
@@ -340,10 +277,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Put this bind's FULL rendezvous ticket(s) on the system clipboard.
-    /// The status row elides the middle of a ~200-character ticket, so this is
-    /// the only way the whole of it leaves the app. Multiple tickets join with
-    /// newlines; the clipboard itself lives behind the shell.
     pub(crate) fn copy_local_rendezvous(&mut self) -> Vec<Effect> {
         let tickets = self.place.local_rendezvous().to_vec();
         if tickets.is_empty() {
@@ -354,10 +287,6 @@ impl App {
         vec![Effect::CopyText(tickets.join("\n")), Effect::Redraw]
     }
 
-    /// Open one free-text place prompt, in the rename shape.
-    ///
-    /// The precondition is checked HERE rather than only at commit, so a
-    /// prompt that could not possibly succeed never opens.
     pub(in super::super) fn begin_place_prompt(
         &mut self,
         prompt: crate::ui::PlacePrompt,
@@ -392,8 +321,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Found a place in this session. Claims no binding: `Joining` carries a
-    /// generation and nothing else until the worker answers.
     pub fn found_place(&mut self, name: String) -> Vec<Effect> {
         if self.place.binding().is_some() {
             return self.refuse_place("leave this place before founding another");
@@ -412,7 +339,6 @@ impl App {
         }]
     }
 
-    /// Write this place's card. Contact metadata and public ids only.
     pub fn export_place_card(&mut self, path: String) -> Vec<Effect> {
         let Some(binding) = self.place.binding().cloned() else {
             return self.refuse_place("open a place before exporting its card");

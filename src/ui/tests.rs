@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -48,8 +45,6 @@ fn live_appearance_changes_chrome_and_settings_paint_styles() {
         ),
         "a base rule reads its control token, then tabard, then the literal it had"
     );
-    // The base sheets carry the token chain; what the host writes on top of
-    // them must not bring a palette of its own.
     let own_rules = |sheet: &str, bases: &[&str]| {
         bases
             .iter()
@@ -148,13 +143,6 @@ fn shared_canonical_roles_and_authored_rules_reach_the_retained_chrome_cascade()
     );
 }
 
-/// Canary for the chrome layer's load-bearing retained-layout behavior:
-/// SIBLING absolutely-positioned subtrees must all emit paint. Caught
-/// 2026-07-11: the retired genet-layout route only cascaded/boxed the FIRST element child
-/// of a multi-root document (a host-built DOM with no `<html>` wrapper),
-/// so the omnibar card blanked whenever the caption chip preceded it.
-/// Fixed genet-side (multi-root box tree + cascade + root-background
-/// gate); this stays as turnstone's tripwire on the behavior it leans on.
 #[test]
 fn chrome_absolute_siblings_all_paint() {
     let count = |style: &str, nested: bool| {
@@ -297,10 +285,6 @@ fn changed_certificate_prompt_exposes_both_complete_fingerprints() {
     ));
 }
 
-/// The lane FILTERS the catalog it is handed, in the order it is handed
-/// (the composition itself is `App::available_actions`). A caller passes the
-/// static registry here; in the app it arrives with the contextual rows
-/// already leading.
 #[test]
 fn actions_lane_filters_the_catalog_it_is_given() {
     let canvas = Canvas::new();
@@ -326,12 +310,6 @@ fn actions_lane_filters_the_catalog_it_is_given() {
             .any(|s| matches!(s, Suggestion::Act { label, .. } if *label == "Save session")),
         "`>re` must filter out non-matching actions"
     );
-    // Bare `>` lists the catalog it was given, up to the row limit the
-    // projection was asked for. The limit arrived with configurable chrome
-    // (2026-08-10) and applies to every lane, so a catalog longer than the
-    // limit is narrowed by typing rather than by scrolling a long list;
-    // this entry point's limit is the legacy `MAX_NODE_MATCHES + 1`, while
-    // the host passes `OmnibarConfig::row_limit`.
     state.text = ">".into();
     recompute_suggestions(&mut state, &canvas, &catalog);
     assert_eq!(

@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Rendering: each surface's scene, the layered present, and the self-capture
-//! that writes a receipt's PNG.
-//!
-//! Two passes on purpose. The first is mutable (a content session paints its
-//! own frame); the second rasterizes and composes immutably, so a session's
-//! mutable borrow never overlaps the host's. The capture path composes the
-//! same layer list the presented frame did, so a receipt shows what was shown.
-
 use super::{NodeSessions, NodeSurfaces};
 use std::path::Path;
 

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -412,7 +409,6 @@ fn new_transport_supersedes_an_unacknowledged_note_seek_when_delivery_succeeds()
         .unwrap();
     assert!(host.pending_note_seek.is_some());
     assert!(host.hold_progress);
-    // An empty runtime accepts Pause without opening a decoder or device.
     assert!(
         host.runtime
             .set(PlaybackRuntime::start_with(Arc::new(Inert)))
@@ -479,7 +475,6 @@ fn aligned_points_require_the_loaded_digest_and_never_remap_span_ends() {
     };
     host.model.store_derived_position(&id, derived).unwrap();
     snapshot.representation = Some(receipt('b'));
-    // A saved estimate never changes the meaning of plain Open at.
     assert_eq!(
         host.finish_note_open(request(&host, &id, false, false, false), &snapshot)
             .unwrap_err(),
@@ -513,7 +508,6 @@ fn aligned_points_require_the_loaded_digest_and_never_remap_span_ends() {
     );
 }
 
-/// A handle that is never called: what the test needs is its identity.
 struct Inert;
 
 impl Fetch for Inert {
@@ -552,7 +546,6 @@ fn the_shells_fetch_handle_survives_a_session_reopen() {
         "a reopened session must stream through the same handle, not a new one"
     );
 
-    // A host that never had a handle reopens its model and starts nothing.
     let bare = RedshankHost::default().reopen(second.path());
     assert!(bare.fetch().is_none());
     assert!(bare.runtime().is_none());
@@ -566,7 +559,6 @@ fn suspended_host_keeps_output_and_fetch_without_opening_storage() {
     assert!(Arc::ptr_eq(&suspended.fetch().unwrap(), &handle));
     assert!(suspended.runtime().is_none());
     assert!(suspended.store.is_none());
-    // Verify the same reopen seam without opening a physical audio device.
     let silent = RedshankHost::detached(Output::Silent, handle.clone()).suspended();
     let root = tempfile::tempdir().unwrap();
     let reopened = silent.reopen(root.path());

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn worker(
@@ -48,9 +45,6 @@ pub(super) fn worker(
                         "This answer connection belongs to an earlier session opening.".into(),
                     );
                 }
-                // Local source availability is independent of the resident.
-                // Prepare once, before connecting, so an outage cannot turn
-                // a valid saved choice into an unavailable source row.
                 let mut ask_scope = None;
                 let corpus = if connection
                     .as_ref()
@@ -143,7 +137,6 @@ pub(super) fn worker(
                             handle,
                             claim_link,
                         } => {
-                            // Refresh first so an old click cannot reopen a withdrawn citation.
                             next.runs = read_runs(connection)
                                 .await?
                                 .runs
@@ -162,8 +155,6 @@ pub(super) fn worker(
                                 None => resolve_source(sources.as_ref(), &next.runs, &run, handle)?,
                             };
                             sources.open_source(&opened, generation)?;
-                            // The intent is semantic work even if an identical
-                            // source snapshot would not advance its revision.
                             wake();
                             next.source = Some(opened);
                         },

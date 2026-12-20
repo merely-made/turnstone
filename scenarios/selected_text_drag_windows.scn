@@ -1,6 +1,3 @@
-# The fixture session pins web.viewer=weld.chromium on the source node.
-# Open the selected-text fixture in Turnstone's actual embedded Chromium pane.
-# The external driver owns the OS mouse, Escape and the separate destination.
 settle 30
 key escape
 open ${WELD_DRAG_SOURCE}

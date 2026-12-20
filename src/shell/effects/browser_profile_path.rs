@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-// Chromium profile storage expects ordinary Win32 paths. Rust canonicalization
-// returns extended paths, which prevented cookie persistence in our native receipt.
 pub(in super::super) fn browser_profile_path(
     path: std::path::PathBuf,
 ) -> Result<std::path::PathBuf, String> {

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Open the store, seed the schema engram, and load the stored corpus. A
-/// An error disables capture until the next `Reopen` — a browser that cannot
-/// remember must still browse.
 pub(super) fn open_memory(
     dir: &Path,
     capture_library: &crate::place::captured_collection::LocalCaptureLibrary,

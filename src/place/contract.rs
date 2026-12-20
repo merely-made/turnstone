@@ -1,39 +1,15 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Maps Turnstone's own place truth onto `moot_port::coop`'s lifecycle
-//! contract (K3 of the 2026-09-16 coop lifecycle parity plan), so status
-//! wording, observation, and the conformance harness all read the same view.
-//!
-//! This module owns nothing: it derives a [`coop::LifecycleReport`] from
-//! [`PlaceState`] or an [`OfflinePlaceSnapshot`] the worker already produced.
-//! `local_standing` in `worker.rs` stays the one authority on standing; this
-//! module only translates its answer.
-
 use moot_port::coop;
 
 use super::{OfflinePlaceSnapshot, PlaceMemberAccess, PlaceStanding, PlaceState};
 
-/// Derive this session's [`coop::LifecycleReport`] at `now_ms`. The one entry
-/// point observation and the conformance harness both use.
 pub(crate) fn lifecycle_report(state: &PlaceState, now_ms: u64) -> coop::LifecycleReport {
     match state {
         PlaceState::Personal => not_joined("no shared place is joined", now_ms),
         PlaceState::Joining { .. } => not_joined("an invitation is being admitted", now_ms),
         PlaceState::Opening { .. } => not_joined("opening retained state or reconnecting", now_ms),
-        // Degraded carries only the error, not the last-retained snapshot, so
-        // it reads as not joined with that error as its reason. Chosen over
-        // inventing a standing this state does not carry. (K3 brief.)
         PlaceState::Degraded { error, .. } => not_joined(error, now_ms),
         PlaceState::Failed { error } => not_joined(error, now_ms),
         PlaceState::Left { .. } => {
-            // Reading is `Unknown`, not `Continues`: this session no longer
-            // has the stores open to say whether they can still be read, and
-            // "unaffected by the withdrawal" would claim more than a
-            // departed, unopened store can back up.
             let mut report = coop::LifecycleReport::new(
                 coop::Verdict::Left,
                 Some("this session left the place; history retained".into()),
@@ -46,9 +22,6 @@ pub(crate) fn lifecycle_report(state: &PlaceState, now_ms: u64) -> coop::Lifecyc
     }
 }
 
-/// The same mapping from a retained snapshot alone, for a caller (the
-/// conformance harness's driver) that already holds a refreshed
-/// [`OfflinePlaceSnapshot`] rather than a whole [`PlaceState`].
 pub(crate) fn lifecycle_report_from_snapshot(
     snapshot: &OfflinePlaceSnapshot,
     now_ms: u64,
@@ -79,11 +52,6 @@ pub(crate) fn lifecycle_report_from_snapshot(
             coop::Reading::Unknown,
         ),
     };
-    // The snapshot carries no delegation expiry bound of its own beyond what
-    // `standing` already names on withdrawal, so `expires_at_ms` stays `None`
-    // rather than inventing one; `GrantExpired` supplies `expired_at_ms` from
-    // the same `at_ms` `local_standing` computed. (K3 brief, documented
-    // choice.)
     let grant = coop::Grant {
         expires_at_ms: None,
         expired_at_ms: match snapshot.standing {
@@ -91,13 +59,6 @@ pub(crate) fn lifecycle_report_from_snapshot(
             _ => None,
         },
     };
-    // `local_standing` retains neither who revoked nor when: it is a live
-    // recomputation over the delegation fold at `at_ms`, not a record of the
-    // withdrawal event itself. Both `by` and `at_ms` stay `None` rather than
-    // substituting this reading's own clock for a fact the snapshot does not
-    // carry — `now_ms` above already says when this report was taken; a
-    // fabricated `at_ms` here would look like a second, different fact.
-    // (K3 brief, documented choice.)
     let revocation = match snapshot.standing {
         PlaceStanding::MembershipRevoked | PlaceStanding::GrantRevoked => Some(coop::Revocation {
             by: None,

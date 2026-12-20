@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use platen::{TreeBranch, Workbench};
 
@@ -55,11 +52,9 @@ fn two_tiles_split_side_by_side_with_one_seam() {
     let (l, r) = (&t.cells[0], &t.cells[1]);
     assert_eq!(l.members, vec![a]);
     assert_eq!(r.members, vec![b]);
-    // Cells + seam tile the width exactly: no gap, no overlap.
     assert_eq!(l.rect.x + l.rect.w, t.dividers[0].rect.x);
     assert_eq!(t.dividers[0].rect.x + WB_SEAM, r.rect.x);
     assert_eq!(r.rect.x + r.rect.w, 800.0);
-    // Paths address platen's split_fractions vocabulary.
     assert_eq!(l.path, vec![0]);
     assert_eq!(r.path, vec![1]);
     assert!(t.dividers[0].path.is_empty(), "the root split's band");
@@ -116,12 +111,9 @@ fn a_stack_is_one_cell_with_its_active_tab() {
     assert_eq!(t.cells[0].members, vec![a, b]);
     assert_eq!(t.cells[0].active, 1);
     assert_eq!(t.cells[0].active_member(), Some(b));
-    // The body sits below the tab bar.
     assert_eq!(t.cells[0].body().y, crate::ui::TABLIST_HEIGHT);
 }
 
-/// The model's own gesture (stack a dragged tile onto a target) walks into
-/// one fewer cell — the geometry follows the model, never its own state.
 #[test]
 fn stacking_via_the_model_collapses_a_cell() {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
@@ -145,23 +137,16 @@ fn drag_fractions_reweight_the_pair_and_clamp() {
     wb.open_tile(b);
     let t = place_workbench(geom_of(&wb).as_ref(), area());
     let div = &t.dividers[0];
-    // Pointer at 3/4 of the content width: the pair re-weights toward it.
     let fr = drag_fractions(div, 0.75 * (800.0 - WB_SEAM) + 0.0, 300.0);
     assert_eq!(fr.len(), 2);
     assert!((fr[0] - 0.75).abs() < 0.02, "{fr:?}");
     assert!((fr.iter().sum::<f32>() - 1.0).abs() < 1e-4);
-    // Dragged past the edge: clamped so neither side collapses.
     let fr = drag_fractions(div, 5000.0, 300.0);
     assert!(fr[1] >= 0.09, "{fr:?}");
-    // The model accepts the write through the divider's own path.
     wb.set_split_fractions(&div.path, &fr);
     assert_eq!(wb.split_fractions(&[]).unwrap().len(), 2);
 }
 
-/// The drop zones: on a DIFFERENT cell, the tab bar and body centre
-/// stack and the edge bands split beside; on the OWN cell the edges split
-/// out and everything else is a click (`None`). The gesture's whole
-/// decision table, headless.
 #[test]
 fn drop_zones_resolve_stack_and_edge_splits() {
     use crate::action::{Action, WbAxis};
@@ -183,10 +168,8 @@ fn drop_zones_resolve_stack_and_edge_splits() {
             Some(Action::WorkbenchStackOnto { .. })
         )
     };
-    // Tab bar and body centre: stack.
     assert!(stack(300.0, other_cell.rect.y + 10.0));
     assert!(stack(body.x + body.w / 2.0, body.y + body.h / 2.0));
-    // Each edge band: split beside on that side.
     let split_at = |lx: f32, ly: f32| match wb_drop_action(d, t, &other_cell, lx, ly) {
         Some(Action::WorkbenchSplitBeside { axis, after, .. }) => Some((axis, after)),
         _ => None,
@@ -211,8 +194,6 @@ fn drop_zones_resolve_stack_and_edge_splits() {
         Some((WbAxis::Column, true)),
         "bottom band"
     );
-    // The OWN cell (a stack holding the dragged tab): edges split OUT,
-    // the centre and tab bar are a click.
     let own_cell = CellPlacement {
         chrome_scale: 1.0,
         reading_toolbar_height: 0.0,
@@ -254,10 +235,6 @@ fn drop_zones_resolve_stack_and_edge_splits() {
     );
 }
 
-/// A nested split walks into nested rects with the inner divider carrying
-/// the inner path. The geometry is hand-built (a Row of [leaf, Column of
-/// two leaves]) — the canonical serde tree platen persists, so a restored
-/// nested layout walks the same way a gestured one does.
 #[test]
 fn nested_splits_carry_nested_paths() {
     let (a, b, c) = (Uuid::new_v4(), Uuid::new_v4(), Uuid::new_v4());
@@ -300,7 +277,6 @@ fn nested_splits_carry_nested_paths() {
         "the Column split is the root's child 1"
     );
     assert!(matches!(inner.axis, Axis::Column));
-    // The two Column cells share the right half, stacked vertically.
     let right_cells: Vec<_> = t
         .cells
         .iter()

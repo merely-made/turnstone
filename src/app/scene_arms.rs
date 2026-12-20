@@ -1,15 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cartography::canvas::controls::CanvasCommand;
 use cartography::canvas::physics_form::{FieldId, PhysicsForm};
 use cartography::canvas::{PhysicsChoice, PhysicsOverlay};
 
 impl App {
-    /// Arrange controls prefer a graph pane in their own window. A sole
-    /// matching graph pane in another window remains the explicit owner
-    /// after a tear-out; ambiguous foreign selections are not guessed.
     pub(crate) fn scene_command_pane(&self) -> Option<PaneId> {
         if let Some(pane) = self.graph_command_pane() {
             return Some(pane);
@@ -52,8 +46,6 @@ impl App {
         }
     }
 
-    /// Persist only the resolved graph's arrangement and view choice. Graph
-    /// truth, browser state and unrelated sessions remain with their owners.
     pub(crate) fn persist_graph_scene(&mut self, graph: GraphId) -> std::io::Result<()> {
         let runtime = self
             .graph_runtimes
@@ -118,16 +110,12 @@ impl App {
             }
             let mut selected = form.physics_choice();
             if let Some((overlay, on)) = overlay_toggle {
-                // Preserve the existing remove-then-append order policy for
-                // an explicit toggle while the form validates the field.
                 selected.overlays = original_overlays;
                 selected.overlays.retain(|known| *known != overlay);
                 if on {
                     selected.overlays.push(overlay);
                 }
             } else if !matches!(&action, Action::ApplyPhysicsProfile(_)) {
-                // A source or law pick carries authored overlay order
-                // unchanged; write_into uses that identity to retain roots.
                 selected.overlays = original_overlays;
             }
             GraphRuntimePool::edit_canvas_physics(canvas, |choice| *choice = selected)
@@ -155,8 +143,6 @@ impl App {
             return vec![];
         };
         if command == CanvasCommand::ToggleTerritory {
-            // Territory is a graph-wide overlay. Installing a pane's saved
-            // selection here can reconcile layout and move an unrelated node.
             if let Some(graph) = self.graph_for_pane(pane)
                 && let Some(canvas) = self.graph_runtimes.canvas_mut(graph)
             {

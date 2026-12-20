@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Retained owner bindings for independently mounted resource/coop readings.
 use moot::resource_coop::control::{Controller, Intent};
 use moot::resource_coop::{Outcome, Request, Snapshot, Target, validate_request};
 use serde::Serialize;
@@ -31,8 +25,6 @@ pub struct Host {
     pub version: u64,
 }
 impl Host {
-    /// Awaited local owner requests count as work even while their commands are
-    /// outside the scene. Clearing a reading still makes no cancellation claim.
     pub fn in_flight(&self) -> bool {
         self.readings
             .values()
@@ -142,8 +134,6 @@ impl Host {
     pub fn take_commands(&mut self) -> Vec<Command> {
         std::mem::take(&mut self.queued)
     }
-    /// The supplying host obtains a fresh owner snapshot before executing the
-    /// intention. Domain dispatch still rechecks authority at the actual operation.
     pub fn prepare_dispatch(
         &mut self,
         id: u32,
@@ -193,8 +183,6 @@ impl Host {
         self.version += 1;
         accepted
     }
-    /// A failed owner read/transport ends this local request without granting or
-    /// dispatching anything. A stale or foreign failure cannot affect a reading.
     pub fn fail(&mut self, id: u32, token: u32, reason: String) -> bool {
         let Some(pending) = self.pending.get(&token) else {
             return false;
@@ -242,8 +230,6 @@ impl Host {
         }
         Ok(accepted)
     }
-    /// Text is supplied by the content owner after its successful verification,
-    /// and belongs only to the exact still-live Open request. It is transient.
     pub fn complete_open(&mut self, id: u32, token: u32, outcome: Outcome, text: String) -> bool {
         let Some(pending) = self.pending.get(&token) else {
             return false;

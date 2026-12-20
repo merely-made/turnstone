@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-
 use serde_json::Value;
 use std::{fmt, io, path::PathBuf};
 
-/// Errors suitable for a native pane's status area.
 #[derive(Debug)]
 pub enum ClientError {
     Io(io::Error),
@@ -63,8 +55,6 @@ impl std::error::Error for ClientError {
 }
 
 impl ClientError {
-    /// Whether a live stream should be discarded before the next explicit
-    /// user action attempts to reconnect.
     pub fn invalidates_session(&self) -> bool {
         matches!(
             self,

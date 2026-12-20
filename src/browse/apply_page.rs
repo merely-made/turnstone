@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Fold one completed page fetch into the graph: stamp the response's
-/// Content-Type as the requesting node's MIME hint, and for HTML extract the
-/// page `<title>` (render-free static parse) so the canvas caption flips from
-/// the host fallback to the real title, then chase the page's favicon so the
-/// node face wears a real icon. All stamps target the requester by member id.
 pub fn apply_page(
     canvas: &mut Canvas,
     node: Uuid,
@@ -35,11 +27,6 @@ pub fn apply_page(
                         tracing::info!(%url, %title, "node title enriched from the page");
                     }
                 }
-                // L1 retains the address/title history, not extracted page
-                // content. Source bytes are admitted only through explicit
-                // source capture; keep this fetch path metadata-only.
-                // Best-effort: chase the page's favicon; the bytes route back
-                // as a FaviconFetched update correlated to this node.
                 if let Some(icon_url) = favicon_url_for(&url, &doc) {
                     effects.push(Effect::FetchFavicon {
                         node,

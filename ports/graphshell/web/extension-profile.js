@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import { finishKeep, prepareKeep, pullKeep } from "./extension-keep.js";
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
@@ -28,8 +22,6 @@ const HISTORY_FILTER_STATE_KEY = "graphshell.history.filter.controls.v1";
 const HISTORY_FORGET_KEY = "graphshell.history.forget.pending.v1";
 const WRITER_LOCK = "graphshell.local-profile.writer.v1";
 const VIEWS_CHANNEL = "graphshell.local-profile.views.v1";
-// How long a follower leaves a vacant writer lock alone after the writer
-// announces it is unloading, so a reloaded page can claim it back first.
 const RELOAD_GRACE_MS = 3000;
 const LOCAL_PROFILE_GLOBAL = "graphshellLocalProfileJson";
 let pulledIds = [];
@@ -42,8 +34,6 @@ function setStatus(message, state = "ready") {
   statusNode.dataset.state = state;
 }
 
-// Firefox rejects a message that reaches its event page while it suspends;
-// the next attempt wakes it. Other failures are not retried.
 const NO_RECEIVER = /Receiving end does not exist/;
 
 async function send(message) {
@@ -244,7 +234,6 @@ async function disableCapture() {
   await refreshStatus();
 }
 
-// The Graphshell root carries the host's capture counters, as `graphshellReceipt` reads them.
 const graphshellRoot = () => document.querySelector("graphshell-view, graphshell-tree");
 const LIVE_BATCH_EVENT = "graphshell-capture-batch";
 const LIVE_BATCH_COMPLETE_EVENT = "graphshell-capture-batch-complete";
@@ -252,8 +241,6 @@ let liveBatch = null;
 let livePullAgain = false;
 let liveSequence = 0;
 
-// Visits queued while this view stays open. One batch is in flight at a
-// time; the queue keeps it until the graph reports it committed.
 async function pullLive() {
   if (liveBatch) {
     livePullAgain = true;
@@ -261,7 +248,6 @@ async function pullLive() {
   }
   const pulled = await send({ type: "capture.pull" });
   const visits = pulled.policy.enabled ? pulled.visits : [];
-  // Kept page text is a separate control: it rides the same delivery when on.
   const kept = await pullKeep();
   if (visits.length === 0 && !kept) return;
   liveSequence += 1;
@@ -280,7 +266,6 @@ async function finishLive() {
   const { ids, keys } = liveBatch;
   liveBatch = null;
   if (counts.captureBatchError) {
-    // Not acknowledged: the next notice or open pulls it again.
     livePullAgain = false;
     setStatus(`Capture not saved · ${counts.captureBatchError} · the visits and page text stay queued`, "failed");
     return;
@@ -306,12 +291,10 @@ function startLiveCapture() {
       pullLive().catch(failed);
     }
   });
-  // Visits that arrived between the opening pull and now.
   pullLive().catch(failed);
 }
 
 async function prepareCapture() {
-  // The controls are optional: without them the queue is still pulled and acknowledged.
   if (panel) {
     panel.hidden = false;
     historyFilterButton?.addEventListener("click", applyHistoryFilter);
@@ -353,7 +336,6 @@ async function prepareCapture() {
       const dropped = Number(counts.captureDropped || 0);
       const buffered = Number(counts.captureBuffered || 0);
       setStatus(`Graph updated · ${accepted} visits · ${buffered} awaiting parents · ${dropped} filtered`);
-      // Only the writer of the installed profile takes visits while open.
       if (!fixtureRoute()) startLiveCapture();
     },
     { once: true },
@@ -365,7 +347,6 @@ async function prepareCapture() {
   );
 }
 
-// The installed profile's local scope, for the host to attribute work to.
 async function publishLocalProfile() {
   globalThis[LOCAL_PROFILE_GLOBAL] = JSON.stringify(await send({ type: "profile.local" }));
 }
@@ -383,17 +364,9 @@ async function focusThisView(channel) {
   channel.postMessage({ type: "shown", where: "tab" });
 }
 
-// The writer answers other views and tells them when a save has finished,
-// which is when the root's `data-writer-busy` returns to false. It hands over
-// only with nothing unsaved: reloading drops this document, the browser then
-// grants the queued view, and this one comes back following it. Any other
-// unload is announced as `reloading`: followers wait a moment before taking
-// the vacant lock, so a reload keeps the role. A close looks the same, and
-// only delays the takeover by that moment.
 function serveViews() {
   const channel = new BroadcastChannel(VIEWS_CHANNEL);
   let handingOver = false;
-  // Edits followers send are admitted by the app, which answers by event.
   const receiver = globalThis.GraphshellFollowerQueue.createReceiver({
     post: (message) => channel.postMessage(message),
     admit: (json) => document.dispatchEvent(new CustomEvent("graphshell-edit-admit", { detail: json })),
@@ -409,7 +382,6 @@ function serveViews() {
     } else if (data?.type === "edit") {
       if (root.dataset.ready === "true") receiver.onMessage(data);
     } else if (data?.type === "handover") {
-      // An edit being admitted is unsaved work, as a save in progress is.
       if (graphshellRoot()?.dataset.writerBusy === "true" || receiver.busy()) {
         channel.postMessage({ type: "busy" });
       } else {
@@ -426,9 +398,6 @@ function serveViews() {
     if (busy && !now) channel.postMessage({ type: "committed" });
     busy = now;
   }).observe(root, { attributes: true, attributeFilter: ["data-writer-busy"] });
-  // Followers with an edit unanswered send it again to a new writer.
-  // Reconnecting the element starts an asynchronous mount. Until Rust has
-  // installed its admission listener, acknowledging an edit would lose it.
   if (root.dataset.ready === "true") {
     receiver.announce();
   } else {
@@ -441,8 +410,6 @@ function serveViews() {
   }
 }
 
-// Drop the observing mount and mount again as the writer, keeping the lock
-// this document now holds; the element remounts when it is reconnected.
 async function becomeWriter(bar) {
   globalThis.graphshellViewRole = "writer";
   bar.hidden = true;
@@ -455,8 +422,6 @@ async function becomeWriter(bar) {
   serveViews();
 }
 
-// Another view holds the writer: this one shows the same graph, reads it
-// again after each of that view's saves, and can ask to edit here instead.
 function follow() {
   const bar = document.querySelector("#writer-standby");
   const status = document.querySelector("#writer-standby-status");
@@ -466,7 +431,6 @@ function follow() {
   const channel = new BroadcastChannel(VIEWS_CHANNEL);
   let request;
   let holdUntil = 0;
-  // Edits made here go to the writer; the Rust app queues them by event.
   globalThis.graphshellViewId = globalThis.crypto?.randomUUID?.() ?? `view-${Math.random().toString(36).slice(2)}`;
   const results = document.querySelector("#handover-results");
   const dismiss = document.querySelector("#handover-dismiss");
@@ -482,7 +446,6 @@ function follow() {
     cancel: (handle) => clearTimeout(handle),
     deliver(reply, original) {
       if (takingOver) {
-        // The follower's Rust inbox went away with its mount.
         const subject = original.edit.address || original.edit.title || original.edit.member;
         const reason = reply.reason ? `: ${reply.reason}` : "";
         results.textContent += `${subject} · ${reply.status}${reason}\n`;
@@ -517,7 +480,6 @@ function follow() {
       status.textContent = "That view has a change being saved or awaiting retry. Finish it there first.";
     }
   };
-  // A view shown again may have missed a notice while hidden.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && globalThis.graphshellViewRole === "follower") {
       document.dispatchEvent(new Event("graphshell-committed"));
@@ -529,8 +491,6 @@ function follow() {
   const granted = (lock) => {
     if (!lock) return null;
     clearInterval(vacancy);
-    // Keep a separate sending endpoint: BroadcastChannel never echoes to
-    // itself, but it does reach the new writer channel in this document.
     takingOver = true;
     sender.beginRemount();
     becomeWriter(bar).catch((error) => {
@@ -552,7 +512,6 @@ function follow() {
     });
     channel.postMessage({ type: "handover" });
   });
-  // When the writing view closes, the first follower to notice edits instead.
   const vacancy = setInterval(async () => {
     if (request || globalThis.graphshellViewRole !== "follower") return;
     if (Date.now() < holdUntil) return;
@@ -563,9 +522,6 @@ function follow() {
   }, 2000);
 }
 
-// One view of the installed profile edits its store at a time; others
-// follow it. The lock is held for this document's life and released by the
-// browser when it goes. Answers "writer" or "follower".
 async function claimWriter() {
   if (fixtureRoute()) return "writer";
   if (!navigator.locks) {
@@ -582,7 +538,6 @@ async function claimWriter() {
     return "follower";
   }
   globalThis.graphshellViewRole = "writer";
-  // The root exists before mounting; its busy flag appears with the mount.
   serveViews();
   return "writer";
 }

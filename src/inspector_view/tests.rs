@@ -1,13 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::{Action, Update};
 use crate::content::{CapabilityStatus, ContentFacts, DocumentCapabilityFacts, StructureFacts};
 
-/// Weld's page-zoom limit as `Shell::weld` reports it. Copied rather than
-/// imported: that lane is behind the `weld` feature and these tests run
-/// without it, so the copy is the thing to re-check when the lane changes.
 const WELD_PAGE_ZOOM_DETAIL: &str = "the requested scale is applied as a CEF zoom level, but Windows runs CEF's UI thread separately so the effective level cannot be read back";
 
 #[test]
@@ -65,8 +59,6 @@ fn content_tags_are_sorted_and_follow_tag_removal() {
     );
 }
 
-/// The full read: node facts off graph truth, content facts off the
-/// spawn-time mirror — the same rows the pane draws and a scenario asserts.
 #[test]
 fn focused_node_with_live_content_reports_both_sections() {
     let mut app = App::test_stub();
@@ -109,7 +101,6 @@ fn focused_node_with_live_content_reports_both_sections() {
     assert!(has("Outgoing links: 5"));
 }
 
-/// A lane without a structural read says so; nothing is synthesized.
 #[test]
 fn a_lane_without_introspection_is_reported_not_synthesized() {
     let mut app = App::test_stub();
@@ -141,9 +132,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
         "https://example.com/capabilities".to_string(),
     ));
     let node = app.graph_runtimes.focused_member().unwrap();
-    // Livery's real limits today: it finds and zooms for itself, cannot
-    // hand back a rendered capture, and only shares navigation with the
-    // host that owns lineage and refetch.
     let livery = DocumentCapabilityFacts {
         find_in_page: CapabilityStatus::Supported,
         page_zoom: CapabilityStatus::Supported,
@@ -173,8 +161,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
     assert!(lines.iter().any(|line| {
         line == "Navigation controls: partial: the host owns document lineage, policy, and refetch"
     }));
-    // No engine has answered a zoom request on this node, so the row is
-    // the request alone — the applied half is never invented.
     assert!(lines.iter().any(|line| line == "Requested page zoom: 100%"));
     app.content.note_page_zoom(
         node,
@@ -190,10 +176,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
             .iter()
             .any(|line| line == "Requested page zoom: 100% (applied 125%)")
     );
-    // Closing the content takes the effective level with it: the read-back
-    // belongs to the session that computed it, not to the node. The Weld
-    // half below re-opens on the same node, and its request-only row is
-    // what proves the transient entry went with the session.
     app.content.note_closed(node);
 
     app.content.note_live(
@@ -205,8 +187,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
             lineage: None,
             capabilities: DocumentCapabilityFacts {
                 find_in_page: CapabilityStatus::Supported,
-                // Weld's real limit today: the scale IS applied; only the
-                // read-back is missing (`Shell::weld` reports this string).
                 page_zoom: CapabilityStatus::Partial {
                     detail: WELD_PAGE_ZOOM_DETAIL.into(),
                 },
@@ -232,7 +212,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
         line == "Page capture: unavailable: Turnstone has not projected Weld snapshots yet"
     }));
 
-    // The requested scale is disclosed as requested, never as applied.
     assert!(lines.iter().any(|line| line == "Requested page zoom: 100%"));
     let node = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::PageZoomIn { member: node });
@@ -243,7 +222,6 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
     );
 }
 
-/// Closing the content drops the facts with it (no stale mirror).
 #[test]
 fn closing_content_drops_the_facts() {
     let mut app = App::test_stub();
@@ -260,7 +238,7 @@ fn closing_content_drops_the_facts() {
         }),
     });
     assert!(app.content.facts(node).is_some());
-    app.update(Action::ToggleNodeContent); // live -> close
+    app.update(Action::ToggleNodeContent);
     assert!(app.content.facts(node).is_none());
     let lines = inspector_lines(&app);
     assert!(lines.iter().any(|l| l == "Content state: none"));

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const driver=fs.readFileSync(path.join(__dirname,'verify-browser.cjs'),'utf8');
 const helper=fs.readFileSync(path.join(__dirname,'release.cjs'),'utf8');

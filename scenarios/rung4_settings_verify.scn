@@ -1,7 +1,3 @@
-# Settings restore twin: run on rung4_settings.scn's profile. A fresh process
-# restores the sidecar's viewer override AND applies it — the boot respawn
-# routes through the pinned engine, so the setting survives a restart as an
-# applied fact, not a stored string.
 settle 40
 key escape
 assert focused example.com

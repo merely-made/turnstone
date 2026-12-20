@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Strict typed structured-research payloads in the existing sealed owner.
-//! The sealed save, the bounded load, the schema checks and the replay are
-//! `eidetic::capture` and `eidetic_search::records::sealed` (memory-gates plan
-//! S6, D17); these are the sync entry points over Turnstone's bounded stores
-//! and its error type.
 use super::structured_bounded_store::{Bounded, StructuredStore};
 use crate::research_storage::SourceReadError as HostError;
 use eidetic::capture;

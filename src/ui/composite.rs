@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The one composite step every scene builder ends with.
 pub(super) fn composite<P: PaintList>(viewport: DeviceIntSize, plist: &P) -> netrender::Scene {
     match composite_resources(viewport, plist) {
         Ok(translated) => translated.scene,

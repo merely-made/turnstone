@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained inline presentation for a host pane with only a current label.
 use cambium::{AnyView, GenetAppRunner, GenetCtx, GenetElement};
 use genet_scripted_dom::NodeId;
 struct State {
@@ -31,7 +24,6 @@ pub(crate) struct InlinePane {
     runner: Runner,
     dom: cambium::DomHandle,
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: cambium::RetainedMount,
 }
 impl InlinePane {

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use distillery::inference_protocol::{
     RunStateV1,
@@ -181,7 +178,6 @@ fn publication_bounds_encoded_bytes_and_rejects_owner_hash_and_legacy_substituti
     let mut legacy = source;
     legacy.source.kind = RecallSourceKind::PageText;
     assert!(publication(&owner, vec![legacy]).is_err());
-    // JSON escaping exceeds the wire cap before raw Unicode character count.
     let big = saved_fixture(&"\u{0000}".repeat(MAX_PUBLISHED_CORPUS_BYTES / 5));
     let big_owner = big.source.owner.as_ref().unwrap().clone();
     assert!(
@@ -245,9 +241,6 @@ fn admitted_research_route_refuses_wrong_owner() {
             std::fs::write(output, serde_json::to_vec_pretty(&serde_json::json!({ "actual_admitted_route": true, "source_kind": "fleece", "wrong_owner_publication_refused": true, "wrong_owner_ask_refused": true, "publication_error": publication_error, "ask_error": ask_error })).unwrap()).unwrap();
         });
 }
-// Intended target: src/inference_service/tests.rs, compiled with inference.
-// Run only inside the isolated receipt supervisor while its marked custody
-// fixture is alive. This checks the named broker route, not model-load calls.
 #[test]
 #[ignore = "requires a running isolated M5 custody-only fixture"]
 fn model_free_fixture_refuses_inference_route() {

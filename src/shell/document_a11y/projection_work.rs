@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[inline]
@@ -25,8 +22,6 @@ pub(super) fn projection_tree(projection: &DocumentA11yProjection) -> Option<Tre
     let mut semantics = std::collections::HashMap::with_capacity(projection.nodes().len());
     for node in projection.nodes() {
         record_node_visit();
-        // Preserve DocumentA11yProjection::node's first-match behavior if an
-        // unvalidated producer supplies duplicate local IDs.
         semantics.entry(node.id).or_insert(node);
     }
     let mut seen = std::collections::HashSet::new();
@@ -40,7 +35,6 @@ pub(super) fn projection_tree(projection: &DocumentA11yProjection) -> Option<Tre
         }
         let semantic = *semantics.get(&id)?;
         if semantic.state.focused && !semantic.state.hidden {
-            // Turnstone's traversal chooses the last visible focused node.
             focus = NodeId(id.get());
         }
         if semantic.role == DocumentA11yRole::TextField && semantic.state.multiline {
@@ -49,8 +43,6 @@ pub(super) fn projection_tree(projection: &DocumentA11yProjection) -> Option<Tre
         nodes.push(semantic.clone());
         pending.extend(semantic.children.iter().rev().copied());
     }
-    // Only validated reachable nodes enter the shared converter, in the same
-    // preorder as Turnstone's host tree. Genet owns all semantic field lowering.
     let reachable = DocumentA11yProjection::new(
         projection.revision(),
         projection.support().clone(),
@@ -81,7 +73,6 @@ pub(super) fn projection_tree(projection: &DocumentA11yProjection) -> Option<Tre
     Some(update)
 }
 
-/// Replace the spawn outline, including its now-unreachable descendants.
 pub(super) fn replace_document(
     tree: &mut uxtree::UxTree,
     root: NodeId,
@@ -103,7 +94,6 @@ pub(super) fn replace_document(
     }
     tree.nodes.retain(|(id, _)| !retired.contains(id));
     if let Some(replacement) = replacement {
-        // The document root keeps its host identity and position among siblings.
         if !tree
             .nodes
             .iter()
@@ -221,7 +211,6 @@ mod tests {
         unreachable.state.focused = true;
         let mut duplicate = semantic(2, &[]);
         duplicate.name = Some("later duplicate".into());
-        // Producer storage order need not be document traversal order.
         let source = projection(vec![
             last_visible,
             root,

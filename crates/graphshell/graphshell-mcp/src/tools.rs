@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The two tools. `mere_actions` reads; `mere_invoke` writes through the
-//! route's own intent grammar and carries the revision the caller observed, so
-//! the endpoint's stale check stays the caller's to satisfy.
-
 use chirograph::{
     CarrierError, CarrierRequestBody, CarrierResponseBody, IntentInvocation, IntentResult,
 };
@@ -81,8 +71,6 @@ impl<C: chirograph::Carrier> Server<C> {
             INVOKE if self.config.writes => self.invoke(&arguments),
             _ => return Err(RpcError::invalid_params(format!("Unknown tool: {name}"))),
         };
-        // A protocol failure stays one; everything the model can act on is a
-        // tool result with `isError`, so it can correct itself.
         let (value, is_error) = match outcome {
             Ok(done) => done,
             Err(Failure::Protocol(error)) => return Err(error),
@@ -136,7 +124,6 @@ impl<C: chirograph::Carrier> Server<C> {
         let instance = u32::try_from(number("instance")?)
             .map_err(|_| Failure::Tool("`instance` is out of range".into()))?;
         let (epoch, revision) = (number("observed_epoch")?, number("observed_revision")?);
-        // The agent's JSON, typed by intent and sent as canonical CBOR (D232).
         let json = match arguments.get("payload") {
             None | Some(Value::Null) => None,
             Some(Value::String(raw)) => Some(
@@ -172,8 +159,6 @@ impl<C: chirograph::Carrier> Server<C> {
                     "current_epoch": current_epoch.0,
                     "current_revision": current_revision.0,
                 });
-                // The engine revision the endpoint now holds, when it names one
-                // (mere:engine-split D193).
                 if let Some(engine) = current_engine_revision {
                     stale["current_engine_revision"] = json!({
                         "session": engine.session,
@@ -186,8 +171,6 @@ impl<C: chirograph::Carrier> Server<C> {
             Ok(other) => Err(Failure::Protocol(RpcError::internal(format!(
                 "expected an intent result, got {other:?}"
             )))),
-            // The endpoint's refusal (an ungranted route, a bad payload) is
-            // what the model needs to read.
             Err(CarrierError::Refused(message)) => Err(Failure::Tool(message)),
             Err(error) => Err(Failure::Protocol(RpcError::internal(self.note(error)))),
         }

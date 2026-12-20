@@ -1,11 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Recheck previously enumerated scope without rebuilding its projections.
 use super::App;
 use crate::research_records::{Binding, ScopeToken};
 
 impl App {
-    /// A status observation never serializes the held result or source bodies.
     pub(crate) fn structured_scenario_status(&self) -> serde_json::Value {
         let state = &self.research_search.structured;
         let controller = &state.controller;
@@ -58,8 +54,6 @@ impl App {
         })
     }
 
-    /// Scenario-only read of the same admitted frozen result shown by the UI.
-    /// Never runs a query or reads a store. Refuse changed scope and stale data.
     pub(crate) fn structured_scenario_observation(&self) -> Result<serde_json::Value, String> {
         use eidetic::TypedPayload;
         if self.research_search.view != super::research_search_state::View::Structured
@@ -100,8 +94,6 @@ impl App {
         }
         let bytes = result.serialize_to_bytes().map_err(|e| e.to_string())?;
         let content_manifest = eidetic::ManifestId::of_blob(&bytes);
-        // A replay does not carry a fresh accepted request; don't report a
-        // possibly stale saved_result as its selected manifest.
         let saved_manifest = if controller.accepted.is_some() && !controller.result_historical {
             controller.saved_result
         } else {
@@ -134,7 +126,6 @@ impl App {
         }))
     }
 
-    /// Completion barrier after an ordinary structured command; not a receipt.
     pub(crate) fn structured_scenario_idle_ready(&self) -> bool {
         let state = &self.research_search.structured;
         self.omnibar.open
@@ -145,8 +136,6 @@ impl App {
             && state.controller.pending.is_none()
     }
 
-    /// The authoring submit clears view_scope; only the confirmed save restores it.
-    /// The preceding Save action must itself have succeeded in the scenario.
     pub(crate) fn structured_scenario_author_save_ready(&self) -> bool {
         let state = &self.research_search.structured;
         let controller = &state.controller;
@@ -160,8 +149,6 @@ impl App {
             && controller.view_scope.as_ref().is_some_and(|scope| self.structured_scope_is_current(scope))
     }
 
-    /// Wait only for an admitted, settled result with durable current identity,
-    /// or an explicitly historical replay. Never advances product state.
     pub(crate) fn structured_scenario_result_ready(&self) -> bool {
         let Ok(value) = self.structured_scenario_observation() else {
             return false;
@@ -254,7 +241,6 @@ impl App {
         })
     }
 
-    /// Identity-only recovery token: graph enumeration may itself exceed query limits.
     pub(super) fn structured_recovery_scope(&self) -> Result<ScopeToken, String> {
         let (context, revision) = self.research.context_revision()?;
         if context.session != self.session_id {

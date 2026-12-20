@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Parser and viewer projects (mod projects MP7): what `check` asks of their
-//! components, and the calls the dispatching engine and the panes make.
-//!
-//! A parser takes the pages whose media type its `mod.toml` declares (D44), by
-//! the rule in [`ModProjectHost::route_for`] (D39). A trap drops its instance
-//! and is the project's last trap (D20); the next page attaches afresh.
-
 use inker::{DocumentTrustState, EngineDocument};
 use mod_host::{
     Diagnostic, Limits, ModKind, ParseContext, ParseFailure, ParserHost, ViewedScene, ViewerHost,
@@ -16,13 +6,11 @@ use mod_host::{
 
 use super::{ModProjectHost, Project, lock};
 
-/// One engine and its watchdog, shared by every guest instance.
 pub(super) struct GuestRuntime {
     engine: Engine,
     _watchdog: Watchdog,
 }
 
-/// A page a parser mod parsed.
 #[derive(Clone, Debug)]
 pub struct ParsedPage {
     pub document: EngineDocument,
@@ -31,11 +19,9 @@ pub struct ParsedPage {
     pub display_name: String,
     pub version: String,
     pub media_type: String,
-    /// Whether the mod holds the network grant: images on other origins load only then (D43).
     pub foreign_images: bool,
 }
 
-/// Why a parser mod produced no page; it names the mod and says why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ParseRefusal {
     pub mod_id: String,
@@ -63,10 +49,6 @@ impl ModProjectHost {
         std::fs::read(&p.component).map_err(|e| format!("{}: {e}", p.component.display()))
     }
 
-    /// What a parser or viewer component asks of the host beyond its exports:
-    /// a parser reports the media types `mod.toml` declares, a viewer reads the
-    /// graph format the host sends. Nothing is pinned yet: this is the check
-    /// that precedes admission of an edited component.
     pub(super) fn check_guest(&self, p: &Project) -> Result<(), String> {
         let bytes = Self::component_bytes(p)?;
         let engine = &self.guests()?.engine;
@@ -95,9 +77,6 @@ impl ModProjectHost {
         }
     }
 
-    /// The installed parser to hand a page of `media_type` to, if any: a project
-    /// that declares it, and, when a built-in already claims the type, one the
-    /// user turned it on for (D39).
     pub fn route_for(&self, media_type: &str, builtin_claims: bool) -> Option<String> {
         let media = mod_host::normalize_media_type(media_type)?;
         lock(&self.state)
@@ -111,8 +90,6 @@ impl ModProjectHost {
             .map(|(id, _)| id.clone())
     }
 
-    /// Parse `bytes` of `media_type` with the project that routes it. `address`
-    /// is the page's, `engine_id` becomes its source (`mod:<id>`).
     pub fn parse_page(
         &self,
         id: &str,
@@ -182,7 +159,6 @@ impl ModProjectHost {
         }
     }
 
-    /// A viewer project's scene of `graph` (`mere.graph-snapshot-and-facets/json`).
     pub fn view_graph(&self, id: &str, graph: &[u8], width: f32) -> Result<(String, ViewedScene), String> {
         let mut state = lock(&self.state);
         let p = state.projects.get_mut(id).ok_or_else(|| format!("no mod project {id}"))?;
@@ -210,9 +186,6 @@ impl ModProjectHost {
                 Ok((title, scene))
             },
             Err(failure) => {
-                // A trap and a refusal reach the row alike (MP7b, D52): its last trap and its
-                // failure. The row is the project's, so it says the cause; the pane's text, which
-                // has no row around it, also names the mod.
                 if failure.drops_instance() {
                     p.viewer = None;
                 }
@@ -223,23 +196,18 @@ impl ModProjectHost {
         }
     }
 
-    /// Remember how the page at `address` was parsed, for the status line and
-    /// the inspector (D41).
     pub fn note_parsed(&self, address: &str, short: String, detail: String) {
         lock(&self.notes).insert(address.to_string(), (short, detail));
     }
 
-    /// The status line's few words on how the page at `address` was parsed by a mod.
     pub fn parse_note(&self, address: &str) -> Option<String> {
         lock(&self.notes).get(address).map(|(short, _)| short.clone())
     }
 
-    /// The inspector's full account of the same.
     pub fn parse_detail(&self, address: &str) -> Option<String> {
         lock(&self.notes).get(address).map(|(_, detail)| detail.clone())
     }
 
-    /// Turn a claimed media type on or off for a parser project (D39).
     pub fn set_claimed(&self, id: &str, media_type: &str, on: bool) -> Result<(), String> {
         self.with(id, |p, _| {
             if p.kind != ModKind::Parser {

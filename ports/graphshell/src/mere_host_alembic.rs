@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Workshop proposals enter the existing Graphshell owner, never another writer.
-
 use athanor::alembic::workshop::{Acceptance, Owner, Passage, Proposal, Receipt};
 use athanor::workshop_destination as destination;
 use graphshell_host::mere_host::{MereHost, MereHostError};
@@ -14,13 +6,8 @@ use kernel::time::wall_clock_now;
 use mere::model::author::Author;
 use servitor::AuthorityProvider;
 
-/// The alembic workshop's owner operations over [`MereHost`] (engine split
-/// D94): app code over the host's public interface.
 #[allow(async_fn_in_trait)]
 pub trait WorkshopHost {
-    /// The workshop creates a recorded graph only when the store has never
-    /// held a session. Replace the unpersisted empty placeholder without
-    /// retiring it: saving two fresh sessions would make latest-live ambiguous.
     async fn workshop_initialize_recorded(&mut self) -> Result<(), MereHostError>;
 
     fn workshop_owner(&self) -> Owner;
@@ -41,8 +28,6 @@ pub trait WorkshopHost {
         proposed: &Proposal,
     ) -> Result<Option<Receipt>, athanor::workshop::Error>;
 
-    /// Recover both the receipt and the canonical graph after a lost storage
-    /// reply. The caller retains its sole-writer lease across this operation.
     async fn workshop_reconcile(
         &mut self,
         acceptance: &Acceptance,
@@ -59,9 +44,6 @@ pub trait WorkshopHost {
         custody_open: bool,
     ) -> Result<Receipt, athanor::workshop::Error>;
 
-    /// The independent GraphSession ledger stores a content commitment, never
-    /// the private proposal. The encrypted request facet and note share its
-    /// journal/publication transaction. This owner holds the writer lease.
     async fn workshop_reconcile_sealed(
         &mut self,
         acceptance: &Acceptance,
@@ -177,10 +159,6 @@ impl<B: pandect::graph_session::LegacyTransactionBackend + Clone> WorkshopHost f
         if !self.resident_publication() || human != acceptance.human {
             return Err(athanor::workshop::Error::Unauthorized);
         }
-        // A prior target write may have committed even when its acknowledgement
-        // was lost. Recover the canonical owner before returning its receipt;
-        // otherwise a queued duplicate could acknowledge a note absent from the
-        // live graph. Reconciliation keeps the current publication generation.
         if self.workshop_query(acceptance, proposed).await?.is_some() {
             return self
                 .workshop_reconcile(acceptance, proposed)
@@ -234,8 +212,6 @@ impl<B: pandect::graph_session::LegacyTransactionBackend + Clone> WorkshopHost f
         if record.session != self.workshop_owner().session || record.request != expected {
             return Err(Error::Conflict);
         }
-        // Reload the authoritative complete graph even when the first save
-        // committed but the caller never installed its acknowledgement.
         let Some((_, generation)) = self
             .graph_session_mut()
             .reconcile_operation(acceptance.operation)
@@ -341,8 +317,6 @@ impl<B: pandect::graph_session::LegacyTransactionBackend + Clone> WorkshopHost f
             )
             .await
             .map_err(|e| Error::Store(e.to_string()))?;
-        // Install the saved generation before checking custody again. A write
-        // admitted before lock may be durable and must not be overwritten.
         self.install_published_generation(record.generation);
         if protection.epoch() != Some(epoch) {
             return Err(Error::Unauthorized);
@@ -557,8 +531,6 @@ mod tests {
                 Some(Review::Added { .. })
             ));
 
-            // A later graph publication must not be rolled back to the older
-            // operation's generation by another duplicate acceptance.
             host.workshop_seed(vec![GraphDelta::AddNode {
                 id: Some(Uuid::from_u128(403)),
                 url: "https://public.example/later".into(),

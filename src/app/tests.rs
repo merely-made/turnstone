@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! App-spine tests: every one drives `Action` -> `update` -> `Effect` and
-//! asserts on app truth, so they read as the spine's own specification.
-
 use super::*;
 
-// Future-supplier controls: apply only after the resource-content API is
-// integrated as an exact, coordinated supplier set. These are product read
-// and recycle-label checks, not an attributed recovery receipt.
 fn resource_content_fixture() -> (App, uuid::Uuid, uuid::Uuid, uuid::Uuid) {
     use kernel::graph::apply::add_node;
     use kernel::graph::Graph;
@@ -54,8 +42,6 @@ fn resource_content_fixture() -> (App, uuid::Uuid, uuid::Uuid, uuid::Uuid) {
             );
         }
     });
-    // A raw Surface read is a deliberately broken consumer control: none of
-    // these labels was copied into either Surface's legacy tag column.
     assert!(graph.get_node(a).unwrap().tags.is_empty());
     assert!(graph.get_node(b).unwrap().tags.is_empty());
     let mut app = App::test_stub();

@@ -1,8 +1,3 @@
-# Rung 7 depth receipt, run 2 of the restore twin (REUSES run 1's profile):
-# the lens window RESTORES as a window. App::new reads windows.json and
-# reopens each live slot through the ordinary OpenWindow effect — spawned
-# truth, not painted memory. The roster pane is back in its lens, not folded
-# into the primary. Offline.
 settle 40
 key escape
 

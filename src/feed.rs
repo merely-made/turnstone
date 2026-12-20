@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable, graph-native feed subscriptions.
-//!
-//! A subscription belongs to a kept source node. The sidecar stores scheduling
-//! and duplicate-suppression state, including read state keyed by Surface ID.
-//! Host-owned Surface facets project those controls. Descriptive tags belong to
-//! the shown Resource independently of subscription and retention state.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
@@ -84,8 +71,6 @@ pub struct FeedMerge {
     pub diagnostics: Vec<String>,
 }
 
-/// The playable facts one subscribed episode carries, projected for a
-/// listening tile. Nothing here opens a feed, a cache, or a device.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FeedEpisodeProjection {
     pub feed_url: String,

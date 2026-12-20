@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The pane draws the sections it was synced with: headers and key/value
-/// rows land in the DOM under the panel's classes.
 #[test]
 fn synced_sections_reach_the_dom() {
     let mut pane = InspectorPane::new();
@@ -117,8 +112,6 @@ fn probe_resolved_clip_button_reaches_the_pane_at_receipt_size() {
     );
 }
 
-/// A click on a radio option reports the viewer intent — and the sidecar
-/// mirror round-trips (sync shows what the app persisted).
 #[test]
 fn picking_a_viewer_reports_the_intent_and_mirrors_back() {
     let mut app = App::test_stub();
@@ -141,7 +134,6 @@ fn picking_a_viewer_reports_the_intent_and_mirrors_back() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    // Resolve the livery option's centre off the laid-out DOM.
     let (x, y) = {
         let dom = pane.dom.borrow();
         let radio = dom
@@ -163,7 +155,6 @@ fn picking_a_viewer_reports_the_intent_and_mirrors_back() {
         matches!(&intents[..], [InspectorIntent::SetViewer { member: selected, viewer: Some(v) }] if v == "genet.livery" && Some(*selected) == app.graph_runtimes.focused_member()),
         "picking livery reports the pinned viewer"
     );
-    // The app applies it; a re-sync mirrors the persisted truth back.
     let member = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::SetViewerOverride {
         member,
@@ -274,8 +265,6 @@ fn focused_document_capabilities_sit_beside_the_viewer_picker() {
     );
 }
 
-/// The requested page zoom rides beside the capability, labelled as the
-/// request it is: nothing reads the effective level back yet.
 #[test]
 fn the_requested_page_zoom_is_mirrored_beside_the_capability() {
     let mut app = App::test_stub();
@@ -342,8 +331,6 @@ fn the_requested_page_zoom_is_mirrored_beside_the_capability() {
         content_lines(&pane)
     );
 
-    // A retained session answers with the level it settled on, and that
-    // rides beside the request rather than replacing it.
     app.content.note_page_zoom(
         node,
         crate::content::PageZoomFacts {

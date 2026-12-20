@@ -1,6 +1,3 @@
-# Without a remote link (no `?signal=`), the Remote session section starts
-# closed ("Remote starts collapsed") and opens by its own trigger. Showing
-# remote then shows an empty board.
 assert snap ready == true
 assert snap remote-link == none
 assert snap tools-sections == physics:open,remote:closed

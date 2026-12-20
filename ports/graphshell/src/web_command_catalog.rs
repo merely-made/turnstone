@@ -1,20 +1,10 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Command records shared by Graphshell presentation paths.
 use cambium::catalogue::{self, ids};
 use cambium::{Command, CommandSet, EffectClass};
 
-/// A shared command's label: the verbs other hosts offer too take the
-/// catalogue's id and name, and keep the page's surface (SE50).
 fn shared(id: &str) -> &'static str {
     catalogue::label(id).expect("a catalogue id")
 }
 
-/// The commands the page offers through its menu, by surface.
 pub(super) fn page_commands() -> CommandSet {
     let mut set = CommandSet::new().with_defaults([
         ids::VIEW_ZOOM_IN,
@@ -114,7 +104,6 @@ pub(super) fn page_commands() -> CommandSet {
                 | "load-practice-projection"
                 | "reopen-practice-projection"
                 | "invoke-action" => EffectClass::ExternalEffect,
-                // The remaining host-owned verbs edit or navigate the projection/view.
                 "select-web"
                 | "pan-left"
                 | "pan-right"

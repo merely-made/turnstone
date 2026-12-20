@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Value-facing settings publication shared with the shell.
-
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -17,9 +9,6 @@ use crate::settings_provider::{ApplicationSettingsProvider, SharedApplicationSet
 
 use super::ChromeSettings;
 
-/// A cloneable live projection owned by the shell. The provider publishes only
-/// after it has persisted a successful write, so consumers cannot observe a
-/// value that failed to reach the application owner.
 #[derive(Clone)]
 pub struct LiveSettingsHandle(Rc<RefCell<LiveSettingsState>>);
 
@@ -58,7 +47,6 @@ impl LiveSettingsHandle {
         })))
     }
 
-    /// Build a shell-facing handle around the actual provider owner.
     pub(crate) fn from_provider(provider: ApplicationSettingsProvider) -> Self {
         let handle = Self::new(provider.settings());
         let owner = SharedApplicationSettingsOwner::new(provider);
@@ -68,8 +56,6 @@ impl LiveSettingsHandle {
         handle
     }
 
-    /// Attach once to the provider-backed owner. Reuse it for another pane
-    /// only when both panes address the same data root.
     pub(crate) fn owner_for(
         &self,
         provider: &ApplicationSettingsProvider,
@@ -176,8 +162,6 @@ impl LiveSettingsHandle {
     pub(crate) fn publish_provider(&self, provider: &ApplicationSettingsProvider) {
         let mut state = self.0.borrow_mut();
         let mut next = ChromeSettings::from_provider(provider);
-        // Library refresh and unrelated setting writes must keep the applied
-        // definition, even when an editor saved new bytes under the same id.
         if state.catalog_applied {
             next.theme_id = state.snapshot.theme_id.clone();
             next.theme_mode = state.snapshot.theme_mode.clone();

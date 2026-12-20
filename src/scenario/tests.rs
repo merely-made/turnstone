@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -171,7 +168,6 @@ fn touch_is_a_typed_step() {
 
 #[test]
 fn env_substitution_expands_at_parse_time_backslashes_and_colons_intact() {
-    // SAFETY: test-local env var, no other test in this process reads it.
     unsafe { std::env::set_var("TURNSTONE_TEST_EXCHANGE", "C:\\t\\exchange") };
     let steps = parse("type ${TURNSTONE_TEST_EXCHANGE}\\demo.place-card.json").unwrap();
     unsafe { std::env::remove_var("TURNSTONE_TEST_EXCHANGE") };

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -34,8 +31,6 @@ fn warm_reopen_with_intact_artifact_receipt_demotes_saved_when_owning_attachment
         CapturePhase::Recoverable
     );
     app.take_events();
-    // The actor verified its artifact receipt; the app must independently
-    // reject the now-missing owning attachment despite prior in-memory Saved.
     app.apply_update(Update::SourceCaptureRevalidated {
         capture_generation: app.source_capture_generation,
         request: request.clone(),
@@ -101,8 +96,6 @@ fn warm_reopen_cannot_retain_saved_when_inventory_fails_or_the_store_never_answe
                 }
             )));
         }
-        // No inventory event models an unavailable store; neither that absence
-        // nor a global inventory error can retain the old Saved qualification.
         assert_eq!(
             app.source_captures[&request.id].phase,
             CapturePhase::Recoverable
@@ -303,10 +296,6 @@ fn source_capture_save_process_boundary_worker() {
                 .session_dir()
                 .join(pandect::session_graph_store::GRAPH_FILE)
                 .to_path_buf();
-            // Model a process exit after the exact candidate sidecar became
-            // durable but before the matching graph envelope. The current
-            // writer validates the existing graph before starting that pair,
-            // so this crash boundary must be seeded explicitly in the fixture.
             let candidate = app.graph_runtimes.facets().clone();
             pandect::save_node_facets(&app.session_dir(), &candidate).unwrap();
             let blocked = crate::session_persistence::BlockedReplacement::new(&blocked);

@@ -1,25 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Frozen Projection pane: the disclosed scene as navigable semantics.
-//!
-//! Turnstone is the endpoint the graphshell wire was proven against, and
-//! `remote_projection::disclose_scene` is the exact scene a remote peer is
-//! served. This pane freezes that scene through
-//! `graphshell_client::frozen::FrozenScene` and shows the result in cambium
-//! chrome: every instance by name, every relation named at both ends, the
-//! WAI-style summary, and the placement-satisfaction line when there is one.
-//!
-//! Two jobs at once, deliberately. It is the first host surface for the frozen
-//! realization, which makes it the thing a probe scenario can finally drive;
-//! and it is satisfaction in host chrome, read off the scene rather than
-//! recomputed. Names come from `node_display_label`, the same label the
-//! endpoint's presentation plane sends, so the frozen form and the remote
-//! peer agree about what things are called.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -76,8 +54,6 @@ fn frozen_projection_pane_view(state: &FrozenProjectionPaneState) -> FrozenProje
             .attr("data-frozen-summary", ""),
     ));
     if let Some(line) = &state.satisfaction {
-        // C1's chrome line: spoken only when a hold exists, because a scene
-        // with nothing pinned has nothing to satisfy.
         rows.push(Box::new(
             el::<_, FrozenProjectionPaneState, ()>("div", text(line.clone()))
                 .attr("class", "list-row muted")
@@ -86,7 +62,6 @@ fn frozen_projection_pane_view(state: &FrozenProjectionPaneState) -> FrozenProje
     }
 
     for instance in &frozen.instances {
-        // The carried identity a probe drives by, and the name a reader hears.
         rows.push(Box::new(
             el::<_, FrozenProjectionPaneState, ()>(
                 "div",
@@ -145,13 +120,11 @@ fn wrap(
     )
 }
 
-/// Retained panel over the frozen realization of the disclosed scene.
 pub struct FrozenProjectionPane {
     dom: DomHandle,
     runner: FrozenProjectionPaneRunner,
     scroll: crate::ui::PaneScroll,
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -244,11 +217,6 @@ impl FrozenProjectionPane {
         }
     }
 
-    /// Rebuild the frozen realization from the live graph.
-    ///
-    /// Same recipe the endpoint serves a remote peer, frozen with the same
-    /// display labels the presentation plane sends. Rebuilt on sync because the
-    /// graph is the truth and this pane is a reading of it, not a copy.
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
         let graph = app.graph_runtimes.graph();
         let scene = crate::remote_projection::disclose_scene(

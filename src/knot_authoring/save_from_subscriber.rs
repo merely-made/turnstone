@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[allow(clippy::too_many_arguments)]
@@ -46,9 +43,6 @@ pub(super) fn save_from_subscriber(
     );
     match result {
         Ok(IntentResult::Accepted) => {
-            // A guarded, identical Save is accepted without publishing a
-            // revision. Waiting for a notice would either reject that success
-            // or consume the next unrelated writer's notice.
             let refresh = if unchanged {
                 Ok(binding)
             } else {

@@ -7,7 +7,6 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="co_op.css">
   <style>
-    /* Revocation is a founder action. */
     body:not([data-peer-role="founder"]) #revoke { display: none; }
   </style>
 </head>
@@ -53,7 +52,6 @@
   <script type="module" src="loader.js"></script>
   <script type="module" src="co_op.js"></script>
   <script type="module">
-    // Lifecycle verdict, read from the Rust status co_op.js writes into the evidence block.
     const evidence = document.getElementById("evidence");
     const verdict = document.getElementById("lifecycle-status");
     new MutationObserver(() => {
@@ -63,7 +61,7 @@
         const reason = service.lifecycle_reason ? ` · ${service.lifecycle_reason.replace(/^[^:]*:\s*/, "")}` : "";
         verdict.textContent = `Lifecycle: ${service.lifecycle.replace("_", " ")} · store clock ${service.now_ms} ms${reason}`;
         document.body.dataset.lifecycle = service.lifecycle;
-      } catch { /* evidence is not yet status JSON */ }
+      } catch { }
     }).observe(evidence, {childList: true, characterData: true, subtree: true});
   </script>
 </body>

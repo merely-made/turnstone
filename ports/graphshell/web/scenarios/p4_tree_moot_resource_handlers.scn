@@ -1,4 +1,3 @@
-# product+moot-resources; compiled native handler owner with marker-owned redb state.
 assert snap community-readings == 2
 remember source
 click role:button @id=community-1-resource-1
@@ -11,7 +10,6 @@ remember selected
 click role:button @id=community-1-resource-RetainCopy
 wait 3000
 assert snap community-1-outcome == accepted
-# An accepted action receipt does not manufacture custody in the old read.
 assert snap community-1-retained == false
 click role:button @id=community-1-refresh
 wait 3000

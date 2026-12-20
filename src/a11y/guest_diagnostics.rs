@@ -1,14 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's product policy for foreign diagnostic receipts.
 use cambium_winit_a11y::guest::ForeignA11y;
 use uxtree::lint::ADVERTISED_ACTIONS;
 
 use super::protected_nodes::protected_nodes;
 
-/// Persist identities and topology by default; page text needs an explicit
-/// public-fixture opt-in. Password nodes and their descendants stay redacted.
 pub(crate) fn publication_diagnostic(
     forest: &ForeignA11y,
     public_fixture: bool,
@@ -53,8 +47,6 @@ pub(crate) fn publication_diagnostic(
     })
 }
 
-/// Actual labels/values from the successful composed frame. The caller
-/// must opt into known public fixture content before observing these.
 pub(crate) fn published_text(forest: &ForeignA11y) -> String {
     forest
         .published_surfaces()

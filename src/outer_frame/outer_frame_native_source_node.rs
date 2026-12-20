@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OuterFrame {
-    /// Resolve a producer to its actual retained aperture. Inline Workbench
-    /// bodies supply their source identity; graph/inset sources use the existing
-    /// native hole in the shared Frisket tree.
     pub(crate) fn native_source_node(
         &self,
         app: &crate::app::App,
@@ -57,8 +51,6 @@ impl OuterFrame {
             },
             _ => Vec::new(),
         };
-        // A source UUID and rectangle are never appearance authority. Equal
-        // overlapping appearances retain distinct roles; ambiguity is refused.
         (candidates.len() == 1).then(|| candidates[0])
     }
 
@@ -93,9 +85,6 @@ impl OuterFrame {
             y,
         )?;
         let dom = self.controls.dom.borrow();
-        // Body widgets share the tab-bar vocabulary (including numeric
-        // data-tabkey values). Their controls belong to the retained runner,
-        // even when an ancestor or descendant resembles frame furniture.
         if cambium::slot_kind(&*dom, hit).is_none() {
             if let Some(id) = cambium::close_target(&*dom, hit) {
                 return Some(HeaderHit::Close(id));
@@ -104,10 +93,6 @@ impl OuterFrame {
                 return Some(HeaderHit::Tab(id));
             }
         }
-        // Keep the layout seam narrow while admitting a comfortable pointer
-        // band on either side. Only a divider in the hit's own split may win:
-        // a floating pane covering a seam must keep its input. Reverse walk
-        // order gives nested dividers precedence at intersections.
         let hit = self
             .controls
             .order()
@@ -142,7 +127,6 @@ impl OuterFrame {
             return None;
         };
         let mut parent = dom.parent(hit)?;
-        // Divider targets can be descendants. Find the containing split box.
         loop {
             if attr(&dom, parent, "class")
                 .is_some_and(|s| s.split_whitespace().any(|c| c == "frisket-split"))
@@ -167,8 +151,6 @@ impl OuterFrame {
         let row = *axis == workbench::SplitAxis::Row;
         let first = branches.first()?;
         let last = branches.last()?;
-        // Branch-to-branch gaps include authored divider width and margins;
-        // using their span also excludes split padding from distributable space.
         let gaps = branches
             .windows(2)
             .map(|pair| {
@@ -237,7 +219,6 @@ impl OuterFrame {
         }
     }
 
-    /// Explicit Ctrl-docking inspects tiled apertures beneath the dragged float.
     pub(crate) fn float_dock_target(&self, x: f32, y: f32) -> Option<workbench::FloatDockTarget> {
         if self.workspace.tiled().is_empty()
             && self

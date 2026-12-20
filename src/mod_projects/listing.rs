@@ -1,19 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! What the settings section shows: rows, unopened folders and refusals.
-
 use std::path::PathBuf;
 
 use document_host::mod_loader::capability_name;
 
 use super::{Level, ModProjectHost, lock, manifest};
 
-/// One project as the settings section shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectRow {
     pub id: String,
-    /// The manifest's display name: a viewer's pane kind is titled with it (MP7c, D63).
     pub title: String,
     pub level: Level,
     pub status: String,
@@ -27,27 +20,16 @@ pub struct ProjectRow {
     pub failure: Option<String>,
     pub attached: bool,
     pub can_build: bool,
-    /// A last passing build exists to roll back to (D30).
     pub can_rollback: bool,
-    /// Files changed since the last pass, and the component against it (D32).
     pub changes: String,
-    /// Whether the component is the last passing one (empty before a pass).
     pub component: String,
-    /// The line diff against the last pass's snapshot, capped (D29).
     pub diff: Vec<String>,
-    /// Declared capabilities and whether each is granted.
     pub capabilities: Vec<(String, bool)>,
-    /// The sites the manifest names, which a network grant covers.
     pub sites: Vec<String>,
-    /// `document`, `parser` or `viewer` (MP7).
     pub kind: String,
-    /// A parser's declared media types: whether a built-in also claims it, and
-    /// whether the user handed it to this parser (D39). Unclaimed types are the
-    /// parser's by default.
     pub media_types: Vec<(String, bool, bool)>,
 }
 
-/// The rows, and project folders in the projects directory not opened yet.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectListing {
     pub rows: Vec<ProjectRow>,
@@ -55,7 +37,6 @@ pub struct ProjectListing {
 }
 
 impl ModProjectHost {
-    /// Whether the build adapter finds a toolchain (asked once).
     pub fn toolchain_present(&self) -> bool {
         *self.toolchain.get_or_init(|| {
             std::process::Command::new(&self.cargo)
@@ -65,7 +46,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Recent refusals, newest first, then each project's last failure.
     pub fn status_lines(&self) -> Vec<String> {
         let state = lock(&self.state);
         let mut lines: Vec<String> = state.refusals.iter().cloned().collect();
@@ -80,7 +60,6 @@ impl ModProjectHost {
         lines
     }
 
-    /// Opened projects, and project folders in the directory not opened yet.
     pub fn listing(&self) -> ProjectListing {
         let state = lock(&self.state);
         let open: Vec<&PathBuf> = state.projects.values().map(|p| &p.root).collect();

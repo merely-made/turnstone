@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Omnibar arms: the one line's open/close, editing, and row selection.
-//!
-//! Editing recomputes the suggestion list against the catalog every keystroke,
-//! so what the lane offers always matches app truth.
-
 #[path = "research_row_fit.rs"]
 mod research_row_fit;
 
@@ -20,8 +9,6 @@ use crate::ui::{OmnibarMode, OmnibarState, Suggestion, recompute_suggestions_wit
 
 use super::App;
 
-/// Shortest needle the recall lane answers. One character matches most of a
-/// trail, which is noise rather than recall.
 const MIN_RECALL_CHARS: usize = 2;
 
 fn captured_page_scope(snapshot: &crate::place::OfflinePlaceSnapshot) -> (String, bool) {
@@ -56,9 +43,6 @@ fn captured_page_scope(snapshot: &crate::place::OfflinePlaceSnapshot) -> (String
 
 impl App {
     pub(super) fn recompute_omnibar_suggestions(&mut self) {
-        // Stage 1 of the palette open-lag instrument. This runs on the input
-        // edge, so the frame that presents the result cannot time it; the
-        // accumulator carries the cost forward to that frame.
         let started = std::time::Instant::now();
         let mut refit = false;
         let chrome = self.shell_chrome_config().clone();
@@ -116,10 +100,6 @@ impl App {
                 .note_suggestions(started.elapsed(), false);
             return;
         }
-        // The `>` lane reads through its menu session and the command set:
-        // the context's commands, then the kept ones, then recent ones, or
-        // every command once expanded. The other lanes take the catalog as
-        // composed.
         let actions = match self.omnibar.command_query().map(str::to_string) {
             Some(query) => self.command_rows(&query, row_limit),
             None => self.available_actions(),
@@ -151,9 +131,6 @@ impl App {
             review_extra,
         );
         if fitted_limit < row_limit {
-            // The same catalog, ranked a second time for one keystroke.
-            // Counted separately because it is avoidable by construction
-            // rather than load.
             refit = true;
             recompute_suggestions_with_limit(
                 &mut self.omnibar,
@@ -207,8 +184,6 @@ impl App {
                 Vec::new(),
             ),
         };
-        // A one-row setting must still offer a result. With more room, keep
-        // the selected scope visible above the results.
         let show_scope = row_limit > 1 || query.is_empty() || !searchable;
         if show_scope {
             self.omnibar.suggestions.push(Suggestion::Prompt(scope));
@@ -244,18 +219,12 @@ impl App {
             .unwrap_or(0);
     }
 
-    /// Re-project an open omnibar after the window changed size: how many
-    /// rows fit is viewport-derived, so a resize is a reason to recount them.
-    /// Silent when the line is closed.
     pub fn reflow_omnibar(&mut self) {
         if self.omnibar.open {
             self.recompute_omnibar_suggestions();
         }
     }
 
-    /// Recompute the rows and ask the trail port for recall when the needle
-    /// changed. Cached hits keep showing until the answer lands, so the lane
-    /// does not flicker empty between keystrokes.
     pub(super) fn refresh_omnibar(&mut self) -> Vec<Effect> {
         if self.omnibar.open && matches!(self.omnibar.mode, OmnibarMode::SavedSources) {
             let mut effects = if matches!(
@@ -272,9 +241,6 @@ impl App {
             effects.push(Effect::Redraw);
             return effects;
         }
-        // Resolve the needle FIRST: a line narrowed below the floor drops its
-        // cached hits there, and the rows must be recomputed after that drop
-        // or the lane keeps offering pages for text that is gone.
         let asked = self.pending_recall_query();
         self.recompute_omnibar_suggestions();
         match asked {
@@ -283,9 +249,6 @@ impl App {
         }
     }
 
-    /// The needle recall should answer, when it differs from the last one
-    /// asked. The `>` lane never recalls (it searches intents, not pages),
-    /// and a needle under two characters matches too much to be an answer.
     fn pending_recall_query(&mut self) -> Option<String> {
         let text = self.omnibar.text.trim().to_string();
         let eligible = self.omnibar.open
@@ -293,8 +256,6 @@ impl App {
             && self.omnibar.command_query().is_none()
             && text.chars().count() >= MIN_RECALL_CHARS;
         if !eligible {
-            // A line narrowed back to nothing stops offering pages it is no
-            // longer about.
             self.recall.clear();
             self.recall_query.clear();
             return None;
@@ -379,13 +340,9 @@ impl App {
         let mut effects = self.cancel_smolweb_conversation();
         let focus = self.focus_after_omnibar();
         self.omnibar = OmnibarState::default();
-        // Drop the recall cache with the line it answered; a reopened omnibar
-        // must not flash the last search's pages before its own answer lands.
         self.recall.clear();
         self.recall_query.clear();
         self.shell.close_omnibar();
-        // Chrome relinquishes focus to Map, or to where the pointer palette
-        // opened from.
         if self.focus == FocusTarget::Chrome {
             self.focus = focus;
         }
@@ -481,9 +438,6 @@ impl App {
         }
         let len = self.omnibar.suggestions.len();
         if len > 0 && self.omnibar_in_command_lane() {
-            // The `>` lane's highlight moves through its menu session. The
-            // omnibar always draws a highlighted row, so the session starts
-            // from it rather than from "not yet moved".
             let menu = &mut self.omnibar.menu;
             menu.selected = Some(self.omnibar.selected);
             menu.step(delta as isize, len);
@@ -495,13 +449,10 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Whether the line is in the `>` command lane.
     fn omnibar_in_command_lane(&self) -> bool {
         matches!(self.omnibar.mode, OmnibarMode::Address) && self.omnibar.command_query().is_some()
     }
 
-    /// "All commands…": the bare `>` lane shows the whole catalog until the
-    /// omnibar closes.
     pub(super) fn show_all_commands(&mut self) -> Vec<Effect> {
         if !self.omnibar.open {
             return vec![Effect::Redraw];
@@ -512,7 +463,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Keep or drop the command on the suggestion row at `index`.
     pub(super) fn toggle_keep_row(&mut self, index: usize) -> Vec<Effect> {
         match self.omnibar.suggestions.get(index) {
             Some(Suggestion::Act { label, .. }) if self.omnibar.open => {
@@ -524,8 +474,6 @@ impl App {
     }
 
     pub(super) fn omnibar_commit_row(&mut self, index: usize) -> Vec<Effect> {
-        // A row click: select that row, then the ordinary commit path
-        // (one commit vocabulary, whatever pointed at the row).
         if !self.omnibar.open || index >= self.omnibar.suggestions.len() {
             return vec![Effect::Redraw];
         }

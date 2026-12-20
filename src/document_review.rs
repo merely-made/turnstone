@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's client for the private resident review lane. Accepting a
-//! proposal is not a local edit, not a Save, and not a write to another file.
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as PACKET};
 use chirograph::{
     CarrierRequestBody, CarrierResponseBody, IntentInvocation, IntentResult, PortableCardV1,

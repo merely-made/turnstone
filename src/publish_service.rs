@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The retained private-Knot publishing service behind Turnstone's panel.
-//!
-//! The Cambium pane owns text fields and local selection. This worker owns the
-//! unlocked source handle, private tickets, revocation ledger, and carrier.
-//! It starts only for a persona-vault Knot host and uses active mDNS without a
-//! relay URL; an exported ticket remains the deliberate off-LAN fallback.
-
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
@@ -36,7 +23,6 @@ pub(super) const PROFILE_REVISION: u32 = 1;
 const DEFAULT_SHARE_HOURS: u64 = 24;
 pub(crate) const PUBLISHING_UNAVAILABLE: &str = "Private document sharing is unavailable: the document owner has not offered publication authority.";
 
-/// The owner-visible status of one source candidate.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublishCandidateView {
     pub source_document: String,
@@ -47,9 +33,6 @@ pub struct PublishCandidateView {
     pub publication: Option<PublicationId>,
 }
 
-/// One share the owner can still revoke. The raw ticket never appears here;
-/// only the most recently issued handoff is exposed once for the local owner
-/// to copy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublishShareView {
     pub id: u64,
@@ -59,7 +42,6 @@ pub struct PublishShareView {
     pub revoked: bool,
 }
 
-/// Atomically readable control-plane state for the retained Cambium pane.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublishSnapshot {
     pub status: String,
@@ -103,8 +85,6 @@ struct IssuedShare {
     revoked: bool,
 }
 
-/// A shell-owned service handle. Dropping the final handle closes its command
-/// channel and stops the private carrier with the worker thread.
 pub struct ActivePublishingService {
     commands: Option<tokio_mpsc::UnboundedSender<PublishCommand>>,
     shutdown: Option<tokio::sync::oneshot::Sender<()>>,
@@ -113,9 +93,6 @@ pub struct ActivePublishingService {
 }
 
 impl ActivePublishingService {
-    /// Start a publishing carrier on pane demand using the unlocked identity.
-    /// The service has no relay URL and activates p2panda mDNS for the
-    /// preferred same-LAN route.
     pub fn start(source: KnotPublishSource, identity: Arc<RootIdentity>) -> Result<Self, String> {
         let (commands, receiver) = tokio_mpsc::unbounded_channel();
         let (shutdown, shutdown_receive) = tokio::sync::oneshot::channel();
@@ -278,9 +255,6 @@ async fn run(
     );
     let _ = ready.send(Ok(()));
 
-    // Accepting a reader is independent from an owner pressing a panel
-    // control. Keeping this loop alive avoids cancelling a stream merely
-    // because the owner refreshed, issued, or revoked a share.
     let (serve_outcomes_send, mut serve_outcomes) = tokio_mpsc::unbounded_channel();
     let serving_host = host.clone();
     let serving_carrier = Arc::clone(&carrier);

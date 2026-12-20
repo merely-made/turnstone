@@ -1,7 +1,4 @@
-// SPDX-License-Identifier: MPL-2.0
 use wgpu_cue::webcue::*;
-/// Effective shared operations of this installed adapter, including exact
-/// refusals that the older navigation vocabulary groups together.
 pub(super) fn report() -> Result<CapabilityReport> {
     CapabilityReport::new(
         BackendIdentity { engine: "graft.servo".into(), version: Some("Servo 0.9.0".into()), platform: std::env::consts::OS.into(), build_features: vec!["wgpu-30".into(), if cfg!(target_os = "linux") { "vulkan-dmabuf".into() } else { "metal".into() }, "pre-present-graft".into()] },

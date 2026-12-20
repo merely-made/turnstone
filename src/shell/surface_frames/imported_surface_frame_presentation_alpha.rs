@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ImportedSurfaceFrame {
@@ -16,11 +13,6 @@ impl ImportedSurfaceFrame {
             #[cfg(all(feature = "scry", windows))]
             FrameSource::ScryOwned => Ok(netrender::SourceAlpha::Premultiplied),
             #[cfg(feature = "servo")]
-            // Servo aac43a3/WebRender 0.70 final composition uses
-            // ONE/ONE_MINUS_SRC_ALPHA. Grafting bb48281 only normalizes
-            // channel order/Y orientation with blend disabled; it preserves
-            // that premultiplied output. Transparent native pixels still
-            // require a headed producer acceptance receipt.
             FrameSource::ServoOwned => Ok(netrender::SourceAlpha::Premultiplied),
         }
     }

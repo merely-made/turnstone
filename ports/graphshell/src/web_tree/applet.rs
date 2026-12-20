@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graphshell's retained capsule review/reader, over its portable action gate.
-//! The JS adapter drives worker turns and fetches; it never renders the guest.
-
 use super::*;
 use cambium::{Keyed, button, lens, text_field_typed};
 use graphshell::capsule_applet::readings::Readings;
@@ -72,7 +63,6 @@ impl Pane {
         mount.revoke(power);
         let grants = mount.granted();
         self.status = format!("Revoked {power}; a new grant requires a new review");
-        // Already disclosed reading may remain visible. Further opens are gated.
         self.command("grants", json!(grants));
     }
 
@@ -116,7 +106,6 @@ fn with_pane<R>(f: impl FnOnce(&mut Pane) -> Result<R, String>) -> Result<R, JsV
     .map_err(|e: String| JsValue::from_str(&e))
 }
 
-/// Caller is the supplying host. Preparation does not run or grant the applet.
 #[wasm_bindgen]
 pub fn review_applet(
     pack_bytes: &[u8],
@@ -132,7 +121,6 @@ pub fn review_applet(
     let mount = CapsuleMount::review(pack_bytes, expected_pack_hash, component, disclosure)
         .map_err(|e| JsValue::from_str(&e))?;
     with_pane(|pane| {
-        // Only a completely verified replacement displaces the current mount.
         pane.generation += 1;
         pane.mount = Some(mount);
         pane.show_workspace = false;
@@ -149,7 +137,6 @@ pub fn review_applet(
     })
 }
 
-/// The host's local review command, distinct from the guest envelope.
 #[wasm_bindgen]
 pub fn applet_confirm(grants: &str) -> Result<(), JsValue> {
     let grants = serde_json::from_str(grants)
@@ -289,7 +276,6 @@ struct KeptCapsule {
     body: Vec<u8>,
 }
 
-/// Only the explicit host retention command writes a capsule payload.
 #[wasm_bindgen]
 pub async fn applet_keep(generation: u32, reading: u32) -> Result<bool, JsValue> {
     match keep_reading(generation, reading).await {
@@ -438,7 +424,6 @@ pub fn applet_receipt() -> Result<String, JsValue> {
     })
 }
 
-/// Local view curation changes neither publication nor retention.
 #[wasm_bindgen]
 pub fn applet_select_reading(reading: Option<u32>) -> Result<(), JsValue> {
     with_pane(|pane| {

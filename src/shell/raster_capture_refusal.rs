@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn raster_capture_refusal(
     failure: genet_render_host::RasterizeFailure,
     generation: u64,

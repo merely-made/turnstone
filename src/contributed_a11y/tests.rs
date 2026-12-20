@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use accesskit::{Action, Node, Tree, TreeId};
 
@@ -206,8 +203,6 @@ fn queued_old_admission_cannot_activate_a_current_runner_control() {
     let node = pane.session().root();
     let generation = pane.generation();
     assert_ne!(old_generation, generation);
-    // Resolve the old local control to the current arena deliberately:
-    // generation, rather than differing NodeId arenas, must reject it.
     let queued = ContributedA11yRoute {
         pane: spec.id,
         generation: old_generation,

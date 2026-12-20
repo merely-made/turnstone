@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use eidetic::{PayloadSealer, Store};
 
@@ -314,7 +312,6 @@ fn native_redshank_export_keeps_body_and_timed_target_distinct() {
     assert!(!root.path().join(STORE_DIR).join("playback").exists());
 }
 
-/// Fresh process receipt driven by the fixture runner, never a live profile.
 #[test]
 #[ignore]
 fn custody_process_roundtrip_fixture() {

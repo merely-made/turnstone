@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The workbench's cells as observation strings: each cell's tab labels (the
-/// node's display label off graph truth) joined by `|`, `*` on the active tab.
 pub fn workbench_cells(app: &App) -> Vec<String> {
     let label_of = |member: uuid::Uuid| -> String {
         app.graph_runtimes

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {parseArgs}=require('node:util');
 const {release}=require('./release.cjs');
@@ -39,7 +33,6 @@ for(const [p,h]of Object.entries(candidate.source_sha256)){const source=path.res
 for(const [p,h]of Object.entries(candidate.package_sha256)){const source=path.resolve(base,p);assert.ok(inside(source,base));assert.equal(hash(source),h,'Package drift: '+p);}
 fs.mkdirSync(path.dirname(out),{recursive:true});fs.mkdirSync(out);
 fs.writeFileSync(path.join(out,'input.json'),JSON.stringify({source:candidate.source,candidate_sha256:hash(path.join(base,'candidate.json'))},null,2));
-// The caller owns an unlocked headed lane. This driver does not unlock consoles.
 let browser,context,server,page;const runs=[],errors=[],messages=[];let timeout;
 async function main(){
   server=http.createServer((req,res)=>{const rel=decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\//,'');const p=path.resolve(web,rel||'workspace.html');if(!p.startsWith(web+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json','.ttf':'font/ttf'})[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res);});
@@ -60,7 +53,6 @@ async function main(){
   await mount();
   const adapter=await page.evaluate(async()=>{const a=await navigator.gpu.requestAdapter();return a?{vendor:a.info.vendor,architecture:a.info.architecture,device:a.info.device}:null;});
   assert.ok(adapter&&/amd|ati|radeon/i.test(JSON.stringify(adapter))&&!/swiftshader|llvmpipe/i.test(JSON.stringify(adapter)),'Real AMD adapter required');
-  // Public shell controls expose the original Forme scenario's editing surface.
   fs.writeFileSync(path.join(out,'mounted.json'),JSON.stringify(await page.evaluate(()=>({semantic:window.graphshellSemanticTree(),html:document.querySelector('graphshell-tree').outerHTML})),null,2));
   const entry=await run('wide-entry',shellSetup+'assert snap source == saved graph\nassert snap shell-projection == Map\nremember entry\nsettle 3\ncapture instrument_wide_entry\n');
   const scene=entry.scenario.result.saved_graph.session;assert.ok(scene);

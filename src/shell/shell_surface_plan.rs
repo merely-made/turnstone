@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -62,12 +59,6 @@ impl Shell {
         }
     }
 
-    /// The current surface plan, from app truth plus the window size. The one
-    /// place render and input agree on which surfaces exist and where, so a
-    /// pointer always hits exactly what the last frame drew. The base layer is
-    /// the frisket pane tree (rung 5 slice C): the Orrery leaf is the canvas,
-    /// every other leaf a pane. Content insets over the canvas; chrome sits on
-    /// top.
     pub(super) fn surface_plan(&self) -> Vec<crate::surface::Surface> {
         let frame = self
             .app
@@ -91,30 +82,16 @@ impl Shell {
         )
     }
 
-    /// A pane's `PaneContent`, looked up from the frisket tree by id.
     pub(super) fn pane_content(&self, id: crate::panes::PaneId) -> Option<PaneContent> {
         self.app.pane_content(id).cloned()
     }
 
-    /// A pane's display label, looked up from the frisket tree by id.
     pub(super) fn pane_label(&self, id: crate::panes::PaneId) -> String {
         self.pane_content(id)
             .map(|content| pane_display_label(&content))
             .unwrap_or_default()
     }
 
-    /// Click the list-pane (Trail/Roster) row whose text contains `substr`
-    /// (scenario `click-row`). The shell owns the pane rects and rows, so it
-    /// resolves the row's window position and delivers a real click through the
-    /// shared pointer path — a receipt names a row by text, not pixels.
-
-    /// A pane click's resulting Actions, by kind — the cambium round trip
-    /// (hit-test the runner's DOM, dispatch, convert what bubbles) packaged
-    /// for any window. Lens windows drive this; the primary press arm carries
-    /// its own copy of these round trips today (collapsing it here is a
-    /// follow-on simplification). Side-mirrors happen here (roster_tab, the
-    /// gloss Expand focus, Trail's not-yet-wired Recover note); durable
-    /// intents come back as Actions for the caller to lower.
     pub(super) fn pane_click_actions(
         &mut self,
         pane_id: crate::panes::PaneId,
@@ -207,7 +184,6 @@ impl Shell {
                             crate::swatch_pane::SwatchIntent::Activate(
                                 crate::swatch_pane::SwatchActivate::Switch(id),
                             ) => out.push(Action::SelectScopeMere(id)),
-                            // A composed Removed row: recover by ORIGINAL id.
                             crate::swatch_pane::SwatchIntent::Activate(
                                 crate::swatch_pane::SwatchActivate::Recover(id),
                             ) => out.push(Action::RecoverDeletedNode(id)),
@@ -502,14 +478,10 @@ impl Shell {
         frame
     }
 
-    /// Publish each retained change on its event frame, including the frame
-    /// that settles into idle. Observation uses this same composed forest.
     pub(super) fn push_a11y_tree(&mut self) {
         self.sync_content_placements();
         self.drain_surface_accessibility();
-        // One plan serves the whole publication; nothing below changes it.
         let plan = self.surface_plan();
-        // All losing native parents detach before any destination attaches.
         let current = self.window_foreign_a11y_placements_with(0, plan.clone());
         if self
             .a11y_surface_layout

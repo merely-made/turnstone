@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native, local presentation of a graph disclosed through an invitation.
-
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -40,8 +35,6 @@ const CSS: &str = "
 .graph-coop-guest-controls .coop-panel label { flex: 1 1 calc(50% - 4px); min-width: 0; }
 ";
 
-/// The files are selected on the command line and held only for this process.
-/// A saved pane source carries neither their paths nor their contents.
 #[derive(Clone)]
 pub(crate) struct Visit {
     pub(crate) invitation: PathBuf,
@@ -439,7 +432,6 @@ impl RetainedSurfaceSession for Session {
     }
 
     fn availability(&self) -> SurfaceAvailability {
-        // The transport's status lives in the view so Reconnect stays usable.
         SurfaceAvailability::Available
     }
 

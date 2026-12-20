@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pure pane, context, and space-blueprint authority.
-//!
-//! This is the migration target for the legacy [`super::FrisketLayout`]. It is
-//! deliberately rendering-free: hosts may project it onto Turnstone's mixed-
-//! surface compositor, Genet's `TileTree`, or a receipt without changing truth.
-
 use std::collections::{HashMap, HashSet};
 
 use incipit::forme::{FormeRef, GraphMemberId};
@@ -55,8 +43,6 @@ string_id!(PaneConfigSchemaId);
 string_id!(PaneViewSchemaId);
 string_id!(SourceSchemaId);
 
-/// A schema-owned encoded pane configuration. The pane definition, not the
-/// space model, owns defaults, validation, and decoding for `payload`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaneConfig {
     pub schema: PaneConfigSchemaId,
@@ -64,8 +50,6 @@ pub struct PaneConfig {
     pub payload: Value,
 }
 
-/// Pane-local mutable state. Each pane definition decides which fields, if
-/// any, are copied into a saved blueprint.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaneViewState {
     pub schema: PaneViewSchemaId,
@@ -79,8 +63,6 @@ pub struct SerializedSource {
     pub payload: Value,
 }
 
-/// A fixed content authority. Pane kind remains independent: Graph and
-/// Workbench panes may both refer to a Forme while projecting it differently.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum SourceRef {
     Graph(GraphId),
@@ -132,8 +114,6 @@ pub struct PaneContext {
     pub session: Option<SessionId>,
 }
 
-/// Durable pane instance description. It carries intent, never a retained
-/// widget, surface, graph runtime, or Forme runtime.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaneSpec {
     pub id: PaneId,
@@ -143,8 +123,6 @@ pub struct PaneSpec {
     pub config: PaneConfig,
 }
 
-/// Live pane state keyed by `PaneId`. The retained renderer joins this record
-/// at A1; it does not become part of the serializable [`PaneSpec`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaneRecord {
     pub spec: PaneSpec,
@@ -189,9 +167,6 @@ pub enum LayoutNode {
     },
 }
 
-/// A stable path through a [`LayoutNode`] tree. Unlike the retired binary
-/// `SplitPath`, each step names both the container kind and child ordinal, so
-/// a divider drag can address an N-ary split without inventing fake panes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LayoutPathStep {
     Split(usize),
@@ -209,10 +184,6 @@ pub struct RelativeRect {
     pub height: f32,
 }
 
-/// Physical limits applied after a floating pane's proportional rectangle is
-/// resolved against its current window. Fractions preserve intent on resize;
-/// these pixel bounds prevent a useful pane from becoming too small or too
-/// large for its controls.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FloatSizeConstraints {
     pub min_width: f32,
@@ -225,8 +196,6 @@ pub struct FloatSizeConstraints {
 pub struct FloatingPane {
     pub pane: PaneId,
     pub rect: RelativeRect,
-    /// Pixel constraints alongside the proportional `rect`. `default` keeps
-    /// A0/A4 layouts readable while the format remains pre-alpha.
     #[serde(default)]
     pub constraints: FloatSizeConstraints,
     pub z: u32,
@@ -234,13 +203,8 @@ pub struct FloatingPane {
     pub visible: bool,
 }
 
-/// A float's destination inside its own space. It is a station relocation:
-/// the moved pane keeps its spec and `PaneId`, so retained runner state never
-/// has to be copied or reconstructed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FloatDockTarget {
-    /// Use an empty tiled root. Refused when the space already has tiled
-    /// content, because replacing a tree would silently orphan panes.
     TiledRoot,
     Beside {
         target: PaneId,
@@ -284,8 +248,6 @@ pub struct NormalizationPolicy {
     pub prune_unknown_panes: bool,
 }
 
-/// One OS-window composition. Pane specs are stored beside their one tiled or
-/// floating station; graph/Forme/Workbench truth remains elsewhere.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SpaceBlueprint {
     pub id: SpaceId,

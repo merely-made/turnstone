@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Evidence at the product's actual Genet calls and native queue submission.
-//! This reports executed work, never inferred work or physical presentation.
-
 use cambium::composition_scheduler::MutationRecord;
 use cambium::reactive_diagnostics::{
     CauseRelation, DiagnosticDetails, DiagnosticKind, DiagnosticReason, Producer, ProducerRef,
@@ -36,26 +30,18 @@ struct FrameState {
     omitted: usize,
     outputs: Vec<ProducerRef>,
     submitted: bool,
-    /// The window frame's last stage, carried across its work scopes so that
-    /// preparation's style/layout and the later scene's paint stay linked.
     window_work: Option<(ProducerRef, DiagnosticKind)>,
 }
 
-/// A window-scoped render attempt. Dropping an unsubmitted attempt records
-/// that outcome, including early acquisition, raster or device refusals.
 pub struct FrameScope {
     state: Rc<RefCell<FrameState>>,
     previous: Option<Rc<RefCell<FrameState>>>,
     staged: bool,
 }
 
-/// A render attempt staged for deferred native presentation. It reports its
-/// submission at the actual present, or its refusal if dropped unpresented.
 pub(crate) struct StagedFrame(Rc<RefCell<FrameState>>);
 
 impl FrameScope {
-    /// Assign an opaque identity to this actual native window lifetime. A
-    /// reused platform WindowId or lens slot cannot reuse the old identity.
     pub(crate) fn native(window: &Arc<dyn winit::window::Window>) -> Self {
         let identity = WINDOWS.with(|windows| {
             let Ok(mut windows) = windows.try_borrow_mut() else {
@@ -93,7 +79,6 @@ impl FrameScope {
                 0
             });
         let state = Rc::new(RefCell::new(FrameState {
-            // The frame bounds its own inputs, so its records name them all (D28).
             producer: Producer::new()
                 .map_err(|_| gap())
                 .ok()
@@ -114,13 +99,10 @@ impl FrameScope {
         }
     }
 
-    /// Called only after `host.queue().present(frame)` returns. Wgpu queue
-    /// submission is not a proof of a physical display or captured pixels.
     pub fn submitted(&self, surface_generation: u64) {
         submit(&self.state, surface_generation);
     }
 
-    /// Stop collecting and hand the attempt to its staged native frame.
     pub(crate) fn stage(mut self) -> StagedFrame {
         self.staged = true;
         StagedFrame(self.state.clone())
@@ -128,7 +110,6 @@ impl FrameScope {
 }
 
 impl StagedFrame {
-    /// Called only after the deferred `host.queue().present(frame)` returns.
     pub(crate) fn submitted(&self, surface_generation: u64) {
         submit(&self.0, surface_generation);
     }
@@ -233,8 +214,6 @@ pub(crate) fn mark_input_gap() {
     gap();
 }
 
-/// Transfer explicit revision references from a visible Settings owner into
-/// this window's render attempt. Hidden and foreign-window owners are omitted.
 pub fn include_mutations(records: &[MutationRecord]) {
     let Some(active) = ACTIVE.with(|slot| slot.try_borrow().ok().and_then(|v| v.clone())) else {
         return;
@@ -265,9 +244,6 @@ struct WorkState {
     window: bool,
 }
 
-/// An actual DOM/layout call scope. Only callers that own the rendered DOM
-/// enter it: an outer window frame, or a standalone Settings pane. Other UI
-/// roots do not acquire Settings causes merely because they render nearby.
 pub(crate) struct WorkScope {
     state: Option<Rc<RefCell<WorkState>>>,
     previous: Option<Rc<RefCell<WorkState>>>,
@@ -333,7 +309,6 @@ impl Drop for WorkScope {
             if state.window {
                 frame.window_work = state.last_kind.map(|kind| (last, kind));
             }
-            // A continued window stage replaces its earlier terminal output.
             let earlier = state
                 .carried
                 .and_then(|carried| frame.outputs.iter().position(|output| *output == carried));
@@ -351,8 +326,6 @@ impl Drop for WorkScope {
     }
 }
 
-/// Marks one completed call at its actual execution boundary. A retained
-/// layout hit emits no style/layout work; paint is recorded only after paint.
 pub(crate) fn completed(kind: DiagnosticKind) {
     let Some(active) = WORK.with(|slot| slot.try_borrow().ok().and_then(|v| v.clone())) else {
         return;
@@ -398,8 +371,6 @@ pub(crate) fn completed(kind: DiagnosticKind) {
             )
         )
     {
-        // Keep the preceding work as an explicit edge, preserving the
-        // style -> layout -> paint chain in addition to represented revisions.
         causes.insert(0, (CauseRelation::ProducedBy, previous));
     }
     drop(frame);

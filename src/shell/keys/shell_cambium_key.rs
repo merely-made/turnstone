@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// The key as a Cambium event with the shell's tracked modifiers.
     pub(in super::super) fn cambium_key(&self, key: &WinitKey) -> Option<cambium::KeyEvent> {
         cambium_winit::key_event_from_winit(
             key,
@@ -17,8 +13,6 @@ impl Shell {
         )
     }
 
-    /// Deliver a key or IME event to the open find field. The field's shared
-    /// key map answers; the shell only lowers what it reports.
     pub(in super::super) fn deliver_find_key(&mut self, event: cambium::KeyEvent) {
         let mut sizes = vec![(0, self.width as f32, self.height as f32)];
         sizes.extend(
@@ -35,8 +29,6 @@ impl Shell {
         self.request_redraw();
     }
 
-    /// Self-drive committed text exercises producer dispatch without claiming
-    /// a platform IME composition or physical-keyboard acceptance receipt.
     pub(in super::super) fn type_surface_text(&mut self, text: &str) -> bool {
         if let crate::surface::FocusTarget::Pane(pane) = self.app.focus {
             if !self.inline_text_in_window(self.input_window) {
@@ -84,10 +76,6 @@ impl Shell {
             && matches!(key, WinitKey::Character(s) if s.eq_ignore_ascii_case("t"))
     }
 
-    /// Deliver a key directly to a focused frame-streaming surface. Document
-    /// sessions keep their semantic scroll-key path below; a browser surface
-    /// needs the platform-style key stream itself. Escape intentionally falls
-    /// through so Turnstone retains its established blur-to-canvas behavior.
     pub(in super::super) fn deliver_surface_key(
         &mut self,
         key: &WinitKey,
@@ -139,8 +127,6 @@ impl Shell {
             .unwrap_or(false)
     }
 
-    /// IME for the focused document goes through its browsing controller,
-    /// as its keys do: Knot's editor and a page's form fields take it alike.
     pub(in super::super) fn deliver_document_ime(&mut self, ime: &winit::event::Ime) -> bool {
         if super::super::frame_keys::header_focus_in_window(
             self.outer_focus.as_ref(),
@@ -290,27 +276,13 @@ impl Shell {
             })
     }
 
-    /// Deliver an ephemeral key to the FOCUSED content session (the gesture
-    /// law, exactly as the wheel does): scroll keys scroll the page, Escape
-    /// blurs back to the canvas. Returns whether the key was consumed here, so
-    /// the caller skips the Action path. Keys that are NOT ephemeral content
-    /// keys (the durable node/nav chords) return `false` and fall through to
-    /// become Actions. Unlike the wheel this is focus-routed, not
-    /// position-routed: a page reader's keys go to the page they are reading.
     pub(in super::super) fn deliver_content_key(&mut self, key: &WinitKey) -> bool {
         let crate::surface::FocusTarget::Content { node, appearance } = self.app.focus else {
             return false;
         };
-        // The document's own controller takes the key first, so an editor,
-        // a form field or a focused link keeps it (Enter follows, Tab moves
-        // focus within the page). What it leaves falls to the scroll keys,
-        // the blur, and then the Actions.
         if self.document_key(node, key) == Some(true) {
             return true;
         }
-        // Escape blurs back to the canvas. Focus is ephemeral UI state (the
-        // press path sets it directly too), so this rides on state, not an
-        // Action.
         if matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
             self.app.focus = crate::surface::FocusTarget::Graph(self.app.default_graph_pane());
             self.request_redraw();
@@ -322,24 +294,13 @@ impl Shell {
         let moved = self
             .content_input(appearance, pelt_core::PeltInput::ScrollKey(scroll))
             .unwrap_or(false);
-        // Record the outcome for the scenario probe, and repaint when the page
-        // actually moved.
         self.content_scroll_moved = Some(moved);
         if moved {
             self.request_redraw();
         }
-        // Consumed even when the page did not move (already at the end): the
-        // key belonged to the focused page, so the canvas must not also act on
-        // it.
         true
     }
 
-    /// The whole pressed-key path, shared by winit and the scenario runner so
-    /// one description drives two runners for keys as well as pointers. Focus
-    /// decides the lane, exactly as it does for the pointer: the omnibar when
-    /// it is open, the focused content when a page holds focus, the canvas
-    /// otherwise. Ephemeral content keys (scroll, blur) are delivered inline
-    /// and consumed; everything else lowers to an Action through the spine.
     pub(in super::super) fn on_key(&mut self, key: &WinitKey) {
         self.on_key_in_window(0, (self.width, self.height), key);
     }

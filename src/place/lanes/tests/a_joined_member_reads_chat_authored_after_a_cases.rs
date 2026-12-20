@@ -1,18 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// R0 of the co-op lifecycle parity plan: does inviting a third root move
-/// the group epoch past a member who is already joined? The add's control
-/// frame travels only in the invitee's envelope, so if it rotated, the
-/// joined member could not open chat the founder authors afterwards.
-///
-/// Message 1 (before the third invite) is the positive control for chat,
-/// a shared node authored beside message 2 is the control for the
-/// connection, and a seal/open probe between the two sealed group
-/// sessions separates "never arrived" from "arrived and unreadable",
-/// because the chat lane counts only what its admission accepted.
 #[test]
 fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     let root =
@@ -53,7 +40,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     };
     let moot = binding.moot.0;
     let channel = binding.default_channel.clone();
-    // The sealed session on disk, which is what Invite reads and writes.
     let epoch_on_disk = |directory: &Path, who: &InMemoryProvider| {
         let group = load_group_session(directory, who, moot).unwrap();
         (group.current_epoch(), group.epoch_count())
@@ -61,7 +47,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     let head = |epoch: Option<[u8; 32]>| epoch.map_or_else(|| "none".to_string(), |e| hex_head(&e));
     let founded_epoch = epoch_on_disk(&host, &founder);
 
-    // A: invited through the product path, joined live over the ticket.
     let joiner_prekey = prepare_group_identity(&guest, &joiner, moot).unwrap();
     host_worker.command(PlaceWorkerCommand::Invite {
         session: host_session,
@@ -94,7 +79,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     );
     report_lanes("R0 A at initial convergence", &converged);
 
-    // Positive control: chat before the third invite reaches A and counts.
     host_worker.command(PlaceWorkerCommand::Author {
         session: host_session,
         generation: 1,
@@ -117,7 +101,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     let chat_before = lane_counters(&after_first, "commons/chat/v1");
     let graph_before = lane_counters(&after_first, COMMONS_ENCRYPTED_GRAPH_LANE);
 
-    // B: a third root invited through the product path. B never joins.
     let third_prekey = prepare_group_identity(&newcomer, &third, moot).unwrap();
     host_worker.command(PlaceWorkerCommand::Invite {
         session: host_session,
@@ -130,7 +113,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     let third_invite = expect_invited(&host_updates, "B's invitation");
     let after_b_epoch = epoch_on_disk(&host, &founder);
 
-    // Message 2, then the connection control on the graph lane.
     host_worker.command(PlaceWorkerCommand::Author {
         session: host_session,
         generation: 1,
@@ -187,8 +169,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     let chat_after = lane_counters(&last, "commons/chat/v1");
     let graph_after = lane_counters(&last, COMMONS_ENCRYPTED_GRAPH_LANE);
 
-    // Key agreement with no lane involved: the founder's sealed session
-    // seals, A's opens.
     let founder_group = load_group_session(&host, &founder, moot).unwrap();
     let joiner_group = load_group_session(&guest, &joiner, moot).unwrap();
     let probe = founder_group.seal_random(b"r0 probe").unwrap();
@@ -243,7 +223,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     );
     report_lanes("R0 A at the end of the window", &last);
 
-    // A's retained, decrypted bodies, read from its own stores.
     release(&host_worker);
     release(&guest_worker);
     let reopen_deadline = Instant::now() + Duration::from_secs(30);
@@ -291,9 +270,6 @@ fn a_joined_member_reads_chat_authored_after_a_later_invite() {
     );
 }
 
-/// Turnstone no longer derives the topic: the overlay it tags is
-/// stickleback's export, and that export is the key the lane files a
-/// frame under. If either drifts, members stop exchanging frames silently.
 #[test]
 fn the_group_key_overlay_names_the_topic_stickleback_stores_under() {
     use muniment::Backend;

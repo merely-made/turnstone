@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::action::{Action, Effect};
 use crate::place::catalogue::CatalogueAction as SiteAction;

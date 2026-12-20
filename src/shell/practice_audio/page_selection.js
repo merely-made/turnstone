@@ -1,5 +1,3 @@
-// Installed at document creation in the frame's private Turnstone world.
-// Choosing a player binds a weak reference. Capture starts from the native toolbar.
 (() => {
     if (globalThis.__turnstonePlayerSelection) return;
     let selected = null;
@@ -46,9 +44,6 @@
         ));
         if (!control) return;
 
-        // An unlabeled custom Play button is useful when it really starts a player.
-        // Scope the association to the nearest player container and require its
-        // actual play/pause transition. An unrelated button must not steal a mark.
         for (const container of path) {
             if (container === control || !container.contains(control)) continue;
             const players = container.querySelectorAll("audio,video");
@@ -78,8 +73,6 @@
     }
 
     addEventListener("pointerdown", onInput, {capture: true, passive: true});
-    // Native accessibility / keyboard activation can generate a trusted click
-    // without a preceding pointer event.
     addEventListener("click", event => {
         if (event.detail === 0) onInput(event);
     }, true);

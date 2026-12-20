@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -110,7 +107,6 @@ impl App {
         }
     }
 
-    /// Capture external reading/tab navigation as an ordinary history visit.
     pub(crate) fn record_scope_reading(&mut self, pane: PaneId, member: Uuid) {
         if self.reading.scope.restoring {
             return;
@@ -264,8 +260,6 @@ impl App {
             }
         }
         self.reading.scope.restoring = true;
-        // The Overmap cursor already names the highlighted graph. Its parent
-        // visit still identifies the map from which the picker was opened.
         let previous_graph = if origin.place.level == ScopeLevel::Overmap {
             self.reading
                 .scope

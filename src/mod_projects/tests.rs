@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::sync::Arc;
 
@@ -17,14 +14,12 @@ fn project_dir(dir: &Path) -> PathBuf {
     dir.join(PROJECTS_DIR).join("notes-mod")
 }
 
-/// `mod.toml` rewritten to declare `network`.
 fn declare_network(dir: &Path) {
     let path = project_dir(dir).join("mod.toml");
     let text = std::fs::read_to_string(&path).unwrap().replace("\r\n", "\n");
     std::fs::write(path, text.replace("capabilities = []", "capabilities = [\"network\"]")).unwrap();
 }
 
-/// The project's component swapped for one of the `alt/` fixtures.
 fn swap(dir: &Path, alt: &str) {
     let to = dir.join(PROJECTS_DIR).join("notes-mod/component.wasm");
     std::fs::copy(fixtures().join("alt").join(alt), to).unwrap();
@@ -63,7 +58,6 @@ fn reload_changes_behaviour_on_the_same_document_without_a_restart() {
     host.attach("notes-mod").unwrap();
     host.turn_blocking("notes-mod", "set", "One").unwrap();
     swap(dir.path(), "quiet.wasm");
-    // A conformant component pinned at admission is refused until re-admitted.
     assert!(host.run_fixtures("notes-mod").unwrap_err().contains("0 of 1"));
     assert_eq!(host.reload("notes-mod").unwrap(), "reloaded on the same document");
     let after = row(&host);
@@ -166,7 +160,6 @@ fn a_grant_toggle_links_net_at_the_next_reload_and_persists() {
     host.set_grant("notes-mod", "network", true).unwrap();
     assert_eq!(host.reload("notes-mod").unwrap(), "reloaded on the same document");
     assert_eq!(host.turn_blocking("notes-mod", "set", "Net").unwrap(), "turn set: applied, rev 1");
-    // The grant is in installed.json, and the same at the other level.
     let again = ModProjectHost::open(dir.path());
     assert_eq!(again.listing().rows[0].capabilities, [("network".to_string(), true)]);
     again.set_level("notes-mod", Level::Dev).unwrap();
@@ -189,7 +182,6 @@ fn a_reload_that_fails_at_activate_leaves_the_pin_on_the_running_component() {
     assert!(failed.contains("activate") && failed.contains("the old instance stays attached"), "{failed}");
     assert_eq!(host.pinned("notes-mod").unwrap(), before, "the pin names the running component");
     assert_eq!(host.turn_blocking("notes-mod", "set", "Still").unwrap(), "turn set: applied, rev 1");
-    // A good component re-admits after the failure.
     std::fs::copy(fixtures().join("starter/component.wasm"), project_dir(dir.path()).join("component.wasm")).unwrap();
     host.reload("notes-mod").unwrap();
     assert_eq!(host.pinned("notes-mod").unwrap(), before);

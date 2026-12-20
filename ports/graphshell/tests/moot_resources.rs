@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Actual admitted host mounting and event-to-owner dispatch. Semantic DOMs,
-//! signed in-memory owners; no layout/paint, persistence or transport claim.
-
 #[path = "../examples/support/moot_resources_fixture.rs"]
 mod fixture;
 use cambium::{DomHandle, GenetAppRunner, PointerClick};

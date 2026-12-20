@@ -1,31 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Transitional projection from the durable Frisket leaf payload into the
-//! blueprint station model.
-//!
-//! Frisket still owns the pre-A8 on-disk payload while A5 proves floating
-//! presentation through the live compositor.  This conversion is deliberately
-//! one-way: it supplies the first blueprint for a space at the moment a pane
-//! enters the float layer.  The blueprint then owns that space's visible
-//! stations; Frisket remains the renderer/persistence lookup until A8 replaces
-//! the legacy frame sidecar.
-
 use super::{
     ChromeBlueprint, ContextBinding, FrisketLayout, LayoutBranch, LayoutNode, NormalizationPolicy,
     PaneConfig, PaneContent, PaneId, PaneNode, PaneSource, PaneSpec, SourceRef, SpaceBlueprint,
     SpaceId,
 };
 
-/// Project a legacy pane tree into an equivalent tiled blueprint.
-///
-/// The source descriptors are conservative fixed bindings because the legacy
-/// leaf already carries its resolved graph/member payload.  Context following
-/// remains the registry's long-term format concern, not a reason to retarget a
-/// live legacy pane while it is being lifted into the float layer.
 pub fn blueprint_from_frisket(layout: &FrisketLayout) -> SpaceBlueprint {
     let mut panes = Vec::new();
     let tiled = project_node(&layout.root, &mut panes);

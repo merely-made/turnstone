@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Structured records through the existing session-bound sealed actor.
 use super::{SourceCustody, sealed_record_receipts, sealed_records, sealed_result_receipts};
 use crate::research_storage::SourceReadError as HostError;
 use eidetic::ManifestId;

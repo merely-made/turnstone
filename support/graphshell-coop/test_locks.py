@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Tests for locks.py: the note format, the disk-first rule, and ensure()."""
 import subprocess
 import tempfile
 import unittest
@@ -55,7 +48,7 @@ class Disk(unittest.TestCase):
 
     def test_a_commit_before_the_notes_gives_its_tracked_blob(self):
         none = subprocess.CompletedProcess([], 1, b'', b'no note')
-        calls = [none, none, none,  # house show, git fetch, house show again; then git show.
+        calls = [none, none, none,
                   subprocess.CompletedProcess([], 0, b'tracked', b'')]
         with tempfile.TemporaryDirectory() as tmp, mock.patch('locks.subprocess.run', side_effect=calls):
             self.assertEqual(locks.at_commit(tmp, 'abc', 'Cargo.lock'), b'tracked')
@@ -70,7 +63,7 @@ class Disk(unittest.TestCase):
     def test_ensure_writes_only_where_absent_and_the_directory_exists(self):
         with tempfile.TemporaryDirectory() as tmp, shown(SHOWN):
             Path(tmp, 'Cargo.lock').write_bytes(b'mine')
-            self.assertEqual(locks.ensure(tmp), [])  # host/ is not there; the root lock is.
+            self.assertEqual(locks.ensure(tmp), [])
             Path(tmp, 'host').mkdir()
             self.assertEqual(locks.ensure(tmp), ['host/Cargo.lock'])
             self.assertEqual(Path(tmp, 'Cargo.lock').read_bytes(), b'mine')

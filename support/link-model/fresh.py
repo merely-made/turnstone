@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Verify a new link-family qualification without rewriting historical records."""
 import argparse
 from collections import Counter
 import hashlib
@@ -15,6 +8,8 @@ import sys
 import ordinary_paths as check
 import shared_attachments as attachments
 import counted_topology as topology
+
+CLI_DESCRIPTION = """Verify a new link-family qualification without rewriting historical records."""
 
 BROWSER_SETUP = 'assert snap shell-inspector-open == false\nassert snap shell-graph-controls == false\nclick role:button Inspector\nclick role:button Panes\nclick role:button Graph controls\nsettle 10\nassert snap shell-inspector-open == true\nassert snap shell-graph-controls == true\nassert snap shell-panes-open == false\n'
 TOPOLOGY_SETUP = 'assert snap shell-inspector-open == false\nassert snap shell-graph-controls == false\nclick role:button Inspector\nsettle 10\nassert snap shell-inspector-open == true\nassert snap shell-graph-controls == false\n'
@@ -45,7 +40,6 @@ def git_blob(repo, revision, relative):
 
 
 def complete_test_scope(command, role, package, listing=None):
-    """Allow scheduling knobs, never a test-name or target filter."""
     if '--' not in command:
         check.fail('explicit libtest arguments required')
     cargo, libtest = command[1:command.index('--')], command[command.index('--') + 1:]
@@ -63,7 +57,7 @@ def complete_test_scope(command, role, package, listing=None):
             options[token] = cargo.pop(0)
         else:
             check.fail('filtered or unknown Cargo test scope: ' + token)
-    if options.get('-p', options.get('--package')) != package:  # --locked is allowed, not required: no lock is tracked.
+    if options.get('-p', options.get('--package')) != package:
         check.fail('complete package selection required')
     if role == 'canvas' and (options.get('--features') != 'canvas' or '--lib' in flags or '--no-default-features' in flags):
         check.fail('Canvas requires its full canvas-feature suite, including integration/doc tests')
@@ -160,7 +154,6 @@ def verify(root, repo):
             check.fail('test command did not leave its source clean')
         complete_test_scope(record['command'], role, package)
         listing = check.read_json(check.resolve_relative(root, inventories[role]['list_record'], 'listing', '.json'))
-        # Only the libtest arguments may differ between inventory and execution.
         if record['command'][:record['command'].index('--')] != listing['command'][:listing['command'].index('--')]:
             check.fail('test execution and inventory have different Cargo/feature scopes')
         if (passed != all_count - ignored_count or
@@ -229,7 +222,7 @@ def verify(root, repo):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument('qualification_root', type=Path)
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[2])
     args = parser.parse_args()

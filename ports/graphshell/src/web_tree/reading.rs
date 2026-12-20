@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The retained Workbench uses Pelt for content; graph actions stay with its owner.
 use super::*;
 use graphshell::retained_content::ClipExportScope;
 use graphshell::retained_content::{ContentHost, ContentProducer, ContentSlot, HeldContent};
@@ -70,7 +63,6 @@ impl Drop for MediaPlayer {
 }
 pub(super) struct Reading {
     host: ContentHost,
-    /// What the reading pane's guest pages put faces beside (iconography D3).
     mentions: std::sync::Arc<std::sync::RwLock<graphshell::retained_content::mentions::Mentions>>,
     lifecycle: mere_document_lanes::reading_lifecycle::ReadingLifecycle<
         kernel::graph::SurfaceNodeLifetime,
@@ -97,9 +89,6 @@ pub(super) struct Reading {
     pending_progress: Option<(BTreeMap<Uuid, tabard::ReadingAnchor>, f64)>,
 }
 
-/// Segmenter dictionaries fetched beside the page when reading text needs
-/// them, rather than compiled into it (Thai, Lao, Khmer and Burmese breaking;
-/// Chinese and Japanese word boundaries).
 #[derive(Default)]
 struct Dictionaries {
     requested: mere_document_lanes::SegmenterDictionaries,
@@ -112,8 +101,6 @@ impl Dictionaries {
     const SOUTHEAST_ASIAN: &str = "dictionaries/segmenter-southeast-asian.dict";
     const CHINESE_JAPANESE: &str = "dictionaries/segmenter-chinese-japanese.dict";
 
-    /// Fetch what `host`'s sessions want and nobody has asked for; hand
-    /// arrivals to the host. True when a session must lay out again.
     fn poll(&mut self, host: &mut ContentHost) -> bool {
         let arrived: Vec<_> = self.arrived.borrow_mut().drain(..).collect();
         let mut loaded = false;
@@ -293,8 +280,6 @@ pub(super) fn prepare(page: &TreePage) {
         .as_ref()
         .map(|p| p.model().members())
         .unwrap_or_default();
-    // Project only identities needed by this owner while borrowing the live
-    // graph. `tile_tree` masks candidate accesses which are absent from it.
     let (tree, projection) = {
         let canvas = page.shared.canvas.borrow();
         let graph = canvas.graph();
@@ -308,9 +293,6 @@ pub(super) fn prepare(page: &TreePage) {
             .iter()
             .filter_map(|access| {
                 let (_, node) = graph.get_node_by_id(*access)?;
-                // A removed inline body is no longer a readable source, even
-                // if the access and address survive. Clips are supplied by
-                // their immutable retained reference and need no inline body.
                 if node.body.is_none()
                     && !matches!(
                         mere_document_lanes::retained_clip::request(node.url()),
@@ -465,9 +447,6 @@ impl Reading {
             return Ok((binding.key, slot));
         }
         if self.bindings.contains_key(&member) {
-            // `ContentHost::open` has compared the complete HeldContent and
-            // rebound its Pelt session when bytes/engine/media changed. This
-            // also revokes any completion ticket minted for the old source.
             self.lifecycle.rebind(member);
             let canceled_export = self.exports.remove(&member).is_some();
             self.players.remove(&member);
@@ -492,8 +471,6 @@ impl Reading {
                 producer,
             },
         );
-        // A clip read can finish after its tab becomes hidden. Opening its
-        // retained session must not make that access visible again.
         let mut shown: Vec<_> = self
             .bindings
             .iter()
@@ -538,8 +515,6 @@ impl Reading {
         let mut changed = self.dictionaries.poll(&mut self.host);
         self.download_urls
             .retain(|_, url| js_sys::Date::now() < url.revoke_at);
-        // While a product operation owns the app asynchronously, retain the
-        // bounded answer until its actual owner is available for revalidation.
         let completed_exports: Vec<_> = self
             .exports
             .iter()
@@ -868,9 +843,6 @@ pub(super) fn clip_appearance(
     let has_binding = {
         let reading = shared.reading.borrow();
         if let Some(binding) = reading.bindings.get(&member) {
-            // A retained clip address names immutable verified content. The
-            // reconciled owner/access lease already fences this slot; reuse
-            // its handle without copying its document or media payloads.
             if binding.slot.borrow().source().address == address {
                 return Appearance::Ready {
                     key: binding.key,
@@ -982,8 +954,6 @@ fn download_clip(
         .map_err(|e| format!("Could not attach clip download: {e:?}"))?;
     anchor.click();
     anchor.remove();
-    // Give the browser time to consume its download, then release on frame,
-    // access close, source replacement or owner change. At most one per access.
     Ok(held_url)
 }
 
@@ -996,8 +966,6 @@ pub(super) enum Appearance {
         status: String,
     },
 }
-/// Bring the guest-page mentions current with the graph and the faces before
-/// a document spawns: a page reads them once, when it opens.
 fn refresh_mentions(shared: &Rc<Shared>) {
     let addresses = shared
         .canvas
@@ -1033,9 +1001,6 @@ pub(super) fn appearance(shared: &Rc<Shared>, member: Uuid, source: HeldContent)
     Appearance::Ready { key, slot, status }
 }
 
-/// Resolve an existing held source against borrowed graph bytes before
-/// allocating a new `HeldContent` byte vector. Changed content falls back to
-/// the ordinary owner open/rebind path.
 pub(super) fn appearance_parts(
     shared: &Rc<Shared>,
     member: Uuid,
@@ -1254,8 +1219,6 @@ pub(super) fn read_command(page: &mut TreePage, member: Uuid, command: cambium::
             return;
         },
     }
-    // Uses the same acknowledged workspace store without unlocking or replacing
-    // a layout draft or creating a graph edit/history entry.
     let update = pane.session.preferences_update(true, |preferences| {
         preferences.reading_preferences.set(member, value);
     });

@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Sealed capture. The write order, receipts and verification are
-//! `eidetic::capture::sealed` (memory-gates plan S6, D17); these are the sync
-//! entry points the trail actor calls, over Turnstone's types and its Fleece
-//! annotator. The caller owns a separate store and serializes access under
-//! the existing trail actor. Legacy stores are never opened here.
-//!
-//! [`content`] stays: it reads canonical text out of the annotation, which
-//! the neutral core does not expose yet.
 use super::capture_core::{FleeceAnnotator, neutral_document};
 use crate::action::StoredSourceDocument;
 use crate::content::FetchedDocument;
@@ -101,7 +90,6 @@ pub(super) fn content_for_open(
     let captured_at_ms = evidence.captured_at.0;
     let peer = fetch::peer::is_address(&admission.url);
     let title = if peer {
-        // The graph node's title can already describe a newer version of its name.
         let body = std::str::from_utf8(&raw_bytes).map_err(|error| error.to_string())?;
         gather::extract_title(&genet_static_dom::StaticDocument::parse(body))
             .unwrap_or_else(|| evidence.final_source.clone())
@@ -137,7 +125,6 @@ pub(super) fn content_for_open(
     })
 }
 
-/// Open the original HTML response behind one currently admitted annotation.
 pub(super) fn verified_response(
     store: &mut dyn eidetic::Store,
     sealer: &dyn PayloadSealer,

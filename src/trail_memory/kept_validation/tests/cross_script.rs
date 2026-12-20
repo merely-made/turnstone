@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 const REOPEN_DIRECTORY: &str = "TURNSTONE_TEST_CROSS_SCRIPT_REOPEN";
@@ -160,7 +157,6 @@ fn check_offline_reopen(score_value: &oxrdf::Literal) {
     let sealed_dir = crate::trail_memory::sealed_memory_dir(&directory);
     let mut store = FjallStore::open(&sealed_dir).unwrap();
     let html = if score_value.datatype() == oxrdf::vocab::xsd::INTEGER {
-        // Changing only the second label disconnects the score from the SHACL target.
         let other_text = PAGE.replace(
             r#""_:river","urn:survey:score""#,
             r#""_:other","urn:survey:score""#,

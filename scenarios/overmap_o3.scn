@@ -1,7 +1,3 @@
-# Overmap O3 receipt: closing a session stages it in the manifest trash (the
-# whole directory, derived removed-sessions record — no parallel bin); the
-# Trail's Removed-sessions row recovers it with identity intact and switches
-# to it. FRESH profile.
 settle 30
 key escape
 

@@ -1,19 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Rebuild the participant runtime from durable truth on adopt: every
-/// `denizen.binding` facet names a resident; the graph node's `nested` field
-/// names its borne world (structure), whose log loads from disk (or starts
-/// empty), and its authority derives from the **grant projections** in that
-/// log — the projection is the readable record, the provider the derived
-/// index, so authority is never stored twice.
-///
-/// `root` is the profile root's public key, or `None` while the identity is
-/// pending (the vault is locked). A pending rebuild adopts no certificate, so
-/// every resident fails closed, and it writes nothing: it never imports
-/// admission state, which needs a verified chain.
 pub fn rebuild(
     app_facets: &pandect::NodeFacetStore,
     graph: &kernel::graph::Graph,
@@ -61,13 +47,6 @@ pub fn rebuild(
         };
         let nested = load_nested(session_dir, &log_id)
             .unwrap_or_else(|| GraphLog::with_id(LogId::new(log_id.clone())));
-        // The AUTHORITY is the signed certificate chain (C4). Adopt what was
-        // persisted; validity is re-verified on every read, never trusted
-        // because it was stored.
-        //
-        // A projection is an audit record, never authority that can mint a
-        // replacement certificate. Missing, malformed, or re-rooted chains
-        // therefore stay refused until an owner explicitly installs again.
         let stored = load_certs(session_dir, &subject.to_hex());
         let verifies = root.is_some_and(|root| {
             let mut probe = servitor::delegation::DelegationTable::new(root);
@@ -87,8 +66,6 @@ pub fn rebuild(
         let revision = body
             .as_deref()
             .map(crate::resident_admission::body_revision);
-        // Content-derived legacy bindings must agree with the body that is
-        // actually present. A different body never inherits the old grant.
         let body_matches_subject = revision.is_some_and(|revision| revision.0 == raw);
         let binding = match (
             denizens.admissions.get(member),

@@ -1,4 +1,3 @@
-# The runner disables the protocol after the first capture and counts connections.
 settle 30
 key escape
 capture 00_before_switch

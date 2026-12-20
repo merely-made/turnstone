@@ -1,57 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! C4a's host fixture: a real Graphshell projection, served to a browser over
-//! WebRTC.
-//!
-//! Everything below the signaling is the shipping path and none of it is
-//! reimplemented here. [`serve_webrtc_join`] admits the peer over the door's
-//! link challenge and redemption proof; [`ResidentProjectionHost`] serves it
-//! through the same catalog route a peer dialling a transport would reach;
-//! [`LiveEndpoint`] is the projection whose revision moves only for the
-//! admitted intent. What this binary adds is the one thing a browser cannot
-//! do without: somewhere to post an offer.
-//!
-//! ## The signaling is deliberately the dumbest thing that works
-//!
-//! One POST carries the offer, one response carries the answer, and there is
-//! no trickle channel — the same shape `crates/probes/webrtc-ping` established
-//! at C1, for the same reason. C5 replaces it with `mer3ly.net`; until then a
-//! relay nobody authenticated is exactly what the door is designed to be
-//! carried over, so a fixture using a hand-rolled loopback HTTP server proves
-//! more about the door than a polished one would. That server now lives in
-//! `graphshell_host::signaling` (graphshell:mere-cli D5), shared with the Mere
-//! CLI; this binary adds `/nudge`.
-//!
-//! ## Run it
-//!
-//! ```text
-//! cargo run -p graphshell --features webrtc-session --bin c4_webrtc_host -- \
-//!     --bind 192.168.4.36 --advertise 192.168.4.36
-//! ```
-//!
-//! It prints the invite fragment. Paste that into the browser page, which
-//! posts its offer to `/offer` and joins.
-//!
-//! **`--advertise` is not optional in practice.** The C1 headed receipt spent
-//! a run on this: the carrier labels every inbound datagram with the *first*
-//! advertised address, so a host advertising both loopback and its LAN address
-//! attributes a browser's packets to `127.0.0.1` and the DTLS handshake times
-//! out with no useful error. Declare exactly the address the browser can
-//! reach.
-//!
-//! ## What the keys here are, and are not
-//!
-//! The host identity is generated fresh on every run from the operating
-//! system's random source (`getrandom::fill`). That is
-//! not laziness about persistence: a fixture with a hard-coded seed is a
-//! private key in a public repository, and the first person to reuse this
-//! shape in something real inherits it. A restarted fixture is a different
-//! host, its old invitations no longer verify, and that is correct.
-
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -76,11 +22,6 @@ use webrtc_carrier::native::{Answerer, CarrierConfig};
 #[cfg(feature = "distillery-chronicle-fixture")]
 use distillery::{ChronicleObserver, ChronicleRevision, ResidentReceipt};
 
-/// The source endpoint the fixture exposes through its fixed host route.
-///
-/// This is a host-side selection, never a browser-supplied route. The normal
-/// C4 live board remains the default; Chronicle is an explicit read-only W1
-/// fixture selected by the person launching the host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Endpoint {
     LiveBoard,
@@ -109,8 +50,6 @@ impl Endpoint {
     }
 }
 
-/// The only native HTTP mutation this fixture offers. Chronicle deliberately
-/// has no such path: it is a read-only observation of Distillery authority.
 #[derive(Clone)]
 enum FixtureEndpoint {
     LiveBoard(SharedLiveEndpoint),
@@ -132,14 +71,9 @@ impl FixtureEndpoint {
     }
 }
 
-/// The fixture's own network and trust anchor. Local to this process: a
-/// receipt host is its own root, which is what makes the run reproducible
-/// without a deployment behind it.
 const NETWORK: NetworkId = NetworkId([3; 32]);
 const ROOT_AUTHORITY: [u8; 32] = [7; 32];
 
-/// How long a session's delegation lives. Long enough for a headed run,
-/// short enough that a forgotten fixture stops admitting.
 const DELEGATION_TTL_MS: u64 = 60 * 60 * 1000;
 
 struct Args {
@@ -204,11 +138,8 @@ fn now_ms() -> u64 {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse().map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
 
-    // Fresh every run. See the module doc.
     let mut seed = [0u8; 32];
     getrandom::fill(&mut seed).expect("operating system random source");
-    // Not `Clone`, and rightly so — it holds the master private key. One
-    // provider, shared by reference.
     let provider = Arc::new(InMemoryProvider::from_seed(seed));
     let host_key = provider.master_public_key().to_bytes();
 
@@ -226,8 +157,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None,
     );
 
-    // One invitation for the whole run, with a use ceiling so a page reload
-    // is an ordinary thing rather than a reason to restart the fixture.
     let issue = issue_invite(
         provider.as_ref(),
         &InviteTerms::projection(
@@ -235,8 +164,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             profile,
             now_ms() + args.invite_ttl_ms,
             args.uses,
-            // The release this fixture claims to be. A claim bound by the
-            // host signature, never a grant of executable trust.
             ReleaseRefV1 {
                 manifest_blake3: [0x5a; 32],
                 publisher_key_id: [0x6b; 32],
@@ -249,9 +176,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         redemption: issue.redemption,
     }));
 
-    // The product host has one fixed endpoint route. The default C4 board
-    // retains its resumable mutation path; W1 selects Distillery's checked-in
-    // read-only Chronicle observation explicitly at launch.
     let mut catalog = ResidentEndpointCatalog::new();
     let (route, fixture_endpoint) = match args.endpoint {
         Endpoint::ResidentMere => {
@@ -272,10 +196,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
         },
         Endpoint::LiveBoard => {
-            // `register_resumable_notifying`, not `register_notifying`: the
-            // plainer registration erases resume behind a default that
-            // refuses it. One board survives all admitted sessions so a
-            // rejoining peer finds the board where the host left it.
             let board = SharedLiveEndpoint::new(LiveEndpoint::new());
             let route_board = board.clone();
             catalog.register_resumable_notifying("live", "C4 live board", move |_context| {
@@ -370,8 +290,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!();
     println!("READY — waiting for a browser offer. Ctrl-C to stop.");
 
-    // The signaling is graphshell-host's (graphshell:mere-cli D5); this
-    // fixture adds only `/nudge` and what to do with an opened channel.
     let config = SignalingConfig {
         bind: SocketAddr::new(args.bind, args.udp_port),
         advertise: args.advertise.clone(),
@@ -404,9 +322,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Load the checked-in W1 job board as a host-local, read-only observation.
-/// The board itself is not retained or mutated by Graphshell: Chronicle
-/// materializes it now and binds each admitted session in the route factory.
 #[cfg(feature = "distillery-chronicle-fixture")]
 fn distillery_chronicle_observer() -> Result<ChronicleObserver, Box<dyn std::error::Error>> {
     #[derive(serde::Deserialize)]
@@ -432,8 +347,6 @@ fn distillery_chronicle_observer() -> Result<ChronicleObserver, Box<dyn std::err
     ))
 }
 
-/// Accept the channel, run the door, and hand the admitted session to the
-/// resident host.
 async fn admit_and_serve(
     id: u64,
     answerer: Answerer,
@@ -461,9 +374,6 @@ async fn admit_and_serve(
         );
     }
 
-    // The invitation's use count is the one piece of shared state the door
-    // mutates, so it is held only across the join itself. The resident host
-    // owns the policy, revocations, live-session count, and catalog route.
     let served = {
         let mut hosted = hosted.lock().await;
         admit_webrtc_catalog(

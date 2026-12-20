@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::action::{Action, Effect};
 use crate::app::App;
 
@@ -185,8 +182,6 @@ fn opening_an_address_keeps_the_new_selection_through_pane_rendering() {
         .focused_member()
         .expect("opening an address selects its node");
 
-    // A graph frame restores pane-local state. The selection must survive
-    // that restore or the next content action has no node to target.
     app.graph_pane_frame(pane, 800, 600)
         .expect("the default pane owns the active graph");
     assert_eq!(app.graph_pane_focused_member(pane), Some(selected));
@@ -227,7 +222,6 @@ fn committed_content_navigation_grows_the_same_members_lineage() {
     assert!(effects.contains(&Effect::SaveSession));
 }
 
-/// A live node whose engine reports the control, ready to zoom.
 fn note_zoomable(app: &mut App, member: uuid::Uuid) {
     app.content.note_live(
         member,
@@ -273,8 +267,6 @@ fn page_zoom_steps_the_chromium_ladder_and_persists_the_request() {
     app.update(Action::PageZoomOut { member });
     assert_eq!(requested(&app, member), Some(0.9), "1.25 → 1.1 → 1.0 → 0.9");
 
-    // Reset CLEARS rather than storing 1.0, so the save path's empty-entry
-    // pruning can drop a node that carries nothing else.
     let effects = app.update(Action::PageZoomReset { member });
     assert_eq!(requested(&app, member), None);
     assert!(effects.contains(&Effect::ScaleContent {
@@ -322,11 +314,8 @@ fn zoom_rows_appear_only_for_a_live_engine_that_reports_the_control() {
             .collect()
     };
 
-    // Content off: no rows.
     assert!(!labels(&app).iter().any(|label| label == "Zoom in"));
 
-    // Live, but the engine says no: still no rows, and a chord aimed at it
-    // persists nothing.
     app.content.note_live(
         member,
         Some(crate::content::ContentFacts {

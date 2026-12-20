@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -315,7 +312,7 @@ fn new_session_records_its_birth_and_reopens_same_site_relations_exactly() {
         .unwrap();
     assert_eq!(stored.placement, Some(PlacementProfile::RecordedStrataV1));
     let bytes = std::fs::read(&path).unwrap();
-    drop(app); // A cold owner acquires the lease after the old owner exits.
+    drop(app);
 
     let mut reopened = App::test_stub_at(root.path().to_path_buf());
     reopened

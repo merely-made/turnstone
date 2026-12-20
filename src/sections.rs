@@ -1,51 +1,19 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The section-provider registry: named, id-addressable list sections any pane
-//! can compose (the gloss-composite design, design_docs/2026-07-20_gloss_
-//! composite_pane.md). A provider is a pure `fn(&App) -> Vec<SectionRow>` — the
-//! same currency as a swatch [`ProjectionPreset`](crate::swatch_pane::
-//! ProjectionPreset)'s `gather`, so a pane pulls presets and sections the same
-//! way. That parallel is deliberate: the swatch half's author left it as the
-//! seam for this half.
-//!
-//! Slice 1 (2026-07-22): the providers + display rows, and the Gloss pane
-//! renders them below its minimap. A row's activation (click to navigate /
-//! recover), the per-frisket-leaf config (which sections a pane shows), and the
-//! add/remove UI (the right-click palette scoped to the active pane) are the
-//! follow-on slices the design records.
-
 use crate::app::App;
 
-/// What clicking a section row means. Data, like a swatch node's activation:
-/// providers declare it and the host lowers it through the spine, so a new
-/// provider needs no handler code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SectionActivate {
     BrowseLinks(crate::swatch_pane::LinkPage),
-    /// Navigate to this url (a Recent row).
     Open(String),
-    /// Recover this removed node by its ORIGINAL id (a Removed row).
     Recover(uuid::Uuid),
 }
 
-/// One row of a composed section: its display text plus what a click does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SectionRow {
-    /// Optional producer-scoped identity for read-only inspection semantics.
-    /// The display label and row position are not identities.
     pub id: Option<String>,
     pub text: String,
-    /// `None` renders an inert row (an empty-state hint).
     pub activate: Option<SectionActivate>,
 }
 
-/// A named list-section provider. The stable `id` is what a pane's config
-/// addresses (`"recent"`, `"removed"`); `title` is the rendered header;
-/// `gather` reads app truth, pure.
 #[derive(Clone, Copy)]
 pub struct SectionProvider {
     pub id: &'static str,
@@ -53,41 +21,30 @@ pub struct SectionProvider {
     pub gather: fn(&App) -> Vec<SectionRow>,
 }
 
-/// Graph-wide recently-visited urls, newest first — the Trail's Recent section,
-/// now composable into any pane.
 pub const RECENT_SECTION: SectionProvider = SectionProvider {
     id: "recent",
     title: "Recent",
     gather: gather_recent,
 };
 
-/// The recycle bin's removed nodes (records whose node is absent from the
-/// graph) — the Trail's Removed section, composable. A recovered node is
-/// present again and derives out, exactly as in the Trail.
 pub const REMOVED_SECTION: SectionProvider = SectionProvider {
     id: "removed",
     title: "Removed",
     gather: gather_removed,
 };
 
-/// The graph's nodes, most-recently-visited first — the Roster's bucket, made
-/// composable. This is the design's own example ("a roster bucket beside the
-/// minimap"): the section a pane borrows from a pane it is not.
 pub const NODES_SECTION: SectionProvider = SectionProvider {
     id: "nodes",
     title: "Nodes",
     gather: gather_nodes,
 };
 
-/// Durable downloads, composable beside navigation in Gloss.
 pub const DOWNLOADS_SECTION: SectionProvider = SectionProvider {
     id: "downloads",
     title: "Downloads",
     gather: gather_downloads,
 };
 
-/// Optional read-only diagnostics beside the operational overview. It is not
-/// added to fresh Gloss defaults; section configuration already persists IDs.
 pub const DIAGNOSTICS_SECTION: SectionProvider = SectionProvider {
     id: "diagnostics",
     title: "Diagnostics",
@@ -118,7 +75,6 @@ fn gather_diagnostics(app: &App) -> Vec<SectionRow> {
     }
 }
 
-/// Every provider, for id lookup (the config resolves an id to its provider).
 pub const ALL: &[SectionProvider] = &[
     RECENT_SECTION,
     REMOVED_SECTION,
@@ -127,20 +83,14 @@ pub const ALL: &[SectionProvider] = &[
     DIAGNOSTICS_SECTION,
 ];
 
-/// The provider with this id, if any.
 pub fn by_id(id: &str) -> Option<&'static SectionProvider> {
     ALL.iter().find(|p| p.id == id)
 }
 
-/// Resolve a pane config's section ids to providers, in the config's order.
-/// An id this build does not know is SKIPPED, not an error: a layout written
-/// by a newer build (or one whose provider was retired) degrades to the
-/// sections that still exist rather than failing the pane.
 pub fn resolve(ids: &[String]) -> Vec<SectionProvider> {
     ids.iter().filter_map(|id| by_id(id).copied()).collect()
 }
 
-/// Downloads still being stored, for the navigation bar's indicator.
 pub(crate) fn active_downloads(app: &App) -> usize {
     let facet = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
     let facets = app.graph_runtimes.facets();
@@ -162,8 +112,6 @@ pub(crate) fn active_downloads(app: &App) -> usize {
         .count()
 }
 
-/// Durable download custody from graph facets, formerly Steward's projection.
-/// Rows remain read-only; custody and completion stay on the product spine.
 fn gather_downloads(app: &App) -> Vec<SectionRow> {
     let facet = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);
     let mut rows = app
@@ -250,9 +198,6 @@ fn gather_removed(app: &App) -> Vec<SectionRow> {
         .filter(|r| seen.insert(r.node_id))
         .map(|r| SectionRow {
             id: None,
-            // The affordance IS the label, as in the Trail: a Removed row must
-            // not read identically to the same url's Recent row, or a
-            // text-addressed click cannot tell recover from navigate.
             text: format!("Recover {}", incipit::trail::short_url(&r.url)),
             activate: Some(SectionActivate::Recover(r.node_id)),
         })
@@ -301,7 +246,6 @@ mod tests {
     fn removed_section_gathers_absent_bin_records_only() {
         let mut app = App::test_stub();
         let id = uuid::Uuid::new_v4();
-        // A record whose node is absent from the graph is a removed row.
         app.apply_update(Update::BinListed {
             records: vec![RemovedRecord {
                 node_id: id,
@@ -317,9 +261,6 @@ mod tests {
         assert_eq!(rows.len(), 1);
         assert!(rows[0].text.contains("gone.test"));
 
-        // Recovering re-mints the node under its ORIGINAL id -> present -> the
-        // section derives it away (the Trail's rule, shared). A plain open
-        // would NOT, since it mints a new id and the tombstoned one stays.
         app.update(crate::action::Action::RecoverDeletedNode(id));
         assert!((REMOVED_SECTION.gather)(&app).is_empty());
     }

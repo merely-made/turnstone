@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Forms for the focused record's advertised actions.
 use std::sync::Arc;
 
 use cambium::{Invocation, button, el};
@@ -65,8 +61,6 @@ mod generation_tests {
         assert!(generation_matches(history, history, offer_a, offer_a));
         assert!(!generation_matches(history, history + 1, offer_a, offer_a));
         assert!(!generation_matches(history, history, offer_a, offer_b));
-        // An A -> B -> A offer sequence has a fresh generation even though
-        // the visible offer tuple has returned to A.
         let offer_a_again = Uuid::new_v4();
         assert!(!generation_matches(
             history,
@@ -113,7 +107,6 @@ impl Reply {
 }
 
 impl Command {
-    /// Correlate the exact outgoing intent with its response before dispatch.
     pub(super) fn queue(
         self,
         panel: &mut MereRouteSession,

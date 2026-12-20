@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use identity::IdentityProvider;
 use servitor::delegation::DelegationTable;
@@ -13,9 +10,6 @@ fn subject() -> Subject {
     Subject::new([9u8; 32])
 }
 
-/// A table holding real root delegations for the named rings, signed by
-/// the test user. Nothing here fakes authority: an emission passes only if
-/// a signed chain verifies.
 fn authority_for(rings: &[Ring]) -> DelegationTable {
     let user = user();
     let mut table = DelegationTable::new(user.master_public_key().to_bytes());
@@ -32,9 +26,6 @@ fn authority_for(rings: &[Ring]) -> DelegationTable {
 }
 
 fn full_app_authority() -> DelegationTable {
-    // Every grantable app ring at once: host-only must resist even this.
-    // (A single "wider than any ring" grant is no longer expressible,
-    // which is the point of powers: there is nothing above them to hold.)
     authority_for(&GRANTABLE_RINGS)
 }
 
@@ -60,8 +51,6 @@ fn a_covered_emission_passes_and_an_uncovered_one_names_its_ring() {
 
 #[test]
 fn gate_management_resists_even_a_total_app_grant() {
-    // The self-escalation guard: a component confirming its own install
-    // review must be impossible under ANY authority.
     let authority = full_app_authority();
     for action in [
         Action::RevokePlaceMember { member: [7; 32] },
@@ -118,8 +107,6 @@ fn envelopes_decode_and_misfires_are_loud() {
         decode_envelope("summon-the-kraken", ""),
         Err(EnvelopeError::Unknown(_))
     ));
-    // A host-only name DECODES (so the denial downstream is exact);
-    // authority is emit_allowed's job, not the decoder's.
     assert_eq!(
         decode_envelope("confirm-install-denizen", ""),
         Ok(Action::ConfirmInstallDenizen)

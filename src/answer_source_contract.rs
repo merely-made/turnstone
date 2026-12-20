@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::panes::{PaneSource, SerializedSource, SourceRef, SourceSchemaId};
 use serde::{Deserialize, Serialize};
 pub const PANE_KIND: &str = "turnstone.answers";

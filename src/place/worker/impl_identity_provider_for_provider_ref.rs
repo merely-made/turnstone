@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl IdentityProvider for ProviderRef<'_> {
@@ -22,7 +19,6 @@ impl IdentityProvider for ProviderRef<'_> {
         self.0.attest_derived_key(salt)
     }
 
-    // Forwarded so the provider signs where it keeps the key (D92).
     fn derived_public_key(
         &self,
         salt: &[u8],

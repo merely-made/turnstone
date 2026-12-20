@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
-    // The canvas owns hover emphasis; this pane keeps only what the graph
-    // decides (selection, arriving through `state.swatch`) and the intents it
-    // has to act on.
     let swatch = graph_canvas(
         &state.swatch,
         |state: &mut SwatchState, event: GraphCanvasEvent<Uuid>| match event {
@@ -41,7 +35,6 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
             | GraphCanvasEvent::Zoom { .. } => {},
         },
     );
-    // The swatch fills the top (its own leaf is sized to `swatch_h` in sync).
     let mut children: Vec<SwatchView> = vec![Box::new(
         cambium::el::<_, SwatchState, ()>("div", swatch).attr(
             "style",
@@ -49,8 +42,6 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
         ),
     )];
 
-    // Composed sections stack below the swatch in a scrollable column (the
-    // gloss-composite: the minimap plus, say, the recycle bin's Removed rows).
     if !state.sections.is_empty() {
         let mut section_kids: Vec<SwatchView> = Vec::new();
         for (id, title, rows) in &state.sections {
@@ -71,10 +62,6 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
                 ));
             } else {
                 for row in rows {
-                    // The row's activation rides it as DATA (the swatch node's
-                    // rule): the click handler pushes the intent the provider
-                    // declared, so a new provider needs no handler code here.
-                    // `section-row` is the probe class a receipt addresses.
                     let (tag, style) = match row.activate {
                         Some(crate::sections::SectionActivate::BrowseLinks(_)) => (
                             "button",
@@ -91,8 +78,6 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
                         .attr("data-diagnostic-id", row.id.clone().unwrap_or_default())
                         .attr("style", style);
                     let Some(activate) = row.activate.clone() else {
-                        // Inspection and other read-only sections install no
-                        // activation handler. Actions remain provider data.
                         section_kids.push(Box::new(row_view));
                         continue;
                     };

@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Versioned atomic sidecars.
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs, io, path::Path};
 const VERSION: u32 = 2;
@@ -33,8 +29,6 @@ fn read<T: DeserializeOwned>(path: &Path) -> io::Result<T> {
     }
     Ok(saved.layout)
 }
-/// Refuses `old` with no `current` beside it, and `current` at an older
-/// version. `old` beside a current file was already taken in, so it is spent.
 pub fn refuse_old_form(dir: &Path, current: &str, old: &str) -> Result<(), String> {
     #[derive(Deserialize)]
     struct Version {

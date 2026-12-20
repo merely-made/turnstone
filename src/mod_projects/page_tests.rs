@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Mods on a live Livery page (mod projects MP5b): attach copies the page, a
-//! turn reaches it through the engine, another change makes the next turn a
-//! conflict, and detaching leaves the page as the last turn made it.
-
 use super::*;
 use inker::session_engine::{DocumentSession, SessionSpawnRequest};
 use netrender::Scene;
@@ -56,7 +49,6 @@ fn a_turn_changes_what_the_page_shows_through_the_engine() {
     assert!(line.starts_with("turn set: applied, rev 1, page restyled "), "{line}");
     assert_eq!(heading(session.as_ref()), "After");
 
-    // A turn that inserts into a styled container reaches the cascade.
     let line = host.turn_page_blocking("notes-mod", "append", "", session.as_mut()).unwrap();
     assert!(line.starts_with("turn append: applied, rev 2, page restyled "), "{line}");
     let restyled: usize = line.rsplit(' ').next().unwrap().parse().unwrap();
@@ -70,7 +62,6 @@ fn a_turn_against_a_page_that_changed_underneath_is_refused() {
     host.attach_page("notes-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap();
     host.attach_page("second-mod", binding(), livery_dom(session.as_ref()).unwrap()).unwrap();
 
-    // The second mod changes the page; to the first it is a change that is not its own.
     host.turn_page_blocking("second-mod", "set", "Second", session.as_mut()).unwrap();
     let line = host.turn_page_blocking("notes-mod", "set", "First", session.as_mut()).unwrap();
     assert!(line.starts_with("turn set: page moved"), "{line}");

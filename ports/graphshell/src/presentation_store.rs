@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graph-scoped Muniment record and compare-and-replace adapter for the pure
-//! Scenograph presentation rule workspace.
 use muniment::Backend;
 use pandect::slot_guard::{self, Outcome};
 use scenograph::presentation::editor::{
@@ -146,8 +138,6 @@ impl PreparedSave {
     }
 }
 
-/// Prepare a core transition and its graph-scoped bytes as one adapter step.
-/// If encoding refuses the record, the core pending transition is failed too.
 pub fn prepare_save(
     workspace: &mut RuleWorkspace,
     graph_id: Uuid,

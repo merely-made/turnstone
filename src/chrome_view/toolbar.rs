@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cambium::catalogue::ids;
 
-/// A projection of a command in the current context. Neither the translated
-/// label nor the current page target determines toolbar identity or ordering.
 pub(super) struct Item {
     id: &'static str,
     icon: &'static str,
@@ -214,8 +209,6 @@ fn items(state: &ChromeState) -> Vec<Item> {
     items
 }
 
-/// Budget along the owning row, after platform reservations. Geometry is
-/// shared by the frame, navigation, popup and editor; never store overflow.
 pub(super) struct Row {
     pub left: f32,
     pub width: f32,
@@ -241,11 +234,7 @@ impl Row {
         } else {
             (0.0, win.w)
         };
-        // 90 compass, two 4px gaps, 30 overflow. Give the address a real
-        // editing width, even with the short trust badge. Icons are 30 + 2.
         let minimum = 90.0 + 8.0 + 30.0 + (144.0 * state.zoom).max(132.0);
-        // At 320px with a 156px native left inset only 164px remain.
-        // Give the warning and magnifier their 32px before outside gutters.
         let gutter = ((end - start - 160.0) * 0.5).clamp(0.0, 6.0);
         let room = end - start - 2.0 * gutter;
         let full = minimum + 32.0 * commands.len() as f32;

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn bookkeeping_with_existing_mouse_capture(window: u64) {
@@ -37,8 +34,6 @@ pub(super) fn bookkeeping_with_existing_mouse_capture(window: u64) {
     assert_eq!(captured_mouse(&pool), Some(SurfaceId(10)));
     events.lock().unwrap().clear();
 
-    // Both native windows record the physical press before deciding whether
-    // the host admits content delivery. Existing capture cannot admit it early.
     let bookkeeping = native_mouse_input(
         &mut pool,
         &mut buttons,

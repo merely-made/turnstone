@@ -1,4 +1,3 @@
-# Paint/label changes retain solved placement; geometry changes resolve it.
 assert title GRAPHSHELL H3 READY
 act load-practice-projection
 settle 2

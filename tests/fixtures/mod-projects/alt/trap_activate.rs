@@ -1,7 +1,3 @@
-//! A document mod whose `activate` traps: the starter's `src/lib.rs` with this
-//! `activate`. alt/trap.wasm is built from the starter project with this file as
-//! `src/lib.rs`; a reload to it fails at activation.
-
 wit_bindgen::generate!({
     path: "wit",
     world: "document-core",

@@ -1,4 +1,3 @@
-# Same profile/origin after p4_tree_field_inspection.scn, fresh page/process.
 assert snap source == saved graph
 assert snap field-inspection-fixture == true
 assert snap storage-reopened == true

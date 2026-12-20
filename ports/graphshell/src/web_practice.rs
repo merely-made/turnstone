@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A working session over disclosed source objects. Product evidence enters at
-//! the edge; the grammar places occurrences, Seiche moves a transient view,
-//! and the retained Cambium view realizes the same keyed Control records. An axis the recipe
-//! encodes from a data field is pinned on that axis, so motion never moves a
-//! card off its value there (dynamics grammar plan, G7, F28). Motion never
-//! lays out text or recompiles a recipe. The browser's native controls are a
-//! keyed realization of the very same Control records, including their
-//! rectangles.
-
 use super::window;
 use cartography::canvas::{ArrangementAction, Axes, BoardItem, PermittedActions, PhysicsBoard};
 use graphshell::{
@@ -72,8 +57,6 @@ struct SavedPractice {
 
 pub(super) struct PracticeHost {
     workspace: PracticeWorkspace,
-    /// The host dataset the page supplied (S1): the comparison's dataset and
-    /// any relationships its source disclosed.
     host: HostDatasetV1,
     definition: ProjectionDefinition,
     compiled: CompiledProjection,
@@ -94,8 +77,6 @@ pub(super) struct PracticeHost {
     focus_view: bool,
 }
 
-/// The axes `definition` encodes from data fields, declared from the
-/// encoding rather than inferred from positions.
 fn encoded_axes(definition: &ProjectionDefinition) -> Axes {
     let field = |channel: &Channel| matches!(channel, Channel::Field(f) if !f.trim().is_empty());
     Axes {
@@ -105,8 +86,6 @@ fn encoded_axes(definition: &ProjectionDefinition) -> Axes {
 }
 
 impl PracticeHost {
-    /// Open the workspace on the page's host dataset, which must carry one
-    /// Woodshed comparison; there is no built-in fallback.
     pub(super) fn new(supplied: Option<Result<HostDatasetV1, String>>) -> Result<Self, String> {
         let host = supplied.ok_or(
             "The practice workspace needs a host dataset: data-dataset-src or ?dataset=",
@@ -238,8 +217,6 @@ impl PracticeHost {
         self.accumulator_ms = 0.0;
     }
 
-    /// With motion off the board withdraws drag, so a still board holds its
-    /// cards; the pointer reads the board's advertisement (G9).
     fn sync_permitted(&mut self) {
         self.board
             .set_permitted_actions(if self.workspace.runtime().physics_enabled {
@@ -323,7 +300,6 @@ impl PracticeHost {
                     if enabled {
                         self.sync_slots(self.extent.0, self.extent.1);
                     } else {
-                        // Withdrawing drag ends one under way, as a release.
                         self.sync_permitted();
                         self.board.halt();
                         self.dragging = None;
@@ -400,8 +376,6 @@ impl PracticeHost {
         Ok(())
     }
 
-    /// Each disclosed relationship as a reader hears it: its label and the
-    /// two cards it joins.
     fn relations_spoken(&self) -> String {
         let label = |occurrence: &str| {
             self.compiled
@@ -899,7 +873,6 @@ impl PracticeHost {
         controls
     }
 
-    /// Advance the shared practice state on either host presentation.
     pub(crate) fn advance(&mut self, width: u32, height: u32, host_ms: f64) -> bool {
         self.metrics.frames += 1;
         if self.extent != (width, height) {
@@ -931,7 +904,6 @@ impl PracticeHost {
         true
     }
 
-    /// The board owns drag permission, constraints and cancellation. Hosts only route coordinates.
     pub(crate) fn board_pointer(
         &mut self,
         id: &str,
@@ -974,7 +946,6 @@ impl PracticeHost {
         self.dirty = true;
         true
     }
-    /// Endpoints from the arrangement owner, shared by both renderers.
     pub(crate) fn relation_lines(&self) -> Vec<([f32; 4], bool)> {
         let mut lines = Vec::new();
         if self.workspace.location().view != PracticeView::Relations {

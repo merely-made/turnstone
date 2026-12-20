@@ -1,12 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use super::*;
 
 impl App {
-    /// The find gate's refusing shape. An engine without page zoom never
-    /// offers the rows, so this only catches a chord or a script aimed at one.
     pub(super) fn refuse_unzoomable(&mut self, member: Uuid) -> bool {
         if !matches!(
             self.content.get(member),
@@ -41,11 +36,6 @@ impl App {
     }
 
     pub(in super::super) fn toggle_node_content(&mut self) -> Vec<Effect> {
-        // The flip targets the focused node; no focus, no-op (the
-        // caption chip tells the user what would flip).
-        // Resolve the node by MEMBER, not by URL round-trip: two
-        // nodes may share a URL (the sample graph + an open), and
-        // get_node_by_url picks arbitrarily between them.
         let Some(target) = self.browser_command_target() else {
             return Vec::new();
         };
@@ -103,7 +93,6 @@ impl App {
         effects
     }
 
-    /// Drop what was read from `node`'s page before its address loads again.
     pub(in super::super) fn forget_page(&mut self, node: Uuid) -> Vec<Effect> {
         self.saved_readers.remove(&node);
         self.link_preview = None;
@@ -111,10 +100,6 @@ impl App {
         self.invalidate_document_find_for(node)
     }
 
-    /// A live, in-flight, or failed session restarts fresh. A failure has no
-    /// shell handle, but it is still a requested content surface: leave it in
-    /// Requested so the successful replacement body spawns instead of merely
-    /// replacing the cache behind its error tile.
     pub(in super::super) fn respawn_content(&mut self, node: Uuid, url: String) -> Vec<Effect> {
         if !matches!(
             self.content.get(node),
@@ -165,7 +150,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// One committed place prompt: the typed line becomes the paired action.
     pub(super) fn commit_place_prompt(&mut self, prompt: crate::ui::PlacePrompt) -> Vec<Effect> {
         use crate::ui::PlacePrompt;
         let text = self.omnibar.text.trim().to_string();
@@ -242,9 +226,6 @@ impl App {
         fx
     }
 
-    /// Address-field navigation follows the current main view. Other graph
-    /// commands keep their independent selection and never retarget a reader.
-    /// From a focused `page`, the address replaces that page in its own node.
     pub(super) fn open_omnibar_address(
         &mut self,
         url: String,

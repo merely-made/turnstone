@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ContributedSurfaceSessions {
@@ -54,8 +51,6 @@ impl ContributedSurfaceSessions {
         Some(removed)
     }
 
-    /// Drop every session of `kind`, as its provider leaves (mod projects MP7c): a provider that
-    /// comes back admits a fresh one.
     pub fn drop_kind(&mut self, kind: &PaneKindId) {
         self.panes.retain(|_, pane| {
             let keep = &pane.pane_kind != kind;

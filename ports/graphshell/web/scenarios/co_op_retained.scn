@@ -1,4 +1,3 @@
-# Open after contributing and reopening this peer's store offline.
 assert title GRAPHSHELL H3 READY
 settle 240
 assert snap projection-executable == true

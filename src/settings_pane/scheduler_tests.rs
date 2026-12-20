@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::super::*;
 use cambium::composition_scheduler::InputVector;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
@@ -85,8 +82,6 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
     let second_shell_before = vector(&second, "chrome.shellbar.visible");
     let behavior_before = vector(&first, "behaviors.cascade_budget");
 
-    // A local edit changes only that instance's session generation. It does
-    // not poll the provider or change its captured owner revision.
     click_row(&mut first, "chrome.shellbar.visible", "toggle");
     let dirty = vector(&first, "chrome.shellbar.visible");
     assert!(local_generation(&dirty) > local_generation(&shell_before));
@@ -100,8 +95,6 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
         revision(&shell_before, "shell-chrome")
     );
 
-    // The second pane commits an unrelated settings domain through the same
-    // shared owner. Refreshing the first pane advances that dependency only.
     let behavior_revision_before_write =
         revision(&vector(&second, "behaviors.cascade_budget"), "behaviors");
     second.runner.update(|state| {
@@ -124,9 +117,6 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
         revision(&behavior_before, "behaviors") + 1
     );
 
-    // The first pane's draft survives that unrelated revision. The second
-    // pane then commits the same domain, so the first row retains the draft
-    // while its observed revision advances for guarded Apply to adjudicate.
     let shell_revision_before_write =
         revision(&vector(&second, "chrome.shellbar.visible"), "shell-chrome");
     click_row(&mut second, "chrome.shellbar.visible", "toggle");
@@ -155,8 +145,6 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
         SettingValue::Boolean(false)
     );
 
-    // User intents remain on their separate FIFO queue and are never merged
-    // with the coalescing invalidation table.
     let action = crate::action::Action::OpenThemeWorkshop;
     live.request_action(action.clone());
     live.request_action(action.clone());

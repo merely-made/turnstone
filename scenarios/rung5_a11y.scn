@@ -1,10 +1,3 @@
-# Rung 5 slice F receipt, self-driven: the accessibility projection. One
-# stitched application tree over app truth — chrome, the frisket pane
-# structure, the workbench tiling, and the live document's structural
-# outline — asserted through the same observation surface a screen-reader
-# bridge would consume. The document node DECLARES its partial capability
-# (structural outline only), per the no-placebo rule. Network-dependent
-# (example.com); run on a FRESH profile.
 settle 30
 key escape
 
@@ -14,9 +7,6 @@ act Open in tile
 settle 30
 assert content-live
 
-# The stitched tree: the pane structure names the workbench leaf, platen's
-# tiling projects its tab, the live document announces with its real title
-# and outline, and the caption chip is in the chrome subtree.
 assert node role:group workbench
 assert node role:tab Tile
 assert node role:document Example Domain
@@ -24,7 +14,6 @@ assert node role:heading Example Domain
 assert node role:link Learn more
 assert node role:label Example Domain
 
-# The omnibar joins the chrome subtree while open, carrying its live text.
 omnibar find
 type meer
 assert node role:textbox omnibar = meer

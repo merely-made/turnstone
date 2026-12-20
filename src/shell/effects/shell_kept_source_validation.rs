@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::panes::PaneId;
 use crate::saved_sources::KeptSource;
@@ -45,8 +42,6 @@ impl Shell {
                     .set_title("Choose SHACL shapes")
                     .add_filter("Turtle shapes", &["ttl"])
             };
-            // A self-drive run can supply the result of this picker. The click,
-            // admission and file validation still use the ordinary product path.
             let scenario_choice = std::env::var_os("TURNSTONE_SCENARIO")
                 .and_then(|_| std::env::var_os("TURNSTONE_SCENARIO_SHAPES_FILE"))
                 .filter(|path| !path.is_empty())

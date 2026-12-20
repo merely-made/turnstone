@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The scenario verbs that drive Wasm mod projects (mod projects MP5):
-//! `mod-create [dir]`, `mod-open <dir> [dev]`, `mod-check|build|attach|attach-page|fixtures|
-//! reload|rollback|detach <id>`, `mod-grant <id> <capability> on|off`, `mod-claim <id> <media-type> on|off`, `mod-level <id> dev|conformant`, `mod-turn <id> <kind>
-//! [payload]`, `mod-view <id>` (open a viewer project's pane), `mod-uninstall <id>` (forget a project) and `copy-file <from>
-//! <to>` (bytes, to swap a component). The viewer receipts also edit the live graph:
-//! `graph-add <title>` mints a node with that title and `graph-retitle <old> => <new>` renames one.
-
 use super::expand_env::expand_env;
 use crate::action::ModProjectAction as Step;
 
@@ -15,12 +5,10 @@ use crate::action::ModProjectAction as Step;
 pub(crate) enum ModVerb {
     Step(Step),
     CopyFile { from: String, to: String },
-    /// A new node with this title in the active graph.
     GraphAdd(String),
     GraphRetitle { from: String, to: String },
 }
 
-/// `None` when `line` is not a mod verb.
 pub(crate) fn parse(line: &str) -> Option<Result<ModVerb, String>> {
     let (verb, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
     if !(verb.starts_with("mod-") || matches!(verb, "copy-file" | "graph-add" | "graph-retitle")) {

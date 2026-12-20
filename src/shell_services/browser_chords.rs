@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser chords as configuration: the conventional table is the default
-//! and a person rebinds or unbinds each command (synthesis D12, D24, D29).
-//! Platform-neutral; the shell's key adapter decodes a press into a
-//! [`KeyChord`].
-
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// A command a browser chord runs, the same from Map, a page and a pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BrowserCommand {
     Address,
@@ -27,7 +18,6 @@ pub enum BrowserCommand {
     Downloads,
 }
 
-/// Each command's stored id, its Settings label and its shipped chords.
 const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
     (BrowserCommand::Address, "browser.address", "Address line", "ctrl+l"),
     (BrowserCommand::Commands, "browser.commands", "Commands", "ctrl+k"),
@@ -44,7 +34,6 @@ const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
     (BrowserCommand::Downloads, "browser.downloads", "Downloads", "ctrl+j"),
 ];
 
-/// Chords the shell keeps for itself, with what each one does.
 const KEPT: [(&str, &str); 8] = [
     ("ctrl+f", "Find in page"),
     ("ctrl+shift+t", "Reopen tile"),
@@ -65,7 +54,6 @@ impl BrowserCommand {
         COMMANDS.iter().find(|row| row.0 == self).expect("every command has a row")
     }
 
-    /// The id a person's chord is stored under.
     pub fn id(self) -> &'static str {
         self.row().1
     }
@@ -74,7 +62,6 @@ impl BrowserCommand {
         self.row().2
     }
 
-    /// The shipped chords, as chord text.
     pub fn default_chords(self) -> &'static str {
         self.row().3
     }
@@ -84,7 +71,6 @@ impl BrowserCommand {
     }
 }
 
-/// A key outside the printable characters, by its chord-text name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NamedChordKey {
     Left,
@@ -99,7 +85,6 @@ pub enum NamedChordKey {
     Insert,
     Delete,
     Escape,
-    /// A function key, `f1` upward.
     F(u8),
 }
 
@@ -121,12 +106,10 @@ const LAST_FUNCTION_KEY: u8 = 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChordKey {
-    /// A printable character, lowercase.
     Char(char),
     Named(NamedChordKey),
 }
 
-/// One key with its held modifiers. Matching is exact on all three.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyChord {
     pub key: ChordKey,
@@ -136,12 +119,9 @@ pub struct KeyChord {
 }
 
 impl KeyChord {
-    /// Read chord text such as `ctrl+shift+tab`. A bare character is no
-    /// chord: it would take the key from typing.
     pub fn parse(text: &str) -> Option<Self> {
         let text = text.trim().to_ascii_lowercase();
         let (modifiers, key) = match text.rsplit_once('+') {
-            // `ctrl++` names the plus key itself.
             Some((rest, "")) => (rest.strip_suffix('+')?, "+"),
             Some((rest, key)) => (rest, key),
             None => ("", text.as_str()),
@@ -177,7 +157,6 @@ impl KeyChord {
         chars.next().is_none().then_some(ChordKey::Char(only))
     }
 
-    /// Read a comma-separated list. Empty text is the empty list: unbound.
     pub fn parse_list(text: &str) -> Option<Vec<Self>> {
         text.split(',')
             .map(str::trim)
@@ -204,7 +183,6 @@ impl fmt::Display for KeyChord {
     }
 }
 
-/// The chords each browser command answers to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BrowserChords(Vec<(BrowserCommand, Vec<KeyChord>)>);
 
@@ -220,8 +198,6 @@ impl Default for BrowserChords {
 }
 
 impl BrowserChords {
-    /// The shipped table with a person's stored chords laid over it. An entry
-    /// that no longer reads, or names no command, leaves the default.
     pub fn with_stored(stored: &BTreeMap<String, String>) -> Self {
         let mut chords = Self::default();
         for (id, text) in stored {
@@ -242,7 +218,6 @@ impl BrowserChords {
         self.0.iter().find(|row| row.1.contains(&chord)).map(|row| row.0)
     }
 
-    /// A command's chords as chord text, empty when unbound.
     pub fn text(&self, command: BrowserCommand) -> String {
         self.0
             .iter()
@@ -251,8 +226,6 @@ impl BrowserChords {
             .unwrap_or_default()
     }
 
-    /// Why `chords` cannot go to `command`: another command or the shell
-    /// already answers to one of them.
     pub fn refusal(&self, command: BrowserCommand, chords: &[KeyChord]) -> Option<String> {
         chords.iter().find_map(|chord| {
             let kept = KEPT

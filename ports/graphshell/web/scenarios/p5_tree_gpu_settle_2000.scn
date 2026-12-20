@@ -1,9 +1,3 @@
-# Physics catalog P5c: a 2,000-node settle on the tree with the repulsion on
-# the page's GPU at the web defaults (threshold 400, N = 9; no gpu_* options)
-# (tree.html?nodes=2000&seed=7&links=none), Springs, no arrangement, no links,
-# against the same bounds as its CPU twin p5_tree_cpu_settle_2000. The lane's
-# counts prove the device ran. `log-physics` writes the signature and counts
-# into the receipt; the timing window gives the physics stage per frame.
 assert snap ready == true
 assert snap canvas-nodes == 2000
 click role:button Play physics
@@ -24,12 +18,6 @@ timing stop
 log-physics after-30-frames
 settle 90
 log-physics after-120-frames
-# The bounds both runs must meet: the CPU run's signature, two-sided so a
-# broken device law (overlaps, spread shrinking, energy stalling or running
-# away) fails. Measured on the CPU run of 2026-10-02 (0 overlaps, spread
-# 1,075, energy 399,968 after 120 frames, still expanding). Unlinked bodies
-# (links=none): a linked random graph packs into a jammed ball under Springs,
-# where the CPU run itself overlaps by the thousand and the energy is chaotic.
 assert snap layout-overlaps <= 0
 assert snap layout-spread >= 1020
 assert snap layout-spread <= 1130

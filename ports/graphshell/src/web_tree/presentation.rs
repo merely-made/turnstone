@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained authoring, exact occurrence previews and opt-in saved Forme guides.
 use super::*;
 use cambium::{TextInput, button, lens, text_field_typed};
 use graphshell::field_inspection::FieldTarget;
@@ -44,7 +37,6 @@ pub(super) struct Pane {
     workspace: Option<RuleWorkspace>,
     backend: Option<IndexedDbBackend>,
     graph_id: Option<uuid::Uuid>,
-    /// The follower refresh the loaded rules belong to.
     refreshed: u64,
     baseline: Option<Vec<u8>>,
     binding_generation: u64,
@@ -508,9 +500,6 @@ impl Pane {
             return;
         };
         let Some((backend, graph_id)) = product.forme_source() else {
-            // Product save temporarily takes the app out of SavedProduct. Keep
-            // the current graph workspace and its receipts until the owner is
-            // observable again; the missing value does not mean the product vanished.
             self.owner_suspended = true;
             self.status = "Presentation controls paused while the graph owner is saving".into();
             self.controls.set_snapshot(self.control_snapshot());
@@ -614,7 +603,6 @@ fn bound(page: &TreePage, occurrence: &Occurrence) -> Result<BoundContext, Strin
         .link_source()?;
     bind_with_source(graph, occurrence, &view, forme.as_ref(), source)
 }
-/// Re-resolve exact owners on view changes; preview is invalidated, never retargeted.
 pub(super) fn refresh(page: &TreePage) -> Option<Inputs> {
     let pane = &page.presentation;
     if pane.binding.is_none() && !pane.live_enabled && pane.inputs_seen.is_none() {
@@ -792,8 +780,6 @@ pub(super) fn section(page: &TreePage) -> Child {
     children.push(Box::new(el("h2", "Presentation rules")));
     children.push(Box::new(el("p", "Target → condition → effect. Exact occurrence previews disclose their inputs. Saved rules can control Forme subdivisions in this view.")));
     children.push(Box::new(status_note("", pane.status.clone())));
-    // Loading failures must still expose Reconcile; the workspace may not
-    // exist yet, while its known store and graph binding remain retryable.
     children.extend(controls(page));
     if let Some(session) = &pane.workspace {
         children.push(Box::new(el(

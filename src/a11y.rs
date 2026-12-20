@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Application-owned chrome and pane structure for the composed AccessKit forest.
-//!
-//! The app projection is pure over `App`. Its spawn outline remains a fallback
-//! for lanes without live source ownership. The shell replaces non-Reader
-//! document outlines with controller projections and mounts contributed DOMs
-//! through native Mere grafts. Platform publication and scenario observations
-//! read the same forest in root/children order. Source support declarations
-//! remain intact, including Partial and unavailable semantics.
-
 use crate::panes::PaneContent;
 use accesskit::{Node, NodeId, Role};
 use uxtree::envelope::{AddressSpace, Envelope, FederatedAddress};
@@ -21,41 +6,25 @@ use uxtree::{UxTree, node_id_for_path, stitch};
 use crate::app::App;
 use crate::content::{NodeContent, OutlineFact};
 
-/// Where a screen-reader action on a projected node lands in the app.
-///
-/// The projection hashes paths into `NodeId`s, which is one-way, so routing
-/// is a table built beside the tree rather than parsed back out of it. The
-/// meerkat-era checklist called this the route table; this is that idea,
-/// rebuilt where the projection actually lives now.
 #[derive(Clone, Debug, PartialEq)]
 pub enum A11yRoute {
     WindowCaption(cambium_rootstock::WindowCommand),
-    /// Exact shared frame control; the publishing window owns its route table.
     Frame(crate::frame_controls::FrameRoute),
-    /// The chrome: open the omnibar in its find lane.
     OpenOmnibar,
-    /// A chrome control: run this action through the update spine, exactly
-    /// as its click does.
     Action(crate::action::Action),
-    /// An index is reusable, so retain the row source and its Keep/Drop state.
     OmnibarRow {
         index: usize,
         suggestion: crate::ui::Suggestion,
         kept: Option<bool>,
     },
-    /// A frozen-projection instance: select that member in the graph pane, so
-    /// a reader who found a node by name can make it the app's selection.
     SelectMember {
         pane: crate::panes::PaneId,
         member: uuid::Uuid,
     },
-    /// A retained chrome control, scoped to the DOM revision that published it.
     RetainedChrome {
         node: genet_scripted_dom::NodeId,
         generation: u64,
     },
-    /// A retained product surface: route the original action, unchanged, to
-    /// the DOM node that Genet projected for this pane.
     Contributed {
         pane: crate::panes::PaneId,
         generation: u64,
@@ -63,7 +32,6 @@ pub enum A11yRoute {
     },
 }
 
-/// Derived action observations from one window projection.
 pub type ActionEnvelope = Envelope<AddressSpace<NodeId>, A11yRoute, uuid::Uuid>;
 pub type ActionEnvelopes = std::collections::HashMap<NodeId, ActionEnvelope>;
 

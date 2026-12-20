@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use eidetic::models::recall::RecallSourceId;
 use eidetic::records::{PropertyRecordV1, RecordRow, SourceRecord};
 use std::collections::BTreeMap;
@@ -14,7 +12,6 @@ pub enum Entry {
     Source { row: usize, source: usize },
 }
 
-/// Projection of one immutable result installation. Never used as authority.
 pub struct Index {
     pub generation: uuid::Uuid,
     starts: Vec<usize>,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::HashSet;
 
 use super::*;
@@ -41,9 +38,6 @@ fn app_with_live_doc() -> App {
     app
 }
 
-/// The stitched tree is coherent: one window root, every id unique
-/// (disjoint subtree ranges — the deletion-matrix bar), and every
-/// child id present in the node list.
 #[test]
 fn the_stitched_tree_is_coherent() {
     let app = app_with_live_doc();
@@ -64,9 +58,6 @@ fn the_stitched_tree_is_coherent() {
     assert_eq!(root.label(), Some(app.native_window_title(0).as_str()));
 }
 
-/// The pane structure, the workbench tiling, and the live document's
-/// outline all arrive under the one root, and the document declares its
-/// partial capability instead of implying coverage.
 #[test]
 fn panes_workbench_and_documents_project_under_one_root() {
     let app = app_with_live_doc();
@@ -94,8 +85,6 @@ fn panes_workbench_and_documents_project_under_one_root() {
     );
 }
 
-/// The omnibar joins the chrome subtree only while it is open, carrying
-/// its live text.
 #[test]
 fn the_omnibar_projects_while_open() {
     let mut app = App::test_stub();

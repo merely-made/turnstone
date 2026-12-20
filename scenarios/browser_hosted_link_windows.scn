@@ -1,5 +1,3 @@
-# Same loopback server, fresh profile and variables as browser_hosted_windows.
-# A URL-only target must not create another producer or fetch index.html.
 settle 24
 key escape
 open ${HOSTED_BASE}/link.html

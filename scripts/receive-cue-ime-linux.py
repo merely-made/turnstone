@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Collect physical IME observations on native Wayland, with a disposable profile.
-
-The scenario performs setup and captures only. A human types and selects OS
-candidates; native event counts and their checklist remain separate evidence.
-Private Wayland logs and desktop captures must be reviewed before publication.
-"""
 import argparse
 import functools
 import hashlib
@@ -18,6 +12,13 @@ import signal
 import subprocess
 import threading
 import time
+
+CLI_DESCRIPTION = """Collect physical IME observations on native Wayland, with a disposable profile.
+
+The scenario performs setup and captures only. A human types and selects OS
+candidates; native event counts and their checklist remain separate evidence.
+Private Wayland logs and desktop captures must be reviewed before publication.
+"""
 
 
 CHECKS = [
@@ -52,13 +53,11 @@ def native_events(text):
 
 
 def read_native_trace(root, offset=0):
-    # tracing_subscriber's default writer is stdout. stderr separately holds
-    # WAYLAND_DEBUG; protocol commit() is not an Ime::Commit observation.
     return (root / "stdout.log").read_text(errors="replace")[offset:]
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("binary", type=Path)
     parser.add_argument("run_root", type=Path)
     parser.add_argument("--stage-budget", type=int, default=300)
@@ -113,9 +112,6 @@ def main():
         setting(schema, "mru-sources", "[]")
         setting(booster, "offtherecord", "true")
         (root / "input-settings-before.json").write_text(json.dumps({"engine": engine, "settings": saved}, indent=2) + "\n")
-        # GNOME owns source selection. Selecting the engine concurrently with
-        # its sources refresh can cancel SetGlobalEngine; the human uses the
-        # ordinary Super+Space source switch after the window is ready.
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(
             http.server.SimpleHTTPRequestHandler, directory=str(repo / "scenarios/fixtures")))
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -190,8 +186,6 @@ def main():
             result["exit_code"] = child.wait(timeout=60)
             outcome = receiving / "scenario.done"
             result["complete"] = child.returncode == 0 and outcome.exists() and outcome.read_text().startswith("RESULT ok")
-            # This is a bounded corroboration gate, not an inference from a
-            # green scenario. Retained values/captures still require review.
             result["all_observation_gates"] = result["complete"] and all(
                 r["human_all_checks"] and r["native_preedit"] and r["native_commit"] for r in result["stages"])
     except BaseException as error:

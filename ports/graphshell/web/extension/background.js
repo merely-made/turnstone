@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 if (!globalThis.GraphshellCaptureModel && typeof importScripts === "function") {
   importScripts("capture-model.js");
 }
@@ -16,15 +10,12 @@ const VISIT_MAP_KEY = "graphshell.capture.visit-map.v1";
 const SOURCE_SCOPE_KEY = "graphshell.capture.source-scope.v1";
 const COVERAGE_KEY = "graphshell.capture.coverage.v1";
 const LIVE_FROM_KEY = "graphshell.capture.live-from.v1";
-// "Keep page text": its own control, queue and counters, apart from the visit queue.
 const KEEP_POLICY_KEY = "graphshell.keep.policy.v1";
 const KEEP_QUEUE_KEY = "graphshell.keep.queue.v1";
 const KEEP_STATE_KEY = "graphshell.keep.state.v1";
 const KEEP_PERMISSIONS = { permissions: ["scripting"], origins: ["<all_urls>"] };
-// The installed profile's local, unassociated scope: no persona, no custody.
 const LOCAL_PROFILE_KEY = "graphshell.local-profile.v1";
 const LOCAL_PROFILE_SCHEMA = "graphshell.local-profile/v1";
-// No message from a packaged page needs more; larger ones are refused unread.
 const MAX_MESSAGE_CHARS = 64 * 1024;
 const EXTENSION_ORIGIN = extensionApi.runtime.getURL("");
 const SOURCE = extensionApi.runtime.getURL("").startsWith("moz-extension:")
@@ -58,9 +49,6 @@ function localProfile() {
   return localProfilePromise;
 }
 
-// Only this extension's own pages may drive capture. It registers no content
-// scripts: page text is read by an on-demand injection, only while the person
-// has switched "Keep page text" on and granted its optional access.
 function fromPackagedPage(sender) {
   return sender?.id === extensionApi.runtime.id
     && typeof sender.url === "string" && sender.url.startsWith(EXTENSION_ORIGIN);
@@ -93,8 +81,6 @@ async function storedCaptureState() {
   };
 }
 
-// The one writer order for the policy, queue, visit map, coverage and
-// live-from: every write to them runs here, after reading the state it changes.
 function serializedQueueMutation(operation) {
   const next = queueMutation.then(operation, operation);
   queueMutation = next.catch(() => {});
@@ -141,14 +127,11 @@ async function queueVisits(rawVisits) {
   });
 }
 
-// Tell an open writer view that visits are waiting. With no view open the
-// browser rejects the send; the queue keeps them for the next open.
 function announceQueued() {
   try {
     Promise.resolve(extensionApi.runtime.sendMessage({ type: "capture.available" }))
       .catch(() => {});
   } catch {
-    // No receiver: the visits stay queued.
   }
 }
 
@@ -175,8 +158,6 @@ async function reconcileAddress(historyItem) {
   }
   const visits = await extensionApi.history.getVisits({ url: historyItem.url });
   const scope = await sourceScope();
-  // Reconcile every available visit. Durable admission deduplicates retries;
-  // a latest timestamp cannot disambiguate rapid or out-of-order visits.
   const admitted = await queueVisits(visits.filter((visit) => Number.isFinite(visit.visitTime)
       && visit.visitId && visit.visitTime >= (state.liveFrom ?? Date.now()))
     .map((visit) => visitObservation(historyItem, visit, scope, state.visitMap)));
@@ -271,11 +252,6 @@ function configureCapture(requested) {
   });
 }
 
-// ---- Keep page text ------------------------------------------------------
-// Queued like visits: the worker only extracts and queues; it never opens
-// IndexedDB. The writer view drains the queue under the writer lock and
-// records each page into Eidetic's PageTextStore.
-
 function emptyKeepState() {
   return { kept: 0, unchanged: 0, refused: 0, failed: 0, omitted_queue: 0, truncated: 0,
     skipped: 0, last_error: null, last_at_ms: null };
@@ -294,7 +270,6 @@ function keepPermitted() {
   return extensionApi.permissions.contains(KEEP_PERMISSIONS);
 }
 
-// Count something that did not become kept text, with the reason shown to the person.
 function noteKeep(change) {
   return serializedQueueMutation(async () => {
     const { counters } = await storedKeepState();
@@ -315,7 +290,6 @@ async function configureKeep(requested) {
     const state = await storedKeepState();
     await extensionApi.storage.local.set({
       [KEEP_POLICY_KEY]: keep,
-      // Turning it off discards text still waiting; nothing kept after the person said stop.
       [KEEP_QUEUE_KEY]: keep.enabled ? state.queue : [],
       ...(keep.enabled && !state.keep.enabled ? { [KEEP_STATE_KEY]: emptyKeepState() } : {}),
     });
@@ -323,8 +297,6 @@ async function configureKeep(requested) {
   });
 }
 
-// A page the person loaded in a tab (a background fetch has no tab). Extract
-// what the page shows, bound and queue it.
 async function keepLoadedPage(tab) {
   if (!tab?.url) return;
   const state = await storedKeepState();
@@ -348,7 +320,6 @@ async function keepLoadedPage(tab) {
       target: { tabId: tab.id }, func: model.extractPageText, args: [state.keep.max_bytes],
     });
   } catch (error) {
-    // Pages the browser keeps from extensions (its store, internal pages) land here.
     await noteKeep({ failed: 1, last_error: String(error?.message ?? error) });
     return;
   }
@@ -365,7 +336,6 @@ async function keepLoadedPage(tab) {
   }
   await serializedQueueMutation(async () => {
     const latest = await storedKeepState();
-    // Switched off while the page was being read.
     if (!latest.keep.enabled) return;
     const { queue, omitted } = model.mergeKeepQueue(latest.queue, [page]);
     await extensionApi.storage.local.set({
@@ -420,7 +390,6 @@ async function keepAck(message) {
   return { acknowledged: done.size };
 }
 
-// The writer could not record the pages (a full store, for one): they stay queued.
 async function keepFail(message) {
   await noteKeep({ failed: 1, last_error: String(message.error ?? "unknown").slice(0, 300) });
   return { recorded: true };
@@ -534,7 +503,6 @@ function stopKeepingText() {
 }
 
 extensionApi.permissions.onRemoved.addListener((removed) => {
-  // Page text needs script injection and site access; losing either ends it.
   if (removed.permissions?.includes("scripting") || removed.origins?.length) stopKeepingText();
   if (!removed.permissions?.includes("history")) {
     return;
@@ -545,8 +513,6 @@ extensionApi.permissions.onRemoved.addListener((removed) => {
   }).catch((error) => console.error("Graphshell permission removal", error));
 });
 
-// Registered at top level so a suspended worker wakes for it. Only a completed
-// load in a tab is read; the control and its access are checked on every one.
 extensionApi.tabs?.onUpdated?.addListener((tabId, change, tab) => {
   if (change.status === "complete") {
     keepLoadedPage({ ...tab, id: tabId }).catch((error) => console.error("Graphshell keep text", error));

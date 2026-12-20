@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The practice document session: input, focus and frames for one recording.
-
 use super::*;
 
 pub(super) type Runner = GenetAppRunner<State, fn(&State) -> view::PracticeView, view::PracticeView, ()>;
@@ -82,9 +77,6 @@ impl DocumentSession<Scene> for PracticeSession {
             y,
             &self.scroll,
         );
-        // The empty controlled field has a visible border box but can lack a
-        // painted text fragment. Focus the box using the same retained layout
-        // that paints it, including its clip and current scroll position.
         if let Some(field) = self.textbox_at(x, y) {
             self.runner.set_focus(Some(field));
             return SessionClick::Handled;

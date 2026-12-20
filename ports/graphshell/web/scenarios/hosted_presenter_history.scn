@@ -1,4 +1,3 @@
-# tree.html?dataset=fixtures/grouped-host-history.json&grouping=contains&presenter=inspector
 assert snap presenter == true
 assert snap history-index == 2
 reveal role:button Choose projects

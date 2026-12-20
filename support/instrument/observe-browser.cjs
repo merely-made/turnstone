@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Passive observation of the driver's own Chrome child and HTTP listener.
-// Load with node --require; this observer never closes another resource.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const cp=require('node:child_process'),http=require('node:http'),assert=require('node:assert/strict');
 const output=process.argv[process.argv.indexOf('--output')+1];

@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// [`author_invitation`] against an already-open Moot and group, for the
-/// worker that holds this place's only store handles. Also returns the add
-/// frame authored on the group-key lane, for publishing.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn author_invitation_with(
     moot: &MootFile,
@@ -32,9 +26,6 @@ pub(crate) fn author_invitation_with(
 
     let snapshot = pollster::block_on(moot.snapshot())
         .map_err(|error| format!("materialize Gemot: {error}"))?;
-    // The recipient must already be a governed member. Inviting someone the
-    // Moot has not admitted would mint an envelope that can only ever be
-    // refused, and refusing here names the real reason instead.
     if !snapshot
         .membership
         .members
@@ -52,10 +43,6 @@ pub(crate) fn author_invitation_with(
     ))
     .map_err(|error| format!("export Gemot evidence: {error}"))?;
 
-    // Welcome the recipient into the crypto group, then persist: the epoch this
-    // mints is the one the envelope names, so losing it would strand a welcome
-    // this profile can no longer follow. Members already joined process the
-    // same add from the group-key lane.
     let mut next = group.copy()?;
     next.register_prekey(&prekey)
         .map_err(|error| format!("register joiner pre-key: {error}"))?;
@@ -95,8 +82,6 @@ pub(crate) fn author_invitation_with(
         membership_heads: snapshot.membership.auth_heads,
         not_after_ms,
         rendezvous,
-        // A reader's envelope carries none, which is the whole of the
-        // difference at the projection door.
         projection_grant: projection_grant
             .as_ref()
             .map(crate::place::projection_host::encode_grant)

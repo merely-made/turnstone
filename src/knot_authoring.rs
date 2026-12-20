@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A retained Knot authoring document over Graphshell.
-//!
-//! The background hub owns the one endpoint process and all carrier traffic.
-//! Each visible document owns a local Cambium editor. Keystrokes, selection,
-//! undo, IME, highlighting, outline, folds, and preview therefore stay on the
-//! UI thread; only Open, Save, and revision refresh cross the carrier.
-
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -48,13 +35,6 @@ use scenograph::{
     SourceBinding,
 };
 
-/// An in-process freshness witness for an editable Knot resource.
-///
-/// This wraps the endpoint-minted save token only while the retained session is
-/// alive. It is deliberately neither serializable nor inspectable: files and
-/// other sources without a public, durable revision can participate in a
-/// runtime-verified Scenograph binding, but cannot turn that token into saved
-/// provenance.
 #[derive(Clone, Eq, PartialEq)]
 pub struct KnotRuntimeWitness {
     base_token: Vec<u8>,
@@ -115,9 +95,6 @@ enum HubEvent {
     Stale,
     Rejected(String),
     Revoked(String),
-    /// The holder of a visited document is gone. Distinct from `Revoked`: the
-    /// document still exists, this profile just cannot reach the mere that
-    /// holds it, so the last scene stays and nothing is offered to save.
     Unavailable(String),
 }
 
@@ -153,11 +130,9 @@ struct PendingClip {
     artifacts: Vec<KnotClipArtifactV1>,
     fidelity: Vec<KnotClipFidelityV1>,
     discovered_edges: Vec<KnotClipObservedEdgeV1>,
-    /// Signs the clip as an edition once the Knot accepts it.
     signing: Option<Arc<ClipSigning>>,
 }
 
-/// Last known result of the configured Inspector clip destination.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KnotClipStatus {
     Ready,
@@ -167,7 +142,6 @@ pub enum KnotClipStatus {
     Rejected(String),
 }
 
-/// UI-thread handle for the endpoint-owned clip action.
 #[derive(Clone)]
 pub struct KnotClipHandle {
     expected_base: Option<Vec<u8>>,
@@ -177,11 +151,6 @@ pub struct KnotClipHandle {
     signing: Option<Arc<ClipSigning>>,
 }
 
-/// The effect grant a hosted endpoint carries, already parsed.
-///
-/// The spawned path passes these as CLI strings the endpoint binary reparses.
-/// Hosting skips the round trip: the values are typed on both sides of a call
-/// that no longer crosses a process.
 struct HostedEffects {
     policy: knot::KnotEffectPolicy,
 }
@@ -191,72 +160,33 @@ struct HostedEvidence {
     max_artifact_bytes: u64,
 }
 
-/// Which source truth a hosted endpoint serves.
-///
-/// The same two the spawned path names as mode strings, minus the stringly
-/// typed hop: the process boundary was the only reason they were ever text.
 enum HostedKnot {
     Directory { root: PathBuf },
 }
 
-/// Which mere holds what, for the addresses this engine is asked to open.
-///
-/// Shared with the shell rather than owned, because the engine is boxed into
-/// the content registry when the window opens and a place is joined long
-/// afterwards. A mutex rather than a cell because a registered content engine
-/// must be `Send + Sync`, however single-threaded its use in fact is.
 pub(crate) type KnotVisits = Arc<Mutex<KnotVisitRegistry>>;
 
 #[derive(Default)]
 pub(crate) struct KnotVisitRegistry {
-    /// This profile's own Personae root while a place is open. A place-held
-    /// address naming it is this mere's own document and opens locally.
     local_root: Option<[u8; 32]>,
-    /// One hub per holder being visited, each owning one dialed session.
     holders: std::collections::HashMap<[u8; 32], Arc<KnotHub>>,
 }
 
-/// One configured endpoint shared by every open Knot document.
 pub struct KnotAuthoringEngine {
-    /// This profile's own vault, when it has one. `None` is a visit-only
-    /// engine: a member with no vault of its own still has to be able to open
-    /// a document someone else holds, so the engine registers either way and
-    /// only the local half is missing.
     hub: Option<Arc<KnotHub>>,
     visits: KnotVisits,
-    /// A separate read handle for an in-process source, when that source can
-    /// safely grant one. Resident and spawned routes retain their boundary.
     publish_source: Option<crate::publish_service::PublishSource>,
     clip_target: Option<String>,
     auto_resolve: bool,
     auto_run: bool,
 }
 
-/// One open document on a hub, driven the way the surface drives it, with no
-/// editor and no frame.
-///
-/// The render-free half of [`KnotDocumentSession`]: the same `Open` and
-/// `Save` commands on the same channel, and the same event receiver. Tests
-/// that care about who holds a document and whether it can be reached use
-/// this; tests that care about typing and painting use the session.
 #[cfg(test)]
 pub(crate) struct HubProbe {
     hub: Arc<KnotHub>,
     opened: OpenedDocument,
 }
 
-/// The liveness watch a visiting hub keeps on its holder.
-///
-/// It exists because the hub thread cannot watch itself: the round trip it is
-/// waiting on is a blocking carrier read with no deadline of its own, so the
-/// thread that would notice the silence is the thread that is inside it. This
-/// one holds nothing but clones of the subscribers' event senders and the
-/// instant of the hub's last completed round trip.
-///
-/// It reports once and stops. The hub thread it left behind is still blocked
-/// in the carrier, and stays there until the transport gives up; that costs one
-/// parked thread and no correctness, because a surface already told its holder
-/// is unavailable offers nothing further to save.
 struct LivenessWatch {
     heard: Arc<Mutex<Instant>>,
     listeners: Arc<Mutex<Vec<Sender<HubEvent>>>>,
@@ -273,18 +203,9 @@ enum AuthoringStatus {
     Stale,
     Rejected,
     Revoked,
-    /// A visited document whose holder is gone. The scene is the last one the
-    /// holder disclosed and no save is offered, because there is nobody to
-    /// save to; a person keeps reading what they had.
     Unavailable,
 }
 
-/// One thing the toolbar asks the pane to do, once.
-///
-/// Queued rather than flagged: a flag per verb coalesced repeats, fixed the
-/// order in the drain site rather than the user's, and had to be cleared
-/// through `runner.update` — a full view rebuild per flag, just to reset a
-/// bool.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum AuthoringRequest {
     OpenSavedCitation {
@@ -339,8 +260,6 @@ struct AuthoringState {
     last_intent: Option<ProjectionIntentReceipt>,
     status: AuthoringStatus,
     detail: String,
-    /// Toolbar commands in the order they were asked for, drained after
-    /// dispatch.
     requests: Vec<AuthoringRequest>,
     citations: Option<authoring_view::CitationSelection>,
     citation_inventory: std::cell::RefCell<CachedCitationInventory>,
@@ -366,14 +285,11 @@ type AuthoringView = Box<dyn AnyView<AuthoringState, (), GenetCtx, GenetElement>
 type AuthoringRunner =
     GenetAppRunner<AuthoringState, fn(&AuthoringState) -> AuthoringView, AuthoringView, ()>;
 
-/// The visible editor retained in Turnstone's ordinary content-session map.
 pub struct KnotDocumentSession {
     clip_available: bool,
     hub: Arc<KnotHub>,
     registration: u64,
     address: String,
-    /// Whether this document is held by another mere. Only observation and
-    /// the unavailable path read it; editing does not care.
     visiting: bool,
     base_token: Vec<u8>,
     projection_input: Option<ProjectionInputBinding>,
@@ -381,9 +297,6 @@ pub struct KnotDocumentSession {
     revision_refreshes: u64,
     dom: DomHandle,
     runner: AuthoringRunner,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole document to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
     scroll: crate::ui::PaneScroll,
     text_drag: Option<genet_scripted_dom::NodeId>,

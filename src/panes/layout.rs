@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pane operations over the canonical shared Workspace. Legacy paths remain
-//! accepted by existing actions; shared frame gestures address TileId directly.
 use super::workspace_bridge::{active_at, edge, path_for, path_indices, tree_at};
 use crate::panes::{
     FrisketLayout, GraphId, InsertSide, PaneContent, PaneId, PaneNode, SplitAxis, SplitChoice,
@@ -21,8 +16,6 @@ impl FrisketLayout {
         let Some(TileTree::Split { children, .. }) = tree_at(frame.workspace.tiled(), path) else {
             return false;
         };
-        // The existing ratio action names a binary split. N-ary frame gestures
-        // carry all shares through WorkspaceEvent instead.
         if children.len() != 2 {
             return false;
         }
@@ -195,8 +188,6 @@ impl FrisketLayout {
         Some(&mut self.workspace_mut()?.panes.get_mut(&id.0)?.0)
     }
 
-    /// Every retained pane, including inactive tabs, in custody order.
-    /// Painting/input separately use only each stack's active pane.
     pub fn iter_leaves(&self) -> impl Iterator<Item = (PaneId, &PaneContent, GraphId)> {
         let mut out = Vec::new();
         fn walk<'a>(node: &'a PaneNode, out: &mut Vec<(PaneId, &'a PaneContent, GraphId)>) {

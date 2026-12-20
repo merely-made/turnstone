@@ -1,5 +1,3 @@
-# Serve the Redshank model's selected_export --annotation-page example as application/ld+json.
-# Use a fresh local profile and the default Turnstone lens.
 settle 30
 key escape
 open ${TURNSTONE_ANNOTATION_EXPORT_URL}

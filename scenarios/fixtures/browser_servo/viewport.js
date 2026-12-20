@@ -1,4 +1,3 @@
-// Copyright 2026 Mark Alan Boykin. SPDX-License-Identifier: MPL-2.0
 (() => {
   let resizes = 0;
   const report = () => {

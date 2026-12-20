@@ -1,4 +1,3 @@
-# The real engine picker installs Servo in the product pool on Metal.
 settle 15
 key escape
 open ${SERVO_FIXTURE_BASE}/browser_servo/page-a.html
@@ -32,9 +31,6 @@ assert wb-cells == 1
 record-idle 02_servo_primary
 capture 02_servo_primary
 
-# Coordinates belong to this fixed 1024x600 fixture: content begins at y=199.
-# A composed checkpoint returns to the native event loop; legacy wait-row is
-# scoped to OPEN panes and cannot observe this page after Inspect closes.
 click surface:content role:textbox Actual page A input
 assert focus content
 assert snap frame-focus-slot == none

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use graphshell_host::mere_host::{FIXTURE_PERSONA_ADDRESS, FIXTURE_WEB_ADDRESS, SelectedPersonaRef};
 use crate::product::LOCAL_FILE_FACET;
@@ -263,7 +257,6 @@ fn intake_ingest_preserves_existing_layout_and_physics_while_selecting_new_membe
         canvas.set_selected_members(&[original]);
         canvas.set_member_role(original, Some(Role::Pinned));
         canvas.set_node_face(original, Face::Bare);
-        // Charge, set through the canvas's spec and its flat view (F162).
         let mut spec = canvas.dynamics_spec().unwrap();
         PhysicsChoice {
             law: PhysicsLaw::Charge,

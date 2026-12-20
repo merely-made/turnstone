@@ -1,15 +1,6 @@
-# Mod projects MP5 receipt: a project is created from a fixture, checked,
-# attached to its document and run to a fixture pass; its component is edited
-# and reloaded to changed behaviour without a restart; a component importing
-# net is refused by name while network is ungranted, the old instance staying
-# attached, then admitted once the row's network toggle is on.
-# Each frame scrolls the settings pane to the Mod projects row.
-# Offline; FRESH profile (TURNSTONE_ROOT, the data root). TURNSTONE_MOD_FIXTURES
-# names tests/fixtures/mod-projects (starter/ and alt/, read only).
 settle 30
 key escape
 
-# Create from the fixture folder: it is copied under mod-projects/ and opened.
 mod-create ${TURNSTONE_MOD_FIXTURES}/starter
 settle 10
 assert event mod-create notes-mod ok
@@ -19,7 +10,6 @@ scroll 760 400 450
 settle 10
 capture 01_created_from_fixture
 
-# Check, attach to the project's document, run the fixture, deliver a turn.
 mod-check notes-mod
 assert event mod-check notes-mod ok
 mod-attach notes-mod
@@ -34,8 +24,6 @@ scroll 760 400 450
 settle 10
 capture 02_attached_and_fixture_pass
 
-# Edit: the component becomes the quiet one. Reload swaps it in on the same
-# document: the text stays, the behaviour changes.
 copy-file ${TURNSTONE_MOD_FIXTURES}/alt/quiet.wasm ${TURNSTONE_ROOT}/mod-projects/notes-mod/component.wasm
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
@@ -49,8 +37,6 @@ scroll 760 400 450
 settle 10
 capture 03_reloaded_to_changed_behaviour
 
-# Back to the editing component, then a component importing net, declared in
-# mod.toml but not granted: refused by name, the editing instance staying attached.
 copy-file ${TURNSTONE_MOD_FIXTURES}/starter/component.wasm ${TURNSTONE_ROOT}/mod-projects/notes-mod/component.wasm
 mod-reload notes-mod
 assert event mod-reload notes-mod ok: reloaded on the same document
@@ -74,7 +60,6 @@ scroll 760 400 700
 settle 10
 capture 05_old_instance_still_attached
 
-# Grant network with the row's toggle: the next reload links net and admits it.
 mod-grant notes-mod network on
 assert event mod-grant notes-mod ok: network granted
 mod-reload notes-mod

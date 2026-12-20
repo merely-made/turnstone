@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::shell_services::{BrowserCommand, ChordKey, KeyChord, NamedChordKey};
 
@@ -19,7 +16,6 @@ const FUNCTION_KEYS: [WinitNamedKey; 12] = [
     WinitNamedKey::F12,
 ];
 
-/// Decode a pressed key and its held modifiers into a platform-neutral chord.
 pub(super) fn key_chord(key: &WinitKey, ctrl: bool, alt: bool, shift: bool) -> Option<KeyChord> {
     let key = match key {
         WinitKey::Character(value) => {
@@ -56,14 +52,11 @@ pub(super) fn key_chord(key: &WinitKey, ctrl: bool, alt: bool, shift: bool) -> O
 }
 
 impl Shell {
-    /// The browser command the configured chords give this key now, the same
-    /// from Map, a page and a pane (synthesis plan D12, D24).
     pub(super) fn browser_command(&self, key: &WinitKey) -> Option<BrowserCommand> {
         let chord = key_chord(key, self.ctrl, self.alt, self.shift)?;
         self.app.shell_chrome_config().browser_chords.command_for(chord)
     }
 
-    /// What a command runs now. `Keep` has nothing to run without a page.
     pub(super) fn chord_action(&self, command: BrowserCommand) -> Option<Action> {
         use crate::panes::{PaneKindId, kind};
         Some(match command {
@@ -82,7 +75,6 @@ impl Shell {
                 Action::KeepNode { member }
             },
             BrowserCommand::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
-            // Downloads are a section of Overview until they have their own place (D15).
             BrowserCommand::Downloads => Action::ShowDownloads,
         })
     }

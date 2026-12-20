@@ -1,15 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{NodeSessions, Shell};
 use crate::retained_clip::{ClipRequest, ENGINE_ID, request};
 
 impl Shell {
-    /// Mirror decoder/output observations into the retained document view.
-    /// This changes presentation only; it never edits the retained source.
     pub(super) fn refresh_retained_clip_playback(&mut self) {
         let preview = self.app.redshank.retained_voice_preview();
         let members: Vec<_> = self

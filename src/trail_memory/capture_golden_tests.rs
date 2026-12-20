@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's real Fleece annotator against the golden fixtures Eidetic
-//! froze from this repository's own capture core at `cc9cc6d2`
-//! (`tests/fixtures/capture_golden/`). Eidetic re-writes them with a stand-in
-//! annotator; this proves Fleece's side is byte-identical too.
-
 use super::capture_core::{FleeceAnnotator, neutral_document};
 use super::{capture_source_document_in, sealed_capture, verify_source_document};
 use crate::action::StoredSourceDocument;
@@ -15,7 +7,6 @@ use eidetic::capture::SourceAnnotator as _;
 use eidetic::{Backend as _, Hash, MemoryBackend, PayloadSealer};
 use serde_json::Value;
 
-/// The fixture sealer Turnstone's tests used: XOR behind the hash hex.
 struct FixtureSealer;
 
 impl PayloadSealer for FixtureSealer {
@@ -96,10 +87,6 @@ fn dump(store: &MemoryBackend) -> Kv {
         .collect()
 }
 
-/// The Fleece release that wrote the fixtures. The annotation record stamps
-/// the release that built it, so a newer Fleece changes that one field and
-/// with it the record's address. The stored format is what these tests hold,
-/// so they write with the fixtures' stamp.
 const GOLDEN_FLEECE_VERSION: &str = "0.5.0";
 
 fn golden() -> (FetchedDocument, CaptureRequest, StoredSourceDocument) {
@@ -128,7 +115,6 @@ fn turnstone_types_keep_the_stored_json_shapes() {
     assert_eq!(serde_json::to_value(&request).unwrap(), meta["request"]);
     assert_eq!(serde_json::to_value(&stored).unwrap(), meta["stored"]);
     assert_eq!(request.source, Some(SourceIdentity::of(&document)));
-    // The neutral conversions are lossless in both directions.
     let neutral: eidetic::capture::CaptureRequest = (&request).into();
     assert_eq!(CaptureRequest::from(neutral.clone()), request);
     assert_eq!(
@@ -207,7 +193,6 @@ fn sealed_capture_writes_reads_and_recovers_the_stored_bytes() {
         }]
     );
     sealed_capture::verify(&mut loaded, &FixtureSealer, &request, &stored).unwrap();
-    // Recovery with no live document re-verifies the stored pair.
     assert_eq!(
         sealed_capture::capture_request(&mut loaded, &FixtureSealer, &request, None).unwrap(),
         stored

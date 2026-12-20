@@ -1,27 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Worker containment for a guest block adapter (the `block-guest` world). It re-verifies the
-// signed pack and the exact component bytes, loads the locally generated jco adapter only after
-// its derivation manifest matches the hash this host pinned, and answers the pane's calls
-// (`describe`, `rows`, `choices`, `apply`, `run`, `view`). The component is a pure function: it
-// imports nothing but a WASI floor that supplies no files, network, clock or input. This
-// worker holds no capability and emits no action; a turn that runs too long is ended by
-// the host's deadline (`runtime.mjs`) and the worker is terminated.
-//
-// `WorkerAdapter` in `block_editing/worker.rs` reads and writes the JSON of the WIT types as
-// jco spells them, so values pass through here as they are.
-
 import { digest, verifyPack, verifyPart, fetchBytes } from './verify.mjs';
 import { wasi } from './wasi.mjs';
 
 let guest;
 let logs = [];
 
-// jco lowers a `list<u32>` from a typed array.
 const block = b => ({ ...b, selected: Uint32Array.from(b.selected) });
 
 const handlers = {
@@ -44,8 +26,6 @@ async function init(data) {
   if (data.pack.manifest.parts.length !== 1 || part.role !== 'wasm-component') throw new Error('Not a component');
   verifyPart(part, component);
   if (digest(component) !== data.component_hash) throw new Error('Component identity mismatch');
-  // Generated JavaScript is trusted host tooling, not a signed Wasm part: pin the local build's
-  // derivation manifest before importing any of it.
   const bindingBytes = await fetchBytes(new URL(data.bindings_file, base));
   if (typeof data.bindings_hash !== 'string' || digest(bindingBytes) !== data.bindings_hash) {
     throw new Error('Component derivation is not pinned by this host');
@@ -68,7 +48,6 @@ async function init(data) {
     return WebAssembly.compile(bytes);
   }, {
     ...wasi(message => logs.push(message)),
-    // A pure guest's standard library may seed its hash maps; give it a fixed seed, not entropy.
     'wasi:random/insecure-seed': { insecureSeed: () => [0n, 0n] },
     'mere:script/log': { log: message => logs.push(message) },
     'mere:script/caps': { granted: () => [...grants] },
@@ -93,7 +72,6 @@ self.onmessage = event => {
       else throw new Error('Unknown host command');
       self.postMessage({ id, value, logs });
     } catch (error) {
-      // A refusal the component returned is a value for the pane; a trap or host error is too.
       const text = error && typeof error.payload === 'string' ? error.payload : String(error);
       self.postMessage({ id, error: text, logs });
     }

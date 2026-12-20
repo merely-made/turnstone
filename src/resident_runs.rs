@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable, host-owned records for Servitor resident runs.
-//!
-//! The JSON DTO is intentionally narrow: it records tickets, correlations and
-//! bounded operation identifiers, never action/effect payloads. `RunReducer`
-//! is the only run state machine; replay below only reapplies its events.
-
 use servitor::{
     Cap, Correlation, Effect, EffectKind, Lifecycle, Mode, ResultKind, RunEvent, RunHeader, RunId,
     RunLimits, RunPhase, RunReducer, RunTicket, Trigger, Usage,

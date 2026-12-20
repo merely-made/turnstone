@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -61,8 +58,6 @@ impl App {
             if self.phase == 2 {
                 continue;
             }
-            // Hold the native allocation across producer destruction in the
-            // resize phase. The normal presenter handles every other frame.
             if self.phase == 3 && i == 1 && self.held.is_none() {
                 if let Source::Native(source) = card.content.source() {
                     if let Some(Frame::Native(frame)) = source.try_acquire_frame()? {
@@ -241,8 +236,6 @@ impl App {
                     return Err(Error::Invalid("closed Servo producer remained live".into()));
                 }
                 let frame = self.held.take().unwrap();
-                // A separate retained reference tests foreign-host refusal;
-                // the original move-owned frame is still available to import.
                 let webcue_image = match frame.frame.image() {
                         grafting_frame_image @ wgpu_cue::webcue::grafting_frame::OwnedNativeImage::MetalTexture(_) => grafting_frame_image,
                         _ => return Err(Error::Invalid("expected retained Metal texture".into())),

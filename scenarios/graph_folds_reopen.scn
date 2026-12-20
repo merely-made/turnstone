@@ -1,4 +1,3 @@
-# Fresh process, reusing only the first process's isolated ordinary profile.
 settle 40
 key escape
 assert physics paused

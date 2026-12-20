@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Actual host plans and the adopted frame/action seams. No physical GPU claim.
-
 use super::super::{
     NodeSurfaces,
     content_pool::{ContentKey, HostPlacement, NodeDocuments},
@@ -209,8 +205,6 @@ fn check_transfer(app: &mut crate::app::App, contents: &mut NodeDocuments, node:
     assert!(!contents.pool.admits(&original.id, generation));
     let placed = contents.pool.placement(&moved.id).unwrap();
     assert_eq!(placed.window, 1);
-    // The test syncs at a 2x window: the pool holds the physical plan in
-    // layout pixels.
     assert_eq!(
         placed.rect,
         pelt_core::WorkspaceRect::new(
@@ -387,7 +381,6 @@ fn native_surface_lens_actual_plan_controls_supplier_forest_action_and_retiremen
 fn native_surface_lens_render_seam_preserves_owned_empty_and_error_frames() {
     for paint in [Paint::Frame, Paint::Empty, Paint::Error] {
         let (app, mut contents, node, events) = fixture(paint);
-        // The primary's actual plan supplies a placement before the lens plan repair.
         let plan = super::super::primary_content_plan(&app, &contents, 800, 600);
         let appearance = content(&plan, node);
         sync(&mut contents, &plan, 0);

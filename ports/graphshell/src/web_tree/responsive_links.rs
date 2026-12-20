@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Visible reference fixture over real source readings and temporary geometry.
 use super::*;
 use cambium::button_with;
 use graphshell::responsive_links::{FieldKind, ResponsiveLinksFixture};
@@ -98,7 +91,6 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
             ),
         ));
     }
-    // Muted chords preserve the no-response comparison in every setting.
     for appearance in &snapshot.paths {
         if let (Some(start), Some(end)) = (
             appearance.path.points.first(),
@@ -107,7 +99,6 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
             line(&mut chart, point(*start), point(*end), "#344550", 1.0);
         }
     }
-    // Direction-only glyphs disclose the configured field, independent of path response.
     for sample in &snapshot.field_samples {
         let length = sample.vector.0.hypot(sample.vector.1);
         if length <= f32::EPSILON {

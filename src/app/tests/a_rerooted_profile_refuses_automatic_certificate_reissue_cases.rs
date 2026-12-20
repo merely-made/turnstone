@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A changed profile root cannot use a grant projection to mint replacement
-/// authority. The resident remains visible, but its old chain is refused until
-/// an owner explicitly reviews and installs again.
 #[test]
 fn a_rerooted_profile_refuses_automatic_certificate_reissue() {
     use servitor::AuthorityProvider;
@@ -24,8 +18,6 @@ fn a_rerooted_profile_refuses_automatic_certificate_reissue() {
     let navigate = crate::ring::Ring::Navigate.cap().unwrap();
     let session_ring = crate::ring::Ring::Session.cap().unwrap();
 
-    // The profile re-roots: a NEW identity (djinn speaking as another
-    // persona). The old certificates on disk name the old root.
     let new_root = identity::InMemoryProvider::from_seed([77u8; 32]);
     let rebuilt = crate::denizen::rebuild(
         app.graph_runtimes.facets(),
@@ -50,8 +42,6 @@ fn a_rerooted_profile_refuses_automatic_certificate_reissue() {
             .covers(subject, &session_ring, servitor::Mode::Write),
         "and the heal preserves the review exactly: nothing widens"
     );
-    // Durable: the original chain remains evidence, not material for an
-    // automatic authority repair.
     let stored = crate::denizen::load_certs(&app.session_dir(), &subject.to_hex());
     assert!(!stored.is_empty());
     assert!(
@@ -119,11 +109,6 @@ fn swapped_script_body_is_refused_before_runtime_execution() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// Install is a signed delegation from the profile identity, and uninstall
-/// REVOKES it (capability-model C4). The arc: install grants exactly the
-/// reviewed rings, uninstall revokes them and un-resides the participant, and
-/// what it was authorized to do stops being authorized — without
-/// destroying its node or its world.
 #[test]
 fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
     use servitor::AuthorityProvider;
@@ -132,7 +117,6 @@ fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
     app.data_root = std::env::temp_dir().join(format!("turnstone-revoke-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&app.data_root);
     std::fs::create_dir_all(app.session_dir()).unwrap();
-    // The root identity is the profile's, not a constant.
     let root = app.personae_root().unwrap();
     assert_eq!(
         app.denizens.authority.root(),
@@ -167,7 +151,6 @@ fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
     let certs = crate::denizen::certs_path(&app.session_dir(), &subject.to_hex());
     assert!(certs.is_file(), "the signed delegations persisted");
 
-    // Uninstall: revoke and un-reside.
     app.update(Action::UninstallDenizen { member });
     assert!(app.denizens.residents.is_empty(), "no longer resident");
     assert!(
@@ -190,7 +173,6 @@ fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
             .any(|e| matches!(e, AppEvent::DenizenUninstalled(_))),
         "the uninstall is observable"
     );
-    // Nothing was destroyed: the node and its borne world remain.
     assert!(
         app.graph_runtimes.graph().get_node_by_id(member).is_some(),
         "revoking authority does not delete the node"
@@ -199,7 +181,6 @@ fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
         crate::denizen::nested_log_path(&app.session_dir(), &subject.to_hex()).is_file(),
         "nor its world"
     );
-    // And the palette no longer offers to run it.
     assert!(
         !app.denizen_actions()
             .iter()
@@ -209,11 +190,6 @@ fn install_delegates_from_the_profile_identity_and_uninstall_revokes_it() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// Archive-never-orphan at the node tier: deleting a participant node moves
-/// its world file to the archive slot (nothing orphaned in the live dir,
-/// nothing destroyed), the tombstone carries the world id + facet bundle,
-/// and recovery restores full residency — world back live, binding facet
-/// back, resident rebuilt.
 #[test]
 fn deleting_a_denizen_archives_its_world_and_recovery_restores_residency() {
     let mut app = App::test_stub();
@@ -240,7 +216,6 @@ fn deleting_a_denizen_archives_its_world_and_recovery_restores_residency() {
         "the world is live before the delete"
     );
 
-    // Delete: the install left the participant node selected.
     let fx = app.update(Action::DeleteFocusedNode);
     let record = fx
         .iter()
@@ -276,7 +251,6 @@ fn deleting_a_denizen_archives_its_world_and_recovery_restores_residency() {
         "the live facets went to the tombstone"
     );
 
-    // Recover: full residency returns.
     app.apply_update(Update::BinListed {
         records: vec![record],
     });
@@ -306,20 +280,15 @@ fn deleting_a_denizen_archives_its_world_and_recovery_restores_residency() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// Empty-the-bin is athanor's oven on command: it lowers the EmptyRecycleBin
-/// effect (the actor clears the store) only when there is something to
-/// forget, and folding the port's empty answer clears the mirror.
 #[test]
 fn empty_recycle_bin_forgets_on_command() {
     let mut app = App::test_stub();
-    // An empty bin is a no-op: no effect, no event (honest, no placebo).
     let fx = app.update(Action::EmptyRecycleBin);
     assert!(
         !fx.iter().any(|e| matches!(e, Effect::EmptyRecycleBin)),
         "nothing to empty lowers no effect: {fx:?}"
     );
 
-    // Stage two records (as the bin port's answer would), then empty.
     app.apply_update(Update::BinListed {
         records: vec![
             crate::action::RemovedRecord {
@@ -347,7 +316,6 @@ fn empty_recycle_bin_forgets_on_command() {
         fx.iter().any(|e| matches!(e, Effect::EmptyRecycleBin)),
         "a non-empty bin lowers the clear effect: {fx:?}"
     );
-    // The store's empty answer (folded as the drain would) clears the mirror.
     app.apply_update(Update::BinListed {
         records: Vec::new(),
     });
@@ -357,10 +325,6 @@ fn empty_recycle_bin_forgets_on_command() {
     );
 }
 
-/// The gloss-composite's add/remove: a Gloss pane starts as a bare
-/// minimap, the palette offers pane-scoped section rows, toggling one
-/// edits THAT LEAF (so it persists with the layout), and toggling again
-/// removes it.
 #[test]
 fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
     let mut app = App::test_stub();
@@ -369,14 +333,12 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
     )));
     let pane = app.active_pane.expect("the summoned gloss is active");
 
-    // New Gloss panes compose Downloads beside their minimap.
     let sections = |app: &App| match app.pane_content(pane) {
         Some(PaneContent::Gloss(cfg)) => cfg.sections.clone(),
         _ => panic!("the active pane is a Gloss"),
     };
     assert_eq!(sections(&app), vec!["downloads"]);
 
-    // The palette offers an ADD row per provider while it is active.
     let offered = app.session_actions();
     assert!(
         offered
@@ -385,7 +347,6 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
         "pane-scoped add row is offered: {offered:?}"
     );
 
-    // Toggling composes it onto the leaf, and persists (SaveSession).
     let fx = app.update(Action::TogglePaneSection {
         pane,
         section: "removed".to_string(),
@@ -398,14 +359,12 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
         fx.iter().any(|e| matches!(e, Effect::SaveSession)),
         "the composition persists with the layout: {fx:?}"
     );
-    // Now the palette offers REMOVE for it.
     assert!(
         app.session_actions()
             .iter()
             .any(|(label, _)| label == "Overview: remove section — Removed")
     );
 
-    // Removing one section retains the initial Downloads configuration.
     app.update(Action::TogglePaneSection {
         pane,
         section: "removed".to_string(),
@@ -422,11 +381,6 @@ fn composing_a_gloss_pane_toggles_sections_on_its_own_leaf() {
     );
 }
 
-/// One catalog, offered in one order: the contextual rows LEAD the static
-/// registry (a pending grant review must be first), and every consumer
-/// reads this same list — the `>` lane filters it, the snapshot reports it,
-/// and the automation runner resolves a label through it. Composing it
-/// twice is how the runner and the palette come to disagree.
 #[test]
 fn available_actions_lead_with_the_contextual_rows() {
     let mut app = App::test_stub();
@@ -435,8 +389,6 @@ fn available_actions_lead_with_the_contextual_rows() {
     )));
     let rows = app.available_actions();
 
-    // The contextual rows (here, the active Gloss's composition rows) come
-    // first; the static registry follows.
     let first_static = rows
         .iter()
         .position(|(label, _)| label == "Fit to view")
@@ -450,8 +402,6 @@ fn available_actions_lead_with_the_contextual_rows() {
         "contextual rows lead the static registry: {rows:?}"
     );
 
-    // The catalog is exactly its sources, nothing invented or dropped: the
-    // session rows, the situational place rows, then the static registry.
     assert_eq!(
         rows.len(),
         app.session_actions().len()
@@ -459,8 +409,6 @@ fn available_actions_lead_with_the_contextual_rows() {
             + crate::action::palette_actions().len()
     );
 
-    // And the snapshot reports THAT list, by label and in that order, so an
-    // automation lane sees what a person would.
     let snap = crate::observe::snapshot(&app);
     let labels: Vec<String> = rows.into_iter().map(|(label, _)| label).collect();
     assert_eq!(snap.available_actions, labels);

@@ -1,6 +1,3 @@
-# Fresh private profile; this writes Show shellbar through its real Settings row.
-# For a retained causal export set TURNSTONE_DIAGNOSTIC_RECORDS=65536 and
-# TURNSTONE_DIAGNOSTIC_BYTES=33554432; counters still report bounded join losses.
 settle 20
 key escape
 resize 1180 950
@@ -12,8 +9,6 @@ assert pane turnstone.settings
 act Maximize pane
 settle 4
 capture 01_settings_before_apply
-# Focus this row's Apply button, then step back to its switch. Page colours
-# now comes before Show shellbar, so the first .toggle cannot identify it.
 click surface:settings .setting-apply @data-setting=chrome.shellbar.visible
 settle 2
 key shift+tab

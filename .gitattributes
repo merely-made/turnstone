@@ -1,22 +1,16 @@
 scenarios/fixtures/titan_acceptance.gmi text eol=lf
-# Preserve verified published Mozilla ICU source, data and license bytes.
 vendor/mozjs-icu-collator/** -text -whitespace
 vendor/mozjs-icu-normalizer/** -text -whitespace
 
-# Fixed Sky V1 DTO goldens are hashed as their exact captured bytes.
 scenarios/fixtures/sky_receipt_v1_boston_2024-04-08.json -text
 scenarios/fixtures/sky_receipt_v1_boston_2024-04-09.json -text
 
-# Frame scenarios keep LF endings.
 scenarios/frame*.scn text eol=lf
 
-# Pelt's Reader receipt checks these source bytes against the embedded fixture.
 ports/pelt/examples/workspace/reader/index.html text eol=lf
 
-# The reference app (from Mere, engine split U4/U5). Fixtures whose bytes its tests pin.
 ports/graphshell/tests/fixtures/g1_loopback.html text eol=lf
 ports/graphshell/tests/fixtures/g4_session_switch.html text eol=lf
 ports/graphshell/tests/fixtures/n4_owner_policy.html text eol=lf
 ports/graphshell/tests/fixtures/distillery_chronicle_w1.json text eol=lf
-# Fixtures whose digests graphshell's web tests pin (site export, practice dataset).
 ports/graphshell/web/fixtures/** text eol=lf

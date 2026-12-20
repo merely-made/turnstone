@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn resolve_claim_source(
@@ -21,8 +18,6 @@ pub(super) fn resolve_claim_source(
         .support
         .as_ref()
         .ok_or("Claim support is unavailable.")?;
-    // The resident supplies the projection, but the receiving host checks its
-    // immutable raw-output and passage binding before using any narrower range.
     if support.raw_output
         != eidetic::ManifestId::of_blob(runs.iter().find(|r| r.run == run).unwrap().text.as_bytes())
         || support.error.is_some()

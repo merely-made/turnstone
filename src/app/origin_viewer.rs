@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::session::web_facets::web_origin;
 use uuid::Uuid;
@@ -70,8 +67,6 @@ impl App {
         for engine in &self.engine_inventory {
             if self.selectable_origin_viewer(&engine.id) && Some(&engine.id) != saved {
                 rows.push((
-                    // The palette clips the right edge. Keep choices distinct
-                    // even when a long origin fills the rest of the row.
                     format!("Always open with {}: {origin}", engine.label),
                     action(Some(engine.id.clone())),
                 ));
@@ -98,7 +93,6 @@ impl App {
         origin: String,
         viewer: Option<String>,
     ) -> Vec<Effect> {
-        // Palette actions may outlive the navigation that produced them.
         let Some((current, address)) = self.browser_command_target() else {
             return Vec::new();
         };

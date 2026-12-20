@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -189,8 +186,6 @@ fn foreground_attention_survives_selection_without_becoming_a_position_pin_or_tr
             canvas.member_attention(members[0]),
             Some(Attention::Forward)
         );
-        // Move all unheld positions through the public restore seam. Reset must
-        // still move the foreground member: attention did not position-pin it.
         canvas.seed_cartography(members.iter().map(|id| (*id, (900.0, 700.0))));
         let moves = canvas.reset_to_seed();
         assert!(moves.iter().any(|m| m.key == members[0]));
@@ -299,8 +294,6 @@ fn a_new_arrangement_discards_the_reset_return_that_has_not_reached_a_frame() {
     });
     app.update(Action::ResetToSeed);
     app.with_graph_pane(pane, |canvas| assert!(canvas.has_stop_return()));
-    // Deliberately pick before rendering: the old return must not overwrite
-    // the new arrangement when the host next advances its transition clock.
     place(&mut app, pane, "partition.default");
     app.with_graph_pane(pane, |canvas| {
         assert!(!canvas.has_stop_return());

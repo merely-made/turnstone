@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl CallerCaptureFixture {
@@ -171,8 +168,6 @@ impl CallerCaptureFixture {
             position,
             hit,
         );
-        // Primary content_input(Focus(true)) syncs first. Lens content_mouse
-        // syncs directly. Both use the real shared placement construction.
         if self.window == 0 {
             self.sync(true);
             self.contents.pool.input(

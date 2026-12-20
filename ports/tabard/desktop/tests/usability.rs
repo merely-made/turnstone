@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Acceptance through the production native hooks with real file writes.
-
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
 
 use cambium::{FileEvent, FileRequest};
@@ -91,8 +83,6 @@ fn export_replacement_writes_the_captured_unsaved_draft_and_keeps_undo_history()
     assert!(!library.exists());
     assert!(host.state().is_dirty());
 
-    // Replacement can be confirmed after further edits. It publishes the
-    // artifact captured by the export action, rather than the later draft.
     replace_native_text(&mut host, "name", "Later unsaved name");
     click(&mut host, &action("replace-export"));
     assert_eq!(
@@ -213,8 +203,6 @@ fn native_import_chooser_returns_a_colliding_file_without_replacing_the_saved_th
     assert_eq!(host.state().registry().theme_def(&saved.id), Some(&saved));
     assert!(host.state().registry().theme_def(&imported.id).is_none());
 
-    // Even an unchanged import is unpublished user work and needs a close
-    // decision before its new identity can be discarded.
     host.request_close(CloseRequest::Native);
     host.relayout();
     assert!(host.state().close_requested());
@@ -308,8 +296,6 @@ fn shared_caption_close_uses_the_workshops_unsaved_work_policy() {
         |commands| {
             let mut init = initialize_with_commands(WorkshopState::in_memory(), commands);
             let commands = commands.clone();
-            // Exercise custom captions on every test platform, including macOS
-            // where the production adapter retains the native traffic lights.
             init.logic = Box::new(move |state| {
                 workshop_view_with_captions(
                     state,

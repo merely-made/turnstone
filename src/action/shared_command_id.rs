@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The stack's shared command id for an action Turnstone offers under one
-/// (Scenograph editor plan SE49, SE50). The palette registers these rows under
-/// the id and labels them from the catalogue, so a label revision (SE51)
-/// reaches Turnstone without code. Every other row keeps its label as its
-/// host-owned id.
 pub fn shared_command_id(action: &Action) -> Option<&'static str> {
     use cambium::catalogue::ids;
     Some(match action {

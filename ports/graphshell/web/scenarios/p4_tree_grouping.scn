@@ -1,5 +1,3 @@
-# Current graph-codicil/v3 envelope carrying an admitted v4 Mix and nonempty target roles.
-# s0.example is Anchored; the selected s0 item is explicitly Pinned.
 click role:button Inspector
 click role:button Scenes and transfers
 focus-retained .tree-canvas
@@ -40,12 +38,10 @@ assert snap panel-grouping-outer-share == 0.1
 remember grouping_authored
 assert snap physics-root-spec ~ groups.cluster
 assert snap physics-root-spec ~ 0.1
-# Role overrides still read Site: node 2 is Anchored and node 0 is Pinned.
 assert snap role-group-source == site
 assert snap panel-role-group-source == site
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10002","anchored
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10000","pinned
-# Group pull uses its own source. Applying the source edit keeps the typed root.
 click role:combobox Groups
 click role:option By island
 click role:button Apply physics
@@ -61,7 +57,6 @@ assert snap physics-live-spec ~ groups.cluster
 assert snap physics-live-spec ~ s0.example
 assert snap physics-live-spec ~ 0.1
 same grouping_authored physics-root-spec
-# Save the typed grouping into the canonical v4 facet.
 click role:button Save scene
 wait 120
 assert snap saved-scene-facet == v4
@@ -72,7 +67,6 @@ assert snap saved-scene-spec ~ groups.site
 assert snap saved-scene-spec ~ 0.1
 remember grouping_saved
 capture grouping_saved
-# Anneal writes positions, so the grouped action refuses it atomically.
 click role:combobox Outer law
 click role:option Anneal
 click role:button Apply grouping
@@ -84,7 +78,6 @@ same grouping_saved physics-root-spec
 same grouping_saved saved-scene-spec
 assert snap saved-scene-matches-live == true
 capture grouping_refused
-# Use single law explicitly clears the grouped root; the stored record stays intact.
 click role:button Use single law
 settle 2
 assert snap physics-composition == none

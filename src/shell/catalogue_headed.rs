@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit ignored native trial; its only identity is a public test constant.
 use super::*;
 use identity::IdentityProvider;
 #[test]

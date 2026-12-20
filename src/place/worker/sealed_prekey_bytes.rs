@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// This profile's own published pre-key bundle for one Moot.
 pub(super) fn sealed_prekey_bytes(
     directory: &Path,
     identity: &dyn IdentityProvider,

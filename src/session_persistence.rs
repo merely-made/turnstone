@@ -1,13 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Host-owned session write authority, independent of graph contents.
 use kernel::graph::Graph;
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Process-shared capability for writing one session directory.
 #[derive(Clone, Debug)]
 pub(crate) struct SessionWriteLease(Arc<File>);
 
@@ -31,8 +27,6 @@ impl SessionWriteLease {
     }
 }
 
-/// Missing targets with replacement evidence are interrupted saves, not fresh
-/// sessions. Preserve those bytes until an explicit recovery resolves them.
 pub(crate) fn require_complete_file(path: &Path) -> io::Result<bool> {
     if path.try_exists()? {
         return Ok(true);
@@ -54,9 +48,6 @@ pub(crate) fn require_complete_file(path: &Path) -> io::Result<bool> {
             ));
         }
     }
-    // Current Pandect creates unique sibling temporaries. A missing target
-    // beside any same-target temporary remains interrupted-save evidence,
-    // regardless of the writer's private process/counter naming scheme.
     if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
         let prefix = format!("{}.", name.to_string_lossy());
         match std::fs::read_dir(parent) {
@@ -158,15 +149,12 @@ impl<P: Copy> SessionPersistence<P> {
         }
     }
 
-    /// A graph replacement can revoke qualification, never a load refusal.
     pub(crate) fn clear_placement(&mut self) {
         if let Self::Writable { placement, .. } = self {
             *placement = None;
         }
     }
 
-    /// The facet sidecar holds migration evidence. Do not replace the graph
-    /// if those facets could not be persisted, and propagate every error.
     fn save_with_unchecked(
         &self,
         directory: &Path,
@@ -335,8 +323,6 @@ mod tests {
                 )
                 .is_err()
         );
-        // Successful explicit reload replaces the refusal, rather than a
-        // display-graph edit or focus change doing so accidentally.
         state = SessionPersistence::test_writable(PathBuf::from("session-a"), None);
         state
             .save_with(Path::new("session-a"), || Ok(()), |_| Ok(()))
@@ -434,9 +420,6 @@ mod tests {
     }
 }
 
-/// A real destination-replacement fault, independent of the writer's private
-/// temporary filename. Used only with test-owned directories. The old file is
-/// held beside the obstruction, checked unchanged, and restored before retry.
 #[cfg(test)]
 pub(crate) struct BlockedReplacement {
     target: PathBuf,
@@ -474,8 +457,6 @@ impl BlockedReplacement {
             std::fs::rename(target, &held).unwrap();
         }
         std::fs::create_dir(target).unwrap();
-        // A platform using the documented backup-rename fallback must also
-        // refuse this non-file destination rather than bypass the obstruction.
         std::fs::create_dir(&backup).unwrap();
         Self {
             target: target.into(),

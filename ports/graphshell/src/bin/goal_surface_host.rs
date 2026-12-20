@@ -1,25 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Headed native proof of the goal surface on the shared Cambium host. It
-//! opens the surface over the synthetic retained fixture (page text in the
-//! real `PageTextStore`, links in a real graph), enters a goal, runs it, and
-//! captures the presented frames of the results and the traversal
-//! explanation. With `--receipt DIRECTORY` it is finite: it writes stage PNGs,
-//! per-stage pixel evidence and `qualification.json`, then closes.
-//!
-//! Input is state-level (the goal field's buffer is filled and the Find
-//! button's DOM click is dispatched); no physical pointer or keyboard is
-//! qualified.
-//!
-//! With feature `goal-surface-model`, the surface offers the opt-in model
-//! toggle; `GRAPHSHELL_GOAL_MODEL_DIR` names the local model folder. The
-//! receipt flag `--model` runs the model proof: a paraphrase goal that shares
-//! no term with any page, run first with the toggle off, then with the model.
-
 use cambium::{AnyView, GenetAppRunner, GenetCtx, GenetElement, PointerClick, lens};
 use cambium_genet_winit_host::{HostOptions, Init, ScrollAlign, inert_hooks, run};
 use genet_scripted_dom::NodeId;

@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Reopen the sealed group session established by [`prepare_group_identity`].
 pub(crate) fn load_group_session(
     directory: &Path,
     identity: &dyn IdentityProvider,

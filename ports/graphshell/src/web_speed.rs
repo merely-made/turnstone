@@ -1,20 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The simulation-speed dial on both web pages (physics catalog plan, ruled
-//! 2026-10-04, "Speed select" and "Target + Max, budget as frame share"):
-//! presets from 0.2x to 50x and Max in the physics section, 1x by default,
-//! applied when chosen, with the speed reached shown while the layout moves.
-//! The step budget is [`graphshell::frame_budget`]'s, half the display's
-//! frame period as the page's frame intervals show it, at most 1/60 s; here
-//! its gate keeps two of the browser clock's 100 us steps past the forecast
-//! tick (ruled 2026-10-04, "Gate keeps a forecast margin"). Also the `physics_speed`, `physics_budget_share` and
-//! `physics_budget_margin_us` page options and the browser clock the budget
-//! is measured on.
-
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -24,18 +7,8 @@ use cartography::canvas::{Canvas, DEFAULT_BUDGET_SHARE, ElapsedStepConfig, Speed
 
 use crate::web_timing::now_ms;
 
-/// Time the gate keeps past the forecast tick unless the page asks
-/// otherwise, in clock steps: two. A tick and its forecast are both read in
-/// steps, so a tick the forecast saw at one reading can read two steps
-/// dearer (on the 300-node page every admitted tick ran at most 200 us past
-/// its forecast, 2026-10-04, Chrome's step being 100 us), and the frame's own
-/// reading takes the third, which the receipts' bound allows.
 const DEFAULT_MARGIN_STEPS: f64 = 2.0;
 
-/// Where the display period's intervals come from (ruled 2026-10-06, "Worker
-/// rAF, main thread fallback"): the worker unless the page turns it off
-/// (`physics_period_source=main`) or plants its failure
-/// (`physics_plant_worker=fail`), the fallback's control.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PeriodSource {
     Worker,
@@ -43,9 +16,6 @@ pub(crate) enum PeriodSource {
     PlantedFailure,
 }
 
-/// The browser clock's step, measured: the smallest change of five readings
-/// in a row (Chrome resolves 100 us on a page that is not cross-origin
-/// isolated, 5 us on one that is; Firefox 1 ms).
 pub(crate) fn clock_grain() -> Duration {
     let mut step = f64::INFINITY;
     for _ in 0..5 {
@@ -68,33 +38,18 @@ pub(crate) fn clock_grain() -> Duration {
     };
     Duration::from_secs_f64(ms / 1000.0)
 }
-/// How often the reached-speed note may change, in host milliseconds, so a
-/// live figure reads rather than flickers.
 const NOTE_INTERVAL_MS: f64 = 500.0;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SpeedOptions {
     pub(crate) speed: Speed,
-    /// The share of each frame the step budget is, in (0, 1].
     pub(crate) share: f64,
-    /// What the gate keeps past the forecast tick.
     pub(crate) margin: Duration,
-    /// The browser clock's step, measured.
     pub(crate) grain: Duration,
     pub(crate) period_source: PeriodSource,
-    /// A planted stall in the budget's clock, every so many readings: the
-    /// receipts' positive control (`physics_plant_stall_ms`,
-    /// `physics_plant_every`, 97 by default).
     pub(crate) plant: Option<(Duration, u64)>,
-    /// A planted busy-wait in every frame at Max, outside physics, so Max
-    /// runs fewer ticks a second than 1x: the control for the fast receipt's
-    /// "Relative to the page's 1x" (`physics_plant_max_frame_ms`).
     pub(crate) plant_max_frame: Option<Duration>,
-    /// A planted cap: above real time, a frame owes no more ticks than 1x
-    /// would, the control for the 50x bar ("Cap control", ruled 2026-10-06;
-    /// `physics_plant_owed=1x`).
     pub(crate) plant_owed: bool,
-    /// The page asked for a speed or a budget: receipts log the pace.
     pub(crate) explicit: bool,
 }
 
@@ -194,7 +149,6 @@ pub(crate) fn clock() -> Duration {
     Duration::from_secs_f64(now_ms().max(0.0) / 1000.0)
 }
 
-/// Busy-wait `wait` if the canvas runs at Max: the planted frame cost.
 pub(crate) fn plant_max_frame(canvas: &Canvas, wait: Option<Duration>) {
     if let Some(wait) = wait
         && canvas.physics_speed() == Speed::UNCAPPED
@@ -204,9 +158,6 @@ pub(crate) fn plant_max_frame(canvas: &Canvas, wait: Option<Duration>) {
     }
 }
 
-/// The frame's step limits, or with `plant` set and a capped speed above
-/// real time, its catch-up cut to `1/speed` of what 1x would take from this
-/// `wall` interval: the speed then owes what 1x owes, the planted cap.
 pub(crate) fn planted_owed(
     config: ElapsedStepConfig,
     speed: Speed,
@@ -222,8 +173,6 @@ pub(crate) fn planted_owed(
     }
 }
 
-/// The page's frame budget: its share and margin, on the browser clock, or
-/// on the planted one when the page asks for a stall.
 pub(crate) fn frame_budget(options: SpeedOptions) -> FrameBudget {
     let clock = match options.plant {
         Some((stall, every)) => {
@@ -244,9 +193,6 @@ static PLANT_STALL_US: AtomicU64 = AtomicU64::new(0);
 static PLANT_EVERY: AtomicU64 = AtomicU64::new(0);
 static PLANT_READINGS: AtomicU64 = AtomicU64::new(0);
 
-/// The browser clock with a planted stall: every `PLANT_EVERY`th reading
-/// busy-waits `PLANT_STALL_US` before it reads, so a tick the gate admitted
-/// can run past the budget whatever its forecast.
 fn planted_clock() -> Duration {
     let every = PLANT_EVERY.load(Ordering::Relaxed);
     if every > 0 && PLANT_READINGS.fetch_add(1, Ordering::Relaxed) % every == every - 1 {
@@ -256,10 +202,6 @@ fn planted_clock() -> Duration {
     clock()
 }
 
-/// Where the display period came from, for the receipts: "inferred" or
-/// "fallback", and the share of recent intervals the period fits (the best a
-/// candidate reached, when none cleared the quorum). Which intervals they
-/// were is the budget's source.
 pub(crate) fn period_fields(budget: &FrameBudget) -> (&'static str, String) {
     match budget.period() {
         Period::Inferred { fit, .. } => ("inferred", format!("{fit:.2}")),
@@ -270,13 +212,11 @@ pub(crate) fn period_fields(budget: &FrameBudget) -> (&'static str, String) {
     }
 }
 
-/// Give the canvas the page's speed and its first budget.
 pub(crate) fn apply(canvas: &mut Canvas, options: SpeedOptions, budget: &FrameBudget) {
     canvas.set_physics_speed(options.speed);
     canvas.set_physics_step_budget(Some(budget.budget()));
 }
 
-/// A speed as the receipts read it: the factor, or "max".
 pub(crate) fn field(speed: Speed) -> String {
     if speed == Speed::UNCAPPED {
         MAX_SPEED.into()
@@ -285,7 +225,6 @@ pub(crate) fn field(speed: Speed) -> String {
     }
 }
 
-/// The line a remote board shows: its speed, the viewer's own dial.
 pub(crate) fn board_line(speed: Speed) -> String {
     format!(
         "Board speed {}, from your Speed setting",
@@ -293,7 +232,6 @@ pub(crate) fn board_line(speed: Speed) -> String {
     )
 }
 
-/// The speed reached while the layout moves, and whether the budget held it.
 pub(crate) fn reached(canvas: &Canvas) -> Option<String> {
     let pace = canvas.physics_pace();
     pace.effective_speed.map(|reached| {
@@ -305,7 +243,6 @@ pub(crate) fn reached(canvas: &Canvas) -> Option<String> {
     })
 }
 
-/// The reached-speed note, refreshed at most every [`NOTE_INTERVAL_MS`].
 #[derive(Default)]
 pub(crate) struct ReachedNote {
     shown: Option<String>,
@@ -313,7 +250,6 @@ pub(crate) struct ReachedNote {
 }
 
 impl ReachedNote {
-    /// The note to show now, and whether it changed.
     pub(crate) fn update(&mut self, canvas: &Canvas) -> (Option<String>, bool) {
         let now = now_ms();
         let next = reached(canvas);

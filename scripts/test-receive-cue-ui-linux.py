@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Receiving guards must reject the wrong frame direction and sequential mixing."""
 import importlib.util
 from pathlib import Path
 import unittest

@@ -1,18 +1,13 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Freeze caller-built web and native candidates without executing acceptance."""
 from pathlib import Path
 import shutil
 import subprocess
 from common import parser, fresh_output, sha, write_json, check_budget, copy_tree
 
+USAGE_TEXT = """Freeze caller-built web and native candidates without executing acceptance."""
+
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(USAGE_TEXT)
     cli.add_argument('--web', type=Path, required=True,
                      help='Already-built site, including pkg and scenario inputs')
     cli.add_argument('--native-binary', type=Path, required=True)
@@ -28,7 +23,6 @@ def main():
     if (not (web / 'workspace.html').is_file() or not (web / 'pkg/graphshell_web_bg.wasm').is_file()
             or not (web / 'pkg/graphshell_web.js').is_file() or not binary.is_file()):
         cli.error('The caller-built site, WebAssembly package and native binary must exist')
-    # Capture the original browser/native source owners and root dependency inputs.
     owners = ['crates/cambium', 'ports/graphshell', 'ports/tabard', 'crates/genet',
               'Cargo.toml', 'Cargo.lock', 'scripts/run_macos_scenario.py']
     paths = subprocess.check_output(['git', '-C', str(repo), 'ls-files', '-z', '--', *owners]).decode().split('\0')

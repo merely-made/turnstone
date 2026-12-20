@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The app tier: wake on what the application did, rather than on what the
-/// graph recorded. Runs first, so anything a woken body writes to the graph is
-/// picked up by the graph drain in the same beat.
 pub(super) fn drain_app_tier(
     app: &mut App,
     origin: crate::host_journal::RuntimeOrigin,
@@ -55,8 +49,6 @@ pub(super) fn drain_app_tier(
                 produced.clear();
                 break;
             }
-            // Whatever the body just caused is attributed to it, so it cannot
-            // be woken by its own noise.
             produced.extend(app_entries(app, Some((before, &hex))));
             app.mark_events_seen();
         }

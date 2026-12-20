@@ -1,11 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::App;
 use crate::action::Effect;
 use crate::research_compare::{Request, ResultView};
 
 impl App {
-    /// Observe only the currently admitted explicit comparison; no source body.
     pub(crate) fn research_compare_observation(&self) -> Result<serde_json::Value, String> {
         let state = &self.research_search;
         if !self.omnibar.open || state.view != super::research_search_state::View::Compare

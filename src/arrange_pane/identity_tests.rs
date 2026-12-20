@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use layout_dom_api::LayoutDom;
 
@@ -65,8 +59,6 @@ fn choice_row_identity_replacement_discards_draft_and_applies_replacement_value(
     let (mut runner, dom) = identity_test_runner();
     click_test_radio(&mut runner, &dom, "Grid");
 
-    // Same choice control and clean value, but a different setting id.
-    // The component's draft belongs to the old binding and must be reset.
     runner.update(|state| state.choice.status = Some("replacement".into()));
     assert_eq!(
         apply_test_row(&mut runner, &dom),
@@ -83,8 +75,6 @@ fn choice_row_rebuild_for_same_binding_keeps_draft_until_apply() {
     let _: Vec<ArrangeIntent> =
         runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowRight)));
 
-    // An ordinary parent rebuild with an unchanged binding keeps the
-    // user's in-progress selection.
     runner.update(|state| state.choice.regions += 1);
     assert_eq!(
         apply_test_row(&mut runner, &dom),

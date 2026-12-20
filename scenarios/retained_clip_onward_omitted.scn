@@ -1,4 +1,3 @@
-# An unselected note retains its address but has no admitted body in this mere.
 settle 20
 key escape
 assert snap network-offline == true

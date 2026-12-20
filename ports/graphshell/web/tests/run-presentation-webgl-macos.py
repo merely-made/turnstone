@@ -1,13 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-# macOS counterpart of run-presentation-webgl.py: the real Google Chrome (and Firefox) apps, ANGLE on Metal by
-# default, no cgroup assertion. --disable-webgpu is `--disable-features=WebGPUService` (the API exists, no adapter);
-# Firefox runs at devPixelsPerPx 1 (or the scale factor given). Pass --headed for a visible window; WebGPU is Metal, not Vulkan.
-
 from pathlib import Path
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 import argparse,subprocess,signal,os,json,time,threading

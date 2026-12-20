@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -79,8 +76,6 @@ fn workbench_open_preserves_adjacent_tools_and_their_split_share() {
     ));
 }
 
-/// A Workbench page can differ from the canvas selection. Browser controls
-/// act on that page without changing or operating on its graph sibling.
 #[test]
 fn workbench_browser_commands_preserve_the_independent_graph_selection() {
     let mut app = App::test_stub();
@@ -129,9 +124,6 @@ fn workbench_browser_commands_preserve_the_independent_graph_selection() {
     assert_eq!(app.graph_runtimes.focused_member(), Some(b));
 }
 
-/// Two graph panes may name different graph/Forme sources while followers
-/// resolve the last graph-pane context in their own space. Camera/selection
-/// and Workbench state stay behind those pane and Forme boundaries.
 #[test]
 fn graph_views_workbenches_and_followers_are_pane_scoped() {
     let mut app = App::test_stub();
@@ -212,8 +204,6 @@ fn graph_views_workbenches_and_followers_are_pane_scoped() {
     assert!(app.workbench_for_pane(second).unwrap().has_tile(member_b));
 }
 
-/// The browser-state sidecar (rung 6): content-on mirrors live truth at
-/// refresh, prunes vanished nodes, and round-trips through the store.
 #[test]
 fn browser_states_refresh_and_round_trip() {
     let mut app = App::test_stub();
@@ -232,7 +222,6 @@ fn browser_states_refresh_and_round_trip() {
             .is_none(),
         "a node without content stays out of the sidecar"
     );
-    // Round trip through the converged store: web.* facets in facets.json.
     let dir = std::env::temp_dir().join(format!("turnstone-bn-test-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut facets = pandect::NodeFacetStore::new();
@@ -241,7 +230,6 @@ fn browser_states_refresh_and_round_trip() {
     let reloaded = crate::session::load_node_facets(&dir).unwrap_or_default();
     let restored = crate::session::web_facets::read_web_states(&reloaded);
     assert!(restored.get(a).is_some_and(|b| b.content_on));
-    // Content off -> the refresh clears the flag.
     app.content.note_closed(a);
     app.refresh_browser_states();
     assert!(
@@ -251,10 +239,6 @@ fn browser_states_refresh_and_round_trip() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// SC step 4 pass B: a node's content lane, not its engine id, decides who
-/// takes Reload and Stop. Every surface engine (Scry and Servo as well as
-/// Weld) gets them on its own web plane; a document reloads through the App's
-/// load.
 #[test]
 fn every_surface_engine_takes_reload_and_stop_on_its_web_plane() {
     for engine in [
@@ -265,7 +249,6 @@ fn every_surface_engine_takes_reload_and_stop_on_its_web_plane() {
         let mut app = App::test_stub();
         app.update(Action::OpenAddress("https://example.com/page".to_string()));
         let node = app.graph_runtimes.focused_member().unwrap();
-        // The address's own page fetch is the App's, and Stop cancels it first.
         assert!(
             app.update(Action::Stop)
                 .iter()
@@ -320,8 +303,6 @@ fn every_surface_engine_takes_reload_and_stop_on_its_web_plane() {
     );
 }
 
-/// The requested page scale rides the same sidecar to the same store, and a
-/// reset leaves nothing behind for it to carry.
 #[test]
 fn requested_page_scale_round_trips_through_the_store() {
     let mut app = App::test_stub();
@@ -372,8 +353,6 @@ fn requested_page_scale_round_trips_through_the_store() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The workbench sidecar round-trips through the persistence port,
-/// pruned to present members (platen's canonical pair underneath).
 #[test]
 fn workbench_persists_and_restores_pruned() {
     let dir = std::env::temp_dir().join(format!("turnstone-wb-test-{}", uuid::Uuid::new_v4()));
@@ -384,11 +363,9 @@ fn workbench_persists_and_restores_pruned() {
     wb.open_tile(a);
     wb.open_tile(b);
     crate::session::save_workbench(&dir, &wb);
-    // Both present: both tiles come back.
     let present: std::collections::HashSet<_> = [a, b].into_iter().collect();
     let restored = crate::session::load_workbench(&dir, &present);
     assert_eq!(restored.tile_count(), 2);
-    // b's node vanished between sessions: its tile is reconciled away.
     let present: std::collections::HashSet<_> = [a].into_iter().collect();
     let restored = crate::session::load_workbench(&dir, &present);
     assert_eq!(restored.tile_count(), 1);
@@ -396,7 +373,6 @@ fn workbench_persists_and_restores_pruned() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Committing a find-lane node row selects without fetching.
 #[test]
 fn committing_a_node_row_selects_without_fetch_effects() {
     let mut app = App::test_stub();
@@ -437,7 +413,6 @@ fn omnibar_transcript_freezes_its_open_context_and_repeats_it() {
         crate::shell_services::ShellOutcome::Completed { .. }
     ));
 
-    // A changed host session does not retarget an already-composed command.
     app.session_id = crate::panes::SessionId::new();
     app.update(Action::RepeatShellEntry(first.id));
     let repeated = app
@@ -456,8 +431,6 @@ fn omnibar_transcript_freezes_its_open_context_and_repeats_it() {
     );
 }
 
-/// The recall lane's ask: typing a needle lowers one RecallQuery, and the
-/// answer becomes rows below the go row (search wiring W2).
 #[test]
 fn typing_asks_for_recall_and_the_answer_becomes_rows() {
     let mut app = App::test_stub();

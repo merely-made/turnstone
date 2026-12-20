@@ -1,4 +1,3 @@
-# Fresh qualification origin; reopen with editable_rhyme_blocks_reopen.scn.
 reveal role:button Editable document
 click role:button Editable document
 assert snap blocks-open == true
@@ -45,7 +44,6 @@ reveal .blocks-swatch
 wait 1
 wait 1
 capture rhyme_applied_saved
-# A different proposal starts with every conflicting local label preserved.
 reveal role:textbox Rhyme scheme
 click role:textbox Rhyme scheme
 input-text AABB

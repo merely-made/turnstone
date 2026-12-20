@@ -1,5 +1,3 @@
-# Current graph-codicil/v3 envelope carrying an admitted v4 Mix and nonempty target roles.
-# s0.example is Anchored; the selected s0 item is explicitly Pinned.
 click role:button Inspector
 click role:button Scenes and transfers
 focus-retained .tree-canvas
@@ -27,5 +25,4 @@ settle 2
 assert snap physics-composition == grouped
 assert snap grouping-partition == groups.cluster
 assert snap panel-grouping-partition == cluster
-# Deliberate mismatch only after successful apply: the actual partition is Cluster.
 assert snap grouping-partition == groups.site

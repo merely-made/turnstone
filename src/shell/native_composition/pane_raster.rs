@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::shell::native_frames::Identity;
 use genet_render_host::{NativeFrameSubmission, RenderCore};
 use netrender::{
@@ -50,8 +47,6 @@ impl GraphReference {
             }
         }
         let renderer = core.renderer();
-        // The full-frame oracle samples the same producer through the
-        // original normalization pass under a separate temporary image key.
         renderer.stage_external_image(
             self.staged_key,
             &self.source,
@@ -101,8 +96,6 @@ pub(super) fn rasterize(
                 }
             })
             .transpose()?;
-        // The cropped frame has its own tile state. Replace just the graph
-        // side of the assembled frame so presentation samples it once.
         scene.viewport_width = plan.split_layout;
         let cropped = plan.cropped.as_deref().unwrap_or(&scene);
         let raster_started = std::time::Instant::now();
@@ -166,8 +159,6 @@ pub(super) struct PanePlan {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct PaneSources {
     pub(super) graph: ImageKey,
-    // A document may span the split because both sides sample the same
-    // completed source. A new generation invalidates the retained side.
     pub(super) document: Option<(ImageKey, u64)>,
 }
 
@@ -229,9 +220,6 @@ impl PanePlan {
                 _ => {},
             }
         }
-        // Leave an antialiasing margin around the moving image and keep the
-        // cropped raster on the original tile grid. All remaining paint here
-        // is pixel-local, so the right side is independent of the image.
         let edge = graph_edge?;
         let split_layout = ((edge / tile_size as f32).floor() as u32)
             .checked_add(1)?
@@ -293,9 +281,6 @@ impl PanePlan {
 }
 
 impl PaneRaster {
-    /// Paint identity covers every scene operation and source placement. A
-    /// same-sized graph updates only its pixels, so the accepted split proof
-    /// can be carried forward on the same window and renderer tile grid.
     pub(super) fn reusable_plan(
         &self,
         window: Identity,
@@ -324,8 +309,6 @@ impl PaneRaster {
     }
 
     fn update_graph(&self, core: &RenderCore, graph: &wgpu::Texture) {
-        // Presentation and capture submit their reads on this same queue
-        // before the next batch. Only the new left-side raster is copied.
         let mut encoder = core.device().create_command_encoder(&Default::default());
         encoder.copy_texture_to_texture(
             graph.as_image_copy(),
@@ -336,9 +319,6 @@ impl PaneRaster {
     }
 }
 
-/// Prune only draws with known bounds and complete offscreen clip groups.
-/// Every other op stays in painter order, including strokes, text, and
-/// transformed or compositing layers that could affect the retained pixels.
 fn prune_outside(scene: &mut Scene, height: f32, margin: f32) {
     let width = scene.viewport_width as f32;
     let outside = |[x0, y0, x1, y1]: [f32; 4]| {

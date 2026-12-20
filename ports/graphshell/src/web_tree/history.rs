@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host history's checkpoints (mer3ly site canvas plan, S3; the sandbox's
-//! checkpoint slider, in function).
-//!
-//! The page shows one revision of the history at a time. A slider and two
-//! buttons step between checkpoints, the slider's text value names the one
-//! shown, and the graph is rebuilt from it. Each node's title carries its
-//! change's mark, and a "Changes" list tells every change, removed items
-//! included, for a reader.
 use super::*;
 use cambium::{RangeScrubber, RangeScrubberEvent, button, range_scrubber};
 use graphshell::host_dataset_view::{GroupedHostDataset, HostDatasetView};
@@ -21,20 +7,15 @@ use graphshell::host_history_view::{
 };
 use scenomise::host_dataset::{HostDatasetV1, HostDatasetV2};
 
-/// A host history, and the checkpoint the graph shows.
 pub(crate) struct HostedHistory {
     history: HostDatasetV2,
     membership_kind: Option<String>,
-    /// The shown checkpoint, from 0.
     pub(super) index: usize,
     pub(super) changes: Option<ViewedChanges>,
-    /// Why the last step was refused, if it was.
     pub(super) error: Option<String>,
 }
 
 impl HostedHistory {
-    /// The history at its current (last) checkpoint, and that checkpoint's
-    /// view.
     pub(super) fn open(
         history: HostDatasetV2,
         membership_kind: Option<String>,
@@ -70,7 +51,6 @@ impl HostedHistory {
         Ok((shown, Some(grouped)))
     }
 
-    /// Fold changes create a fresh view; reapply this checkpoint's marks once.
     pub(super) fn mark_view(&self, view: &mut HostDatasetView) {
         if self.history.revisions.len() > 1 {
             if let Some(changes) = self.history.changes_at(self.index) {
@@ -88,7 +68,6 @@ impl HostedHistory {
             .ok_or_else(|| format!("No disclosed checkpoint {}", index + 1))
     }
 
-    /// The shown checkpoint's text value.
     pub(super) fn checkpoint(&self) -> String {
         checkpoint_text(&self.history, self.index)
     }
@@ -110,7 +89,6 @@ impl HostedHistory {
         }
     }
 
-    /// The counts with their marks, as the page shows them.
     pub(super) fn summary(&self) -> Option<String> {
         let changes = self.changes.as_ref()?;
         Some(
@@ -136,9 +114,6 @@ impl HostedHistory {
 }
 
 impl TreePage {
-    /// Show checkpoint `index`: rebuild the graph from that revision, keep
-    /// the camera and the selection that still exists, and keep a chosen
-    /// arrangement.
     pub(super) fn show_checkpoint(&mut self, index: usize) {
         self.capture_host_selection();
         let Some(hosted) = &mut self.history else {
@@ -188,7 +163,6 @@ impl TreePage {
             self.nodes = canvas.graph().node_count();
             self.picked = canvas.focused_url().map(str::to_owned);
         }
-        // A transition's slots name the old graph's nodes.
         self.physics.transition = None;
         self.source = format!("host dataset, revision {}", view.revision);
         hosted.index = index;
@@ -204,7 +178,6 @@ impl TreePage {
         self.shared.dirty.set(true);
     }
 
-    /// Step the shown checkpoint by `delta`, held to the history's ends.
     fn step_checkpoint(&mut self, delta: isize) {
         if let Some(hosted) = &self.history {
             self.show_checkpoint(hosted.index.saturating_add_signed(delta));
@@ -212,9 +185,6 @@ impl TreePage {
     }
 }
 
-/// The checkpoint slider: Cambium's range scrubber over the 1-based checkpoint
-/// number, so arrows and Page keys step, Home and End go to the ends, and a
-/// press or drag picks the checkpoint under the pointer.
 fn slider(hosted: &HostedHistory, browsing: bool) -> Child {
     let count = hosted.len();
     let props = RangeScrubber::new(1.0, count as f64, (hosted.index + 1) as f64)
@@ -230,9 +200,6 @@ fn slider(hosted: &HostedHistory, browsing: bool) -> Child {
     ))
 }
 
-/// The history region: the checkpoint control, its text value, the change
-/// counts with their marks, and every change as a list item. Absent below
-/// two checkpoints, as the sandbox hides its slider.
 pub(super) fn region(page: &TreePage) -> Option<Child> {
     if presenter::browsing(page) && !page.presenter.as_ref()?.history_open {
         return None;

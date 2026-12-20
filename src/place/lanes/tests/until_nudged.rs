@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Answer only the lane watcher's nudges until `done`: no polling, so the
-/// wait measured is the product path's. Returns the snapshot and the
-/// nudges it took.
 pub(super) fn until_nudged(
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
     updates: &std::sync::mpsc::Receiver<Update>,

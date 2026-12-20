@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Missing inputs are fresh; corrupt or unreadable inputs refuse persistence.
-/// Read canonical facets before any migration write or image deposition.
 pub(crate) fn try_load_session_graph(
     data_root: &Path,
 ) -> Result<Option<LoadedSessionGraph>, String> {

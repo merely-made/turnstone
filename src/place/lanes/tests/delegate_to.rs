@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Issue a capability delegation on the host's retained delegation lane.
 pub(super) fn delegate_to(
     host: &Path,
     founder: &InMemoryProvider,

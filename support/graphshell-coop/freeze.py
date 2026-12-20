@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Build or accept, then freeze, the native executables of two repositories.
-
-Turnstone is the root (engine-split D130): the viewer comes from `--repo`; Djinn, the
-seeder and the fixture custodian come from Graphshell `host/`, checked out at the exact
-revision Turnstone's lock pins for graphshell.git and built with host's lock. No lock is
-tracked: each is the one on disk, else the one `house resolved show <commit>` holds for that
-repository's commit (locks.py). The toolchain is the checkout's rust-toolchain.toml.
-Both repositories' commits, locks, input files and resolved suppliers are recorded.
-"""
 import argparse
 import hashlib
 import json
@@ -59,7 +44,6 @@ def graphshell_pin(lock):
 
 
 def shared_lock_packages(turnstone, host):
-    """Packages both locks name at one version: sources and checksums must agree."""
     def index(path):
         table = {}
         for p in lock_packages(path):
@@ -67,8 +51,6 @@ def shared_lock_packages(turnstone, host):
         return table
     left, right = index(turnstone), index(host)
     shared = sorted(left.keys() & right.keys())
-    # A path package on either side is the Graphshell checkout itself (or a workspace
-    # member), already tied to the pin; only resolved sources are compared.
     resolved = [k for k in shared if all(s for s, _ in left[k] | right[k])]
     differ = [{'name': n, 'version': v, 'turnstone': sorted(s for s, _ in left[(n, v)]),
                'graphshell': sorted(s for s, _ in right[(n, v)])}
@@ -77,7 +59,6 @@ def shared_lock_packages(turnstone, host):
 
 
 def checkout(host, revision):
-    """Clone Graphshell when absent; an existing checkout is only checked, never moved."""
     if not host.exists():
         subprocess.check_call(['git', 'clone', '--quiet', '--no-checkout', GRAPHSHELL, str(host)])
         subprocess.check_call(['git', '-C', str(host), 'checkout', '--quiet', '--detach', revision])
@@ -91,8 +72,6 @@ def build(root, artifacts, host, host_artifacts):
     cargo = [CARGO, 'build', '--locked']
     subprocess.check_call([*cargo, '-p', 'turnstone', '--bin', 'turnstone',
                            '--target-dir', str(artifacts)], cwd=root)
-    # Djinn alone, so the examples' dev-dependency features (in-process custody) never
-    # reach it: this is the production passphrase-fd build.
     subprocess.check_call([*cargo, '-p', 'mere-resident', '--bin', 'djinn', '--features', 'passphrase-fd',
                            '--target-dir', str(host_artifacts)], cwd=host / 'host')
     subprocess.check_call([*cargo, '-p', 'mere-resident', '--example', 'coop_existing_graph',
@@ -140,11 +119,8 @@ def freeze_binary(name, artifacts, out):
 
 
 def inputs(root, workspace, names, out, trees):
-    """One repository's commit, lock, input files, git suppliers and external paths."""
     tracked = set(run('git', 'ls-files', cwd=root).splitlines())
     files = {name for name in tracked if Path(name).suffix in CODE}
-    # A compiled input the commit does not hold (a build-generated, ignored file such as
-    # host/crates/script/wit/world.wit) is recorded by hash but cannot be checked against it.
     generated = set()
     for name in names:
         for dependency in shlex.split((out / (name + '.d')).read_text().split(': ', 1)[1]):
@@ -198,9 +174,6 @@ def main():
                         help='clone Graphshell at the pin when absent and build both repositories')
     args = parser.parse_args()
     root, host = args.repo.resolve(), args.host_repo.resolve()
-    # A lock on disk is used; else the note's. Turnstone's lock names the Graphshell pin, so
-    # it must exist; Graphshell's, with no note, is whatever cargo resolves, and the receipt
-    # hashes that.
     locks.ensure(root)
     assert (root / 'Cargo.lock').exists(), 'no Cargo.lock on disk or in the resolved note: ' + str(root)
     pin = graphshell_pin(root / 'Cargo.lock')
@@ -210,8 +183,6 @@ def main():
         build(root, args.artifacts.resolve(), host, args.host_artifacts.resolve())
     checkout(host, pin)
     locks.ensure(host, pin)
-    # Metadata and trees resolve every locked package for every target, including ones no
-    # build fetched; fetch them first so the recorded queries stay --offline.
     for workspace in [root, host / 'host']:
         subprocess.check_call([CARGO, 'fetch', '--locked'], cwd=workspace)
     out = args.output.resolve()
@@ -220,7 +191,6 @@ def main():
                 for name in VIEWER}
     binaries |= {name: freeze_binary(name, args.host_artifacts, out) | {'repository': 'graphshell'}
                  for name in HOST}
-    # The production build: passphrase-fd, never in-process custody (D130).
     features = run(CARGO, 'tree', '--offline', '--locked', '-p', 'mere-resident',
                    '--features', 'passphrase-fd', '--edges', 'normal,build', '--depth', '0',
                    '--format', '{f}', cwd=host / 'host').strip().split(',')
@@ -246,8 +216,6 @@ def main():
               'environment': {key: os.environ.get(key) for key in ['CARGO_TARGET_DIR', 'CARGO_BUILD_BUILD_DIR',
                               'CARGO_PROFILE_DEV_DEBUG', 'CARGO_PROFILE_TEST_DEBUG', 'CARGO_BUILD_JOBS']}}
     (out / 'build-inputs.json').write_text(json.dumps(result, indent=2) + '\n')
-    # Differences between the two locks are recorded, never refused (coop-harness D2);
-    # verify.py recomputes them from both locks.
     print(json.dumps({'result': 'ok', 'source': result['source_commit'], 'host': graphshell['source_commit'],
                       'files': len(turnstone['files']), 'host_files': len(graphshell['files']),
                       'git_suppliers': len(turnstone['suppliers']) + len(graphshell['suppliers']),

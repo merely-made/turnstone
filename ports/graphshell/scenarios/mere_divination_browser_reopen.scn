@@ -1,4 +1,3 @@
-# Fresh page/controller through the same admitted resident bridge.
 settle 3
 wait
 assert snap mere-status == open

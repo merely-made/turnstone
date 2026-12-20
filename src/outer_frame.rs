@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! One retained Frisket composition per window. In-house bodies share its
-//! document, cascade, fragments and paint; native/foreign producers use slots.
 use crate::frame_controls::{Control, FrameControls, FrameRoute, FrameStamp};
 use crate::{
     panes::{FrisketLayout, PaneId},
@@ -40,11 +35,8 @@ pub struct OuterFrame {
     prepared_geometry: Option<PreparedGeometry>,
     workspace: Workspace,
     current: Option<TileId>,
-    /// Physical window size and the layout scale the frame is laid out at:
-    /// its DOM is in layout pixels, `size / scale`.
     size: (u32, u32),
     scale: f32,
-    /// The scale `prepare` last composed at.
     laid_scale: f32,
     sheet: String,
     appearance: crate::shell_services::AppearanceConfig,

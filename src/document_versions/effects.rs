@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Freeze only the results that the originating producer already observed.
-//! A failed selected interpretation must never become a silent omission.
 use super::*;
 use knot_document::{KnotCheckpointEffectPartV1, KnotCheckpointEffectsV1};
 use pandect::document::{Capture, Evidence, Kind, Part, Profile};

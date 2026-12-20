@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Native Graphshell co-op surface. All remote actions travel through the
-//! ordinary admitted projection carrier; the UI owns no graph or signing key.
 use cambium::{
     AnyView, GenetCtx, GenetElement, PointerClick, TextInput, button, el, lens, text_field_typed,
 };
@@ -31,7 +24,6 @@ use std::{
 };
 use uuid::Uuid;
 
-// pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
 pub(crate) type MereSessions<B> = pandect::MereSessions<B, kernel::graph::Graph>;
 
 enum Command {
@@ -258,7 +250,6 @@ struct Args {
     invitation: PathBuf,
     contact: PathBuf,
     scenario: Option<PathBuf>,
-    /// This machine's name for custody (persona document D97).
     device_label: Option<String>,
 }
 fn args() -> Result<Args, String> {

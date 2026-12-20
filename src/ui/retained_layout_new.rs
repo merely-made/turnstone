@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RetainedLayout {
@@ -34,11 +31,6 @@ impl RetainedLayout {
         }
     }
 
-    /// Compose this layout at `scale` physical pixels per layout pixel, the
-    /// convention Graphshell's rootstock host keeps: the sheet and DOM are
-    /// authored and laid out at `size / scale`, the resulting scene is
-    /// rasterized at `scale`, and every point, size and rect this type takes
-    /// or returns stays in physical pixels, so no caller divides pointers.
     pub(crate) fn set_scale(&mut self, scale: f32) {
         self.scale = clean_scale(scale);
     }
@@ -47,7 +39,6 @@ impl RetainedLayout {
         self.scale
     }
 
-    /// The laid-out viewport, in layout pixels.
     pub(super) fn logical(&self) -> (u32, u32) {
         logical_size(self.size, self.scale)
     }
@@ -99,7 +90,6 @@ impl RetainedLayout {
         self.replace_snapshot(None);
     }
 
-    /// Every snapshot change retires the projection derived from the old one.
     pub(super) fn replace_snapshot(&mut self, snapshot: Option<LiverySnapshot<DomNodeId>>) {
         self.snapshot = snapshot;
         self.projections.get_mut().clear();
@@ -152,8 +142,6 @@ impl RetainedLayout {
     ) -> Option<PaintCmd> {
         let fragment = self.snapshot.as_ref()?.fragments.get(owner)?;
         let (painted_x, painted_y, _, _) = self.painted_rect(dom, owner)?;
-        // The source is a physical window rect; the scene it joins is in
-        // layout pixels.
         let scale = self.scale;
         let x = fragment.x + (source.x - painted_x) / scale;
         let y = fragment.y + (source.y - painted_y) / scale;
@@ -204,9 +192,6 @@ impl RetainedLayout {
         Ok(point)
     }
 
-    /// The pane convenience resolvers historically select the first painted
-    /// match. Keep that ordering while using the retained semantic and layout
-    /// owners for the target and its coordinates.
     pub(crate) fn first_selector_point(
         &self,
         dom: &ScriptedDom,
@@ -284,17 +269,10 @@ impl RetainedLayout {
             .then_some(hit)
     }
 
-    /// How many full rebuilds this pane has paid for.
-    ///
-    /// Expected to reach 1 and stay there for a pane that is merely being
-    /// repainted, rising only when its content changes structurally, it is
-    /// resized, or its sheet is replaced.
     pub fn rebuilds(&self) -> u32 {
         self.rebuilds
     }
 
-    /// Owner-computed semantics from the retained fragments used by paint.
-    /// Revision zero deliberately makes no immutable presented-frame claim.
     pub fn document_projection(
         &self,
         dom: &ScriptedDom,
@@ -306,9 +284,6 @@ impl RetainedLayout {
         self.document_projection_at(dom, self.root.unwrap_or_else(|| dom.document()), focus)
     }
 
-    /// A selector may only use the fragments from the current DOM revision.
-    /// In inline mode the outer frame owns those fragments, so its cursor is
-    /// the one that matters even though the pane itself has no snapshot.
     pub(crate) fn has_current_snapshot(&self, dom: &ScriptedDom) -> bool {
         if let Some((layout, _)) = self.inline_target() {
             return layout.borrow().has_current_snapshot(dom);
@@ -319,8 +294,6 @@ impl RetainedLayout {
             && self.mutation_cursor == base + pending.len() as u64
     }
 
-    /// Match semantic selectors against this layout's current accessibility
-    /// projection. Class selectors retain taproot's DOM matching contract.
     pub(crate) fn matching_nodes(
         &self,
         dom: &ScriptedDom,
@@ -339,8 +312,6 @@ impl RetainedLayout {
             .unwrap_or_default()
     }
 
-    /// Every recorded DOM change, snapshot refresh, focus, scroll or scale
-    /// change yields a fresh projection; otherwise the last one is reused.
     pub(super) fn document_projection_at(
         &self,
         dom: &ScriptedDom,
@@ -351,8 +322,6 @@ impl RetainedLayout {
             .map(|projection| (*projection).clone())
     }
 
-    /// An allocation identifies one projection of the current layout inputs.
-    /// Its identity is local to this memo, independent of the wire revision.
     pub(crate) fn shared_projection_at(
         &self,
         dom: &ScriptedDom,
@@ -404,9 +373,6 @@ impl RetainedLayout {
             .enumerate()
             .map(|(index, node)| (node.id.get(), index))
             .collect();
-        // An inline semantic root can sit inside a wider retained snapshot.
-        // Carry that owner's transforms and scroll through one descent, then
-        // select this projection's nodes by identity.
         let owner =
             cambium_rootstock::WindowDom::new(dom, self.root.unwrap_or_else(|| dom.document()));
         genet_livery::walk_translated_geometry(
@@ -423,9 +389,6 @@ impl RetainedLayout {
                     return;
                 };
                 let semantic = &mut nodes[index];
-                // Cambium's controlled field owns editing in its runner, rather
-                // than native HTML contenteditable. Its explicit committed-value
-                // property supplies producer semantics, not a browser editing flag.
                 if semantic.role == document_session_api::DocumentA11yRole::TextField {
                     if let Some(value) = dom.attribute(
                         node,
@@ -472,8 +435,6 @@ impl RetainedLayout {
         ))
     }
 
-    /// AccessKit lowers this same neutral observation, including corrected
-    /// retained bounds. Local DOM identity remains outside the platform tree.
     pub fn accessibility_tree(
         &self,
         dom: &ScriptedDom,

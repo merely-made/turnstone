@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn node_with(chrome: &ChromeSurfaces, name: &str, value: &str) -> Option<(f32, f32, f32, f32)> {
@@ -40,7 +37,6 @@ fn the_address_lines_suggestions_hang_from_the_inline_field() {
                 field.0
             );
         } else {
-            // Too narrow to hang from the field: pulled left, inside the window.
             assert!(card.0 < field.0 && card.0 + card.2 <= width, "{card:?} at {width}");
         }
         assert!(card.1 >= field.1 + field.3, "the card opens below the field");
@@ -79,7 +75,6 @@ fn resizing_across_address_collapse_keeps_one_editor_and_the_warning() {
     app.update(Action::OpenAddress("http://example.test/plain".into()));
     app.update(Action::OmnibarOpen { command: false });
     app.update(Action::OmnibarChar('a'));
-    // Equal usable widths on platforms with left or right native controls.
     if cfg!(target_os = "macos") {
         let mut config = app.shell_chrome_config().clone();
         config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {

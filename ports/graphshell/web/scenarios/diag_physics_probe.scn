@@ -1,6 +1,3 @@
-# Diagnostic, not a receipt: read the energy and spread every two seconds
-# under Springs with no arrangement. Every assert below is meant to fail;
-# the failure text carries the reading.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 click role:button @data-command=physics:toggle

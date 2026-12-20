@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Typed field access for the shared host caret and IME path.
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -64,7 +57,6 @@ impl TextField {
     }
 }
 
-/// Map the retained fields to the host's caret, IME and selection path.
 pub(in crate::web_tree) fn focused_text(
     runner: &cambium_rootstock::Runner<TreePage, Logic, Child>,
 ) -> Option<cambium_rootstock::FocusedTextSlot<TreePage>> {

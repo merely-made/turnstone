@@ -1,5 +1,3 @@
-# Reopen the saved native session with the three IDs extracted from its snapshot.
-# Both members are chosen by the Relationships panel's full UUID labels.
 settle 60
 reveal-graph-member ${TRAIL_SOURCE_SURFACE}
 settle 20

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-resolved, transient focus cards. A kept card holds a source reference,
-//! never a copied graph object or a second reading runtime.
 use super::*;
 use graphshell::scope_policy::{Place, ScopeCommand, ScopeDestination, ScopeLevel};
 use incipit::navigation::{RelationshipTarget, relationships};
@@ -500,8 +492,6 @@ pub(super) fn fields(page: &TreePage, snap: ProbeSnapshot) -> ProbeSnapshot {
     )
 }
 pub(super) fn view(page: &TreePage) -> Option<Child> {
-    // Command overlays temporarily own the column; keeping the binding does
-    // not give a card authority to intercept those controls.
     if page.instrument.panes_open
         || page.instrument.navigation.open
         || page.instrument.location.open

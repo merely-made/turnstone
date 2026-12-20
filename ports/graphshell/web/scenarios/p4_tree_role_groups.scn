@@ -1,5 +1,3 @@
-# Current graph-codicil/v3 envelope carrying an admitted v4 Mix and nonempty target roles.
-# s0.example is Anchored; the selected s0 item is explicitly Pinned.
 click role:button Inspector
 click role:button Scenes and transfers
 focus-retained .tree-canvas
@@ -15,7 +13,6 @@ assert snap physics-live-spec ~ groups.site
 assert snap physics-live-spec ~ s0.example
 assert snap physics-live-spec ~ 0.1
 assert snap physics-live-spec ~ 0.3
-# Site roles prove item-over-group: node 0 is Pinned; its same-site peer 2 is Anchored.
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10000","pinned
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10002","anchored
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10001","seeded
@@ -26,7 +23,6 @@ settle 2
 remember role-source-site
 capture role_groups_fixture_open
 wait
-# Switching the group source makes s0.example unmatched, so the Seeded default applies.
 click role:combobox Role groups
 click role:option By cluster
 click role:button Apply role groups
@@ -37,7 +33,6 @@ assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10000","pinned
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10002","seeded
 capture role_groups_cluster_fallback
 wait
-# The explicit item override remains Pinned through both group-source readings.
 click role:combobox Role
 click role:option Anchored
 click role:button Apply role
@@ -46,7 +41,6 @@ assert snap arrangement-role == anchored
 same role-source-site physics-root-spec
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10002","anchored
 assert snap effective-roles ~ 00000000-0000-0000-0000-000006b10000","pinned
-# Group pull uses a separate source from the role-target map.
 click role:combobox Groups
 click role:option By island
 click role:button Apply physics
@@ -57,7 +51,6 @@ assert snap physics-composition == mix
 same role-source-site physics-root-spec
 assert snap physics-live-spec ~ groups.component
 assert snap physics-live-spec ~ groups.cluster
-# Save while Cluster is selected, then change the live picker before reopening.
 click role:button Save scene
 wait 120
 assert snap saved-scene-facet == v4
@@ -92,7 +85,6 @@ same role-target-cluster-saved saved-scene-spec
 reveal role:combobox Groups
 settle 2
 capture role_groups_reopened
-# Re-save the reopened v4 record and require byte-identical dynamics.
 click role:button Save scene
 wait 120
 same role-target-cluster-saved saved-scene-spec

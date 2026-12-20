@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn surface_cursor_label(shape: inker::CursorShape) -> &'static str {
     match shape {
         inker::CursorShape::Default => "default",

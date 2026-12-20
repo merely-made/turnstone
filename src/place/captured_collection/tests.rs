@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use eidetic::{ManifestId, TypedPayload};
 use gather::eidetic_bridge::{CaptureIdentity, FLEECE_ANNOTATION_SCHEMA_ID};
@@ -59,8 +56,6 @@ fn retired_source_custody_cannot_be_reenabled_by_stale_adoption() {
         epoch => Some(epoch),
     });
 
-    // The shell's initial SetCustody snapshot succeeds, then lock occurs
-    // before the actor installs its library admission.
     assert_eq!((custody.epoch)(), Some(7));
     source_epoch.store(0, Ordering::SeqCst);
     library.retire_custody();

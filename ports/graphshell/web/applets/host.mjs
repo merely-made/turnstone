@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import { Runtime } from './runtime.mjs';
 const hosts = new WeakSet();
 
@@ -28,8 +22,6 @@ async function bytes(url, limit) {
   return result;
 }
 
-// The supplying host provides a disclosed scope and exact applet address.
-// The retained Rust view owns review, grants, proposal lowering and rendering.
 export async function mountCapsuleApplet(root, gs, supplied) {
   if (hosts.has(root)) throw new Error('This root already has an applet host; use review to replace its scope');
   if (root.dataset.ready !== 'true') throw new Error('Mount Graphshell before its applet host');
@@ -47,7 +39,6 @@ export async function mountCapsuleApplet(root, gs, supplied) {
       bytes(new URL(config.packURL, base), 1024 * 1024),
       bytes(new URL('library.wasm', base), 16 * 1024 * 1024),
     ]);
-    // All new material verifies before an existing mount is displaced.
     const generation = gs.review_applet(packBytes, config.packHash, component, JSON.stringify(config.disclosure));
     runtime?.close();
     runtime = undefined;
@@ -115,7 +106,6 @@ export async function mountCapsuleApplet(root, gs, supplied) {
       const commands = JSON.parse(gs.applet_commands());
       for (const command of commands) {
         try { await run(command); } catch (error) {
-          // Failure from displaced work must not stop the replacement.
           if (JSON.parse(gs.applet_receipt()).generation !== command.generation) continue;
           runtime?.close();
           runtime = undefined;
@@ -136,7 +126,6 @@ export async function mountCapsuleApplet(root, gs, supplied) {
   return {
     review,
     receipt: () => ({ ...JSON.parse(gs.applet_receipt()), transport: structuredClone(transport) }),
-    // Host operations, not new guest imports or grantable envelopes.
     async turn(kind, payload = '') {
       const generation = JSON.parse(gs.applet_receipt()).generation;
       if (!runtime) throw new Error('Applet is not running');

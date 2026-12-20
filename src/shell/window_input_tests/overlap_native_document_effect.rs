@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn overlap_native_document_effect(submit: bool) {
@@ -46,8 +43,6 @@ pub(super) fn overlap_native_document_effect(submit: bool) {
     assert_eq!(source, key(8));
     assert!(effect.handled);
     assert_eq!(captured_mouse(&pool), Some(SurfaceId(11)));
-    // A hit supplied after the cursor moved onto the lower tile cannot replace
-    // the pool's captured target or mislabel its outgoing host effect.
     let (source, effect) = native_mouse_input(
         &mut pool,
         &mut buttons,

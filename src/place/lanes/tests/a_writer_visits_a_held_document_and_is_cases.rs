@@ -1,18 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// T5c, the visiting half: the writer opens the founder's document by its
-/// place-held address through the ordinary Knot hub, authors a revision by
-/// the hub's ordinary save path, and the founder's file is what changed.
-/// Then the holder goes away and the hub says unavailable, not gone.
-///
-/// Everything the shell would do, minus the window: `holder_dial` prepares
-/// the dial on the identity's own thread, `visit_holder` opens it on the
-/// visiting thread and runs the same `run_hub` a local vault runs, and the
-/// address the visitor asked for is resolved against what the holder
-/// disclosed, which is the holder's own local path.
 #[test]
 fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
     let joiner = Arc::new(InMemoryProvider::from_seed([0xe2; 32]));
@@ -63,9 +50,6 @@ fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
         "the holder's own file is what changed; the visitor holds no replica"
     );
 
-    // The holder goes: its worker releases the lanes the projection host
-    // was serving on. The visited document is unavailable, which is not
-    // the same as revoked — nothing was taken away, it is out of reach.
     let (ack_tx, ack_rx) = std::sync::mpsc::sync_channel(1);
     founder.worker.command(PlaceWorkerCommand::Release(ack_tx));
     let _ = ack_rx.recv_timeout(Duration::from_secs(30));
@@ -83,9 +67,6 @@ fn a_writer_visits_a_held_document_and_is_told_when_the_holder_goes() {
     let _ = std::fs::remove_dir_all(&founder.root);
 }
 
-/// The same place, a reader: no grant in the envelope, nothing stored, and
-/// a dial with no certificate is refused at the door rather than served a
-/// read-only view of somebody's vault.
 #[test]
 fn a_reader_is_refused_at_the_projection_door() {
     let joiner = Arc::new(InMemoryProvider::from_seed([0xd2; 32]));
@@ -111,8 +92,6 @@ fn a_reader_is_refused_at_the_projection_door() {
         .expect_err("a reader must not be served the holder vault");
     eprintln!("reader: refused at the door with {refused}");
 
-    // The refusal is the host's, not a dropped connection: its own
-    // observation counts the peer it turned away.
     let deadline = Instant::now() + Duration::from_secs(30);
     let counted = loop {
         let serving = founder_projection(&founder).expect("the founder still serves");
@@ -131,33 +110,16 @@ fn a_reader_is_refused_at_the_projection_door() {
     let _ = std::fs::remove_dir_all(&founder.root);
 }
 
-/// A membership admission authored AFTER a joiner is connected reaches it
-/// live, on the membership lane, without a new reconciliation round.
-///
-/// Both sides are the product path: the founder's `Found` binds nine
-/// lanes listen-only, the joiner's `Join` dials the founder's own ticket
-/// through `join_live`, and the third root is admitted by
-/// `PlaceWorkerCommand::Invite`, which is the only caller of
-/// `admit_member`. The graph node stays as the positive control: an
-/// absence on the membership lane would mean nothing unless something
-/// else crossed in the same run.
 #[test]
 fn a_membership_admission_and_a_shared_node_race_to_a_connected_joiner() {
     an_admission_reaches_a_connected_joiner(crate::place::PlaceInviteAccess::Reader);
 }
 
-/// The Writer half: admitting at Write authors a delegation too, and it
-/// has to travel the same way, on its own lane, to be usable.
 #[test]
 fn a_writer_admission_carries_its_delegation_to_a_connected_joiner() {
     an_admission_reaches_a_connected_joiner(crate::place::PlaceInviteAccess::Writer);
 }
 
-/// T1 live: a founder revokes a connected writer. The writer's own status
-/// reads the revocation; its writes and its dial are refused with the
-/// reason; after a restart the founder's door refuses the grant it still
-/// holds, a node it forges is retained and not effective, and Reconnect
-/// is refused by the membership recheck.
 #[test]
 fn a_revoked_writer_sees_it_live_and_cannot_write_dial_or_reconnect() {
     use crate::place::{PlaceMemberAccess, PlaceStanding};
@@ -193,7 +155,6 @@ fn a_revoked_writer_sees_it_live_and_cannot_write_dial_or_reconnect() {
     assert_eq!(joined.standing, PlaceStanding::Member);
     assert_eq!(joined.permissions, both_permissions(true));
 
-    // The controls: while admitted, the writer shares and may dial.
     const BEFORE: &str = "https://before.example/page";
     guest_worker.command(PlaceWorkerCommand::Author {
         session,
@@ -237,8 +198,6 @@ fn a_revoked_writer_sees_it_live_and_cannot_write_dial_or_reconnect() {
     let revoked = authored(&founder.updates, 9).expect("the founder revokes its writer");
     let revoked_at = Instant::now();
     assert_eq!(revoked.members.len(), 1);
-    // Authority is classified by subject at evaluation time, so the node
-    // shared while admitted leaves the effective graph too, retained.
     eprintln!(
         "revoke: the founder's pre-revocation writer node reads {} effective, {} revoked",
         revoked.graph.nodes, revoked.graph.revoked_authority
@@ -355,16 +314,10 @@ fn a_revoked_writer_sees_it_live_and_cannot_write_dial_or_reconnect() {
     let _ = std::fs::remove_dir_all(&founder.root);
 }
 
-/// T3 live: a writer invited with a short lifetime, on the system clock,
-/// sees its grant expire while connected. Writes and the dial are refused
-/// as expired, the door refuses the grant, and Reconnect still admits it,
-/// because membership is intact and reading needs no grant.
 #[test]
 fn a_bounded_writer_grant_expires_while_connected_and_reconnect_still_admits() {
     use crate::place::PlaceStanding;
     use crate::place::worker::{AuthorityClock, PlaceWorkerSettings};
-    // A fixed clock cannot move inside a running worker, so this runs on
-    // the system clock with a lifetime admission fits inside under load.
     const LIFETIME: Duration = Duration::from_secs(20);
     let clocked = PlaceWorkerSettings {
         authority_clock: AuthorityClock::SystemTime,
@@ -416,8 +369,6 @@ fn a_bounded_writer_grant_expires_while_connected_and_reconnect_still_admits() {
         "expire: the join answered with {} ms of grant left",
         expires_at.saturating_sub(clocked.authority_clock.now_ms())
     );
-    // The control: admission folds its snapshot before binding lanes, so
-    // this reads the grant before it expired even when the bind is slow.
     assert_eq!(joined.standing, PlaceStanding::Member);
     assert_eq!(joined.permissions, both_permissions(true));
 

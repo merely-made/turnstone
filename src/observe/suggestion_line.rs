@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// One suggestion row as its display string (the assert/a11y rendering).
 pub fn suggestion_line(s: &Suggestion) -> String {
     match s {
         Suggestion::Node { label, host, .. } if !host.is_empty() => {

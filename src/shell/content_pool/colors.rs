@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::shell_services::AppearanceConfig;
 use genet_documents::LiveryDocumentSession;
@@ -73,7 +70,6 @@ impl PlacementColors {
         let text = if appearance.page_colors {
             app
         } else {
-            // Plain's foreground is charcoal. Page colours off means actual black.
             let mut plain = SmolwebPalette::for_theme(&SmolwebTheme::Plain, "");
             plain.fg = "#000000".into();
             SmolwebTheme::App(plain)
@@ -96,8 +92,6 @@ impl HostPlacement {
     }
 }
 
-// A response MIME can select the text engine even for a capsule. Only standalone
-// text uses the page switch; protocol documents retain their existing theme.
 fn standalone_text(engine: &str, address: &str) -> bool {
     engine == inker::routing::ENGINE_NEMATIC_TEXT
         && address.split_once(':').is_some_and(|(scheme, _)| {
@@ -132,7 +126,6 @@ impl NodeDocuments {
         } else {
             false
         };
-        // Both mutable borrows retire Pelt caches, even for an idempotent setter.
         if !stale {
             return;
         }

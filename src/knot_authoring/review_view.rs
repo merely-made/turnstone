@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::document_review::{self as client, Action, Reply};
 use crate::document_versions::paired as owner;

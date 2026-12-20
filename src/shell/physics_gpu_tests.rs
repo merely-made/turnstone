@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! P5c-T's receipt: Turnstone's pool gives its canvases a device built from a
-//! renderer's handles, and a 2,000-node settle at threshold 0 meets the CPU
-//! path's bounds with the device counted as running. Skips where there is no
-//! wgpu adapter.
-
 use std::time::Duration;
 
 use cartography::canvas::{Canvas, LayoutStats};
@@ -39,7 +31,6 @@ fn handles() -> Option<netrender::WgpuHandles> {
     Some(handles)
 }
 
-/// `n` nodes in a random tree, laid out the way Space seeds a graph.
 pub(crate) fn tree_canvas(n: usize) -> Canvas {
     let mut canvas = Canvas::with_graph(crate::scenario::seed::tree_graph(n));
     canvas.resize(1280, 800);
@@ -75,7 +66,6 @@ fn a_two_thousand_node_settle_through_the_pool_meets_the_cpu_bounds() {
     let mut pool = pool_over(tree_canvas(n));
     pool.set_physics_device(Some(device.clone()));
     assert!(pool.active_canvas().physics_device().is_some());
-    // A runtime added later is given the same device.
     let later = GraphId::from_uuid(uuid::Uuid::from_u128(6));
     pool.activate_or_insert(later, None, Canvas::new());
     assert!(pool.canvas(later).unwrap().physics_device().is_some());
@@ -107,21 +97,15 @@ fn a_two_thousand_node_settle_through_the_pool_meets_the_cpu_bounds() {
         gpu.energy,
         cpu.energy
     );
-    // The call count: the device answered, and served most of the steps.
     assert!(device.answers() > 0 && device.submissions() >= device.answers());
     assert!(stats.device_steps > stats.cpu_steps, "{stats:?}");
     assert_eq!(stats.failures, 0, "{stats:?}");
 
-    // No device: back on the CPU, the lane gone.
     pool.set_physics_device(None);
     assert!(pool.active_canvas().physics_device().is_none());
     assert_eq!(pool.active_canvas().repulsion_stats(), None);
 }
 
-/// The node tier end to end on the renderer's own device: the canvas draws its
-/// nodes into a texture, the host stages it under the pane's key, and the
-/// scene's external-texture item resolves to it in a raster of the scene.
-/// `TURNSTONE_NODE_TIER_PNG=<path>` writes the raster.
 #[test]
 fn the_node_tier_texture_composes_into_the_scene_raster() {
     use netrender::{ColorLoad, NetrenderOptions, SceneOp, SourceAlpha, external_image_key};
@@ -136,12 +120,10 @@ fn the_node_tier_texture_composes_into_the_scene_raster() {
     .expect("vello renderer");
     let (w, h) = (1280u32, 800u32);
     let mut canvas = tree_canvas(400);
-    // The renderer's own handles, as the shell hands them over.
     canvas.set_gpu_node_device(Some(cartography::canvas::gpu_node_device_for(
         &renderer.wgpu_device.core,
     )));
     canvas.set_gpu_node_tier(true);
-    // The key a live pane stages under, so the receipt covers its range.
     canvas.set_gpu_node_target(crate::app::node_texture_key(crate::panes::PaneId(u64::from(u32::MAX))), 1.0);
     for _ in 0..120 {
         canvas.frame(w, h);
@@ -174,7 +156,6 @@ fn the_node_tier_texture_composes_into_the_scene_raster() {
         [pixels[i], pixels[i + 1], pixels[i + 2]]
     };
     let background = at(1.0, 1.0);
-    // Every GPU-drawn node on screen reads as a node, not the ground.
     let mut checked = 0;
     for (key, _) in canvas.graph().nodes() {
         let Some(body) = canvas.node_billboard(key) else { continue };
@@ -195,10 +176,6 @@ fn the_node_tier_texture_composes_into_the_scene_raster() {
     }
 }
 
-/// Per-stage frame cost of the canvas on its own, inline physics, paced at
-/// 60 Hz: `PROFILE_N=2000,10000 cargo test ... profile_canvas_frames --
-/// --ignored --nocapture`. `PROFILE_DEVICE=0` runs the CPU/rapier path; `PROFILE_FRAMES` counts per scene and
-/// `PROFILE_SCENE=settle|drag+pan` runs one.
 #[test]
 #[ignore = "a measurement, not a receipt; prints its table"]
 fn profile_canvas_frames() {
@@ -227,7 +204,6 @@ fn profile_canvas_frames() {
             pool.set_node_device(Some(cartography::canvas::gpu_node_device_for(handles)));
             pool.active_canvas_mut().set_gpu_node_target(0x51, 1.0);
         }
-        // The first frame builds the DOM for every node; it is not a frame.
         let warm = std::time::Instant::now();
         pool.active_canvas_mut().frame_profiled(1280, 800, clock);
         println!("n={n} first frame {:.0} ms", warm.elapsed().as_secs_f64() * 1e3);
@@ -266,7 +242,6 @@ fn profile_canvas_frames() {
             if scene == "drag+pan" {
                 pool.active_canvas_mut().pointer_up(PointerButton::Left, x, y);
             }
-            // Drop the first quarter: the settle's start.
             let skip = frames / 4;
             let mut line = format!(
                 "n={n} {}{} {scene}: frames={} build={build_s:.1}s visible={} cmds {}->{}",

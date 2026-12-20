@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::io::Read;
 use std::path::Path;
 
@@ -16,7 +13,6 @@ use mere::rules::ValidatedRuleSet;
 
 const MAX_SHAPES_BYTES: u64 = 128 * 1024;
 
-/// Keep the original Turtle receipt shape readable after an upgrade.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(untagged)]
 pub(super) enum StoredShapes {

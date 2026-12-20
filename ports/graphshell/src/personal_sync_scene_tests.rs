@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Personal graph record cases that open a saved scene's dynamics spec. They
-//! stayed here when `personal_sync` moved to pandect (engine split D69): the
-//! spec is the canvas's, and the canvas depends on pandect.
-
 use cartography::canvas::saved_scene;
 use incipit_session::personal_sync::{PersonalGraphEvent, PersonalGraphRecord};
 use p2panda_core::cbor::{decode_cbor_strict, encode_cbor};
@@ -17,8 +7,6 @@ use uuid::Uuid;
 const A: Uuid = Uuid::from_u128(0xa1);
 const B: Uuid = Uuid::from_u128(0xb2);
 
-/// The deepest nesting of arrays, maps and tags in definite-length CBOR,
-/// what cbor-core's recursion limit (200) counts.
 fn cbor_nesting(bytes: &[u8]) -> usize {
     fn argument(bytes: &[u8], at: &mut usize, info: u8) -> u64 {
         let width = match info {
@@ -62,8 +50,6 @@ fn cbor_nesting(bytes: &[u8]) -> usize {
     deepest
 }
 
-/// F110: a depth-32 dynamics spec round-trips through a personal graph
-/// record's CBOR (cbor-core's recursion limit, 200); derive refuses 33.
 #[test]
 fn a_depth_32_dynamics_spec_round_trips_through_the_record_cbor() {
     use cartography::canvas::dynamics_spec::{DynamicsSpec, Node, Stage, Stop};
@@ -137,8 +123,6 @@ fn a_depth_32_dynamics_spec_round_trips_through_the_record_cbor() {
     }
 }
 
-/// F114: a record carrying a scene whose spec this reader refuses still
-/// decodes; the spec rides opaque, and that scene's open alone fails.
 #[test]
 fn a_refused_spec_fails_its_scenes_open_not_the_record() {
     use cartography::canvas::dynamics_spec::{DynamicsSpec, Node};

@@ -1,12 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use pandect::GraphSessionManifest;
 use sceno::{Arrangement, Spiral};
 
-// Future-supplier controls: these require the coordinated immutable
-// resource supplier. They cover only load placement.
 fn recorded_session_fixture() -> Graph {
     use kernel::graph::apply::add_node;
     let mut graph = Graph::new();
@@ -34,8 +29,6 @@ fn recorded_session_fixture() -> Graph {
     recorded
 }
 
-// Legacy pixels are deserialize-only fields. Build their historical wire
-// form explicitly; serializing PersistedNode intentionally omits them.
 fn with_inline_thumbnail(mut wire: serde_json::Value) -> Vec<u8> {
     wire["nodes"][0]["thumbnail_png"] =
         serde_json::json!(encode_rgba_png(&[1, 2, 3, 255], 1, 1).unwrap());
@@ -163,8 +156,6 @@ fn temp_root(label: &str) -> PathBuf {
     dir
 }
 
-/// A session at the root is refused by name, stays where it is, and leaves
-/// the manifest set empty, so boot mints a new session.
 #[test]
 fn a_flat_session_is_refused_by_name_and_left_alone() {
     let root = temp_root("flat");
@@ -179,7 +170,6 @@ fn a_flat_session_is_refused_by_name_and_left_alone() {
     assert_eq!(std::fs::read(&graph).unwrap(), b"{}");
 }
 
-/// An identity left in Turnstone's own root is refused by name and not moved.
 #[test]
 fn an_app_local_identity_is_refused_by_name_and_left_alone() {
     let root = temp_root("app-local-identity");
@@ -198,8 +188,6 @@ fn an_app_local_identity_is_refused_by_name_and_left_alone() {
     assert_eq!(std::fs::read(identity.join("marker")).unwrap(), b"kept");
 }
 
-/// The current-session marker round-trips, and a stale marker (a session
-/// that no longer exists) falls back to the most recent manifest.
 #[test]
 fn current_session_marker_round_trips_and_falls_back() {
     let root = temp_root("current");
@@ -208,8 +196,6 @@ fn current_session_marker_round_trips_and_falls_back() {
     let b = SessionId::new();
     let mut ma = GraphSessionManifest::new(a, crate::panes::GraphId::nil());
     let mut mb = GraphSessionManifest::new(b, crate::panes::GraphId::nil());
-    // Creation and later mutation are explicit fixture facts. Immediate
-    // wall-clock calls can tie, making HashMap iteration decide this test.
     let at = |seconds| std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds);
     ma.created_at = at(1);
     mb.created_at = at(2);
@@ -221,8 +207,6 @@ fn current_session_marker_round_trips_and_falls_back() {
     record_current_session(&root, a);
     assert_eq!(pick_session(&root, &store), Some(a));
     record_current_session(&root, SessionId::new());
-    // The recorded id is unknown; the newest manifest wins. `a` was
-    // touched later than `b` was created, so updated_at prefers `a`.
     assert_eq!(pick_session(&root, &store), Some(a));
 }
 
@@ -270,13 +254,10 @@ fn a_routine_save_updates_a_binding_but_never_mints_one() {
     )
     .unwrap();
 
-    // No admitted place yet: a save reports that it wrote nothing rather
-    // than creating a binding admission never granted.
     assert_eq!(update_place_binding(&root, &binding).unwrap(), false);
     assert!(!place_binding_path(&root).exists());
     assert_eq!(load_place_binding(&root).unwrap(), None);
 
-    // Once admission has established one, ordinary saves may update it.
     save_place_binding(&root, &binding).unwrap();
     let mut renamed = binding.clone();
     renamed.default_channel = "hall".into();
@@ -302,7 +283,6 @@ fn removing_place_binding_preserves_retained_session_files() {
     assert!(root.join("place-history.redb").exists());
     assert_eq!(remove_place_binding(&root).unwrap(), false);
 
-    // A malformed path must report failure and preserve what it found.
     let binding_path = place_binding_path(&root);
     std::fs::create_dir(&binding_path).unwrap();
     std::fs::write(binding_path.join("keep"), b"unexpected retained data").unwrap();
@@ -331,8 +311,6 @@ fn marking_a_place_left_preserves_the_binding_and_retained_session_files() {
     assert_eq!(load_place_left(&root).unwrap(), None);
     mark_place_left(&root, &retained).unwrap();
     assert_eq!(load_place_left(&root).unwrap(), Some(retained));
-    // Unlike `remove_place_binding`, the binding and every retained
-    // store stay exactly as they were: Rejoin needs both.
     assert_eq!(load_place_binding(&root).unwrap(), Some(binding));
     assert!(root.join("place-history.redb").exists());
 
@@ -340,8 +318,6 @@ fn marking_a_place_left_preserves_the_binding_and_retained_session_files() {
     assert_eq!(load_place_left(&root).unwrap(), None);
     assert_eq!(clear_place_left(&root).unwrap(), false);
 
-    // A malformed marker must report failure rather than silently
-    // reading as joined or as left.
     let marker_path = root.join(PLACE_LEFT_FILE);
     std::fs::write(&marker_path, b"not json").unwrap();
     assert!(load_place_left(&root).is_err());

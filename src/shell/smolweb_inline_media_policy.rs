@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Turnstone opts into linked gemtext images, while keeping the presentation
-/// and resource budgets user-configurable at process launch.
 pub(super) fn smolweb_inline_media_policy() -> SmolwebInlineMediaPolicy {
     let mut policy = SmolwebInlineMediaPolicy::images();
     policy.enabled = std::env::var("TURNSTONE_SMOLWEB_INLINE_IMAGES")

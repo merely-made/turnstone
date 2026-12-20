@@ -1,10 +1,20 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Headed Chrome qualification of "Keep page text" on a fixture profile.
+import argparse
+import base64
+from datetime import datetime, timezone
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import platform
+import plistlib
+import shutil
+import subprocess
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+CLI_DESCRIPTION = """Headed Chrome qualification of "Keep page text" on a fixture profile.
 
 A local test server (127.0.0.1) serves invented pages. Live remembering stays
 OFF throughout: the three graph objects are seeded through the page's own forms,
@@ -20,21 +30,6 @@ ones the run loaded (the pages carry a link that must never be requested).
 Usage: qualify-keep-content.py --out DIR --package PATH [--auto-grant]
 Requires Python with websocket-client.
 """
-
-import argparse
-import base64
-from datetime import datetime, timezone
-import hashlib
-import importlib.util
-import json
-from pathlib import Path
-import platform
-import plistlib
-import shutil
-import subprocess
-import threading
-import traceback
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = Path(__file__).resolve().parent
 
@@ -69,20 +64,19 @@ GOAL = "vermicast red wigglers seedlings"
 EXCLUDED_GOAL = "tanglefoot excluded origin"
 LONG_GOAL = "quillback"
 CUT_GOAL = "zzfinalmarker"
-SEEDS = [  # (path, title): titles and addresses hold none of the goal's words
+SEEDS = [
     ("/notes/1", "Garden notes one"), ("/notes/2", "Garden notes two"), ("/notes/3", "Garden notes three"),
 ]
 
 
 class Site:
-    """Invented pages on 127.0.0.1, and a log of every request made to them."""
 
     def __init__(self):
         self.requests = []
         site = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):  # noqa: N802 - http.server API
+            def do_GET(self):
                 site.requests.append(self.path)
                 if self.path in PAGES:
                     title, body = PAGES[self.path]
@@ -130,7 +124,6 @@ def open_panel(browser, page):
 
 
 def real_click_dom(browser, page, selector):
-    """Click with a user activation (DevTools `userGesture`), which the browser's access request needs."""
     browser.activate(page)
     browser.call("Runtime.evaluate", {
         "expression": f"document.querySelector({json.dumps(selector)}).click()", "userGesture": True,
@@ -138,7 +131,6 @@ def real_click_dom(browser, page, selector):
 
 
 def grant_prompt():
-    """Press Allow on the browser's own permission bubble through macOS accessibility."""
     script = '''
 tell application "System Events"
   tell process "Google Chrome"
@@ -187,7 +179,6 @@ def reread(browser, page):
 
 
 def idb_keys(browser, page):
-    """Every key the page's IndexedDB holds, to show the PageTextStore key layout."""
     result = browser.call("Runtime.evaluate", {"awaitPromise": True, "returnByValue": True, "expression": """(async () => {
       const out = {};
       for (const info of await indexedDB.databases()) {
@@ -219,7 +210,6 @@ def process_one(browser, site, url, out, receipt, auto_grant):
     require(receipt["panel_first"]["enable"] is False, "Keep page text should be offerable")
     shot(browser, writer, out, "01-control-off-by-default", receipt)
 
-    # The exclusion is set under Browser history before anything is kept.
     browser.evaluate(writer, f"""(() => {{ const d = document.querySelector("#capture-panel"); d.open = true;
       document.querySelector("#capture-exclusions").value = "http://localhost:{site.port}"; }})()""")
     real_click_dom(browser, writer, "#capture-save")
@@ -230,7 +220,6 @@ def process_one(browser, site, url, out, receipt, auto_grant):
     before = goal_run(browser, writer, GOAL, receipt, "goal_before_keeping", out, "02-goal-before-titles-only")
     require(matched_count(before) == 0, f"body words matched before anything was kept: {before}")
 
-    # Turn it on. The browser asks for scripting and access to sites.
     open_panel(browser, writer)
     helper = None
     if auto_grant:
@@ -251,16 +240,11 @@ def process_one(browser, site, url, out, receipt, auto_grant):
     receipt["panel_after_enable"] = panel
     shot(browser, writer, out, "03-control-on", receipt)
     require(panel["status"].startswith("Keeping page text"), f"access not granted: {panel}")
-    # The page reloaded to hand over the new setting; wait for the writer again.
     hw.observe(browser, writer, "writer_after_enable", lambda s: hw.ready(s, "writer", "visible"), receipt)
 
-    # Load pages the way a person does: in tabs. One is on the excluded origin,
-    # one is not HTML, and /notes/1 is loaded twice (an unchanged page).
     loads = [f"{base}/notes/1", f"{base}/notes/2", f"{base}/notes/3",
              f"http://localhost:{site.port}/secret", f"{base}/notes/raw.txt"]
     tabs = [load_page(browser, address) for address in loads]
-    # The writer view drains the queue while it is the visible tab (a hidden page's frames are
-    # throttled); text loaded meanwhile waits in the queue, which the panel counts.
     browser.activate(writer)
     open_panel(browser, writer)
 
@@ -289,7 +273,6 @@ def process_one(browser, site, url, out, receipt, auto_grant):
     receipt["panel_after_reload"] = panel_text(browser, writer)
     shot(browser, writer, out, "05-unchanged-page-counted", receipt)
 
-    # The keys the browser holds are PageTextStore's and ResourceCaptureStore's.
     keys = json.loads(idb_keys(browser, writer))
     flat = sorted(key for values in keys.values() for key in values)
     receipt["idb_key_prefixes"] = {
@@ -346,10 +329,9 @@ def qualify(package, out, auto_grant):
         with hw.Chrome(profile, out / "reopen.log") as browser:
             require(browser.install(package) + "/graph.html" == url, "extension origin changed")
             process_two(browser, site, url, out, receipt)
-        # Nothing was fetched but the pages the run loaded: the pages' links were never requested.
         receipt["requests_after_everything"] = list(site.requests)
         require("/never/visited" not in site.requests, "a destination was fetched")
-        expected = {"/notes/1", "/notes/2", "/notes/3", "/secret", "/notes/raw.txt", "/favicon.ico"}  # the favicon is the browser's own
+        expected = {"/notes/1", "/notes/2", "/notes/3", "/secret", "/notes/raw.txt", "/favicon.ico"}
         require(set(site.requests) <= expected, f"unexpected requests {site.requests}")
         receipt["result"] = "pass"
     except Exception:
@@ -364,7 +346,7 @@ def qualify(package, out, auto_grant):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--auto-grant", action="store_true")

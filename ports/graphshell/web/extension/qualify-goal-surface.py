@@ -1,21 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Headed extension qualification of the goal surface and durable tag suggestions.
-
-Fixture profile only (a disposable browser profile, five invented objects).
-Process 1 seeds the profile through the page's own forms, runs a goal, suggests
-tags, accepts one and rejects one. Process 2 reopens the same profile directory
-cold and reads the suggestions with their review states and the accepted tag;
-a second tab there is a follower and reads the same, read-only.
-
-Usage: qualify-goal-surface.py --out DIR --package PATH [--browser chrome]
-Requires Python with websocket-client (the hidden-writer harness imports it).
-"""
-
 import argparse
 import base64
 from datetime import datetime, timezone
@@ -27,14 +10,24 @@ import plistlib
 import shutil
 import traceback
 
+CLI_DESCRIPTION = """Headed extension qualification of the goal surface and durable tag suggestions.
+
+Fixture profile only (a disposable browser profile, five invented objects).
+Process 1 seeds the profile through the page's own forms, runs a goal, suggests
+tags, accepts one and rejects one. Process 2 reopens the same profile directory
+cold and reads the suggestions with their review states and the accepted tag;
+a second tab there is a follower and reads the same, read-only.
+
+Usage: qualify-goal-surface.py --out DIR --package PATH [--browser chrome]
+Requires Python with websocket-client (the hidden-writer harness imports it).
+"""
+
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("hidden_writer", HERE / "qualify-hidden-writer.py")
 hw = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hw)
 wait, require, button, field = hw.wait, hw.require, hw.button, hw.field
 
-# (address, title, tags). The first object's tags define the two concepts the
-# suggestions draw on; the others start untagged.
 FIXTURE = [
     ("https://notes.example/starter-basics", "Sourdough starter basics: feeding and flour", "sourdough, baking"),
     ("https://notes.example/away", "Keeping a sourdough starter alive while away for a month", ""),
@@ -43,7 +36,7 @@ FIXTURE = [
     ("https://notes.example/taxes", "Quarterly tax filing checklist", ""),
 ]
 GOAL = "keep a sourdough starter alive while away"
-EXPECTED = {  # (title fragment, concept) -> what the lexical producer should propose
+EXPECTED = {
     ("Keeping a sourdough", "sourdough"), ("Oven steam", "baking"),
     ("Dry a sourdough", "sourdough"), ("Dry a sourdough", "baking"),
 }
@@ -81,12 +74,11 @@ def dump_on_timeout(browser, page, what):
         print(f"--- timed out: {what}; page text:", flush=True)
         for line in texts(browser, page):
             print("   ", line[:160], flush=True)
-    except Exception as error:  # noqa: BLE001 - diagnostics must not mask the failure
+    except Exception as error:
         print("   (could not read the page)", error, flush=True)
 
 
 def press(label):
-    """Like the harness's button(), but also accepts a label the mirror repeats up to three times."""
     return f"""(() => {{
       const label = {json.dumps(label)};
       const node = [...document.querySelectorAll('button, [role="button"]')].find(node => {{
@@ -114,8 +106,6 @@ def strip_click(browser, page, label, expect):
 
 
 def click(browser, page, label, expect=None, timeout=40):
-    """Press a control, then require its effect (`expect`: text shown or a field label),
-    pressing again if the page did not take the first click."""
     def seen():
         if expect is None:
             return True
@@ -171,7 +161,6 @@ REGIONS = {"strip": (300, 150, 75, 175), "dock": (1050, 500, 140, 860)}
 
 
 def bring_into_view(browser, page, label, region="strip", anchor=None):
-    """Scroll the clipped document-tools strip with the wheel until the control is inside it."""
     wx, wy, top, bottom = REGIONS[region]
     for _ in range(40):
         rect = browser.evaluate(page, node_rect(label))
@@ -197,8 +186,6 @@ def key(browser, page, kind, **fields):
 
 
 def type_into(browser, page, label, value, timeout=20, tab=False, dom_focus=False, region="strip"):
-    """Click the field with a real mouse click (or, `tab`, Tab to it from the focused field,
-    for a field the canvas clips out of reach) and type with real key events."""
     selector = json.dumps(f'[role="textbox"][aria-label="{label}"]')
     read = f"document.querySelector({selector})?.textContent"
     for attempt in range(3):
@@ -228,7 +215,6 @@ def open_tools(browser, page):
 
 
 def dock_click(browser, page, label, expect=None):
-    """A real mouse click inside the docked Graph tools, scrolled into view first."""
     for _ in range(4):
         real_click(browser, page, label, "dock")
         if expect is None:
@@ -241,7 +227,6 @@ def dock_click(browser, page, label, expect=None):
 
 
 def frame(browser, page, label, at=130):
-    """Scroll the dock so `label` sits near the top, to frame what follows it."""
     bring_into_view(browser, page, label, "dock", anchor=at)
     hw.time.sleep(0.6)
 
@@ -259,14 +244,12 @@ def open_goal(browser, page):
 
 
 def settle(browser, page):
-    """Wait for the writer to finish any save, then a beat for the next frame."""
     wait("writer idle", lambda: browser.evaluate(
         page, "document.querySelector('graphshell-view,graphshell-tree')?.dataset.writerBusy === 'false'"), 40)
     hw.time.sleep(0.8)
 
 
 def show_details(browser, page, title):
-    """Select the object by its canvas node and read its details, opening them if closed."""
     wait("select object", lambda: browser.evaluate(page, hw.select_object(title)), timeout=20)
     deadline_ok = False
     for _ in range(60):
@@ -293,7 +276,6 @@ def seed(browser, writer, receipt):
         if tags:
             type_into(browser, writer, "Tags", tags)
             strip_click(browser, writer, "Save changes", lambda: True)
-            # The saved tags come back sorted; seeing them is the save finishing.
             saved = ", ".join(sorted(t.strip() for t in tags.split(",")))
             hw.time.sleep(1.0)
             settle(browser, writer)
@@ -343,9 +325,6 @@ def process_one(browser, url, out, receipt):
     frame(browser, writer, "Suggest tags for all retained pages", at=110)
     shot(browser, writer, out, "04-accepted-and-rejected", receipt)
 
-    # Regenerating proposes the same concepts again under a new run. The tag the
-    # person accepted is held now, so it is not proposed again; the earlier
-    # suggestions keep their review states.
     receipt["b_sourdough_rows_before_regenerate"] = b_rows(suggestion_lines(browser, writer))
     settle(browser, writer)
     dock_click(browser, writer, "Suggest tags for all retained pages",
@@ -379,7 +358,6 @@ def process_two(browser, url, out, receipt):
             "the accepted suggestion is not the one accepted")
     require(any(review_of(l).startswith("Rejected") and "Oven steam" in l for l in lines),
             "the rejected suggestion is not the one rejected")
-    # The accepted tag is held after the reopen: regenerating does not propose it again.
     settle(browser, writer)
     dock_click(browser, writer, "Suggest tags for all retained pages",
                lambda: len(suggestion_lines(browser, writer)) == 10)
@@ -438,7 +416,7 @@ def qualify(package, out):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--package", required=True, type=Path)
     args = parser.parse_args()

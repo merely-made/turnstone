@@ -1,42 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Inspector pane's data half: focused-object detail sections off app
-//! truth (rung 5 slice D, last pane; turnstone's outright per the pane
-//! taxonomy — fetch/content introspection is app-runtime truth, so there is
-//! no mere crate and none is wanted). The behavioral donor is meerkat's
-//! `inspector.rs`, re-cut for turnstone's shape: node facts come from the
-//! kernel node, content facts from the [`ContentFacts`] mirror the content
-//! port stamps at spawn (the structural read arrives through genet's
-//! `DocumentSession::inspect`, the trait accessor this pane pulled into
-//! existence).
-//!
-//! Pure functions of `App`; the view half ([`crate::inspector_pane`])
-//! renders these sections on cambium's `detail_panel`, and the observation
-//! snapshot flattens them so a scenario can assert a row.
-//!
-//! Not carried from meerkat (deliberately): the re-parse of the fetched
-//! body through nematic engines — turnstone's structural read comes from the
-//! LIVE session, not a second parse (one truth, no drift). The sidecar rows
-//! (viewer override, compat mode) joined at rung 6 with the browser-state
-//! sidecar itself.
-
 use crate::app::App;
 use crate::content::NodeContent;
 
-/// One section: a header and its key/value rows. The shape cambium's
-/// `DetailSection` takes, kept as plain data here so this module stays
-/// toolkit-free (the P8 pattern: explicit inputs in, neutral items out).
 #[derive(Clone, Debug, PartialEq)]
 pub struct InspectorSection {
     pub title: String,
     pub rows: Vec<(String, String)>,
 }
 
-/// The Inspector's sections for the current app state.
 pub fn inspector_sections(app: &App) -> Vec<InspectorSection> {
     let pane = app
         .focused_graph_pane()
@@ -44,8 +14,6 @@ pub fn inspector_sections(app: &App) -> Vec<InspectorSection> {
     inspector_sections_for_pane(app, pane)
 }
 
-/// Build the inspector from the pane's followed context. The Inspector is a
-/// follower: it does not read a process-wide canvas selection.
 pub fn inspector_sections_for_pane(app: &App, pane: crate::panes::PaneId) -> Vec<InspectorSection> {
     if let Some(record) = app.followed_record(pane) {
         return record_sections(app, record);
@@ -59,7 +27,6 @@ pub fn inspector_sections_for_pane(app: &App, pane: crate::panes::PaneId) -> Vec
     inspector_sections_for_context(app, canvas, member)
 }
 
-/// A followed surface's own sections, then the journal.
 fn record_sections(app: &App, record: &cambium::SurfaceRecord) -> Vec<InspectorSection> {
     let mut sections: Vec<InspectorSection> = record
         .sections
@@ -80,7 +47,6 @@ fn record_sections(app: &App, record: &cambium::SurfaceRecord) -> Vec<InspectorS
     sections
 }
 
-/// The member this Inspector follows, shared by readouts and editable controls.
 pub(crate) fn inspector_member(app: &App, pane: crate::panes::PaneId) -> Option<uuid::Uuid> {
     if app.has_pane_binding(pane) {
         app.pane_bound_context(pane)
@@ -142,7 +108,6 @@ fn inspector_sections_for_context(
                 "Mime hint".to_string(),
                 node.media_type.as_deref().unwrap_or("none").to_string(),
             ),
-            // The sidecar rows (rung 6): the browser's handling of the node.
             (
                 "Viewer".to_string(),
                 app.browser
@@ -257,10 +222,6 @@ fn feed_rows(app: &App, member: uuid::Uuid) -> Option<Vec<(String, String)>> {
     }
 }
 
-/// The attributed edit spine's tail, newest first (participant gate B1: WHO
-/// changed the graph, readable). A script's id renders as its resident's
-/// label while kind/version/route remain visible; only the trusted UI person
-/// renders as `you`. An engine or script named `user` is still a machine.
 fn journal_rows(app: &App) -> Vec<(String, String)> {
     let Some(origin) = app.behavior_origin() else {
         return Vec::new();
@@ -306,8 +267,6 @@ fn journal_author_label(app: &App, author: &mere::model::author::Author) -> Stri
     display.to_string()
 }
 
-/// The sections flattened to "Key: value" lines (the observation snapshot's
-/// rendering; `assert row` matches against these).
 pub fn inspector_lines(app: &App) -> Vec<String> {
     inspector_sections(app)
         .into_iter()
@@ -333,7 +292,6 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             None => "none".to_string(),
         },
     ));
-    // A page a parser mod read says which mod and how (mod projects D41).
     if let Some(detail) = node.and_then(|n| {
         app.graph_runtimes
             .focused_url()
@@ -366,10 +324,6 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
                 "Page zoom".to_string(),
                 facts.capabilities.page_zoom.describe(),
             ),
-            // The REQUESTED scale, which is what the sidecar holds. A retained
-            // session answers with the level it actually settled on, and that
-            // rides beside the request; a hosted surface has no read-back, so the
-            // row stays request-only rather than echoing the ask as the applied.
             (
                 "Requested page zoom".to_string(),
                 crate::app::page_zoom_display(
@@ -417,7 +371,6 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             ));
             rows.push(("Outgoing links".to_string(), s.links.to_string()));
         },
-        // The lane has no structural read: said, not synthesized.
         None => rows.push((
             "Structural read".to_string(),
             "none for this lane".to_string(),
@@ -438,7 +391,6 @@ fn yes_no(value: bool) -> String {
     if value { "yes" } else { "no" }.to_string()
 }
 
-/// Up to four values, sorted, "+N" for the rest (the donor's shape).
 fn summarize_strings<'a>(values: impl Iterator<Item = &'a str>) -> String {
     let mut values: Vec<_> = values.filter(|v| !v.trim().is_empty()).collect();
     values.sort_unstable();

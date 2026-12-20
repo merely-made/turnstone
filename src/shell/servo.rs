@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's host glue for upstream Servo views on its existing wgpu device.
-//!
-//! The engine itself (process root, `WebView` and delegate, input, cursor,
-//! accessibility and navigation translation, frame import) lives in
-//! wgpu-graft's `grafting-servo` and inker's `graft-engine`. This module owns
-//! only what is Turnstone's: the `TURNSTONE_SERVO_*` process settings, the
-//! profile naming handed in by the shell, and the Cue presentation below.
-//! Hosts reach Servo only through `graft_engine::servo`, never by revision.
-
 #[cfg(target_os = "macos")]
 #[path = "servo_cue.rs"]
 pub mod cue;
@@ -38,8 +26,6 @@ pub(crate) struct ServoHostOptions {
 }
 
 impl ServoHostOptions {
-    /// Build the process factory: the named profile plus the diagnostics the
-    /// environment selects. Construct exactly once on the UI thread.
     pub(crate) fn into_factory(
         self,
         device: wgpu::Device,
@@ -48,7 +34,6 @@ impl ServoHostOptions {
     ) -> Result<TurnstoneServoFactory, SurfaceError> {
         #[cfg(windows)]
         check_angle().map_err(spawn_error)?;
-        // Refuse unknown settings before touching upstream process globals.
         let mut config = ServoProducerConfig::new(self.profile_name, self.profile_dir);
         config.a11y_focus = requested_a11y_focus_policy()?;
         config.gpu_sync = requested_gpu_sync()?;
@@ -56,8 +41,6 @@ impl ServoHostOptions {
     }
 }
 
-// surfman's ANGLE initialization can panic when the Windows runtime is
-// missing. Check at inventory projection and again at actual construction.
 #[cfg(windows)]
 pub(crate) fn check_angle() -> Result<(), String> {
     let exe = std::env::current_exe()
@@ -149,8 +132,6 @@ mod tests {
         check_angle_beside(&exe).unwrap();
     }
 
-    /// Servo's AccessKit and the surface contract's differ in version; the
-    /// serialized form must cross unchanged.
     #[test]
     fn servo_updates_convert_to_the_surface_contract_unchanged() {
         let mut root = servo_ak::Node::new(servo_ak::Role::RootWebArea);

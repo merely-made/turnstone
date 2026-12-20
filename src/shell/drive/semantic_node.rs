@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -80,7 +77,6 @@ impl Shell {
             else {
                 continue;
             };
-            // Grafts or structural labels cannot accidentally click the page.
             if !node.supports_action(accesskit::Action::Click)
                 && !node.supports_action(accesskit::Action::Focus)
             {

@@ -1,6 +1,3 @@
-# Density's CPU tier on the web at the page's generated graph (run with
-# ?nodes=200&seed=7): the profiler's physics stage per frame and the steps it
-# ran, while the flow is under way, beside a Springs window on the same graph.
 assert snap ready == true
 click role:button Play physics
 settle 1

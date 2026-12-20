@@ -1,9 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
 param(
     [Parameter(Mandatory = $true)]
     [int] $Port,
@@ -17,44 +11,11 @@ param(
     [int] $TimeoutSeconds = 420
 )
 
-# E0.2 page-zoom acceptance fixture. Serves the pages whose LAYOUT distinguishes
-# 100% from 125%, so a zoom receipt cannot pass by asserting a number the
-# engine merely echoed back:
-#
-#   /reflow   a `@media (max-width: 550px)` boundary. The retained content rect
-#             is 614 CSS px wide at 100% and 491 at 125%, so the boundary is
-#             crossed exactly by the zoom step. Each branch carries its own
-#             marker word and the other branch is `display: none`, so document
-#             find counts 1/0 one way and 0/1 the other.
-#   /hit      two 200px-tall block links. Presentation y=225 is CSS 225 (the
-#             SECOND link) at 100% and CSS 180 (the FIRST) at 125%, so one
-#             click point names which geometry the hit test used.
-#   /hit2     the same page at a second address, so the 100% and 125% blocks
-#             land on two different graph nodes (see the note beside it).
-#   /reveal   a 1500px filler, then a 420px-tall link holding the find marker.
-#             Reveal parks the match 24 CSS px below the viewport top, so the
-#             link ends at presentation y=444 at 100% and y=555 at 125%.
-#             Presentation y=500 therefore lands INSIDE the link only when the
-#             reveal did its CSS/presentation conversion at 125%; before the
-#             find it is filler at either scale.
-#   /zoom     a plain page for the ladder + restart receipts.
-#   /article  enough real prose for the reader lane's extractor to accept, so
-#             the "an engine that reports no page zoom omits the rows" half can
-#             be driven from the same fixture instead of a second server.
-#
-# Nothing here is timing-dependent and no page runs script: the fixture exists
-# to make layout observable, not to drive the app.
-
 $ErrorActionPreference = "Stop"
 
 function Read-HttpRequest {
     param([System.IO.Stream] $Stream)
 
-    # Chromium opens speculative connections and then says nothing on them.
-    # This accept loop is serial, so a silent socket would block every later
-    # request behind it — including Turnstone's own metadata fetch, which is
-    # how a hosted receipt ends up clicking a page that has not arrived. A
-    # short read timeout turns that into an abandoned connection instead.
     $Stream.ReadTimeout = 1500
     $bytes = [System.Collections.Generic.List[byte]]::new()
     [byte[]] $terminator = @(13, 10, 13, 10)
@@ -161,9 +122,6 @@ than to accept a request it will silently drop.</p>
 </article>
 "@
 
-# 550px sits between the 125% CSS width (491) and the 100% CSS width (614) of
-# the retained content rect, so the media boundary is crossed by the zoom step
-# itself rather than by a window resize.
 $pages["/reflow"] = @"
 <!doctype html>
 <meta charset="utf-8">
@@ -195,10 +153,6 @@ a { display: block; height: 200px; width: 100%; text-decoration: none; color: #1
 <a id="bottom" href="/hit-bottom">HITBOTTOM</a>
 "@
 
-# A byte-identical second copy at its own address. The two hit-test blocks
-# (100% and 125%) must land on DIFFERENT graph nodes: re-opening one address
-# after its node has navigated away does not re-fetch, and the hosted lane
-# then drives a surface whose document has not finished arriving.
 $pages["/hit2"] = $pages["/hit"]
 
 $pages["/hit-top"] = @"

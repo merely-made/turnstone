@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Geometry projection for a [`super::SpaceBlueprint`].
-//!
-//! The blueprint stays the durable topology authority. This module only turns
-//! its active tiled branch into pane and divider rectangles for Turnstone's
-//! mixed-surface compositor; it does not construct a Cambium DOM or a
-//! `TileTree`.
-
 use crate::panes::{PaneId, SplitAxis};
 use crate::surface::{Rect, Surface, SurfaceId, SurfaceKind};
 
@@ -30,7 +17,6 @@ pub struct BlueprintDividerPlacement {
     pub rect: Rect,
     pub area: Rect,
     pub path: LayoutPath,
-    /// The divider follows this child in the N-ary split at `path`.
     pub after_child: usize,
     pub axis: SplitAxis,
 }
@@ -47,14 +33,9 @@ pub struct BlueprintFloatPlacement {
 pub struct BlueprintTiling {
     pub panes: Vec<BlueprintPanePlacement>,
     pub dividers: Vec<BlueprintDividerPlacement>,
-    /// Floats are in bottom-to-top order above tiled panes and dividers. Modal
-    /// chrome remains a later shell layer, outside this blueprint projection.
     pub floats: Vec<BlueprintFloatPlacement>,
 }
 
-/// Place the active tiled portion of one space. Inactive tab children do not
-/// receive a rectangle, which gives render, hit testing, accessibility, and
-/// background pumping one common lifecycle gate.
 pub fn place_space(
     space: &SpaceBlueprint,
     area: Rect,
@@ -63,9 +44,6 @@ pub fn place_space(
     place_space_with_float_layer(space, area, maximized, true)
 }
 
-/// As [`place_space`], with the shell's transient float-layer toggle made
-/// explicit. Pinned floats stay present even when the ordinary float layer is
-/// hidden.
 pub fn place_space_with_float_layer(
     space: &SpaceBlueprint,
     area: Rect,
@@ -100,10 +78,6 @@ pub fn place_space_with_float_layer(
     out
 }
 
-/// The outer compositor projection for one blueprint space. It deliberately
-/// selects Turnstone surfaces directly instead of creating a `TileTree`: graph
-/// canvases, live document sessions, and Cambium panes remain distinct surface
-/// kinds while sharing the same serialized topology.
 pub fn surface_plan_for_space(
     space: &SpaceBlueprint,
     area: Rect,
@@ -112,9 +86,6 @@ pub fn surface_plan_for_space(
     surface_plan_for_space_with_float_layer(space, area, maximized, true)
 }
 
-/// Project tiled and visible floating stations into the compositor. Floats
-/// append after the tiled root, so a hit test walks the same topmost order the
-/// frame paints.
 pub fn surface_plan_for_space_with_float_layer(
     space: &SpaceBlueprint,
     area: Rect,

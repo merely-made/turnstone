@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[cfg(feature = "weld")]
@@ -11,14 +8,11 @@ pub(super) fn update_welding_frame(
     queue: &wgpu::Queue,
 ) -> Result<(), SurfaceError> {
     let (native, identity) = prepare_welding_frame(frame)?;
-    // Presentation uses encoded bytes without hardware sRGB decoding.
     let identity = FrameIdentity {
         format: identity.format.remove_srgb_suffix(),
         ..identity
     };
     reuse_allocation(cached.as_ref().map(|existing| existing.identity), identity)?;
-    // Callback handoff requires Weld's cache-visible read on every paint,
-    // including another write to the same allocation epoch.
     let host = welding::HostWgpuContext::new(device.clone(), queue.clone());
     #[cfg(windows)]
     let imported = match native {

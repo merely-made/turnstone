@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Knot publishing, which signs as the profile root.
 #[cfg(feature = "peers")]
 pub(super) fn start_publishing(
     source: crate::publish_service::PublishSource,

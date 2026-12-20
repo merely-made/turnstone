@@ -1,8 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
-
-# Run after cargo build --bin turnstone --features authoring. Each child
-# receives disposable inputs and an unreachable personal custody endpoint.
 param(
     [string]$Binary = (Join-Path $env:CARGO_TARGET_DIR 'debug/turnstone.exe'),
     [string]$OutputRoot = (Join-Path $PSScriptRoot '../../../testing/turnstone')
@@ -38,11 +33,7 @@ foreach ($ext in 'djot','md') {
     $start.Environment['TURNSTONE_KNOT_RUN_MODE'] = 'ask'
     $start.Environment['KNOT_FIXTURE_BASE'] = ([Uri]::new($root)).AbsoluteUri.TrimEnd('/')
     $child = [Diagnostics.Process]::Start($start)
-    # The scenario clicks the tile internally, which does not activate
-    # a background process. Pelt only routes IME to the focused window.
-    # Activate this disposable window once; never synthesize editor focus.
     if ($IsWindows) {
-        # Wait until the pane is painted, past startup focus changes.
         $ready = Join-Path $capture "$case.png"
         while (-not $child.HasExited) {
             $child.Refresh()

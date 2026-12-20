@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit, local-only evaluation harness for the trail recall settings.
-//!
-//! This is test-only code because it reads private browsing data and exists to
-//! produce a receipt, not an application feature. The runner copies a supplied
-//! session before opening Fjall, prints digests and aggregate metrics only, and
-//! never writes the judgments or browsing records into the repository.
-
 use super::*;
 
 use eidetic::{FrecencyConfig, PageFingerprint, PageTable, frecency_by_page, page_table};
@@ -23,8 +10,6 @@ const TIMING_ROUNDS: usize = 11;
 
 struct EvaluationCorpus {
     traces: Vec<BrowsingTrace>,
-    /// The page bodies the session kept (W6c); empty for a corpus captured
-    /// before text was stored.
     texts: PageTexts,
     documents: usize,
     trace_count: usize,
@@ -128,16 +113,10 @@ fn load_evaluation_corpus(source: &Path) -> Result<EvaluationCorpus, String> {
     })
 }
 
-/// A stable, non-identifying label for one page of a private corpus. The
-/// receipt needs to show that an order changed, not which pages were visited.
 fn page_label(url: &str) -> String {
     blake3::hash(url.as_bytes()).to_hex()[..8].to_string()
 }
 
-/// W6b's receipt against a real captured session: what a typed prefix recalls
-/// with the behavioural lane off and on. Needs no manifest — the corpus's own
-/// frecency table supplies the prefixes (the host label of each top page), so
-/// nothing is hand-picked. Prints labels and ranks, never URLs.
 #[test]
 #[ignore = "requires an explicit private Turnstone session"]
 fn captured_trail_frecency_receipt() {
@@ -157,8 +136,6 @@ fn captured_trail_frecency_receipt() {
         index.receipt.frecency.as_micros(),
     );
 
-    // A typed prefix, taken from the host of each of the top behavioural pages:
-    // the omnibar case W6b exists for.
     for url in behavioural.iter().take(3) {
         let host = url
             .split("://")
@@ -194,9 +171,6 @@ fn captured_trail_frecency_receipt() {
     }
 }
 
-/// W6a's mint cost against a real captured session: what a recall after one
-/// navigation actually pays. Needs no manifest — the corpus alone answers it.
-/// Copies the session first, like every runner here, and prints counts only.
 #[test]
 #[ignore = "requires an explicit private Turnstone session"]
 fn captured_trail_mint_receipt() {
@@ -217,16 +191,6 @@ fn captured_trail_mint_receipt() {
     println!("captured {:?}", index.receipt);
 }
 
-// --- W6e: the Firefox history corpus lane -----------------------------------
-//
-// A second corpus for the same receipts W6a-W6d took on a captured session:
-// two years of real browsing, exported by `mere/scripts/firefox_history_export.py`
-// and lowered through `eidetic::import::history_to_traces`. The export lives outside
-// the repo and is named by environment; nothing here prints an address, a title,
-// or a term.
-
-/// Firefox's own `frecency` per place, keyed by the BLAKE3 hex of the place URL
-/// — the same digest the exporter's default writes.
 type FirefoxFrecency = HashMap<String, f64>;
 
 fn firefox_env(name: &str) -> Result<PathBuf, String> {
@@ -240,7 +204,6 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
     serde_json::from_slice(&bytes).map_err(|error| format!("parse export: {error}"))
 }
 
-/// Fractional ranks, ties averaged — Spearman's input.
 fn fractional_ranks(values: &[f64]) -> Vec<f64> {
     let mut order: Vec<usize> = (0..values.len()).collect();
     order.sort_by(|left, right| values[*left].total_cmp(&values[*right]));
@@ -251,7 +214,6 @@ fn fractional_ranks(values: &[f64]) -> Vec<f64> {
         while end < order.len() && values[order[end]] == values[order[start]] {
             end += 1;
         }
-        // Average rank over the tied block, 1-based.
         let shared = (start + end + 1) as f64 / 2.0;
         for slot in &order[start..end] {
             ranks[*slot] = shared;
@@ -261,7 +223,6 @@ fn fractional_ranks(values: &[f64]) -> Vec<f64> {
     ranks
 }
 
-/// Spearman's rho: Pearson correlation of the fractional ranks.
 fn spearman(left: &[f64], right: &[f64]) -> f64 {
     if left.len() < 2 || left.len() != right.len() {
         return f64::NAN;
@@ -284,9 +245,6 @@ fn spearman(left: &[f64], right: &[f64]) -> f64 {
     covariance / (var_a * var_b).sqrt()
 }
 
-/// The best Firefox score among the addresses that collapsed onto each page.
-/// Firefox scores a place; a page record may own several, and the one a user
-/// would have seen ranked is the highest.
 fn firefox_by_page(table: &PageTable, firefox: &FirefoxFrecency) -> BTreeMap<PageFingerprint, f64> {
     let mut best: BTreeMap<PageFingerprint, f64> = BTreeMap::new();
     for (raw, fingerprint) in &table.by_address {
@@ -299,8 +257,6 @@ fn firefox_by_page(table: &PageTable, firefox: &FirefoxFrecency) -> BTreeMap<Pag
     best
 }
 
-/// Rank correlation and top-100 overlap of our fold against Firefox's, over the
-/// pages both scored.
 fn compare_frecency(
     label: &str,
     traces: &[BrowsingTrace],
@@ -349,9 +305,6 @@ fn run_firefox_history_receipt() -> Result<(), String> {
     let traces = eidetic::import::history_to_traces(&items, "firefox");
     let build_ms = built.elapsed().as_millis();
 
-    // A fresh store, in the same scratch root the export lives under. Written
-    // and read back, so the receipt covers the storage path a real import takes
-    // rather than an in-memory corpus.
     let scratch = std::env::var_os("TURNSTONE_FIREFOX_TMP")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
@@ -383,7 +336,6 @@ fn run_firefox_history_receipt() -> Result<(), String> {
         stored.len(),
     );
 
-    // (b) what the mapping produced, and what the interaction timer gave dwell.
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     let mut dwells: Vec<u64> = Vec::new();
     for event in stored.iter().flat_map(|trace| trace.events.iter()) {
@@ -405,13 +357,11 @@ fn run_firefox_history_receipt() -> Result<(), String> {
         dwells.iter().filter(|d| **d >= threshold).count(),
     );
 
-    // (a) the mint receipt: the lexical and behavioural lanes.
     let index_root =
         tempfile::TempDir::new_in(&scratch).map_err(|error| format!("index temp: {error}"))?;
     let index = RecallIndex::mint(index_root.path(), &stored, &texts)?;
     println!("  mint {:?}", index.receipt);
 
-    // (c) our behavioural fold against Firefox's own frecency.
     let table = page_table(&stored, texts.lookup());
     let their_scores = firefox_by_page(&table, &firefox);
     let now = now_ms();
@@ -437,7 +387,6 @@ fn run_firefox_history_receipt() -> Result<(), String> {
         &no_bonus,
     );
 
-    // (d) how far the canonical key collapsed the address space.
     let mut per_record: BTreeMap<PageFingerprint, usize> = BTreeMap::new();
     for fingerprint in table.by_address.values() {
         *per_record.entry(*fingerprint).or_insert(0) += 1;
@@ -457,9 +406,6 @@ fn run_firefox_history_receipt() -> Result<(), String> {
         table.records.len(),
     );
 
-    // (e) typed-prefix queries built from the corpus itself: the first two
-    // characters of the host of each of the three most-visited pages. The
-    // characters are never printed, only the lengths, labels and orders.
     let mut busiest: Vec<&eidetic::PageRecord> = table.records.values().collect();
     busiest.sort_by(|left, right| {
         right
@@ -505,10 +451,6 @@ fn run_firefox_history_receipt() -> Result<(), String> {
     Ok(())
 }
 
-/// W6e's receipt: two years of real Firefox history, lowered through the
-/// import mapping and minted. Reads an export named by environment, writes only
-/// under the scratch root, and prints counts, durations, correlations and
-/// BLAKE3 labels — never an address, a title, or a term.
 #[test]
 #[ignore = "requires an exported Firefox history corpus"]
 fn firefox_history_corpus_receipt() {

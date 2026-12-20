@@ -1,10 +1,3 @@
-# Seiche's speed dial through Graph tools' Speed picker (physics catalog plan,
-# ruled 2026-10-04, "Speed select" and "Target + Max, budget as frame share"):
-# 1x by default; 50x applies when chosen, and on
-# tree.html?nodes=300&seed=7&links=none&gpu=off, too large for fifty CPU ticks
-# in half a frame, the speed reached shows beneath the picker; Max runs as
-# fast as the budget allows and binds it; back at 1x the budget no longer
-# binds.
 assert snap ready == true
 assert snap physics-speed == 1
 click role:button Play physics

@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The serving half: accept admitted sessions until the peer stops returning.
-//!
-//! `--revoked` folds a revocation of the peer's own grant before the loop
-//! starts, so the next request it makes is refused with the reason and the
-//! session ends. Mid-session revocation is not simulated here: the loop takes
-//! the ledger by reference, so a revocation arriving *during* a session needs
-//! a shared ledger the loop can re-read. The refusal path itself is identical
-//! either way, because the check is per request rather than per connection.
-
 use personae::delegation::Issue;
 use std::sync::{Arc, RwLock};
 
@@ -38,10 +23,6 @@ pub(crate) async fn serve(
     network: NetworkId,
     revoked: bool,
 ) -> Result<(), String> {
-    // mDNS on: peers on this LAN populate each other's address books without a
-    // pasted ticket. The ticket is still printed, because discovery is a
-    // convenience and a hand-carried ticket is the fallback that always works
-    // (and the only one that works across networks).
     let carrier = IrohOverlay::builder()
         .mdns(MdnsDiscoveryMode::Active)
         .mount(Arc::new(
@@ -74,24 +55,12 @@ pub(crate) async fn serve(
         vec![profile()],
         None,
     );
-    // Shared, because the session loop re-reads it per request: an owner who
-    // revokes mid-session is answered at the next request rather than at the
-    // next reconnect.
     let revocations = RwLock::new(RevocationLedger::new());
 
-    // One endpoint across every session, because that is what makes a resume
-    // a resume: its diff history and current revision have to outlive the
-    // connection that dropped. A fresh endpoint per session could only ever
-    // answer with a fresh snapshot.
     let mut endpoint = ResumeFixtureEndpoint::new();
 
-    // Serve sessions until the peer stops coming back. The accept task must
-    // not own the carrier; see `graphshell_host::carrier`.
     for attempt in 1.. {
         println!("  waiting for session {attempt}...");
-        // Admission evaluates one ledger snapshot. Do not hold the synchronous
-        // lock while the carrier awaits a peer; the live request loop below
-        // still re-reads the shared ledger before every application request.
         let admission_ledger = revocations.read().expect("ledger lock").clone();
         let outcome = accept_projection_session(&carrier, &policy, &admission_ledger, now_ms(), 0)
             .await
@@ -109,16 +78,8 @@ pub(crate) async fn serve(
             session.principal.action.action
         );
 
-        // `retain_admitted`, not `retain`: carrier code takes the whole
-        // admitted session so it cannot accidentally drop the chain the
-        // conclusion was drawn from, which is what leaves a session blind to
-        // later revocation.
         let authority = SessionAuthority::retain_admitted(&session);
 
-        // Revoked after session 2, so the peer's *next* request is the one
-        // refused. Session 3's first request is an `IntentInvocation`, which
-        // is the verb G5's done-when actually names: the earlier arrangement
-        // refused whatever came first, and that was always an `Open`.
         if revoked
             && attempt == 3
             && let Some(certificate) = session.claims.delegations.first()

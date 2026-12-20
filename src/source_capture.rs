@@ -1,19 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable node references to explicitly captured source documents.
-//!
-//! The Fleece annotation owns all capture facts. This facet retains only its
-//! manifest identities in append order, so it can select a node's captures
-//! after restart without reconstructing an association by scanning Eidetic.
-
 use periplus::{AcceptAll, FacetError, FacetId};
 use serde::{Deserialize, Serialize};
 
-/// Identity of the acquired response, independent of the current URL/cursor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceIdentity {
     pub hash: String,
@@ -35,8 +22,6 @@ impl SourceIdentity {
     }
 }
 
-/// An offered source, bound to its owner and this particular admission.
-/// Transient tokens never become persisted authority after reopening.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceCaptureTarget {
     pub session: crate::panes::SessionId,
@@ -66,7 +51,6 @@ pub struct CaptureRequest {
     pub node: uuid::Uuid,
     pub url: String,
     pub source: Option<SourceIdentity>,
-    /// R0 receipts predate completion-bound Keep. Preserve their old contract.
     #[serde(default)]
     pub keep: bool,
 }
@@ -89,11 +73,9 @@ pub struct CaptureAttempt {
     pub error: Option<String>,
     pub(crate) source_admission: Option<uuid::Uuid>,
     pub(crate) ordinal: u64,
-    /// A pre-actor stale-control refusal is visible but cannot become a retry.
     pub(crate) admitted: bool,
 }
 
-/// A durable request receipt is recovery inventory, never corpus admission.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct DepositReceipt {
     #[serde(default)]
@@ -154,8 +136,6 @@ impl CaptureAttachment {
 
 const ATTACHMENTS_FACET: &str = "capture.source-requests/v1";
 
-/// A fork carries source references, never the donor's local operation/ack
-/// authority. Its new node can make its own explicit capture requests.
 pub(crate) fn discard_copied_request_admission(
     facets: &mut pandect::NodeFacetStore,
     node: uuid::Uuid,
@@ -163,8 +143,6 @@ pub(crate) fn discard_copied_request_admission(
     facets.remove(&node, &FacetId::new(ATTACHMENTS_FACET));
 }
 
-/// Read the request ledger only when every occurrence still has an ordered
-/// reference. Legacy references may interleave; duplicate manifests count.
 fn attachment_records(
     facets: &pandect::NodeFacetStore,
     node: uuid::Uuid,
@@ -195,7 +173,6 @@ fn attachment_records(
     Ok(records)
 }
 
-/// Correlates an ordered reference with its explicit request across restart.
 pub(crate) fn attached(
     facets: &pandect::NodeFacetStore,
     request: &CaptureRequest,
@@ -231,8 +208,6 @@ pub(crate) fn attach_reference(
             Err("capture request identity was reused for different evidence".into())
         };
     }
-    // Publish both facets together in memory. Persistence is ordered, fallible,
-    // and acknowledged separately; this does not claim a storage transaction.
     let mut replacement = facets.clone();
     append_reference(&mut replacement, node, stored.annotation_manifest.clone())
         .map_err(|error| error.to_string())?;
@@ -256,10 +231,8 @@ pub(crate) fn attach_reference(
     Ok(())
 }
 
-/// A node-scoped ordered series of Eidetic Fleece annotation manifest ids.
 pub const SOURCE_CAPTURE_REFERENCES_FACET: &str = "capture.source-annotations/v1";
 
-/// Read one node's source annotation references in capture order.
 pub fn references(facets: &pandect::NodeFacetStore, node: uuid::Uuid) -> Vec<String> {
     facets
         .get(&node, &FacetId::new(SOURCE_CAPTURE_REFERENCES_FACET))
@@ -270,8 +243,6 @@ pub fn references(facets: &pandect::NodeFacetStore, node: uuid::Uuid) -> Vec<Str
         .collect()
 }
 
-/// Append exactly one explicit capture reference. Repeated captures remain
-/// repeated entries: vector position is the only copied ordering fact.
 pub fn append_reference(
     facets: &mut pandect::NodeFacetStore,
     node: uuid::Uuid,

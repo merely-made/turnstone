@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl WebSurfaceProducer for SharedNativeProducer {
@@ -64,8 +61,6 @@ impl WebSurfaceProducer for SharedNativeProducer {
         ) -> Result<(), native::WebSurfaceError>
     );
     fn poll_web_surface_event(&mut self) -> Option<native::WebSurfaceEvent> {
-        // Completion errors stay latched for the next fallible acquire/send;
-        // this event-only API cannot report SurfaceError.
         let _ = self.drive_keyboard();
         WebSurfaceProducer::poll_web_surface_event(&mut *self.0.borrow_mut())
     }

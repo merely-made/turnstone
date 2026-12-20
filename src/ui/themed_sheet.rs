@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// `roles` (host rules bound to `var(--tabard-color-*)`) under tabard's one
-/// presentation stylesheet: the palette's custom properties, then the roles,
-/// then the exact authored rules. Without a stored presentation the mode's
-/// built-in theme supplies the palette, so no host keeps a colour table.
 pub(super) fn themed_sheet(
     appearance: &crate::shell_services::AppearanceConfig,
     roles: String,

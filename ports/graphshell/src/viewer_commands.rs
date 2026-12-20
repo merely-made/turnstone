@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The retained viewer's supported commands, independent of a browser/store.
 use hest::{
     EffectClass,
     catalogue::{self, ids},
@@ -19,7 +12,6 @@ pub struct Availability {
     pub selection: bool,
     pub locked: bool,
     pub paused: bool,
-    /// None when the host has no optional history surface.
     pub history: Option<bool>,
 }
 
@@ -31,9 +23,6 @@ pub enum Action {
     History,
 }
 
-/// A small retained menu page keeps every command reachable without relying
-/// on touch scrolling in the embedding browser host. Keyboard selection drives
-/// the same page, and callers preserve the full catalogue for search.
 pub fn browsing_page(selected: Option<usize>, count: usize) -> std::ops::Range<usize> {
     let start = selected.unwrap_or(0).min(count.saturating_sub(1)) / 2 * 2;
     start..(start + 2).min(count)
@@ -73,8 +62,6 @@ pub fn action(id: &str, hosted: bool) -> Option<Action> {
     })
 }
 
-/// The established `act <id>` canvas subset. Its fit resumes layout following;
-/// the hosted menu instead uses `FitVisible`. Preserve that scenario contract.
 pub fn scenario_canvas_command(id: &str) -> Option<CanvasCommand> {
     match action(id, false)? {
         Action::Canvas(CanvasCommand::FitSelection | CanvasCommand::RestoreArrangement) => None,

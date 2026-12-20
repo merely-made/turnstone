@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{
     action::{Action, Update},
@@ -267,7 +264,6 @@ fn lower_scope_peek_uses_downs_destination_without_visiting_it() {
     app.update(Action::FocusCard(Command::Read(reading)));
     assert_eq!(app.scope_place().level, ScopeLevel::Document);
     assert!(app.lower_scope_card().is_none());
-    // History is still the ordinary compass history.
     app.update(Action::Scope(ScopeCommand::Navigate(ScopeDirection::Back)));
     assert_eq!(app.scope_place().level, ScopeLevel::Neighborhood);
 }

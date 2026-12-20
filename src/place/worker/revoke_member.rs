@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Remove one member: rotate the group away from it, revoke every delegation
-/// this profile issued to it, then its membership, then refuse its projection
-/// grants at this door.
-///
-/// The rekey and the revocations come before the removal, so a failure part
-/// way leaves the member removable on a retry. Stored before published, as
-/// every other authored fact.
 pub(super) fn revoke_member(
     open: &mut OpenPlace,
     identity: &dyn IdentityProvider,

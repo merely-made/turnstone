@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! What a native graph scene shows, for observation. The scene itself is saved
-//! and restored by `scene_state`; attention remains transient.
-
 use cartography::canvas::Canvas;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]

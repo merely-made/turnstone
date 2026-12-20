@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Concrete Servo/Metal receiving through the published shared contract.
-//!
-//! Graft normalizes the pre-present GL image onto this host's queue. Retaining
-//! that Metal allocation adds ownership, without a second copy or a CPU wait.
-//! The paired importer enforces the exact device/queue ordering relationship.
 use super::{ServoHostOptions, ServoImportedFrame, TurnstoneServoFactory};
 use graft_engine::{GraftProducer, GraftProducerFactory};
 use inker::cue_browser::{BrowserSurface, FrameReader};
@@ -23,8 +16,6 @@ fn backend(error: impl std::fmt::Display) -> Error {
     Error::Backend(error.to_string())
 }
 
-/// A process-owned Servo host on an existing Metal device. Construct, open,
-/// drive and finish on the same UI thread. Drop every surface before `finish`.
 pub struct ServoCueHost {
     factory: TurnstoneServoFactory,
     handles: netrender::WgpuHandles,
@@ -35,8 +26,6 @@ impl ServoCueHost {
         profile_dir: PathBuf,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<Self> {
-        // Refuse a non-Metal host before process-global Servo initialization.
-        // SAFETY: the guard is only inspected and dropped; no HAL object is mutated.
         if unsafe { handles.device.as_hal::<wgpu::wgc::api::Metal>() }.is_none() {
             return Err(Error::Unsupported(
                 "Servo Cue binding requires Metal".into(),
@@ -52,8 +41,6 @@ impl ServoCueHost {
             handles,
         })
     }
-    /// The importer is paired to the producing queue. A frame with no fence
-    /// cannot be transferred to a different queue merely by retaining it.
     pub fn importer(&self) -> ServoCueImporter {
         ServoCueImporter {
             device: self.factory.device().clone(),
@@ -61,7 +48,6 @@ impl ServoCueHost {
             inner: wgpu_cue::GraftMetalImporter,
         }
     }
-    /// The host supplies a scope that is unique for this receiver lifetime.
     pub fn open(
         &self,
         address: &str,
@@ -115,7 +101,6 @@ impl ServoCueHost {
     }
 }
 
-/// Only this paired importer may rely on the source's no-fence queue ordering.
 pub struct ServoCueImporter {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -132,8 +117,6 @@ impl NativeImporter for ServoCueImporter {
     }
 }
 
-/// Preserve the concrete producer's import custody; never reinterpret a raw
-/// borrowed descriptor as a transferred native allocation.
 pub(crate) fn frame_reader(device: wgpu::Device, queue: wgpu::Queue) -> FrameReader {
     Box::new(move |producer, mut stamp| {
         let Some(frame) = producer.acquire_frame().map_err(backend)? else {
@@ -186,9 +169,6 @@ pub(crate) fn frame_reader(device: wgpu::Device, queue: wgpu::Queue) -> FrameRea
         {
             return Err(Error::Invalid("Servo frame disagrees with device, queue, allocation or normalized texture metadata".into()));
         }
-        // SAFETY: we retain the native object while the HAL destruction guard
-        // is held. We neither destroy it nor mutate its state. Graft's source
-        // normalization and the paired importer use the exact same queue.
         let retained = unsafe {
             let hal = texture
                 .as_hal::<wgpu::wgc::api::Metal>()

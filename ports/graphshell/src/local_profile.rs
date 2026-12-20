@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The installed browser profile: one local, unassociated provenance scope.
-//!
-//! It names this browser profile's store and attributes local work to it
-//! without claiming a Personae identity, custody or a paired device. Signing,
-//! grants and private credentials need an admitted provider; reading, capture
-//! and copying public references do not.
-
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -18,7 +5,6 @@ use graphshell_host::mere_host::SelectedPersonaRef;
 use incipit_session::access::AccessContext;
 
 pub const LOCAL_PROFILE_SCHEMA: &str = "graphshell.local-profile/v1";
-/// The installed profile's one IndexedDB database; fixture routes keep theirs.
 pub const LOCAL_PROFILE_DATABASE: &str = "graphshell-local-v1";
 const LOCAL_SCOPE_PREFIX: &str = "graphshell://local-scope/";
 const LOCAL_PROFILE_KIND: &str = "profile:graphshell-browser-local";
@@ -39,7 +25,6 @@ impl Browser {
     }
 }
 
-/// What the extension keeps in its own storage for the installed profile.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LocalProfileV1 {
@@ -74,7 +59,6 @@ impl LocalProfile {
         Ok(Self::new(record.id, record.browser))
     }
 
-    /// The scope local work is attributed to, in the persona slot.
     pub fn scope(&self) -> String {
         format!("{LOCAL_SCOPE_PREFIX}{}", self.id)
     }

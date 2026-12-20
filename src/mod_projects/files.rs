@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Making a project folder: the embedded starter, or a copy of a fixture.
-
 use std::path::{Path, PathBuf};
 
 const STARTER_ID: &str = "notes-mod";
@@ -15,8 +10,6 @@ macro_rules! starter {
     };
 }
 
-/// The starter project: a note-editing document mod with its source and one
-/// fixture. Its component imports no capability.
 const STARTER: &[(&str, &[u8])] = starter![
     "mod.toml",
     "document.txt",
@@ -43,7 +36,6 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Make a project folder in `directory`, named by its mod id; its path.
 pub(super) fn create(directory: &Path, from: Option<&Path>) -> Result<PathBuf, String> {
     let id = match from {
         Some(src) => super::manifest::read(src)?.manifest.mod_id,

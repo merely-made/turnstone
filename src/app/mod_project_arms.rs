@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Wasm mod projects in the app: the section's actions and the refusals that
-//! join the pack status view (mod projects MP5; D5).
-
 use std::path::Path;
 
 use super::App;
@@ -16,13 +10,10 @@ fn level(dev: bool) -> Level {
 }
 
 impl App {
-    /// How the focused page was parsed, when a parser mod did (D41): the status
-    /// line and the inspector say so.
     pub(crate) fn mod_parse_note(&self, node: uuid::Uuid, url: &str) -> Option<String> {
         self.mod_parse_words(node, url, false)
     }
 
-    /// As [`mod_parse_note`](Self::mod_parse_note), in full for the inspector.
     pub(crate) fn mod_parse_detail(&self, node: uuid::Uuid, url: &str) -> Option<String> {
         self.mod_parse_words(node, url, true)
     }
@@ -36,8 +27,6 @@ impl App {
         if detail { mods.parse_detail(url) } else { mods.parse_note(url) }
     }
 
-    /// The palette rows of the runtime pane kinds, one per installed viewer (MP7c, D63). They
-    /// join `pack_rows` in the catalog's row arithmetic: neither is a contextual row.
     pub(crate) fn runtime_pane_rows(&self) -> Vec<(String, crate::action::Action)> {
         crate::panes::runtime_palette_entries()
             .into_iter()
@@ -45,7 +34,6 @@ impl App {
             .collect()
     }
 
-    /// The mod project lines of the pack status view: refusals and failures.
     pub(super) fn mod_status_rows(&self) -> Vec<crate::ui::Suggestion> {
         self.mods
             .iter()
@@ -55,13 +43,10 @@ impl App {
             .collect()
     }
 
-    /// Run one project step; the outcome is an event, and a refusal opens the
-    /// status view with its reason.
     pub(super) fn run_mod_project(&mut self, step: Step) -> Vec<Effect> {
         let Some(mods) = self.mods.clone() else {
             return vec![Effect::Redraw];
         };
-        // A page that went away detaches its mods before a turn is asked of them.
         if let Step::Turn { id, .. } = &step {
             if mods.page_binding(id).is_some() {
                 return vec![Effect::ModProjectPage(step)];
@@ -89,7 +74,6 @@ impl App {
                 let result = mods.attach(&id).map(|()| "ok: attached".into());
                 ("attach", id, result)
             },
-            // The page is the shell's: it resolves the focused Livery session.
             step @ Step::AttachPage(_) => return vec![Effect::ModProjectPage(step)],
             Step::RunFixtures(id) => {
                 let result = mods.run_fixtures(&id);
@@ -124,7 +108,6 @@ impl App {
                 ("claim", id, result)
             },
             Step::Turn { id, kind, payload } => {
-                // It runs on a worker; the shell records how it ended.
                 return match mods.turn(&id, &kind, &payload) {
                     Ok(()) => vec![Effect::Redraw],
                     Err(why) => self.finish_mod_project("turn", id, Err(why)),
@@ -139,8 +122,6 @@ impl App {
         self.finish_mod_project(name, id, result)
     }
 
-    /// Open a viewer project's own pane, `mod:<id>`: found again when it is open. A project that
-    /// is not a viewer is refused, as a step is.
     fn view_mod(&mut self, mods: &crate::mod_projects::ModProjectHost, id: String) -> Vec<Effect> {
         if !mods.listing().rows.iter().any(|row| row.id == id && row.kind == "viewer") {
             let refusal = format!("{id} is not an opened viewer project");
@@ -154,12 +135,10 @@ impl App {
         effects
     }
 
-    /// Record an outcome the shell found on its own (a page mod detached).
     pub(crate) fn record_mod_project_event(&mut self, step: &'static str, id: String, outcome: String) {
         self.events.push(AppEvent::ModProjectStep { step, id, outcome });
     }
 
-    /// Record a step's outcome as an event; a refusal opens the status view.
     pub(crate) fn finish_mod_project(
         &mut self,
         name: &'static str,

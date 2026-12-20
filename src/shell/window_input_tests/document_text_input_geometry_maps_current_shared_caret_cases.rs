@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -61,8 +58,6 @@ fn document_text_input_geometry_maps_current_shared_caret_in_primary_and_lens() 
             appearance: SurfaceId(10),
         };
         assert!(document_text_input_area(&pool, wrong_owner, window).is_none());
-        // Geometry from another appearance's viewport cannot be borrowed,
-        // even when both appearances retain the same document receiver.
         let mut other = placement.clone();
         other.window = 1 - window;
         other.focused = false;
@@ -72,7 +67,6 @@ fn document_text_input_geometry_maps_current_shared_caret_in_primary_and_lens() 
         assert!(document_text_input_area(&pool, focus, window).is_none());
         pool.try_frame(&SurfaceId(10)).unwrap();
         assert!(document_text_input_area(&pool, focus, window).is_some());
-        // A fresh edit immediately revokes old layout, until the producer frames.
         pool.input_at(
             window,
             PeltInput::Session(inker::SessionInput::Text("x".into())),

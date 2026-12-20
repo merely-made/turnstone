@@ -1,27 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tag suggestions over retained pages, kept in Eidetic's suggestion ledger.
-//!
-//! The producer is Eidetic's lexical `suggest_tags` against the tag concepts
-//! the graph already holds. A suggestion is a proposal: it lives in the
-//! [`SuggestionLedger`] (journaled in the same store as the graph, so it
-//! survives a reopen) and never becomes a personal tag by itself.
-//!
-//! - **Accept** admits a personal `taggedWith` assertion through the graph
-//!   kernel, citing the suggestion, saves the graph, then appends the review.
-//!   A failure between the two leaves the tag held and the suggestion still
-//!   unreviewed; accepting again finds the tag held and records the review.
-//! - **Reject** appends a review and touches no graph state.
-//! - A later run is a new suggestion (its id covers the run), so regenerating
-//!   cannot rewrite an earlier suggestion, its reviews or any personal tag.
-//!
-//! Only the writer runs these; a follower reads the ledger through a handle
-//! that refuses writes.
-
 use graphshell_host::goal_surface::{
     CONTEXT_CHARS, GraphFacts, RetainedPages, Snippet, resource_of, snippet, source_id,
 };
@@ -38,10 +14,8 @@ use muniment::Backend;
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-/// Suggestions a run may propose; more is a sign the concepts are too broad.
 pub const MAX_PER_RUN: usize = 200;
 
-/// A produced batch, not yet recorded.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Produced {
     pub run: String,
@@ -50,12 +24,6 @@ pub struct Produced {
     pub concepts: usize,
 }
 
-/// Suggest tags for `scope` (every retained page when `None`) from the
-/// concepts the graph holds, skipping any page that already has the concept
-/// from anyone. Reads only.
-///
-/// # Errors
-/// An empty run id, or the producer's refusal.
 pub fn produce(
     pages: &RetainedPages,
     facts: &GraphFacts,
@@ -112,17 +80,12 @@ pub fn produce(
     })
 }
 
-/// What the ledger holds, as plain data.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Held {
     pub suggestions: Vec<TagSuggestionV1>,
     pub reviews: Vec<TagSuggestionReviewV1>,
 }
 
-/// Read the ledger. Works on a handle that refuses writes.
-///
-/// # Errors
-/// A store failure or a journal that does not replay.
 pub async fn read<B: Backend>(backend: B) -> Result<Held, String> {
     let ledger = SuggestionLedger::open(backend).await.map_err(|e| format!("{e:?}"))?;
     Ok(Held {
@@ -131,10 +94,6 @@ pub async fn read<B: Backend>(backend: B) -> Result<Held, String> {
     })
 }
 
-/// Record a produced batch. Returns how many were new.
-///
-/// # Errors
-/// A store failure; entries recorded before it stay recorded.
 pub async fn record<B: Backend>(backend: B, batch: Vec<TagSuggestionV1>) -> Result<usize, String> {
     let mut ledger = SuggestionLedger::open(backend).await.map_err(|e| format!("{e:?}"))?;
     let mut new = 0;
@@ -145,15 +104,10 @@ pub async fn record<B: Backend>(backend: B, batch: Vec<TagSuggestionV1>) -> Resu
     Ok(new)
 }
 
-/// The writer's agent IRI: the asserter of its own tags, and so the reviewer.
 pub fn reviewer<B: Backend>(app: &GraphshellApp<B>) -> String {
     app.host.graph().write_author().asserter_iri()
 }
 
-/// Reject a held suggestion: a review only.
-///
-/// # Errors
-/// An id that is not 64 hex digits or not held, or a store failure.
 pub async fn reject_one<B: Backend>(
     backend: B,
     id: &str,
@@ -167,21 +121,12 @@ pub async fn reject_one<B: Backend>(
     ledger.record_review(review).await.map_err(|e| format!("{e:?}"))
 }
 
-/// What accepting did to the graph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Accepted {
     Added,
     AlreadyHeld,
 }
 
-/// Accept a held suggestion: admit the personal tag, save the graph, then
-/// append the review. `owner` is the page owner label the suggestion's subject
-/// was minted under. Returns what the graph did and the object (surface) now
-/// carrying the tag.
-///
-/// # Errors
-/// An unknown suggestion, a subject or concept the graph no longer holds, or
-/// a store failure.
 pub async fn accept_one<B: pandect::graph_session::LegacyTransactionBackend>(
     app: &mut GraphshellApp<B>,
     ledger_backend: B,
@@ -236,10 +181,8 @@ pub async fn accept_one<B: pandect::graph_session::LegacyTransactionBackend>(
     ))
 }
 
-/// One suggestion as the panel shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SuggestionRow {
-    /// The suggestion's content hash, 64 hex digits.
     pub id: String,
     pub address: String,
     pub title: Option<String>,
@@ -278,9 +221,6 @@ fn keeping_label(tier: KeepingTier) -> &'static str {
     }
 }
 
-/// The ledger's suggestions with their review state, newest run last. A
-/// suggestion for a page that is no longer retained shows its address as
-/// `unknown` and no evidence rather than disappearing.
 pub fn rows(held: &Held, pages: &RetainedPages, facts: &GraphFacts) -> Vec<SuggestionRow> {
     held.suggestions
         .iter()

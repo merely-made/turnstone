@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The app's selected subject packs and the reading actions understood by Turnstone.
-
 pub use mere_ontology::TermKind;
 pub use mere_ontology::{AdmittedSource, RecordIndex, SavedView, SourceResult, ViewQuery};
 use mere_ontology::{CITATION, Profile, WEB_ANNOTATION};
@@ -26,7 +21,6 @@ pub fn load_profile(directory: Option<&Path>) -> Result<Profile, String> {
     )
 }
 
-/// An explicit local override applies to this process, including its GUI and file-open command.
 pub fn selected_profile() -> Result<&'static Profile, &'static str> {
     static PROFILE: OnceLock<Result<Profile, String>> = OnceLock::new();
     PROFILE
@@ -39,8 +33,6 @@ pub fn selected_profile() -> Result<&'static Profile, &'static str> {
         .map_err(String::as_str)
 }
 
-/// Project explicit RDF media and JSON responses. Plain text and arbitrary XML
-/// retain their usual readers. The effective response address resolves relative IRIs.
 pub fn inline_reading(content_type: Option<&str>, bytes: &[u8], base: Option<&str>) -> Reading {
     let Some(mime) = content_type.and_then(|mime| mime.split(';').next()) else {
         return Reading::default();
@@ -72,7 +64,6 @@ pub fn inline_reading(content_type: Option<&str>, bytes: &[u8], base: Option<&st
 #[cfg(test)]
 mod tests;
 
-/// The same offline contexts used for the named claims in retained HTML.
 pub fn linked_context() -> mere::ContextCache {
     mere_ontology::with_web_annotation_context(mere::ContextCache::full())
 }

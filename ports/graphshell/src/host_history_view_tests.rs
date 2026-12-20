@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use scenomise::host_dataset::parse_host_history;
 
-/// The site's published history (merelyllc.com, last revision `9ba3f03`),
-/// pinned by its sha256 so a changed export is a deliberate fixture update.
 fn site_history() -> HostDatasetV2 {
     use sha2::{Digest, Sha256};
     let bytes = include_bytes!("../web/fixtures/site-repository-host-history.json");
@@ -160,8 +152,6 @@ fn every_site_checkpoint_draws_its_revision_with_its_marks() {
         assert_eq!(view.revision, entry.revision.as_str());
         assert_eq!(view.graph.node_count(), entry.dataset.occurrences.len());
         assert_eq!(view.relations.len(), entry.relationships.len());
-        // Edges as the canvas draws them: Resource relations projected onto
-        // their endpoints, not the Surface relations alone.
         assert_eq!(
             view.graph.projected_relations().count(),
             entry.relationships.len()
@@ -206,14 +196,11 @@ fn every_site_checkpoint_draws_its_revision_with_its_marks() {
 #[test]
 fn the_site_transitions_read_as_the_sandbox_reads_them() {
     let history = site_history();
-    // Checkpoint 5: Graphshell left the graph and Mere was pushed.
     let changes = host_history_view(&history, 4).unwrap().changes.unwrap();
     assert_eq!(changes.summary(), "0 added, 1 updated, 2 stable, 1 removed");
     let spoken = changes.spoken();
     assert!(spoken.contains(&"Graphshell: removed".to_string()));
     assert!(spoken.contains(&"Mere: updated (pushed_at)".to_string()));
-    // Checkpoint 14: five relationships appeared; the narrowed comparison
-    // (label, class, status, pushed_at) holds the rest stable.
     let changes = host_history_view(&history, 13).unwrap().changes.unwrap();
     assert_eq!(
         changes.summary(),

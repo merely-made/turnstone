@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
 
-"""Assemble a local Turnstone app from the two already-built Weld targets."""
 from argparse import ArgumentParser
 from pathlib import Path
 import plistlib
 import shutil
 import subprocess
+
+CLI_DESCRIPTION = """Assemble a local Turnstone app from the two already-built Weld targets."""
 
 
 FRAMEWORK = "Chromium Embedded Framework.framework"
@@ -35,7 +34,7 @@ def bundle_app(app, executable, name, identifier, helper=False):
 
 
 def main():
-    parser = ArgumentParser(description=__doc__)
+    parser = ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("binaries", type=Path, help="directory with turnstone and turnstone-weld-helper")
     parser.add_argument("cef", type=Path, help="directory containing the matching CEF framework")
     parser.add_argument("output", type=Path, help="new path ending in .app")

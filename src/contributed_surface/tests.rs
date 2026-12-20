@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -121,8 +115,6 @@ pub(crate) fn provider(pane: &str, schema: &str, surface: &str) -> FakeProvider 
     }
 }
 
-/// Contract fixture only: retain the real runner's mutations and focus, but
-/// request no host redraw. Shipping RunnerSurfaceSession always requests redraw.
 struct NoHostEffectsSession(Box<dyn RetainedSurfaceSession>);
 
 impl RetainedSurfaceSession for NoHostEffectsSession {

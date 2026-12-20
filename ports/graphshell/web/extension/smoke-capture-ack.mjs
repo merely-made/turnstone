@@ -1,17 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import "./capture-model.js";
 
-// The page side of the acknowledgement: the extension page pulls the queue,
-// leaves it queued until the host announces `graphshell-capture-complete`, then
-// acknowledges the pulled visits and reads the counters from the Graphshell root.
 const listeners = [];
 const stored = {};
 const chrome = {
@@ -74,11 +65,9 @@ const { prepareCapture } = await import("../extension-profile.js");
 await prepareCapture();
 assert.equal(JSON.parse(globalThis.graphshellInitialVisitsJson).length, 2, "the page is handed the queue");
 
-// The host has not landed the batch: nothing is acknowledged.
 await settle();
 assert.equal((await send({ type: "capture.pull" })).visits.length, 2, "the queue waits for the host");
 
-// The host writes its counters on the Graphshell root, then announces the landed batch.
 Object.assign(root.dataset, { captureAccepted: "1", captureDropped: "0", captureBuffered: "1" });
 await globalThis.document.dispatch("graphshell-capture-complete");
 await settle();
@@ -86,7 +75,6 @@ assert.equal((await send({ type: "capture.pull" })).visits.length, 0, "the annou
 assert.equal(status.textContent, "Graph updated · 1 visits · 1 awaiting parents · 0 filtered",
   "the counters are read from the Graphshell root");
 
-// While the view stays open, a notice pulls one numbered batch at a time.
 assert.equal(batches.length, 0, "an empty queue sends no batch");
 const notice = () => listeners[1]({ type: "capture.available" }, { id: "graphshell" });
 const queued = async () => (await send({ type: "capture.pull" })).visits.length;
@@ -99,7 +87,6 @@ notice();
 await settle();
 assert.equal(batches.length, 1, "a notice during a batch waits for its answer");
 
-// A failed batch is not acknowledged and is not retried until the next notice.
 Object.assign(root.dataset, { captureBatch: "1", captureBatchError: "store refused" });
 await globalThis.document.dispatch("graphshell-capture-batch-complete");
 await settle();

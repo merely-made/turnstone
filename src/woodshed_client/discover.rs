@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-
-//! Where a native Woodshed executable is found, in launch priority order.
-
 use super::ClientError;
 use std::{
     env,
@@ -15,10 +6,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Discovers supported native Woodshed executables in launch priority order.
-/// A co-located app wins over alternate locations, so an installed Turnstone
-/// pairs with its installed Woodshed sibling even if developer builds are on
-/// `PATH`.
 pub fn discover_executables() -> Vec<PathBuf> {
     if let Some(path) = colocated_executable() {
         return vec![path];

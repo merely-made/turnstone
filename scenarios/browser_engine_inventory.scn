@@ -1,8 +1,3 @@
-# B0 native engine inventory and picker. Fresh TURNSTONE_ROOT, ordinary build.
-# Offline: the graph node stays at rest, so no web runtime or server is needed.
-# Inspector is maximized to keep its engine rows reachable at 1024x600.
-# The unknown restored-pin and failed-content recovery cases are unit gates;
-# this scenario verifies human labels, compatible IDs and unavailable rows.
 settle 30
 key escape
 open mere://browser-engine-inventory
@@ -23,13 +18,11 @@ assert text Chromium
 assert text unavailable
 capture 01_engine_inventory
 
-# Existing engine-ID receipts must reach the human-labelled Reader row.
 click-row genet.reader
 settle 10
 assert row Viewer: genet.reader
 capture 02_reader_selected
 
-# An enabled scoped click proves this path reaches the ordinary pane probes.
 click surface:inspector role:radio Genet
 settle 5
 assert row Viewer: genet.livery
@@ -37,7 +30,6 @@ click surface:inspector role:radio Reader
 settle 5
 assert row Viewer: genet.reader
 
-# The generic role selector exercises the same disabled pointer handler.
 click surface:inspector role:radio System webview
 settle 5
 assert row Viewer: genet.reader
@@ -48,17 +40,14 @@ assert row Viewer: genet.reader
 assert no-row Viewer: graft.servo
 capture 03_unavailable_rows_refused
 
-# Selection remains usable after refusals, through either IDs or plain labels.
 click-row genet.livery
 settle 10
 assert row Viewer: genet.livery
-# Restore the ordinary pane to check Auto through a second pane geometry.
 act Maximize pane
 settle 10
 click surface:inspector role:radio Auto
 settle 10
 assert row Viewer: auto
-# Show the final selected label clear of the floating toolbar for review.
 act Maximize pane
 settle 10
 assert maximized

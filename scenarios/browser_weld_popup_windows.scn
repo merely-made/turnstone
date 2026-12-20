@@ -1,6 +1,3 @@
-# Windows Weld, 1024x600 capture. The click targets the Edition control. Use a fresh profile and Downloads folder.
-# HOSTED_BASE is a loopback origin serving fixtures/browser_hosted.
-# Check the open capture for both options, then verify dismissal and the new title.
 settle 30
 key escape
 open ${HOSTED_BASE}/index.html

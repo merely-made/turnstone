@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Checkpoint admission for the normal endpoint-backed authoring tile.
-
 use super::*;
 use knot_document::DocumentCheckpointHooks;
 use knot_document::{KnotDocumentCheckpointBaselineV1, KnotDocumentCheckpointSourceV1};
@@ -527,8 +522,6 @@ impl KnotDocumentSession {
     }
 }
 
-/// The wire preview is never a substitute for exact producer evidence. A
-/// child or visiting endpoint may display a result without supplying it.
 fn missing_remote_effect(state: &AuthoringState) -> knot_document::KnotCheckpointEffectsV1 {
     let mut effects = knot_document::KnotCheckpointEffectsV1::default();
     let Some(derived) = state.derived.as_ref().filter(|_| !state.editor.is_dirty()) else {

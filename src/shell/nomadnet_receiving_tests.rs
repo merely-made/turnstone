@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Real native page bytes through the product's correlation, reducer, standard
-//! registry and controller boundary. These tests create no window or GPU.
-
 use super::*;
 use crate::app::App;
 use crate::browse::PendingFetches;
@@ -366,8 +361,6 @@ async fn native_received_bytes_reach_controller_and_keep_reload_stop_and_empty_r
         let empty_controller = receive(&mut app, &mut pending, empty, &empty_address, fixture.tcp, &[]).await;
         assert!(empty_controller.controller.session().inspect().unwrap().title.is_none());
         assert!(app.content.fetched(empty.0, &empty_address).unwrap().bytes.is_empty());
-        // Native empty binary replies identify neither refusal nor success status.
-        // Keep an ordinary empty document rather than inventing a revoked-page UI.
 
         let effects = app.update(Action::Reload);
         let stopped = request_from(&app, &mut pending, effects, &empty_address);

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn spawn_place_worker_with(
@@ -52,8 +49,6 @@ pub(super) fn spawn_place_worker_with(
                         let root = Arc::clone(root);
                         (command, root)
                     },
-                    // Nothing is open while pending, so a release has nothing
-                    // to drop but what that session had waiting.
                     (PlaceWorkerCommand::Release(ack), None) => {
                         waiting.clear();
                         let _ = ack.send(());
@@ -115,10 +110,6 @@ pub(super) fn spawn_place_worker_with(
                         invite,
                     } => {
                         lifecycle_generation = lifecycle_generation.max(generation);
-                        // Admission first, then the ordinary cached open. The
-                        // second step is not a formality: it proves the place
-                        // admission just established actually reopens through
-                        // the same path every later boot will use.
                         live = None;
                         live_scope = None;
                         let joined = open_joined_place(
@@ -158,8 +149,6 @@ pub(super) fn spawn_place_worker_with(
                             .and_then(|binding| {
                                 crate::session::save_place_binding(&directory, &binding)
                                     .map_err(|error| format!("persist place binding: {error}"))?;
-                                // An EMPTY descriptor, saved on purpose: reconnect
-                                // must reach the same listen-only bind as this open.
                                 crate::place::rendezvous::save_founder_rendezvous(
                                     &directory, &binding,
                                 )?;
@@ -180,8 +169,6 @@ pub(super) fn spawn_place_worker_with(
                                     settings.projection_setup(&binding, identity.as_ref()),
                                     Some((out.clone(), session, generation)),
                                 )?);
-                                // Re-fold AFTER binding, so the answer already
-                                // carries this bind's own rendezvous.
                                 place_snapshot(&opened, binding.moot.0, &settings)
                                     .map(|snapshot| (binding, opened, snapshot))
                             });
@@ -239,9 +226,6 @@ pub(super) fn spawn_place_worker_with(
                                 let now_ms = settings.authority_clock.now_ms();
                                 let expires_at_ms =
                                     lifetime_ms.map(|lifetime| now_ms.saturating_add(lifetime));
-                                // The rendezvous an invitation carries is THIS
-                                // bind's ticket, minted when the endpoint came
-                                // up. A founder must be live before it invites.
                                 let rendezvous: Vec<_> = open
                                     .lanes
                                     .as_ref()
@@ -274,11 +258,6 @@ pub(super) fn spawn_place_worker_with(
                                     })
                                     .and_then(|authored| {
                                         let projection = authored.projection;
-                                        // Retention alone leaves the admission
-                                        // waiting on the next reconciliation
-                                        // round; a connected peer hears it only
-                                        // here. A founder with no lanes open
-                                        // just retains it, as before.
                                         if let Some(lanes) = &open.lanes {
                                             if let Some(operation) = authored.membership {
                                                 lanes.publish_membership(operation)?;
@@ -301,11 +280,6 @@ pub(super) fn spawn_place_worker_with(
                                         if let Some(lanes) = &open.lanes {
                                             lanes.publish_group_key(added)?;
                                         }
-                                        // An add hands the invitee the keys in
-                                        // hand and installs no epoch here, so
-                                        // this releases nothing today. It is
-                                        // the rule that every refresh is
-                                        // followed by a re-admission.
                                         open.readmit_parked()?;
                                         Ok(invite)
                                     })
@@ -350,8 +324,6 @@ pub(super) fn spawn_place_worker_with(
                             continue;
                         }
                         lifecycle_generation = generation;
-                        // This is the one close followed by a reopen of the
-                        // same stores, so it is the one that pays for waiting.
                         if let Some(lanes) = live.as_mut().and_then(|open| open.lanes.as_mut()) {
                             lanes.leave_and_wait();
                         }
@@ -419,15 +391,10 @@ pub(super) fn spawn_place_worker_with(
                         session,
                         generation,
                     } => {
-                        // Only meaningful with an open place; a resync of
-                        // nothing answers with the error rather than silence.
                         let result = match &mut live {
                             Some(_) if live_scope != Some((session, generation)) => {
                                 Err("resync belongs to a departed place generation".to_string())
                             },
-                            // A nudge may carry group-key frames: apply them
-                            // and re-admit what they unlock before re-folding,
-                            // so chat reads the new epochs.
                             Some(open) => {
                                 open.follow_group_keys(identity.as_ref()).and_then(|()| {
                                     place_snapshot(open, open.binding.moot.0, &settings)

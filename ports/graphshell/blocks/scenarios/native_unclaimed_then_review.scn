@@ -1,5 +1,3 @@
-# Native window, the data directory of native_guest_flow.scn (a saved document holding a progression
-# block), the same pack given but not approved: the class is unclaimed until review and approval.
 assert snap adapter-installed == false
 assert snap blocks-adapters == metre
 click .blocks-select-1

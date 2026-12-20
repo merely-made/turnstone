@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Construct a real controller before accepting source or installing its entry.
 pub(super) fn open_prepared_content_controller(
     app: &crate::app::App,
     prepared: PreparedContentController,

@@ -1,5 +1,3 @@
-# Ordinary Graphshell reading of the same resident-owned divination mere.
-# Run after the Cleromancy synthetic occasion has been durably sealed.
 settle 3
 wait
 assert snap status == ready

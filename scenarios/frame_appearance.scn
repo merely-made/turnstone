@@ -1,6 +1,3 @@
-# Fresh TURNSTONE_ROOT, MERE_ROOT and TURNSTONE_THEME_LIBRARY.
-# TURNSTONE_THEME_SCENARIO=frame_fonts_workshop.scn.
-# Draft: headed execution/capture review remains a native-owner gate.
 settle 12
 key escape
 resize 1180 800

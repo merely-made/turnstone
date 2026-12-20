@@ -1,4 +1,3 @@
-# Set TRAIL_FIXTURE_BASE and run in a disposable calibration profile.
 settle 30
 key escape
 open ${TRAIL_FIXTURE_BASE}/a.html

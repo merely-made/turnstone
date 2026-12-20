@@ -1,8 +1,3 @@
-# Diagnostic, not a receipt: the step budget against the page's own frames,
-# the speed lane's frame-budget before/after comparison (physics catalog plan,
-# 2026-10-04, "The display's frame"). Run with
-# ?nodes=300&seed=7&links=none&gpu=off&physics_speed=50 or =max; the pace
-# lines in the receipt carry the budget and the intervals it was taken from.
 assert snap ready == true
 click role:button Play physics
 settle 2

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use genet_render_host::{DeviceLossNotice, RecoveryStatus, SharedRenderCore};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -80,7 +77,6 @@ fn render_recovery_closed_lens_leaves_barrier_and_stale_ack_does_not() {
             ..
         }
     ));
-    // Actual close drops the subscription only after its host bindings.
     bindings.fetch_sub(1, Ordering::SeqCst);
     drop(lens);
     primary.detach(&owner, 908, true, || {

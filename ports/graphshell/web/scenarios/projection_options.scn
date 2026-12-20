@@ -1,7 +1,3 @@
-# The projection editor's arrangement rows (Scenograph editor plan, E5): one
-# row per declared option, placeholders that say what a blank row means, a
-# refusal in the compiler's words, and rows rebuilt when the arrangement
-# changes. The practice projection starts on Grid with three items.
 assert title GRAPHSHELL H3 READY
 act load-practice-projection
 settle 2

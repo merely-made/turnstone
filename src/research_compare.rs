@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Exact admitted source reads and bounded explicit comparison.
 use crate::research::{self, Context, Target};
 use eidetic::models::recall::RetainedSourceText;
 use eidetic_search::compare::{self, Comparison, ComparisonRelationship, ComparisonSettings};

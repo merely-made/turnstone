@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn keyboard_params(
@@ -8,8 +5,6 @@ pub(super) fn keyboard_params(
     event: &native::KeyboardInput,
     text: Option<&str>,
 ) -> String {
-    // Match Scry 0.7.1's key identities and native virtual-key fields. JSON
-    // serialization preserves Unicode, quotes and control characters.
     let (key, code) = match event.virtual_key_code {
         0x30..=0x39 => {
             let ch = char::from_u32(event.virtual_key_code).unwrap_or('0');

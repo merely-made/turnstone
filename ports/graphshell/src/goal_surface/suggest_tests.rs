@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser's retained records, the goal run over them, and the durable
-//! tag-suggestion flow, on `MemoryBackend` standing in for IndexedDB: both are
-//! the same `Backend` seam, and the app opens the same way (`open_local`).
-
 use super::suggest::{self, Accepted, Review};
 use super::*;
 use crate::app::GraphshellApp;
@@ -25,8 +15,6 @@ const A: &str = "https://notes.example/starter-basics";
 const B: &str = "https://notes.example/away-for-a-month";
 const C: &str = "https://notes.example/oven-steam";
 
-/// A store handle that reads and refuses every write, as the browser's
-/// `IndexedDbBackend::read_only` does for a follower.
 #[derive(Clone)]
 struct ReadOnly(MemoryBackend);
 
@@ -60,8 +48,6 @@ fn profile() -> LocalProfile {
     LocalProfile::new(Uuid::from_u128(77), Browser::Chromium)
 }
 
-/// A saved profile with three captured objects. `A` carries the "sourdough
-/// starter" tag the graph then holds as a concept; `B` and `C` are untagged.
 async fn saved() -> (MemoryBackend, GraphshellApp<MemoryBackend>, Uuid, Uuid, Uuid) {
     let store = MemoryBackend::new();
     let mut app = GraphshellApp::open_local(store.clone(), &profile(), 1).await.unwrap();
@@ -102,7 +88,6 @@ fn a_browser_capture_retains_titles_and_addresses_and_no_page_text() {
             assert_eq!(*text, record_text(&page.url, page.title.as_deref()));
             assert_eq!(page.current, eidetic::Hash::of(text.as_bytes()).to_hex());
         }
-        // Stored page text, when something does write it, wins for that page.
         PageTextStore::new(store.clone()).put(A, "Real body text about starter care.", 9).await.unwrap();
         let (pages, _) = pages_of(&store, &app).await;
         let by_url = |u: &str| pages.sources().into_iter().find(|(_, p)| p.url == u).unwrap().1.origin;
@@ -143,7 +128,6 @@ fn suggestions_come_from_existing_concepts_and_skip_pages_that_hold_them() {
             &facts,
         );
         let pairs: Vec<_> = rows.iter().map(|r| (r.address.as_str(), r.concept.as_str())).collect();
-        // A already holds sourdough and oven; B names sourdough; C names oven.
         assert_eq!(pairs.len(), 2, "{pairs:?}");
         assert!(pairs.contains(&(B, "sourdough")) && pairs.contains(&(C, "oven")), "{pairs:?}");
         for row in &rows {
@@ -172,7 +156,6 @@ fn the_ledger_survives_a_cold_reopen_with_its_review_states() {
         suggest::accept_one(&mut app, store.clone(), OWNER, &id_of(B), 10, 4).await.unwrap();
         suggest::reject_one(store.clone(), &id_of(C), &suggest::reviewer(&app), 11).await.unwrap();
 
-        // Cold reopen: new handles over the same bytes.
         let reopened = GraphshellApp::open_local(store.clone(), &profile(), 9).await.unwrap();
         let (pages, facts) = pages_of(&store, &reopened).await;
         let rows = suggest::rows(&suggest::read(store.clone()).await.unwrap(), &pages, &facts);
@@ -199,7 +182,6 @@ fn accepting_cites_the_suggestion_and_is_idempotent() {
         assert_eq!(tags_of(&app, b), vec!["sourdough"]);
         let (again, _) = suggest::accept_one(&mut app, store.clone(), OWNER, &row.id, 11, 5).await.unwrap();
         assert_eq!(again, Accepted::AlreadyHeld);
-        // The statement cites the suggestion.
         let cited = format!("urn:eidetic:tag-suggestion:{}", row.id);
         let resource = app.host.graph().get_node_by_id(b).and_then(|(k, _)| app.host.graph().shown_resource_id(k)).unwrap();
         let found = app.host.graph().resource_edges().any(|(from, _, payload)| {
@@ -210,7 +192,6 @@ fn accepting_cites_the_suggestion_and_is_idempotent() {
                 })
         });
         assert!(found, "a personal assertion citing the suggestion");
-        // An unknown id is refused and changes nothing.
         let bad = suggest::accept_one(&mut app, store.clone(), OWNER, &"0".repeat(64), 12, 6).await;
         assert!(bad.is_err());
     });
@@ -230,7 +211,6 @@ fn reject_and_regenerate_never_touch_personal_tags() {
         for id in &first {
             suggest::reject_one(store.clone(), id, &suggest::reviewer(&app), 20).await.unwrap();
         }
-        // Regeneration: the same inputs under a new run are new suggestions.
         let again = suggest::produce(&pages, &facts, None, "run-2").unwrap().suggestions;
         assert_eq!(suggest::record(store.clone(), again).await.unwrap(), 2);
         let held = suggest::read(store.clone()).await.unwrap();
@@ -241,7 +221,6 @@ fn reject_and_regenerate_never_touch_personal_tags() {
             assert_eq!(matches!(row.review, Review::Rejected { .. }), first_run, "run-1 stays rejected, run-2 is open");
         }
         assert_eq!((tags_of(&app, a), tags_of(&app, b), tags_of(&app, c)), before);
-        // A rejection after an acceptance changes the review only, not the tag.
         suggest::accept_one(&mut app, store.clone(), OWNER, &rows[2].id, 30, 7).await.unwrap();
         let tagged = tags_of(&app, b);
         suggest::reject_one(store.clone(), &rows[2].id, &suggest::reviewer(&app), 31).await.unwrap();

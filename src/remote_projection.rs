@@ -1,20 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's Graphshell endpoint.
-//!
-//! The adapter reads Turnstone's live graph, asks Mere cartography to disclose a
-//! product-free score and scene, and keeps all rendered card data beside that
-//! scene. Incoming intents return through Turnstone's ordinary [`Action`] spine
-//! only after Servitor has evaluated the endpoint's projected grant.
-//!
-//! Graph coverage is local context beside the disclosed scene. The current
-//! Chirograph V1 snapshot, FrozenScene and accessibility scene outputs do not
-//! report that context; they must not be described as coverage-aware outputs.
-
 use std::collections::{BTreeMap, HashMap};
 
 use periplus::{Container, EditSpec, GraphLog, Relation};
@@ -52,8 +35,6 @@ const FIT_INTENT: &str = "turnstone.fit-view";
 
 const OPEN_INTENT: &str = "turnstone.open-address";
 
-/// Typed refusals at the projection boundary. Version mismatch is checked
-/// before scene/resource state is changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProjectionRefusal {
     WrongSession,
@@ -64,8 +45,6 @@ pub enum ProjectionRefusal {
     Presentation(String),
 }
 
-/// The product endpoint. Its default card extent can be replaced by the host
-/// once a real retained card has measured itself.
 pub struct TurnstoneEndpoint {
     app: App,
     session: ProjectionSession,
@@ -79,7 +58,6 @@ pub struct TurnstoneEndpoint {
     subject: Subject,
 }
 
-/// Material returned by the executable G3 canary and its receipt tests.
 pub struct G3Run {
     pub session: ProjectionSession,
     pub presentations: Vec<ResolvedPresentation>,

@@ -1,16 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RetainedLayout {
-    /// [`hit_test`](Self::hit_test) at a pane's scroll offset.
-    ///
-    /// **One-shot.** This builds a layout, uses it once and drops it, which is
-    /// right for a test or a single measurement and wrong for anything that
-    /// paints repeatedly: a renderer calling this per frame re-cascades and
-    /// re-shapes its whole document to draw an unchanged screen. Panes go
-    /// through [`RetainedLayout`] instead.
     pub fn hit_test_scrolled(
         &mut self,
         dom: &mut ScriptedDom,

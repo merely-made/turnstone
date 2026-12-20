@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Explicit local resolution and portable-lock verification (Python 3.11+).
-
-Kept identical in Mere and Turnstone so either checkout works independently.
-"""
 import argparse
 import hashlib
 import json
@@ -63,7 +59,6 @@ def portable_config(root):
 
 
 def setup(repo):
-    # Only tracked workspace manifests; never crawl target/cache directories.
     manifests = output(["git", "-C", str(repo), "ls-files", "*Cargo.toml"]).splitlines()
     roots = {repo}
     for name in manifests:
@@ -79,7 +74,7 @@ def setup(repo):
         for path in present:
             if subprocess.run(["git", "-C", str(repo), "ls-files", "--error-unmatch", str(path)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
-                continue  # Portable tracked configuration stays in place.
+                continue
             dest = path.with_name("config.local.toml")
             if dest.exists():
                 raise ValueError(f"Will not overwrite {dest}; reconcile it with {path}")

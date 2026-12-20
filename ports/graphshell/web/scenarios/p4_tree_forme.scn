@@ -1,5 +1,3 @@
-# Dedicated local IndexedDB origin/profile; follow with p4_tree_forme_reopen.scn.
-# Both projections read Forme + TreeGeometry; all actions go through the host UI.
 assert snap source == saved graph
 assert snap forme-accesses == 0
 click role:button Restore arrangement

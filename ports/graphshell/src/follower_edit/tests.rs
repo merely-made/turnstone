@@ -1,15 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::local_profile::{Browser, LocalProfile};
 use muniment::{MemoryBackend, StoreError, TransactFn, WriteOp};
 
-/// A store handle with every write refused, as `IndexedDbBackend::read_only`
-/// is in the browser. Reads reach the shared bytes.
 #[derive(Clone)]
 struct ReadOnly(MemoryBackend);
 
@@ -85,7 +77,6 @@ fn retitle(app: &GraphshellApp<ReadOnly>, id: &str, member: Uuid, title: &str) -
     }
 }
 
-/// A writer holding one object, and a follower that has read it.
 async fn pair() -> (
     MemoryBackend,
     GraphshellApp<MemoryBackend>,
@@ -115,7 +106,6 @@ fn the_writer_admits_a_followers_new_object_and_the_follower_reads_it() {
         assert_eq!((reply.id.as_str(), reply.view.as_str()), ("r1", "view-a"));
         let member = reply.member.expect("the new object");
         assert!(writer.host.graph().get_node_by_id(member).is_some());
-        // The store holds it: a fresh observation reads the object back.
         let reread = GraphshellApp::observe_local(ReadOnly(store), &profile(), 5)
             .await
             .unwrap();
@@ -141,7 +131,6 @@ fn the_writer_admits_a_followers_title_and_tags_through_the_save_funnel() {
 fn a_request_made_against_a_stale_base_is_refused_and_stores_nothing() {
     pollster::block_on(async {
         let (store, _writer, follower, member) = pair().await;
-        // A new writer opens: the epoch moves on, and this follower has not reread.
         let mut next = GraphshellApp::open_local(store.clone(), &profile(), 6)
             .await
             .unwrap();
@@ -156,7 +145,6 @@ fn a_request_made_against_a_stale_base_is_refused_and_stores_nothing() {
             assert!(reply.reason.starts_with("stale"), "{}", reply.reason);
         }
         assert_eq!(bytes(&store).await, before);
-        // After rereading, the same edit is current.
         let reread = GraphshellApp::observe_local(ReadOnly(store), &profile(), 8)
             .await
             .unwrap();
@@ -181,7 +169,6 @@ fn an_object_that_moved_on_since_the_follower_read_it_refuses_the_edit() {
         assert_eq!(reply.status, Status::Refused);
         assert!(reply.reason.contains("changed since"), "{}", reply.reason);
         assert_eq!(bytes(&store).await, before);
-        // One that asks for what the object already is has nothing to refuse.
         let same = Request {
             edit: Edit::EditNode {
                 member,
@@ -196,7 +183,6 @@ fn an_object_that_moved_on_since_the_follower_read_it_refuses_the_edit() {
         let reply = ledger.admit(&mut writer, &same, 6).await;
         assert_eq!((reply.status, reply.reason.as_str()), (Status::Admitted, "already applied"));
         assert_eq!(bytes(&store).await, before, "an edit already true stores nothing");
-        // A removed object is named, not guessed at.
         let gone = Request {
             id: "r3".into(),
             edit: Edit::EditNode {
@@ -223,7 +209,6 @@ fn a_request_id_is_admitted_once_however_often_it_arrives() {
         let one = ledger.admit(&mut writer, &first, 4).await;
         let stored = bytes(&store).await;
         let count = writer.host.graph().node_count();
-        // The same request again, and the same id carrying something else.
         let two = ledger.admit(&mut writer, &first, 5).await;
         let other = Request {
             edit: Edit::AddNode {
@@ -236,8 +221,6 @@ fn a_request_id_is_admitted_once_however_often_it_arrives() {
         assert_eq!((&one, &one), (&two, &three));
         assert_eq!(writer.host.graph().node_count(), count);
         assert_eq!(bytes(&store).await, stored);
-        // A writer that reloaded has no ledger; the address already held is
-        // returned rather than added again.
         let reloaded = ledger.admit(&mut writer, &first, 7).await;
         assert_eq!(reloaded, one);
         let mut fresh = Admissions::new();
@@ -284,14 +267,12 @@ fn a_following_view_refuses_to_admit_and_a_read_only_store_refuses_every_write()
         assert!(read_only.put("k", b"v").await.is_err());
         assert!(read_only.delete("k").await.is_err());
         assert!(read_only.apply(&[]).await.is_err());
-        // Reads are unchanged, and a host cannot take the writer through it.
         assert!(!read_only.list("").await.unwrap().is_empty());
         let error = GraphshellApp::open_local(read_only.clone(), &profile(), 9)
             .await
             .err()
             .expect("a read-only store cannot open as the writer");
         assert!(error.to_string().contains("read-only"), "{error}");
-        // A follower's own attempt to store is refused and surfaced.
         assert!(create_address(&mut follower, "https://example.net/", "No").is_err());
         assert_eq!(bytes(&store).await, before, "the stored bytes did not move");
     });

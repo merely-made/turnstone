@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::action::{Effect, SpaceRef};
 use crate::panes::{PaneKindId, PaneSource, PaneSpec};
 

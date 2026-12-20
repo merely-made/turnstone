@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::super::{
     research_record_owner::Controller,
     research_structured_state::{FrozenTarget, InputKind, index::Index},

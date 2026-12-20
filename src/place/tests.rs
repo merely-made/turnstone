@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn binding() -> PlaceBindingV1 {
@@ -13,7 +10,6 @@ fn binding() -> PlaceBindingV1 {
     .unwrap()
 }
 
-/// A realistic p2panda endpoint ticket: ~200 base32 characters.
 fn long_ticket() -> String {
     "abcdefghijklmnopqrstuvwxyz234567"
         .chars()
@@ -26,8 +22,6 @@ fn long_ticket() -> String {
 fn elide_middle_keeps_the_ends_and_leaves_short_values_alone() {
     assert_eq!(elide_middle(""), "");
     assert_eq!(elide_middle("short"), "short");
-    // Exactly the length eliding would produce: nothing is gained, so the
-    // value is left whole.
     let same = "a".repeat(ELIDE_HEAD + ELIDE_TAIL + 1);
     assert_eq!(elide_middle(&same), same);
 
@@ -38,7 +32,6 @@ fn elide_middle_keeps_the_ends_and_leaves_short_values_alone() {
     assert!(elided.ends_with(&ticket[ticket.len() - ELIDE_TAIL..]));
     assert!(elided.contains('…'));
 
-    // Multi-byte input is cut on character boundaries, not bytes.
     let wide = "é".repeat(40);
     assert_eq!(
         elide_middle(&wide).chars().count(),
@@ -46,12 +39,6 @@ fn elide_middle_keeps_the_ends_and_leaves_short_values_alone() {
     );
 }
 
-/// Every status row is one `nowrap; overflow: hidden` line in a 560px
-/// card, so a row that does not fit is cut off mid-string rather than
-/// wrapped. The ~200-character rendezvous ticket is what broke this, and
-/// six-digit lane counters against the longest lane labels are the other
-/// edge: both are exercised here so the guard covers every row, lane rows
-/// included.
 #[test]
 fn every_status_row_fits_one_palette_row() {
     let state = PlaceState::Offline {
@@ -132,8 +119,6 @@ fn every_status_row_fits_one_palette_row() {
     }
 }
 
-/// Each withdrawal names itself in one row that fits; nothing withdrawn
-/// adds no row.
 #[test]
 fn a_withdrawn_standing_names_itself_in_one_row() {
     let rows = |standing| {
@@ -165,7 +150,6 @@ fn a_withdrawn_standing_names_itself_in_one_row() {
     }
 }
 
-/// The serving wording, singular and plural, and both fit one row.
 #[test]
 fn the_projection_row_names_what_is_served_and_what_was_refused() {
     let serving = |live, refused| {

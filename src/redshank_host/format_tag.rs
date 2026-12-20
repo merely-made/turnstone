@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The short format tag the dock's face shows when there is no artwork.
 pub(super) fn format_tag(item: &LibraryItem) -> String {
     let address = match item.source() {
         MediaSource::Local { path } => path.clone(),

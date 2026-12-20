@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! One publisher and two readers, with no shared store or custody. The harness
-//! transfers only the named protocol artifacts; Gemot authority travels over
-//! the production Place lanes.
 use super::*;
 use crate::place::version::{
     KeptVersionAction, KeptVersionResult, KeptVersionScope, review_destination,

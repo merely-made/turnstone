@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Typed local detail edits, independent of a browser form or presenter.
 use crate::product::ProductHost;
 use cartography::canvas::Canvas;
 use muniment::Backend;
@@ -20,7 +13,6 @@ pub struct NodeMetadata {
     pub tags: Vec<String>,
 }
 
-/// A local detail edit expressed without a presenter or DOM control.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DetailAction {
     Facet {
@@ -29,7 +21,6 @@ pub enum DetailAction {
     },
     Relation {
         target: String,
-        /// The predicate, by its core or workspace id (declared-lens D36).
         relation: mere::profile::intern::TermId,
     },
 }
@@ -47,9 +38,6 @@ pub fn relation_target<B: Backend>(
         .ok_or_else(|| format!("unknown relation target {}", target.trim()))
 }
 
-/// Validate and apply through the existing product owner, then acknowledge its
-/// durable write. After an I/O refusal the caller retries persistence of the
-/// pending owner state rather than asserting the relation a second time.
 pub async fn save_detail_action<B: pandect::graph_session::LegacyTransactionBackend>(
     app: &mut GraphshellApp<B>,
     member: Uuid,
@@ -107,8 +95,6 @@ pub fn metadata<B: Backend>(app: &GraphshellApp<B>, member: Uuid) -> Result<Node
     })
 }
 
-/// Save the selected object's metadata. Errors leave pending in-memory edits
-/// available for retry; callers must not describe a failed write as saved.
 pub async fn save_metadata<B: pandect::graph_session::LegacyTransactionBackend>(
     app: &mut GraphshellApp<B>,
     member: Uuid,
@@ -124,8 +110,6 @@ pub async fn save_metadata<B: pandect::graph_session::LegacyTransactionBackend>(
             tags.split(',').map(str::trim).map(str::to_owned),
         )
         .map_err(|error| error.to_string())?;
-    // Refresh the portable projection before the durable write. A projection
-    // failure must not become a misleading save failure after bytes committed.
     app.mount_local().map_err(|error| error.to_string())?;
     let saved = metadata(app, member)?;
     app.host
@@ -135,9 +119,6 @@ pub async fn save_metadata<B: pandect::graph_session::LegacyTransactionBackend>(
     Ok(saved)
 }
 
-/// Stamp the saved metadata into the canvas projection through its existing
-/// metadata seams. Geometry, camera, selection and live physics remain owned
-/// by this canvas; this does not switch it to a different graph.
 pub fn sync_canvas_metadata(canvas: &mut Canvas, saved: &NodeMetadata) -> Result<(), String> {
     let key = canvas
         .graph()
@@ -160,7 +141,6 @@ pub fn sync_canvas_metadata(canvas: &mut Canvas, saved: &NodeMetadata) -> Result
     Ok(())
 }
 
-/// Copy hosted tagging claims exactly instead of minting claims from display labels.
 pub fn sync_canvas_metadata_from_graph(
     canvas: &mut Canvas,
     source: &kernel::graph::Graph,
@@ -249,9 +229,6 @@ fn select_metadata_edge(
 
     let mut assertions = edge.retained_assertions().to_vec();
     assertions.retain(|claim| (claim.predicate == TAGGED_WITH_IRI) == tags);
-    // `assertions` is the canonical all-family record list. Do not carry
-    // legacy per-family summaries beside a filtered copy: they may contain
-    // stale sibling kinds or duplicate the same record.
     let edge = mere::model::PersistedEdge::of(edge.from_node_id, edge.to_node_id, assertions);
     (!edge.retained_assertions().is_empty()).then_some(edge)
 }

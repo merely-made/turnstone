@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The native owner and guest controls, bound to the graph on screen.
 use std::collections::BTreeMap;
 
 use cambium::{TextInput, button, el, lens, text_field_typed};
@@ -252,8 +248,6 @@ pub(crate) fn view<S: 'static>(
     )
 }
 
-/// These are the pane's displayed records and its carrier acknowledgement.
-/// The test harness reads them from the same retained frame as its capture.
 pub(crate) fn observe(
     panel: Option<&Panel>,
     model: &MereViewModel,

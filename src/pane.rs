@@ -1,33 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The pane tree: frisket's ratio tree walked into pixel rects. Rung 5 slice C.
-//!
-//! `frisket` owns the pane MODEL (the `PaneNode` split tree, `PaneContent`,
-//! `FrisketLayout`) and is deliberately geometry-free: it emits fractions, never
-//! rects, so a host decides the pixels. This module is that host-side geometry.
-//! It walks a `FrisketLayout` into a flat list of placed panes, which the shell
-//! turns into surfaces the same way slice A places the canvas and chrome.
-//!
-//! Pure: a function of the layout, the area, and which pane is maximized. No GPU,
-//! no frisket mutation. The layout OPERATIONS (summon, close, set-divider) are
-//! frisket's own; this only reads.
-//!
-//! The split GEOMETRY is cambium's (`Split::slots` / `divider_rect`) — the
-//! catalog's split component, pulled 2026-07-17. turnstone composites surfaces,
-//! so it consumes the component's state math rather than its view (the math is
-//! the single geometry truth; the view exists for in-tree consumers like the
-//! Workbench's platen tiling), and each seam becomes a divider surface that
-//! takes the drag.
-
 use crate::panes::{FrisketLayout, PaneContent, PaneId, PaneNode, SplitAxis, SplitChoice};
 
 use crate::surface::Rect;
 
-/// Paint a hairline; pointer admission uses a wider band around it.
 pub const DIVIDER_WIDTH: f32 = 1.0;
 pub const DIVIDER_GRAB_WIDTH: f32 = 12.0;
 
@@ -49,47 +23,31 @@ pub(crate) fn divider_grab_rect(rect: Rect, vertical: bool) -> Rect {
     }
 }
 
-/// One pane placed in the window: its identity, what it shows, the rect it
-/// occupies, and the path to its leaf (so a divider or close op can name it).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PanePlacement {
     pub id: PaneId,
     pub content: PaneContent,
-    /// The graph authority this pane resolves, independent of its screen rect.
-    /// Window composition never infers graph identity from pane kind.
     pub graph_id: crate::panes::GraphId,
     pub rect: Rect,
-    /// Path from the root to this leaf. Empty = the whole tree is one leaf.
     pub path: Vec<SplitChoice>,
 }
 
-/// One divider band placed in the window: the seam between a split's slots.
-/// Carries everything a drag needs — the split's own container rect (so
-/// `Split::ratio_at` can turn a pointer point into a ratio) and the path to
-/// the split node (so the ratio lands on the right divider).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DividerPlacement {
-    /// Walk-order index; the surface plan's `SurfaceKind::Divider` carries it.
     pub index: u32,
-    /// The divider band itself, window-space.
     pub rect: Rect,
-    /// The split's container rect, window-space.
     pub area: Rect,
-    /// Path from the root to the SPLIT node (not a leaf).
     pub path: Vec<SplitChoice>,
     pub axis: SplitAxis,
     pub ratio: f32,
 }
 
-/// A walked layout: the panes and the seams between them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PaneTiling {
     pub panes: Vec<PanePlacement>,
     pub dividers: Vec<DividerPlacement>,
 }
 
-/// cambium's split state for a frisket split node — the one place the two
-/// vocabularies meet. Same axis names, same meaning.
 pub fn cambium_split(axis: SplitAxis, ratio: f32) -> cambium::Split {
     let cam_axis = match axis {
         SplitAxis::Horizontal => cambium::SplitAxis::Horizontal,
@@ -100,16 +58,12 @@ pub fn cambium_split(axis: SplitAxis, ratio: f32) -> cambium::Split {
     split
 }
 
-/// Walk a layout into placed panes within `area`. When `maximized` names a pane
-/// present in the tree, that pane takes the whole area and the rest are dropped
-/// (frisket has no maximize op; it is a host view state).
 pub fn place_panes(layout: &FrisketLayout, area: Rect, maximized: Option<PaneId>) -> PaneTiling {
     let mut out = PaneTiling::default();
     walk(&layout.root, area, &mut Vec::new(), &mut out);
     if let Some(mid) = maximized
         && let Some(mut placed) = out.panes.iter().find(|p| p.id == mid).cloned()
     {
-        // A maximized pane has no visible seams, so no dividers either.
         placed.rect = area;
         return PaneTiling {
             panes: vec![placed],
@@ -119,9 +73,6 @@ pub fn place_panes(layout: &FrisketLayout, area: Rect, maximized: Option<PaneId>
     out
 }
 
-/// The path from the root to the leaf carrying `id`, or `None` if no leaf does.
-/// Empty path = the whole tree is that leaf. Used to aim a summon/close/divider
-/// op (frisket's ops take a `SplitPath`).
 pub fn path_of(layout: &FrisketLayout, id: PaneId) -> Option<Vec<SplitChoice>> {
     crate::panes::path_for_pane_id(&layout.root, id)
 }
@@ -148,8 +99,6 @@ fn walk(node: &PaneNode, area: Rect, path: &mut Vec<SplitChoice>, out: &mut Pane
             first,
             second,
         } => {
-            // cambium's split math is the geometry truth: slots + divider band,
-            // offset from the split's own origin into window space.
             let split = cambium_split(*axis, *ratio);
             let (a, b) = split.slots(area.w, area.h);
             let d = split.divider_rect(area.w, area.h);
@@ -216,8 +165,6 @@ fn walk_workspace(
                 path.pop();
                 offset += size;
                 if i + 1 < children.len() {
-                    // Legacy ratio commands are retained for binary splits;
-                    // the shared retained frame handles N-ary divider input.
                     if children.len() == 2 {
                         out.dividers.push(DividerPlacement {
                             index: out.dividers.len() as u32,
@@ -300,7 +247,6 @@ mod tests {
             label: "t".into(),
             root: leaf(1, PaneContent::Orrery),
         };
-        // Summon a Roster to the right of the Orrery: a horizontal split.
         assert!(layout.summon_leaf(&[], InsertSide::Right, leaf(2, PaneContent::Roster)));
         assert!(
             matches!(&layout.root, PaneNode::Workspace(_)),
@@ -309,7 +255,6 @@ mod tests {
         let tiling = place_panes(&layout, area(), None);
         assert_eq!(tiling.panes.len(), 2);
         assert_eq!(tiling.dividers.len(), 1, "one split, one seam");
-        // Shared Workspace divides the usable width around a one-pixel seam.
         let orrery = tiling
             .panes
             .iter()
@@ -324,7 +269,6 @@ mod tests {
         assert_eq!(orrery.rect, Rect::new(0.0, 0.0, 499.5, 800.0));
         assert_eq!(seam.rect, Rect::new(499.5, 0.0, 1.0, 800.0));
         assert_eq!(roster.rect, Rect::new(500.5, 0.0, 499.5, 800.0));
-        // Panes + seam tile the area exactly: no gap, no overlap.
         assert_eq!(orrery.rect.x + orrery.rect.w, seam.rect.x);
         assert_eq!(seam.rect.x + seam.rect.w, roster.rect.x);
         assert_eq!(roster.rect.x + roster.rect.w, 1000.0);
@@ -353,7 +297,6 @@ mod tests {
             .iter()
             .find(|p| p.content == PaneContent::Orrery)
             .unwrap();
-        // Fractions allocate 0.7 of the 999 usable pixels.
         assert_eq!(orrery.rect.w, 699.3);
         assert_eq!(tiling.dividers[0].rect, Rect::new(699.3, 0.0, 1.0, 800.0));
         let roster = tiling
@@ -407,7 +350,6 @@ mod tests {
             .iter()
             .find(|p| p.content == PaneContent::Trail)
             .unwrap();
-        // The one-pixel seam leaves 399.5 pixels per branch.
         assert_eq!(top.rect, Rect::new(0.0, 0.0, 1000.0, 399.5));
         assert_eq!(bottom.rect, Rect::new(0.0, 400.5, 1000.0, 399.5));
         assert_eq!(tiling.dividers[0].rect, Rect::new(0.0, 399.5, 1000.0, 1.0));
@@ -437,7 +379,6 @@ mod tests {
                 Rect::new(700.0, 0.0, 300.0, 800.0),
             ),
         ] {
-            // A persisted legacy Split is not the new summon-operation fixture.
             let layout = FrisketLayout {
                 id: crate::panes::FrisketId::new("legacy"),
                 label: "legacy".into(),

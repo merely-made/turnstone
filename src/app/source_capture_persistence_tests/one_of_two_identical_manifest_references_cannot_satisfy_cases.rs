@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -357,8 +354,6 @@ fn warm_session_reopen_demotes_failed_fresh_verification_and_preserves_original_
             "warm A-to-B-to-A adoption must await the current actor's verification"
         );
         app.take_events();
-        // The current trail owner emits this when its saved receipt fails
-        // verification or its recovered receipt is no longer complete.
         app.apply_update(Update::SourceCaptureRecovered {
             capture_generation: app.source_capture_generation,
             request: request.clone(),

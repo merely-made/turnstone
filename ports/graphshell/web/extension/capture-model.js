@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 (() => {
   const DEFAULT_QUEUE_LIMIT = 2048;
 
@@ -197,9 +191,6 @@
       : `${visit.source}\u0000${visit.url}\u0000${visit.at_ms}\u0000${visit.transition}`;
   }
 
-  // The ledger's `same_source_facts` (eidetic import/encounters.rs): a visit
-  // is a replay of its identity when these agree. Titles may differ. A visit
-  // or outside-range parent with the same visit id is one parent.
   function parentKey(parent) {
     return ["visit", "outside_range"].includes(parent?.kind)
       ? `visit:${parent.visit_id}` : parent?.kind ?? "unknown";
@@ -213,8 +204,6 @@
       && (left.source_is_local ?? null) === (right.source_is_local ?? null);
   }
 
-  // The first visit for an identity wins; a later visit with other source
-  // facts is refused alone and returned, never thrown over the whole batch.
   function mergeQueue(existing, incoming, limit = DEFAULT_QUEUE_LIMIT) {
     const merged = new Map();
     const refused = [];
@@ -234,10 +223,6 @@
   }
 
 
-  // ---- Kept page text (application experience plan, "Keep page text") ----
-  // A control separate from live remembering. Page text is extracted in the
-  // page the person loaded, bounded here, queued beside the visit queue, and
-  // recorded by the writer view into Eidetic's PageTextStore.
   const KEEP_DEFAULT_BYTES = 128 * 1024;
   const KEEP_HARD_BYTES = 256 * 1024;
   const KEEP_QUEUE_LIMIT = 48;
@@ -260,8 +245,6 @@
     return new TextEncoder().encode(text).length;
   }
 
-  // The longest prefix of `text` that fits `maxBytes` of UTF-8, never
-  // splitting a surrogate pair. `truncated` says whether anything was cut.
   function boundText(text, maxBytes) {
     if (byteLength(text) <= maxBytes) return { text, truncated: false };
     let low = 0;
@@ -275,9 +258,6 @@
     return { text: text.slice(0, low).trimEnd(), truncated: true };
   }
 
-  // The address a kept page is filed under, or null when capture policy keeps
-  // it out: an unaccepted scheme or an excluded origin. Live remembering being
-  // off does not lift these; they are the person's exclusions.
   function keepAddress(address, configuredPolicy) {
     return sanitizeAddress(address, { ...normalizePolicy(configuredPolicy), enabled: true });
   }
@@ -303,9 +283,6 @@
     return `${page.url}\u0000${page.at_ms}`;
   }
 
-  // One pending text per address: loading a page again replaces its earlier
-  // pending text. Past the count or byte bound the oldest pending pages are
-  // dropped and counted, so the person is told coverage is partial.
   function mergeKeepQueue(existing, incoming, limit = KEEP_QUEUE_LIMIT, byteLimit = KEEP_QUEUE_BYTES) {
     const merged = new Map();
     for (const page of [...existing, ...incoming]) merged.set(page.url, page);
@@ -321,7 +298,6 @@
     return { queue, omitted };
   }
 
-  // The next delivery: oldest first, a few pages and about a megabyte.
   function takeKeepDelivery(queue) {
     const pages = [];
     let bytes = 0;
@@ -334,11 +310,6 @@
     return pages;
   }
 
-  // Runs in the loaded page (`scripting.executeScript`), so it must stand
-  // alone: no reference to anything outside its own body. Reads what the page
-  // already shows: visible text of main/article (else the body), skipping
-  // scripts, styles, navigation, forms, hidden and embedded content. Never
-  // fetches. Returns null for a document that is not HTML.
   function extractPageText(maxChars) {
     const doc = document;
     if (!/^(text\/html|application\/xhtml\+xml)$/.test(doc.contentType)) return null;

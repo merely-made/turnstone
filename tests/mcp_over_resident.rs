@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! `graphshell-mcp` over a live mere route: the real reservoir, the real route
-//! grants and the real session item, reached through the same endpoint catalog
-//! the application door serves. The adapter holds no key; what it may do is
-//! what the door admitted its app id for.
-//!
-//! The fixture is the resident's, public behind its `test-fixtures` feature
-//! (engine split D82: the test moved here from `mere-resident` with the MCP
-//! crate's home, D23).
-
 use chirograph::{
     Carrier, CarrierError, CarrierNotice, CarrierRequest, CarrierRequestBody, CarrierResponseBody,
     SessionOpened, SessionStatus,
@@ -31,7 +16,6 @@ use ostiary::app_admission::{AppId, AppRequest, AppRouteId};
 use ostiary::route::ResidentEndpointRoute;
 use serde_json::{Value, json};
 
-/// A node-adding edit for node `n`.
 fn node(n: u128) -> kernel::graph::CapturedDelta {
     kernel::graph::CapturedDelta::ReplayAddNodeWithIdIfMissing {
         id: uuid::Uuid::from_u128(n).to_string(),
@@ -40,7 +24,6 @@ fn node(n: u128) -> kernel::graph::CapturedDelta {
     }
 }
 
-/// A retitling edit for node `n`.
 fn retitle(n: u128, title: &str) -> kernel::graph::CapturedDelta {
     kernel::graph::CapturedDelta::ReplaySetNodeTitleById {
         node_id: uuid::Uuid::from_u128(n).to_string(),
@@ -48,7 +31,6 @@ fn retitle(n: u128, title: &str) -> kernel::graph::CapturedDelta {
     }
 }
 
-/// How many nodes the session's graph projection shows, the session item aside.
 fn graph_nodes(session: &mut ResidentEndpointSession) -> usize {
     let request = session.describe().projections[1].request.clone();
     session.snapshot(request).unwrap().scene.active_items_in_order().len() - 1
@@ -56,14 +38,10 @@ fn graph_nodes(session: &mut ResidentEndpointSession) -> usize {
 
 const AGENT: &str = "mcp.claude-code";
 
-/// The stored changes of persona `n`'s first mere, opened with the fixture's keys.
-/// One entry holds one change; on disk each is sealed. One handle may hold a mere,
-/// so the session and its routes are let go first.
 async fn stored_changes(fixture: Fixture, mcp: Server<Admitted>, n: u128) -> Vec<String> {
     let mere = fixture.reservoir.meres().await.unwrap().remove(0);
     let root = fixture.root().to_path_buf();
     drop(mcp);
-    // The scratch directory stays in `fixture`, and so on disk, until the end.
     let Fixture {
         catalog, routes, ..
     } = fixture;
@@ -81,8 +59,6 @@ async fn stored_changes(fixture: Fixture, mcp: Server<Admitted>, n: u128) -> Vec
     changes
 }
 
-/// An admitted endpoint session as a `Carrier`: what `AppRouteCarrier` is over
-/// the socket, without the socket.
 struct Admitted {
     session: ResidentEndpointSession,
     next: u64,
@@ -163,7 +139,6 @@ async fn server_for(fixture: &Fixture, route: &str, app: &str, writes: bool) -> 
     Server::new(Admitted { session, next: 0 }, config)
 }
 
-/// The resource URI of the projection the route labels `name`.
 fn resource_named(server: &mut Server<Admitted>, name: &str) -> String {
     let listed = ask(server, "resources/list", json!({}));
     listed["result"]["resources"]
@@ -177,13 +152,10 @@ fn resource_named(server: &mut Server<Admitted>, name: &str) -> String {
         .to_string()
 }
 
-/// The resource URI of the attached session's graph projection.
 fn graph_resource(server: &mut Server<Admitted>) -> String {
     resource_named(server, "Attached session")
 }
 
-/// The graph projection's session-item action named `intent`, with the
-/// session, epoch and revision it was read at.
 fn advertised(server: &mut Server<Admitted>, intent: &str) -> (Value, Value, Value) {
     let listed = tool(server, "mere_actions", json!({}));
     for projection in listed["result"]["structuredContent"]["projections"]
@@ -207,7 +179,6 @@ fn advertised(server: &mut Server<Admitted>, intent: &str) -> (Value, Value, Val
 async fn an_agent_writes_a_mere_as_its_granted_app_and_the_door_names_it() {
     let fixture = fixture(41, "memory").await;
     let mut route_request = AppRequest::new(AppId::new(AGENT), AppRouteId::new(&fixture.route).unwrap());
-    // The door admits by declaration only (capability door D24).
     route_request.declaration = Some(ostiary::declaration::AppDeclaration {
         routes: vec![ostiary::declaration::NamePattern::exact(&fixture.route)],
         ..Default::default()
@@ -269,7 +240,6 @@ async fn an_agent_writes_a_mere_as_its_granted_app_and_the_door_names_it() {
         "the retitle is readable back through the resource: {after}"
     );
 
-    // The agent's own undo takes its edit back, and only its own.
     let (item, epoch, revision) = advertised(&mut mcp, UNDO_INTENT);
     let undone = tool(
         &mut mcp,
@@ -292,7 +262,6 @@ async fn an_agent_writes_a_mere_as_its_granted_app_and_the_door_names_it() {
         1
     );
 
-    // The stored changes name the app the door admitted, never a client claim.
     let changes = stored_changes(fixture, mcp, 41).await.concat();
     assert!(
         changes.contains(&format!("\"via\":\"{AGENT}\"")),
@@ -343,7 +312,6 @@ async fn the_read_only_ambient_route_offers_an_agent_no_way_to_write() {
         )
         .await
         .unwrap();
-    // Ambient reading needs live material, which an explicit attach creates.
     let mut explicit = server_for(&fixture, &fixture.route, AGENT, true).await;
     let uri = graph_resource(&mut explicit);
     read(&mut explicit, &uri);
@@ -372,8 +340,6 @@ async fn the_read_only_ambient_route_offers_an_agent_no_way_to_write() {
     assert_eq!(refused["result"]["isError"], true, "{refused}");
 }
 
-/// Invoke `intent` on the Notes card with `payload`, at the position the
-/// route last advertised.
 fn on_notes(server: &mut Server<Admitted>, intent: &str, payload: Value) -> Value {
     let uri = resource_named(server, "Notes");
     let (instance, epoch, revision) = advertised(server, intent);
@@ -387,7 +353,6 @@ fn on_notes(server: &mut Server<Admitted>, intent: &str, payload: Value) -> Valu
     )
 }
 
-/// The notes the Notes projection lists now, as their cards.
 fn listed_notes(server: &mut Server<Admitted>) -> Vec<Value> {
     let uri = resource_named(server, "Notes");
     let mut items = read(server, &uri)["items"].as_array().unwrap().clone();
@@ -437,7 +402,6 @@ async fn an_admitted_agent_appends_a_note_and_finds_it_by_text() {
         "both notes, before any search"
     );
 
-    // Every word must match, case folded, across subject, body and evidence.
     let search = SearchNotesV1::new("CUSTODY roadmap");
     let done = on_notes(
         &mut mcp,
@@ -480,7 +444,6 @@ async fn an_admitted_agent_appends_a_note_and_finds_it_by_text() {
         "no note holds both words"
     );
 
-    // A note is a node of the session graph, a Knot note any client reads.
     let graph_uri = graph_resource(&mut mcp);
     let graph = read(&mut mcp, &graph_uri);
     assert_eq!(
@@ -490,9 +453,7 @@ async fn an_admitted_agent_appends_a_note_and_finds_it_by_text() {
     );
     assert!(graph.to_string().contains(&address), "{graph}");
 
-    // Attributed to the persona via the app the door admitted.
     let changes = stored_changes(fixture, mcp, 44).await;
-    // The agent minted the session on attach; each note is one edit after it.
     let edits = changes
         .iter()
         .filter(|line| line.contains(&format!("\"via\":\"{AGENT}\"")))
@@ -513,7 +474,6 @@ async fn an_unadmitted_app_reaches_no_notes() {
         "an app the owner has not admitted opens no mere"
     );
 
-    // Admitted, then denied by the owner: the open door reaches nothing.
     admitted(&fixture);
     let mut mcp = server_for(&fixture, &fixture.route, AGENT, true).await;
     let notes = resource_named(&mut mcp, "Notes");

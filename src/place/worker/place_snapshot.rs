@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Fold the current app-owned snapshot from an open place's stores.
-///
-/// Factored from the open path so a resync can re-fold WITHOUT dropping the
-/// live lanes: the lanes drain received operations into these same stores,
-/// and this is where they become authority-filtered, product-visible state.
 pub(super) fn place_snapshot(
     open: &OpenPlace,
     moot_id: [u8; 32],
@@ -17,10 +9,6 @@ pub(super) fn place_snapshot(
         .map_err(|error| format!("materialize Gemot: {error}"))?;
     let at_ms = settings.authority_clock.now_ms();
 
-    // The single authority view both Commons domains project through. It is
-    // built from the Moot's own converged constitution and delegation fold, so
-    // an operation whose author was never granted, or whose grant was
-    // withdrawn, cannot reach a projection this worker emits.
     let delegations = pollster::block_on(open.moot.delegations())
         .map_err(|error| format!("materialize Gemot delegations: {error}"))?;
     let authority = GemotAuthorityView {
@@ -32,10 +20,6 @@ pub(super) fn place_snapshot(
         },
     };
 
-    // These are refresh-time facts for the local subject, evaluated through
-    // the same converged authority and scoped capabilities used by the write
-    // preflight above. They describe current effective authority only; a
-    // subsequent authoring attempt must still recheck the live fold.
     let message_write = matches!(
         commons::CommonsAuthority::classify(
             &authority,
@@ -55,13 +39,8 @@ pub(super) fn place_snapshot(
         commons::AuthorityState::Effective
     );
 
-    // The service view applies Gemot's complete converged read policy,
-    // including membership and targeted withdrawals. Narrow the roster to
-    // that set before any locally held capture text is grouped.
     let authorized_fauna = pollster::block_on(open.moot.authorized_fauna(at_ms))
         .map_err(|error| format!("materialize authorized Gemot fauna: {error}"))?;
-    // Raw history only supplies candidate ids. Names and selectable versions
-    // come from the service's current authorized projection.
     let collection_ids: BTreeSet<_> = moot_snapshot
         .roster
         .collections

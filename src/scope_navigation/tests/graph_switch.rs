@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::panes::{FrisketLayout, PaneNode, SessionId, SplitAxis};
 use cartography::canvas::{CameraView, Canvas};
@@ -93,8 +90,6 @@ fn session_switch_fits_split_and_detached_maps_and_keeps_the_pinned_graph_camera
     app.graph_pane_frame(pinned, 350, 590).unwrap();
     assert_eq!(app.with_graph_pane(pinned, |c| c.camera()), Some(manual));
 
-    // Both graphs are now live. Visit the pinned graph and go Back to the
-    // deliberately panned graph without re-adopting either session.
     app.with_graph_pane(split, |c| c.set_camera(manual))
         .unwrap();
     let place = ScopePlace {
@@ -122,7 +117,6 @@ fn session_switch_fits_split_and_detached_maps_and_keeps_the_pinned_graph_camera
     app.graph_pane_frame(split, 350, 590).unwrap();
     assert_eq!(app.with_graph_pane(split, |c| c.camera()), Some(manual));
 
-    // The picker can be opened from a pinned graph in the same session.
     command(&mut app, ScopeDirection::Forward);
     assert_eq!(app.active_pane, Some(pinned));
     command(&mut app, ScopeDirection::Up);

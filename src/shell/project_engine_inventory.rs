@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Project the host's registrations plus the explicitly declared construction
-/// paths. Optional compilation, runtime prerequisites and registration are
-/// different observations; none asserts a live page's capabilities.
 pub(crate) fn project_engine_inventory(
     documents: &SessionRegistry<Scene>,
     surfaces: &inker::SurfaceEngineRegistry,

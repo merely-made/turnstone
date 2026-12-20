@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Serve a separately packaged host and collect its existing scenario receipts.
-
-Browser navigation and input remain with the browser driver. This server binds
-only loopback, leaves IndexedDB alone, and never replaces the shared web/pkg.
-"""
 
 import argparse
 import base64
@@ -22,6 +11,12 @@ import re
 import subprocess
 import threading
 from urllib.parse import unquote, urlsplit
+
+CLI_DESCRIPTION = """Serve a separately packaged host and collect its existing scenario receipts.
+
+Browser navigation and input remain with the browser driver. This server binds
+only loopback, leaves IndexedDB alone, and never replaces the shared web/pkg.
+"""
 
 
 PROBE = b'''<!doctype html><html><head><title>Forme browser qualification probe</title></head>
@@ -126,7 +121,6 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
 
     def owner_response(self, command, body=None):
-        # Explicit compiled local fixture, never a user-supplied command string.
         try:
             args = [str(self.moot_owner), command]
             if self.moot_owner_state:
@@ -147,7 +141,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument('--site', type=Path, required=True, help='Static qualification site')
     parser.add_argument('--package', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)

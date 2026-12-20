@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Run a resident because a watch woke it, rather than because somebody
-    /// asked. The same lane either way: a behavior is a participant whose run was
-    /// triggered, and giving it a second path would give it a second set of
-    /// rules.
     pub(crate) fn run_denizen_for_cascade(
         &mut self,
         member: Uuid,
@@ -38,8 +31,6 @@ impl App {
     }
 
     pub(in super::super) fn run_denizen(&mut self, member: Uuid) -> Vec<Effect> {
-        // Invoked by hand: the context is empty rather than absent, so a body
-        // asking what woke it always gets an answer.
         self.run_denizen_with(
             member,
             &crate::behaviors::TriggerContext::default(),
@@ -132,9 +123,6 @@ impl App {
             )));
             return vec![Effect::Redraw];
         }
-        // Admission alone is not a runnable invocation. Mint and sync the
-        // host record before evaluating a body, so a crash has a durable
-        // unresolved run rather than an unrecorded second execution.
         let started_at_ms = crate::denizen::now_ms();
         let mut runs = self.resident_runs.clone();
         let run_id = match runs.begin(
@@ -341,9 +329,6 @@ impl App {
                 .get(&member, &periplus::FacetId::new(id))
                 .and_then(|v| v.as_str().map(str::to_string))
         };
-        // Which lane runs this resident is a property of what it IS
-        // (a script's source facet, or a component's file pointer),
-        // never of what it may DO — that is the grant's business.
         let component_file = facet(crate::denizen::COMPONENT_FACET);
         let source = facet(crate::denizen::SCENARIO_SOURCE_FACET);
         if let Some(file) = component_file {
@@ -406,9 +391,6 @@ impl App {
                 "script body changed; reinstall and review it".into(),
             ));
         }
-        // Evaluate the body (read-only against app truth; mutation
-        // only ever leaves as typed Actions). The runnable lane is the
-        // lua feature; a runtime-free build refuses honestly.
         #[cfg(not(feature = "lua"))]
         {
             let _ = (&source, &subject, trigger);
@@ -423,8 +405,6 @@ impl App {
             let run = match crate::script::run_behavior(
                 self,
                 &source,
-                // B2: what this run may do derives from the participant's
-                // grant (the participant node), never a blanket flag.
                 crate::script::capabilities_from_grant(&self.denizens.authority, subject),
                 crate::denizen::RUN_BUDGET,
                 trigger,
@@ -439,8 +419,6 @@ impl App {
         }
     }
 
-    /// Host policy surface for a user-controlled pause. A pause records its
-    /// generation before the live runtime sees it; queued replay is deferred.
     pub fn set_denizen_paused(&mut self, member: Uuid, paused: bool) -> Result<(), String> {
         let mut next = self.denizens.admissions.clone();
         let record = next

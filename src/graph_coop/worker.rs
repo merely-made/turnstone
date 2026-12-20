@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Local owner controls and fielded guest reads over the admitted co-op carrier.
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -50,7 +45,6 @@ pub(crate) struct Update {
     pub acknowledged: u64,
     pub data: Option<Data>,
     pub status: String,
-    /// Read-only carrier observations for connection diagnostics and receipts.
     pub connection: Vec<String>,
 }
 pub(crate) struct Panel {
@@ -234,7 +228,6 @@ async fn owner_call(
         .ok_or("missing owner reply")?;
     serde_json::from_str(&value.value).map_err(|e| e.to_string())
 }
-// A command can include both a custodian attestation and an interactive signature.
 const OWNER_DEADLINE: Duration = Duration::from_secs(330);
 
 fn owner_worker(

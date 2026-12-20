@@ -1,5 +1,3 @@
-# Native window, fresh data directory, the Woodshed test pack given with --adapter.
-# Review is on screen from the start; nothing is loaded until the person approves.
 assert snap adapter-installed == false
 assert snap blocks-adapters == metre
 capture before_approval
@@ -11,7 +9,6 @@ capture approved
 click .blocks-insert-example
 assert snap blocks-dirty == true
 click .blocks-command-write-notation
-# Writing notation shows the adapter's first reading.
 assert snap blocks-view-mode == Chart
 wait 300
 capture chart

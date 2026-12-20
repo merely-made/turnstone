@@ -1,5 +1,3 @@
-# Dedicated app=local origin/profile, seeded with the unchanged reference fixture.
-# Visible headed tab. Physical keyboard/focus and richer fixtures remain in the plan.
 assert snap source == saved graph
 assert snap link-inspector-open == false
 assert snap assertion-inspector-open == false
@@ -37,7 +35,6 @@ capture retained_assertion_history
 click role:button Show held assertions
 settle 2
 assert snap link-inspector-scope == held
-# Selection changes leave both inspection targets intact.
 click-node https://example.test/i2p-port
 settle 2
 remember other_selection

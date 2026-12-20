@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ChromeSurfaces {
-    /// Mirror app truth into the chrome state and rebuild every projection
-    /// (one update, every window re-reads — the one-state contract). The
-    /// caller passes each live window's size, slot-indexed.
     pub fn sync(&mut self, app: &App, sizes: &[(usize, f32, f32)]) {
         for &(slot, _, _) in sizes {
             self.ensure_slot(slot);
@@ -27,7 +21,6 @@ impl ChromeSurfaces {
         };
         let chrome = app.shell_chrome_config();
         let pointer_card = PointerCard::of(omnibar, chrome);
-        // Only the `>` lane's command rows carry Keep/Drop.
         let keep_states =
             (omnibar.open && omnibar.command_query().is_some()).then(|| app.command_keep_states());
         let rows: Vec<RowView> = omnibar
@@ -119,7 +112,6 @@ impl ChromeSurfaces {
                     )
                 })
             });
-        // The document navigator projects graph membership, not open tabs.
         let navigation_graph = app.relationship_graph(focused);
         let relationship_source =
             focused.and_then(|member| app.focused_relationship_source(navigation_graph, member));
@@ -395,7 +387,6 @@ impl ChromeSurfaces {
                         |(_, _, action)| *action,
                     )
             });
-            // A report belongs to the exact page whose control was opened.
             if state.menu == Some(ChromeMenu::ConnectionReport)
                 && (state.focused_node != focused || state.address != address || state.open)
             {
@@ -441,7 +432,6 @@ impl ChromeSurfaces {
         self.absorb_dom_mutations();
     }
 
-    /// The layout scale `slot`'s chrome was last synced at.
     pub(super) fn window_scale(&self, slot: usize) -> f32 {
         self.runner
             .state()
@@ -450,22 +440,14 @@ impl ChromeSurfaces {
             .map_or(1.0, |win| if win.scale > 0.0 { win.scale } else { 1.0 })
     }
 
-    /// One window's chrome scene: ITS window-root laid out at its own size
-    /// through a per-root Livery/Buckram subtree cascade — the true forest-dom F2
-    /// path. (This replaced the `display: none` visibility flip the chrome
-    /// bridged with while the retired genet-stylo sharing cache panicked on
-    /// subtree roots; the fix published as 0.19.1 and the flip is gone.)
     pub fn scene(&mut self, slot: usize, w: u32, h: u32) -> netrender::Scene {
         let scene = self.scene_once(slot, w, h);
-        // The suggestion card hangs from the inline field, whose place only
-        // layout knows: read it back and lay out again when it moved.
         if slot == 0 && self.read_inline_anchor() {
             return self.scene_once(slot, w, h);
         }
         scene
     }
 
-    /// Store the inline address field's laid-out place; true when it changed.
     fn read_inline_anchor(&mut self) -> bool {
         let anchor = self.inline_field_rect().map(|(x, y, w, h)| (x, y + h, w));
         let state = self.runner.state();
@@ -551,7 +533,6 @@ impl ChromeSurfaces {
     }
 }
 
-/// Whether the card under the inline field is drawn, so moving it repaints.
 fn state_shows_inline_card(state: &ChromeState) -> bool {
     state.open && state.inline_address && !state.rows.is_empty()
 }

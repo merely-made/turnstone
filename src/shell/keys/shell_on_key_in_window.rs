@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -115,8 +112,6 @@ impl Shell {
             self.act(Action::ReopenClosedReading);
             return;
         }
-        // Close projection Find before the generic pane/frame Escape path
-        // blurs its editable field back to the graph.
         if !self.app.omnibar.open
             && !self.app.document_find.open
             && matches!(key, WinitKey::Named(WinitNamedKey::Escape))
@@ -163,11 +158,9 @@ impl Shell {
             }
             return;
         }
-        // A focused frame header keeps its own keys: Ctrl+W there closes the frame.
         if self.deliver_frame_key(slot, size, key) {
             return;
         }
-        // The browser chords run from Map, a page and a pane alike (D12).
         if !self.app.omnibar.open
             && !self.app.document_find.open
             && let Some(chord) = self.browser_command(key)
@@ -177,8 +170,6 @@ impl Shell {
             }
             return;
         }
-        // Page zoom on the focused document, beside Ctrl+F because it is the
-        // same shape: a durable document command that never reaches the page.
         if self.ctrl
             && let WinitKey::Character(value) = key
             && let Some(chord) = PageZoomChord::for_character(value)
@@ -198,9 +189,6 @@ impl Shell {
             self.request_redraw();
             return;
         }
-        // Content-focused ephemeral keys take priority and never become
-        // Actions (the gesture law). When one is consumed, no Action is
-        // computed — the canvas view hotkeys stay suspended while a page reads.
         if !self.app.omnibar.open && self.deliver_content_key(key) {
             return;
         }
@@ -219,8 +207,6 @@ impl Shell {
             return;
         }
         let action = if self.app.omnibar.open {
-            // The omnibar has keyboard focus: edit keys route to it; canvas
-            // hotkeys are suspended while it is open.
             match key {
                 WinitKey::Named(WinitNamedKey::Escape) => Some(Action::OmnibarClose),
                 WinitKey::Named(WinitNamedKey::Enter) => Some(Action::OmnibarCommit),
@@ -237,8 +223,6 @@ impl Shell {
                 WinitKey::Named(WinitNamedKey::End) => Some(Action::OmnibarCaret(CaretMove::End)),
                 WinitKey::Named(WinitNamedKey::Delete) => Some(Action::OmnibarDelete),
                 WinitKey::Character(text) if text.as_str() == " " => Some(Action::OmnibarChar(' ')),
-                // Keep or drop the highlighted command (the browsers' bookmark
-                // chord; Ctrl+K already summons the palette).
                 WinitKey::Character(s) if self.ctrl && s.eq_ignore_ascii_case("d") => {
                     Some(Action::OmnibarToggleKeepSelected)
                 },
@@ -248,17 +232,12 @@ impl Shell {
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Pane(_)) {
             None
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Content { .. }) {
-            // A page holds focus. Its scroll keys and Escape were consumed
-            // above, and Map's view hotkeys stay suspended so a stray `space`
-            // or `i` cannot reshape the graph behind it.
             matches!(key, WinitKey::Named(WinitNamedKey::Delete))
                 .then_some(Action::DeleteFocusedNode)
         } else {
             canvas_shortcut_action(key, self.ctrl)
         };
         if let Some(action) = action {
-            // Editable omnibar input keeps its direct typed path. Building a
-            // command observation is only for the durable shortcut lane.
             if self.app.omnibar.open {
                 self.act(action);
             } else {

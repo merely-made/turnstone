@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl TurnstoneScryFactory {
-    /// Construct on the UI thread that will spawn and drive all producers.
-    /// Device/backend and WebView2 runtime failures are returned by `build`.
     pub(in super::super) fn new(
         device: wgpu::Device,
         queue: wgpu::Queue,
@@ -20,10 +15,6 @@ impl TurnstoneScryFactory {
         }
     }
 
-    /// Fetch immediately after successful spawn, before accepting its frames.
-    /// Each node has a distinct profile, and the shell owns at most one live
-    /// producer per node. Retain the returned Arc in that node's importer for
-    /// as long as any imported frame may be sampled, including after close.
     pub(in super::super) fn synchronizer_for_profile(
         &self,
         profile: &Path,
@@ -44,8 +35,6 @@ impl TurnstoneScryFactory {
             if let Some(root) = roots.get(&self.id).and_then(Weak::upgrade) {
                 return Ok(root);
             }
-            // Capture is CreateFromVisual on each pane, independent of this
-            // host window's size. The root owns its HWND for every attachment.
             let root = PlatformCompositionRoot::new_offscreen(PhysicalSize::new(1, 1))
                 .map_err(|error| spawn_error("create capture-only composition root", error))?;
             roots.insert(self.id, Arc::downgrade(&root));

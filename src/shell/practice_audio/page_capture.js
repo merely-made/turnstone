@@ -1,4 +1,3 @@
-// Installed by Turnstone in the selected document's isolated WebView2 world.
 (() => {
     if (globalThis.__turnstonePractice) return true;
     const maxBytes = 16 * 1024 * 1024 - 128;
@@ -55,9 +54,6 @@
         if (!Number.isSafeInteger(rate) || rate < 1000 || rate > 384000 ||
             channels < 1 || channels > 32 || !count) throw Error("Unsupported audio format.");
         const now = performance.now();
-        // Chromium timestamps the captured playout buffer with its output delay
-        // subtracted from the monotonic clock. The corresponding source samples
-        // are ahead of the element's audible clock by that same output delay.
         const delay = now - audio.timestamp / 1000;
         if (!Number.isFinite(delay) || delay < -30 || delay > 1000)
             throw Error("The page player did not provide a stable audio clock.");
@@ -87,7 +83,6 @@
             audio.copyTo(plane, {planeIndex: i, format: "f32-planar"});
             return plane;
         });
-        // Store just PCM. No pictures or encoded container bytes enter the clip.
         const output = new Int16Array(framesToKeep * session.channels);
         let j = 0;
         for (let frame = skip; frame < skip + framesToKeep; ++frame) {
@@ -130,8 +125,6 @@
     }
 
     function playerForMark(token) {
-        // An explicit click always wins, including when its player subsequently
-        // stopped or disappeared. Never substitute another audible element.
         if (token !== undefined) {
             const selection = globalThis.__turnstonePlayerSelection;
             if (!selection) throw Error("Click the embedded player again.");
@@ -155,8 +148,6 @@
     async function markIn(token) {
         cancel();
         try {
-            // origin is the effective document origin, including an inherited
-            // origin for srcdoc and the opaque origin of sandboxed documents.
             if (!/^https?:\/\//.test(globalThis.origin)) {
                 throw Error("The player needs an HTTP or HTTPS document with a non-opaque origin.");
             }

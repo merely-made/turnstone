@@ -1,8 +1,3 @@
-# World-carry receipt: install a denizen (visible review, as B1), then fork
-# from its node. The fork's copy re-bears the nested world and the world
-# file copies into the fork's session dir — verified on disk after the run
-# (both sessions hold independent world files; the fork's graph.json bears
-# nested on the copy). FRESH profile; requires the piccolo feature.
 settle 30
 key escape
 

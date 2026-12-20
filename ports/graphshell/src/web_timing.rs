@@ -1,24 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Frame timing, the same measure on both pages, so `GpuPresenter` and the
-//! Cambium tree compare frame for frame (the one-tree plan's phase 3).
-//!
-//! A window opens on one scenario step (`timing start <label>`) and closes on
-//! another (`timing stop`). Between them every drawn frame records the time
-//! since the last frame began, the CPU time its own work took, and, when the
-//! device has timestamp queries, the GPU time between two marker passes around
-//! its submissions. WebGPU writes timestamps only at pass boundaries and
-//! netrender's passes take none, so the GPU span includes any idle between the
-//! frame's submissions. The GPU readback lands a few frames after the window
-//! closes, and the window is reported once it has.
-//!
-//! A hidden page draws no frames, so a window in which the page was ever
-//! hidden is marked, and a scenario fails on it.
-
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -29,8 +8,6 @@ use serde_json::{Value, json};
 use wasm_bindgen::{JsCast, closure::Closure};
 
 thread_local! {
-    // Frames stop while hidden. Keep transitions independently of the frame
-    // loop so a hidden/shown interval cannot disappear from a timing window.
     static HIDDEN_EPOCH: Cell<u64> = const { Cell::new(0) };
     static VISIBILITY_INSTALLED: Cell<bool> = const { Cell::new(false) };
 }
@@ -60,14 +37,10 @@ fn observe_visibility() -> Result<(), String> {
     Ok(())
 }
 
-/// The most frames a window records GPU time for: two timestamps each, within
-/// WebGPU's 4096-query limit on a query set.
 const GPU_FRAMES: u32 = 2000;
 
-/// The device a frame's markers are written on.
 pub(crate) type Gpu<'a> = Option<(&'a wgpu::Device, &'a wgpu::Queue)>;
 
-/// Milliseconds on the page's clock.
 pub(crate) fn now_ms() -> f64 {
     web_sys::window()
         .and_then(|window| window.performance())
@@ -75,7 +48,6 @@ pub(crate) fn now_ms() -> f64 {
         .unwrap_or_default()
 }
 
-/// Whether the page is hidden, and so drawing no frames.
 pub(crate) fn page_hidden() -> bool {
     web_sys::window()
         .and_then(|window| window.document())
@@ -102,18 +74,15 @@ struct Window {
     frame_start: Option<f64>,
     hidden: bool,
     hidden_epoch: u64,
-    /// Frames whose two markers were both written.
     gpu_frames: u32,
     gpu_open: bool,
 }
 
-/// A closed window waiting for its GPU times.
 struct Closing {
     window: Window,
     readback: Option<(wgpu::Buffer, Arc<AtomicBool>)>,
 }
 
-/// One window's summary, as the receipt reports it.
 struct Report {
     label: String,
     frames: usize,
@@ -194,7 +163,6 @@ impl GpuMarks {
         })
     }
 
-    /// An empty pass whose only work is writing timestamp `index`.
     fn mark(&self, device: &wgpu::Device, queue: &wgpu::Queue, index: u32) {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame timing mark"),
@@ -210,7 +178,6 @@ impl GpuMarks {
         queue.submit([encoder.finish()]);
     }
 
-    /// Copy the first `frames` frames' timestamps where they can be mapped.
     fn read(
         &self,
         device: &wgpu::Device,
@@ -232,9 +199,6 @@ impl GpuMarks {
             encoder.copy_buffer_to_buffer(&self.resolve, 0, &readback, 0, bytes);
         }
         queue.submit([encoder.finish()]);
-        // An atomic flag, not `Rc<Cell<bool>>`: with wgpu's
-        // `fragile-send-sync-non-atomic-wasm` on (cubecl-wgpu enables it, and
-        // features unify) a wasm `map_async` callback must be `Send`.
         let done = Arc::new(AtomicBool::new(false));
         let flag = done.clone();
         readback.slice(..).map_async(wgpu::MapMode::Read, move |_| {
@@ -245,7 +209,6 @@ impl GpuMarks {
 }
 
 impl FrameTiming {
-    /// Retire device-bound measurements while preserving CPU windows/reports.
     pub(crate) fn release_device(&mut self) {
         self.marks.take();
         if let Some(window) = &mut self.window {
@@ -258,7 +221,6 @@ impl FrameTiming {
             }
         }
     }
-    /// Open a window. Fails if one is open or still closing.
     pub(crate) fn start(&mut self, label: &str, gpu: Gpu<'_>) -> Result<(), String> {
         if self.window.is_some() || self.closing.is_some() {
             return Err(format!("timing start {label}: a window is still open"));
@@ -287,7 +249,6 @@ impl FrameTiming {
         Ok(())
     }
 
-    /// A frame's work begins: call before the frame builds or submits anything.
     pub(crate) fn frame_begin(&mut self, gpu: Gpu<'_>) {
         let Some(window) = self.window.as_mut() else {
             return;
@@ -307,7 +268,6 @@ impl FrameTiming {
         }
     }
 
-    /// A frame's work ends: call after its last submission.
     pub(crate) fn frame_end(&mut self, gpu: Gpu<'_>) {
         let Some(window) = self.window.as_mut() else {
             return;
@@ -324,7 +284,6 @@ impl FrameTiming {
         window.gpu_open = false;
     }
 
-    /// The producer's share of the frame just ended, when the page has one.
     pub(crate) fn producer(&mut self, render_us: u64, stage_us: u64) {
         if let Some(window) = self.window.as_mut() {
             window.producer_render_us.push(render_us as f64);
@@ -332,12 +291,10 @@ impl FrameTiming {
         }
     }
 
-    /// Whether detailed timings should be sampled for this frame.
     pub(crate) fn active(&self) -> bool {
         self.window.is_some()
     }
 
-    /// Nonoverlapping CPU stages from the scene producer, in milliseconds.
     pub(crate) fn stages(&mut self, stages: impl IntoIterator<Item = (&'static str, f64)>) {
         if let Some(window) = self.window.as_mut() {
             for (name, ms) in stages {
@@ -346,7 +303,6 @@ impl FrameTiming {
         }
     }
 
-    /// Workload bounds keep timing comparisons honest when nodes leave view.
     pub(crate) fn counts(&mut self, counts: impl IntoIterator<Item = (&'static str, usize)>) {
         if let Some(window) = self.window.as_mut() {
             for (name, count) in counts {
@@ -357,7 +313,6 @@ impl FrameTiming {
         }
     }
 
-    /// Close the window; its report lands once the GPU times are read.
     pub(crate) fn stop(&mut self, gpu: Gpu<'_>) -> Result<(), String> {
         let mut window = self
             .window
@@ -375,8 +330,6 @@ impl FrameTiming {
         Ok(())
     }
 
-    /// Finish a closing window whose GPU times have landed. True while one is
-    /// still waiting, so a scenario's `wait` holds for it.
     pub(crate) fn poll(&mut self) -> bool {
         let Some(closing) = self.closing.take() else {
             return false;
@@ -388,8 +341,6 @@ impl FrameTiming {
             },
             Some((buffer, _)) => {
                 let period = self.marks.as_ref().map_or(1.0, |marks| marks.period_ns);
-                // A readback that fails to map reports no GPU times rather
-                // than holding the scenario forever.
                 let times = match buffer.slice(..).get_mapped_range() {
                     Ok(data) => data
                         .chunks_exact(16)
@@ -436,17 +387,14 @@ impl FrameTiming {
         false
     }
 
-    /// Whether any reported window saw the page hidden.
     pub(crate) fn any_hidden(&self) -> bool {
         self.reports.iter().any(|report| report.hidden)
     }
 
-    /// Whether the device writes timestamps, once a window has asked.
     pub(crate) fn gpu_timed(&self) -> bool {
         self.marks.is_some()
     }
 
-    /// One receipt line per reported window.
     pub(crate) fn receipt_lines(&self) -> Vec<String> {
         self.reports
             .iter()
@@ -477,7 +425,6 @@ impl FrameTiming {
             .collect()
     }
 
-    /// Every reported window, for the receipt's JSON.
     pub(crate) fn json(&self) -> Value {
         Value::Array(
             self.reports

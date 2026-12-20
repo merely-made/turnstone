@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::net::TcpListener;
 use std::sync::mpsc;
 
@@ -56,8 +53,6 @@ fn reticulum_place_catches_up_across_rotation_and_refuses_the_removed_member() {
     const ROTATED_EDIT: &str = "https://label.example/after-rotation";
     alice.share(2, 3, ROTATED_EDIT);
 
-    // Same route and signed contact as the positive control. Charlie still
-    // holds its old invitation and keys and attempts a graph round directly.
     let (reply, refused) = mpsc::channel();
     charlie.worker.command(PlaceWorkerCommand::CatchUpGraph {
         session: charlie.session,
@@ -78,8 +73,6 @@ fn reticulum_place_catches_up_across_rotation_and_refuses_the_removed_member() {
             .any(|member| member.root == removed_root)
     );
 
-    // Bob still has the old epoch. The ordinary reconnect reconciles
-    // membership, delegation revocation, key frames, and both writers' edits.
     bob.share(1, 1, BOB_EDIT);
     alice.configure(ReticulumGraphRoute::Listen(addr), bob_contact);
     bob.configure(ReticulumGraphRoute::Dial(addr), alice_contact);
@@ -154,8 +147,6 @@ fn reticulum_graph_automatically_catches_up_on_reconnect_and_after_either_writer
         bob.await_graph(2, &expected)
     );
 
-    // Each remote projection advances after the other peer's ordinary
-    // authoring command. The test never asks either worker to sync or refresh.
     const LISTENER_EDIT: &str = "https://label.example/listener-edit";
     alice.share(2, 2, LISTENER_EDIT);
     expected.push(LISTENER_EDIT);
@@ -165,8 +156,6 @@ fn reticulum_graph_automatically_catches_up_on_reconnect_and_after_either_writer
     expected.push(DIALER_EDIT);
     alice.await_graph(2, &expected);
 
-    // Drop the listener's carrier by opening it offline. The dialer keeps
-    // running while the listener edits, then rediscovers its returning peer.
     alice.open_offline(3);
     const DISCONNECTED_EDIT: &str = "https://label.example/disconnected-edit";
     alice.share(3, 3, DISCONNECTED_EDIT);

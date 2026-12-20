@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Run real Turnstone Cue UI receiving on a hardware Vulkan desktop.
-
-Use a fresh absolute output directory and an already-built executable. Profiles,
-raw output and the copied executable stay local; select synthetic evidence for
-publication only after inspecting the complete outcome.
-"""
 import argparse
 import hashlib
 import json
@@ -17,9 +11,15 @@ import subprocess
 import sys
 import time
 
+CLI_DESCRIPTION = """Run real Turnstone Cue UI receiving on a hardware Vulkan desktop.
+
+Use a fresh absolute output directory and an already-built executable. Profiles,
+raw output and the copied executable stay local; select synthetic evidence for
+publication only after inspecting the complete outcome.
+"""
+
 
 def require_directions(checkpoints, required, sources=None):
-    """Require sampled content in the named frame direction, within one frame."""
     observed = [{entry["direction"] for entry in entries
                  if entry["scope"] and entry["sampled_layers"] > 0
                  and (sources is None or entry["surface"] in sources.get(name, set()))}
@@ -30,7 +30,7 @@ def require_directions(checkpoints, required, sources=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("binary", type=Path)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("run_root", type=Path)

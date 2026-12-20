@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! One deferred place worker; custody configuration alone is never demand.
 use crate::{
     action::Update,
     place::worker::{PlaceWorkerCommand as C, PlaceWorkerSettings},

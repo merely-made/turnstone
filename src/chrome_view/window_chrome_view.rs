@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The status row: a hovered link's target, then load status, then a note
-/// on the page (D10). A window without the navigation bar names its address.
 fn status_text(state: &ChromeState, primary: bool) -> String {
     let resting = if primary {
         state.page_note.clone()
@@ -62,14 +57,10 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
     append_window_navigation(state, &win, slot, &mut children);
 
     if win.primary && state.find.open {
-        // The shared find field with its shared key map; the shell dispatches
-        // the window's key events into it (`ChromeSurfaces::find_key`).
         let find_children = vec![cambium::find_row(
             cambium::find_field::<ChromeState, ChromeIntent, _>(
                 &state.find,
                 std::rc::Rc::new(|state: &mut ChromeState, event: cambium::ReadEvent| {
-                    // Keys that arrive before the next sync edit the input
-                    // this one produced.
                     if let cambium::ReadEvent::Query(input) = &event {
                         state.find.input = input.clone();
                     }
@@ -139,8 +130,6 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
             win.h,
         )
     {
-        // A bottom dock opens inward. Reserve the toolbar itself so the
-        // suggestions never cover the field or leave the viewport.
         let above = state.inline_address && state.layout.toolbar_bottom;
         let top = if above {
             (navigation_top - 24.0 - (state.rows.len() as f32 * 34.0 * state.zoom))
@@ -163,9 +152,6 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
         };
         for row in &state.rows {
             if let (Some(index), Some(kept)) = (row.commit, row.keep) {
-                // A command row: its label commits it, and its own control
-                // keeps or drops it. Two siblings, so neither click reaches
-                // the other's handler.
                 let label = on_click(
                     el::<_, ChromeState, ChromeIntent>("div", row.text.clone())
                         .attr("class", "omni-row-label")
@@ -198,8 +184,6 @@ pub(super) fn window_chrome_view(state: &ChromeState, slot: usize) -> ChromeView
             let base = el::<_, ChromeState, ChromeIntent>("div", row.text.clone())
                 .attr("class", row.class);
             card_children.push(match row.commit {
-                // A row click COMMITS that row — the handler is the point of
-                // the retained view (the hand chrome had no row handlers).
                 Some(index) => Box::new(on_click(
                     base.attr("role", "button"),
                     move |_state: &mut ChromeState, _click: PointerClick| {

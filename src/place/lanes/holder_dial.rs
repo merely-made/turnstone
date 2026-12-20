@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Prepare a dial to a holder: spend the grant's hop and sign the hello.
-///
-/// Everything authority-bearing happens here, on the caller's thread, where
-/// the identity provider is. What crosses to a visiting thread afterwards is
-/// a signed hello and a transport handle, never a key.
 pub(crate) fn holder_dial(
     lanes: &LiveLanes,
     holder_ticket: &str,
@@ -22,15 +14,10 @@ pub(crate) fn holder_dial(
         return Err("projection grant names another subject".to_string());
     }
 
-    // The place-transport key this dial will actually arrive as: this
-    // device's carrier under the place's label (dramatis persona document
-    // D96). A provider over it, because `open_session` takes the subject
-    // from whatever provider signs the hello.
     let carrier = identity.carrier(&transport_label(moot))?;
     let visitor = identity::InMemoryProvider::from_seed(carrier.to_seed());
     let subject = visitor.master_public_key().to_bytes();
 
-    // The leaf copies the grant's window, so a bounded grant bounds the leaf.
     let leaf = SignedDelegationCertificate::issue(
         &ProviderRef(identity),
         DelegationCertificate::new(

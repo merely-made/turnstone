@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotAuthoringEngine {
@@ -128,11 +125,6 @@ impl KnotAuthoringEngine {
         let Some(root) =
             env_path("TURNSTONE_KNOT_ROOT").or_else(|| default_profile.map(|p| p.join("notes")))
         else {
-            // No vault of this profile's own. The engine still registers, so a
-            // place-held `knot://<holder>/<path>` address routes to the hub the
-            // shell dialed for that holder instead of falling off the end of
-            // the content registry into the external-protocol route. Only a
-            // LOCAL address has nowhere to go, and that is refused by name.
             return Ok(Some(Self::visit_only(visits, clip_target)));
         };
 
@@ -141,14 +133,6 @@ impl KnotAuthoringEngine {
                 .map_err(|e| format!("Could not create the private notes directory: {e}"))?;
         }
 
-        // Host in-process where the endpoint's constructor is a plain
-        // directory open. A spawned endpoint cannot exist in a browser tab or
-        // an iOS app, so hosting is the path that reaches the targets this
-        // product is aimed at, and spawning is the exception rather than the
-        // rule.
-        //
-        // `TURNSTONE_KNOT_ENDPOINT` is an explicit opt-out, for the case where
-        // the endpoint genuinely is a separate program. Everything else hosts.
         let explicit_program = env_path("TURNSTONE_KNOT_ENDPOINT").is_some();
         if !explicit_program {
             let effects = effects_enabled.then(|| HostedEffects {
@@ -174,10 +158,6 @@ impl KnotAuthoringEngine {
                 wake,
             ) {
                 Ok(hosted) => hosted,
-                // A configured vault that will not open is a misconfiguration
-                // worth saying out loud, but it is not a reason to strand the
-                // place-held addresses this process can still reach. Say it,
-                // then carry on as a visitor.
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "the configured Knot vault could not be opened; visiting only");
                     return Ok(Some(Self::visit_only(visits, clip_target)));
@@ -235,7 +215,6 @@ impl KnotAuthoringEngine {
         }))
     }
 
-    /// An engine with no vault of its own: visits only.
     pub(super) fn visit_only(visits: KnotVisits, clip_target: Option<String>) -> Self {
         Self {
             hub: None,
@@ -247,15 +226,11 @@ impl KnotAuthoringEngine {
         }
     }
 
-    /// The refusal a local Knot address earns on a visit-only engine. One
-    /// sentence, naming the missing thing rather than the failed route.
     pub(super) fn no_local_vault(address: &str) -> String {
         format!("no Knot vault is configured, so {address} cannot be opened here")
     }
 
     pub fn clip_handle(&self) -> Option<KnotClipHandle> {
-        // A clip lands in the local vault. Without one there is nothing to
-        // clip into, whatever `TURNSTONE_KNOT_CLIP_TARGET` names.
         let hub = self.hub.clone()?;
         self.clip_target.as_ref().map(|target| KnotClipHandle {
             expected_base: None,
@@ -266,9 +241,6 @@ impl KnotAuthoringEngine {
         })
     }
 
-    /// Gives the shell the independent read authority needed to host shares.
-    /// Directory and spawned-endpoint modes have none: their file or process
-    /// boundary cannot safely be widened by this UI.
     pub fn take_publish_source(&mut self) -> Option<crate::publish_service::PublishSource> {
         self.publish_source.take()
     }

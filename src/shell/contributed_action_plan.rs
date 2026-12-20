@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Resolve delivery against the queued native window's current host plan.
-/// A pane moving to another window cannot revive its old publication there.
 pub(super) fn contributed_action_plan(
     app: &App,
     contents: &NodeDocuments,

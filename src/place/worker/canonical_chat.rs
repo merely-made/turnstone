@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// One message as both converged peers see it. Sorted by the operation id,
-/// which is content-derived, so two peers that hold the same messages
-/// serialize the same bytes whatever order they arrived in.
 pub(super) fn canonical_chat(
     projection: &commons::chat::ChatProjection,
 ) -> Vec<(String, String, String, u64)> {

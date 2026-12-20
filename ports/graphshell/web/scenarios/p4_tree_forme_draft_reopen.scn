@@ -1,4 +1,3 @@
-# Same local origin after p4_tree_forme_draft.scn.
 assert snap source == saved graph
 assert snap storage-reopened == true
 assert snap forme-draft == false

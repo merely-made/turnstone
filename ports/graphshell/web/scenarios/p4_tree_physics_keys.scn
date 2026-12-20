@@ -1,7 +1,4 @@
-# Keyboard operation of the Graph tools panel: a picker by arrow keys, Tab
-# through the overlays and sources, Space on a checkbox, Enter on Apply.
 assert snap ready == true
-# The viewer toolbar now hides the Graph tools region: open View controls, then Graph tools.
 click role:button View controls
 settle 1
 click role:button Graph tools
@@ -33,7 +30,6 @@ key Tab
 key Tab
 key Tab
 key Tab
-# Seven remaining overlays, four source pickers, and the Role groups field with its Apply button precede Apply: fourteen Tabs.
 key Tab
 key Tab
 key Tab

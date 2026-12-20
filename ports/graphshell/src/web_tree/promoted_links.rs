@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Review Resources promoted from a source-owned link reading.
 use super::*;
 use cambium::{TextInput, button, el, lens, text_field_typed};
 use graphshell::promoted_links::{LinkDrift, PromotedLinkInspection};

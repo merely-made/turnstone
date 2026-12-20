@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A body's Actions lower through `update`, which ends in the drain, so
-/// running a behavior re-enters it. The guard makes that a no-op rather than
-/// letting the clock and app tiers fire in the middle of a graph cascade,
-/// outside its rounds and outside its budget.
 #[cfg(feature = "lua")]
 #[test]
 fn a_running_behavior_does_not_re_enter_the_drain() {
@@ -16,8 +9,6 @@ fn a_running_behavior_does_not_re_enter_the_drain() {
     std::fs::create_dir_all(app.session_dir()).unwrap();
     app.now_ms = Some(0);
 
-    // A schedule that is already due, and a graph behavior whose run would
-    // re-enter the drain. Without the guard the schedule fires nested.
     let sched = app.data_root.join("ticker.lua");
     std::fs::write(
         &sched,
@@ -42,8 +33,6 @@ mere.open('mere://watched')",
     });
     app.update(Action::ConfirmInstallDenizen);
 
-    // Time has not advanced, so the schedule is not due; the graph behavior
-    // is. Its run must not drag the clock tier in with it.
     app.update(Action::OpenAddress("https://example.com/w/one".to_string()));
     assert!(
         app.graph_runtimes
@@ -62,14 +51,6 @@ mere.open('mere://watched')",
     assert!(!app.draining, "the flag is cleared when the drain returns");
 }
 
-/// A behavior installed today still wakes tomorrow. Watches are registered at
-/// install and live in memory, so without persistence a reload silently
-/// leaves every table empty and every behavior inert.
-///
-/// Persisted rather than re-derived from the pack source: re-deriving would
-/// restart a graph watch's cursor at zero (re-waking on history it had already
-/// considered) and restart a schedule's period (so a daily behavior never
-/// fires for anyone who reopens their session each morning).
 #[cfg(feature = "lua")]
 #[test]
 fn watches_survive_a_session_reload() {
@@ -95,7 +76,6 @@ mere.open('mere://filed')",
     let cursor_before = app.watches.watches()[0].cursor;
     let scope_before = app.watches.watches()[0].scope.clone();
 
-    // The reload: the tables come back from disk, not from the pack.
     let (graph, app_tier, time, _) = crate::denizen::load_watches(&app.session_dir());
     assert_eq!(graph.watches().len(), 1, "the graph watch came back");
     assert!(app_tier.is_empty());
@@ -112,7 +92,6 @@ mere.open('mere://filed')",
         "and its author label, so the no-self-wake refusal still holds"
     );
 
-    // And uninstalling clears the persisted copy, not just the live one.
     let member = *app.denizens.residents.keys().next().unwrap();
     app.update(Action::UninstallDenizen { member });
     let (graph, _, _, _) = crate::denizen::load_watches(&app.session_dir());
@@ -122,7 +101,6 @@ mere.open('mere://filed')",
     );
 }
 
-/// A schedule's phase survives too, which is the half re-deriving would lose.
 #[cfg(feature = "lua")]
 #[test]
 fn a_schedules_phase_survives_a_reload() {
@@ -155,10 +133,6 @@ mere.snapshot()",
     assert_eq!(time.watches()[0].period, servitor::Period::Day);
 }
 
-/// The host receipt for target 3: a declared output deadband sits after body
-/// evaluation and before Action lowering. A second run proposes a different
-/// note body after the interval has elapsed, but its output did not move, so
-/// the behavior is named and the journal stays exactly where it was.
 #[cfg(feature = "lua")]
 #[test]
 fn a_declared_deadband_refuses_actuation_and_survives_reload() {
@@ -237,13 +211,6 @@ fn a_declared_deadband_refuses_actuation_and_survives_reload() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// W5, the flagship: a summarizer watching a container writes a note when its
-/// members change, attributed to itself, and stops when its grant is revoked
-/// while the note it already wrote stays standing.
-///
-/// The digest is plain text. The intel seam (esp) would replace the body of
-/// the summary without changing the shape of any of this: what the slice is
-/// proving is the loop, the attribution, and the revocation, not the prose.
 #[cfg(feature = "lua")]
 #[test]
 fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
@@ -252,12 +219,7 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
     let _ = std::fs::remove_dir_all(&app.data_root);
     std::fs::create_dir_all(app.session_dir()).unwrap();
 
-    // Directory form, per the containment rule.
     let pack = app.data_root.join("summarizer.lua");
-    // The digest is what woke it, not a constant. A constant would be written
-    // once and then be a no-op forever, because an unchanged body is not a
-    // change and correctly journals nothing: the first version of this test
-    // asserted against exactly that.
     std::fs::write(
         &pack,
         "-- @watch https://example.com/notes/
@@ -268,8 +230,6 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
         path: pack.display().to_string(),
     });
 
-    // Authoring is never preselected, so the review must be widened on
-    // purpose before the summarizer can write anything.
     if let Some(pending) = app.pending_install.as_mut() {
         pending.rings.push(crate::ring::Ring::Author);
     }
@@ -281,7 +241,6 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
     app.update(Action::ReseedLayout);
     let before = app.journal.lock().unwrap().entries().len();
 
-    // A member appears in the watched neighborhood.
     app.update(Action::OpenAddress(
         "https://example.com/notes/one".to_string(),
     ));
@@ -311,8 +270,6 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
         "and the body write is in the journal under the summarizer"
     );
 
-    // Revoking the grant stops the updates. The note it already wrote is
-    // untouched: revoking authority destroys nothing.
     app.denizens.authority.revoke_root_grants(subject);
     app.watches.remove_subject(subject);
     let after_revoke = app.journal.lock().unwrap().entries().len();
@@ -340,9 +297,6 @@ fn a_summarizer_writes_a_note_when_its_neighborhood_changes() {
     );
 }
 
-/// Authoring is a grant of its own: a body holding the ordinary control rings
-/// cannot write content, which is what keeps `Dispatch` from quietly meaning
-/// "may rewrite your notes".
 #[cfg(feature = "lua")]
 #[test]
 fn writing_content_needs_the_author_ring() {
@@ -358,8 +312,6 @@ fn writing_content_needs_the_author_ring() {
     assert!(err.contains("content.author"), "refused by name: {err}");
 }
 
-/// W4: a behavior fires on the clock, and fires identically on replay because
-/// the clock is fed in rather than sampled.
 #[cfg(feature = "lua")]
 #[test]
 fn a_scheduled_behavior_fires_on_a_fed_clock_and_replays() {
@@ -406,8 +358,6 @@ mere.open('mere://swept')",
     assert_eq!(first, run(), "the same instants fire the same way");
 }
 
-/// A host that supplies no clock fires no schedule, rather than reading "no
-/// time" as time zero and running everything at once.
 #[cfg(feature = "lua")]
 #[test]
 fn a_session_without_a_clock_never_fires_a_schedule() {
@@ -438,8 +388,6 @@ mere.open('mere://swept')",
     );
 }
 
-/// The review names the period, because granting a schedule is granting
-/// resource and the reviewer is owed the sentence.
 #[cfg(feature = "lua")]
 #[test]
 fn the_review_names_the_period_a_schedule_asks_for() {

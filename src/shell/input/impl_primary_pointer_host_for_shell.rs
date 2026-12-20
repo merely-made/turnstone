@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PrimaryPointerHost for Shell {
@@ -56,7 +53,6 @@ impl PrimaryPointerHost for Shell {
                 .is_some_and(|admitted| admitted.window != 0)
     }
     fn pointer_cancel_primary_content(&mut self) {
-        // Interception retires custody; only physical Up changes button masks.
         self.touch_input
             .cancel_window(&mut self.content_sessions.pool, 0);
     }

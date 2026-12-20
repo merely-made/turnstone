@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// The actual Lens press resolver before Pane/Content/Divider dispatch.
-/// Current same-window custody precedes every fresh hit-kind branch.
 pub(in super::super) fn lens_press_hit(
     pool: &super::super::window_input::Pool,
     window: u64,

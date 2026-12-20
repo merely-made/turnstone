@@ -1,27 +1,14 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A second view of the installed profile (P0): it observes the session the
-//! writer commits through a store handle that refuses writes, reads the store
-//! again after each of the writer's saves, and sends the edits `queue` can
-//! carry to the writer; every other storing action is refused here.
 use std::cell::Cell;
 
 use super::*;
 use crate::web_capture::{BatchListener, listen_for_commits};
 
-/// What a follower answers when asked to store a change.
 pub(in crate::web_tree) const VIEW_ONLY: &str =
     "Viewing only · edit in the view that edits, or choose Edit here";
 
 pub(super) struct Following {
     requested: Rc<Cell<bool>>,
     refreshing: bool,
-    /// Counts adopted refreshes, so panes keyed on the unchanged session id
-    /// know to read the store again.
     generation: u64,
     completed: Rc<RefCell<Option<Result<App, String>>>>,
     _listener: BatchListener,
@@ -45,12 +32,10 @@ impl SavedProduct {
         self.following.is_some()
     }
 
-    /// How many refreshes this follower has adopted (0 when it is the writer).
     pub(in crate::web_tree) fn refreshes(&self) -> u64 {
         self.following.as_ref().map_or(0, |follow| follow.generation)
     }
 
-    /// A follower's refusal of anything that would store a change.
     pub(in crate::web_tree) fn view_only(&self) -> Result<(), String> {
         if self.following() {
             Err(VIEW_ONLY.into())
@@ -59,7 +44,6 @@ impl SavedProduct {
         }
     }
 
-    /// Read the store again, as if the writer had just saved.
     pub(super) fn reread(&mut self) {
         if let Some(follow) = &self.following {
             follow.requested.set(true);
@@ -73,7 +57,6 @@ impl SavedProduct {
         })
     }
 
-    /// Observe the store again; the current graph stays shown meanwhile.
     pub(super) fn start_refresh(&mut self) {
         let (Some(follow), Some(app), Some(profile)) = (
             self.following.as_mut(),

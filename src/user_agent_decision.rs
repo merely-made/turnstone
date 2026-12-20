@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained, app-owned state for web permission and authentication decisions.
-//!
-//! The shell owns the pending backend callbacks and profile policy service.
-//! This module holds only the visible request identity, public origin or
-//! protection-space description, and a short-lived credential draft. Secret
-//! text uses [`crate::action::SensitiveString`], whose debug representation is
-//! always redacted, and is never projected through observation.
-
 use std::collections::VecDeque;
 
 use inker::{PermissionDescriptor, UserAgentRequestId};
@@ -36,9 +22,6 @@ pub enum PermissionChoice {
     AllowOnce,
     AlwaysAllow,
     Deny,
-    /// Close the prompt without retaining either grant or denial. Used by the
-    /// Escape key and timeout/navigation withdrawal paths, never as the named
-    /// deny choice.
     Dismiss,
 }
 
@@ -250,9 +233,6 @@ impl UserAgentDecisionState {
         }
         if terminal {
             let changed = self.remove(request);
-            // The callback is gone even when durable policy persistence
-            // failed. Do not pin that terminal error onto the next queued
-            // request; the sanitized outcome event carries the failure.
             self.error = None;
             changed
         } else if self.active_request() == Some(request) {

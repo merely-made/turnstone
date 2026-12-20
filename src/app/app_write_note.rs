@@ -1,17 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 
 impl App {
-    /// Consume one app intent. Never blocks; anything slow leaves as an effect.
-    /// Write a note's body, minting the node if the address is new.
-    ///
-    /// Goes through `visit` and the kernel's body delta, so the write is
-    /// journaled and attributed exactly like any other: a summary a behavior
-    /// wrote reads back in the node's history under that behavior, not under
-    /// the user.
     pub(super) fn write_note(&mut self, url: String, body: String) -> Vec<Effect> {
         let key = self.graph_runtimes.visit(&url);
         let Some(member) = self
@@ -26,18 +16,10 @@ impl App {
         vec![Effect::SaveSession, Effect::Redraw]
     }
 
-    /// Record a semantic event from outside the app module (the behavior
-    /// drain). `events` stays private: the drain is the only outside writer,
-    /// and naming it here keeps that true.
     pub(crate) fn record_event(&mut self, event: crate::observe::AppEvent) {
         self.events.push(event);
     }
 
-    /// Apply an action, then run whatever behaviors its commits woke.
-    ///
-    /// The cascade runs *after* the action's own effects are decided, so a
-    /// woken body sees the world the action left rather than the one it found,
-    /// and its own effects join the same return.
     pub fn update(&mut self, action: Action) -> Vec<Effect> {
         if matches!(
             &action,
@@ -361,10 +343,6 @@ impl App {
             Action::ResyncPlace => self.resync_place(),
             Action::SetPlaceCollection(selection) => self.set_place_collection(selection),
             Action::SearchCapturedPages => self.open_captured_pages(),
-            // Multi-session (rung 6's second half). Both lower to the shell's
-            // SwitchSession effect: the PORT saves the departing session and
-            // tears down its live handles before the app adopts the target —
-            // state here, ports there, ordering correct.
             Action::NewSession => {
                 let id = Self::mint_session(&self.data_root, &mut self.sessions);
                 self.enter_scope_session(id);
@@ -379,7 +357,6 @@ impl App {
                 self.enter_scope_session(id);
                 vec![Effect::SwitchSession { id }]
             },
-            // ---- Participant residency (participant gate B1) ----
             Action::InstallDenizen { path } => self.install_denizen(path),
             Action::ConfirmInstallDenizen => self.confirm_install_denizen(),
             Action::CancelInstallDenizen => {
@@ -404,23 +381,9 @@ impl App {
             Action::NewWindow => self.new_window(),
             Action::FloatActivePane => self.float_active_pane(),
             Action::DockActivePane => self.dock_active_pane(),
-            // The tear-out trichotomy's LEAF arm: the active pane's frisket
-            // leaf leaves this window's tree and joins the newest lens's
-            // (spawning one when none is open). The pane's retained runner is
-            // untouched — in the surface-compositor shape, identity across
-            // windows is a property of the RUNNER staying put while the leaf
-            // changes trees, which is exactly what the forest dom exists to
-            // buy the one-shared-DOM shape.
             Action::TearOutActivePane => self.tear_out_active_pane(),
             Action::ReturnActivePaneToPrimary => self.return_active_pane_to_primary(),
-            // The trichotomy's BRANCH arm, gesture-first: a workbench tab
-            // dragged out of the pane. The tile leaves platen's tiling and
-            // becomes a pinned Tile pane in a lens window; its live session
-            // (if any) composites there as the pane's content surface.
             Action::TearOutTile { member } => self.tear_out_tile(member),
-            // The trichotomy's FORK arm: snapshot the component into a fresh
-            // session and switch to it (G4-R R2; the shell saves the donor on
-            // the way out, as every switch does).
             Action::ForkNode { member } => self.fork_session_from(member),
             Action::ForkFocusedNode => match self.graph_runtimes.focused_member() {
                 Some(member) => self.fork_session_from(member),
@@ -448,8 +411,6 @@ impl App {
             Action::OmnibarBackspace => self.omnibar_backspace(),
             Action::OmnibarDelete => self.omnibar_delete(),
             Action::OmnibarCaret(m) => {
-                // Caret motion never changes the text, so the suggestion
-                // list (and the highlight) stays put.
                 self.omnibar.move_caret(m);
                 vec![Effect::Redraw]
             },
@@ -461,9 +422,6 @@ impl App {
             Action::OmnibarCommit => self.commit_omnibar(),
             Action::RepeatShellEntry(id) => self.repeat_shell_entry(id),
             Action::OpenShellEntryTarget(id) => self.open_shell_entry_target(id),
-            // Pane tree ops (rung 5 slice C). Each mutates the frisket layout and
-            // persists it (SaveSession writes frame.json), so the arrangement
-            // survives a restart. Maximize is view state, not persisted.
             Action::SummonPane(kind) => self.summon_pane(kind),
             Action::ShowDownloads => self.show_overview_section("downloads"),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
@@ -530,11 +488,6 @@ impl App {
                 section,
                 delta,
             } => self.move_pane_section(pane, section, delta),
-            // Workbench ops (rung 5 slice E). Platen owns the model and every
-            // mutator; these arms lower intents onto it and persist. The
-            // Workbench PANE (the frisket leaf) is where the tiling shows;
-            // opening a tile summons it if absent, through the same summon
-            // path as a palette summon (one spine, no side door).
             Action::OpenInWorkbench => self.open_in_workbench(),
             Action::WorkbenchActivate(member) => self.activate_workbench_member(member),
             Action::CloseWorkbenchTile => self.close_workbench_tile(),

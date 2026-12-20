@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// One live document's subtree, from the mirrored structural outline. The
-/// root announces as a document and DECLARES the partial capability; outline
-/// entries become flat children with mapped roles (depth is structural
-/// bookkeeping — nesting reconstruction is a follow-on, said in the
-/// description rather than faked).
 pub(super) fn project_live_document(app: &App, node: uuid::Uuid, url: &str) -> UxTree {
     let root_path = format!("turnstone/doc/{node}");
     let root_id = node_id_for_path(&root_path);
@@ -30,7 +22,6 @@ pub(super) fn project_live_document(app: &App, node: uuid::Uuid, url: &str) -> U
         Some(title) => root.set_label(title.to_string()),
         None => root.set_label(url.to_string()),
     }
-    // The honest capability declaration, on the node itself.
     root.set_description(match structure {
         Some(_) => "structural outline only: no bounds, no per-element focus",
         None => "no structural read for this lane",

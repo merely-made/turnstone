@@ -1,6 +1,3 @@
-# Headed first-party editing through Graphshell's resident Knot route.
-# The receipt harness seeds knot://vault/field-note, launches the resident,
-# and sets TURNSTONE_KNOT_MODE=persona-vault plus its isolated app endpoint.
 settle 20
 key escape
 open knot://vault/field-note
@@ -10,7 +7,6 @@ wait
 assert content-live
 assert snap focused ~ field-note
 assert text Resident V1
-# Find the editor through the retained Knot owner's painted semantics.
 
 click surface:knot role:textbox
 key end

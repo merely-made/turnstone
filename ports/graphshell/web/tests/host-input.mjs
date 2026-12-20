@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Scenario-only bridge for the embedding fixture. Browser inputs use CDP Input;
-// Runtime evaluation is limited to fixture reads and the request acknowledgement.
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 const [port, origin, output] = process.argv.slice(2);
@@ -78,7 +70,6 @@ try {
         let failure;
         try {await perform(request);}catch(e){failure=String(e);}
         const ack={id:request.id,...(failure?{error:failure}:{ok:true})};
-        // Acknowledge fixture transport only. Product state is never set here.
         await call('Runtime.evaluate',{expression:`document.querySelector('graphshell-view,graphshell-tree').setAttribute('data-host-input-result',${JSON.stringify(JSON.stringify(ack))})`,returnByValue:true});
         records.push({stage:'ack',ack});
         await writeFile(join(output,'host-input.json'),JSON.stringify({records},null,2));

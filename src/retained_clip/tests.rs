@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use inker::{Block, SessionEngine};
 use serde_json::json;
@@ -376,7 +370,6 @@ fn export_freezes_the_workbench_clip_and_requires_host_custody() {
     app.update(Action::OpenInWorkbench);
     let second = ManifestId::of_blob(b"second");
     app.update(Action::OpenAddress(address(second)));
-    // The graph cursor moved, while the Workbench's first member owns commands.
     let effects = app.update(Action::ChooseClipExportFile);
     assert!(
         effects

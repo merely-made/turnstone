@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -60,8 +57,6 @@ impl Shell {
         result
     }
 
-    /// Refresh only the value-facing projection; diagnostics authority remains
-    /// here, and Gloss reads its own independent immutable batch.
     pub(in super::super) fn refresh_diagnostic_inspection(&mut self) {
         let _ = self.diagnostic_observations.drain_reactive(4096);
         let requested = self.app.frisket.iter_leaves().any(|(_, content, _)| {
@@ -73,10 +68,6 @@ impl Shell {
             requested.then(|| self.diagnostic_observations.inspection());
     }
 
-    /// Hand the app's drained semantic events to their consumers. Navigation
-    /// events become trail-memory records for the root persona (owner = the
-    /// master public key's hex, the stable key-rooted tag). A bounded described
-    /// copy feeds automation without competing for this app-owned stream.
     pub(super) fn drain_app_events(&mut self) {
         let events = self.app.take_events();
         if events.is_empty() {
@@ -136,9 +127,6 @@ impl Shell {
                                 at_ms,
                             });
                     },
-                    // The trail is the persona's, keyed by its root, which a
-                    // locked vault does not reveal (vault lock ruling 38).
-                    // Hold the visit until the root is adopted.
                     None if self.pending_trail.len() < super::super::PENDING_TRAIL_CAP => {
                         self.pending_trail.push((url, transition, at_ms));
                     },
@@ -148,10 +136,6 @@ impl Shell {
         }
     }
 
-    /// The effect runner: the one place effects meet ports.
-    /// Retire what the shell keeps beside a node's surface: its capture
-    /// registration and its imported frames. The caller removes or replaces
-    /// the node's content entry.
     pub(super) fn retire_surface_extras(&mut self, node: uuid::Uuid) {
         self.retire_page_drag_for_document(node);
         self.page_captures.remove_surface(node);
@@ -198,9 +182,6 @@ impl Shell {
                     .join("cef-cache")
                     .join(node.to_string())
             };
-            // On macOS CEF creates the persistent profile's leaf as part of
-            // asynchronous initialization. Resolve its parent to keep the new
-            // directory inside the canonical process cache root.
             let (existing, leaf) = if cfg!(target_os = "macos")
                 && !scry
                 && servo_profile.is_none()
@@ -230,8 +211,6 @@ impl Shell {
             }
             let profile = browser_profile_path(profile)?;
 
-            // Producer epochs belong to one instance. Retire old custody and
-            // synchronization before a replacement can emit an equal epoch.
             self.retire_page_drag_for_document(node);
             self.withdraw_user_agent_requests(node, "surface-replaced");
             self.interrupt_hosted_downloads(node);
@@ -255,8 +234,6 @@ impl Shell {
                 profile: EngineProfileBinding {
                     user_data_dir: profile.to_string_lossy().into_owned(),
                 },
-                // Scry's host wrapper installs its dedicated producer fence
-                // in the adapter envelope. Weld's callback importer is separate.
                 fence_handle: None,
             };
             let mut producer = self
@@ -283,9 +260,6 @@ impl Shell {
                     ),
                 );
             }
-            // Before the first frame, use the actual receiving window's scale.
-            // Subsequent placement changes (including lens moves) are synchronized
-            // independently of browser page zoom.
             let scale = self.app.shell_chrome_config().layout_scale(0);
             if decision.engine_id == inker::routing::ENGINE_WELD_CHROMIUM {
                 producer
@@ -297,9 +271,6 @@ impl Shell {
                 .map(|web| app_document_capabilities(web.document_capabilities()))
                 .unwrap_or_default();
             replay_page_scale(&mut self.app, node, producer.as_mut());
-            // The node's content is the surface lane of its Pelt content, so
-            // navigation reaches the web plane through the same command API
-            // as a document (SC step 4, pass B).
             let route = pelt_core::PeltRoute {
                 decision: decision.clone(),
                 source,
@@ -360,14 +331,10 @@ impl Shell {
         }
     }
 
-    /// The effect runner: the one place effects meet ports.
     pub(in super::super) fn run_effects(&mut self, effects: Vec<Effect>) {
         self.reconcile_structured_source();
         self.app.sync_research_context();
         self.publish_engine_inventory();
-        // Semantic events noted by the update that produced these effects
-        // drain to their consumers first (the trail-memory capture today;
-        // the scenario log and diagnostics subscribe at this same drain).
         self.drain_app_events();
         for effect in effects {
             if self.app.session_load_refused()

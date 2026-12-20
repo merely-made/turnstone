@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The bounded local saved-graph workflow on the retained tree.
 use super::*;
 use cambium::{FileEvent, SelectState, TextInput};
 use graphshell::local_edit::{
@@ -47,9 +40,7 @@ enum CompletedEdit {
     Metadata,
     Intake,
     Detail(Option<Uuid>),
-    /// A follower's edit, stored by this writer and then answered.
     Admitted,
-    /// A tag the person accepted from a suggestion, on this object.
     Tag(Uuid),
 }
 type Completion = (App, CompletedEdit, Result<NodeMetadata, String>);
@@ -90,17 +81,12 @@ pub(super) struct SavedProduct {
     pub(super) tags: TextInput,
     pub(super) address: String,
     pub(super) detail_open: bool,
-    /// The picked item's own role: index 0 is "as recipe" (no override),
-    /// then each role (F48).
     pub(super) role: SelectState,
     pub(super) saving: bool,
-    /// Save feedback for the detail editor; empty until a save.
     pub(super) status: String,
-    /// The store's open and persistence state, shown in Graph tools.
     pub(super) storage: String,
     pub(super) save_state: &'static str,
     pub(super) session: String,
-    /// Read-only count of accepted actual codicil owner replacements.
     pub(super) observed_session_changes: u64,
     pub(super) reopened: bool,
     pub(super) inspection_fixture: bool,
@@ -111,9 +97,7 @@ pub(super) struct SavedProduct {
     intake_address: TextInput,
     intake_title: TextInput,
     file_requested: bool,
-    /// A created but unacknowledged member. Retrying stores this same object.
     pending_intake: Option<Uuid>,
-    /// Suggested links the person kept, written one at a time as their own.
     kept_links: std::collections::VecDeque<cartography::canvas::link_suggestions::KeptLink>,
     pending_detail: Option<CompletedEdit>,
     detail: detail::DetailControls,
@@ -128,7 +112,6 @@ pub(super) struct SavedProduct {
     query_completed: std::collections::VecDeque<query::QueryCompletion>,
     pending_operation: Option<PendingOperation>,
     promoted_completed: std::collections::VecDeque<promoted_links::Completion>,
-    // Preference-only saves retain live scope/card targets and Forme gestures.
     operation_reconciles_graph: bool,
     link_visibility_completed: Rc<RefCell<Option<LinkVisibilityCompletion>>>,
     link_visibility_pending: bool,
@@ -146,20 +129,14 @@ pub(super) struct SavedProduct {
     pub(super) forme_new_session: Option<Uuid>,
     operation_success: Option<String>,
     clip_member: Rc<Cell<Option<Uuid>>>,
-    /// The installed extension profile; `None` on reference and fixture routes.
     local_profile: Option<graphshell::local_profile::LocalProfile>,
-    /// Set while another view holds the writer: this view reads its saves.
     following: Option<follow::Following>,
-    /// Edits a follower sends and a writer admits; absent on fixture routes.
     queue: Option<queue::Queue>,
     share_outcome: crate::web_share::Outcome,
-    /// A live capture batch holds the graph until it commits or fails.
     capture_pending: bool,
     capture_completed: Rc<RefCell<Option<history::BatchCompletion>>>,
 }
 
-/// The existing fixture and generated comparison routes remain unchanged.
-/// `?app=local` is the opt-in migration route onto the existing browser store.
 #[inline(never)]
 pub(super) fn open(
     root: &Element,
@@ -195,13 +172,11 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
     let retained_fixture = query_fixture
         || reading_fixture
         || params.get("fixture").as_deref() == Some("retained-content");
-    // The installed extension profile, unless a fixture route asked for its own store.
     let local_profile = if params.get("fixture").is_some() {
         None
     } else {
         crate::web_capture::local_profile_input(&super::super::window()?)?
     };
-    // Another view of the installed profile writes; this one observes it.
     let following = local_profile.is_some()
         && crate::web_capture::following_input(&super::super::window()?)?;
     let database = if local_profile.is_some() {
@@ -230,8 +205,6 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
     let backend = IndexedDbBackend::open(database, "muniment")
         .await
         .map_err(|error| error.to_string())?;
-    // A follower reads the store through a handle that refuses every write;
-    // what it edits it sends to the writer instead.
     let backend = if following {
         backend.read_only()
     } else {
@@ -435,8 +408,6 @@ impl SavedProduct {
     pub(super) fn forme_source(&self) -> Option<(IndexedDbBackend, Uuid)> {
         let app = self.app.as_ref()?;
         let store = app.host.store();
-        // A follower hands on its read-only handle: documents and panes read,
-        // and a save through it is refused and shown. Never a writable one.
         if self.following() && !store.is_read_only() {
             return None;
         }
@@ -547,7 +518,6 @@ impl SavedProduct {
             .clone()
     }
 
-    /// Inspect the current source owner, never a cached Canvas or form draft.
     pub(super) fn inspect_access(
         &self,
         member: Uuid,
@@ -608,8 +578,6 @@ impl SavedProduct {
     }
 
     pub(super) fn opened_link_time_ms(&self) -> u64 {
-        // The isolated scenario's source clocks are 1000..3100. Its view
-        // clock is explicit too; it is never written back as assertion time.
         if self.link_history_fixture {
             4000
         } else {
@@ -677,9 +645,6 @@ impl SavedProduct {
             .ok_or_else(|| "Source inspection will resume when the current save finishes".into())
     }
 
-    /// Product-visible save state for whole-link view intent. `uncertain`
-    /// means the backend did not confirm whether the last write committed;
-    /// actions remain locked until this product is reopened.
     pub(super) fn link_visibility_state(&self) -> (&'static str, &str) {
         (
             self.link_visibility_save_state,
@@ -694,9 +659,6 @@ impl SavedProduct {
         )
     }
 
-    /// Restore canonical whole-link hides from this session's acknowledged
-    /// Graphshell canvas view. Call after mounting the current product graph
-    /// and again after an acknowledged owner/session switch.
     pub(super) fn restore_canvas_link_hides(&mut self, canvas: &mut Canvas) {
         if self.link_visibility_pending
             || self.link_visibility_completed.borrow().is_some()
@@ -773,8 +735,6 @@ impl SavedProduct {
         };
     }
 
-    /// Persist selected canonical link hides. Canvas visibility is published
-    /// only after `MereHost::set_view` confirms its IndexedDB write.
     pub(super) fn hide_selected_links(&mut self, canvas: &Canvas) -> Result<(), String> {
         self.view_only()?;
         if self.selection_locked() {
@@ -808,8 +768,6 @@ impl SavedProduct {
         self.persist_link_visibility(owner, intent.hidden_links.clone(), true, intent)
     }
 
-    /// Clear only canonical whole-link hides. Legacy exact-cell filters and
-    /// every other field in the saved canvas view are preserved.
     pub(super) fn show_hidden_links(&mut self, canvas: &Canvas) -> Result<(), String> {
         self.view_only()?;
         if self.selection_locked() {
@@ -828,9 +786,6 @@ impl SavedProduct {
         self.persist_link_visibility(owner, std::collections::BTreeSet::new(), false, intent)
     }
 
-    /// Persist one exact source assertion hide. The stable ID is checked in
-    /// both the mounted canvas graph and the acknowledged owner graph before
-    /// changing only the view-intent set.
     pub(super) fn hide_assertion(
         &mut self,
         canvas: &Canvas,
@@ -862,8 +817,6 @@ impl SavedProduct {
         self.persist_assertion_visibility(owner, intent.hidden_assertions.clone(), intent)
     }
 
-    /// Clear exact assertion hides while preserving whole-link and legacy
-    /// selector visibility state.
     pub(super) fn show_hidden_assertions(&mut self, canvas: &Canvas) -> Result<(), String> {
         self.view_only()?;
         if self.selection_locked() {
@@ -996,7 +949,6 @@ impl SavedProduct {
             .ok_or_else(|| "Source inspection will resume when the current save finishes".into())
     }
 
-    /// Selected file facts from the acknowledged local owner, for receipts.
     pub(super) fn saved_file(&self) -> Option<serde_json::Value> {
         if self.saving || self.pending_intake.is_some() {
             return None;
@@ -1033,10 +985,7 @@ impl SavedProduct {
         }
     }
 
-    /// Open the detail editor, its item role read from the canvas.
     pub(super) fn open_detail(&mut self, canvas: &Canvas) {
-        // Keep the open_file view's registered target alive until the host
-        // finishes reading the chosen bytes and dispatches its answer.
         if self.selection_locked() {
             return;
         }
@@ -1072,7 +1021,6 @@ impl SavedProduct {
         self.save_state = "saving";
         self.status = "Saving changes…".into();
         let completed = self.completed.clone();
-        // The task owns the app. No RefCell borrow crosses the IndexedDB await.
         self.spawn_storage_task(async move {
             let result = save_metadata(&mut app, member, &title, &tags, now_secs()).await;
             *completed.borrow_mut() = Some((app, CompletedEdit::Metadata, result));
@@ -1117,9 +1065,6 @@ impl SavedProduct {
                     (id, result)
                 },
             };
-            // Keep the portable local client current as well as the Canvas.
-            // A refresh error after acknowledgement must not be called a
-            // failed storage write; failed writes still display the old graph.
             let warning = app
                 .mount_local()
                 .err()
@@ -1234,9 +1179,6 @@ impl SavedProduct {
         }
     }
 
-    /// Write a kept suggestion as the person's own object, linked from the page
-    /// it came from, through the same intake as an added address; the
-    /// acknowledged graph then replaces the canvas's derived member.
     fn keep_links(&mut self, canvas: &mut Canvas) {
         self.kept_links.extend(canvas.take_kept_links());
         if !self.kept_links.is_empty()
@@ -1286,7 +1228,6 @@ impl SavedProduct {
         });
     }
 
-    /// Persist the current typed owner transaction without holding a borrow across await.
     fn persist_operation(&mut self) {
         self.persist_operation_kind(true);
     }
@@ -1296,7 +1237,6 @@ impl SavedProduct {
     }
 
     fn persist_operation_kind(&mut self, reconciles_graph: bool) {
-        // A follower has nothing of its own to store.
         if self.saving || self.following() {
             return;
         }
@@ -1348,9 +1288,6 @@ impl SavedProduct {
             let owner = app.host.graph_session().id().0;
             let previous_owner = self.session.parse().ok();
             let owner_changed = previous_owner != Some(owner);
-            // Reconciliation installs the complete returned owner graph. Capture
-            // an acknowledged coupling change first: its new force inputs must
-            // restart settling, unlike an ordinary metadata-only completion.
             let coupling_changed = result.is_ok()
                 && previous_owner == Some(owner)
                 && app
@@ -1368,9 +1305,6 @@ impl SavedProduct {
                 &app.host,
             );
             if coupling_changed {
-                // The graph is already coherent; retain the coupling editor's
-                // deliberate structural-refresh/settle boundary for changed
-                // force inputs without restarting failed writes or new owners.
                 canvas.ingest_graph(|graph| {
                     *graph = app.host.graph().clone();
                     true
@@ -1602,7 +1536,6 @@ impl SavedProduct {
                         self.pending_detail = None;
                         refresh
                     },
-                    // Answered above, without touching this view's form.
                     CompletedEdit::Admitted | CompletedEdit::Tag(_) => Ok(()),
                 };
                 if matches!(edit, CompletedEdit::Metadata) || refresh.is_ok() {
@@ -1650,14 +1583,11 @@ impl SavedProduct {
     }
 }
 
-/// The item role select's index for an override (0 is "as recipe").
 fn item_role_index(role: Option<Role>) -> usize {
     role.and_then(|role| Role::ALL.iter().position(|r| *r == role))
         .map_or(0, |index| index + 1)
 }
 
-/// Set or clear the picked item's own role (F48). It is view state, saved
-/// with the scene, not graph truth.
 fn apply_item_role(page: &mut TreePage) {
     let Some(product) = &mut page.product else {
         return;
@@ -1819,7 +1749,6 @@ pub(super) fn controls(page: &TreePage) -> Child {
             }
         })));
     }
-    // A follower offers nothing that would store a change.
     let editing = !product.following();
     for (label, id) in [
         ("Undo session", "session:undo"),
@@ -1832,7 +1761,6 @@ pub(super) fn controls(page: &TreePage) -> Child {
             page.command(id);
         })));
     }
-    // A follower adds an object by sending it to the view that edits.
     children.push(intake_controls(page));
     children.push(super::inspection::open_button(page));
     children.push(super::field_inspection::open_button(page));

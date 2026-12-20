@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pure authored Settings arrangement, separate from retained row sessions.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use cambium::composition::{
@@ -50,8 +42,6 @@ pub(super) fn application_sources(
     )]))
 }
 
-/// The accepted authored tree plus bounded model-only undo history. Expanded
-/// groups and scroll position belong to the pane view-state, not this value.
 pub(super) struct SettingsArrangement {
     transaction: CompositionTransaction,
     sources: Sources,
@@ -74,9 +64,6 @@ pub(super) enum ArrangementError {
     HistoryEmpty,
 }
 
-/// A transaction proposal that has passed full composition and product
-/// validation but has not changed the accepted arrangement yet. Hosts inspect
-/// its effect, prepare affected runner routes, then call `commit`.
 pub(super) struct PreparedArrangement {
     base: Composition,
     base_revision: u64,
@@ -94,7 +81,6 @@ impl PreparedArrangement {
     }
 }
 
-/// Product effects the host needs before publishing a candidate.
 #[derive(Clone, Debug, Default)]
 pub(super) struct ArrangementEffect {
     pub edits: Vec<CompositionEdit>,
@@ -149,8 +135,6 @@ pub(super) enum ArrangementOperation {
     },
 }
 
-/// Opaque confirmation produced only after the row is clean and has no pending
-/// write. The product constructs it after its delete-confirmation flow.
 #[derive(Clone, Debug)]
 pub(super) struct DeletionApproval {
     key: ComponentKey,
@@ -174,9 +158,6 @@ impl DeletionApproval {
 
 pub(super) const SETTINGS_VIEW_SCHEMA: &str = "turnstone.settings.view";
 
-/// Persistence-boundary validation for a pane record. Missing setting targets
-/// and unknown authored kinds remain inert descriptors; runtime admission still
-/// checks the current registered source before a new binding can be committed.
 pub(super) fn validate_record(config: &PaneConfig, view: &PaneViewState) -> Result<(), String> {
     if config.schema.as_str() != SETTINGS_CONFIG_SCHEMA || config.version != SETTINGS_CONFIG_VERSION
     {
@@ -239,8 +220,6 @@ struct EncodedArrangement {
 }
 
 impl SettingsArrangement {
-    /// Start with provider rows in provider order. Production passes only the
-    /// `APPLICATION_REFERENCE` source until additional providers are admitted.
     pub(super) fn from_application_specs(specs: &[SettingSpec]) -> Result<Self, ArrangementError> {
         let mut sources = Sources::new();
         let mut application_specs = BTreeMap::new();
@@ -267,7 +246,6 @@ impl SettingsArrangement {
         Self::from_model(composition, sources, false)
     }
 
-    /// Restore the pane-owned config. Null is the supported empty/default input.
     pub(super) fn restore(
         config: &PaneConfig,
         default_specs: &[SettingSpec],
@@ -354,8 +332,6 @@ impl SettingsArrangement {
         })
     }
 
-    /// Refresh registered targets. Descriptors whose exact previous bindings
-    /// disappeared remain accepted and render as unavailable placeholders.
     pub(super) fn update_sources(&mut self, sources: Sources) {
         self.sources = sources;
     }
@@ -397,8 +373,6 @@ impl SettingsArrangement {
             historical: &historical,
             historical_descriptors: &historical_descriptors,
         };
-        // A temporary transaction preserves the accepted-model provenance
-        // needed to distinguish old unavailable bindings from new ones.
         let mut probe = CompositionTransaction::restore_authored(
             self.accepted().clone(),
             CompositionLimits::default(),
@@ -417,7 +391,6 @@ impl SettingsArrangement {
         })
     }
 
-    /// Commit only after the host has prepared the affected retained routes.
     pub(super) fn commit(
         &mut self,
         prepared: PreparedArrangement,
@@ -523,9 +496,6 @@ impl SettingsArrangement {
         Ok(committed)
     }
 
-    /// Keep authored-unavailable provenance only for the accepted model and
-    /// the bounded undo/redo snapshots. A component forgotten by bounded
-    /// history cannot authorize a future unknown binding.
     fn validation_provenance(&self) -> (BTreeSet<BindingFingerprint>, Vec<ComponentDescriptor>) {
         let mut bindings = BTreeSet::new();
         let mut descriptors = Vec::new();

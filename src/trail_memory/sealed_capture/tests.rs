@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::source_capture::SourceIdentity;
 use crate::trail_memory::sealed_memory_dir;
@@ -351,8 +348,6 @@ fn recovery_does_not_unseal_after_custody_closes_before_recovery() {
         sealer: custody_sealer,
         epoch: std::sync::Arc::new(move || {
             match callback_snapshots.fetch_add(1, Ordering::SeqCst) {
-                // SetCustody admission and legacy receipt recovery see the
-                // live binding. It closes immediately before sealed read.
                 0 | 1 => Some(9),
                 _ => None,
             }

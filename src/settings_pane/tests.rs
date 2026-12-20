@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use layout_dom_api::LayoutDom;
 
@@ -28,12 +25,8 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 34);
     assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 34);
     assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 37);
-    // UI zoom and cascade budget are number controls.
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 11);
-    // Two Reader colours, six shared built-ins plus the Turnstone default, five mode choices,
-    // and four shellbar edges are controlled choices in the actual pane; the
-    // Omnibar adds two Enter choices twice and seven provider choices (D22).
     assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 29);
 }
 
@@ -181,16 +174,12 @@ fn saved_same_identity_waits_for_explicit_apply_and_reopens_latest_definition() 
         std::fs::read(pandect::application_settings_path(root.path())).unwrap(),
         persisted
     );
-    // A second Settings pane shares the applied presentation rather than
-    // resolving the edited library into the live shell on construction.
     let _second = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
     assert_eq!(live.snapshot(), applied);
     pane.runner
         .update(|state| apply_value(state, "ui.zoom", SettingValue::Number(1.5)));
     assert_eq!(live.snapshot().presentation, applied.presentation);
     assert_eq!(live.snapshot().ui_zoom(), 1.5);
-    // A new process resolves the saved definition; an explicit same-mode
-    // Apply in the existing process reaches that same fresh presentation.
     let reopened = ApplicationSettingsProvider::load(root.path())
         .unwrap()
         .with_theme_library(&library);
@@ -335,8 +324,6 @@ fn snapshot_projects_every_live_application_axis_to_chrome() {
 }
 #[test]
 fn painted_settings_targets_drive_physical_edit_and_apply_at_wide_and_narrow_sizes() {
-    // Main acceptance requests logical 1180x800 and 640x780 windows.
-    // At the native 2x scale the right-hand Settings pane has these sizes.
     for (width, height) in [(1180, 1600), (640, 1560)] {
         let root = tempfile::tempdir().unwrap();
         let live = LiveSettingsHandle::new(&ApplicationSettings::default());
@@ -391,8 +378,6 @@ fn painted_settings_targets_drive_physical_edit_and_apply_at_wide_and_narrow_siz
         assert_eq!(live.snapshot(), before, "Edit themes cannot apply settings");
         assert!(!pandect::application_settings_exist(root.path()));
 
-        // Dark occurs in both theme.id and theme.mode. Reject it rather
-        // than assigning the first occurrence to the wrong row.
         assert!(
             pane.selector_point(
                 &taproot::Selector::class("radio")
@@ -491,8 +476,6 @@ fn mode_radio_keyboard_stays_in_its_group_and_enter_applies_only_after_tab() {
                 .with_theme_library(library.clone()),
         );
     });
-    // The first click selects HcLight; the second focuses the now-active
-    // roving-tabindex radio, exactly as the native fixture does.
     let selector = taproot::Selector::class("radio").containing("High contrast light");
     for _ in 0..2 {
         let node = taproot::matching_estimated_fixture(&*pane.dom_ref(), &selector)[0];
@@ -501,7 +484,6 @@ fn mode_radio_keyboard_stays_in_its_group_and_enter_applies_only_after_tab() {
             .dispatch_click(node, cambium::PointerClick::at((0.0, 0.0)));
     }
     pane.key(KeyEvent::new(Key::Named(NamedKey::ArrowUp)));
-    // Arrow navigation is a draft, not a durable change.
     assert!(pane.settings().theme.is_none());
     assert!(live.snapshot().theme_mode().is_none());
     pane.focus_traverse(true);
@@ -532,7 +514,6 @@ fn mode_radio_keyboard_stays_in_its_group_and_enter_applies_only_after_tab() {
             .unwrap(),
         "dark"
     );
-    // Repeat the visible group entry, then two ArrowUp presses choose Light.
     for _ in 0..2 {
         let node = taproot::matching_estimated_fixture(&*pane.dom_ref(), &selector)[0];
         let _: Vec<()> = pane

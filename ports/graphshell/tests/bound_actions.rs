@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 #![cfg(any(feature = "native", feature = "web"))]
 
 use std::collections::BTreeMap;
@@ -28,7 +22,6 @@ use scenotime::SceneSnapshot;
 const SOURCE: &str = include_str!("../web/fixtures/woodshed-stage.json");
 const INTENT: &str = "fixture:choose";
 
-// A scripted endpoint disclosure, not a live Woodshed action implementation.
 fn fixture() -> (
     ProjectionSession,
     SessionCore,
@@ -36,14 +29,12 @@ fn fixture() -> (
     BTreeMap<String, InstanceId>,
 ) {
     let dataset: ProjectionDataset = serde_json::from_str(SOURCE).unwrap();
-    // The fixture already has two distinct occurrences of the same chord.
     assert_eq!(dataset.occurrences[1].source, dataset.occurrences[0].source);
     let view = ProjectionSession::load(&serde_json::to_string(&dataset).unwrap(), None).unwrap();
     let session = OwnerSession("fixture:owner".into());
     let mut scene = Scene::new();
     let mut presentation = PresentationManifest::default();
     let mut targets = BTreeMap::new();
-    // Owner IDs deliberately differ from the locally compiled IDs.
     for (index, occurrence) in dataset
         .occurrences
         .iter()

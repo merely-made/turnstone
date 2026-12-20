@@ -1,4 +1,3 @@
-# Crystal's retained keyboard input uses the same drop and slide edits as a pointer.
 settle 6
 assert snap projection-executable == true
 assert snap projection-arrangement == crystal

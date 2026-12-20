@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scoped selectors use the contributed provider's current retained semantics
-//! and paint geometry. Delivery stays on Shell's ordinary pointer route.
-
 use document_session_api::DocumentA11yAction;
 use genet_scripted_dom::NodeId;
 use layout_dom_api::LayoutDom;
@@ -51,8 +45,6 @@ impl Target {
     }
 }
 
-/// Every matching node participates in ambiguity checks, including disabled
-/// matches. A disabled first target cannot silently select a second provider.
 pub(super) fn select<'a>(
     selector: &Selector,
     readings: impl IntoIterator<Item = (PaneId, Rect, &'a PaneSpec, &'a ContributedSurfacePane)>,
@@ -125,8 +117,6 @@ pub(super) fn revalidate<'a>(
     Ok(selected)
 }
 
-/// Scalar correlation only. Exhaustion refuses delivery before any pointer or
-/// scroll mutation; the counter never becomes another target authority.
 fn next_request(current: u64) -> Option<u64> {
     current.checked_add(1)
 }
@@ -236,8 +226,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Called only after render. Completing or failing a held click consumes
-    /// this pump, so the following step observes a frame after actual delivery.
     pub(super) fn finish_contributed_click(&mut self) -> Result<bool, String> {
         let Some(held) = self.held_contributed_click.take() else {
             return Ok(false);
@@ -252,8 +240,6 @@ impl Shell {
         .map_err(|error| format!("click {:?}: {error}", held.selector))?;
         self.deliver_contributed_target(&target)
             .map_err(|error| format!("click {:?}: {error}", held.selector))?;
-        // One bounded completion record per held click, with no product text
-        // or source identity. It qualifies the actual reveal/delivery path.
         eprintln!(
             "turnstone: contributed-click request={} pane={} generation={} node={} painted_before={:?} visible_before={:?} painted_after={:?} visible_after={:?}",
             held.request,

@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scenario input samples the ordinary canvas's current painted path.
 use super::*;
 
-/// Retain the actual source observations with the opt-in scenario receipt so
-/// an external driver can compare independent page/process runs.
 pub(super) fn source_receipt(canvas: &cartography::canvas::Canvas) -> Option<serde_json::Value> {
     let snapshot = super::link_rest_fields(canvas, ProbeSnapshot::default());
     if snapshot.field("link-rest-ready") != Some("true") {

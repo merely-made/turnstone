@@ -1,4 +1,3 @@
-# Retained origin and native owner databases from the preceding handler scenario.
 assert snap community-readings == 2
 assert snap community-1-opened == false
 assert snap community-2-opened == false

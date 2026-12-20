@@ -1,4 +1,3 @@
-# Real Rust reducer, grammar, Cambium/Genet pixels and browser storage.
 assert snap practice-view == relations
 click role:button @data-practice-command=motion
 settle 2

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{SourceCustody, inference_owner, sealed_capture};
 use crate::{
     linked_queries::{self, Operation, Outcome, Request, Response, Stamp},

@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The "Graph tools" region's remote session section, and where the tree
-//! keeps the session.
-//!
-//! The session's rules are `graphshell_client::RemoteSession`'s and its
-//! channel is `web_rtc_link`'s, both shared with the old page. The tree keeps
-//! them in [`TreeRemote`], beside its canvas in the shared state, because the
-//! channel's pumps run outside the Cambium runner. The section holds the
-//! session switch (two pressed-state buttons), the active-session line, one
-//! button per advertised intent, the draft form for an intent with inputs,
-//! the link's disconnect, reconnect and nudge, and the action status.
 use super::*;
 use cambium::{DisclosureState, SelectState, button, button_with, disclosure, lens, select};
 use cartography::canvas::{BoardFit, BoardText};
@@ -27,8 +11,6 @@ mod cards;
 #[cfg(feature = "remote-cards-receipt")]
 pub(super) mod cards_receipt;
 
-/// The board on the tree: no chrome floats over the leaf, so the margins are
-/// even (the old page keeps 50/50/116/64).
 pub(super) const BOARD_FIT: BoardFit = BoardFit {
     left: 24.0,
     right: 24.0,
@@ -39,11 +21,8 @@ pub(super) const BOARD_FIT: BoardFit = BoardFit {
     pan: (0.0, 0.0),
     card_scale: None,
 };
-/// The draft form's unset choice.
 const CHOOSE: &str = "Choose…";
 
-/// Remote session disclosure starts closed and opens when a link is established
-/// or remote is shown ("Remote starts collapsed"). The region scrolls.
 pub(super) struct Sections {
     pub(super) remote: DisclosureState,
     cards: cards::Window,
@@ -58,7 +37,6 @@ impl Default for Sections {
     }
 }
 
-/// Which session the canvas leaf shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Session {
     Local,
@@ -72,22 +50,15 @@ pub(super) struct BoardPosition {
     revision: u64,
 }
 
-/// The tree's remote session: absent until a join completes.
 pub(super) struct TreeRemote {
     pub(super) reservoir: Option<mere_overmap::route_session::MereRouteSession>,
     pub(super) live: Option<LiveRemote>,
-    /// A first join in flight, before any session exists.
     joining: bool,
-    /// The link's status before a session exists.
     status: String,
-    /// The action surface before a session exists.
     form: ActionForm,
-    /// Receipt events, drained by the scenario lane.
     pub(super) events: Vec<String>,
     pub(super) board: RemoteBoard,
-    /// The faces the board sets its card titles in: the page's own.
     pub(super) text: BoardText,
-    /// Bumped on every change, so the frame hook knows to rebuild the view.
     pub(super) generation: u64,
     attachment: u64,
     cards: cards::Cache,
@@ -118,7 +89,6 @@ impl TreeRemote {
         }
     }
 
-    /// Send what the session queued and collect its events.
     pub(super) fn pump(&mut self) {
         if let Some(live) = &mut self.live {
             if self.reservoir.is_none() && !live.session.in_flight() {
@@ -260,7 +230,6 @@ impl TreeRemote {
         true
     }
 
-    /// The advertised intents, in invocation order.
     pub(super) fn actions(&self) -> Vec<chirograph::AdvertisedAction> {
         if self.reservoir.is_some() {
             return Vec::new();
@@ -269,8 +238,6 @@ impl TreeRemote {
             .map_or_else(Vec::new, |session| self.projected_actions(session))
     }
 
-    /// Mirror the viewer's live stage and `speed` onto the board and reconcile
-    /// it to the scene.
     pub(super) fn sync_board(
         &mut self,
         stage: Option<cartography::canvas::dynamics_spec::DynamicsSpec>,
@@ -444,7 +411,6 @@ impl RemoteHost for TreeRemote {
     }
 }
 
-/// Join a host over WebRTC as the tree's remote session.
 pub(crate) fn connect(signal_url: String, invite: Option<String>) -> Result<(), String> {
     let remote = TREE
         .with(|tree| {
@@ -457,10 +423,8 @@ pub(crate) fn connect(signal_url: String, invite: Option<String>) -> Result<(), 
     Ok(())
 }
 
-/// The draft form's controls: one select per field, the first option unset.
 #[derive(Default)]
 pub(super) struct DraftControls {
-    /// The draft these were built for, by intent.
     intent: Option<String>,
     pub(super) fields: Vec<SelectState>,
 }
@@ -468,19 +432,16 @@ pub(super) struct DraftControls {
 impl TreePage {
     fn show(&mut self, session: Session) {
         if session == Session::Local && self.session == Session::Remote {
-            // The local law did not step while the board was shown.
             self.shared.canvas.borrow_mut().reset_frame_time();
         }
         self.session = session;
         if session == Session::Remote {
-            // Showing the board opens its section ("opens when remote is shown").
             self.sections.remote.expanded = true;
         }
         self.shared.remote_shown.set(session == Session::Remote);
         self.shared.dirty.set(true);
     }
 
-    /// Run `f` on the session, then send and collect what it produced.
     fn with_remote(&mut self, f: impl FnOnce(&mut TreeRemote)) {
         let mut remote = self.shared.remote.borrow_mut();
         f(&mut remote);
@@ -490,7 +451,6 @@ impl TreePage {
         self.sync_draft(draft.as_ref());
     }
 
-    /// Rebuild the draft's selects when a different draft opens.
     fn sync_draft(&mut self, draft: Option<&ActionDraftSemantics>) {
         let intent = draft.map(|draft| draft.label.clone());
         if intent == self.draft.intent {
@@ -516,7 +476,6 @@ impl TreePage {
         });
     }
 
-    /// Carry the selects into the draft, then submit it.
     fn submit(&mut self) {
         if self.shared.remote.borrow().reservoir.is_some() {
             return;
@@ -579,8 +538,6 @@ impl TreePage {
     }
 }
 
-/// The board's slot as an accessible list: one item per card, named by its
-/// title, at the rectangle it is painted in.
 pub(super) fn board_semantics(
     remote: &TreeRemote,
     width: u32,
@@ -603,7 +560,6 @@ pub(super) fn board_semantics(
             .enumerate()
             .map(|(ordinal, (id, title, rect))| ProducerNode {
                 domain_ref: None,
-                // A card's id is its scene instance.
                 key: id.parse().unwrap_or(ordinal as u64),
                 role: ProducerRole::ListItem,
                 name: title,
@@ -633,7 +589,6 @@ pub(super) fn board_semantics(
     }
 }
 
-/// The active-session line.
 pub(super) fn active_line(page: &TreePage) -> String {
     match page.session {
         Session::Local => format!(
@@ -661,7 +616,6 @@ fn command(label: &'static str, action: fn(&mut TreePage)) -> Child {
     Box::new(button(label, move |page: &mut TreePage, _| action(page)))
 }
 
-/// The draft form, when an intent with inputs is open.
 fn draft_form(page: &TreePage, draft: &ActionDraftSemantics) -> Child {
     let mut children: Vec<Child> = vec![
         Box::new(el("h3", draft.label.clone())),
@@ -695,8 +649,6 @@ fn draft_form(page: &TreePage, draft: &ActionDraftSemantics) -> Child {
                 .attr("role", "alert"),
         ));
     }
-    // "Submit" rather than the action's own label, which its button in the
-    // actions group already carries; the form is named by the action.
     children.push(Box::new(
         button("Submit", |page: &mut TreePage, _| page.submit())
             .attr("aria-description", draft.submit_label.clone()),
@@ -709,7 +661,6 @@ fn draft_form(page: &TreePage, draft: &ActionDraftSemantics) -> Child {
     )
 }
 
-/// The "Graph tools" region's remote session section.
 pub(super) fn section(page: &TreePage) -> Child {
     let remote = page.shared.remote.borrow();
     let mut children: Vec<Child> = vec![
@@ -727,8 +678,6 @@ pub(super) fn section(page: &TreePage) -> Child {
         ),
         Box::new(status_note("tools-active", active_line(page))),
     ];
-    // The board steps at the viewer's own dial (ruled 2026-10-04, "The
-    // viewer's own dial").
     if remote.mounted().is_some() {
         children.push(Box::new(
             el("p", crate::web_speed::board_line(remote.board.speed()))
@@ -808,7 +757,6 @@ pub(super) fn section(page: &TreePage) -> Child {
     )
 }
 
-/// Existing session operations shared by toolbar controls and command API.
 pub(super) fn run_command(page: &mut TreePage, command: &str) -> bool {
     match command {
         "session-local" => page.show(Session::Local),

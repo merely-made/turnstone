@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -27,7 +24,6 @@ impl App {
             .or_else(|| (visible.len() == 1).then(|| PaneId(visible[0].0)))
     }
 
-    /// Name a window from its own visible panes, even while another window has focus.
     pub(crate) fn window_context(&self, slot: usize) -> String {
         let layout = if slot == 0 {
             Some(&self.frisket)
@@ -77,7 +73,6 @@ impl App {
                     },
                     _ => pane_label(content),
                 };
-                // Native title APIs accept a single line and X11 rejects embedded NUL.
                 title.retain(|ch| !ch.is_control());
                 if title.trim().is_empty() {
                     title = pane_label(content);

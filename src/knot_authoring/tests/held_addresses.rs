@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -21,11 +18,6 @@ fn a_place_held_address_names_its_holder_and_stays_a_knot_address() {
     );
 }
 
-/// T5c's rootless half. A member with no vault of its own still has to be
-/// able to visit someone else's document: the engine registers either way,
-/// so a place-held address reaches the visiting path (and fails there,
-/// about the visit) instead of falling off the content registry into the
-/// external-protocol route. Only a LOCAL address is refused, by name.
 #[test]
 fn a_member_with_no_vault_visits_but_holds_nothing() {
     let engine = KnotAuthoringEngine::visit_only(KnotVisits::default(), None);
@@ -42,9 +34,6 @@ fn a_member_with_no_vault_visits_but_holds_nothing() {
         "a local address is refused by the missing vault, not the route: {refusal:?}"
     );
 
-    // The place-held address takes the VISITING branch. No visit is open in
-    // this test, so it fails there — and that failure, naming the visit, is
-    // the proof it never reached the local-vault branch.
     let held = place_held_address(&[0x5b; 32], "field.djot");
     let visiting = engine
         .spawn(&SessionSpawnRequest::new(held.clone()))
@@ -60,8 +49,6 @@ fn a_member_with_no_vault_visits_but_holds_nothing() {
         "visiting must not need a vault of one's own"
     );
 
-    // And the engine claims the address, which is what keeps the shell from
-    // handing it to host.external-protocol.
     assert_eq!(engine.engine_id(), ENGINE_ID);
     assert!(matches!(
         engine.spawn(&SessionSpawnRequest::new("https://example.test/page")),
@@ -69,8 +56,6 @@ fn a_member_with_no_vault_visits_but_holds_nothing() {
     ));
 }
 
-/// A visit-only engine has nowhere to put a clip, whatever the environment
-/// names as the target.
 #[test]
 fn a_visit_only_engine_offers_no_clip_target() {
     let engine = KnotAuthoringEngine::visit_only(KnotVisits::default(), Some("field.djot".into()));
@@ -79,8 +64,6 @@ fn a_visit_only_engine_offers_no_clip_target() {
 
 #[test]
 fn only_a_personae_root_is_read_as_a_holder() {
-    // A local vault, a short host, a non-hex host, and a document with no
-    // path are all Knot addresses and none of them names a holder.
     for address in [
         "knot://vault/field",
         "knot://abcd/field.djot",

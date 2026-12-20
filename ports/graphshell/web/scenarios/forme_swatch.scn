@@ -1,5 +1,3 @@
-# Fresh loopback origin; ?app=local&fixture=reading-typography.
-# Real saved accesses and layout edits. Peek adds no visit or content session.
 assert snap source == saved graph
 remember initial
 click role:button Map
@@ -93,8 +91,6 @@ assert snap scope-level == Document
 assert snap scope-trail == Meres/Graph/Forme/Document
 same entered reading-anchor
 same entered scope-focus
-# Spatial Up keeps the newly focused reading. Temporal Back restores the
-# earlier graph visit, including the selection that existed before entering.
 click role:button Back:
 wait 120
 assert snap scope-level == Graph

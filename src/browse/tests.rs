@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Two nodes share one URL; the stamp lands on the CORRELATED node, not
-/// whichever `get_node_by_url` answers first (the bug this lane fixes).
 #[test]
 fn enrichment_stamps_the_requesting_node_among_url_twins() {
     let mut canvas = Canvas::new();
@@ -12,7 +7,6 @@ fn enrichment_stamps_the_requesting_node_among_url_twins() {
     let first = canvas.graph().get_node(first_key).unwrap().id;
     let target_key = canvas.visit("https://twin.example");
     let target = canvas.graph().get_node(target_key).unwrap().id;
-    // Navigate the first node onto the same URL: two nodes, one address.
     assert!(canvas.navigate_member(first, "https://twin.example"));
 
     let effects = apply_page(
@@ -45,7 +39,6 @@ fn enrichment_stamps_the_requesting_node_among_url_twins() {
     }
 }
 
-/// A late result against a node that navigated away drops explicitly.
 #[test]
 fn superseded_node_drops_the_late_result() {
     let mut canvas = Canvas::new();
@@ -67,8 +60,6 @@ fn superseded_node_drops_the_late_result() {
     assert_ne!(n.title, "Stale", "the stale title never landed");
 }
 
-/// The pending table keeps same-address requests distinct and never
-/// guesses at an unmatched answer.
 #[test]
 fn pending_table_correlates_and_refuses_to_guess() {
     let (a, b) = (Uuid::new_v4(), Uuid::new_v4());

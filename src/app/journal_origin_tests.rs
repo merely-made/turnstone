@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Full-host controls for graph capture and session-bound behavior delivery.
 use super::*;
 use crate::host_journal::{RuntimeOrigin, restore_table};
 use kernel::graph::RelationClaim;
@@ -84,7 +80,6 @@ fn equal_resource_and_surface_ids_cannot_transfer_scopes_across_runtimes() {
         "a foreign resource edit cannot wake even a root watch"
     );
     record_resource(&app, origin_a, resource_a);
-    // The active canvas is B, but A's loaded authority still projects A's graph.
     assert!(
         app.behavior_execution_origin().is_none(),
         "execution is refused while its legacy lane names B"

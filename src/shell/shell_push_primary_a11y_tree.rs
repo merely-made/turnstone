@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[path = "shell_uxtree_snapshot.rs"]
@@ -47,7 +44,6 @@ impl Shell {
             guests,
             admissions,
         } = self.projected_a11y_tree_in(plan);
-        // Publish the current painted menu from retained chrome.
         let chrome_root = uxtree::node_id_for_path("turnstone/chrome");
         let mut chrome_focus = None;
         for (id, node, source, generation, focused) in
@@ -78,9 +74,6 @@ impl Shell {
                 continue;
             };
             let id = uxtree::node_id_for_path(&format!("turnstone/doc/{node}"));
-            // Retire the former structural outline as well as its root's
-            // child-list. The OS must not receive orphan outline nodes beside
-            // the real native subtree.
             let mut pending = tree
                 .nodes
                 .iter()
@@ -132,8 +125,6 @@ impl Shell {
             }
             visible.push(node);
         }
-        // An open host editor owns keyboard focus even while a document
-        // remains the selected graph content behind it.
         let published: std::collections::HashSet<_> =
             tree.nodes.iter().map(|(id, _)| *id).collect();
         focus = frame_keys::accessibility_focus(
@@ -142,17 +133,8 @@ impl Shell {
             focus,
         )
         .filter(|id| published.contains(id));
-        // Some app routes outlive their optional projected nodes. A route
-        // becomes available to the platform only while its node is published.
         routes.retain(|id, _| published.contains(id));
         let mut update = tree.to_tree_update(focus);
-        // Narrator refuses to walk past a node without a bounding rectangle:
-        // UIA treats boundless elements as off-screen, so the tree served
-        // without these read as "three buttons, the omnibar, then nothing".
-        // Contributed retained DOM nodes already carry exact pane-translated
-        // fragment bounds. App-authored structural nodes do not yet, so only
-        // those boundless nodes claim the window's extent: coarse geometry,
-        // correct names and structure, without overwriting precise surfaces.
         let bounds = accesskit::Rect {
             x0: 0.0,
             y0: 0.0,
@@ -193,9 +175,6 @@ impl Shell {
         let frame = self.primary_a11y_frame(override_placements, plan);
         let projected = std::time::Instant::now();
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
-        // Local retained guests have complete snapshots and admissions in
-        // this frame. Foreign suppliers own additional mount and retirement
-        // state, so transitions involving them always reach the publisher.
         let reusable = ordinary_publication
             && frame.placements.is_empty()
             && self.a11y_surface_layout.is_empty()
@@ -309,9 +288,6 @@ impl Shell {
         )
     }
 
-    /// Drain assistive actions queued by the platform thread and lower each
-    /// through the route table. Runs on the main thread, woken by the same
-    /// proxy the actors use.
     pub(super) fn drain_a11y_actions(&mut self) {
         self.drain_surface_accessibility();
         for lens in self.lens_windows.values_mut() {
@@ -333,8 +309,6 @@ impl Shell {
             );
         }
         for (window, queue, queued) in requests {
-            // Activation can change on the platform thread before another
-            // event frame has reset the source forest and queued bindings.
             let same_activation = match window {
                 None => self
                     .a11y_adapter
@@ -527,8 +501,6 @@ impl Shell {
             self.request_redraw();
             return;
         }
-        // App-only routes are activation routes. A reader moving focus
-        // across them must not perform their default action.
         if request.action != accesskit::Action::Click {
             return;
         }
@@ -546,11 +518,6 @@ impl Shell {
         self.request_redraw();
     }
 
-    /// Run a scenario `script` step through the Piccolo control lane and lower
-    /// its Actions through the same `act` spine a keypress takes — the
-    /// automation runner of the "one description, two runners" pair. Without
-    /// the `piccolo` feature the step is an honest, attributable failure
-    /// rather than a silent skip.
     #[cfg(feature = "lua")]
     pub(super) fn run_scenario_script(&mut self, source: &str) {
         match crate::script::run_control(&self.app, source, 5000) {
@@ -578,14 +545,6 @@ impl Shell {
         });
     }
 
-    /// Advance the self-drive scenario one step after each rendered frame.
-    /// Steps lower to Actions through the same spine as a keypress; a Done
-    /// tick writes the sentinel and exits without an implicit session save.
-    /// Explicit product actions, including Settings Apply, retain their normal
-    /// persistence behavior; acceptance runs use an isolated profile.
-    /// Write the shared driver's outcome in turnstone's `scenario.done` format
-    /// (first line `RESULT ok`/`RESULT fail`, then the log), so the same headed
-    /// harness that waits on the turnstone driver reads a shared run identically.
     pub(super) fn write_shared_done(&mut self, outcome: &taproot::Outcome) {
         let mut outcome = outcome.clone();
         self.main_receipt.qualify(&mut outcome);

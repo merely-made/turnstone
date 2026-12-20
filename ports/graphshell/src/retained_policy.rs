@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Painted input ownership and paging for the retained Graphshell presenter.
-
-/// A painted UI rectangle: left, top, width, height.
 pub type Rect = (f32, f32, f32, f32);
 
-// These classes belong to retained panels which keep their host input even
-// when they overlap the graph. Read painted rectangles rather than layout or
-// browser mirror bounds; inspectors can have multiple visible instances.
 const OVERLAY_CLASSES: &[&str] = &[
     "tools-overlay",
     "tree-tools",
@@ -23,7 +11,6 @@ const OVERLAY_CLASSES: &[&str] = &[
     "tree-rules",
 ];
 
-/// Collect every painted instance of each retained input owner.
 pub fn painted_overlays<I: IntoIterator<Item = Rect>>(
     mut painted: impl FnMut(&str) -> I,
 ) -> Vec<Rect> {
@@ -37,12 +24,10 @@ fn inside((left, top, width, height): Rect, (x, y): (f32, f32)) -> bool {
     x >= left && y >= top && x < left + width && y < top + height
 }
 
-/// Test painted bounds with the same half-open law used for graph ownership.
 pub fn contains_point(rect: Rect, at: (f32, f32)) -> bool {
     inside(rect, at)
 }
 
-/// Return graph-local coordinates only where the graph owns the point.
 pub fn graph_point(graph: Option<Rect>, overlays: &[Rect], at: (f32, f32)) -> Option<(f32, f32)> {
     let graph = graph?;
     if !inside(graph, at) || overlays.iter().any(|rect| inside(*rect, at)) {
@@ -51,7 +36,6 @@ pub fn graph_point(graph: Option<Rect>, overlays: &[Rect], at: (f32, f32)) -> Op
     Some((at.0 - graph.0, at.1 - graph.1))
 }
 
-/// Keep a selected page within the newly computed matrix on both axes.
 pub fn clamp_comparison_page(
     (column, row): (usize, usize),
     columns: usize,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -24,7 +21,7 @@ fn micron_form_refuses_submission_after_source_address_changes() {
         source.len(),
     );
     app.update(Action::ComposeFocusedMicronForm);
-    app.update(Action::OmnibarCommit); // field -> confirm
+    app.update(Action::OmnibarCommit);
     app.update(Action::OmnibarInsert("send".into()));
     let graph = app.graph_runtimes.graph_containing_member(node).unwrap();
     assert!(
@@ -336,17 +333,12 @@ fn micron_form_rejects_refreshed_source_before_send_and_on_reply() {
     }
 }
 
-/// The founding vocabulary through the omnibar: every `Begin*` opens the
-/// prompt its label promises, Enter commits the typed line into the paired
-/// action, Escape leaves the session exactly as it was, and a row offered in
-/// the wrong situation refuses out loud instead of lowering an effect.
 #[test]
 fn place_founding_prompts_commit_escape_and_refuse() {
     use crate::ui::{OmnibarMode, PlacePrompt};
 
     let mut app = App::test_stub();
 
-    // A personal session is offered the three rows it can act on.
     let labels: Vec<String> = app
         .available_actions()
         .into_iter()
@@ -362,7 +354,6 @@ fn place_founding_prompts_commit_escape_and_refuse() {
         );
     }
 
-    // Found: prompt, type, commit.
     app.update(Action::BeginFoundPlace);
     assert!(app.omnibar.open);
     assert_eq!(
@@ -382,7 +373,6 @@ fn place_founding_prompts_commit_escape_and_refuse() {
     ));
     assert!(!app.omnibar.open, "commit closes the bar");
 
-    // A refused founding leaves no place at all, and says so.
     let generation = app.place.generation().unwrap();
     app.apply_update(Update::PlaceFounded {
         session,
@@ -395,7 +385,6 @@ fn place_founding_prompts_commit_escape_and_refuse() {
         crate::observe::AppEvent::PlaceRefused(reason) if reason.contains("disk full")
     )));
 
-    // Escape cancels without lowering anything.
     app.place = crate::place::PlaceState::Personal;
     app.update(Action::BeginJoinPlaceFile);
     assert_eq!(app.omnibar.mode, OmnibarMode::Place(PlacePrompt::Join));
@@ -403,7 +392,6 @@ fn place_founding_prompts_commit_escape_and_refuse() {
     assert!(!app.omnibar.open);
     assert_eq!(app.omnibar.mode, OmnibarMode::Address);
 
-    // Reading is a shell effect, and the kind is named by the prompt.
     assert_eq!(
         app.update(Action::JoinPlaceFile {
             path: "invite.json".into()
@@ -423,7 +411,6 @@ fn place_founding_prompts_commit_escape_and_refuse() {
         }]
     );
 
-    // The place-side rows refuse a personal session rather than pretending.
     for action in [
         Action::BeginExportPlaceCard,
         Action::BeginInviteToPlace,

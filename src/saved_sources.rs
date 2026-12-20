@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! App-owned identities and projections for private saved source documents.
-//!
-//! Admission is supplied by the current session's live node facets. This
-//! module never enumerates the backing store to discover candidate sources.
-
 use serde::{Deserialize, Serialize};
 
 pub const ENGINE_ID: &str = "turnstone.saved-source";
@@ -22,13 +11,11 @@ pub struct Key {
 }
 
 impl Key {
-    /// The versioned store identity is distinct from legacy LocalOnly evidence.
     pub fn is_sealed(&self) -> bool {
         self.annotation_manifest.starts_with("sealed-v1:")
     }
 }
 
-/// An exact, acknowledged Keep operation eligible for structured validation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptSource {
     pub key: Key,
@@ -47,7 +34,6 @@ pub struct Admission {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Content {
-    /// Read on exact open under current custody. Never exported with the text projection.
     #[serde(skip)]
     pub(crate) edition: Option<std::sync::Arc<crate::peer_edition::Replay>>,
     pub title: String,
@@ -79,9 +65,6 @@ pub struct Target {
     pub selector: Option<Selector>,
 }
 
-/// Clip the exact canonical version and scalar range already held by the
-/// private reader. Its bytes are a derived observed representation, never a
-/// fabricated raw HTTP response. Knot owns their subsequent retention.
 pub fn clip(content: &Content, target: &Target) -> Result<inker::DocumentClip, String> {
     let quote = validate_selector(content, target)?
         .ok_or("Choose an exact saved passage before clipping to a research note.")?;
@@ -111,8 +94,6 @@ pub fn clip(content: &Content, target: &Target) -> Result<inker::DocumentClip, S
     })
 }
 
-/// Validate the exact content revision and optional scalar selector, returning
-/// the selected quote when one is present.
 pub fn validate_selector(content: &Content, target: &Target) -> Result<Option<String>, String> {
     let actual = eidetic::Hash::of(content.text.as_bytes()).to_string();
     if actual != content.text_hash || target.text_hash != content.text_hash {
@@ -128,7 +109,6 @@ pub fn validate_selector(content: &Content, target: &Target) -> Result<Option<St
     Ok(Some(chars[selector.start..selector.end].iter().collect()))
 }
 
-/// Build the internal saved-source address used as persisted graph-view intent.
 pub fn address(target: &Target) -> Result<String, String> {
     let (kind, annotation_id) = match target.key.annotation_manifest.strip_prefix("sealed-v1:") {
         Some(id) => ("sealed-v1/", id),
@@ -162,7 +142,6 @@ pub fn address(target: &Target) -> Result<String, String> {
     }
 }
 
-/// Parse only the canonical internal saved-source address form.
 pub fn parse_address(value: &str) -> Result<Option<Target>, String> {
     if !value.starts_with("mere://saved-source") {
         return Ok(None);
@@ -255,9 +234,6 @@ fn parse_hex_hash(hex: &str) -> Result<eidetic::Hash, String> {
         .map_err(|_| "saved source hash is malformed".into())
 }
 
-// Keep each display paragraph well below a shaper's 16-bit glyph counters.
-// This is presentation segmentation only: hashes and selectors keep using the
-// complete canonical stream, and concatenating the parts reproduces every byte.
 const DISPLAY_BLOCK_BYTES: usize = 4096;
 fn display_parts(mut text: &str) -> Vec<&str> {
     let mut parts = Vec::new();
@@ -282,9 +258,6 @@ fn display_parts(mut text: &str) -> Vec<&str> {
     parts
 }
 
-/// Lower an already admitted canonical text version into the shared document
-/// packet. The original URL is represented as an explicit link and is never
-/// used as the document address, so opening this packet cannot fetch it.
 pub fn document(content: &Content, target: &Target) -> Result<inker::EngineDocument, String> {
     let selected = validate_selector(content, target)?;
     let internal_address = address(target)?;

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SurfaceProducer for TurnstoneScryProducer {
@@ -30,8 +27,6 @@ impl SurfaceProducer for TurnstoneScryProducer {
 
     fn send_pointer_input(&mut self, ev: PointerEvent) -> Result<(), SurfaceError> {
         if ev.pointer_type == PointerType::Mouse {
-            // WebView2 SendPointerInput accepts touch and pen only. Bypass
-            // Inker's older MouseEvent shape, which lacks modifiers and Leave.
             let input = mouse_pointer_input(&ev)?;
             tracing::debug!(target: "turnstone::scry_input", ?input, "begin native mouse delivery");
             let result = self
@@ -91,8 +86,6 @@ impl SurfaceProducer for TurnstoneScryProducer {
         self.inner.apply_settings(settings)
     }
 
-    // Rehosting would move the private capture HWND into a product window or
-    // fail while the root is shared. Retain the trait's explicit refusal.
     fn as_web_surface(&mut self) -> Option<&mut dyn WebSurface> {
         Some(self)
     }

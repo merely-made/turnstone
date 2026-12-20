@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Ask a member's worker to prepare a visit to the founder's document.
-/// The prepared dial is dropped unopened: only the answer matters here.
 pub(super) fn visit(
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
     updates: &std::sync::mpsc::Receiver<Update>,

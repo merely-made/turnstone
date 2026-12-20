@@ -1,24 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A place graph's Reticulum contact (persona document D99, D101).
-
 use graphshell_host::invitation::Contact;
 
 use crate::place::SharedContainerId;
 
-/// What a saved version 1 contact is answered with (persona document D99).
 pub const EXCHANGE_AGAIN: &str =
     "this Reticulum contact predates device documents (version 1) and is refused; exchange contacts again";
 
 const CONTACT_VERSION: u16 = 2;
 
-/// Out-of-band routing hint and the device as its documents show it
-/// (persona document D99, D101). The per-place carrier helps locate the
-/// peer; the documents give its persona, which read admission checks
-/// against the place's retained membership, and the carrier listed under
-/// [`RETICULUM_NOISE_LABEL`](crate::place::lanes::RETICULUM_NOISE_LABEL),
-/// which signs the Noise handshake.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "ContactRecord", into = "ContactRecord")]
 pub struct ReticulumGraphContact {
@@ -26,7 +14,6 @@ pub struct ReticulumGraphContact {
     noise: Contact,
 }
 
-/// A contact as exchanged. A version 1 record is read only to be refused.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContactRecord {
@@ -70,7 +57,6 @@ impl From<ReticulumGraphContact> for ContactRecord {
 }
 
 impl ReticulumGraphContact {
-    /// Build this profile's contact for exchange with an enrolled peer.
     pub fn for_graph(
         identity: &dyn crate::place::lanes::PlaceIdentity,
         container: SharedContainerId,
@@ -84,12 +70,10 @@ impl ReticulumGraphContact {
         })
     }
 
-    /// The persona whose device this is.
     pub fn root(&self) -> [u8; 32] {
         self.noise.root()
     }
 
-    /// The carrier the device lists under `reticulum`: its Noise key.
     pub(super) fn noise_peer(&self) -> [u8; 32] {
         self.noise.peer()
     }

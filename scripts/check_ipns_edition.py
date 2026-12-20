@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Verify three native Turnstone scenario receipts and their rendered fixture colors."""
 import argparse
 import json
 from pathlib import Path
 
 from PIL import Image
 
+CLI_DESCRIPTION = """Verify three native Turnstone scenario receipts and their rendered fixture colors."""
+
 
 def check(root, seed, offline, current):
-    # Fixture colors are unique to its stylesheet and to pixels decoded from its PNG.
     colors = {"A": ((118, 82, 209), (29, 203, 173)), "B": ((230, 133, 32), (231, 74, 119))}
     report = {}
     pids = set()
@@ -29,8 +29,6 @@ def check(root, seed, offline, current):
         if edition == "A":
             assert max(counts["B"]) == 0, (run, counts)
         elif max(counts["A"]):
-            # The kept pane can remain beside the current version. Verify both
-            # resources in each pane, with no overlap between their columns.
             assert min(counts["A"]) > 1000, (run, counts)
             columns = {key: set() for key in colors}
             palette = {color: key for key, pair in colors.items() for color in pair}
@@ -52,7 +50,7 @@ def check(root, seed, offline, current):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("receipt_directory", type=Path)
     parser.add_argument("seed")
     parser.add_argument("offline")

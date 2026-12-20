@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
 
-"""Build and package the read-only viewer, enforcing R157's delivery caps.
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+CLI_DESCRIPTION = """Build and package the read-only viewer, enforcing R157's delivery caps.
 
 The viewer ships one artifact, `webgl2/` (the WebGL2 presenter, built without
 Classic Vello), to every browser, and `mount.js` loads it whatever the browser's
@@ -17,73 +20,28 @@ The physics Worker module (`physics/`, one for both routes) is built beside
 them and held to its own cap.
 """
 
-import argparse
-import gzip
-import hashlib
-import json
-import os
-from pathlib import Path
-import subprocess
 
-
-# R157's caps. Mark amended the Wasm cap to 3,460,300 B (3.30 MiB) on
-# 2026-10-15, to 3,670,016 B (3.50 MiB) on 2026-10-16, to 5,242,880 B
-# (5.00 MiB) on 2026-11-07, ruled "Ratchet down" the same day (4,194,304 B,
-# 4.00 MiB, applied to each route artifact), and, on 2026-11-08, "Fix the
-# reading, then flip": 3,670,016 B (3.50 MiB) now, once the viewer's main module
-# left the engine behind (the Worker module holds it). The ratchet schedule is in
-# the Graphshell host plan, T7: 3.25 MiB when the remaining stages land, applied
-# only after it measures green in both build modes (the same source built to
-# different sizes by checkout path; Genet d634ee0c485 removed the duplicate, and
-# both routes build without genet-livery's table layout, which the viewer never
-# uses).
-# The physics Worker module (`physics/`, loaded lazily into a Web Worker by
-# `physics/worker.js`, not part of a route's first load) has its own cap: 0.625
-# MiB, set from its first measurement (2026-11-08, both checkout paths: 493,109 B
-# gzip6 and 491,246 B gzip9, 75% of the cap).
 CAPS = {"wasm": 3670016, "glue": 20480, "mount": 8192, "history": 131072,
         "physics": 655360}
-# Artifact name -> the viewer crate's features for that artifact. The
-# viewer is engine-free: the force engine (rapier and `seiche`'s simulation) is
-# not linked into the route artifact, whose physics is a transport to the Worker
-# module (`physics/`), the only place the engine is. `physics-worker-default`
-# makes the Worker the default backend; with no engine in the page there is
-# nothing else to ask for (`?physics=inline` is ignored with a console warning).
 ARTIFACTS = {
     "webgl2": ["presentation-webgl2", "without-table-layout",
                "physics-worker-default"],
 }
-# The opt-in comparison route (`--with-webgpu`): the WebGPU presenter with Classic
-# Vello, for frame-time and visual comparison against the one shipped artifact.
-# It is not what ships (the 2026-11-08 ruling, T7) and `mount.js` loads it only on
-# an explicit `?render_backend=webgpu`.
 WEBGPU_COMPARISON = {
     "webgpu": ["presentation-webgpu", "without-table-layout", "physics-worker-default"],
 }
-# The explicit opt-in (`--with-engine`): the engine linked into the route
-# artifact, so a page can run its physics in process (`?physics=inline`), as the
-# viewer did before 2026-11-08. It is bigger (about 0.4 MB gzip) and exists for
-# comparison and as the inline fallback; it is not what ships.
 ENGINE = ["physics-engine"]
 
 
-# Binaryen's size pass over each bound module (`--wasm-opt`, from the pinned
-# scripts/package-lock.json). The features match what rustc 1.99 emits for
-# wasm32-unknown-unknown, so the pass rewrites nothing it cannot read.
 WASM_OPT_FLAGS = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
                   "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types",
                   "--enable-multivalue"]
 
 
-# The read-only viewer ships no pattern-constrained forms, so Genet links no
-# regex engine for it (`genet_no_form_patterns`, about 115 KB gzip). Appended to
-# the web port's configured target rustflags, or to CARGO_ENCODED_RUSTFLAGS when
-# a caller replaces those.
 VIEWER_CFG = ["--cfg", "genet_no_form_patterns"]
 
 
 def viewer_rustflags():
-    """The environment and extra cargo arguments that add VIEWER_CFG once."""
     env = dict(os.environ)
     encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
     if encoded is not None:
@@ -94,7 +52,6 @@ def viewer_rustflags():
 
 
 def optimize(args, wasm):
-    """Run wasm-opt over a bound module in place, when the build asks for it."""
     if not args.wasm_opt:
         return None
     command = [args.wasm_opt, *WASM_OPT_FLAGS, str(wasm), "-o", str(wasm)]
@@ -103,8 +60,6 @@ def optimize(args, wasm):
 
 
 def build_physics_worker(args, web, target, out, assets, commands):
-    """Build the physics Worker's wasm (seiche's engine, no actor) and package it
-    with `physics/worker.js` as `<out>/physics/`, beside the route artifacts."""
     command = [args.cargo, "build", "--profile", "viewer",
                "-p", "graphshell-physics-worker", "--target", "wasm32-unknown-unknown",
                "--target-dir", str(target), "-j1"]
@@ -132,7 +87,6 @@ def build_physics_worker(args, web, target, out, assets, commands):
 
 
 def measure_assets(assets):
-    """Check both reproducible gzip9 and ordinary gzip6 delivery sizes."""
     rows = {}
     for name, path in assets.items():
         data = path.read_bytes()
@@ -153,7 +107,7 @@ def require_budget(rows):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--cargo", default="cargo")
     parser.add_argument("--wasm-bindgen", default="wasm-bindgen")

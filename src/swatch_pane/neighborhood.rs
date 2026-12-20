@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A read-only projection of links observed in the graph's current HTML sources.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 mod extraction;
@@ -44,9 +39,6 @@ const MAX_NEIGHBORS: usize = 16;
 const MAX_SOURCES: usize = 32;
 const MAX_EVIDENCE_ROWS: usize = 32;
 
-/// Leave pointer space for spokes between the node buttons. Their square
-/// targets sit above the edge targets, so the larger axis separation is what
-/// determines whether a spoke's midpoint clears both endpoints.
 pub(super) fn fit_node_targets(swatch: &mut cambium::GraphCanvasSwatch<Uuid, NodeState>) {
     const NODE_TARGET: f32 = 44.0;
     const EDGE_CLEARANCE: f32 = 12.0;

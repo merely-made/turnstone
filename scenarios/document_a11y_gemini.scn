@@ -1,4 +1,3 @@
-# Run the document_a11y fixture server, port configurable through the environment.
 settle 30
 key escape
 open gemini://127.0.0.1:${TURNSTONE_A11Y_GEMINI_PORT}/capsule.gmi

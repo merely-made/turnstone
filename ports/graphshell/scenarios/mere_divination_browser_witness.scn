@@ -1,5 +1,3 @@
-# Same admitted resident mere, after native Graphshell saved its own Grid view.
-# The browser is joined through c4_webrtc_host --endpoint resident-mere.
 settle 3
 wait
 assert snap mere-status == open

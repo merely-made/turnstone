@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
@@ -205,8 +202,6 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
         },
     )
     .attr("style", "white-space: normal; overflow-wrap: anywhere;");
-    // Bind the offered source, rather than consulting the possibly retargeted
-    // pane when a queued activation is finally delivered.
     let source_target = state.source_target.clone();
     let source_label = source_target
         .as_ref()

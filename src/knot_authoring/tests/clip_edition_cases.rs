@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use gemot_site::address::KnotAddress;
 use gemot_site::clip::{clip_address, open_clip, republish};
 use gemot_site::editions::{self, EditionWriter, SigningKey};

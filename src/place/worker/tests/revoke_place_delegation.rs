@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Withdraw the seeded delegation on the retained Gemot lane.
 pub(super) fn revoke_place_delegation(
     directory: &Path,
     binding: &PlaceBindingV1,

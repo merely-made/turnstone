@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Restore the workbench tiling, pruned to `present` (the live graph's
-/// members, so a tile whose node vanished between sessions collapses away).
-/// A missing or corrupt sidecar starts on an empty workbench.
 pub fn load_workbench(
     data_root: &Path,
     present: &std::collections::HashSet<uuid::Uuid>,

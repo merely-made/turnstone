@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host facet edits routed through the graph's recorded delta spine.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use periplus::FacetId;
@@ -59,8 +54,6 @@ pub(crate) fn edit_graph_facets<R>(
         return Ok(result);
     }
 
-    // Validate the complete edit before touching the owner graph. The live
-    // application below replays the same deltas through its recorder.
     let mut candidate = graph.clone();
     candidate.set_recorder(None);
     for delta in &deltas {
@@ -79,8 +72,6 @@ pub(crate) fn edit_graph_facets<R>(
             ));
         }
     }
-    // The checked complete sidecar boundary also carries graph-container
-    // facets whose key is a session GraphId rather than a member node id.
     graph
         .install_facets(after)
         .map_err(|error| format!("owner graph refused facet store: {error}"))?;

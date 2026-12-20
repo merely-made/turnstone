@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, VecDeque};
 
 use apparatus_core::{
@@ -51,8 +45,6 @@ pub struct ReactiveObservationStats {
     pub renderer_coverage_gaps: u64,
 }
 
-/// Fixed scope of actual renderer calls represented by the stage events.
-/// These events cover Settings pane scenes and outer-frame resources only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RendererCoverageScope {
@@ -113,7 +105,6 @@ impl ReactiveIngress {
         if receiver.run_id() != run {
             return Err(ReactiveAttachError::WrongRun);
         }
-        // Exclude gaps accumulated by earlier runs on this UI thread.
         self.render_gap_base = crate::reactive_render::coverage_gaps();
         self.boot_id = Some(expected_boot.clone());
         self.receiver = Some(receiver);

@@ -1,5 +1,3 @@
-# R1 headed source-keep acceptance seed. Uses the visible Inspector control,
-# keyboard command search, and the semantic action catalog. FRESH profile.
 settle 5
 key escape
 
@@ -19,7 +17,6 @@ assert row URL: ${TURNSTONE_R1_FIXTURE_URL}/A
 assert node role:button Save source and keep
 capture 00_A_inspector_ready
 
-# Ordinary pointer activation on the source-bound Inspector control.
 click-row Save source and keep
 wait-row 600 Source save: Saved
 assert row Saved captures: 1
@@ -28,9 +25,6 @@ assert event source-document-captured
 capture 01_pointer_saved_A
 record-source-captures 01_pointer_saved_A
 
-# The Inspector is opened in A's per-context source after B already exists.
-# Keyboard activation goes through the ordinary action catalog while that
-# Inspector context is active.
 assert row URL: ${TURNSTONE_R1_FIXTURE_URL}/A
 omnibar actions
 type Save source and keep
@@ -43,16 +37,12 @@ assert row Kept: yes
 capture 02_keyboard_saved_A
 record-source-captures 02_keyboard_saved_A
 
-# Immediate semantic activation through the same offered Inspector action.
 act Save source and keep
 wait-row 600 Source save: Saved
 assert row Saved captures: 3
 capture 03_semantic_saved_A
 record-source-captures 03_semantic_saved_A
 
-# Queue the exact action offered for A, move the graph cursor to existing B,
-# then deliver it. The graph's selected member is B while the request must
-# still retain the Inspector's offered A owner.
 queue-act Save source and keep
 select-graph-member none
 select-graph-member ${TURNSTONE_R1_FIXTURE_URL}/B
@@ -63,8 +53,6 @@ assert focused /B
 capture 04_bound_A_saved_with_cursor_B
 record-source-captures 04_bound_A_saved_with_cursor_B
 
-# Keep the exact offered Action while the target walks A -> B -> A. Delivery
-# must revalidate the original source admission after the retarget interval.
 open ${TURNSTONE_R1_FIXTURE_URL}/A
 wait 1800
 queue-act Save source and keep
@@ -78,8 +66,6 @@ assert row Saved captures: 4
 capture 05_ab_a_refused
 record-source-captures 05_ab_a_stale_action
 
-# Replace the fetched document at A's exact address, then revisit A. No
-# manifest is admitted until the ordinary explicit action runs again.
 queue-act Save source and keep
 open ${TURNSTONE_R1_FIXTURE_URL}/swap-a
 wait 1800
@@ -98,7 +84,6 @@ wait-row 600 Source save: Saved
 assert row Saved captures: 5
 record-source-captures 07_replaced_A_explicitly_saved
 
-# An ordinary visit contributes address/title history but no retained body.
 open ${TURNSTONE_R1_FIXTURE_URL}/X
 wait 1800
 assert focused /X

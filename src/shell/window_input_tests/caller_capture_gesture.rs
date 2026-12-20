@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn caller_capture_gesture(window: u64) {
@@ -8,7 +5,6 @@ pub(super) fn caller_capture_gesture(window: u64) {
     assert!(f.press(0, inker::MouseButton::Left).1.handled);
     f.assert_a_custody();
     let plan = f.plan();
-    // Actual movement over B stays captured by A and leaves host focus alone.
     let position = f.position(1);
     assert!(
         native_mouse_input(

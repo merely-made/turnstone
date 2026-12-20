@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Exercise the installed extension's in-flight edit handover in headed browsers.
-
-Call scenario(browser, url, receipt, out, *, helpers) from a browser harness
-with a fresh installed profile. For a standalone run, pass --out.
-"""
-
 import argparse
 import base64
 from datetime import datetime, timezone
@@ -22,12 +11,16 @@ import tempfile
 import traceback
 import uuid
 
+CLI_DESCRIPTION = """Exercise the installed extension's in-flight edit handover in headed browsers.
+
+Call scenario(browser, url, receipt, out, *, helpers) from a browser harness
+with a fresh installed profile. For a standalone run, pass --out.
+"""
+
 
 LOCK = "graphshell.local-profile.writer.v1"
 BUSY = "That view has a change being saved or awaiting retry. Finish it there first."
 
-# Forward real product transactions unchanged and observe their lifecycle.
-# Install in the writer only, after mount and before submitting the edit.
 WATCH_WRITES = """(() => {
   const writes = globalThis.handoverWrites = [];
   const transaction = IDBDatabase.prototype.transaction;
@@ -40,7 +33,6 @@ WATCH_WRITES = """(() => {
       tx.addEventListener("complete", () => { write.outcome = "complete"; });
       tx.addEventListener("abort", () => { write.outcome = "abort"; });
       for (const type of ["success", "error"]) {
-        // Request errors bubble. Successes are observable on the capture path.
         tx.addEventListener(type, event => write.requests.push(event.type), true);
       }
     }
@@ -49,9 +41,6 @@ WATCH_WRITES = """(() => {
   return true;
 })()"""
 
-# An overlapping native readwrite transaction queues the writer's real save.
-# Keep it active with read requests. Releasing stops the pump and lets the
-# browser commit this read-only workload and run the queued save normally.
 BARRIER = """(() => {
   const barrier = globalThis.handoverBarrier = {phase: "opening", reads: 0, release: false};
   const open = indexedDB.open("graphshell-local-v1");
@@ -91,7 +80,6 @@ WATCH_FOLLOWER = """(() => {
 
 
 def scenario(browser, url, receipt, out, *, helpers):
-    """Run the live two-tab gate. Caller owns launch, receipt and restart."""
     h = helpers
     receipt.update(
         scenario="follower-edit-in-flight-handover",
@@ -231,7 +219,6 @@ def scenario(browser, url, receipt, out, *, helpers):
     outcomes = [msg["type"] for msg in messages if msg["type"] in ("busy", "released")]
     h.require(outcomes == ["busy", "released"], f"Unexpected handover responses: {outcomes}")
     screenshot("handover-complete")
-    # A newly loaded hidden page may mount without a presentation frame.
     browser.activate(writer)
     demoted = h.observe(browser, writer, "old_writer_visible_reread",
                         lambda s: h.ready(s, "follower", "visible")
@@ -245,7 +232,6 @@ def scenario(browser, url, receipt, out, *, helpers):
 
 
 def qualify(name, package, out, marker, *, helpers):
-    """Run a disposable browser/profile and verify the edit after process restart."""
     h = helpers
     out.mkdir()
     app = h.CHROME if name == "chrome" else h.FIREFOX
@@ -300,7 +286,7 @@ def qualify(name, package, out, marker, *, helpers):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--browser", choices=["chrome", "firefox", "both"], default="both")
     parser.add_argument("--marker", type=Path, default=Path("/tmp/mere-extension-ready"))

@@ -1,6 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 .grid { font-size: var(--turnstone-grid-font-size); }
 .grid-header-cell { font-size: var(--turnstone-grid-header-cell-font-size); padding: var(--turnstone-grid-header-cell-padding); white-space: nowrap; overflow: hidden; }
 .grid-cell { padding: var(--turnstone-grid-cell-padding); white-space: nowrap; overflow: hidden; }

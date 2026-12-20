@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -139,8 +136,6 @@ fn worker_exact_collection_version_returns_only_its_ready_capture() {
             version: requested,
         }]
     );
-    // Same-handle refresh and a complete release/reopen retain the exact
-    // chosen version before exposing the first snapshot.
     worker.command(PlaceWorkerCommand::Resync {
         session,
         generation: 1,
@@ -223,7 +218,6 @@ fn worker_collection_save_failure_keeps_the_previous_scope() {
         updates.recv_timeout(ANSWER).unwrap(),
         Update::PlaceOpened { result: Ok(_), .. }
     ));
-    // Replacing a directory with a file must fail on every supported host.
     std::fs::create_dir(directory.join(crate::session::PLACE_COLLECTION_FILE)).unwrap();
     worker.command(PlaceWorkerCommand::SetCollection {
         session,

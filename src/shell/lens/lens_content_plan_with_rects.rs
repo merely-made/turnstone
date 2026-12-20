@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn lens_content_plan_with_rects(
@@ -67,8 +64,6 @@ pub(super) fn lens_content_plan_with_rects(
             } else if let PaneContent::Tile(m) = content
                 && contents.contains_key(&m)
             {
-                // A torn-out tile: the pinned pane composites its live
-                // session as this window's content surface.
                 (SurfaceKind::Content(m), *rect)
             } else {
                 (SurfaceKind::Pane(*id), *rect)
@@ -86,10 +81,6 @@ pub(super) fn lens_content_plan_with_rects(
             .iter()
             .map(|(index, rect)| (SurfaceKind::Divider(*index), *rect)),
     );
-    // Workbench tiles in a LENS (rung-7 depth: content tiles follow the
-    // pane): when the workbench pane tore out to this window, its cells'
-    // live tiles compose as content surfaces at their body rects — the
-    // same walk the primary plan does, at the lens pane's rect.
     let workbench_pane = pane_rects
         .iter()
         .find(|(id, _)| {

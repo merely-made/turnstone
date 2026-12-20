@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Window state belongs to a producer admission, never just the node UUID.
 use super::content_pool::{ContentKey, NodeDocuments};
 use crate::surface::{FocusTarget, Rect, SurfaceId};
 use inker::{SurfaceError, SurfaceImeEvent};
@@ -26,8 +22,6 @@ pub(super) struct HostState {
 
 impl HostState {
     pub(super) fn navigation_started(&mut self) {
-        // The editor belongs to the retiring document. Do not send the new
-        // document a cancel for an input it never received.
         self.composing = false;
         #[cfg(all(feature = "weld", any(windows, target_os = "macos")))]
         {
@@ -51,8 +45,6 @@ impl HostState {
 }
 
 impl NodeDocuments {
-    /// Use the union of the primary and lens plans. A shared page has one
-    /// viewport: its focused appearance takes precedence, then plan order.
     pub(super) fn sync_hosted(
         &mut self,
         plan: &[(SurfaceId, pelt_core::PeltPlacement<ContentKey>)],
@@ -62,9 +54,6 @@ impl NodeDocuments {
                 continue;
             };
             let state = self.hosted.entry(node).or_default();
-            // Pelt otherwise marks every surface pending on every document
-            // turn, including turns in a different window. The direct mailbox
-            // clock below polls producers independently of scene construction.
             if !state.direct && content.cue_surface().is_none() {
                 state.direct = true;
                 content.set_surface_frame_signal(std::sync::Arc::new(
@@ -125,9 +114,6 @@ impl NodeDocuments {
         }
     }
 
-    /// One viewport and one destructive mailbox read per direct producer.
-    /// The placement chosen for scale owns geometry too. A repaint, especially
-    /// one in another window, must not resize the page or steal a frame.
     pub(super) fn acquire_direct(
         &mut self,
         node: Uuid,
@@ -242,7 +228,6 @@ impl NodeDocuments {
             .surface_producer_mut()?
             .poll_ime_composition()?
             .bounds;
-        // Only the placement origin is logical. CEF reports physical bounds.
         Some(Rect::new(
             origin.0 + bounds.x as f32,
             origin.1 + bounds.y as f32,
@@ -252,8 +237,6 @@ impl NodeDocuments {
     }
 }
 
-/// A URL-only notification has no right to navigate a privileged address
-/// (including private saved sources or local files).
 pub(super) fn web_link(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|u| {
         matches!(u.scheme(), "https" | "http") && u.username().is_empty() && u.password().is_none()
@@ -267,8 +250,6 @@ impl super::Shell {
         point: Option<(f64, f64)>,
         url: Option<String>,
     ) {
-        // Never steal a host editor, or trust the current keyboard modifiers
-        // as evidence of a gesture on an earlier asynchronous navigation.
         if self.app.omnibar.open
             || self.app.document_find.open
             || self.app.user_agent_decision.is_open()
@@ -305,7 +286,6 @@ impl super::Shell {
                 (p.rect.y * scale + y as f32).clamp(0., self.height as f32),
             )
         } else {
-            // The command palette lives on the primary window.
             (self.width as f32 * 0.5, self.height as f32 * 0.5)
         };
         self.act(crate::action::Action::OmnibarOpenAt { at, link });
@@ -313,8 +293,6 @@ impl super::Shell {
 }
 
 impl super::Shell {
-    /// A poll is not a repaint. Import immediately while synchronization
-    /// belongs to this producer; only changed windows need native work.
     pub(super) fn poll_hosted_frames(&mut self) -> std::collections::HashSet<u64> {
         let mut dirty = std::collections::HashSet::new();
         #[cfg(any(
@@ -377,8 +355,6 @@ impl super::Shell {
             }
             self.fail_surface_frames(failures);
         }
-        // Shared native browsers retain a ticketed texture, not a direct
-        // surface frame. A retained stamp alone is not a reason to redraw.
         let shared: Vec<_> = self
             .content_sessions
             .hosted

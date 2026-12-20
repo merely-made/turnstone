@@ -1,5 +1,3 @@
-"""Boundary and discovery controls for the source-size gate."""
-
 from pathlib import Path
 import tempfile
 import unittest

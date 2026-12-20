@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Share only through a graph pane that already holds its exact resident route.
 use crate::linked_queries::Destination;
 use graphshell_door::projection::AppBrokerClient;
 use mere_overmap::saved_views::{SavedViewsClient, SourceMaterial};
@@ -133,7 +129,6 @@ impl Packet {
                 Ok(())
             },
             Err(_) => {
-                // Cancellation can interrupt a broker frame. Retire this connection.
                 let reason = "The resident did not confirm before the deadline.".to_string();
                 let _ = self.reply.send(Err(reason.clone()));
                 Err(reason)

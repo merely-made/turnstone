@@ -1,9 +1,3 @@
-# Capability-model C4 receipt: install is a SIGNED delegation from the
-# profile identity, and uninstall revokes it. Install, run (the delegation
-# authorizes it), uninstall (the delegation is revoked and the denizen
-# un-resides), then confirm the Run row is gone — what it was authorized to
-# do stopped being authorized, without destroying its node or world.
-# FRESH profile; requires the piccolo feature.
 settle 30
 key escape
 
@@ -25,7 +19,6 @@ capture 02_ran_under_delegation
 act Uninstall trail_keeper
 settle 15
 assert event denizen-uninstalled
-# The node survives revocation: only authority was withdrawn.
 assert nodes >= 2
 capture 03_revoked
 

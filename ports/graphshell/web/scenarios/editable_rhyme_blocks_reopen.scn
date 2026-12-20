@@ -1,4 +1,3 @@
-# Same qualification origin/profile as editable_rhyme_blocks.scn.
 reveal role:button Editable document
 click role:button Editable document
 assert snap blocks-open == true

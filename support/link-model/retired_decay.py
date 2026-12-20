@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Check retired-decay qualification with the existing receipt validators."""
 import argparse
 import hashlib
 import json
@@ -14,6 +8,8 @@ import sys
 import tomllib
 
 import ordinary_paths as CHECK
+
+CLI_DESCRIPTION = """Check retired-decay qualification with the existing receipt validators."""
 REPOSITORY = Path(__file__).resolve().parents[2]
 
 
@@ -27,7 +23,7 @@ def git_blob(revision, path):
 
 def main():
     global REPOSITORY
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("qualification_root", type=Path)
     parser.add_argument("--repo", type=Path, default=REPOSITORY)
     args = parser.parse_args()
@@ -125,8 +121,6 @@ def main():
         if hashlib.sha256(data).hexdigest() != intake[hash_key]:
             CHECK.fail("dependency intake lock hash mismatch")
         packages = tomllib.loads(data.decode())["package"]
-        # Separate Git revisions can share name/version (for example Turquet).
-        # Only the one intended Cleromancy source replacement is paired across revisions.
         def package_key(row):
             source = "" if row["name"] == "cleromancy-core-acceptance" else row.get("source", "")
             return (row["name"], row["version"], source)

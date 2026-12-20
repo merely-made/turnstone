@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The build adapter (D1): cargo, where a toolchain is found.
-
 use std::sync::Arc;
 
 use document_host::CargoBuilder;
@@ -10,8 +5,6 @@ use document_host::CargoBuilder;
 use super::ModProjectHost;
 
 impl ModProjectHost {
-    /// Build the project with the toolchain adapter and overwrite its component
-    /// with the result. Blocks; the app calls [`build`](Self::build).
     pub fn build_blocking(&self, id: &str) -> Result<String, String> {
         let root = self.with(id, |p, _| {
             if p.building {
@@ -44,7 +37,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Build on a worker thread; the listing shows the outcome when it lands.
     pub fn build(self: &Arc<Self>, id: &str) -> Result<(), String> {
         if !self.toolchain_present() {
             let line = format!("{id}: build: no toolchain ({} was not found)", self.cargo.display());

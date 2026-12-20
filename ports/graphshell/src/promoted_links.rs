@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Promoted link Resources: journaled captures and read-only live comparison.
 use crate::app::GraphshellApp;
 use graphshell_host::mere_host::SelectedPersonaRef;
 use kernel::graph::Graph;
@@ -21,7 +14,6 @@ use uuid::Uuid;
 
 pub const REVIEW_COMMENT: &str = "https://mere.computer/ns/rel#reviewComment";
 
-/// Correlates one accepted promoted-link write with its source and retry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WriteCorrelation {
     pub scope: (Uuid, String),
@@ -30,14 +22,12 @@ pub struct WriteCorrelation {
 }
 
 impl WriteCorrelation {
-    /// Whether a completion belongs to this precise attempt.
     pub fn same_attempt(&self, other: &Self) -> bool {
         self.scope == other.scope
             && self.operation == other.operation
             && self.attempt == other.attempt
     }
 
-    /// Advance the attempt without changing its source or operation identity.
     pub fn next_attempt(&self) -> Option<Self> {
         Some(Self {
             scope: self.scope.clone(),
@@ -127,7 +117,6 @@ pub fn freeze<B: Backend + Clone>(
     }
     let (stratum, first, second) = resolve(app.host.graph(), key)?;
     let source = source(expected_source)?;
-    // Preflight on a clone before the journal owns any captures.
     let owner = app.host.graph().clone().freeze_link_with_nonce(
         stratum,
         first,
@@ -293,7 +282,6 @@ pub fn comment<B: Backend + Clone>(
     property.statement_id = format!("urn:uuid:{nonce}");
     property.graph_scope = GraphScope::User;
     property.asserted_at_ms = Some(at_ms);
-    // Attribution comes from the actual journal author inside the edit.
     app.host
         .mutate_product_graph(|graph| graph.append_resource_properties(owner, vec![property]))
         .map_err(|e| e.to_string())?
@@ -301,18 +289,12 @@ pub fn comment<B: Backend + Clone>(
     Ok(())
 }
 
-/// The statement half of [`can_withdraw`], shared with the canvas's pair
-/// gesture: a statement the persona `actor` asserted itself, in its own scope
-/// (the unnamed graph a canvas gesture writes into, or `User`), inferred by no
-/// method. Imported, agent and method-backed statements stay.
 pub fn own_statement(actor: &str, claim: &SemanticStatement) -> bool {
     claim.provenance_iri.as_deref() == Some(actor)
         && matches!(claim.graph_scope, GraphScope::Default | GraphScope::User)
         && claim.basis.method.is_none()
 }
 
-/// The pair gesture's withdraw rule for `persona`: it withdraws only what
-/// [`can_withdraw`] allows at the statement and reports what it left.
 pub fn withdraw_policy(persona: &SelectedPersonaRef) -> cartography::canvas::WithdrawPolicy {
     let actor = Author::person(persona.persona.clone()).asserter_iri();
     Box::new(move |claim| own_statement(&actor, claim))

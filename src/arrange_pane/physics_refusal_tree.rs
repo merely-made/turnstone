@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The current app-owned refusal, independent of the retained DOM's last sync.
-/// This read-only status uses pane bounds; Arrange controls remain unqualified.
 pub(crate) fn physics_refusal_tree(
     app: &App,
     pane: crate::panes::PaneId,

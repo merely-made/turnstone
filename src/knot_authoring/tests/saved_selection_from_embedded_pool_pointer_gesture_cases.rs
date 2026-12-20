@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -78,10 +75,6 @@ fn saved_selection_from_embedded_pool_pointer_gesture() {
     pool.set_placements([(1, placement.clone())]);
     let _ = pool.frame(&1).unwrap();
 
-    // Find the actual retained glyph row and caret positions for `café`.
-    // The pool accepts window coordinates, so translate these content-local
-    // points by the placement below. This keeps the gesture tied to the
-    // rendered text instead of assuming a particular line height or font.
     let (start, end) = {
         let session = pool
             .content_mut(&1)
@@ -288,7 +281,6 @@ fn saved_selection_from_pointer_drag_survives_reverse_release_and_cancel() {
         session.selected_retained_export(&offer, 1_000_000).is_err(),
         "changed selection invalidates a prior offer"
     );
-    // A captured drag continues outside the field and across painted lines.
     session.frame(900, 600);
     session.input(button(end, SessionButtonState::Pressed));
     session.input(movement(-100.0));
@@ -298,8 +290,6 @@ fn saved_selection_from_pointer_drag_survives_reverse_release_and_cancel() {
     let multiline = session.retained_selection().unwrap();
     assert_eq!((multiline.start, multiline.end), (21, source.len()));
 
-    // Pressing a toolbar control while the editor has focus must not start
-    // a text drag, and its release must not activate it a second time.
     session.frame(900, 600);
     let save = session
         .layout

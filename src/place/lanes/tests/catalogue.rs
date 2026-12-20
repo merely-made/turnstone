@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::place::{OfflinePlaceSnapshot, catalogue::CatalogueSiteDraft};
 
@@ -38,8 +37,6 @@ fn exercise_catalogue(visibility: crate::place::catalogue::CatalogueVisibility) 
     let published = authored(&founder.1, 2).unwrap();
     assert_eq!(published.catalogues.len(), 1, "{published:?}");
     let site = published.catalogues[0].clone();
-    // Publishing predates both invitation and peer connection. The invitation
-    // must carry the new exact reader grant, and live retry must carry the hint.
     let invite = invite_writer(&founder, session, &host, &guest, 72, binding.moot.0);
     let (member, updates, member_session) = join_member(&guest, 72, invite);
     let received = until_catalogue(

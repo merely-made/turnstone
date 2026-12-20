@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// One owned headed Chrome profile, closed and reopened at the same loopback origin.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -90,7 +83,7 @@ async function main(args) {
   assert(['ordinary', 'attachments', 'topology'].includes(spec.family));
   const setupScript = spec.family === 'topology' ? topologySetup : commonSetup;
   const output = path.join(packet, 'browser-qualified');
-  fs.mkdirSync(output); // Refuse a rerun over any previous evidence.
+  fs.mkdirSync(output);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'mere-link-qualification-'));
   const token = crypto.randomUUID();
   const marker = path.join(profile, 'qualification-owner.json');
@@ -134,8 +127,6 @@ async function main(args) {
       await page.waitForFunction(() => document.querySelector('graphshell-tree')?.dataset.ready === 'true', null, {timeout:120000});
       const folder = path.join(output, scenario.name);
       fs.mkdirSync(folder);
-      // The current shell starts with Inspector closed. Establish the old test's
-      // visible-control precondition before it records its geometry baseline.
       const setup = await runScenario(page, setupScript);
       write(path.join(folder, 'setup.json'), {script:setupScript, sha256:sha(Buffer.from(setupScript)), scenario:setup});
       assert.equal(setup.state, 'ok'); assert.deepEqual(setup.errors, []); assert.deepEqual(setup.gate_failures, []);

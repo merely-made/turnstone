@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// A retained response keeps its native media type when the live document is
-/// replaced, just as it does when the initial controller is prepared.
 pub(super) fn replace_fetched_smolweb_body(
     session: &mut mere_document_lanes::SmolwebDocumentSession,
     url: &str,

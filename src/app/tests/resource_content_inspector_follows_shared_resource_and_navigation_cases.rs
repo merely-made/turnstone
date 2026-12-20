@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -43,8 +40,6 @@ fn resource_content_inspector_follows_shared_resource_and_navigation() {
             .any(|line| line == "Tags: Paper, paper")
     );
 
-    // Returning the same Surface to the old resource restores the content
-    // read without copying the sibling's tags into the Surface.
     app.update(Action::ContentNavigationCommitted {
         member: first,
         url: "https://example.test/page#three".into(),
@@ -103,8 +98,6 @@ fn resource_content_recycle_capture_keeps_exact_labels_and_live_sibling() {
             .iter()
             .any(|line| line == "Tags: Paper, paper")
     );
-    // RemovedRecord.tags is Vec<String>: this asserts labels only. It cannot
-    // establish concept owners, assertion handles, taggers, or recovery scope.
 }
 
 #[test]
@@ -374,7 +367,6 @@ fn place_binding_survives_switch_and_restart_as_a_worker_open() {
         "the cached graph remains immediately available"
     );
 
-    // A fresh process cannot share the departed owner's writer lease.
     drop(app);
     let mut reopened = App::test_stub();
     reopened.data_root = root.clone();

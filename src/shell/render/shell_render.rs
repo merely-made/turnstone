@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 impl Shell {
-    /// Build the standalone frame scene only when the window plan needs it.
-    /// Shared native composition paints after installing current producers.
     pub(in super::super) fn frame_scene_for_plan(
         shared_frame: bool,
         paint: impl FnOnce() -> Scene,
@@ -12,11 +7,6 @@ impl Shell {
         (!shared_frame).then(paint)
     }
 
-    /// The layered present (born minimal at rung 3, grows into the surface
-    /// plan at rung 5): rasterize each surface's scene to its own texture and
-    /// compose them in order onto the frame — the canvas below, the chrome
-    /// layer (transparent-cleared, alpha-blended) above when the omnibar is
-    /// open. Chains another redraw while the canvas is still animating.
     pub(in super::super) fn render(&mut self) -> bool {
         if let Some(window) = &self.window {
             let title = self.app.native_window_title(0);
@@ -56,8 +46,6 @@ impl Shell {
         if !self.pending_native_diagnostics.is_empty()
             && let Some(window) = &self.window
         {
-            // Primary and lens diagnostics use the shared render core. Continue
-            // their asynchronous readback even outside a self-drive scenario.
             window.request_redraw();
         }
         if !self.poll_render_recovery() || self.host.is_none() {
@@ -81,25 +69,13 @@ impl Shell {
         }
         let reactive_frame = self.reactive_frame_scope(0);
         self.refresh_diagnostic_inspection();
-        // Frame cost, off by default (the shell's own filter is `info`). Turn
-        // it on with `RUST_LOG=turnstone::shell::render=debug` when a window
-        // feels heavy: a frame is the unit that lags, and the surface count
-        // beside it is what usually explains the number. This exists because
-        // diagnosing a 24 ms-per-pane relayout once meant instrumenting the
-        // frame loop by hand.
         let started = std::time::Instant::now();
         self.drain_surface_web_events();
-        // Cursor callbacks may arrive after the move that provoked them. Poll
-        // the hovered surface on frame wakes as well as immediately on input.
         self.apply_pending_surface_cursor();
         if self.poll_live_settings() {
             self.request_redraw();
         }
         let (w, h) = (self.width.max(1), self.height.max(1));
-        // Aim the IME candidate window at the caret, so composition popups
-        // open beside the omnibar input rather than at the window corner.
-        // The caret's laid-out box wins (in the bar's inline field or the
-        // card); before the first layout, an estimate from the card's place.
         if self.app.omnibar.open
             && self.app.shell_chrome_config().projects_omnibar()
             && let Some(window) = self.window.as_ref()
@@ -125,16 +101,12 @@ impl Shell {
                 h as f32 / scale,
             )
         {
-            // The omnibar card is laid out in layout pixels.
             let (pos, size) = crate::ui::ime_cursor_area_at(&self.app.omnibar, left, top);
             window.set_ime_cursor_area(
                 PhysicalPosition::new(pos.0 * scale, pos.1 * scale).into(),
                 PhysicalSize::new(size.0 * scale, size.1 * scale).into(),
             );
         }
-        // The surface plan (rung 5 slice A): the ordered list of composited
-        // surfaces, each with its own rect. Built by the same helper input
-        // routing uses, so what a frame draws and what a pointer hits agree.
         let inline_started = std::time::Instant::now();
         self.prepare_inline_owners(0, (w, h));
         let inline_done = std::time::Instant::now();
@@ -171,18 +143,12 @@ impl Shell {
             (host.device().clone(), host.queue().clone())
         };
 
-        // Pass 1 (mutable): produce each surface's scene at ITS rect size. Kept
-        // separate from rasterization so framing a content session (which
-        // borrows `content_sessions` mutably) never overlaps the immutable
-        // `host` borrow the second pass holds.
         let mut scenes: Vec<PlannedLayer> = Vec::with_capacity(surfaces.len());
         #[cfg(any(
             all(feature = "weld", target_os = "macos"),
             all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
         ))]
         let mut surface_failures = Vec::new();
-        // Every scene of the window is laid out at `physical / scale` and
-        // rasterized at the window's layout scale.
         let scale = self.app.shell_chrome_config().layout_scale(0);
         for surface in &surfaces {
             let rect = surface.rect;
@@ -190,17 +156,9 @@ impl Shell {
                 rect.w.round().max(1.0) as u32,
                 rect.h.round().max(1.0) as u32,
             );
-            // Stage 4: scene construction for this surface. The chrome arm
-            // accounts for itself in two parts below; every other surface
-            // lands in `pane_scenes`, so a chrome regression cannot hide
-            // behind pane cost or the reverse.
             let scene_started = std::time::Instant::now();
             let (scene, clear) = match surface.kind {
                 crate::surface::SurfaceKind::Graph(pane) => {
-                    // A graph surface is addressed by its pane. The app swaps
-                    // this pane's camera/selection into its graph runtime for
-                    // exactly this frame, then stashes it back before another
-                    // pane can render the same graph.
                     let (scene, animating) = self
                         .app
                         .graph_pane_frame(pane, rw, rh)
@@ -301,9 +259,6 @@ impl Shell {
                     {
                         continue;
                     }
-                    // The pane's scene by kind, through the SHARED retained
-                    // runners (extracted so lens windows render the same
-                    // panes through the same runners — the identity story).
                     let content = self.pane_content(id);
                     let scene = self.pane_scene_by_kind(id, content.as_ref(), rw, rh);
                     (scene, wgpu::Color::TRANSPARENT)
@@ -317,22 +272,15 @@ impl Shell {
                     (scene, wgpu::Color::TRANSPARENT)
                 },
                 crate::surface::SurfaceKind::Divider(_) => {
-                    // The band is the clear colour; nothing to draw over it.
                     (Scene::default(), crate::ui::SEAM_CLEAR)
                 },
                 crate::surface::SurfaceKind::Chrome => {
-                    // One sync rebuilds every window's chrome projection (the
-                    // one-state contract); this window paints ITS root.
                     let mut sizes = vec![(0usize, rw as f32, rh as f32)];
                     sizes.extend(
                         self.lens_windows
                             .values()
                             .map(|lens| (lens.ordinal + 1, lens.width as f32, lens.height as f32)),
                     );
-                    // Stages 2 and 3, timed apart: `sync` rebuilds row views
-                    // and every window projection from app state, `scene`
-                    // cascades, lays out, and paints the subtree. The open-lag
-                    // note suspects both; one number could not separate them.
                     let sync_started = std::time::Instant::now();
                     self.chrome.sync(&self.app, &sizes);
                     self.chrome.sync_forme_fields(&self.app, 0, &surfaces);
@@ -386,8 +334,6 @@ impl Shell {
             return presented;
         }
 
-        // Frame preparation publishes the current shaped document caret. Read
-        // it afterwards so a resize, edit or page zoom cannot reuse old layout.
         if let Some(area) = self.document_ime_cursor_area(0)
             && let Some(window) = &self.window
         {
@@ -399,18 +345,7 @@ impl Shell {
             );
         }
 
-        // Pass 2 (immutable): rasterize each scene keyed by its surface id (so
-        // an unchanged surface reuses its tile instead of rebuilding every
-        // frame) and compose the layers in order.
         let host = self.host.as_ref().unwrap();
-        // Stage 5: rasterization. Counted as well as timed, and split by
-        // surface class, because the done condition is that a merely-open
-        // palette provokes no repaint — and a settled frame that still
-        // rebuilds tiles has to say WHICH surface rebuilt them before anyone
-        // can act on it. The dirty counts are netrender's own, read back per
-        // surface. Accumulated into a local rather than straight into
-        // `self.app`, so the closure keeps its single immutable borrow of the
-        // host.
         let mut surface_raster = crate::frame_timing::SurfaceRasterSplit::default();
         let raster_started = std::time::Instant::now();
         let generation = host.core().generation();
@@ -425,7 +360,6 @@ impl Shell {
         };
         let raster_layers_started = std::time::Instant::now();
         let mut source_diagnostics = Vec::new();
-        // Keep each returned texture alive through composition and capture.
         let mut raster_textures = Vec::new();
         let layers: Result<Vec<CompositeLayer>, (u64, genet_render_host::RasterizeFailure)> =
             scenes

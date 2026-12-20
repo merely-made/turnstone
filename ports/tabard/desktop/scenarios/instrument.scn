@@ -1,16 +1,6 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-# Fresh --library. The neutral Instrument frame surrounds the authored draft;
-# real mode, seed, history and graph controls keep their existing authority.
 log Instrument workspace frame and domain specimens
 settle 4
 assert snap mode == light
-# A fresh authored definition is initially unsaved. Establish its baseline
-# through the existing Save action before testing the dirty/history cues.
 click role:button @data-action=save
 settle 3
 assert snap dirty == false

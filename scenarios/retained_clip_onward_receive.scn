@@ -1,4 +1,3 @@
-# Independent mere receives only the chosen Knot and voice clips.
 settle 20
 key escape
 assert snap network-offline == true

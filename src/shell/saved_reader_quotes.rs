@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::Shell;
 
 const QUOTE_LINK_ROOT: &str = "mere://reader-quotes/";
@@ -251,8 +248,6 @@ impl Shell {
         rows: Vec<Block>,
     ) {
         let document = with_quote_controls(base, rows);
-        // Reading appearances own their scroll and typography. Update their
-        // document in place so native panes that show this reader agree.
         let pool = &mut self.content_sessions.pool;
         let keys: Vec<_> = pool
             .keys()

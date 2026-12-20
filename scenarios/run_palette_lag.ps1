@@ -1,46 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-<#
-.SYNOPSIS
-    The command palette open-lag receipt: closed versus open, per stage.
-
-.DESCRIPTION
-    Runs the four palette_lag_*.scn conditions N times each against ONE binary,
-    with the shell's per-frame stage log enabled, and reports median and p95 for
-    every stage rather than for the frame as a whole. This exists because the
-    2026-08-22 diagnostic could reproduce roughly a 9x whole-frame delta with
-    the palette open and attribute none of it: `frame_ms` alone names a slow
-    frame without naming the slow stage.
-
-    Pass a RELEASE binary. The 2026-08-22 numbers came from an unoptimized
-    build and are evidence for the symptom, not a baseline; a receipt taken on
-    a debug build would restate that mistake. The script warns rather than
-    refuses, because an intentional debug comparison is a legitimate thing to
-    want.
-
-    Each run gets a fresh TURNSTONE_ROOT profile, so no run inherits another's
-    session, layout, or settings. All four scenarios are offline (mere://
-    addresses fetch nothing), so the numbers describe the chrome path.
-
-    The counters matter as much as the milliseconds. The note's done condition
-    is that a merely-open palette provokes no repeated state, layout, or raster
-    work, so suggestion_runs, chrome_syncs, and dirty_tiles summed across an
-    idle block are the part of this receipt that can read zero.
-
-.PARAMETER TurnstoneBin
-    Path to the turnstone executable under test.
-
-.PARAMETER Runs
-    Repetitions per condition. Three is what the note's receipt section asks
-    for; more narrows the p95.
-
-.EXAMPLE
-    ./run_palette_lag.ps1 -TurnstoneBin ../target/release/turnstone.exe
-#>
 param(
     [Parameter(Mandatory = $true)]
     [string] $TurnstoneBin,
@@ -60,10 +17,6 @@ $ErrorActionPreference = "Stop"
 
 $scenarioRoot = $PSScriptRoot
 $repositoryRoot = Split-Path -Parent $scenarioRoot
-# Resolve against the PowerShell location, not the process working directory:
-# [System.IO.Path]::GetFullPath uses the latter, which Set-Location does not
-# move, so the relative path in the example above would resolve somewhere the
-# caller never meant.
 $binary = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($TurnstoneBin)
 if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
     throw "Turnstone binary does not exist: $binary"
@@ -74,14 +27,6 @@ if ($binary -match '[\\/]debug[\\/]') {
 $OutputRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 [System.IO.Directory]::CreateDirectory($OutputRoot) | Out-Null
 
-# TailFrames: how many frame lines are the MEASURED block. Each scenario places
-# its block at the end and `settle N` pumps exactly N frames, so the window is
-# deterministic; the numbers here must move with the .scn files, which is why
-# each file states its own block length in its header comment.
-#
-# TrailingSkip drops the frames a scenario spends after its block - every file
-# ends with `log`, and a step is a frame. Without it, one frame of the wrong
-# condition would sit inside every sample.
 $cases = @(
     [pscustomobject]@{ Name = "closed"; Scenario = "palette_lag_closed.scn"; TailFrames = 120; TrailingSkip = 1; Label = "palette closed, idle" }
     [pscustomobject]@{ Name = "open";   Scenario = "palette_lag_open.scn";   TailFrames = 120; TrailingSkip = 1; Label = "palette open, idle" }
@@ -92,8 +37,6 @@ if ($Only.Count -gt 0) {
     $cases = $cases | Where-Object { $Only -contains $_.Name }
 }
 
-# The stage fields the shell emits, in pipeline order. frame_ms leads because
-# the parts are only trustworthy if they roughly account for the whole.
 $durationFields = @(
     "frame_ms",
     "suggestions_ms",
@@ -111,11 +54,6 @@ $countFields = @(
     "dirty_tiles",
     "surfaces"
 )
-# Raster work by surface class. <class>_rast is how many surfaces of that class
-# the frame rasterized, so a class reading zero dirty tiles can be told apart
-# from a class that was not in the frame: "chrome is clean" and "there is no
-# chrome" are different findings, and the summed dirty_tiles above cannot
-# distinguish them.
 $surfaceClasses = @("graph", "content", "pane", "divider", "chrome")
 $surfaceFields = $surfaceClasses | ForEach-Object { "${_}_rast"; "${_}_tiles" }
 
@@ -129,15 +67,8 @@ function Get-Percentile {
     return [double] $sorted[$index]
 }
 
-# One `frame` log line into a hashtable of its numeric fields. Parsed by field
-# name rather than by position, so adding a stage to the log cannot silently
-# shift this script onto the wrong column.
 function Read-FrameLine {
     param([string] $Line)
-    # tracing-subscriber emboldens field names when ANSI is on, which would
-    # otherwise glue an escape sequence onto the front of every key and make
-    # every field lookup miss. Strip the sequences before parsing rather than
-    # depending on the writer having detected a non-terminal.
     $escape = [char] 27
     $Line = [regex]::Replace($Line, ($escape + '\[[0-9;]*[A-Za-z]'), "")
     if ($Line -notmatch 'frame_ms=') { return $null }
@@ -179,8 +110,6 @@ try {
                 "Process"
             )
             [Environment]::SetEnvironmentVariable("TURNSTONE_CAPTURE_DIR", $captureRoot, "Process")
-            # Warnings stay visible; the frame lane goes to debug. Anything
-            # noisier buries the frame lines this script parses.
             [Environment]::SetEnvironmentVariable(
                 "RUST_LOG",
                 "turnstone=warn,turnstone::shell::render=debug",
@@ -221,14 +150,9 @@ try {
                 throw ("{0} run {1} logged {2} frames, fewer than the {3} its measured block plus trailing frames need. The scenario and this table have drifted apart." -f $case.Name, $run, $frames.Count, $needed)
             }
 
-            # The measured block sits at the end, minus whatever the scenario
-            # spends after it: everything BEFORE it is boot, page-open, and
-            # warm-up, whose cost is real but is not what is being compared.
             $last = $frames.Count - 1 - $case.TrailingSkip
             $measured = $frames[($last - $case.TailFrames + 1)..$last]
 
-            # An open condition whose measured frames are not actually open
-            # would compare the control against itself.
             $expectOpen = $case.Name -ne "closed"
             $wrongState = @($measured | Where-Object { $_['palette_open'] -ne $expectOpen })
             if ($wrongState.Count -gt 0) {
@@ -303,7 +227,6 @@ foreach ($case in $cases) {
 }
 $report.Add("") | Out-Null
 
-# The headline the note asked for, stated only when both sides were measured.
 if ($samples.ContainsKey("closed") -and $samples.ContainsKey("open")) {
     $closedMedian = Get-Percentile -Values @($samples["closed"] | ForEach-Object { [double] $_['frame_ms'] }) -Percentile 0.5
     $openMedian = Get-Percentile -Values @($samples["open"] | ForEach-Object { [double] $_['frame_ms'] }) -Percentile 0.5

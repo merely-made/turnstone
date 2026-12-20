@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Convert one fetch-actor answer into the app vocabulary, reattaching the
-/// requesting node from the pending table. Content subresources are consumed
-/// directly by the shell's retained-session port; other unmatched answers are
-/// logged and dropped rather than guessed at.
 pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> Option<Update> {
     match update {
         FetchUpdate::PageProgress(progress) => {
@@ -28,9 +21,6 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
         },
         FetchUpdate::Page(outcome) => {
             let Some(pending_page) = pending.take_page(outcome.request) else {
-                // The actor URL may carry a status-11 answer in its query.
-                // A correlation miss is diagnosable without copying that
-                // transient request address into retained logs.
                 tracing::warn!("page completion without a pending requester; dropped");
                 return None;
             };

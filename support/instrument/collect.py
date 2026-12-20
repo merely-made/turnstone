@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Collect caller-supplied Instrument runs; never replay or relabel old rounds."""
 from pathlib import Path
 import re
 import shutil
@@ -12,9 +5,11 @@ import subprocess
 from common import (parser, fresh_output, read_json, write_json, verify_sources,
                     verify_release, verify_package, sha, check_budget, copy_tree)
 
+USAGE_TEXT = """Collect caller-supplied Instrument runs; never replay or relabel old rounds."""
+
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(USAGE_TEXT)
     for option in ('package', 'browser', 'native'):
         cli.add_argument('--' + option, type=Path, required=True)
     cli.add_argument('--expected-vendor', default='amd')

@@ -1,4 +1,3 @@
-# D3: default and detailed LOD in the real Graphshell canvas.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 assert snap session == local

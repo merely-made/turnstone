@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Check native Servo fixture source pixels, separate from compositor acceptance."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 from PIL import Image
 
+CLI_DESCRIPTION = """Check native Servo fixture source pixels, separate from compositor acceptance."""
+
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("receiving", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()

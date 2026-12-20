@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Replace every `${NAME}` in `line` with that process environment variable.
-/// A name with no value set is a parse error (named by line), so a typo'd or
-/// forgotten export fails loudly instead of leaving a literal `${NAME}` to be
-/// matched against by accident.
 pub(crate) fn expand_env(line: &str, line_no: usize) -> Result<String, String> {
     let mut out = String::with_capacity(line.len());
     let mut rest = line;

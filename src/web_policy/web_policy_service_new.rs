@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl WebPolicyService {
@@ -174,8 +171,6 @@ impl WebPolicyService {
         Ok(())
     }
 
-    /// Withdraw just the callback the backend consumed. Other requests on the
-    /// same page may still have live native deferrals.
     pub(crate) fn withdraw_one(&mut self, request: &PendingRequest, reason: &str) {
         match *request {
             PendingRequest::Permission { node, id } => {
@@ -228,10 +223,6 @@ impl WebPolicyService {
         expired
     }
 
-    /// Withdraw every callback held for a surface before that surface starts a
-    /// later navigation or is destroyed. Request ids are surface-scoped, so
-    /// removing the old generation here prevents a reused id from attaching a
-    /// stale visible decision to the later document.
     pub fn withdraw_node(&mut self, node: Uuid, reason: &str) -> Vec<PendingRequest> {
         let permissions = self
             .permissions

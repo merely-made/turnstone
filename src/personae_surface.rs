@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's mount for the shared Dramatis pane. Djinn owns the prompts.
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},

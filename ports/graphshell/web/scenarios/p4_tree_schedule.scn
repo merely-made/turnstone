@@ -1,5 +1,3 @@
-# Current graph-codicil/v3 envelope carrying an admitted v4 Mix and nonempty target roles.
-# s0.example is Anchored; the selected s0 item is explicitly Pinned.
 click role:button Inspector
 click role:button Scenes and transfers
 focus-retained .tree-canvas
@@ -11,8 +9,6 @@ assert snap imported-nodes == 8
 settle 2
 click role:button Panes
 click role:button Graph controls
-# Author a two-stage schedule with a shared Centre overlay. The first stage
-# has a long frame budget so the recipe remains at stage zero for this read.
 click role:combobox First stage law
 click role:option Springs
 click role:combobox First stage stop
@@ -44,7 +40,6 @@ assert snap panel-schedule-second-capture == none
 assert snap panel-schedule-overlays == gravity-locus
 assert snap physics-live-spec ~ schedule
 assert snap physics-live-spec ~ gravity-locus
-# Paused source and role edits preserve the authored recipe and active stage.
 click role:button Pause physics
 assert snap physics-paused == true
 click role:combobox Groups
@@ -61,7 +56,6 @@ click role:button Apply role
 settle 2
 assert snap actual-schedule-stage == 0
 assert snap physics-paused == true
-# Save the live v4 recipe, including the target maps carried by the fixture.
 click role:button Save scene
 wait 120
 assert snap saved-scene-facet == v4
@@ -74,8 +68,6 @@ assert snap saved-scene-spec ~ s0.example
 assert snap saved-scene-spec ~ pinned
 remember saved-schedule
 capture schedule_saved
-# Density refuses the shared Group pull overlay. This bad draft must leave
-# both the current schedule and the exact saved facet intact.
 click role:combobox Second stage law
 click role:option Density
 click role:checkbox Schedule Centre
@@ -87,8 +79,6 @@ assert snap panel-status ~ Density
 same saved-schedule physics-root-spec
 same saved-schedule saved-scene-spec
 assert snap saved-scene-matches-live == true
-# A single-law replacement explicitly clears the schedule, then scene reopen
-# reconstructs the schedule recipe from its canonical v4 facet.
 click role:button Use single law
 settle 2
 assert snap physics-composition == none

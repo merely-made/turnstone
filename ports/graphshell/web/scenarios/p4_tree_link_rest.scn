@@ -1,5 +1,3 @@
-# Separate P4 source-owned link fixture; parent route uses DB graphshell-link-rest-p4-v1.
-# tree.html?app=local&fixture=link-rest&scenario=scenarios/p4_tree_link_rest.scn
 click role:button Fit graph
 settle 2
 assert snap source == saved graph
@@ -19,8 +17,6 @@ assert snap link-rest-source-assertion-ids ~ fixture:p4:link-rest:resource-contr
 remember p4-source
 capture p4_link_rest_canvas_initial
 
-# The Canvas hit path selects one canonical Resource key appearance among its
-# alias surfaces, then the normal Graphshell link inspector opens the reading.
 click-link-rest a1-b1 resource
 settle 2
 assert snap link-rest-selected ~ link:v1:resource
@@ -46,7 +42,6 @@ settle 2
 click role:button Close link inspection
 settle 2
 
-# A second stratum on the same displayed endpoints remains a separate key.
 click-link-rest a1-b1 surface
 settle 2
 assert snap link-rest-selected ~ link:v1:surface
@@ -58,8 +53,6 @@ click-link-rest a1-b1 resource
 settle 2
 assert snap link-rest-selected ~ link:v1:resource
 
-# Hide is the visible toolbar action. The saved whole-key view intent removes
-# all four Resource alias appearances while leaving both Surface appearances.
 click role:button Hide selected link
 settle 120
 assert snap link-visibility-save-state == saved

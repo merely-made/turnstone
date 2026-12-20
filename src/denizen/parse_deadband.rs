@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Parse a behavior's actuation deadband.
-///
-/// Both numbers are positive integers. A malformed declaration refuses the
-/// install instead of silently admitting the behavior without the bound it
-/// claimed to carry.
 pub fn parse_deadband(source: &str) -> Result<Option<servitor::Deadband>, String> {
     let Some(raw) = source.lines().find_map(|line| {
         line.trim()

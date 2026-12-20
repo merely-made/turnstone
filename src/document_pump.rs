@@ -1,17 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Placement visibility and controller-owned document pumping.
-
 use pelt_core::{PeltContent, PeltLane};
 use std::{collections::HashMap, hash::Hash};
 
-/// Notify each retained document of placement visibility, then advance their
-/// clocks even while hidden. Only visible work asks for another frame. Iterating the content map pumps a document once even
-/// when several windows place it. Surface producers have their own poll policy.
 pub(crate) fn pump_documents<K: Eq + Hash, F: 'static>(
     contents: &mut HashMap<K, PeltContent<F>>,
     visible: &[K],

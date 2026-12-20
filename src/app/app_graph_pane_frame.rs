@@ -1,22 +1,13 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The namespace of pane node-texture keys: `NODE` in bits 32..62, below the
-/// 62-bit producer limit `netrender::external_image_key` asserts.
 const NODE_TEXTURE_KEYS: u64 = 0x0e4f_4445_0000_0000;
 const _: () = assert!((NODE_TEXTURE_KEYS | 0xffff_ffff) < 1 << 62);
 
-/// The renderer image key a pane's node texture is staged under.
 pub(crate) fn node_texture_key(pane: PaneId) -> u64 {
     NODE_TEXTURE_KEYS | (pane.0 as u64 & 0xffff_ffff)
 }
 
 impl App {
-    /// One frame of a graph pane whose surface is `width` x `height` physical
-    /// pixels: the scene is at logical size, for rasterization at
-    /// [`pane_layout_scale`](Self::pane_layout_scale).
     pub fn graph_pane_frame(
         &mut self,
         pane: PaneId,
@@ -40,13 +31,10 @@ impl App {
             .elapsed()
             .as_secs_f64()
             * 1000.0;
-        // The node texture lives on the primary window's device: a lens window
-        // draws its graph through the DOM path.
         #[cfg(feature = "canvas-gpu")]
         let node_tier = self.graph_runtimes.node_device().is_some()
             && self.space_of(pane) == Some(SpaceRef::Primary);
         let result = self.with_graph_pane(pane, |canvas| {
-            // Each pane stages its own node texture under its own key.
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
             #[cfg(feature = "canvas-gpu")]
             canvas.set_gpu_node_tier(node_tier);
@@ -56,7 +44,6 @@ impl App {
             if (!restored || !canvas.prime_restored_layout(width, height))
                 && canvas.drive_layout_strategy(width, height)
             {
-                // A resized/recomputed scene supersedes any older return.
                 transition = None;
                 canvas.take_stop_return();
             }
@@ -74,8 +61,6 @@ impl App {
                 target: "turnstone::shell::render",
                 tracing::Level::DEBUG
             ) {
-                // The canvas's own CPU stages, one line per graph frame, for
-                // the native frame profile; the unprofiled path reads no clock.
                 let (scene, redraw, profile) = canvas.frame_profiled(width, height, || {
                     CLOCK.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
                 });
@@ -110,7 +95,6 @@ impl App {
         result
     }
 
-    /// The pane's node-tier texture for the host to stage after `graph_pane_frame`.
     #[cfg(feature = "canvas-gpu")]
     pub fn graph_pane_node_target(
         &self,
@@ -135,8 +119,6 @@ impl App {
         }
     }
 
-    /// The Forme owner for a Workbench action. A focused Workbench pane wins;
-    /// otherwise the focused graph pane supplies its identity forme.
     pub fn workbench_owner_pane(&self) -> Option<PaneId> {
         self.active_pane
             .filter(|pane| self.pane_content(*pane) == Some(&PaneContent::Workbench))
@@ -209,8 +191,6 @@ impl App {
         .unwrap_or(false)
     }
 
-    /// The right click the pane's canvas did not use, if any, for the host's
-    /// context menu (Scenograph editor plan SE26).
     pub fn graph_pane_take_context_request(
         &mut self,
         pane: PaneId,
@@ -268,9 +248,6 @@ impl App {
         handled
     }
 
-    /// Record that a place refused something, in the one event stream a
-    /// scenario reads. The shell calls this for a refused visit, which never
-    /// reaches a surface and so cannot report itself.
     pub fn note_place_refusal(&mut self, reason: String) {
         self.events.push(AppEvent::PlaceRefused(reason));
     }
@@ -293,27 +270,15 @@ impl App {
         });
     }
 
-    /// What this session has open as Knot documents, for observation.
     pub fn knot_documents(&self) -> &[crate::observe::KnotDocumentFacts] {
         &self.knot_documents
     }
 
-    /// Replace the mirror. The shell calls this after every update drain with
-    /// the facts its own live surfaces report, plus whatever was refused.
     pub fn set_knot_documents(&mut self, facts: Vec<crate::observe::KnotDocumentFacts>) {
         self.knot_documents = facts;
     }
 
-    /// Drain the semantic events emitted since the last call (the shell
-    /// hands them to the scenario's log, diagnostics, or drops them).
     pub fn take_events(&mut self) -> Vec<AppEvent> {
-        // The behavior drain reads this queue without consuming it (the shell
-        // owns the drain), so its read cursor is an index into the vec and has
-        // to go back to zero when the vec does. The ORDINAL must not: a watch
-        // cursor is monotonic, so if event numbering restarted at every shell
-        // drain, every later event would look older than what the watch had
-        // already seen and nothing would ever wake again. `events_base` is the
-        // running total that keeps the two in step.
         self.events_base += self.events.len() as u64;
         self.events_seen = 0;
         std::mem::take(&mut self.events)
@@ -338,31 +303,23 @@ impl App {
         };
     }
 
-    /// The events the behavior drain has not considered yet.
     pub(crate) fn unseen_events(&self) -> &[AppEvent] {
         let seen = self.events_seen.min(self.events.len());
         &self.events[seen..]
     }
 
-    /// Mark everything currently queued as considered.
     pub(crate) fn mark_events_seen(&mut self) {
         self.events_seen = self.events.len();
     }
 
-    /// How many events are queued, for attributing the ones a body produces.
     pub(crate) fn events_len(&self) -> usize {
         self.events.len()
     }
 
-    /// The ordinal of the queue's first entry: events already taken by the
-    /// shell. Added to an index to get a number that only ever grows.
     pub(crate) fn events_base(&self) -> u64 {
         self.events_base
     }
 
-    /// Seed a new lens window's pane space: a lone Orrery leaf with a freshly
-    /// minted pane id (globally unique across every window's tree, so surface
-    /// keys and the active-pane anchor never collide). Returns its ordinal.
     pub(super) fn seed_lens_space(&mut self) -> usize {
         let pane_id = PaneId(self.next_pane_id);
         self.next_pane_id += 1;
@@ -380,7 +337,6 @@ impl App {
         ordinal
     }
 
-    /// A legacy station authority still awaiting supported Workspace import.
     pub(crate) fn blueprint_space(&self, space: SpaceRef) -> Option<&SpaceBlueprint> {
         match space {
             SpaceRef::Primary => self.primary_blueprint.as_ref(),
@@ -395,8 +351,6 @@ impl App {
         }
     }
 
-    /// A pointer press promotes the clicked float above its siblings. Tiled
-    /// panes deliberately do not instantiate a blueprint by being clicked.
     pub(crate) fn raise_floating_pane(&mut self, pane: PaneId) -> bool {
         let Some(space) = self.space_of(pane) else {
             return false;
@@ -413,9 +367,6 @@ impl App {
             })
     }
 
-    /// Choose the newest live lens that is not `exclude`, spawning a lens when
-    /// none qualifies. The ordinal is returned separately so A5 can prepare
-    /// the destination's blueprint before a legacy leaf is moved there.
     pub(super) fn target_lens(&mut self, exclude: Option<SpaceRef>) -> (usize, Vec<Effect>) {
         let mut effects = Vec::new();
         let target = self
@@ -437,7 +388,6 @@ impl App {
         (ordinal, effects)
     }
 
-    /// Land a legacy leaf in one chosen lens, beside that lens's final leaf.
     pub(super) fn land_leaf_at_lens(&mut self, leaf: PaneNode, ordinal: usize) {
         if let Some(Some(lens)) = self.lenses.get_mut(ordinal) {
             let anchor_path = lens
@@ -450,9 +400,6 @@ impl App {
         }
     }
 
-    /// Land `leaf` in the newest live lens that is not `exclude` (a tear-out
-    /// must LEAVE its source window), spawning a lens when none qualifies.
-    /// Returns the effects (an `OpenWindow` when a lens spawned).
     pub(super) fn land_leaf_in_lens(
         &mut self,
         leaf: PaneNode,
@@ -463,10 +410,6 @@ impl App {
         effects
     }
 
-    /// The space holding `pane`: the primary tree, else the live lens whose
-    /// tree carries it. Pane ids are minted from one counter, so the answer is
-    /// unique — this is how a pane-anchored op (close, divider, summon-beside,
-    /// tear-out) finds which window's tree to mutate.
     pub fn space_of(&self, pane: PaneId) -> Option<SpaceRef> {
         if self.frisket.iter_leaves().any(|(id, _, _)| id == pane) {
             return Some(SpaceRef::Primary);
@@ -478,7 +421,6 @@ impl App {
         })
     }
 
-    /// Every pane of `kind`, in the primary tree and in every live lens window's.
     pub(crate) fn panes_of_kind(&self, kind: &crate::panes::PaneKindId) -> Vec<PaneId> {
         std::iter::once(&self.frisket)
             .chain(self.lenses.iter().flatten())
@@ -488,7 +430,6 @@ impl App {
             .collect()
     }
 
-    /// The layout a [`SpaceRef`] names, when it is live.
     pub fn space(&self, space: SpaceRef) -> Option<&FrisketLayout> {
         match space {
             SpaceRef::Primary => Some(&self.frisket),
@@ -496,7 +437,6 @@ impl App {
         }
     }
 
-    /// Mutable [`Self::space`].
     pub(crate) fn space_mut(&mut self, space: SpaceRef) -> Option<&mut FrisketLayout> {
         match space {
             SpaceRef::Primary => Some(&mut self.frisket),
@@ -504,9 +444,6 @@ impl App {
         }
     }
 
-    /// Note a semantic event from outside `update` — the shell's own divergence
-    /// (an interaction that missed, an affordance not yet wired) joins the same
-    /// drained stream the update path feeds, so automation reads one channel.
     pub fn note(&mut self, event: AppEvent) {
         self.events.push(event);
     }

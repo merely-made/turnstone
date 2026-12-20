@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Shared graph hit layers, with the native pane's palette layered over them.
 pub(crate) fn cambium_pane_sheet() -> &'static str {
     static SHEET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         format!(
@@ -15,7 +11,6 @@ pub(crate) fn cambium_pane_sheet() -> &'static str {
     &SHEET
 }
 
-/// Baseline pane sheet for retained standalone probes as well as live shared controls.
 pub(crate) fn cambium_shell_sheet() -> &'static str {
     static SHEET: std::sync::LazyLock<String> =
         std::sync::LazyLock::new(|| format!("{}\n{}", cambium_pane_sheet(), cambium::SHELL_CSS));

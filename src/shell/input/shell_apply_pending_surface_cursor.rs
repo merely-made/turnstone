@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -84,7 +81,6 @@ impl Shell {
             return;
         }
         if self.wb_divider_drag.take().is_some() {
-            // Like the frisket seam: moves rode Redraw; persist on release.
             self.act(Action::SaveSession);
             return;
         }
@@ -93,8 +89,6 @@ impl Shell {
             return;
         }
         if self.divider_drag.take().is_some() {
-            // The drag's ratio moves rode Redraw only; the settled layout
-            // persists once, on release.
             self.act(Action::SaveSession);
             return;
         }
@@ -108,9 +102,6 @@ impl Shell {
             if self.release_graph_pointer(pane, button, local_x, local_y) {
                 self.request_redraw();
             }
-            // A right click the canvas did not use is a request for the
-            // context menu: select the node under it, so node-scoped commands
-            // apply to it, then open the command lane.
             if let Some(request) = self.app.graph_pane_take_context_request(pane) {
                 if let Some(member) = request.node {
                     self.app.graph_pane_select_member(pane, member);
@@ -123,8 +114,6 @@ impl Shell {
         }
     }
 
-    /// Native badge expansion is a view edit even when it bypasses Action.
-    /// Both primary and lens input use this save boundary after release.
     pub(in super::super) fn release_graph_pointer(
         &mut self,
         pane: crate::panes::PaneId,
@@ -232,9 +221,6 @@ impl Shell {
         true
     }
 
-    /// The shared touch lowering seam. Winit and the headed scenario both use
-    /// this, so the receipt exercises the same id allocation and per-contact
-    /// capture that real hardware does after winit has decoded the OS event.
     pub(in super::super) fn deliver_touch_contact(
         &mut self,
         host_id: u64,

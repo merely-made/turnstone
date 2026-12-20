@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Lens windows: a second window as a pane host over the one app state.
-//!
-//! A lens owns its own frisket space; each graph pane owns its camera and
-//! selection, so panes torn out of the primary keep their
-//! retained runners and their identity. Arrangement rides the SESSION, so
-//! adopting a session closes these and reopens that session's own.
-
 use super::NodeSessions;
 use std::sync::Arc;
 
@@ -31,8 +18,6 @@ use inker::SessionClick;
 use super::input::pointer_button;
 use super::{CompositeLayer, PlannedLayer, PlannedScene, Shell, capture_composed, frame_placement};
 
-/// One lens window's record: its platform window, present stack, size,
-/// cursor, and graph gesture capture.
 pub(super) struct LensWindow {
     pub(super) window: Arc<dyn Window>,
     pub(super) native_title: String,
@@ -41,10 +26,7 @@ pub(super) struct LensWindow {
     pub(super) width: u32,
     pub(super) height: u32,
     pub(super) cursor: (f32, f32),
-    /// The graph pane holding a pointer gesture (grab/pan), if any.
     pub(super) pointer_graph: Option<PaneId>,
-    /// Which `App::lenses` pane space this window shows (stable; the space
-    /// tombstones on close).
     pub(super) ordinal: usize,
     pub(super) focused: bool,
     pub(super) a11y: super::a11y_bridge::ForestPublisher,
@@ -57,8 +39,6 @@ pub(super) struct LensWindow {
     pub(super) a11y_placements: Vec<(uuid::Uuid, accesskit::Rect)>,
 }
 
-/// Platform-independent Lens pane custody, before fresh surface selection.
-/// App plans and renderer generation validation remain owned by the host.
 pub(super) trait LensPanePointerHost {
     fn lens_pane_admission(&self) -> Option<super::input::ContributedPointer>;
     fn lens_pane_admission_current(&self, admitted: super::input::ContributedPointer) -> bool;

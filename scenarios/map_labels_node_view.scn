@@ -1,12 +1,7 @@
-# Map captions thin out by overlap, not by count, and an internal address
-# opens the host's node view instead of an engine error. Offline; fresh
-# private stores.
 settle 12
 key escape
 resize 1180 720
 
-# A linked tree (glyph faces, which carry no caption) and twelve opened
-# addresses: every caption shows unless it would overlap another.
 seed-tree 20
 open mere://trees/alder
 open mere://trees/birch
@@ -23,7 +18,6 @@ open mere://trees/oak
 settle 90
 capture 01_map_labels
 
-# A mere:// address is answered by the host: a node view, not an engine.
 open mere://map-labels/one
 settle 10
 act Open in tile

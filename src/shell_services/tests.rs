@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn context(pane: u64) -> ContextSnapshot {
@@ -73,9 +70,6 @@ fn blueprint_composition_changes_only_projection_choices() {
     assert_eq!(chrome.omnibar.placement, blueprint.omnibar);
     assert!(!chrome.shellbar.visible);
     assert_eq!(chrome.transcript_placement, ChromePlacement::Floating);
-    // Against the default rather than a literal: the invariant is that a
-    // blueprint moves placements and touches no policy value, whatever
-    // that value currently is.
     assert_eq!(
         chrome.omnibar.row_limit,
         OmnibarConfig::default().row_limit,

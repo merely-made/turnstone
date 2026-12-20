@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Read-only views over the accepted frozen payload; never grants evidence access.
 use super::super::research_structured_state::FrozenTarget;
 use eidetic::records::{
     Evidence, PropertyDefinitionV1, PropertyRecordV1, PropertyValue, RecordResult,
@@ -275,7 +272,6 @@ fn query_field(result: &RecordResult, index: usize) -> Option<Field<'_>> {
         _ => return None,
     })
 }
-/// A bounded Unicode chunk and direct next/previous byte offsets.
 pub(super) fn part(text: &str, start: usize) -> Option<(&str, Option<usize>, Option<usize>)> {
     if start > text.len() || !text.is_char_boundary(start) {
         return None;

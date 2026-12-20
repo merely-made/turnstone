@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Current-session facet admission and immutable saved-reader intent.
-
 use super::App;
 use crate::action::{Effect, Update};
 use crate::saved_sources::{self, Admission, Content, Entry, Key, Target};
@@ -24,8 +20,6 @@ pub(crate) struct SavedReader {
 }
 
 impl App {
-    /// Admission follows every live graph owned by this session. Store inventory,
-    /// recovery receipts, and a cursor on another graph are never corpus authority.
     pub(crate) fn saved_source_admissions(&self) -> Vec<Admission> {
         if self.session_load_refused() {
             return Vec::new();
@@ -130,8 +124,6 @@ impl App {
         effects
     }
 
-    /// Queue the same owner-checked source actor request for a product surface
-    /// that needs private source choices without taking over the omnibar.
     pub(crate) fn begin_saved_source_load(&mut self) -> Effect {
         let admissions = self.saved_source_admissions();
         let request = uuid::Uuid::new_v4();
@@ -215,8 +207,6 @@ impl App {
         }
         match saved_sources::address(&target) {
             Ok(url) => {
-                // A citation may originate in a maximized contributed Answers
-                // pane. Reveal the existing graph-owned reader at its destination.
                 let pane = self
                     .focused_graph_pane()
                     .unwrap_or_else(|| self.default_graph_pane());
@@ -333,8 +323,6 @@ impl App {
             return Vec::new();
         }
         if !current {
-            // A response that lost its view may not leave a pending fence
-            // behind: returning through history must be able to read again.
             self.saved_readers.remove(&node);
             return Vec::new();
         }

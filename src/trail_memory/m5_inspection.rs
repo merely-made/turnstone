@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[path = "m5_inventory.rs"]
@@ -17,8 +14,6 @@ pub(super) fn verify_missing_capture_copy() {
     missing_fault::verify_preservation();
 }
 
-/// Inspect only an already complete modern graph. Never acquire a writer
-/// lease or invoke migration, recovery, or image externalization.
 fn strict_inspection_graph(root: &std::path::Path) -> Result<kernel::graph::Graph, String> {
     let facets_path = pandect::node_facets_path(root);
     if !crate::session_persistence::require_complete_file(&facets_path)
@@ -200,8 +195,6 @@ pub(super) fn inspect_exited_structured_copy() {
         assert_eq!(receipt.request.session, session);
         assert_eq!(receipt.request.manifest, manifest);
     }
-    // Reopen exact admitted capture IDs, including their authenticated raw
-    // response and canonical text, from the same sealed owner copy.
     let sources: serde_json::Value = serde_json::from_slice(
         &std::fs::read(
             std::env::var_os("TURNSTONE_M5_SOURCE_OBSERVATION").expect("source observation"),
@@ -251,10 +244,6 @@ pub(super) fn inspect_exited_structured_copy() {
             admission.key.clone(),
         ));
         if source_selected {
-            // The current research worker reads the sealed owner directly;
-            // the legacy saved-source cache need not contain an entry. The
-            // full owner-derived inventory is checked against the saved result
-            // below, including versions and record evidence hashes.
             let target = crate::research::Target::Capture(crate::saved_sources::Target {
                 key: admission.key.clone(),
                 text_hash: content.text_hash.clone(),
@@ -339,9 +328,6 @@ pub(super) fn inspect_exited_structured_copy() {
             _ => panic!("unexpected retained producer in M5 scope"),
         }
     }
-    // Enumerate graph-owned assertions independently, including the single
-    // later withdrawal in this fixed M5 corpus. A source outside the recorded
-    // selected scope is filtered by check_snapshot after it is authenticated.
     let mut input_records = Vec::new();
     for binding in &bindings {
         let (record, definition) =
@@ -407,8 +393,6 @@ pub(super) fn inspect_exited_structured_copy() {
             .all(|part| matches!(part, std::path::Component::Normal(_)))
     );
     let source = std::fs::read(root.join(rel)).expect("copied Knot source missing");
-    // Verify the private backing itself, not just the live source file. The
-    // selected-only export must contain none of this undisclosed part.
     let mut clip_store = FjallStore::open(root.join("retained-clips")).unwrap();
     let retained = pollster::block_on(eidetic::load_typed_sealed::<
         eidetic::clip_profile::RetainedClipV1,

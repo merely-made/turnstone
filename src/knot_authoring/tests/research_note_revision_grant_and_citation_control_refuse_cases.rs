@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -161,7 +158,6 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     assert_eq!(note.run_authoring_requests(), None);
     assert_eq!(note.runner.state().editor.selection(), selection_after_edit);
     assert!(note.runner.state().detail.contains("changed"));
-    // An offer already queued at the endpoint cannot overwrite a later save.
     fs::write(&path, format!("{source}\nRemote saved revision.\n")).unwrap();
     let clip = inker::DocumentClip {
         source_url: "https://gone.test".into(),
@@ -257,11 +253,6 @@ fn knot_clip_preserves_micron_local_jump_as_label_text() {
     assert!(!body.contains("#setup"));
 }
 
-/// A non-founder process inherits every name its parent exported, blank
-/// ones included: `TURNSTONE_KNOT_ROOT=` must read as "no vault of my own",
-/// not as a path at the current directory.
-/// The neutral session keys reach Knot's editor as the Cambium events its
-/// own key path took, modifiers included (SC controller-level input).
 #[test]
 fn neutral_session_keys_become_cambium_key_events() {
     let modifiers = inker::SessionModifiers {
@@ -285,7 +276,6 @@ fn neutral_session_keys_become_cambium_key_events() {
 #[test]
 fn a_blank_path_setting_reads_as_unset() {
     let name = "TURNSTONE_KNOT_ROOT_ENV_PATH_PROBE";
-    // SAFETY: a name used by this test alone, set and read on one thread.
     unsafe {
         std::env::remove_var(name);
     }

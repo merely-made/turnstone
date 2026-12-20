@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product controls belong to one Surface independently of shown content.
 use periplus::{AcceptAll, FacetId};
 use cartography::canvas::Canvas;
 use kernel::graph::{Graph, NodeFacetStore};
@@ -29,7 +22,6 @@ impl Control {
         }
     }
 }
-/// The labels an old build wrote into a node's own tags for these controls.
 pub(crate) fn is_legacy_label(label: &str) -> bool {
     use crate::feed::{FEED_ENTRY_TAG, FEED_TAG, KEEP_TAG, UNREAD_TAG};
     matches!(label, KEEP_TAG | FEED_TAG | FEED_ENTRY_TAG | UNREAD_TAG)
@@ -42,7 +34,6 @@ pub(crate) fn read(graph: &Graph, member: Uuid, control: Control) -> bool {
             .and_then(Value::as_bool)
             .unwrap_or(false)
 }
-/// Host-owned Surface facets only. Malformed existing values remain evidence.
 pub(crate) fn set(canvas: &mut Canvas, member: Uuid, control: Control, enabled: bool) -> bool {
     if canvas.graph().get_node_by_id(member).is_none() {
         return false;
@@ -55,7 +46,6 @@ pub(crate) fn set(canvas: &mut Canvas, member: Uuid, control: Control, enabled: 
         false
     })
 }
-/// Stage a control with other canonical facets before one owning save.
 pub(crate) fn set_facets(
     facets: &mut NodeFacetStore,
     member: Uuid,
@@ -72,12 +62,10 @@ pub(crate) fn set_facets(
             return false;
         }
     }
-    // Explicit false prevents stale labels from resurrecting a control.
     facets
         .set(member, id, Value::Bool(enabled), &AcceptAll)
         .is_ok()
 }
-/// Whether a node's own tags hold a control. Resource labels are never read.
 pub(crate) fn has_legacy_labels(snapshot: &GraphSnapshot) -> bool {
     snapshot
         .nodes
@@ -85,8 +73,6 @@ pub(crate) fn has_legacy_labels(snapshot: &GraphSnapshot) -> bool {
         .flat_map(|node| &node.tags)
         .any(|label| is_legacy_label(label))
 }
-/// Recycle label vectors lack source/placement proof. Preserve reserved labels
-/// without promoting them into Keep/subscription/read state.
 pub(crate) fn preserve_recycle_labels(canvas: &mut Canvas, member: Uuid, tags: &[String]) {
     let labels: Vec<&str> = tags
         .iter()

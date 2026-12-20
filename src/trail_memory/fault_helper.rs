@@ -1,7 +1,3 @@
-// STAGED SOURCE, NOT IN THE BUILD. Integrate as a child of m5_inspection only
-// after the runner containment and source-freeze review described in report.md.
-// One ignored test may invoke inject(); it must run after the intact processes
-// have exited, inside the fault-only mount namespace.
 use super::*;
 use eidetic::Store;
 use std::path::{Path, PathBuf};
@@ -33,9 +29,6 @@ fn verify_receipt_baseline(receipts: &[crate::source_capture::DepositReceipt], b
         "receipt inventory differs from intact inspection");
 }
 
-// A session's sealed capture owner is a distinct Fjall partition/root. Its
-// complete receipt inventory includes saved, pending, failed and detached
-// capture requests. The target's own decoded body may share its raw bytes.
 fn exclusively_referenced(receipts: &[crate::source_capture::DepositReceipt],
                           a: &crate::saved_sources::Admission, raw: &str) -> bool {
     let own: Vec<_> = receipts.iter().filter(|r| r.saved && r.request.session == a.key.session
@@ -96,8 +89,6 @@ fn assert_graph_ref(graph: &kernel::graph::Graph, admission: &crate::saved_sourc
         Some(admission.key.annotation_manifest.as_str()));
 }
 
-// These paths are fixed by a separately reviewed mount namespace, not supplied
-// by the input JSON. /m5/fault-copy is the ONLY writable profile mount.
 pub(super) fn inject() {
     let root = PathBuf::from("/m5/fault-copy");
     assert_eq!(root.canonicalize().unwrap(), root);
@@ -181,7 +172,6 @@ pub(super) fn inject() {
     assert!(eidetic::seal::seal_marker(&manifest).unwrap().is_some());
     let before = pollster::block_on(store.get(&key)).unwrap().expect("A1 bytes absent before fault");
     let ciphertext_hash = eidetic::Hash::of(&before).to_string();
-    // Owner API only. Keep the manifest, graph admission and receipt intact.
     pollster::block_on(store.delete(&key)).expect("owner deletion");
     store.sync_all().expect("durable fault");
     drop(store);
@@ -198,7 +188,6 @@ pub(super) fn inject() {
         "deleted_ciphertext_hash":ciphertext_hash, "manifest_preserved":true,
         "capture_receipts_hash":receipt_digest, "capture_receipts_preserved":true,
         "a1_raw_absent_after_reopen":true, "a1_owner_refused":true, "a2_owner_unchanged":true});
-    // create_new ensures a failed or repeated attempt cannot overwrite evidence.
     use std::io::Write;
     let mut out = std::fs::OpenOptions::new().write(true).create_new(true)
         .open("/m5/output/fault.json").expect("fresh output");
@@ -206,9 +195,6 @@ pub(super) fn inject() {
     out.sync_all().unwrap();
 }
 
-// A second ignored test runs this in a fresh process after inject exits and
-// before the GUI opens. It checks owner state, including the unchanged receipt
-// inventory, rather than trusting the injector's success status alone.
 pub(super) fn verify_preservation() {
     let root = PathBuf::from("/m5/fault-copy");
     assert_eq!(root.canonicalize().unwrap(), root);

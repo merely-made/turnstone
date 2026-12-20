@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native Turnstone pane for an admitted resident mere.
-
 use std::sync::Arc;
 
 use cambium::{

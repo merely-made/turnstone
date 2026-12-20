@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Parser and viewer projects (mod projects MP7).
-
 use super::*;
 
 const NOTES: &str = "application/x-fixture-notes";
@@ -70,13 +65,11 @@ fn a_unclaimed_type_routes_and_a_claimed_one_only_when_handed_over() {
     assert_eq!(host.route_for(NOTES, false).as_deref(), Some("notes-parser"));
     assert_eq!(host.route_for("Application/X-Fixture-Notes; charset=utf-8", false).as_deref(), Some("notes-parser"));
     assert_eq!(host.route_for("text/plain", false), None);
-    // Pretend a built-in claims the type: the parser takes it only when handed over.
     assert_eq!(host.route_for(NOTES, true), None);
     host.set_claimed(&id, NOTES, true).unwrap();
     assert_eq!(host.route_for(NOTES, true).as_deref(), Some("notes-parser"));
     assert!(host.listing().rows[0].media_types.iter().any(|(m, _, on)| m == NOTES && *on));
     assert!(host.set_claimed(&id, "text/gemini", true).unwrap_err().contains("does not declare"));
-    // The choice survives a restart.
     let reopened = ModProjectHost::open(dir.path());
     assert_eq!(reopened.route_for(NOTES, true).as_deref(), Some("notes-parser"));
     host.set_claimed(&id, NOTES, false).unwrap();
@@ -145,17 +138,13 @@ fn uninstalling_a_parser_returns_its_claimed_types_and_keeps_its_files() {
     host.set_claimed(&id, NOTES, true).unwrap();
     assert_eq!(host.route_for(NOTES, true).as_deref(), Some("notes-parser"));
     host.uninstall(&id).unwrap();
-    // Off the list, out of every route: nothing takes the type, claimed or not.
     assert!(host.listing().rows.is_empty());
     assert_eq!((host.route_for(NOTES, true), host.route_for(NOTES, false)), (None, None));
     assert!(host.uninstall(&id).unwrap_err().contains("no mod project"));
-    // Out of the install record too: a restart does not bring it back.
     assert!(ModProjectHost::open(dir.path()).listing().rows.is_empty());
-    // The folder and the last good build stay, and the folder is offered again.
     let root = dir.path().join(PROJECTS_DIR).join("notes-parser");
     assert!(root.join("mod.toml").is_file() && root.join(LAST_GOOD).is_file());
     assert_eq!(host.listing().available, [root.clone()]);
-    // Opening it again reinstalls it, with the claim and grants it had dropped.
     assert_eq!(host.open_project(&root, Level::Conformant).unwrap(), "notes-parser");
     assert_eq!(host.route_for(NOTES, false).as_deref(), Some("notes-parser"));
     assert_eq!(host.route_for(NOTES, true), None);

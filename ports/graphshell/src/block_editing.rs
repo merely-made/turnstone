@@ -1,20 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Bounded structural edits over Graphshell's existing local Knot editor.
-//!
-//! A preview records the exact editor source and one parser-produced Djot div.
-//! Applying it replaces only that div's attribute opening through the same
-//! editor buffer and undo journal used for ordinary text edits.
-//!
-//! The buffer is a cambium [`BlockEditor`]: messages only, the pane owns the
-//! text widget. Graphshell ships a small default
-//! ([`BufferEditor`], a cambium `TextInput` with its undo journal) and names no
-//! application's editor; a host that owns a richer one (Knot's `KnotEditor`)
-//! passes an [`EditorFactory`] to each pane it opens.
-
 use cambium::{
     BlockEditor, CaretAffinity, CaretPosition, CaretSelection, EditOutcome, EditorFactory,
     TextCommand, TextInput,
@@ -30,22 +13,16 @@ pub mod rhyme;
 pub mod worker;
 pub mod store;
 
-/// Maximum source size admitted by preview and structural apply operations.
 pub const MAX_DOCUMENT_BYTES: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Preview {
-    /// Exact source snapshot from which this preview was derived.
     pub source: String,
-    /// Parser-produced target div.
     pub block: Div,
-    /// Provider-suggested changes. User decisions are supplied separately to
-    /// [`Document::apply`] as the complete desired attribute map.
     pub changes: Vec<Change>,
 }
 
 impl Preview {
-    /// Bind proposals to a target that exists exactly in the given snapshot.
     pub fn new(source: &str, block: Div, changes: Vec<Change>) -> Result<Self, String> {
         ensure_bounded(source)?;
         if !contains_div(&blocks::divs(source), &block) {
@@ -59,7 +36,6 @@ impl Preview {
     }
 }
 
-/// Graphshell's own buffer: the default when no host registered an editor.
 pub struct BufferEditor {
     original: String,
     input: TextInput,
@@ -101,8 +77,6 @@ impl BlockEditor for BufferEditor {
     }
 }
 
-/// Graphshell's own buffer for every document: what a host gets when it
-/// passes no factory.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DefaultEditors;
 
@@ -118,17 +92,14 @@ pub struct Document {
 }
 
 impl Document {
-    /// A document over Graphshell's own buffer.
     pub fn new(id: &str, source: &str) -> Self {
         Self::open(id, source, &DefaultEditors)
     }
 
-    /// A document over the editor `editors` makes for it.
     pub fn open(id: &str, source: &str, editors: &dyn EditorFactory) -> Self {
         Self::with_editor(id, editors.open(id, source))
     }
 
-    /// A document over an editor the caller made.
     pub fn with_editor(id: &str, editor: Box<dyn BlockEditor>) -> Self {
         Self {
             id: id.to_owned(),
@@ -136,7 +107,6 @@ impl Document {
         }
     }
 
-    /// Return all parser-produced divs in document preorder.
     pub fn blocks(&self) -> Vec<Div> {
         if self.editor.source().len() > MAX_DOCUMENT_BYTES {
             return Vec::new();
@@ -147,7 +117,6 @@ impl Document {
         flattened
     }
 
-    /// Wrap selected complete lines through the existing text edit history.
     pub fn wrap_selection(&mut self, attributes: BTreeMap<String, String>) -> Result<(), String> {
         let source = self.editor.source();
         ensure_bounded(source)?;
@@ -200,9 +169,6 @@ impl Document {
         Ok(())
     }
 
-    /// Apply a selected complete attribute map as one ordinary editor edit.
-    /// The exact source snapshot and exact parser target are revalidated at
-    /// application time; no body or nested content is serialized.
     pub fn apply(
         &mut self,
         preview: &Preview,
@@ -226,9 +192,6 @@ impl Document {
             return Ok(());
         }
 
-        // Diff to the smallest UTF-8-aligned replacement. Selection changes
-        // break typing coalescence but do not create journal entries, so the
-        // following single insert is one undo step.
         let (start, old_end, replacement) = minimal_replacement(source, &updated);
         self.editor.apply(TextCommand::SetSelection(CaretSelection {
             anchor: CaretPosition {

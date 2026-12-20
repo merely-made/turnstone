@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// R2 of the co-op lifecycle parity plan: the founder revokes B while A and
-/// B are live. A applies the removal and rotation from the group-key lane
-/// on a nudge; the founder's running worker and A both author to the new
-/// epoch and read each other; B, which read chat before the revocation,
-/// cannot read anything after it. Then C, invited after the rotation,
-/// reads chat authored after its admission, and A reads new chat after a
-/// restart.
 #[test]
 fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     use crate::place::PlaceStanding;
@@ -38,14 +28,11 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     let (a_worker, a_updates, a_session) = join_member(&a_dir, A, invite);
     let invite = invite_writer(&founder, f_session, &host, &b_dir, B, moot);
     let (b_worker, b_updates, b_session) = join_member(&b_dir, B, invite);
-    // A was joined before B's add: three group members means A applied
-    // that add from the group-key lane, not from any invitation.
     let a_caught_up = converge_until(&a_worker, &a_updates, a_session, "A sees B's add", |s| {
         s.moot.members == 3 && s.group.members == 3 && s.chat.channels == 1
     });
     report_lanes("R2 A before revocation", &a_caught_up);
 
-    // Positive control: B reads chat before the revocation.
     send_message(
         &founder.0,
         &founder.1,
@@ -75,7 +62,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
         "B's recipient left the founder's group"
     );
 
-    // A drains the removal and rotation on a watcher nudge alone.
     let (a_rotated, nudges) = until_nudged(
         &a_worker,
         &a_updates,
@@ -102,7 +88,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
         (0, 0)
     );
 
-    // The founder's running worker and A both author after the rotation.
     send_message(
         &founder.0,
         &founder.1,
@@ -127,8 +112,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
         |s| s.chat.messages == 3,
     );
 
-    // C, invited after the rotation. Its admission is also B's connection
-    // control: a plaintext Gemot fact authored after both messages.
     let invite = invite_writer(&founder, f_session, &host, &c_dir, C, moot);
     let (c_worker, c_updates, c_session) = join_member(&c_dir, C, invite);
     let b_control = converge_until(&b_worker, &b_updates, b_session, "B sees C admitted", |s| {
@@ -186,7 +169,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
         |s| s.group.members == 3 && s.chat.messages == 4,
     );
 
-    // A restarts after the rotation and still reads new chat.
     release(&a_worker);
     drop(reopen_by_hand(
         &a_dir,
@@ -246,7 +228,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
         assert!(a_bodies.iter().any(|held| held == body), "A lacks {body}");
         assert!(!b_bodies.iter().any(|held| held == body), "B read {body}");
     }
-    // The founder's post-rotation message, offered to B directly.
     let sealed = pollster::block_on(a_open.chat.projection())
         .unwrap()
         .messages
@@ -257,15 +238,10 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     let operation = pollster::block_on(a_open.chat.sync_store().get_operation(&sealed.into()))
         .unwrap()
         .expect("A retains the founder's message");
-    // Parked, not refused: the record is kept whole against the epoch
-    // arriving later. B never receives that epoch, so re-admission on B's
-    // own handle admits nothing and the projection never shows it.
     assert!(
         !pollster::block_on(b_open.chat.accept(&operation)).unwrap(),
         "a parked record is not accepted",
     );
-    // B's live lanes already parked every post-rotation message, this one
-    // among them, so the hand-offered copy lands in the slot it holds.
     let parked = pollster::block_on(b_open.chat.parking_status()).unwrap();
     eprintln!("R2 B parks the founder's post-rotation messages: {parked:?}");
     assert_eq!(parked.parked, AFTER.len() as u64);
@@ -281,10 +257,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
             .any(|body| body == "rotated: founder")
     );
 
-    // The other half of the same mechanism, on the same parked records:
-    // hand B the epoch A holds -- which no revoked member can obtain, so
-    // this is the test reaching in -- and they become readable at the next
-    // re-admission, not before.
     b_open
         .group
         .keys
@@ -312,11 +284,6 @@ fn a_revoked_member_stops_reading_while_the_others_follow_the_rotation() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// E2 of the co-op lifecycle parity plan: after the founder revokes B, a
-/// node the founder shares is admitted and projected by A and refused by
-/// B, which projected the node shared before the revocation. C, invited
-/// once both nodes exist, reads the graph history, the pre-rotation node
-/// included, through the epochs its welcome carried.
 #[test]
 fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     let root =
@@ -353,7 +320,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
         "A projects the first node",
         |s| s.graph.nodes == 1,
     );
-    // Positive control: B projects a node shared before its revocation.
     let b_before = converge_until(
         &b_worker,
         &b_updates,
@@ -393,8 +359,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
         addresses(&a_after)
     );
 
-    // C arrives after both nodes exist. Its admission is B's connection
-    // control, authored after the second node.
     let invite = invite_writer(&founder, f_session, &host, &c_dir, C, moot);
     let (c_worker, c_updates, c_session) = join_member(&c_dir, C, invite);
     let c_read = converge_until(
@@ -429,7 +393,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     let b_projection = pollster::block_on(b_open.graph.projection()).unwrap();
     let b_shared = crate::place::projection::SharedGraph::from_projection(&b_projection);
     assert_eq!(b_shared.addresses().collect::<Vec<_>>(), [BEFORE]);
-    // The node B never stored, offered to it directly.
     let unseen: Vec<[u8; 32]> =
         pollster::block_on(a_open.graph.projection_with_authority(&EveryOperation))
             .unwrap()
@@ -448,9 +411,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     let operation = pollster::block_on(a_open.graph.sync_store().get_operation(&unseen[0].into()))
         .unwrap()
         .expect("A retains the post-rotation node");
-    // Parked, not refused, and B never gets the epoch that would release
-    // it: re-admission admits nothing and the projection stays at BEFORE.
-    // Sorted: the shared graph is a set, not an insertion order.
     let shared_addresses = |open: &crate::place::worker::OpenPlace| {
         let projection = pollster::block_on(open.graph.projection()).unwrap();
         let mut addresses: Vec<String> =
@@ -472,9 +432,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     assert_eq!((report.admitted, report.still_parked), (0, 1), "{report:?}");
     assert_eq!(shared_addresses(&b_open), [BEFORE]);
 
-    // Hand B the epoch A holds -- which no revoked member can obtain, so
-    // this is the test reaching in -- and the same parked record projects
-    // at the next re-admission, not before.
     b_open
         .group
         .keys
@@ -488,9 +445,6 @@ fn a_revoked_member_cannot_read_shared_nodes_authored_after_the_rotation() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// R2b: a Gemot member the group session cannot resolve to a recipient is
-/// refused by name. Revoking it in Gemot alone would leave it reading,
-/// which is the silent half-revoke this refusal replaces.
 #[test]
 fn a_revoke_with_no_group_recipient_is_refused_and_changes_nothing() {
     let root = std::env::temp_dir().join(format!(
@@ -508,10 +462,7 @@ fn a_revoke_with_no_group_recipient_is_refused_and_changes_nothing() {
     let (founder, f_session, binding) = found_live(&host, F);
     release(&founder.0);
 
-    // A Gemot member the group never welcomed: admitted straight on the
-    // membership lane, with no pre-key registered and so no recipient.
     let founder_identity = InMemoryProvider::from_seed([F; 32]);
-    // The released worker's store lock outlives its ack under load.
     let deadline = Instant::now() + Duration::from_secs(30);
     let moot_file = loop {
         match pollster::block_on(MootFile::open_existing(
@@ -567,8 +518,6 @@ fn a_revoke_with_no_group_recipient_is_refused_and_changes_nothing() {
     eprintln!("R2b revoke refusal: {refusal}");
     assert_eq!(refusal, crate::place::worker::NO_GROUP_RECIPIENT);
 
-    // Nothing moved: Gemot still holds the member and the group still
-    // holds its epoch, so no half-revoke was left behind.
     let after = converge_until(&founder, &updates, f_session, "nothing changed", |s| {
         s.moot.membership_epoch == before.moot.membership_epoch
     });

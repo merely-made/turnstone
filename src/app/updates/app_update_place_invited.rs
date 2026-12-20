@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -44,9 +41,6 @@ impl App {
                             snapshot,
                         }
                     },
-                    // A refused invitation is not a degraded place, it is no
-                    // place. Landing in `Degraded` would leave app state
-                    // holding a binding admission never granted.
                     Err(error) => {
                         tracing::warn!(%error, "invitation refused");
                         self.events.push(AppEvent::PlaceRefused(error.clone()));

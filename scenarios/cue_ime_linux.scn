@@ -1,5 +1,3 @@
-# Setup and observation only. The composition exercises require a human at
-# the physical keyboard; no type/insert/input-text steps are used here.
 settle 15
 key escape
 resize 1024 700

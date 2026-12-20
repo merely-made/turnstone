@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -114,8 +111,6 @@ fn leave_place_is_correlated_and_failure_keeps_a_retryable_degraded_binding() {
         app.finish_leave_place(app.session_id, retry_generation, retained, Ok(true)),
         vec![Effect::Redraw]
     );
-    // The retry's leave completed from Degraded, which carries no snapshot,
-    // so the retained summary reads zero rather than a guess.
     assert_eq!(
         app.place,
         crate::place::PlaceState::Left {
@@ -270,8 +265,6 @@ fn a_refused_invitation_leaves_no_binding_in_app_state() {
 
     let effects = app.join_place(invite);
     let generation = match &app.place {
-        // While admission runs the app names a generation and nothing else.
-        // The envelope names a place; that is not the same as belonging to one.
         crate::place::PlaceState::Joining { generation } => *generation,
         other => panic!("join must begin in Joining, got {other:?}"),
     };
@@ -289,8 +282,6 @@ fn a_refused_invitation_leaves_no_binding_in_app_state() {
         }),
         vec![Effect::Redraw]
     );
-    // Failed, not Degraded: a refusal means there is no place, so nothing may
-    // carry a binding that admission never granted.
     assert!(matches!(app.place, crate::place::PlaceState::Failed { .. }));
     assert!(app.place.binding().is_none());
 }
@@ -325,7 +316,6 @@ fn a_stale_join_answer_cannot_bind_a_session() {
 #[test]
 fn shared_nodes_arrive_without_disturbing_the_local_canvas() {
     let mut app = App::test_stub();
-    // The person's own work: a node they opened and selected.
     let mine = app.graph_runtimes.visit("https://mine.example");
     let mine_id = app.graph_runtimes.graph().get_node(mine).unwrap().id;
     let before = app.graph_runtimes.graph().nodes().count();
@@ -336,7 +326,6 @@ fn shared_nodes_arrive_without_disturbing_the_local_canvas() {
                 id: "https://theirs.example".into(),
                 address: "https://theirs.example".into(),
             },
-            // Already present locally: reconciliation must not duplicate it.
             crate::place::projection::SharedNode {
                 id: "https://mine.example".into(),
                 address: "https://mine.example".into(),
@@ -363,12 +352,9 @@ fn shared_nodes_arrive_without_disturbing_the_local_canvas() {
         "a background reconcile must not move the person's selection"
     );
 
-    // Idempotent: converging again changes nothing, which is what lets this
-    // run on every resync.
     assert_eq!(app.reconcile_shared_graph(&shared), 0);
     assert_eq!(app.graph_runtimes.graph().nodes().count(), before + 1);
 
-    // A node leaving the place does not remove the person's copy of it.
     assert_eq!(
         app.reconcile_shared_graph(&crate::place::projection::SharedGraph::default()),
         0
@@ -378,10 +364,6 @@ fn shared_nodes_arrive_without_disturbing_the_local_canvas() {
 
 #[test]
 fn a_held_document_is_refused_outside_a_place_and_its_node_stays() {
-    // T5c's address half. A place-held address names the mere that holds it,
-    // and a personal session has nobody to ask. The refusal is loud and the
-    // node is kept: the person asked for this document, and it opens the
-    // moment they are in the place that can reach it.
     let mut app = App::test_stub();
     let address = crate::knot_authoring::place_held_address(&[0x7c; 32], "field.djot");
     assert!(crate::knot_authoring::is_knot_address(&address));
@@ -412,11 +394,6 @@ fn a_held_document_is_refused_outside_a_place_and_its_node_stays() {
 
 #[test]
 fn a_shared_knot_address_needs_no_path_of_its_own() {
-    // T4's Commons half. A Knot document is an addressed node in the shared
-    // graph, so it rides the ordinary share path and arrives through the
-    // ordinary reconcile. The plan forbids inventing OpenSharedKnot or
-    // SaveSharedKnot, and this is the assertion that keeps that honest: if
-    // Knot ever needs its own share path, this test is what breaks.
     let mut app = App::test_stub();
     let shared = crate::place::projection::SharedGraph {
         nodes: vec![
@@ -438,8 +415,6 @@ fn a_shared_knot_address_needs_no_path_of_its_own() {
         .get_node_by_url("file:///vault/minutes.djot");
     assert!(knot.is_some(), "the Knot address reconciled like any other");
 
-    // And it is recognizable as Knot, so the existing OpenAddress route sends
-    // it to the authoring engine without the place port routing anything.
     assert!(crate::knot_authoring::is_knot_address(
         "file:///vault/minutes.djot"
     ));

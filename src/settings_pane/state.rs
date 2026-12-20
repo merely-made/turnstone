@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{arrangement::SettingsArrangement, editor::EditorState, *};
 use crate::panes::{PaneConfig, PaneId, PaneViewState};
 use cambium::composition_scheduler::{
@@ -28,8 +25,6 @@ pub(super) struct RowState {
     pub reviewed: Option<RevisionedSettingsSnapshot>,
 }
 
-/// Ephemeral pane ownership. Only arrangement/config and selected view fields
-/// are encoded; rows, drafts, provider guards and requests never enter a save.
 pub(super) struct SettingsState {
     pub provider: ApplicationSettingsProvider,
     pub owner: Option<SharedApplicationSettingsOwner>,

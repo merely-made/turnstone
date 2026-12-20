@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Captured-page scope is a local reading choice. The worker supplies the
-    /// currently named exact versions; the palette carries those opaque values
-    /// back unchanged, rather than trying to reconstruct a collection from its
-    /// label. A stale selection names its current authorized replacement,
-    /// rather than suggesting that the unavailable historical version can be
-    /// searched.
     pub(super) fn place_collection_actions(&self) -> Vec<(String, Action)> {
         let crate::place::PlaceState::Offline { snapshot, .. } = &self.place else {
             return Vec::new();
@@ -111,16 +102,6 @@ impl App {
         rows
     }
 
-    /// The composed-section rows for the ACTIVE pane, when its content composes
-    /// (a Gloss, an Overmap): one add/remove per registered provider, plus the
-    /// reorder rows. Pane-scoped palette entries are how the gloss-composite
-    /// design chose to expose composition (the right-click palette already
-    /// selects the pane under the pointer), so no new chrome. Empty when the
-    /// active pane is not a composable one.
-    ///
-    /// Written against `PaneContent::composition`, not a pane kind, so a pane
-    /// that gains a composition gains this whole UI without touching it. The
-    /// row's prefix is the pane's own tag, so it names itself too.
     pub(super) fn pane_section_actions(&self) -> Vec<(String, Action)> {
         let Some(pane) = self.active_pane else {
             return Vec::new();
@@ -146,9 +127,6 @@ impl App {
                 )
             })
             .collect();
-        // Reorder rows only where a move would DO something: nothing to
-        // reorder with one section, and no "up" on the first (the palette
-        // should not offer a no-op).
         if cfg.sections.len() > 1 {
             for (i, id) in cfg.sections.iter().enumerate() {
                 let Some(p) = crate::sections::by_id(id) else {

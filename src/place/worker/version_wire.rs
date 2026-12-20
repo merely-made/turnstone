@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Signed, addressed artifacts of one version group, independent of carriage.
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -26,7 +22,6 @@ pub(super) trait VersionArtifact {
     fn scope(&self) -> KeptVersionScope;
 }
 
-/// Signed causal witnesses from the live Moot, not a license to skip its fold.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct AuthorityCut {
     pub constitution: Digest,
@@ -159,8 +154,6 @@ fn signed_bytes<T: VersionArtifact + Serialize>(body: &T) -> Result<Vec<u8>, Str
 pub(super) fn read<T: VersionArtifact + Serialize + DeserializeOwned>(
     path: &Path,
 ) -> Result<([u8; 32], T), String> {
-    // CBOR may encode byte vectors as integer arrays. The bound budgets that
-    // overhead and the control frames without lowering the archive limit.
     let limit = artifact_limit();
     let mut bytes = Vec::new();
     File::open(path)

@@ -1,9 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
 param(
     [Parameter(Mandatory = $true)]
     [int] $Port,
@@ -28,8 +22,6 @@ function Read-HttpRequest {
     while ($bytes.Count -le 32768 -and $matched -lt $terminator.Length) {
         $current = $Stream.ReadByte()
         if ($current -lt 0) {
-            # Chromium may open and abandon a speculative connection before it
-            # sends a request. That is transport noise, not a fixture failure.
             return $null
         }
         $bytes.Add([byte] $current)
@@ -210,8 +202,6 @@ document.querySelector('#request').addEventListener('click', () => {
         catch {
             $message = $_.Exception.Message
             if ($message -match "transport connection|forcibly closed|connection closed|broken pipe") {
-                # Chromium also resets speculative or superseded requests. Keep
-                # serving until the authenticated response itself succeeds.
                 $abandonedConnections += 1
                 continue
             }

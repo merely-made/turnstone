@@ -1,5 +1,3 @@
-# Fresh TURNSTONE_ROOT + MERE_ROOT + TURNSTONE_THEME_LIBRARY.
-# TURNSTONE_THEME_SCENARIO=tabard_workshop.scn; THEME receipt is separate.
 settle 12
 key escape
 resize 1180 800

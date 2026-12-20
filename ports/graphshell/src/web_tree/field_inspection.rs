@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained field inspection; explicit discovery never changes the target.
 use super::*;
 use cambium::{
     DetailRow, DetailSection, PointerButton, PointerEvent, PointerPhase, button, detail_panel,
@@ -19,13 +12,10 @@ use kernel::graph::{CouplingId, FieldId, Graph};
 pub(super) struct Pane {
     pub(super) open: bool,
     pub(super) picking: bool,
-    // Retained across cancellation/closing so an intercepted press cannot leak
-    // its release into normal selection or Forme arrangement gestures.
     pub(super) pressed: bool,
     pub(super) point: Option<[f32; 2]>,
     pub(super) target: Option<FieldTarget>,
     pub(super) coupling: Option<CouplingId>,
-    // One explicit inspection moves focus once; ordinary rebuilds never do.
     pub(super) reveal: bool,
     pub(super) editor: super::coupling::Pane,
 }
@@ -233,7 +223,6 @@ fn roster(page: &TreePage, canvas: &Canvas) -> Child {
                         }
                     ),
                 )));
-                // This is view visibility only, never a lifecycle/coupling edit.
                 children.push(Box::new(button(
                     format!(
                         "{} boundary: {label}",
@@ -279,8 +268,6 @@ fn discovery(page: &TreePage, canvas: &Canvas) -> Child {
             |page: &mut TreePage, _| {
                 page.field_inspector.picking = !page.field_inspector.picking;
                 if page.field_inspector.picking && !tools_docked(page) {
-                    // Make the graph reachable under the narrow tools overlay;
-                    // reopen tools only after release (or explicit cancellation).
                     page.tools_open = false;
                 }
             },

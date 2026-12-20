@@ -1,20 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The request script the rehearsal plays, and how answers are reported.
-
 use chirograph::{
     CapabilityProfile, CarrierRequestBody, IntentInvocation, ProjectionSession, ProtocolVersion,
     Revision, SceneEpoch, SessionOpen,
 };
 use sceno::{Arrangement, InstanceId, Score};
 
-/// The endpoint's own projection session, which is independent of admission:
-/// two separate admissions resume the same projection, which is what makes an
-/// interruption survivable at all.
 pub(crate) const RESUME_SESSION: &str = "loopback:g2-resume";
 
 pub(crate) fn open_body() -> CarrierRequestBody {
@@ -65,8 +54,6 @@ pub(crate) fn summarize(body: &chirograph::CarrierResponseBody) -> String {
             "resource chunk at {} of {} byte(s)",
             chunk.offset, chunk.total_len
         ),
-        // Which reply matters: replayed diffs are the thing that makes this a
-        // resume rather than a reconnect that started over.
         B::Resume(reply) => match reply {
             chirograph::ResumeReply::Diffs(diffs) => format!(
                 "resumed by replaying {} contiguous diff(s), revisions {}",

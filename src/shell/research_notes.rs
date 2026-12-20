@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Captured Inspector offers over existing source and Knot endpoint owners.
 use super::{NodeSessions, Shell};
 use crate::action::Action;
 use crate::app::research_note_arms::NoteChoice;
@@ -178,8 +174,6 @@ impl Shell {
         })
     }
 
-    /// One process-only offer replaces the previous one whenever any owner or
-    /// source witness changes. No tokens, buffers or grants become pane data.
     pub(super) fn research_clip_offer(
         &mut self,
         pane: PaneId,

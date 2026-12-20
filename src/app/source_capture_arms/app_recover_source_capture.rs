@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -14,9 +11,6 @@ impl App {
         }
         let id = request.id;
         if let Some(attempt) = self.source_captures.get_mut(&id) {
-            // Recovery inventory can arrive after a new live request has begun.
-            // It may revoke a prior Saved qualification, never replace a live
-            // operation or reuse its id for different request facts.
             if attempt.request != request
                 || !matches!(
                     attempt.phase,
@@ -25,13 +19,8 @@ impl App {
             {
                 return vec![];
             }
-            // Only this opening's actor inventory can retire the transient
-            // live admission and authorize verification of persisted evidence.
             attempt.source_admission = None;
             attempt.phase = CapturePhase::Recoverable;
-            // Keep the original admitted artifact identities even if the fresh
-            // receipt is incomplete or damaged. Explicit retry must ask the
-            // actor to verify them; inventory cannot substitute new evidence.
             let error = "fresh session recovery could not confirm this capture's saved state; original evidence requires verification and save acknowledgement".to_string();
             attempt.error = Some(error.clone());
             self.capture_progress(id, "recoverable", Some(error));
@@ -121,8 +110,6 @@ impl App {
         if !self.source_capture_inventory_admitted(&request) {
             return vec![];
         }
-        // A saved receipt is a claim from the current actor after local integrity
-        // checks. Its owning live graph must still carry that exact attachment.
         let valid = self.saved_capture_owner(&request, Some(&stored)).is_ok();
         let id = request.id;
         if valid && request.session == self.session_id {

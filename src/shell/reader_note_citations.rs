@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Reverse citation lookup over saved local Knot documents attached to the
-//! reader target's graph. The graph supplies candidates and the hosted notes
-//! directory bounds the worker's reads.
-
 use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::Read;
@@ -326,8 +319,6 @@ fn admitted_note_path(
     let Ok(relative) = path.strip_prefix(root) else {
         return Ok(None);
     };
-    // Match the hosted directory's default exclusions as well as its local
-    // format and regular-file admission. This does not enumerate that directory.
     if !is_native_note_file(&path)
         || hidden_note_path(relative)
         || !path.metadata().map_err(|_| ())?.is_file()

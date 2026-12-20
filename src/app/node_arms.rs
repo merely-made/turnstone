@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Node and view arms: what a node IS and how it is shown.
-//!
-//! Deleting stages into the recycle bin and recovery restores the ORIGINAL
-//! id, which is the whole identity contract the bin exists for.
-
 use uuid::Uuid;
 
 use crate::action::{Action, Effect};
@@ -20,16 +9,10 @@ use crate::ui::{OmnibarState, Suggestion, normalize_address};
 
 use super::App;
 
-/// The Chromium user-agent zoom ladder: the notches its Zoom In / Zoom Out
-/// commands step through. One copy, so the palette rows, the keyboard chords
-/// and the ctrl+wheel gesture all land on the same rungs.
 const PAGE_ZOOM_LADDER: [f32; 17] = [
     0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0,
 ];
 
-/// A stored request need not sit exactly on a rung — an older ladder, a
-/// hand-edited sidecar — so a step compares against the current value with
-/// slack rather than searching for an exact match.
 const PAGE_ZOOM_RUNG_EPSILON: f32 = 1e-4;
 
 #[cfg(test)]

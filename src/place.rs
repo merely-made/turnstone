@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's data-only shared-place vocabulary.
-//!
-//! This module deliberately contains no Gemot, Commons, transport, store, or
-//! key types. Those live behind the shell-owned [`worker`] while this module
-//! carries the durable public binding and app-owned state used by surfaces.
-
 use serde::{Deserialize, Serialize};
 
 pub(crate) mod captured_collection;
@@ -79,14 +67,12 @@ place_id!(SharedContainerId, "Commons root container id");
 place_id!(ChatSpaceId, "Commons chat space id");
 place_id!(PlaceCollectionId, "Moot collection id");
 
-/// One member of the place's Gemot membership fold, app-owned.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlaceMember {
     pub root: [u8; 32],
     pub access: PlaceMemberAccess,
 }
 
-/// Gemot's membership access levels, without the domain type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceMemberAccess {
     Pull,
@@ -95,83 +81,46 @@ pub enum PlaceMemberAccess {
     Manage,
 }
 
-/// This profile's own standing in the place at the last refresh.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PlaceStanding {
-    /// Nothing withdrawn: a member, with an active grant or none issued.
     #[default]
     Member,
-    /// The membership fold no longer names this profile.
     MembershipRevoked,
-    /// A grant to this profile was revoked and none is active.
     GrantRevoked,
-    /// Every grant to this profile has expired, the latest at `at_ms`.
     GrantExpired { at_ms: u64 },
 }
 
-/// How much of an elided value's head and tail survives. A rendezvous ticket
-/// is ~200 characters and a chrome row is one clipped line, so the status
-/// surface shows the ends and the palette's copy action carries the whole.
 const ELIDE_HEAD: usize = 12;
 const ELIDE_TAIL: usize = 8;
 
-/// Cached, app-owned summary of the retained place domains.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OfflinePlaceSnapshot {
-    /// This profile's Personae root, as the worker evaluated authority for.
     pub personae_root: [u8; 32],
-    /// blake3 over the canonical effective shared-graph projection. Two
-    /// converged peers produce the same string; a different one is a real
-    /// difference, not a display artifact.
     pub graph_digest: String,
-    /// blake3 over the canonical effective chat projection.
     pub chat_digest: String,
-    /// Local lane observations at the last worker refresh, not peer liveness
-    /// or message delivery. None means this open has no sync lanes.
     pub sync: Option<PlaceSyncSnapshot>,
-    /// This worker has opened the configured Reticulum graph route.
     pub reticulum_graph_active: bool,
-    /// Local authority evaluation at refresh. Every write checks again.
     pub permissions: Option<PlacePermissionSnapshot>,
-    /// What, if anything, has been withdrawn from this profile.
     pub standing: PlaceStanding,
-    /// Gemot's membership fold, roots and access.
     pub members: Vec<PlaceMember>,
     pub moot: MootCache,
     pub graph: GraphCache,
     pub chat: ChatCache,
     pub group: GroupCache,
-    /// Rebuildable search/read view over this Moot's effective captured-page
-    /// contributions and the Fleece records this session currently holds.
     pub captured: CapturedCollectionCache,
-    /// The exact collection version used to scope `captured`, or the explicit
-    /// reason that version could not currently be projected.
     pub captured_selection: CapturedCollectionSelection,
-    /// Current authorized choices, independently of the selected version.
     pub collection_choices: Vec<PlaceCollectionChoice>,
     pub catalogues: Vec<catalogue::DiscoveredSite>,
     pub catalogue_error: Option<String>,
-    /// Consumed only by the matching command completion, never cached for replay.
     pub catalogue_navigation: Option<String>,
-    /// What the shared graph actually holds, as opposed to how much of it.
-    /// Already authority-filtered: see [`projection::SharedGraph`].
     pub shared: projection::SharedGraph,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlaceSyncSnapshot {
     pub lanes: Vec<PlaceLaneSnapshot>,
-    /// What this bind is serving by projection, or `None` when this profile
-    /// has no Knot vault and the place holds no document for anyone.
-    ///
-    /// An observation like every other field here. A live session count says
-    /// somebody is being served right now; it does not say a member can reach
-    /// this host, and `refused` names peers turned away, not attackers.
     pub projection: Option<PlaceProjectionSnapshot>,
-    /// This bind's own dialable ticket(s). What a peer needs to reach here;
-    /// holding one says nothing about whether anyone did.
     pub local_rendezvous: Vec<String>,
-    /// How many peer tickets this bind dialed. Zero is listen-only.
     pub dialed_rendezvous: usize,
 }
 
@@ -179,7 +128,6 @@ pub struct PlaceSyncSnapshot {
 pub struct PlaceProjectionSnapshot {
     pub live_sessions: u32,
     pub refused: u64,
-    /// The catalog route being served, `knot` today.
     pub route: String,
 }
 
@@ -198,13 +146,10 @@ pub struct PlaceLaneSnapshot {
     pub last_activity_ms: Option<u64>,
 }
 
-/// Local view choice for captured-page search. This is not a Gemot fact.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum CapturedCollectionSelection {
-    /// Search every currently effective captured-page contribution in the Moot.
     #[default]
     AllEffective,
-    /// Search only one exact, historically identified collection version.
     Collection {
         requested: PlaceCollectionVersion,
         status: CapturedCollectionSelectionStatus,
@@ -218,16 +163,11 @@ pub enum CapturedCollectionSelectionStatus {
         effective_contributions: usize,
         pending_facts: usize,
     },
-    /// The named collection exists, but its current causal version has moved.
     Stale { current: PlaceCollectionVersion },
-    /// The collection has no currently authorized projection.
     Unavailable,
-    /// The requested version belongs to another Moot.
     ForeignMoot,
 }
 
-/// App-owned captured-page view. Gemot and Eidetic remain authoritative; this
-/// cache can be discarded and rebuilt from both at any time.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CapturedCollectionCache {
     pub groups: Vec<CapturedContentGroup>,
@@ -312,34 +252,16 @@ pub struct GroupCache {
     pub members: usize,
     pub epochs: usize,
     pub has_current_epoch: bool,
-    /// Group-key frames the last drain could not apply yet.
     pub pending_frames: usize,
-    /// Group-key frames refused since this open.
     pub refused_frames: usize,
-    /// Chat and shared-node records held for an epoch this profile does not
-    /// hold yet, read at this refresh.
     pub parked_records: u64,
-    /// Parked records admitted since this open, once their epoch arrived.
     pub readmitted_records: u64,
-    /// Parked records dropped for good at the parking bound. Durable, so it
-    /// counts every open, not just this one.
     pub evicted_records: u64,
 }
 
-/// Current product-visible state of the session's shared place.
-///
-/// Every worker-backed state carries the generation that opened it. A service
-/// answer from a departed session or an earlier open therefore cannot mutate
-/// the active app.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlaceState {
     Personal,
-    /// An invitation is being admitted.
-    ///
-    /// Deliberately carries no binding. The envelope names one, but until every
-    /// admission check has answered there is no admitted place, and app state
-    /// claiming a binding here would be the same conflation the persistence
-    /// ordering exists to prevent.
     Joining {
         generation: u64,
     },
@@ -360,23 +282,12 @@ pub enum PlaceState {
     Failed {
         error: String,
     },
-    /// This session left a place: the worker released, the binding, contact
-    /// hints and every retained store kept on disk under a left mark
-    /// (`session::PLACE_LEFT_FILE`), so a restart reads `Left` again and
-    /// `Rejoin` has what it needs. Otherwise behaves like `Personal`
-    /// everywhere (founding, joining and opening a card are all valid from
-    /// here) except its own status wording and the coop contract's
-    /// `Verdict::Left`.
     Left {
         binding: PlaceBindingV1,
         retained: PlaceLeftSummary,
     },
 }
 
-/// What a departed session's stores held, read once from the `Offline`
-/// snapshot in hand at the moment of leaving. Never re-read afterward:
-/// `Left` does not reopen the stores itself, so this can go stale the way
-/// every other "last refresh" fact here can.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PlaceLeftSummary {
     pub graph_nodes: usize,

@@ -1,41 +1,20 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The persistence port: where turnstone's data lives and how sessions
-//! save/load. Multi-session since rung 6's second half: each session owns
-//! `sessions/<id>/` (graph.json, facets.json, workspace.json, workbench.json,
-//! window-workspaces.json, manifest.json); the manifest set is `ManifestStore`.
-//! A file in a form this build no longer reads is refused by name.
-
 use std::path::{Path, PathBuf};
 
 use crate::panes::{FrisketLayout, SessionId};
 use crate::place::{PlaceBindingError, PlaceBindingV1};
 use image::ImageEncoder;
-// The frame-sidecar store is frisket's own since meerkat's deletion (it moved
-// out of pandect with the pane model).
 use crate::panes::store as frisket_store;
 use kernel::graph::Graph;
 use pandect::session_graph_store;
 use crate::session::manifest_store::{ManifestStore};
 use sceno::Score;
 
-/// The current-session marker (`<root>/current_session`, the bare uuid): the
-/// session a restart reopens. Best-effort, like every sidecar.
 const CURRENT_SESSION_FILE: &str = "current_session";
 
 const PROJECTION_SCORE_FILE: &str = "projection-score.json";
 const VIEW_INTENT_FILE: &str = "view-intent.json";
 pub const PLACE_FILE: &str = "place.json";
 pub const PLACE_COLLECTION_FILE: &str = "place-collection.json";
-/// A local "this session left" mark, beside `place.json` rather than a field
-/// on it: `PlaceBindingV1` is the wire shape invitations and cards also
-/// serialize, and "left" is a fact local to this sidecar, never something to
-/// carry onto the wire. Its presence, not the binding's absence, is what
-/// `Left` reads on.
 pub const PLACE_LEFT_FILE: &str = "place-left.json";
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -46,9 +25,6 @@ struct PlaceCollectionSidecar {
     selection: Option<crate::place::PlaceCollectionVersion>,
 }
 
-/// A strict `place.json` read or write failure. Unlike optional view sidecars,
-/// an invalid binding must remain visible because silently treating it as a
-/// personal session would change the session's authority model.
 #[derive(Debug)]
 pub enum PlaceSidecarError {
     Io(std::io::Error),
@@ -68,14 +44,11 @@ struct PlaceLeftMarkerV1 {
 
 const PLACE_LEFT_MARKER_VERSION: u16 = 1;
 
-/// A loaded graph carries only the placement declared at its input boundary.
 pub(crate) struct LoadedSessionGraph {
     pub graph: Graph,
     pub placement: Option<pandect::graph_placement::PlacementProfile>,
 }
 
-/// The workbench tiling sidecar, beside `graph.json` (the meerkat convention:
-/// the tiling is the graph's, so it persists with the session).
 const WORKBENCH_FILE: &str = "workbench.json";
 
 #[cfg(test)]
@@ -223,8 +196,6 @@ pub use save_workbench::save_workbench;
 #[path = "session/load_workbench.rs"]
 mod load_workbench;
 pub use load_workbench::load_workbench;
-// Moved from pandect (engine split D134): the manifest set, and the browser
-// state the web.* facets persist.
 #[path = "session/manifest_store.rs"]
 pub mod manifest_store;
 #[path = "session/browser_node_state.rs"]

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -258,8 +255,6 @@ impl Transfer<'_> {
         if self.current(scope, survivors)? != current {
             return Err("Moot authority changed while rotating the version".into());
         }
-        // Persist before emitting any update. A failed file write can be
-        // retried without rotating a second time or losing the old copy.
         state.save(&self.open.directory, self.identity)?;
         if !state.awaiting.is_empty() {
             std::fs::create_dir(destination).map_err(err)?;

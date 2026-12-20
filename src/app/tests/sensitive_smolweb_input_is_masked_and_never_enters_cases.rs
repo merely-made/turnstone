@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -334,8 +331,6 @@ fn a_left_place_refuses_reconnect_and_rejoins_by_clearing_its_mark() {
         binding: binding.clone(),
         retained,
     };
-    // Reconnect reads Left as not joined: the mark would otherwise survive a
-    // live reconnect and read Left again at the next start.
     assert_eq!(app.update(Action::ReconnectPlace), vec![Effect::Redraw]);
     assert!(matches!(app.place, crate::place::PlaceState::Left { .. }));
     assert_eq!(
@@ -454,14 +449,14 @@ fn micron_form_editor_is_explicit_redacts_masked_input_and_emits_one_request() {
         app.omnibar.mode,
         crate::ui::OmnibarMode::MicronForm(_)
     ));
-    app.update(Action::OmnibarCommit); // text
+    app.update(Action::OmnibarCommit);
     for _ in 0.."mask-seed".len() {
         app.update(Action::OmnibarBackspace);
     }
     app.update(Action::OmnibarInsert("not-for-debug".into()));
     assert!(app.omnibar.sensitive());
     assert!(!format!("{:?}", app.omnibar).contains("not-for-debug"));
-    app.update(Action::OmnibarCommit); // masked
+    app.update(Action::OmnibarCommit);
     app.update(Action::OmnibarInsert("send".into()));
     let effects = app.update(Action::OmnibarCommit);
     let requests = effects

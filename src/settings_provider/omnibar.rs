@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Omnibar's application settings: what Enter does with plain text for
-//! each focus, and the web-search provider (synthesis D18, D19, D22).
-
 use pandect::OmnibarEnter;
 
 use super::*;
@@ -17,7 +11,6 @@ const SEARCH: &str = "omnibar.search";
 const SEARCH_TEMPLATE: &str = "omnibar.search.template";
 
 const ENTER_OPTIONS: [(&str, &str); 2] = [("graph", "Find in this map"), ("web", "Search the web")];
-/// No provider, as a choice: nothing is sent to a search service.
 const NO_PROVIDER: &str = "none";
 
 fn enter_value(enter: OmnibarEnter) -> &'static str {
@@ -42,7 +35,6 @@ fn provider_options() -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
-/// Whether two settings differ in any Omnibar choice.
 pub(super) fn differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
     a.omnibar_enter_page != b.omnibar_enter_page
         || a.omnibar_enter_map != b.omnibar_enter_map
@@ -83,8 +75,6 @@ impl ApplicationSettingsProvider {
         ]
     }
 
-    /// Apply an Omnibar setting to `candidate`. `None` when `setting_id`
-    /// names some other setting.
     pub(super) fn apply_omnibar(
         candidate: &mut ApplicationSettings,
         setting_id: &str,

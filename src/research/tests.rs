@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::panes::{GraphId, SessionId};
 fn fixture() -> (Target, RetainedSourceText) {
@@ -180,7 +177,6 @@ fn sealed_knot_and_redshank_bodies_reopen_without_sources_or_private_backing() {
         &*sealer,
     )
     .unwrap();
-    // The producer buffers go away before the receiving owner resolves anything.
     drop(backing);
     drop(export);
     drop(note);

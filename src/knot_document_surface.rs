@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone admission for the reusable Knot document surface.
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +18,6 @@ pub const PANE_KIND: &str = "turnstone.knot-document";
 pub const SOURCE_SCHEMA: &str = "knot.document.v1";
 pub const SOURCE_VERSION: u32 = 1;
 
-/// The durable source payload for a local Knot document pane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum KnotDocumentAccessV1 {
@@ -35,7 +26,6 @@ pub enum KnotDocumentAccessV1 {
     ReadOnly,
 }
 
-/// The durable source payload for a local Knot document pane.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KnotDocumentFileSourceV1 {
     pub path: PathBuf,
@@ -66,7 +56,6 @@ fn file_source_with_access(path: impl Into<PathBuf>, access: KnotDocumentAccessV
     })
 }
 
-/// The product-neutral registry adapter for one local Knot document.
 pub struct KnotDocumentProvider {
     pane_kind: PaneKindId,
     source_schema: SourceSchemaId,

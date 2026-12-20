@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Compiler-only timing harness for Graphshell's disclosed grid projection.
-//!
-//! Run with `cargo run --release -p graphshell --example projection_compile_perf`.
-//! Set `PROJECTION_COMPILE_PERF_SAMPLES` to request one through one hundred
-//! samples per count. The output is one JSON object per occurrence count.
-
 use std::{
     collections::BTreeMap,
     time::{Duration, Instant},

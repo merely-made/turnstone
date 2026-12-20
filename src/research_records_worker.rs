@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Structured evaluation over the complete admitted source snapshot.
 use crate::research::{self, Target};
 use crate::research_records::*;
 use crate::research_storage::SourceReadError as HostError;

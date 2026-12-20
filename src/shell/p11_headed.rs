@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A public fixture supplier through Turnstone's live window and Windows UIA.
-
 use super::*;
 use accesskit::{
     Action as A11yAction, ActionRequest, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate,

@@ -1,4 +1,3 @@
-# Separate fresh private profile; intentionally unavailable named family.
 settle 4
 click role:textbox @data-field=name
 input-text TurnstoneMissingFont

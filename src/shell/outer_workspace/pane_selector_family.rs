@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub(super) fn pane_selector_family(content: Option<&crate::panes::PaneContent>) -> &'static str {
     use crate::panes::PaneContent;
     match content {

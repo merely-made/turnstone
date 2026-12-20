@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl LensPaneCustodyFixture {
@@ -139,8 +136,6 @@ impl LensPaneCustodyFixture {
                 true
             },
             SurfaceKind::Pane(pane) if button == winit::event::MouseButton::Left => {
-                // Renderer adapter boundary in the actual Lens Pane arm: it
-                // retains the exact real-plan surface and receiver generation.
                 self.content.app.focus = FocusTarget::Pane(pane);
                 self.capture = Some(hit.kind);
                 self.admitted = Some(super::super::super::input::ContributedPointer {
@@ -162,8 +157,6 @@ impl LensPaneCustodyFixture {
         position: PhysicalPosition,
         button: winit::event::MouseButton,
     ) -> bool {
-        // Same production Lens prelude: while a pane owns the mouse, terminal
-        // bookkeeping is physical only; the pane terminal seam owns delivery.
         let appearance = if self.admitted.is_none() {
             captured_mouse(&self.content.contents.pool)
         } else {

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// Proof host only. Rust Commons/Gemot owns acceptance, authority, and persistence.
 const $ = (id) => document.getElementById(id);
 let latest;
 let painted = "";
@@ -38,7 +31,6 @@ function disclose(state) {
       row: {kind: "number", value: 0},
     },
   }));
-  // These rows come exclusively from the service's authority-filtered projection.
   for (const [index, record] of state.records.entries()) {
     occurrences.push({
       occurrence_id: `comparison:${record.id}`,
@@ -134,5 +126,4 @@ for (const button of document.querySelectorAll("[data-action]")) {
   });
 }
 refresh().catch((error) => { $("action-result").textContent = error.message; });
-// Read-only status refresh makes incoming peer contributions visible.
 setInterval(() => refresh().catch(() => {}), 2500);

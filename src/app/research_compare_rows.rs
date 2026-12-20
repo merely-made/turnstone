@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 pub(super) fn comparison_identity(target: &crate::research::Target) -> String {
     let (kind, graph) = match target {
         crate::research::Target::Capture(t) => ("capture", t.key.graph),
@@ -15,7 +13,6 @@ pub(super) fn comparison_identity(target: &crate::research::Target) -> String {
     )
 }
 
-/// Consume each side at most once, including skipped text before this page.
 pub(super) fn comparison_previews<'a>(
     mut chars: impl Iterator<Item = char>,
     spans: impl Iterator<Item = &'a eidetic_search::compare::ComparisonSpan>,

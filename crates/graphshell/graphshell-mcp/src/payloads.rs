@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! An agent writes a payload as JSON; the route reads only canonical CBOR
-//! (Mere engine split D231, D232). Each known intent's JSON is parsed into its
-//! Rust type and re-encoded, so a session id written as a uuid string crosses
-//! as the bytes the route expects. An intent this server does not know is
-//! refused here rather than forwarded.
-
 use eidetic::kept_text::{KEEP_PAGES_INTENT, KEEP_SETTING_INTENT, KeepPagesV1, KeepSettingV1};
 use mere_overmap::wire;
 use serde::Serialize;
@@ -22,8 +10,6 @@ fn typed<T: Serialize + DeserializeOwned>(json: Value) -> Result<Vec<u8>, String
     chirograph::wire::encode(&value).map_err(|error| error.to_string())
 }
 
-/// The canonical CBOR payload for `intent`, from the agent's JSON. `None`
-/// sends no payload.
 pub(crate) fn encode(intent: &str, json: Option<Value>) -> Result<Vec<u8>, String> {
     let Some(json) = json else {
         return Ok(Vec::new());
@@ -68,7 +54,6 @@ mod tests {
         let cbor = encode(wire::ATTACH_SESSION_INTENT, Some(json.clone())).unwrap();
         let read: wire::SessionsActionV1 = chirograph::wire::decode(&cbor).unwrap();
         assert_eq!(read.session.unwrap().as_uuid().to_string(), id);
-        // The agent's JSON, read as JSON, is refused by the route's decoder.
         assert!(
             chirograph::wire::decode::<wire::SessionsActionV1>(&serde_json::to_vec(&json).unwrap())
                 .is_err()

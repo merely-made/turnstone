@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capability boundary for builds without the authoring engine.
 pub(crate) use crate::authoring_address::*;
 use std::sync::{Arc, Mutex};
 pub const ENGINE_ID: &str = "knot.authoring";

@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Reproduce the two-process HTTP proof; headed browser verification is separate."""
 import argparse
 import hashlib
 import json
@@ -15,9 +8,11 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+CLI_DESCRIPTION = """Reproduce the two-process HTTP proof; headed browser verification is separate."""
+
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--binary", required=True)
     parser.add_argument("--comparison", required=True)
     parser.add_argument("--assets", required=True)
@@ -43,7 +38,6 @@ def main():
         return request(port, "/api/action", {"action": name})["state"]
 
     def refused(port, name, reason):
-        """The action must fail with a 409 naming `reason`; returns that reason."""
         try:
             action(port, name)
         except HTTPError as error:
@@ -124,7 +118,6 @@ def main():
             assert state["process_id"] != shared[index]["process_id"]
             assert state["process_generation"] == shared[index]["process_generation"] + 1
 
-        # Bring A online; B is still offline, so this first reconciliation must fail.
         try:
             action(args.port, "connect")
             raise AssertionError("Sync succeeded while other peer was offline")
@@ -133,7 +126,6 @@ def main():
         action(args.port + 1, "connect")
         assert all(s["retained_count"] == 1 for s in snapshot("resynced"))
 
-        # A valid signature alone must not put an outsider's record on the canvas.
         outsider = subprocess.Popen([binary, "--role", "intruder", "--store", str(output / "outsider"), "--container", "57" * 32], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         commands = [
             {"cmd": "mint_unauthorized", "comparison_utf8_hex": json.dumps(expected).encode().hex()},
@@ -151,7 +143,6 @@ def main():
 
         founder, member = args.port, args.port + 1
 
-        # Leave: history stays, participation is refused as not joined, a new invitation re-joins.
         left = action(member, "leave")
         assert left["lifecycle"] == "left" and left["process_open"] and left["online"]
         assert left["retained_count"] == 2 and left["records"] == []
@@ -185,8 +176,6 @@ def main():
             "rejoined_contracts": [s["contract"] for s in rejoined],
         })
 
-        # Revocation: the founder revokes while the member is offline. The unaware member's
-        # later write is retained on both peers but withdrawn, and its next reconnect is refused.
         action(founder, "contribute")
         action(member, "disconnect")
         member_reopened = action(member, "reopen")
@@ -248,7 +237,6 @@ def main():
             "refused_reconnect_contract": refused_state["contract"],
         })
 
-        # Expiry: past the grant's expires_at_ms the founder's contribution and reconnect are refused.
         clock = action(founder, "advance_clock")
         assert clock["now_ms"] == 1001 and clock["lifecycle"] == "expired"
         expired_contribute = refused(founder, "contribute", "expired")
@@ -279,9 +267,6 @@ def main():
 
         checks = subprocess.run([binary, "--role", "founder", "--store", str(output / "negative-checks"), "--self-check"], capture_output=True, text=True, check=True)
         negative = json.loads(checks.stdout)
-        # Nine boolean checks plus "contract_conformance" (the tenth, K2's
-        # conformance harness) plus "ok" and the non-boolean
-        # "contract_conformance_detail" the harness records beside it.
         assert negative["ok"] and len(negative) == 12
         assert negative["contract_conformance"] is True
         conformance = negative["contract_conformance_detail"]["conformance"]

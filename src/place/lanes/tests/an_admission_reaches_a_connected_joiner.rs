@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::PlaceInviteAccess) {
@@ -22,8 +19,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
     let joiner = RootIdentity::from_seed([0xa2; 32]);
     let third = RootIdentity::from_seed([0xa3; 32]);
 
-    // The founder: `Found` opens the place and binds its ten lanes
-    // listen-only, minting the ticket its invitations carry.
     let (host_worker, host_updates) =
         spawn_place_worker(Arc::new(|| {}), Arc::new(founder), settings());
     let host_session = SessionId::new();
@@ -55,7 +50,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
         }
     };
 
-    // The joiner: offer a pre-key, get admitted as a writer, dial in.
     let joiner_prekey = prepare_group_identity(&guest, &joiner, binding.moot.0).unwrap();
     host_worker.command(PlaceWorkerCommand::Invite {
         session: host_session,
@@ -84,20 +78,14 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
         _ => panic!("join answered with an unrelated update"),
     }
 
-    // Converged BEFORE anything else is authored. The chat channel is the
-    // proof the lanes themselves carried something: the invitation's
-    // evidence drop covers Gemot only, so a channel can only have come
-    // over commons/chat.
     let converged = converge_until(
         &guest_worker,
         &guest_updates,
         guest_session,
         "initial catch-up",
         |s| {
-            // A quiet lane with zero rounds has not caught up yet. Wait
-            // for every initial reconciliation before freezing counters.
             s.moot.members == 2
-                    && s.moot.delegated_certificates == 2 // founder and invited writer
+                    && s.moot.delegated_certificates == 2
                     && s.chat.channels == 1
                     && s.sync.as_ref().is_some_and(|sync| {
                         sync.lanes.len() == 10
@@ -110,15 +98,10 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
     );
     report_lanes("joiner at initial convergence", &converged);
     assert_eq!(converged.graph.nodes, 0, "nothing is shared yet");
-    // The baseline the live-delivery claim is measured against: rounds
-    // must not move, counters must.
     let membership_before = lane_counters(&converged, "gemot/membership/v1");
     let delegation_before = lane_counters(&converged, "gemot/delegation/v1");
     let certificates_before = converged.moot.delegated_certificates;
 
-    // Now, with the joiner still connected: admit a THIRD root through the
-    // product Invite path. A Reader gets membership only; a Writer gets a
-    // delegation on its own lane as well.
     let third_prekey = prepare_group_identity(&newcomer, &third, binding.moot.0).unwrap();
     host_worker.command(PlaceWorkerCommand::Invite {
         session: host_session,
@@ -131,7 +114,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
     let _third_invite = expect_invited(&host_updates, "the third root's invitation");
     let admitted_at = Instant::now();
 
-    // And author one graph node on the same open, as the comparison.
     host_worker.command(PlaceWorkerCommand::Author {
         session: host_session,
         generation: 1,
@@ -147,8 +129,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
         shared_at.duration_since(admitted_at).as_millis()
     );
 
-    // Poll the joiner exactly as the app does: a Resync re-folds whatever
-    // the lanes have drained into the stores.
     const BUDGET: Duration = Duration::from_secs(10);
     let deadline = admitted_at + BUDGET;
     let mut members_at: Option<Duration> = None;
@@ -226,8 +206,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
     }
     report_lanes("joiner at the end of the window", &last);
 
-    // The control. Without it an absent membership change proves nothing
-    // about membership: it could simply be a dead connection.
     assert!(
         node_at.is_some(),
         "the graph control never crossed, so this run says nothing about membership"
@@ -239,8 +217,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
         last.moot.members
     );
 
-    // Live delivery, not a fresh round: exactly one operation crossed the
-    // membership lane and the lane's round count never moved.
     let membership_after = lane_counters(&last, "gemot/membership/v1");
     assert_eq!(
         membership_after.1,
@@ -270,8 +246,6 @@ pub(super) fn an_admission_reaches_a_connected_joiner(access: crate::place::Plac
             delegation_after.0, delegation_before.0,
             "the delegation lane ran a new sync round, so this was reconciliation"
         );
-        // The fold, not just the counter: the joiner now holds the new
-        // member's write capability.
         assert_eq!(
             last.moot.delegated_certificates,
             certificates_before + 1,

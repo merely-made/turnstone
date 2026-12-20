@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-// Build graphshell-web --release --features remote-cards-receipt, bindgen into
-// web/pkg, then serve web/ with the scenario receipt sink. Run this page with
-// ?cards=1000 and ?cards=5000 in separate windows of the same size.
-
 import { defineElements } from "../mount.js";
 import init, * as graphshell from "../pkg/graphshell_web.js";
 import { quantiles } from "./remote-cards-scale-stats.js";
@@ -302,7 +296,6 @@ async function run() {
     require(report.published_board_items === size, "label edits dropped accessible board items");
   }
   if (visibleOnly) return;
-  // Ensure the revealed offscreen value differs from the initial A label.
   if (repeats % 2 === 0) await frame(size - 1);
   const last = await frame(undefined, true, size - 1);
   report.revealed = last;
@@ -370,8 +363,6 @@ async function run() {
   }
 }
 
-// The geometry workload changes the camera or surface, never the scene data.
-// DOM/geometry correctness probes run outside the measured intervals.
 async function geometryRun(initial) {
   require(measurePublication, "geometry fixture requires publication_work=measure|required");
   require(["pan", "resize", "both"].includes(geometryCase), "unknown geometry_case");
@@ -422,8 +413,6 @@ async function geometryRun(initial) {
     const mirrorRect = mirrorRoot.getBoundingClientRect();
     const proof = { items: items.length, focused: document.activeElement === button,
       canvas_css_size: [mirrorRect.width, mirrorRect.height], bounds: [] };
-    // Candidate-only oracle recomputes sampled rectangles from the authoritative
-    // scene after timing has stopped. Existing baseline builds omit this export.
     if (typeof graphshell.cards_receipt_geometry_request === "function") {
       graphshell.cards_receipt_geometry_request();
       await frame(undefined, false, currentPan);
@@ -458,7 +447,6 @@ async function geometryRun(initial) {
     return current;
   };
   for (const name of cases) {
-    // Each case starts from the original camera and surface extent.
     root.style.width = width;
     currentPan = undefined;
     previous = await frame();
@@ -492,7 +480,6 @@ async function geometryRun(initial) {
     report[name] = quantiles(samples);
     report[`${name}_samples`] = samples;
     await geometryProof(name);
-    // Probe both extremes, including a viewport that is not the final timed one.
     await change(name, 0);
     await geometryProof(`${name}_alternate`);
     await change(name, 1);

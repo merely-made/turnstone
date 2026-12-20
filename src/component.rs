@@ -1,24 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The wasm participant lane: an `app-core` component acting on turnstone through
-//! the action ENVELOPE, ring-gated at every emission.
-//!
-//! This is the second face of the ONE grant (participant gate B2/B3): the
-//! piccolo lane derives `ScriptCapabilities` from the participant's authority,
-//! and this lane checks the same authority per emission via [`crate::ring`].
-//! Neither lane carries a feature flag that decides what a participant may do —
-//! the grant decides, and the review is where a grant comes from.
-//!
-//! The sink COLLECTS rather than applying: a host function cannot hold
-//! `&mut App` while the app sits inside a wasm call. So an allowed emission
-//! is queued, and the caller lowers the queue through the ordinary Action
-//! spine after the turn, with the journal scoped to the participant's subject —
-//! exactly the shape `RunDenizen` already uses for piccolo.
-
 use std::path::Path;
 
 use app_host::{ActionSink, AppScript, Budget, Refusal, watchdog};
@@ -28,14 +7,10 @@ use servitor::delegation::DelegationTable;
 use crate::action::Action;
 use crate::ring::{self, EnvelopeError};
 
-/// The ring gate as an [`ActionSink`]: decode the envelope, classify it, ask
-/// the authority, and queue what passes.
 pub struct RingSink {
     authority: DelegationTable,
     subject: Subject,
-    /// Emissions accepted for lowering, in emission order.
     pub accepted: Vec<Action>,
-    /// Every refusal, for the run's honest report.
     pub refusals: Vec<String>,
 }
 
@@ -65,8 +40,6 @@ impl ActionSink for RingSink {
                 return Err(refusal);
             },
         };
-        // Decoding is not authority: a host-only action decodes fine and dies
-        // here, so the denial is exact and names its ring.
         if let Err(why) = ring::emit_allowed(&self.authority, self.subject, &action) {
             self.refusals.push(why.clone());
             return Err(Refusal::Denied(why));
@@ -76,18 +49,12 @@ impl ActionSink for RingSink {
     }
 }
 
-/// One component run's outcome: the actions to lower, the refusals to report,
-/// and the guest's log lines.
 pub struct ComponentRun {
     pub actions: Vec<Action>,
     pub refusals: Vec<String>,
     pub logs: Vec<String>,
 }
 
-/// Run a resident component: instantiate `app-core` on a guarded
-/// engine, `activate`, deliver one `(kind, payload)` event, `deactivate`, and
-/// return what the ring gate accepted. A trap (runaway loop, allocation past
-/// the ceiling) is contained and reported as an `Err`; the host survives.
 pub fn run(
     path: &Path,
     authority: &DelegationTable,
@@ -99,9 +66,6 @@ pub fn run(
     run_bytes(&bytes, authority, subject, kind, payload)
 }
 
-/// Run a resident component from the exact bytes supplied by the caller.
-/// Hosts can verify a body revision and execute those same bytes without a
-/// second read from a mutable path.
 pub fn run_bytes(
     bytes: &[u8],
     authority: &DelegationTable,
@@ -111,9 +75,6 @@ pub fn run_bytes(
 ) -> Result<ComponentRun, String> {
     let engine = app_host::guarded_engine().map_err(|err| format!("engine: {err}"))?;
     let _watchdog = watchdog(&engine);
-    // What the guest is TOLD it holds (`caps.granted()`): the rings its
-    // authority actually covers, so a well-written component skips a feature
-    // instead of emitting into a denial.
     let granted = ring::granted_ring_names(authority, subject);
     let mut script = AppScript::attach_blocking_bytes(
         &engine,
@@ -129,8 +90,6 @@ pub fn run_bytes(
     script
         .on_event_blocking(kind, payload)
         .map_err(|err| format!("turn: {err}"))?;
-    // A failed deactivate is reported, never fatal: the turn already happened
-    // and its accepted actions are real.
     if let Err(err) = script.deactivate_blocking() {
         tracing::warn!(%err, "component deactivate failed");
     }
@@ -155,7 +114,6 @@ mod tests {
 
     #[test]
     fn the_sink_queues_granted_emissions_and_refuses_the_rest() {
-        // A real signed root delegation for the navigate ring only.
         let user = crate::identity::RootIdentity::from_seed([8u8; 32]);
         let mut authority = DelegationTable::new(user.master_public_key().to_bytes());
         let caps = vec![(crate::ring::Ring::Navigate.cap().unwrap(), Mode::Write)];

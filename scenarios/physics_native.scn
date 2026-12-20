@@ -1,10 +1,6 @@
-# Physics catalog, native receipt: the Arrange pane and the palette's physics
-# rows are two doors onto one spine. Every choice is fired by palette label
-# (what a person would pick) and read back off the pane's rows.
 settle 40
 act Open Arrange pane
 settle 10
-# The restored session's tree is busy; maximize so the captures read.
 act Maximize pane
 settle 5
 assert maximized
@@ -41,8 +37,6 @@ assert row Arrangement: Free
 act Physics: Still
 settle 5
 assert row Physics: Still
-# A law switch keeps the overlays (Lattice's grid survives), so the pair is
-# custom; the profile is what sets both.
 assert row Overlays: Grid
 assert row Profile: custom
 act Profile: Void

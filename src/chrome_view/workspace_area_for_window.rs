@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(crate) fn workspace_area_for_window(
@@ -10,7 +7,6 @@ pub(crate) fn workspace_area_for_window(
     height: u32,
 ) -> crate::surface::Rect {
     let primary = slot == 0;
-    // The chrome is laid out in layout pixels; the plan is in physical ones.
     let scale = chrome.layout_scale(slot);
     let title = navigation_height(chrome.appearance.zoom()).max(
         chrome

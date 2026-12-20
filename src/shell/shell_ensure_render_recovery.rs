@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -107,8 +104,6 @@ impl Shell {
         }
     }
 
-    /// Retire this physical host's actual admissions without blurring another
-    /// window or destroying a retained controller, pane runner or authored draft.
     pub(super) fn retire_render_receivers(&mut self, window: u64) {
         let host = if window == 0 {
             self.host.as_ref()
@@ -190,8 +185,6 @@ impl Shell {
         }
     }
 
-    /// Every subscribed window participates on wakes, including hidden lenses.
-    /// The owner alone replaces the device after real resource detachment.
     pub(in super::super) fn poll_render_recovery(&mut self) -> bool {
         self.ensure_render_recovery();
         let Some(owner) = self.render_recovery.clone() else {
@@ -199,8 +192,6 @@ impl Shell {
         };
         if let Some(loss) = owner.status().loss().cloned() {
             self.cancel_native_frames("render device generation lost");
-            // The lane's device is the lost one: the canvases step on the CPU
-            // until the recovered host binds a fresh device.
             #[cfg(feature = "canvas-gpu")]
             self.unbind_physics_device();
             self.cue_frames.clear();
@@ -247,8 +238,6 @@ impl Shell {
                         });
                 }
             }
-            // The installed monitor cancelled handles before Waiting. Collect
-            // its original typed terminal once; never replace it with a timeout.
             self.poll_capture_readback();
             if let Some(editor) = self.theme_editor.as_mut() {
                 editor.host.wake_turn();
@@ -396,8 +385,6 @@ impl Shell {
                 .and_then(|lens| lens.host.as_ref())
                 .map_or(0, |host| host.core().generation())
         };
-        // A capture admitted to this surface cannot silently become a capture
-        // of its replacement. The caller may explicitly arm a fresh request.
         self.refuse_window_capture(
             window,
             cambium_rootstock::CaptureRefusal::SurfaceUnavailable {

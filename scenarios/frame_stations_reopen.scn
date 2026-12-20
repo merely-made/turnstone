@@ -1,4 +1,3 @@
-# Reopen frame_stations' stores; verify floating custody and window survive.
 settle 30
 assert pane roster
 assert snap floats == roster

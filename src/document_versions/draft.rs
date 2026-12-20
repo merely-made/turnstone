@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A review is bound to the retained event, current showing and custody
-//! incarnation. A restore changes editor state only. No history is rewound.
 use super::*;
 use crate::content_classes::{BuiltinContentClasses, NOTE_DOCUMENT_FACET};
 use pandect::document::{
@@ -34,8 +29,6 @@ pub(super) fn profile(facets: &Facets) -> Result<Option<serde_json::Value>, Stri
     Ok(Some(value))
 }
 
-// None means inherit the live profile. An encoded empty map is an explicit
-// deletion. The document id prevents transplanting a draft to another owner.
 pub(super) fn decode(bytes: &[u8], document: Uuid) -> Result<Facets, String> {
     let (version, owner, facets): (u8, Uuid, Facets) =
         serde_json::from_slice(bytes).map_err(err)?;
@@ -75,7 +68,6 @@ pub(super) fn ticket(
         g.from,
         &g.binding,
         g.source,
-        // Canonical pack excludes null. Zero or one hash preserves absence.
         g.baseline.as_slice(),
         g.owned,
         g.disk.as_slice(),

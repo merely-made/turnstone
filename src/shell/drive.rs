@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The automation surface: what a scenario drives turnstone through.
-//!
-//! `Automatable` grants the shared `resolve`, `click`, and `select-text` verbs,
-//! so the app implements only what it alone knows: its DOMs (via a visitor,
-//! since they sit behind `RefCell`), its retained text targets, its snapshot,
-//! its labelled actions, and whether it is still busy. `Driveable` adds the two
-//! the generic loop cannot do: a screenshot and turnstone's own verbs.
-
 use super::{NodeSessions, NodeSurfaces};
 use winit::event::MouseButton;
 use winit::keyboard::{Key as WinitKey, NamedKey as WinitNamedKey};
@@ -21,8 +7,6 @@ use crate::panes::PaneContent;
 
 use super::Shell;
 
-/// A scenario wait polled once per normal rendered frame. Neither a remote
-/// status change nor an exchange file may hold up presentation/event delivery.
 pub(super) struct PendingScenarioWait {
     condition: WaitCondition,
     remaining: u32,

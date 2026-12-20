@@ -1,4 +1,3 @@
-# First receiver re-exports held content after original packages are unavailable.
 settle 20
 key escape
 assert snap network-offline == true

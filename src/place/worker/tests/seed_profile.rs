@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn seed_profile(
@@ -30,9 +27,6 @@ pub(super) fn seed_profile(
         1,
     ))
     .unwrap();
-    // Without this the profile holds no capability and every fact it
-    // authors below projects as pending, which is the correct verdict for
-    // an unadmitted writer but not the fixture these tests need.
     pollster::block_on(moot.delegation_store().author_issue(
         &founder_signing_key(&founder, binding.moot.0),
         &rules,

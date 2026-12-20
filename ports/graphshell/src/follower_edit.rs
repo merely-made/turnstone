@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Edits a following view hands to the writer, and the writer's admission of
-//! them.
-//!
-//! A follower holds a store that refuses every write. When a person edits
-//! there, the follower sends the edit as a [`Request`] and the view holding
-//! the writer lock admits it through the same functions its own forms call
-//! ([`create_address`] and [`persist_intake`] for a new object,
-//! [`save_metadata`] for a title or tags). Nothing here is a second write
-//! path: the follower never stores, and the writer stores what it would have
-//! stored had the person typed the edit there.
-//!
-//! Every request is answered once, by id. A request already answered replays
-//! its answer and changes nothing, so a request delivered twice (a resend
-//! after a handover, a duplicate broadcast) is admitted once. What is not in
-//! the ledger, because the writer reloaded, is still safe to receive again:
-//! an address already held is returned, and a title and tags already equal to
-//! the request's are admitted as already applied.
 use std::collections::{BTreeSet, VecDeque};
 
 use muniment::Backend;
@@ -31,15 +8,10 @@ use crate::app::GraphshellApp;
 use crate::local_edit::{metadata, save_metadata};
 use crate::local_intake::{create_address, persist_intake};
 
-/// Answers the writer remembers, so a repeated request id is answered again
-/// rather than applied again.
 pub const REMEMBERED_REPLIES: usize = 256;
 const MAX_FIELD: usize = 4096;
 const MAX_TAGS: usize = 64;
 
-/// What the follower last read: the session it observed and the projection
-/// epoch of its store. The epoch advances each time a writer opens, so a
-/// request made before a writer change or a new session is stale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Base {
@@ -47,15 +19,10 @@ pub struct Base {
     pub epoch: u64,
 }
 
-/// The storing actions a follower queues. Everything else a writer's forms
-/// do stays view-only in a follower.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
-    /// Add an object by address, as **Add an object** does.
     AddNode { address: String, title: String },
-    /// Set an object's title and tags, as **Save changes** does. `was_*` are
-    /// the values the follower read; the edit is refused if they have moved.
     EditNode {
         member: Uuid,
         title: String,
@@ -65,7 +32,6 @@ pub enum Edit {
     },
 }
 
-/// One queued edit. `view` names the follower so replies can be told apart.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
@@ -82,7 +48,6 @@ pub enum Status {
     Refused,
 }
 
-/// The writer's answer to a request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
@@ -131,7 +96,6 @@ impl Reply {
     }
 }
 
-/// The base a follower stamps on its requests.
 pub fn base_of<B: Backend>(app: &GraphshellApp<B>) -> Base {
     Base {
         session: app.host.graph_session().id().0,
@@ -139,7 +103,6 @@ pub fn base_of<B: Backend>(app: &GraphshellApp<B>) -> Base {
     }
 }
 
-/// A node's tags in the order and form the stores compare them.
 pub fn normalized(tags: &[String]) -> Vec<String> {
     tags.iter()
         .map(|tag| tag.trim().to_owned())
@@ -149,16 +112,12 @@ pub fn normalized(tags: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// What admitting a request will do, decided before any store is touched.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// Answered before, or already true: the answer, with nothing to apply.
     Answered(Reply),
-    /// Valid and current: apply it through the writer's funnel.
     Proceed,
 }
 
-/// The writer's record of answered request ids.
 #[derive(Default)]
 pub struct Admissions {
     replies: VecDeque<Reply>,
@@ -169,12 +128,10 @@ impl Admissions {
         Self::default()
     }
 
-    /// Whether `id` has been answered.
     pub fn answered(&self, id: &str) -> Option<&Reply> {
         self.replies.iter().find(|reply| reply.id == id)
     }
 
-    /// Remember an answer. Returns it for the caller to send.
     pub fn record(&mut self, reply: Reply) -> Reply {
         if self.answered(&reply.id).is_none() {
             if self.replies.len() >= REMEMBERED_REPLIES {
@@ -185,9 +142,6 @@ impl Admissions {
         reply
     }
 
-    /// Decide `request` against the writer's graph. A refusal or an already
-    /// true edit is returned as an answer and remembered; `Proceed` leaves
-    /// the caller to apply it and [`record`](Self::record) the outcome.
     pub fn check<B: Backend>(&mut self, app: &GraphshellApp<B>, request: &Request) -> Verdict {
         if let Some(reply) = self.answered(&request.id) {
             return Verdict::Answered(reply.clone());
@@ -198,8 +152,6 @@ impl Admissions {
         }
     }
 
-    /// Check, apply and remember: the whole admission, for a writer that
-    /// holds its app across the store write.
     pub async fn admit<B: pandect::graph_session::LegacyTransactionBackend>(
         &mut self,
         app: &mut GraphshellApp<B>,
@@ -214,7 +166,6 @@ impl Admissions {
     }
 }
 
-/// The reply to a request once its edit has been applied or has failed.
 pub fn answer(request: &Request, outcome: Result<Option<Uuid>, String>) -> Reply {
     match outcome {
         Ok(member) => Reply::admitted(request, member, ""),
@@ -222,8 +173,6 @@ pub fn answer(request: &Request, outcome: Result<Option<Uuid>, String>) -> Reply
     }
 }
 
-/// Apply an admitted edit through the funnel the writer's own forms use,
-/// storing it before answering.
 pub async fn apply<B: pandect::graph_session::LegacyTransactionBackend>(
     app: &mut GraphshellApp<B>,
     edit: &Edit,
@@ -251,7 +200,6 @@ fn invalid(request: &Request, reason: &str) -> Reply {
     Reply::refused(request, reason)
 }
 
-/// `Ok(None)`: proceed. `Ok(Some)`: already true. `Err`: refused.
 fn judge<B: Backend>(
     app: &GraphshellApp<B>,
     request: &Request,

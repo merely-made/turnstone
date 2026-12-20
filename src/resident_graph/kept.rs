@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Kept text on the graph projection of the pane's admitted resident route.
-
 use cambium::{TextInput, button, el, lens, text_field_typed};
 use chirograph::{
     CarrierRequestBody, CarrierResponseBody, IntentInvocation, IntentResult, KEEP_ENABLED_INTENT,

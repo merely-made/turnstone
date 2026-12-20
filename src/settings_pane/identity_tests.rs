@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use layout_dom_api::LayoutDom;
 
-/// Re-render the real production row helper with one extra same-control,
-/// same-value row inserted before `theme.mode`. The status string is only
-/// a fixture switch; row rendering and Apply callbacks are production code.
 fn identity_regression_view(state: &SettingsState) -> SettingsView {
     let reference = SettingsRef(APPLICATION_REFERENCE.into());
     let mut specs = SettingsProjection::resolve(&state.provider, &reference)
@@ -107,8 +98,6 @@ fn setting_radio_checked(pane: &SettingsPane, setting_id: &str, label: &str) -> 
 }
 
 fn apply_identity_setting(pane: &mut SettingsPane, setting_id: &str) {
-    // Taproot attribute selectors deliberately match substrings. Select
-    // the exact binding here: the sibling id also contains "theme.mode".
     let node = {
         let dom = pane.dom_ref();
         let matches = dom
@@ -135,9 +124,6 @@ fn keyed_settings_rows_keep_drafts_and_apply_to_the_original_id_after_insertion(
     let root = tempfile::tempdir().unwrap();
     let mut pane = identity_test_pane(root.path(), "");
 
-    // Change the real mode row's draft through a DOM event. High contrast
-    // light belongs to the selected built-in theme; the sibling inserted
-    // below has the exact same control and committed system value.
     let mode_choice = taproot::Selector::class("radio").containing("High contrast light");
     let mode_node = taproot::matching_estimated_fixture(&*pane.dom_ref(), &mode_choice)[0];
     let _: Vec<()> = pane
@@ -145,8 +131,6 @@ fn keyed_settings_rows_keep_drafts_and_apply_to_the_original_id_after_insertion(
         .dispatch_click(mode_node, cambium::PointerClick::at((0.0, 0.0)));
     assert!(pane.settings().theme.as_ref().unwrap().theme_mode.is_none());
 
-    // Insert a duplicate-control/value sibling immediately before the
-    // edited row, changing its old positional index while preserving its id.
     pane.runner.update(|state| state.status = "inserted".into());
     assert!(setting_radio_checked(
         &pane,
@@ -184,9 +168,6 @@ fn keyed_settings_rows_keep_drafts_on_the_original_id_when_sibling_reorders() {
         .runner
         .dispatch_click(mode_node, cambium::PointerClick::at((0.0, 0.0)));
 
-    // The sibling starts after the edited row, then moves across it. The
-    // original mode draft stays selected; the sibling retains its clean
-    // system value throughout the keyed reorder.
     pane.runner
         .update(|state| state.status = "reordered-before".into());
     assert!(setting_radio_checked(

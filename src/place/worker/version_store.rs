@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! One sealed record per version scope, including the recoverable outbox.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -21,7 +17,6 @@ const RECORD: &str = "kept-version";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Reader {
     pub person: [u8; 32],
-    /// The first control needed by this reader. A welcome is self-contained.
     pub first_frame: usize,
 }
 
@@ -39,7 +34,6 @@ pub(super) struct StoredVersion {
     pub ciphertext: Option<GroupCiphertext>,
     pub authority: Option<AuthorityCut>,
     pub retired: Vec<GroupCiphertext>,
-    /// The publisher still needs proof of a surviving copy from these seats.
     pub awaiting: BTreeSet<GroupRecipientId>,
 }
 
@@ -140,8 +134,6 @@ impl StoredVersion {
         })
     }
 
-    /// Invoke only after the current copy verifies and every surviving seat has
-    /// acknowledged its durable replacement. Local and remote copies differ.
     pub fn retire_verified(&mut self) -> Result<(), String> {
         if !self.awaiting.is_empty() {
             return Ok(());
@@ -206,8 +198,6 @@ pub(super) fn err(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
-// Personae's sealed records use JSON. Keep the typed recipient and control
-// ids as data, rather than using JSON object keys or dropping their fields.
 mod pairs {
     use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
     use std::collections::BTreeMap;

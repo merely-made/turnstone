@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! App-owned site discovery values; domain rules and keys stay in the worker.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CatalogueSiteDraft {
     pub visibility: CatalogueVisibility,
@@ -37,7 +35,6 @@ pub fn subject_name(class: u8) -> &'static str {
     }
 }
 
-/// Catalogue controls are one app action family; grants stay in the worker.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CatalogueAction {
     BeginProtectedSite {
@@ -63,7 +60,6 @@ pub enum CatalogueAction {
     },
 }
 
-/// Disclosure is explicit at publication; existing public copies stay public.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CatalogueVisibility {
     Public,

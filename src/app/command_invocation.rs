@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone owns its command observation, decoding, reducer and completion.
-
 use super::{App, palette::CONTEXT_COMMANDS};
 use crate::action::{Action, Effect};
 use cambium::{Invocation, Outcome};
@@ -32,8 +24,6 @@ impl App {
         }
     }
 
-    /// Bind a declared static command to the current host observation. Text
-    /// editing and contextual producer actions retain their dedicated paths.
     pub(crate) fn command_invocation(&self, action: &Action) -> Option<Invocation> {
         let catalog = self.command_catalog();
         let command = catalog.set.commands().iter().find(|command| {
@@ -48,8 +38,6 @@ impl App {
         )
     }
 
-    /// Recheck an invocation at the reducer boundary. A missing terminal
-    /// outcome means deferred or not yet established, never inferred success.
     pub(crate) fn invoke_command(
         &mut self,
         invocation: &Invocation,
@@ -88,8 +76,6 @@ impl App {
         if self.session_load_refused() && action != Action::NewSession {
             return refuse("session loading was refused");
         }
-        // This operation completes synchronously in the view model. Other
-        // reducers may emit effects or ask for confirmation; they stay pending.
         let physics = if action == Action::TogglePhysics {
             let Some(pane) = self.scene_command_pane() else {
                 return (Vec::new(), Some(Outcome::Stale));

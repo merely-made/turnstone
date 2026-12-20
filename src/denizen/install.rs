@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Mint the confirmed participant into the session: the graph node, the binding +
-/// source facets, the nested world with its gate-projected grant, and the
-/// runtime entry. Returns the member id. (The caller persists: facets ride
-/// the ordinary save; the nested log saves here, once, at its birth.)
 pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
-    // Install is a delegation signed by the profile root; with the vault
-    // locked there is none to sign with, and no fallback stands in for it.
     let Some(root) = app.identity.clone() else {
         return Err(PENDING_IDENTITY.to_string());
     };
@@ -34,7 +25,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     let deadband = pending.deadband;
     let hex = subject.to_hex();
 
-    // The graph node — minted through the ordinary spine (visit selects it).
     let key = app.graph_runtimes.visit(&denizen_url(subject));
     let member = app
         .graph_runtimes
@@ -45,13 +35,10 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     let _ = app
         .graph_runtimes
         .set_node_title_for(member, pending.label.clone());
-    // The borne world is STRUCTURE: it hangs on the node itself
-    // (`Node.nested`, journaled through the delta spine), not on the facet.
     let _ = app
         .graph_runtimes
         .set_node_nested_for(member, Some(LogId::new(hex.clone())));
 
-    // The binding + source + label facets: durable agency truth.
     app.graph_runtimes
         .edit_facets(|facets| {
             crate::denizen::denizen_facets::write_denizen_binding(
@@ -61,8 +48,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             );
         })
         .map_err(|error| format!("cannot store participant binding: {error}"))?;
-    // The runnable: a script's source rides a facet; a component's bytes ride
-    // the disk beside the worlds, with the facet as the pointer.
     match &pending.body {
         PackBody::Scenario(source) => {
             app.graph_runtimes
@@ -118,24 +103,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         .map_err(|error| format!("cannot store participant label: {error}"))?
         .map_err(|error| format!("participant label facet refused: {error}"))?;
 
-    // The nested world: fresh log, every granted path projected by the gate
-    // (read-only, gate-authored — the browsable record authority derives
-    // from). What is granted is exactly what the review named: the participant's
-    // own world, the read face, and ONE PATH PER PRESELECTED RING. No blanket
-    // `app/` grant — an unnamed ring is an ungranted ring, and the session
-    // ring only appears here if the review asked for it.
-    // Resolve the declared watch to a concrete region. `visit` mints the
-    // target if it is not there yet, so watching a folder before it exists is
-    // ordinary rather than a failure: the folder appears, and the watch is
-    // real from the first frame.
-    // An `app/...` declaration is an event scope, not an address: nothing to
-    // resolve and nothing to mint. The prefix is the whole distinction, which
-    // is why graph scopes are UUID paths and this one is a reserved word.
-    // `every/<period>` is a schedule: no scope, no address, nothing to
-    // resolve. It needs no capability either, and that asymmetry is
-    // deliberate: being woken by a region reveals that the region changed,
-    // while being woken by the clock reveals nothing. What a schedule costs is
-    // resource, and the gate for that is the review naming the period.
     let schedule: Option<servitor::Period> = pending
         .watch_url
         .as_ref()
@@ -183,9 +150,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     }
     save_nested(&app.session_dir(), &hex, &nested);
 
-    // The AUTHORITY: root delegation certificates signed by the profile
-    // identity (capability-model C4). Install is an attenuating delegation
-    // from the user, so uninstall is revoking it and nothing else.
     let previous = app.denizens.admissions.get(member).cloned();
     let generation = if let Some(previous) = &previous {
         let previous_generation = previous.binding.generation;
@@ -222,9 +186,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     let mut record =
         crate::resident_admission::ResidentAdmissions::active(member, subject, revision);
     record.binding.generation = generation;
-    // A rebind first records denial under the new generation. This closes the
-    // old body/grant before certificate replacement; any later failure leaves
-    // a durable refusal rather than a partly enabled reinstall.
     let mut denied = record.clone();
     denied.binding.lifecycle = Lifecycle::Revoked;
     admissions.insert(member, denied.clone());
@@ -234,9 +195,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         resident.binding = denied.binding;
     }
     admissions.insert(member, record.clone());
-    // Write a reviewed fresh certificate while the prior lifecycle remains
-    // revoked/paused. Only after that succeeds may active lifecycle become
-    // durable; a failure leaves the previous denial in force.
     save_certs_strict(&app.session_dir(), &hex, &certs)?;
     crate::resident_admission::save(&app.session_dir(), &admissions)?;
     app.denizens.admissions = admissions;
@@ -254,10 +212,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         },
     );
 
-    // The watch, registered only now: the certificates above are what make the
-    // containment check pass, so registering earlier would refuse its own
-    // grant. The author label is this journal's convention (the full hex, as
-    // `remote_projection` writes it), not chartulary's shorter one.
     if let Some((_, scope)) = watched {
         let authority = &app.denizens.authority;
         match app
@@ -269,8 +223,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         }
     }
     if let Some(period) = schedule {
-        // Phase starts now, so a freshly admitted behavior waits out a full
-        // period rather than treating its own install as the first tick.
         let started = app.now_ms.unwrap_or_default();
         app.time_watches.register(subject, period, started);
         tracing::info!(%period, "participant schedule registered");

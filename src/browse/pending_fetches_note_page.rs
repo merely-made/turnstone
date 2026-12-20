@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PendingFetches {
@@ -68,8 +65,6 @@ impl PendingFetches {
         })
     }
 
-    /// Correlate one session's subresource request. Returns `true` only for
-    /// the first waiter so several panes sharing a URL reuse one actor fetch.
     pub fn note_subresource(&mut self, url: &str, node: Uuid) -> bool {
         let requesters = self.subresources.entry(url.to_string()).or_default();
         let first = requesters.is_empty();
@@ -83,9 +78,6 @@ impl PendingFetches {
         self.subresources.remove(url).unwrap_or_default()
     }
 
-    /// Whether any page, favicon, subresource, or submission fetch remains
-    /// outstanding. Every actor command has a terminal completion, even when
-    /// a favicon failure remains deliberately silent in the UI.
     pub fn any_in_flight(&self) -> bool {
         !self.pages.is_empty()
             || !self.favicons.is_empty()

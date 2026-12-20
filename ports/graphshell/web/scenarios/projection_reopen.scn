@@ -1,4 +1,3 @@
-# Run in a NEW page load after projection_authoring.scn, on the same origin.
 assert title GRAPHSHELL H3 READY
 act reopen-practice-projection
 settle 2

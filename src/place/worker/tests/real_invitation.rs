@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Build a real invitation: a founded Moot whose membership contains both
-/// roots, exported as a plain drop, plus a genuine Stickleback welcome
-/// addressed to the joiner's registered pre-key.
 pub(super) fn real_invitation(
     founder_dir: &Path,
     binding: &PlaceBindingV1,
@@ -63,9 +57,6 @@ pub(super) fn real_invitation(
         .auth_heads;
     drop(moot);
 
-    // The joiner's group identity already exists and its pre-key is
-    // published: that is the precondition for being invitable at all, since
-    // the recipient id comes from the RNG rather than the Personae root.
     let joiner_prekey = GroupPrekeyBundle::from_bytes(&joiner_published_prekey).unwrap();
     let joiner_recipient = joiner_prekey.recipient;
     let (mut founder_group, founder_prekey) =
@@ -88,8 +79,6 @@ pub(super) fn real_invitation(
             .current_epoch()
             .expect("adding a member installs an epoch"),
         membership_heads,
-        // Comfortably after the pinned AUTHORITY_AT_MS, so only the test
-        // that moves the clock forward sees an expiry.
         not_after_ms: AUTHORITY_AT_MS + 1_000,
         rendezvous: Vec::new(),
         projection_grant: None,

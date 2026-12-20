@@ -1,13 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::content_classes::{BuiltinContentClasses, NOTE_DOCUMENT_FACET};
 use crate::document_versions::recovery_tests::connected_bridge;
 use kernel::graph::{Graph, apply::add_node};
 use uuid::Uuid;
 
-// Optional readback of the actual tile scene. Normal CI does not require a GPU.
 fn capture_review(scene: &netrender::Scene, ext: &str) {
     let Some(dir) = std::env::var_os("TURNSTONE_REVIEW_CAPTURE_DIR") else {
         return;
@@ -89,7 +85,6 @@ fn native_tiles_reopen_a_draft_with_its_profile_and_compare_without_writing() {
         let opened = hub.open(&address).unwrap();
         let mut tile = KnotDocumentSession::new(hub, opened, (900, 600), false, false, false);
         if !locked && ext == "md" {
-            // Render the controls without connecting the test to a user's resident.
             tile.runner.update(|state| state.petitions.toggle());
             capture_review(&tile.frame(900, 600), "proposals");
             let (x, y) = tile
@@ -278,7 +273,6 @@ fn native_tiles_reopen_a_draft_with_its_profile_and_compare_without_writing() {
             );
             assert!(!other.runner.state().editor.is_dirty());
         }
-        // Undo after an explicit Save changes neither the saved base nor disk.
         assert!(tile.dispatch_key(KeyEvent::with_mods(
             Key::Character("z".into()),
             Modifiers {

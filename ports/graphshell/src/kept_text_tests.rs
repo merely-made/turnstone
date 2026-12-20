@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Kept page text read back by the goal surface as stored page text. The
-//! records' own behaviour is tested in `eidetic::kept_text` (engine split D71).
-
 use crate::app::GraphshellApp;
 use crate::capture::{BrowserHistoryCapture, BrowserVisit, HistoryCapturePolicy};
 use crate::goal_surface::{GoalSurface, Outcome, Passage};
@@ -60,10 +51,6 @@ fn visit(id: &str, url: &str, title: &str, at_ms: u64) -> BrowserVisit {
     }
 }
 
-/// The browser path end to end: a visit becomes a graph object with a title and
-/// address, kept text is recorded, and a goal that only the body can match
-/// finds it and cites the body passage; without the text the same goal finds
-/// nothing, since titles and addresses do not contain the words.
 #[test]
 fn a_goal_that_only_page_bodies_match_cites_the_kept_passage() {
     pollster::block_on(async {

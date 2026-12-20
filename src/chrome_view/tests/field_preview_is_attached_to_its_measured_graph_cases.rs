@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[path = "field_preview_is_attached_to_its_measured_graph_cases/field_preview_is_attached_to_its_measured_graph_cases.rs"]

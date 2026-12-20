@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Command choices are session data; the retained menu is a shared widget view.
 use super::*;
 use cambium::{
     Command, CommandChoices, CommandSet, EffectClass, MenuSession, button, lens, on_key,
@@ -45,8 +38,6 @@ impl Commands {
         }
     }
 }
-/// Whether running this command stores a change, so a follower lists it
-/// disabled. Opening details stays: a follower shows them read-only.
 fn stores_change(id: &str, effect: Option<EffectClass>) -> bool {
     id != "node:edit"
         && (effect == Some(EffectClass::DomainTruth)
@@ -110,7 +101,6 @@ impl SavedProduct {
         }
         let (verb, id) = action.split_once(':').ok_or("Unknown menu action")?;
         if self.following() {
-            // Keeping or dropping a row writes the session's view state.
             if verb != "run" {
                 self.view_only()?;
             }
@@ -265,7 +255,6 @@ pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
         } else {
             ("keep", format!("Keep {} in the menu", item.label))
         };
-        // A follower stores no menu choices and runs nothing that stores.
         let verbs = std::iter::once(("run", item.label.clone()))
             .chain((!product.following()).then_some(keep));
         for (verb, label) in verbs {
@@ -370,8 +359,6 @@ fn apply_menu_action(page: &mut TreePage, action: &str) {
     page.shared.dirty.set(true);
 }
 
-/// Give the shared text host the product menu's actual query owner for IME,
-/// paste and multi-character browser input, as well as direct key events.
 pub(in crate::web_tree) fn focused_command_text(
     runner: &cambium_rootstock::Runner<TreePage, Logic, Child>,
 ) -> Option<cambium_rootstock::FocusedTextSlot<TreePage>> {

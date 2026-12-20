@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Resolve the actual graph pane before touching a runtime. Chrome's
-    /// command palette keeps the active pane; initial chrome uses the primary
-    /// graph pane. An active non-graph pane cannot retarget this command.
     pub(crate) fn graph_command_pane(&self) -> Option<PaneId> {
         let pane = self
             .focused_graph_pane()
@@ -18,9 +9,6 @@ impl App {
         (self.pane_content(pane) == Some(&PaneContent::Orrery)).then_some(pane)
     }
 
-    /// Change the command pane's camera inside a pane pass, so the change is
-    /// saved with the pane. A change made to the runtime's working canvas
-    /// alone is overwritten when the pane next installs its saved viewport.
     pub(super) fn edit_command_pane_camera(
         &mut self,
         operation: impl Fn(&mut cartography::canvas::Canvas),
@@ -30,14 +18,11 @@ impl App {
             .and_then(|pane| self.with_graph_pane(pane, &operation))
             .is_some();
         if !saved {
-            // No graph pane owns a view yet: the working canvas is the view.
             operation(&mut *self.graph_runtimes);
         }
         vec![Effect::Redraw]
     }
 
-    /// Flip height-by-degree on the command pane's graph, not the runtime
-    /// cursor. It is canvas state, so the pane's next install keeps it.
     pub(super) fn toggle_command_pane_height_by_degree(&mut self) -> Vec<Effect> {
         let graph = self
             .graph_command_pane()
@@ -51,8 +36,6 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    /// Whether the command pane's own view is isometric: its saved viewport,
-    /// or the working canvas for a pane that has not had a pass yet.
     pub(crate) fn command_pane_is_isometric(&self) -> bool {
         self.graph_command_pane()
             .and_then(|pane| self.graph_views.viewport(pane))
@@ -245,7 +228,6 @@ mod tests {
     fn camera_commands_survive_the_next_pane_viewport_install() {
         let mut app = fixture();
         let pane = app.default_graph_pane();
-        // One pass saves the pane's top-down viewport, as a drawn frame does.
         let yaw = app
             .with_graph_pane(pane, |canvas| {
                 assert!(!canvas.is_isometric());

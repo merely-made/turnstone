@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Validate the global identity law: each pane spec and station appears once
-/// across all live spaces, and fixed identity Formes name their actual graph.
 pub fn validate_spaces(spaces: &[SpaceBlueprint]) -> Vec<BlueprintViolation> {
     let mut violations = Vec::new();
     let mut space_ids = HashSet::new();

@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Built-in pane registration data.
-//!
-//! This is the A1 replacement authority for the distributed `PaneKind` label,
-//! source, multiplicity, capability, and renderer tables. Call sites still use
-//! the legacy enum during the migration; new pane facts belong here first.
-
 use std::borrow::Cow;
 
 use super::{
@@ -68,8 +56,6 @@ pub enum FixedSourceKind {
     External(&'static str),
 }
 
-/// Sources a pane kind accepts. Context selectors are separate from fixed
-/// source kinds because following is a policy on an instance, not a source id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PaneSourceShape {
     pub fixed: &'static [FixedSourceKind],
@@ -122,8 +108,6 @@ pub enum ViewPersistencePolicy {
     Blueprint,
 }
 
-/// The shell-owned factory key. A definition selects one renderer; retained
-/// instances are keyed by `PaneId` rather than by this value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PaneRenderer {
     Graph,
@@ -152,8 +136,6 @@ pub struct PanePaletteEntry {
     pub label: Cow<'static, str>,
 }
 
-/// A pane kind's facts. Built-ins borrow their text from the binary; a runtime kind (D60) owns
-/// its own, so removing it frees it.
 #[derive(Clone, Debug)]
 pub struct PaneDefinition {
     pub id: Cow<'static, str>,
@@ -168,7 +150,6 @@ pub struct PaneDefinition {
     pub renderer: PaneRenderer,
     pub palette: Option<PanePaletteEntry>,
     content_factory: Option<fn() -> PaneContent>,
-    /// The source a runtime kind opens with: summoning it opens a contributed pane on this.
     pub default_source: Option<PaneSource>,
 }
 
@@ -245,9 +226,6 @@ macro_rules! pane {
     };
 }
 
-/// The complete built-in pane vocabulary. `System` and layout placeholders are
-/// deliberately absent. Shared Knot is registered explicitly instead of
-/// extending the legacy `Custom(String)` convention.
 pub static BUILTIN_PANES: &[PaneDefinition] = &[
     pane!(
         kind::GRAPH,
@@ -447,11 +425,6 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         kind::DEVICE_RECEIPTS,
         "Device Receipts",
         PaneSourceShape::fixed(&[FixedSourceKind::Application]),
-        // One device, one receipts view: `Many` let every summon split the
-        // active pane and add another copy of identical content, because the
-        // dedupe in `summon_pane` deliberately skips `Many` kinds. Seven of
-        // them were reachable in one window. `PerSpace` matches this singleton
-        // application source; pane multiplicity follows its authority.
         PaneMultiplicity::PerSpace,
         capabilities(false, false, NONE),
         "turnstone.device-receipts.config",
@@ -467,8 +440,6 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         kind::FROZEN_PROJECTION,
         "Frozen Projection",
         PaneSourceShape::fixed(&[FixedSourceKind::Application]),
-        // One reading of one disclosed scene per space, same reasoning as
-        // Device Receipts: `Many` would let every summon add an identical copy.
         PaneMultiplicity::PerSpace,
         capabilities(false, false, NONE),
         "turnstone.frozen-projection.config",

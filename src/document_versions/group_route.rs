@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A tile never chooses a Place worker or a session generation. Hold
-//! submission only until the next shell turn, then check that both the
-//! authority and opening are still current. Drop late replies on retirement.
 use super::*;
 use crate::{
     panes::SessionId,

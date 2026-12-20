@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ArrangePane {
@@ -101,7 +98,6 @@ impl ArrangePane {
         }
     }
 
-    /// Mirror the active canvas's choice at the pane's size.
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
         self.sync_choice(Choice::of(app), pane_w, pane_h);
     }
@@ -147,7 +143,6 @@ impl ArrangePane {
         });
     }
 
-    /// The pane's scene at its size, under the host's cambium sheet.
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
@@ -159,23 +154,18 @@ impl ArrangePane {
         )
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// The retained DOM, for the shared probe harness.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }
 
-    /// Route a click at pane-local `(x, y)` into the rows; the applied values
-    /// come back as the intents the shell lowers.
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<ArrangeIntent> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),

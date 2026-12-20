@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The node the focused view shows, whatever it is.
 pub(in crate::shell) fn focused_node(app: &crate::app::App) -> Option<uuid::Uuid> {
     match app.focus {
         crate::surface::FocusTarget::Content { node, .. } => Some(node),
@@ -23,7 +19,6 @@ pub(in crate::shell) fn focused_node(app: &crate::app::App) -> Option<uuid::Uuid
     }
 }
 
-/// Resolve only the focused view and test membership in the saved-reader set.
 pub(super) fn focused_saved_reader_node_for(
     app: &crate::app::App,
     is_reader: impl FnOnce(uuid::Uuid) -> bool,

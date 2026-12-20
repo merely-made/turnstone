@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone route admission for Cambium's shared native publisher.
-//!
-//! Each native window has its own queue. Turnstone supplies route equality
-//! and rechecks the source and placement when dispatching an observed action.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -30,9 +22,6 @@ pub(super) type ForestPublisher = cambium_winit_a11y::ForestPublisher<Admission>
 pub(super) type QueuedAction = cambium_winit_a11y::QueuedAction<Admission>;
 
 pub(super) fn admission_equivalence() -> impl FnMut(&Admission, &Admission) -> bool {
-    // Controls from one pane or placement share an immutable source. Compare
-    // each snapshot pair once for that publication. Allocation addresses key
-    // the memo only while the compared snapshots are both alive.
     let mut compared_sources = HashMap::new();
     let mut compared_snapshots = HashMap::new();
     move |before, after| match (before, after) {
@@ -93,8 +82,6 @@ pub(super) fn with_captured_generation(mut captured: PublishedAdmission) -> Admi
     captured.admission
 }
 
-/// Connect a native window to the common publisher and wake the existing UI
-/// event loop when the platform queues an action or activates the adapter.
 pub(super) fn install(
     window: &dyn winit::window::Window,
     queue: ActionQueue,

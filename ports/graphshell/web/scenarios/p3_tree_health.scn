@@ -1,5 +1,3 @@
-# A short rendering and picking check before the timing scenarios.
-# Run on tree.html?nodes=2000&seed=7.
 log phase 3: generated tree rendering and picking
 assert snap nodes == 2000
 settle 8

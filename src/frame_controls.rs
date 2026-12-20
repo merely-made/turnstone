@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained Frisket control dispatch. The host still owns Workspace mutation.
 use cambium::{
     AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, Key, KeyEvent, NamedKey,
     PointerClick, Slot, WorkspaceModel,
@@ -20,7 +13,6 @@ use workbench::{TileEvent, TileId, TilePath, TileTree, Workspace, WorkspaceEvent
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Control {
-    /// An actual in-house body node; input stays with its retained pane owner.
     Body {
         tile: TileId,
         node: NodeId,
@@ -64,13 +56,9 @@ pub(crate) struct FrameControls {
     revision: u64,
     focus: Option<Control>,
     body_cursor: u64,
-    /// Set when a sync changed nothing. Shell geometry and publication sync
-    /// many times per frame; an identical stamp means the next one would also
-    /// change nothing.
     settled: Option<SyncStamp>,
 }
 
-/// Everything `sync` reads besides its arguments, which it compares itself.
 #[derive(PartialEq)]
 struct SyncStamp {
     dom: u64,

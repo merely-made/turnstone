@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 #[test]
 fn redshank_reopen_preserves_retained_draft_but_rejects_old_controls() {
     use cambium::{Key, KeyEvent, ResolvedSurfaceEvent};

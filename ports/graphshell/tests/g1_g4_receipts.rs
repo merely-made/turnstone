@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The committed G1 and G4 receipts against the views that render them.
-//!
-//! The views are `graphshell_host::view` and `graphshell_host::sessions`
-//! (stack lift plan, after P5); the receipts, their binaries (`g1_receipt`,
-//! `g4_sessions`) and their docs are this port's, so the checks that tie them
-//! together are here.
-
 use graphshell_host::view::render_g1_receipt;
 
 #[test]

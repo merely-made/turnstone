@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl taproot::Automatable for Shell {
@@ -44,20 +41,6 @@ impl taproot::Automatable for Shell {
         true
     }
 
-    /// Turnstone's quiescence report, driving the `wait` verb. Busy while any of
-    /// the work a scenario must not race is outstanding:
-    ///
-    /// - a workshop is requested or owns its native child window,
-    /// - a capture is queued or its owned readback is pending,
-    /// - a page, favicon, subresource, or submission FETCH is in flight (the
-    ///   port has not answered; favicon failures remain UI-silent),
-    /// - a content spawn is `Requested` (the effect is out, no session yet),
-    /// - a live session is not `settled()` (script work or layout pending).
-    ///
-    /// Deliberately conservative in both directions. It reports `Some` always
-    /// (turnstone DOES report quiescence, even when the honest answer is "idle"),
-    /// and it counts a spawn as busy from the effect rather than from the
-    /// session, so the gap between them cannot read as quiet.
     fn busy(&mut self) -> Option<bool> {
         self.adapter_busy()
     }

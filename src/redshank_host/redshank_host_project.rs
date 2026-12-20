@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RedshankHost {
-    /// Project the runtime snapshot and the model into the dock's state.
-    ///
-    /// Mirrors the standalone session's `project` for the compact fields only:
-    /// the tabs, roster, and scenes are Turnstone's to supply.
     pub fn project(&self, item: &ItemId) -> CompactPlayerState {
         let snapshot = self.snapshot();
         let matched = self.matches(&snapshot) && self.selected.as_ref() == Some(item);
@@ -49,8 +42,6 @@ impl RedshankHost {
                 },
             })
             .collect();
-        // Built by assignment rather than functional update: the command
-        // queue is the surface crate's own private field.
         let mut state = CompactPlayerState::default();
         state.note_warning = self
             .note_warning
@@ -75,8 +66,6 @@ impl RedshankHost {
         } else {
             self.model.settings.volume_percent
         };
-        // No microphone adapter in Turnstone this pass, so the dock disables
-        // Voice honestly rather than offering a dead control.
         state.voice_capture_available = false;
         state.now_playing = library.map(|library| NowPlaying {
             item_id: item.clone(),

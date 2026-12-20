@@ -1,15 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Render one lens window: its pane space composited through its host —
-    /// the canvas leaf through the lens camera (installed around the frame,
-    /// stashed after), every other leaf through the SAME retained pane runner
-    /// the primary uses. That shared runner is the identity story: a pane torn
-    /// out to a lens keeps its DOM, widget state, and scroll because the
-    /// runner never moved — only its leaf changed trees.
     pub(in super::super) fn render_lens(&mut self, id: WindowId) -> bool {
         if !self.poll_render_recovery() {
             return false;
@@ -70,8 +61,6 @@ impl Shell {
         let shared_frame = surfaces
             .iter()
             .any(|surface| surface.kind == SurfaceKind::Frame);
-        // Visibility includes every open window. Each render invocation pumps
-        // a retained document once; separate window events remain separate polls.
         self.pump_visible_documents();
         let mut animating = self
             .content_sessions
@@ -82,7 +71,6 @@ impl Shell {
             all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
         ))]
         let mut surface_failures = Vec::new();
-        // Pass 1 keeps scene construction and imported frames in plan order.
         let mut scenes: Vec<PlannedLayer> = Vec::with_capacity(surfaces.len());
         let scale = self.app.shell_chrome_config().layout_scale(ordinal + 1);
         for surface in &surfaces {
@@ -115,9 +103,6 @@ impl Shell {
                     let scene = self.pane_scene_by_kind(pid, content.as_ref(), rw, rh);
                     (scene, wgpu::Color::TRANSPARENT)
                 },
-                // A workbench tile whose pane tore out here: the SAME session
-                // the primary would frame, at this cell's size (already pumped
-                // above).
                 crate::surface::SurfaceKind::Content(node) => {
                     if self
                         .content_sessions
@@ -163,7 +148,6 @@ impl Shell {
                                     Err(error) => surface_failures.push((node, error)),
                                 }
                             }
-                            // No native frame importer is registered on other platforms.
                             #[cfg(not(any(
                                 all(feature = "weld", target_os = "macos"),
                                 all(
@@ -188,8 +172,6 @@ impl Shell {
                 crate::surface::SurfaceKind::Divider(_) => {
                     (Scene::default(), crate::ui::SEAM_CLEAR)
                 },
-                // No canvas-inset content / chrome layer in a lens's plan
-                // (chrome composites separately below).
                 _ => continue,
             };
             scenes.push(PlannedLayer::Scene(PlannedScene {
@@ -213,8 +195,6 @@ impl Shell {
                 clear,
             }));
         }
-        // Each lens keeps its title and context rows in its own window root,
-        // including the empty-selection state and its native caption insets.
         {
             let slot = ordinal + 1;
             self.chrome.ensure_slot(slot);
@@ -257,7 +237,6 @@ impl Shell {
                 PhysicalSize::new(area.w, area.h).into(),
             );
         }
-        // Pass 2 is all-or-refused; keep textures alive until presentation/capture.
         let Some(lens) = self.lens_windows.get_mut(&id) else {
             return presented;
         };

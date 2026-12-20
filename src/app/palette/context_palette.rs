@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The pointer palette: the command set as a small card where a right-click
-//! landed, a link's rows leading it (synthesis D21, D30, D31).
-
 use super::*;
 use crate::surface::FocusTarget;
 use uuid::Uuid;
@@ -13,7 +7,6 @@ const COPY_LINK: &str = "Copy link address";
 const KEEP_LINK: &str = "Keep link on Map";
 
 impl App {
-    /// Open the pointer palette at `at` with the current link hit, if any.
     pub(in super::super) fn open_context_palette(
         &mut self,
         at: (f32, f32),
@@ -24,7 +17,6 @@ impl App {
             focus => focus,
         };
         let effects = self.open_omnibar(true);
-        // A refused session load keeps the centred card, its one way out.
         if !self.session_load_refused() {
             self.omnibar.text.clear();
             self.omnibar.cursor = 0;
@@ -34,8 +26,6 @@ impl App {
         effects
     }
 
-    /// The focus a closing omnibar gives back: where the pointer palette
-    /// opened from, or Map.
     pub(in super::super) fn focus_after_omnibar(&self) -> FocusTarget {
         self.omnibar.context.as_ref().map_or_else(
             || FocusTarget::Graph(self.default_graph_pane()),
@@ -43,8 +33,6 @@ impl App {
         )
     }
 
-    /// The command lane's rows for `query`. In the pointer palette a link's
-    /// rows lead, inside the same row count.
     pub(in super::super) fn command_rows(
         &mut self,
         query: &str,
@@ -55,7 +43,6 @@ impl App {
             .context
             .as_ref()
             .and_then(|context| context.link.clone());
-        // On Map the page's context rows give way to Map's own (D31).
         let on_map = link.is_none()
             && self
                 .omnibar
@@ -95,8 +82,6 @@ impl App {
         lane
     }
 
-    /// The catalog's Map rows for `query`: the selected node's first, then
-    /// the view's. Each is the catalog's own row, so Keep and Drop apply.
     fn map_rows(&self, query: &str) -> Vec<(String, Action)> {
         let node = self
             .omnibar
@@ -125,9 +110,6 @@ impl App {
         rows.into_iter().map(|(_, label, action)| (label, action)).collect()
     }
 
-    /// Add a link's page to Map as a kept node off `source`. Nothing opens
-    /// and nothing is fetched until the node is opened (D30). A page Map
-    /// already holds is kept where it is.
     pub(in super::super) fn keep_link(&mut self, source: Uuid, url: String) -> Vec<Effect> {
         let Some(graph) = self.pane_or_unique_member_graph(source) else {
             return vec![Effect::Redraw];
@@ -144,7 +126,6 @@ impl App {
                         .and_then(|key| canvas.graph().get_node(key))
                         .map(|node| node.id);
                     let minted = canvas.follow_link(source, &url, true);
-                    // Minting selects the new node; Map's selection stays put.
                     match selected {
                         Some(member) => {
                             canvas.select_member(member);
@@ -164,8 +145,6 @@ impl App {
     }
 }
 
-/// Where an action sits among Map's rows, or `None` when it is not one.
-/// Node rows only count when a node is selected.
 fn map_rank(action: &Action, node: bool) -> Option<usize> {
     let rank = match action {
         Action::OpenInWorkbench if node => 0,
@@ -231,7 +210,6 @@ mod tests {
         app.update(Action::OmnibarClose);
         assert_eq!(app.focus, focus, "closing gives the page its focus back");
 
-        // Ctrl+K keeps the centred `>` lane.
         app.update(Action::OmnibarOpen { command: true });
         assert!(app.omnibar.context.is_none() && app.omnibar.text == ">");
     }
@@ -272,8 +250,6 @@ mod tests {
         assert_eq!(app.focus, FocusTarget::Graph(pane));
     }
 
-    /// Each prefix of a file address is typed without a panic: a bare drive
-    /// is no absolute path.
     #[test]
     fn a_file_address_is_typed_and_committed_one_character_at_a_time() {
         let mut app = App::test_stub();
@@ -328,7 +304,6 @@ mod tests {
             Effect::FetchPage { .. } | Effect::SpawnContent { .. }
         )));
 
-        // Keeping the same link again adds nothing.
         open(&mut app);
         app.update(Action::OmnibarCommitRow(2));
         assert_eq!(app.graph_runtimes.graph().node_count(), count + 1);

@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Consented browser-history intake into Mere and Eidetic browsing memory.
-//!
-//! Browser APIs stay at the extension edge. This module owns the portable
-//! event shape, configurable privacy policy, graph projection, durable batch
-//! boundary, and forget operation.
-
 use crate::product::ProductHost;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Mutex;
@@ -39,10 +27,7 @@ use incipit_session::access::{
     AccessTransition, bootstrap_access_record_schema, record_observation, save_access_record,
 };
 
-/// The provenance label this app stamps on the access record schema it stores
-/// (engine split D89: the caller names itself, not pandect).
 pub const ACCESS_SCHEMA_TOOLING: &str = concat!("graphshell/", env!("CARGO_PKG_VERSION"));
-/// The provenance label on each access record this app saves.
 pub const ACCESS_RECORD_TOOLING: &str = concat!("graphshell-access/", env!("CARGO_PKG_VERSION"));
 use crate::product::ProductError;
 
@@ -54,19 +39,9 @@ fn default_encounter_limit() -> usize {
     100_000
 }
 
-/// What one capture needs of its store: a backend that transacts, so a
-/// delivery lands in one atomic commit with the host's graph.
 pub trait CaptureBackend: LegacyTransactionBackend + Clone {}
 impl<T: LegacyTransactionBackend + Clone> CaptureBackend for T {}
 
-/// Buffered writes for one capture transaction, plus where each key's most
-/// recent write sits in them.
-///
-/// The ordered vec is what commits; `latest` exists only so a read does not
-/// rescan it. `forget_url` interleaves a read per access-record manifest with
-/// a `Delete` push into the same growing buffer, and unlike browsing traces
-/// those manifests have no retention pass, so a linear overlay scan made that
-/// loop quadratic in a set that only ever grows.
 #[derive(Default)]
 struct StagedWrites {
     ops: Vec<WriteOp>,
@@ -83,14 +58,9 @@ impl StagedWrites {
     }
 }
 
-/// Read-through, write-buffer store for one capture transaction. It is only
-/// the `Backend` that eidetic's helpers read and write through: the buffered
-/// writes and what was read from `base` go to the host's commit
-/// ([`into_extra`](Self::into_extra)), which is the only thing that writes.
 struct CaptureBatch<'a, B> {
     base: &'a B,
     staged: Mutex<StagedWrites>,
-    /// The first base read of each key: what a write to it was decided against.
     read: Mutex<HashMap<String, Option<Vec<u8>>>>,
 }
 
@@ -103,8 +73,6 @@ impl<'a, B: Backend> CaptureBatch<'a, B> {
         }
     }
 
-    /// The buffered writes, with the bytes read of every key they write (and
-    /// `held`, a key read outside the batch), for the commit to recheck.
     fn into_extra(self, held: (String, Option<Vec<u8>>)) -> CommitExtra {
         let staged = self.staged.into_inner().unwrap();
         let read = self.read.into_inner().unwrap();
@@ -135,10 +103,6 @@ impl<'a, B: Backend> CaptureBatch<'a, B> {
         mut keys: BTreeSet<String>,
         accepts: impl Fn(&str) -> bool,
     ) -> Vec<String> {
-        // Only a key's last write decides whether it is present, so the index
-        // gives the same answer as replaying the log. A key `accepts` rejects
-        // is one the base listing never returned either, so its `Delete` was
-        // already a no-op on this set.
         let staged = self.staged.lock().unwrap();
         for (key, index) in &staged.latest {
             match &staged.ops[*index] {
@@ -205,8 +169,6 @@ impl<'a, B: CaptureBackend> Backend for CaptureBatch<'a, B> {
     }
 }
 
-/// User-owned browser capture settings. Capture begins disabled; consent is an
-/// explicit state transition performed by the host UI.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HistoryCapturePolicy {
@@ -239,8 +201,6 @@ impl HistoryCapturePolicy {
         }
     }
 
-    /// The conservative recommended policy after the user grants browser
-    /// history access. Every field remains editable by the host.
     pub fn consented() -> Self {
         Self {
             enabled: true,
@@ -249,7 +209,6 @@ impl HistoryCapturePolicy {
     }
 }
 
-/// One browser visit at the extension boundary.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BrowserVisit {
@@ -273,7 +232,6 @@ pub struct BrowserVisit {
 }
 
 impl BrowserVisit {
-    /// File exports and extension observations join the same admission path.
     pub fn from_imported(item: &eidetic::import::ImportedHistoryVisitItem, source: &str) -> Self {
         use eidetic::import::HistoryTransitionKind as T;
         let transition = match item.transition.as_ref() {
@@ -424,9 +382,7 @@ pub enum CaptureOutcome {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForgetMode {
-    /// Remove captured history while preserving the addressed object.
     HistoryOnly,
-    /// Also remove the object when browser capture originally created it.
     RemoveCapturedObject,
 }
 
@@ -447,7 +403,6 @@ pub struct BrowserHistoryFacetV1 {
     pub relations: Vec<BrowserDocumentRelation>,
 }
 
-/// A document relation projection with exact source encounter handles.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BrowserDocumentRelation {
     pub kind: BrowserRelationKind,
@@ -468,10 +423,7 @@ pub enum BrowserRelationKind {
     Reload,
 }
 
-/// Browser capture's reading over [`MereHost`] (engine split D93).
 pub trait CaptureHost {
-    /// Inspect exact encounter evidence for a directed document pair. The
-    /// facet is a projection; the source encounters remain in the ledger.
     fn browser_relations(
         &self,
         from: &str,
@@ -505,8 +457,6 @@ fn encounter_key<B: Backend>(host: &MereHost<B>) -> String {
     )
 }
 
-/// Read the same durable visit authority used by admission, including unresolved
-/// source children. No fetcher, page request or live navigation is involved.
 pub async fn browser_encounters<B: Backend>(
     host: &MereHost<B>,
     store: &B,
@@ -514,8 +464,6 @@ pub async fn browser_encounters<B: Backend>(
     read_ledger(host, store).await.map(|(ledger, _)| ledger)
 }
 
-/// The ledger with the bytes it was read from (`None`: none stored yet), which
-/// the commit that replaces it rechecks.
 async fn read_ledger<B: Backend>(
     host: &MereHost<B>,
     store: &B,
@@ -611,8 +559,6 @@ impl From<ProductError> for CaptureError {
     }
 }
 
-/// Capture state loaded from the same Muniment backend used by the local Mere
-/// host. The Eidetic payloads and graph document occupy distinct key spaces.
 pub struct BrowserHistoryCapture {
     policy: HistoryCapturePolicy,
     memory: BrowsingMemory,
@@ -668,15 +614,6 @@ impl BrowserHistoryCapture {
         &self.memory
     }
 
-    /// Project one service-worker delivery as one durable batch. Every
-    /// accepted event is flushed before return, so worker suspension cannot
-    /// strand an in-memory partial segment.
-    ///
-    /// The graph edits are made on a detached candidate of the host's session
-    /// and land with the ledger, access records and browsing traces in one
-    /// backend transaction, rechecked against what the delivery read. A
-    /// refusal leaves the host, the store and this capture's memory as they
-    /// were.
     pub async fn ingest_batch<B: CaptureBackend>(
         &mut self,
         host: &mut MereHost<B>,
@@ -738,9 +675,6 @@ impl BrowserHistoryCapture {
         Ok(outcomes)
     }
 
-    /// Project `visits` onto `host`, which is a candidate of the live host:
-    /// the graph edits and what each visit must write, without writing any of
-    /// it.
     fn project_visits<B: Backend>(
         &self,
         host: &mut MereHost<B>,
@@ -891,9 +825,6 @@ impl BrowserHistoryCapture {
         Ok(projection)
     }
 
-    /// Forget `url`: the graph edits are made on a detached candidate and
-    /// land with the deleted manifests, trace deletions and ledger in one
-    /// transaction, so a refusal forgets nothing anywhere.
     pub async fn forget_url<B: CaptureBackend>(
         &mut self,
         host: &mut MereHost<B>,
@@ -902,8 +833,6 @@ impl BrowserHistoryCapture {
         mode: ForgetMode,
         saved_at_secs: u64,
     ) -> Result<usize, CaptureError> {
-        // A newly excluded origin must remain forgettable. Exclusions govern
-        // intake, not the user's ability to erase records already stored.
         let mut forget_policy = self.policy.clone();
         forget_policy.excluded_origins.clear();
         let canonical =
@@ -1006,8 +935,6 @@ impl BrowserHistoryCapture {
         }
         let capture_source = source_key(&source, visit.source_scope.as_ref());
         if visit.visit_id.as_ref().is_some_and(|visit_id| {
-            // Scoped encounters deduplicate and check source conflicts in the
-            // ledger. Legacy records keep their existing supported read path.
             visit.source_scope.is_none()
                 && (self
                     .seen_visit_ids
@@ -1077,12 +1004,9 @@ fn clean_optional(value: Option<String>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Capture's own projection steps over [`MereHost`], private to this module.
 trait CaptureSteps {
     fn forget_related_browser_evidence(&mut self, address: &str) -> Result<(), CaptureError>;
 
-    /// Project one visit, its edits authored via the extension that captured
-    /// it (reservoir plan §7 item 23).
     fn project_browser_visit(
         &mut self,
         visit: &NormalizedVisit,
@@ -1375,8 +1299,6 @@ struct ProjectedVisit {
     record: AccessRecord,
 }
 
-/// What one delivery's visits project to: the outcomes, the dedupe state they
-/// leave, and the access records and browsing traces still to be written.
 struct Projection {
     outcomes: Vec<CaptureOutcome>,
     seen: HashSet<(String, String)>,
@@ -1688,8 +1610,6 @@ mod tests {
                 policy: HistoryCapturePolicy,
                 visits: Vec<BrowserVisit>,
             }
-            // Generated by the real background/model scripts against a synthetic
-            // browser API. This crosses the JS/Rust schema boundary.
             let delivery: Delivery =
                 serde_json::from_str(include_str!("../web/fixtures/browser-history-intake.json"))
                     .unwrap();
@@ -1947,8 +1867,6 @@ mod tests {
             assert!(host.graph().get_node_by_url(a).is_none());
             let ledger_bytes = store.get(&encounter_key(&host)).await.unwrap().unwrap();
             assert!(!String::from_utf8_lossy(&ledger_bytes).contains(a));
-            // Resource identity has independent ownership. Forgetting browser
-            // encounters does not erase the shared resource registry.
         });
     }
 

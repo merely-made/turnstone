@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -60,16 +57,12 @@ impl Shell {
             .unwrap_or_else(|| std::time::Duration::from_secs(30));
         let web_policy = crate::web_policy::WebPolicyService::new(policy_registry, request_timeout);
 
-        // Gemini must never fall through errand's permissive trust default.
-        // Corrupt trust state fails startup rather than silently forgetting
-        // pins and treating a changed certificate as first contact.
         let gemini_trust = Arc::new(
             crate::gemini_trust::GeminiTrustStore::load(&app.data_root)
                 .expect("Turnstone could not open its durable Gemini trust store"),
         );
         fetch::install_smolweb_tofu(gemini_trust.clone());
 
-        // Wake the shell when a fetch or resident graph actor has an update.
         let actor_proxy = proxy.clone();
         let actor_wake: armillary::Wake = Arc::new(move || {
             let _ = actor_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -77,13 +70,8 @@ impl Shell {
         let (nomadnet_handle, nomadnet_rx) = nomadnet_fetch::spawn(Arc::clone(&actor_wake));
         let (micron_submission_handle, micron_submission_rx) =
             nomadnet_fetch::spawn_submissions(Arc::clone(&actor_wake));
-        // The session jar is durable again: loaded here, flushed on each drain.
         let cookie_custody = crate::cookie_custody::CookieCustody::open(&app.data_root)
             .expect("Turnstone could not open its cookie store");
-        // The process session's stores: the page actor and every other fetch
-        // in this shell share them, so an episode's ranged reads carry the
-        // same cookies as the pages (ranged fetch plan, lane T1). Keying the
-        // set by persona is lane T2.
         let stores = fetch::session_stores().clone();
         let smolweb_pack = crate::engine_pack::SmolwebPack::new(&app.data_root);
         smolweb_pack.bind_session(
@@ -114,8 +102,6 @@ impl Shell {
         });
         let (download_handle, download_rx) = crate::download::spawn_downloads(download_wake);
 
-        // The recycle-bin actor over THIS session's bin store, waking the
-        // loop the same way; it answers its spawn with the initial list.
         let bin_proxy = proxy.clone();
         let bin_wake: armillary::Wake = Arc::new(move || {
             let _ = bin_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -125,9 +111,6 @@ impl Shell {
             (!app.session_load_refused()).then(|| crate::recycle::bin_dir(&app.session_dir())),
         );
 
-        // The trail-memory actor over THIS session's memory store (search
-        // wiring W1 + W2): browsing capture in, recall answers out, behind
-        // the same wake shape.
         let trail_proxy = proxy.clone();
         let trail_wake: armillary::Wake = Arc::new(move || {
             let _ = trail_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -186,8 +169,6 @@ impl Shell {
             capture_library: capture_library.clone(),
             ..crate::place::worker::PlaceWorkerSettings::default()
         };
-        // Identity binding runs off the UI thread and returns only a bounded,
-        // epoch-bound route. The place worker waits until that route is ready.
         let (place_handle, place_rx) =
             crate::place_service::configure(place_wake.clone(), place_settings.clone());
         if let Some(root) = &app.identity {
@@ -213,9 +194,6 @@ impl Shell {
         };
         let mut pending_publish_source = None;
 
-        // The content port's ordinary lanes: both Genet static renderers plus
-        // the engine-native smolweb family. Route policy selects one by
-        // address/media type without app dispatch.
         #[cfg(feature = "scripted-webgl")]
         let scripted_webgl = Some(scripted_webgl::ScriptedWebGl::default());
         let mut content_engines = content_engines_with_client_limits(
@@ -334,9 +312,6 @@ impl Shell {
         let structured_source = structured_source::Reader::default();
         builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions);
         let mod_viewer = crate::mod_viewer::Handles::default();
-        // Redshank's own compact dock, admitted rather than copied. The shell
-        // holds the dock handles; the app holds the one listening authority,
-        // which is where the device is opened.
         app.sync_research_context();
         let answers_proxy = proxy.clone();
         let answers_wake: armillary::Wake = Arc::new(move || {

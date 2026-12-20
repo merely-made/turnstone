@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use genet_render_host::RenderCore;
 use pelt_core::{PeltContent, PeltTileRequest, cue::PeltSharedContent};
 use std::{
@@ -72,8 +69,6 @@ struct App {
     old_scopes: Vec<Scope>,
     error: Option<String>,
     passed: bool,
-    /// Where the app leaves its error and verdict when the event loop drops
-    /// it: `run_app` takes the app by value.
     out: Rc<RefCell<Option<(Option<String>, bool)>>>,
 }
 

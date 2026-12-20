@@ -1,20 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Author one fact locally, then push it onto the live lane.
-///
-/// Preflight first: Turnstone refuses its own unauthorized command rather
-/// than authoring an operation that every peer would then filter out of its
-/// projection. That is the local half of the two authority paths — the other
-/// being that received operations are stored whatever their verdict, so a
-/// later re-evaluation can still reverse it.
-///
-/// Publishing is separate from authoring on purpose. Authoring stores the
-/// operation, which is what makes it survive; publishing is what makes it
-/// arrive. A place with no live lanes authors happily and syncs when it next
-/// joins.
 pub(super) fn author_into_place(
     open: &mut OpenPlace,
     binding: &PlaceBindingV1,
@@ -34,7 +19,6 @@ pub(super) fn author_into_place(
         PlaceCommand::AdvertiseSite(..) | PlaceCommand::WithdrawSite {..} | PlaceCommand::OpenCatalogue {..}=>unreachable!("handled above"),
         PlaceCommand::SendMessage { .. } => commons::chat::chat_write_capability(binding.chat.0),
         PlaceCommand::ShareNode { .. } => commons::commons_write_capability(binding.root.0),
-        // Governance, not content: its own preflight is holding Manage.
         PlaceCommand::RevokeMember { member } => {
             return revoke_member(open, identity, *member, at_ms);
         },
@@ -74,7 +58,6 @@ pub(super) fn author_into_place(
             None => REFUSED.to_string(),
         });
     }
-    // Seal to the newest epoch the lane already holds, not the last nudge's.
     open.follow_group_keys(identity)?;
 
     match command {
@@ -99,16 +82,6 @@ pub(super) fn author_into_place(
             if address.trim().is_empty() {
                 return Err("a shared node needs an address".to_string());
             }
-            // Address as identity, so sharing the same page twice converges on
-            // one node instead of accumulating duplicates of the same thing.
-            //
-            // A Knot document held in this profile's vault is the one address
-            // that cannot be shared as it stands: `file:///...` and
-            // `knot://vault/...` both name a document only this mere can
-            // reach. Rewritten here rather than at the app because this is
-            // where the sharer's Personae root and its vault root are both
-            // known, and because a rewrite that depended on app state would
-            // be one more thing that could be stale when the node is authored.
             let address = settings
                 .knot_root
                 .as_deref()

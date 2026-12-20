@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Portable owner validation uses the same retained frame aperture calculation
-/// as the live Shell, without booting a native host or another render core.
 pub(in super::super) fn frame_body_geometry(
     app: &crate::app::App,
     space: SpaceRef,

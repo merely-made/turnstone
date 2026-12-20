@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Instance-local readings of already verified capsule revisions.
-//!
-//! A reading is a presentation, not another publication or durable copy. Several
-//! readings share one verified body while keeping distinct retained view keys.
-//! Only the host's confirmed storage acknowledgment changes the kept observation.
-
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -45,7 +33,6 @@ pub struct Readings {
 }
 
 impl Readings {
-    /// The caller must first verify this body through the current CapsuleMount.
     pub fn open(&mut self, opened: OpenedCapsule, kept: bool) -> Result<u32, String> {
         if self.readings.len() >= MAX_READINGS {
             return Err("Eight readings are open; close one before opening another".into());
@@ -107,7 +94,6 @@ impl Readings {
         self.selected = None;
     }
 
-    /// Closing a presentation never deletes a retained capsule from storage.
     pub fn close(&mut self, id: u32) -> Result<(), String> {
         let position = self
             .readings
@@ -132,8 +118,6 @@ impl Readings {
         Ok(())
     }
 
-    /// A delayed acknowledgment may update only the view that requested it.
-    /// Once confirmed, retention is a shared observation of that exact revision.
     pub fn kept(&mut self, id: u32, revision: &str) -> bool {
         if !self
             .readings
@@ -153,7 +137,6 @@ impl Readings {
         self.readings.clear();
         self.resources.clear();
         self.selected = None;
-        // Never reuse a view key within this host, including after replacement.
     }
 }
 

@@ -1,6 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 .omni { position: absolute; border: 1px solid var(--turnstone-omni-border); border-radius: var(--turnstone-omni-radius); padding: 8px; }
 .omni-input { font-size: var(--turnstone-omni-input-font-size); padding: 6px 8px; border-radius: var(--turnstone-omni-input-radius); white-space: nowrap; overflow: hidden; }
 .omni-input .field-preedit { text-decoration: underline; }

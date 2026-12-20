@@ -1,11 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::sync::{Arc, LazyLock};
 use tabard::theme::registry::{Mode, THEME_ID_DEFAULT};
 use tabard::{ModePalette, ResolvedThemeChoice, ThemePresentation, presentation_palette};
 
-/// Retain both schemes even under a fixed UI mode: a page can request the other one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentPalettes {
     pub light: ModePalette,

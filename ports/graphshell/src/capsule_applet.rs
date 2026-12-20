@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A bounded Graphshell host dialect for the existing app-core envelope.
-//!
-//! The supplying member owns collection selection. This host checks signed
-//! authorship and exact addressed bytes, but does not establish Gemot history
-//! from an unsigned snapshot. Local execution review is a separate authority.
-//! No guest emission grants a capability, mutates a Moot or retains a file.
-
 pub mod readings;
 
 use std::collections::BTreeSet;
@@ -22,8 +9,6 @@ use serde::{Deserialize, Serialize};
 
 pub const VIEW: &str = "power:capsule-view";
 pub const NAVIGATE: &str = "power:navigate";
-/// The one power of a block adapter: it answers calls (describe, choices, apply, run, view) and
-/// emits no action. A pack that asks for it asks for nothing else.
 pub const BLOCK_ADAPTER: &str = "power:block-adapter";
 pub const MAX_COMPONENT_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_DISCLOSURE_BYTES: usize = 1024 * 1024;
@@ -165,7 +150,6 @@ mod tests {
         ));
         let (mixed, disclosure) = adapter_fixture(vec![BLOCK_ADAPTER.into(), VIEW.into()]);
         assert!(CapsuleMount::review(&mixed, &hash(&mixed), COMPONENT, disclosure).is_err());
-        // A library app cannot be granted the block power it did not ask for.
         let mut library = reviewed();
         assert!(library.approve(vec![BLOCK_ADAPTER.into()]).is_err());
         assert!(!library.is_block_adapter());
@@ -286,7 +270,6 @@ pub struct CapsuleEntry {
     pub bytes: u64,
 }
 
-/// Exact pack bytes accompany the metadata; capsule bodies are fetched on open.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct DisclosedCapsule {
@@ -294,7 +277,6 @@ pub struct DisclosedCapsule {
     pub pack_bytes: Vec<u8>,
 }
 
-/// A host disclosure, not a signed constitutional or community record.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct CapsuleDisclosure {
@@ -312,7 +294,6 @@ pub enum Refusal {
     Malformed(String),
 }
 
-/// Private variants: accepted proposals can only originate at this gate.
 pub struct Proposal {
     action: Action,
     pack_hash: String,
@@ -360,7 +341,6 @@ fn signed(bytes: &[u8], expected: &str) -> Result<SignedPack, String> {
 }
 
 impl CapsuleMount {
-    /// Preparing a review verifies bytes but authorizes no execution.
     pub fn review(
         pack_bytes: &[u8],
         pack_hash: &str,
@@ -421,7 +401,6 @@ impl CapsuleMount {
         })
     }
 
-    /// Called by the local person's review, never by the guest action path.
     pub fn approve(&mut self, grants: Vec<String>) -> Result<(), String> {
         if self.approved {
             return Err("A new grant requires a new review".into());
@@ -438,12 +417,10 @@ impl CapsuleMount {
         Ok(())
     }
 
-    /// Whether `bytes` are exactly the component this mount reviewed.
     pub fn verify_component(&self, bytes: &[u8]) -> bool {
         bytes.len() <= MAX_COMPONENT_BYTES && hash(bytes) == self.component_hash
     }
 
-    /// Whether this pack is a block adapter (it asked for [`BLOCK_ADAPTER`] alone).
     pub fn is_block_adapter(&self) -> bool {
         self.pack.manifest.requested_scopes == [BLOCK_ADAPTER]
     }
@@ -547,7 +524,6 @@ impl CapsuleMount {
         }
     }
 
-    /// Recheck after the guest turn. A queued proposal cannot outlive revocation.
     pub fn lower(&mut self, proposal: Proposal) -> Result<Option<String>, Refusal> {
         if proposal.pack_hash != self.pack_hash
             || proposal.scope
@@ -566,7 +542,6 @@ impl CapsuleMount {
         match proposal.action {
             Action::View(entries) => {
                 self.require(VIEW)?;
-                // The supplying host can replace the mount while a turn runs.
                 self.accept(
                     "capsule-library-view",
                     &serde_json::to_string(&entries).unwrap(),
@@ -582,7 +557,6 @@ impl CapsuleMount {
         }
     }
 
-    /// Body arrival is checked against the current scope and grant again.
     pub fn open(&self, url: &str, body: &[u8]) -> Result<OpenedCapsule, String> {
         self.require(NAVIGATE).map_err(|e| format!("{e:?}"))?;
         let capsule = self

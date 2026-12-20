@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::action::{Action, DocumentFindDirection, DocumentFindModel};
 
-/// What the mounted find field reported, as the Action it lowers to. Only the
-/// field's own events arrive here; the reading toolbar's text controls mean
-/// nothing to document find.
 pub fn find_action(event: cambium::ReadEvent) -> Option<Action> {
     use cambium::ReadCommand as C;
     match event {
@@ -35,13 +26,10 @@ pub fn find_action(event: cambium::ReadEvent) -> Option<Action> {
     }
 }
 
-/// App-owned retained state for find in the active document. The target is
-/// captured when the field opens; later focus changes cannot redirect a query.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DocumentFindState {
     pub open: bool,
     pub target: Option<uuid::Uuid>,
-    /// The field as the person edits it: text, caret, selection, preedit.
     pub input: cambium::TextInput,
     pub request: u64,
     pub pending: bool,

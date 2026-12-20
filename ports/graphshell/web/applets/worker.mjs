@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import { digest, verifyPack, verifyPart, fetchBytes } from './verify.mjs';
 import { wasi } from './wasi.mjs';
 let guest;
@@ -46,8 +40,6 @@ async function init(data) {
   if (part.role !== 'wasm-component') throw new Error('Not a component');
   verifyPart(part, component);
   if (digest(component) !== scope.component_hash) throw new Error('Component identity mismatch');
-  // Generated JavaScript is trusted host tooling, not a signed Wasm part.
-  // Pin the local build's derivation manifest before importing any of it.
   const bindingBytes = await fetchBytes(new URL('bindings.json', base));
   if (typeof scope.bindings_hash !== 'string' || digest(bindingBytes) !== scope.bindings_hash) {
     throw new Error('Component derivation is not pinned by this host');
@@ -61,8 +53,6 @@ async function init(data) {
     if (bytes.length !== expected.bytes || digest(bytes) !== expected.hash) throw new Error('Generated binding hash mismatch');
     files.set(name, bytes);
   }
-  // Load exact checked JS bytes and compile exact checked core modules. The
-  // trusted jco adapter is generated locally from the signed component.
   const moduleURL = URL.createObjectURL(new Blob([files.get('library.js')], { type: 'text/javascript' }));
   const { instantiate } = await import(moduleURL);
   URL.revokeObjectURL(moduleURL);
@@ -89,7 +79,6 @@ self.onmessage = event => {
       let value;
       if (command === 'init') value = await init(data);
       else if (command === 'grants') {
-        // Revocation can only narrow this instance's grant.
         if (data.some(cap => !grants.has(cap))) throw new Error('Grant widening requires a new review');
         grants = new Set(data);
       } else if (command === 'event') {

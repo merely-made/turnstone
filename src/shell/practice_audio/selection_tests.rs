@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::super::{PracticeAudioEngine, PracticeSession, connection};
 use super::*;
 use inker::{SessionEngine, SessionSpawnRequest};
@@ -86,8 +83,6 @@ fn ontology_matched_selection_sends_exact_frames_and_source_over_the_existing_ha
     assert_eq!(saved_info["ICMT"], "Practice the change");
     let command = connection::Command::Send(request);
 
-    // A protocol recorder, so the test observes the exact file while the actual
-    // client awaits acknowledgment. The receiver and any audio device are independent.
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let endpoint = directory.path().join("endpoint.json");
     fs::write(&endpoint, json!({"version":1,"port":listener.local_addr().unwrap().port(),"pid":41,"token":"held-owner"}).to_string()).unwrap();
@@ -121,7 +116,6 @@ fn ontology_matched_selection_sends_exact_frames_and_source_over_the_existing_ha
         let mut wav = hound::WavReader::open(&clip).unwrap();
         assert_eq!((wav.spec().sample_rate, wav.spec().channels), (44_100, 2));
         let frames: Vec<i16> = wav.samples::<i16>().collect::<Result<_, _>>().unwrap();
-        // floor(9 * 44.1) = 396; floor(21 * 44.1) = 926. Check every channel.
         let expected: Vec<_> = (396..926_i16).flat_map(|f| [f, 2 * f]).collect();
         assert_eq!(frames, expected);
         assert_eq!(frames, saved_samples);
@@ -146,7 +140,6 @@ fn ontology_matched_selection_sends_exact_frames_and_source_over_the_existing_ha
     }
 }
 
-// Independently walk RIFF chunks, including the per-field NUL and pad.
 fn info_fields(bytes: &[u8]) -> std::collections::BTreeMap<String, String> {
     fn chunks(mut bytes: &[u8]) -> Vec<(&[u8], &[u8])> {
         let mut chunks = Vec::new();

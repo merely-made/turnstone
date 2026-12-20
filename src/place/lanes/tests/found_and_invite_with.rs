@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// [`found_and_invite`] on a chosen clock, with an optional grant lifetime.
 pub(super) fn found_and_invite_with(
     tag: &str,
     seed: u8,

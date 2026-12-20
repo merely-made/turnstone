@@ -1,6 +1,3 @@
-# The recipe's role select under Arrangement (dynamics grammar plan, G7, F48).
-# Anchored, a playing graph comes to rest and its anchored items glide home
-# (F45); seeded again, the request to settle releases them (the control).
 assert snap ready == true
 assert snap arrangement-role == seeded
 assert snap panel-role == seeded

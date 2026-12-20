@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""One owned native acceptance machine, controlled through JSON lines over stdio.
-
-SSH carries this control channel and public handoff files. It forwards no ports
-and delivers no graph state to either native app. Each custodian's random test
-passphrase is created and retained only in this process on its own machine.
-"""
 import argparse
 import base64
 import getpass
@@ -32,7 +20,6 @@ import uuid
 
 import locks
 
-# What a receipt says about its compromises (engine-split D130).
 CUSTODY = ('fixture-custodian: djinn_custodian::fixture in its own process (coop_fixture_custodian), '
            'packaged Djinn grants at consent none; production passphrase-fd Djinn via --custodian. '
            'Not the djinn-custodian binary, its confinement, service listener or root-owned client file.')
@@ -87,8 +74,6 @@ def desktop(vulkan_icd=None):
     display = display if display.is_absolute() else runtime / display
     assert display.is_socket(), display
     graphical = {k: v for k, v in env.items() if k in selected}
-    # The resident uses an isolated runtime directory. Wayland must retain the
-    # real desktop socket rather than resolve relative to that private root.
     graphical['WAYLAND_DISPLAY'] = str(display)
     if 'KDE' in graphical.get('XDG_CURRENT_DESKTOP', '').split(':'):
         service, path = 'org.freedesktop.ScreenSaver', '/ScreenSaver'
@@ -99,7 +84,6 @@ def desktop(vulkan_icd=None):
                                      env=os.environ | graphical, text=True).strip()
     assert screen in {'(true,)', '(false,)'}, screen
     gpu = vulkan_gpu(vulkan_icd)
-    # Select the GPU's own Vulkan driver; never silently fall back to llvmpipe.
     graphical['VK_DRIVER_FILES'] = gpu['vulkan_icd']
     addresses = json.loads(subprocess.check_output(['ip', '-j', 'address', 'show'], text=True))
     distro = dict(line.split('=', 1) for line in Path('/etc/os-release').read_text().splitlines()
@@ -116,14 +100,12 @@ def desktop(vulkan_icd=None):
     }
 
 
-# Kernel DRM driver to the Mesa (or vendor) Vulkan driver name it pairs with.
 VULKAN_DRIVERS = {'amdgpu': 'radeon', 'radeon': 'radeon', 'i915': 'intel', 'xe': 'intel',
                   'nouveau': 'nouveau', 'nvidia': 'nvidia', 'msm': 'freedreno',
                   'panfrost': 'panfrost', 'asahi': 'asahi', 'virtio_gpu': 'virtio'}
 
 
 def vulkan_gpu(vulkan_icd=None):
-    """The one GPU and its one Vulkan driver, recorded rather than required (coop-harness D3)."""
     nodes = []
     for node in sorted(Path('/sys/class/drm').glob('renderD*')):
         device = node / 'device'
@@ -134,8 +116,6 @@ def vulkan_gpu(vulkan_icd=None):
     assert len(nodes) == 1, ('exactly one GPU render node', nodes)
     name = VULKAN_DRIVERS.get(nodes[0]['kernel_driver'])
     assert name, ('no Vulkan driver known for', nodes[0])
-    # Intel's HasVK ICD serves older i915 GPUs that ANV cannot enumerate.
-    # An explicit selection is still restricted to the recorded GPU's driver family.
     names = [name, 'intel_hasvk'] if name == 'intel' else [name]
     icds = [p for root in ['/usr/share/vulkan/icd.d', '/etc/vulkan/icd.d']
             for driver in names
@@ -333,9 +313,6 @@ class Machine:
             'TURNSTONE_CAPTURE_DIR': str(captures),
             'RUST_LOG': 'warn',
         }
-        # Launch the owned bundle executable directly. LaunchServices' open -W
-        # can return before it has a native PID on a remote desktop session.
-        # Popen owns the actual native lifecycle and reports its exit status.
         command = self.loader_prefix + [str(self.executable)]
         if self.args.role == 'guest':
             command += ['--invitation', str(self.handoff / 'invitation.json'),
@@ -389,7 +366,6 @@ class Machine:
                                 and (phase / (Path(capture).stem + '.coop.json')).is_file())}
 
     def receipt(self, name):
-        """Index the native sentinel, screenshots and raw application observations."""
         phase = self.phase_path(name)
         sentinel = phase / 'scenario.done'
         if not sentinel.exists():
@@ -397,7 +373,6 @@ class Machine:
         result, *log = sentinel.read_text().splitlines()
         assert result in {'RESULT ok', 'RESULT fail'}, result
         captures = []
-        # Preserve actual scenario order (alphabetical order loses terminal state).
         scenario = (self.public / (name + '.scn')).read_text().splitlines()
         for step in scenario:
             if not step.startswith('capture '):
@@ -413,7 +388,6 @@ class Machine:
             fields = json.loads((phase / (stem + '.coop.json')).read_text())
             assert int(fields['pid']) == self.phases[name].pid, fields
             captures.append({'path': str(artifact), 'width': width, 'height': height, 'fields': fields})
-            # Historical packet paths and their capture-review bindings remain stable.
             artifact.rename(self.public / artifact.name)
         presentation = [line for line in log if line.startswith('presentation frames=')]
         assert len(presentation) == 1, presentation
@@ -437,7 +411,6 @@ class Machine:
         return receipt
 
     def outcome(self, name, seconds=150):
-        """An expected failure must have the application sentinel and actual native exit."""
         process = self.phases[name]
         try:
             process.wait(timeout=seconds)
@@ -456,7 +429,6 @@ class Machine:
                 for p in self.public.rglob('*') if p.is_file()}
 
     def remaining(self):
-        """Processes still running an executable from this machine's binaries or private tree."""
         roots = [self.private.resolve()] + [Path(getattr(self.args, n)).resolve().parent
                                             for n in ['binary', 'djinn', 'custodian', 'prepare']]
         if self.native_loader:
@@ -483,8 +455,6 @@ class Machine:
 
 def main():
     parser = argparse.ArgumentParser()
-    # --prepare (coop_existing_graph) writes the grant on both roles and seeds on the owner;
-    # --custodian is coop_fixture_custodian; --host-repo the Graphshell checkout at the pin.
     for name in ['repo', 'host-repo', 'binary', 'djinn', 'custodian', 'prepare', 'output']:
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--vulkan-icd', type=Path)

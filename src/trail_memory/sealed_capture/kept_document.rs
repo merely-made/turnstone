@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use eidetic::models::OpaqueBlob;
 use eidetic::{ManifestId, Store};
 
@@ -10,9 +7,6 @@ use crate::source_capture::SourceIdentity;
 
 const MAX_HTML_BYTES: u64 = 2 * 1024 * 1024;
 
-/// Reopen the exact response of an app-admitted saved capture under the trail
-/// actor's current custody. Neither a live fetch nor the canonical prose from
-/// the annotation can substitute for the original decoded HTML.
 pub(in super::super) fn read_kept_document(
     store: &mut dyn Store,
     sealer: &dyn PayloadSealer,
@@ -34,9 +28,6 @@ pub(in super::super) fn read_kept_document(
     let raw = sealed::parse_id(&identity.hash)?;
     let body = sealed::parse_id(&identity.body_hash)?;
 
-    // Check the declared response sizes before the existing verifier or the
-    // source read opens the sealed blobs. The reader verifies those same
-    // declarations, their typed roles and digests after decryption.
     pollster::block_on(check_html_size(store, raw))?;
     if raw != body {
         pollster::block_on(check_html_size(store, body))?;

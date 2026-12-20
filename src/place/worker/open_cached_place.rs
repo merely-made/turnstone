@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(crate) fn open_cached_place(
@@ -13,8 +10,6 @@ pub(crate) fn open_cached_place(
         .validate()
         .map_err(|error| format!("place binding: {error}"))?;
     let stores = place_store_dir(directory);
-    // Not migrated: an old place's peers still speak the plaintext graph lane,
-    // so opening it encrypted would show an empty graph that never fills.
     if stores.join(LEGACY_GRAPH_STORE).exists() && !stores.join(GRAPH_STORE).exists() {
         return Err(LEGACY_GRAPH_REFUSAL.to_string());
     }

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A lens has its own pane tree and window root, without primary chrome or
-/// primary graph/document outlines. The shell adds actual visible producers.
 pub(crate) fn project_lens_with_contributions(
     app: &App,
     ordinal: usize,

@@ -1,22 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A following view's storing actions that can be queued, and the writer's
-//! admission of them. The follower sends a request through the extension page
-//! (`web_follower_edit`) and shows it pending until the writer answers. The
-//! writer applies it with `graphshell::follower_edit`, which calls the same
-//! functions its own forms do, on the same completion path as a person's edit.
-//! Everything else a follower could store stays view-only.
 use super::*;
 use crate::web_follower_edit as wire;
 use graphshell::follower_edit::{
     Admissions, Edit, Reply, Request, Status, Verdict, answer, apply, base_of, normalized,
 };
 
-/// At most this many of a follower's edits wait for an answer at once.
 const MAX_SENT: usize = 8;
 
 struct Sent {
@@ -25,10 +12,8 @@ struct Sent {
 }
 
 pub(super) struct Queue {
-    /// Follower: edits sent and not yet answered.
     sent: Vec<Sent>,
     replies: Option<wire::Inbox<Reply>>,
-    /// Writer: edits received, the ids already answered, and the one storing.
     requests: Option<wire::Inbox<Request>>,
     admissions: Admissions,
     admitting: Option<Request>,
@@ -75,9 +60,6 @@ impl SavedProduct {
         }
     }
 
-    // A completion can free the writer for the next queued edit. Signal the
-    // host after publishing it, including when a normal save was already in
-    // progress when the follower sent its request.
     pub(super) fn spawn_storage_task(&self, task: impl Future<Output = ()> + 'static) {
         let wake = self
             .queue
@@ -91,7 +73,6 @@ impl SavedProduct {
         });
     }
 
-    /// Send `edit` to the view that edits and show it pending.
     fn send_edit(&mut self, edit: Edit, what: String) -> Result<(), String> {
         let app = self
             .app
@@ -116,7 +97,6 @@ impl SavedProduct {
         Ok(())
     }
 
-    /// **Add an object** in a follower: the writer adds it.
     pub(super) fn queue_address(&mut self) {
         let address = self.intake_address.text().trim().to_owned();
         if address.is_empty() {
@@ -139,7 +119,6 @@ impl SavedProduct {
         }
     }
 
-    /// **Send changes** in a follower: the writer saves the title and tags.
     pub(super) fn queue_metadata(&mut self) {
         let Some(member) = self.selected else {
             self.status = "Select an object before saving".into();
@@ -186,8 +165,6 @@ impl SavedProduct {
         }
     }
 
-    /// Whether an answer or an edit waits for the frame loop: an answer to
-    /// show, or an edit this writer can start now.
     pub(in crate::web_tree) fn queue_ready(&self) -> bool {
         let Some(queue) = &self.queue else {
             return false;
@@ -208,7 +185,6 @@ impl SavedProduct {
                 && self.app.is_some())
     }
 
-    /// Show the writer's answers to this follower's edits.
     pub(super) fn collect_replies(&mut self) -> bool {
         let Some(inbox) = self.queue.as_ref().and_then(|queue| queue.replies.clone()) else {
             return false;
@@ -219,7 +195,6 @@ impl SavedProduct {
             let queue = self.queue.as_mut().expect("queue");
             match next {
                 Ok(reply) => {
-                    // An answer to an edit this view no longer awaits is ignored.
                     let Some(at) = queue.sent.iter().position(|sent| sent.id == reply.id) else {
                         continue;
                     };
@@ -242,7 +217,6 @@ impl SavedProduct {
         changed
     }
 
-    /// Admit the next edit a follower sent, once nothing else is saving.
     pub(super) fn admit_next(&mut self) -> bool {
         if self.following() || self.selection_locked() || self.app.is_none() {
             return false;
@@ -288,7 +262,6 @@ impl SavedProduct {
         self.save_state = "saving";
         self.status = "Saving an edit from another view…".into();
         let completed = self.completed.clone();
-        // The task owns the app. No RefCell borrow crosses the IndexedDB await.
         self.spawn_storage_task(async move {
             let result = match apply(&mut app, &edit, now_secs()).await {
                 Ok(Some(member)) => metadata(&app, member),
@@ -300,8 +273,6 @@ impl SavedProduct {
         true
     }
 
-    /// The edit being admitted has been stored or has failed: answer it.
-    /// A person's selection and form are left as they were.
     pub(super) fn finish_admission(&mut self, result: Result<NodeMetadata, String>) {
         let Some(queue) = self.queue.as_mut() else {
             return;

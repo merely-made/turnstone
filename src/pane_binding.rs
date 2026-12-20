@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Visible source bindings. Workspace PaneSpec descriptors own the durable
-//! choice; ContextIndex resolves live publishers; Cambium only presents it.
 use crate::{
     action::Effect,
     app::App,
@@ -109,9 +104,6 @@ impl App {
             .blueprint_space(space)
             .and_then(|space| space.pane(pane))
         {
-            // Older station imports synthesized fixed graph sources for
-            // Inspector before member bindings were live. Keep its historical
-            // following behavior when that unsupported shape is encountered.
             if !matches!(self.pane_content(pane), Some(PaneContent::Inspector))
                 || !matches!(spec.source, PaneSource::Fixed(SourceRef::Graph(_)))
             {
@@ -150,8 +142,6 @@ impl App {
         let context = match &spec.source {
             PaneSource::Fixed(source) => source.context(),
             PaneSource::FromContext(_) => {
-                // A graph publisher with no selected member is still the
-                // current source. Do not skip it and resurrect an older reader.
                 if let ContextBinding::Follow(target) = spec.context {
                     self.pane_content(target)?;
                 }

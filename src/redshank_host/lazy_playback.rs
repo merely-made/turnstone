@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RedshankHost {
@@ -33,8 +30,6 @@ impl RedshankHost {
                     Ok(held.take().expect("checked").1)
                 });
                 let runtime = PlaybackRuntime::start_with_blobs(fetch.clone(), Some(blobs));
-                // Passive controls update the retained model before a runtime
-                // exists. Install them in order before the first media command.
                 let _ = runtime.command(PlaybackCommand::SetRate(
                     self.model.settings.playback_rate_percent,
                 ));

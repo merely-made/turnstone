@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::sync::Arc;
 
@@ -41,8 +38,6 @@ async fn native_page_and_submit_propagate_independent_encoded_packed_and_body_li
                                 .unwrap();
                         assert_eq!(request.data.get("field").map(String::as_str), Some("sent"));
                     }
-                    // Wire-budget refusal may end before sender completion;
-                    // the success/exact-body case below still requires proof.
                     accepted
                         .session
                         .respond_auto(received.request_id, reply)

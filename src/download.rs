@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Download custody at the product edge.
-//!
-//! The network response keeps its source URL as graph identity. Exact bytes
-//! enter the session's Muniment store, while the ordinary filesystem copy is
-//! a convenience destination recorded as metadata.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -21,9 +9,6 @@ use crate::action::{FetchedPage, StoredDownload, Update};
 
 pub(crate) const REPRESENTATIONS_FILE: &str = "representations.redb";
 
-/// One completed network response handed from the shell to the custody lane.
-/// Paths are captured at command time so a session switch cannot redirect an
-/// in-flight write into the newly active session.
 pub(crate) struct DownloadCommand {
     pub node: uuid::Uuid,
     pub url: String,
@@ -35,8 +20,6 @@ pub(crate) struct DownloadCommand {
     pub bytes: Vec<u8>,
 }
 
-/// Spawn the serialized custody writer. Blob-store and filesystem work stays
-/// off the event-loop thread; every command answers with one app-owned update.
 pub(crate) fn spawn_downloads(wake: Wake) -> (ActorHandle<DownloadCommand>, Receiver<Update>) {
     spawn_named(
         "download-custody",
@@ -71,7 +54,6 @@ pub(crate) enum PageDisposition {
     Download,
 }
 
-/// An explicit attachment takes priority over all inline projections.
 pub(crate) fn page_disposition(fetched: &FetchedPage, base: Option<&str>) -> PageDisposition {
     if fetched.content_disposition.as_deref().is_some_and(|value| {
         value
@@ -105,8 +87,6 @@ pub(crate) fn page_disposition(fetched: &FetchedPage, base: Option<&str>) -> Pag
     }
 }
 
-/// Resolve the display/destination name without letting response metadata
-/// escape the configured directory.
 pub(crate) fn suggested_filename(url: &str, content_disposition: Option<&str>) -> String {
     content_disposition
         .and_then(disposition_filename)
@@ -229,7 +209,6 @@ pub(crate) fn configured_download_dir(data_root: &Path) -> PathBuf {
         .unwrap_or_else(|| data_root.join("downloads"))
 }
 
-/// Deposit bytes and create one collision-free user-visible copy.
 pub(crate) fn store(
     session_dir: &Path,
     download_dir: &Path,

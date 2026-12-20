@@ -1,13 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::Action;
 use crate::content::{CapabilityStatus, ContentFacts, DocumentCapabilityFacts};
 
-/// Weld's page-zoom limit as `Shell::weld` reports it. Copied rather than
-/// imported: that lane is behind the `weld` feature and these tests run
-/// without it, so the copy is the thing to re-check when the lane changes.
 const WELD_PAGE_ZOOM_DETAIL: &str = "the requested scale is applied as a CEF zoom level, but Windows runs CEF's UI thread separately so the effective level cannot be read back";
 
 #[test]
@@ -15,9 +9,6 @@ fn snapshot_reads_focus_omnibar_and_content_coherently() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://alpha".to_string()));
     app.update(Action::OmnibarOpen { command: true });
-    // Search ranks the person's kept and recent commands first (the
-    // command set's order), so the query is specific enough to keep its
-    // command within the row limit.
     for c in "res".chars() {
         app.update(Action::OmnibarChar(c));
     }
@@ -53,8 +44,6 @@ fn snapshot_projects_focused_document_capabilities() {
             lineage: None,
             capabilities: DocumentCapabilityFacts {
                 find_in_page: CapabilityStatus::Supported,
-                // Weld's real limit today: the scale IS applied; only the
-                // read-back is missing.
                 page_zoom: CapabilityStatus::Partial {
                     detail: WELD_PAGE_ZOOM_DETAIL.into(),
                 },
@@ -78,9 +67,6 @@ fn snapshot_projects_focused_document_capabilities() {
     assert_eq!(capabilities.navigation, "supported");
 }
 
-/// The snapshot discloses the REQUESTED page zoom, and the change is an
-/// observable event. A hosted surface has no read-back, so the applied
-/// half stays absent rather than echoing the request.
 #[test]
 fn snapshot_reports_the_requested_page_zoom() {
     let mut app = App::test_stub();
@@ -136,8 +122,6 @@ fn snapshot_reports_the_requested_page_zoom() {
     );
 }
 
-/// A retained session answers a zoom request with the level it settled on,
-/// and the snapshot carries that beside the request.
 #[test]
 fn snapshot_reports_a_retained_engine_applied_page_zoom() {
     let mut app = App::test_stub();
@@ -170,7 +154,6 @@ fn snapshot_reports_a_retained_engine_applied_page_zoom() {
     assert_eq!(focused.page_zoom_percent, 110);
     assert_eq!(focused.applied_page_zoom_percent, Some(110));
 
-    // The read-back belongs to the session, so closing takes it along.
     app.content.note_closed(node);
     assert_eq!(
         snapshot(&app)

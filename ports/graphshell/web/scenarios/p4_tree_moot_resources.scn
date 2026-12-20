@@ -1,5 +1,3 @@
-# Product+moot-resources build, explicit compiled local owner, dedicated origin.
-# tree.html?app=local&resource-owner=/moot-resource/read&scenario=...&sink=/scenario-receipt
 assert snap source == saved graph
 assert snap community-readings == 2
 assert snap community-1-resources == 2
@@ -25,7 +23,6 @@ assert text verified by Eidetic
 reveal .moot-opened-content Shared protocol notes
 settle 2
 capture moot_verified_local_content
-# Independent contribution identity even when the underlying manifest is equal.
 click role:button @id=community-2-resource-2
 settle 2
 assert snap community-2-resource == 0404040404040404040404040404040404040404040404040404040404040404
@@ -50,7 +47,6 @@ assert snap community-1-outcome == none
 assert snap community-2-outcome == accepted
 same independent community-1-resource community-1-opened community-2-resource
 same graph nodes graph-session forme forme-accesses
-# Closing a reading is local attention, never a leave/hosting operation.
 click role:button Close community reading 1
 settle 2
 assert snap community-readings == 1

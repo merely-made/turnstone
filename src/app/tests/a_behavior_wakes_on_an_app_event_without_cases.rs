@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// W3: a behavior wakes on what the *application* did, not on a graph write,
-/// and without anyone polling.
 #[cfg(feature = "lua")]
 #[test]
 fn a_behavior_wakes_on_an_app_event_without_polling() {
@@ -14,8 +9,6 @@ fn a_behavior_wakes_on_an_app_event_without_polling() {
     let _ = std::fs::remove_dir_all(&app.data_root);
     std::fs::create_dir_all(app.session_dir()).unwrap();
 
-    // `app/...` is an event scope, not an address: nothing is resolved or
-    // minted for it.
     let pack = app.data_root.join("greeter.lua");
     std::fs::write(
         &pack,
@@ -45,8 +38,6 @@ mere.open('mere://greeted')",
     );
 }
 
-/// The app tier's own no-self-wake rule: a body cannot be woken by the events
-/// its own run produced, which is what keeps an `app/` watch from spinning.
 #[cfg(feature = "lua")]
 #[test]
 fn an_app_watch_is_not_woken_by_its_own_events() {
@@ -56,8 +47,6 @@ fn an_app_watch_is_not_woken_by_its_own_events() {
     let _ = std::fs::remove_dir_all(&app.data_root);
     std::fs::create_dir_all(app.session_dir()).unwrap();
 
-    // Watches the very event its own body causes. Without attribution this is
-    // a spin that only the cascade budget would stop.
     let pack = app.data_root.join("ouroboros.lua");
     std::fs::write(
         &pack,
@@ -82,8 +71,6 @@ mere.open('mere://again')",
     );
 }
 
-/// The cascade budget is a setting, and a live one: changing it reaches the
-/// app without a restart, and it never disables behaviors outright.
 #[test]
 fn the_cascade_budget_arrives_from_settings_and_changes_live() {
     let mut app = App::test_stub();
@@ -100,13 +87,10 @@ fn the_cascade_budget_arrives_from_settings_and_changes_live() {
     app.apply_chrome_settings_snapshot(&crate::settings_pane::ChromeSettings::from(&settings));
     assert_eq!(app.cascade_budget, 2);
 
-    // The live half: a second snapshot moves it again, no restart involved.
     settings.cascade_budget = 7;
     app.apply_chrome_settings_snapshot(&crate::settings_pane::ChromeSettings::from(&settings));
     assert_eq!(app.cascade_budget, 7);
 
-    // And a drifted zero leaves behaviors working rather than switching them
-    // off, because the consumer floors it.
     settings.cascade_budget = 0;
     app.apply_chrome_settings_snapshot(&crate::settings_pane::ChromeSettings::from(&settings));
     assert_eq!(
@@ -115,20 +99,6 @@ fn the_cascade_budget_arrives_from_settings_and_changes_live() {
     );
 }
 
-/// The inbox rule, end to end: a node appearing under a watched folder wakes
-/// the behavior without anyone asking, and its edit is attributed to it.
-///
-/// The whole chain in one test: containment derived at mint (so the folder
-/// owns the new node live), ancestry read as a scope, the watch matched, the
-/// cascade run at the drain, the body's Action lowered through the ordinary
-/// spine, and the journal recording it under the participant rather than the user.
-///
-/// This failed on its first writing, and the cause was neither the wake
-/// machinery nor either of the joins I suspected: the folder was addressed as
-/// `.../inbox` while `containment_parent_url` names a parent in **directory
-/// form**, `.../inbox/`. Two different addresses, so nothing was ever
-/// contained by the folder and its watch matched nothing. Recorded because it
-/// is the first thing to check whenever a watch looks inert.
 #[cfg(feature = "lua")]
 #[test]
 fn a_node_appearing_under_a_watched_folder_wakes_the_behavior() {
@@ -138,12 +108,6 @@ fn a_node_appearing_under_a_watched_folder_wakes_the_behavior() {
     let _ = std::fs::remove_dir_all(&app.data_root);
     std::fs::create_dir_all(app.session_dir()).unwrap();
 
-    // A web-shaped folder, because URL-path containment is what the kernel
-    // derives; `mere://` is outside `containment_parent_url`'s scheme set.
-    //
-    // The trailing slash is load-bearing: the rule names a parent in directory
-    // form (`/inbox/`), so a folder node stored as `.../inbox` is a different
-    // address and nothing is ever contained by it.
     let pack = app.data_root.join("filer.lua");
     std::fs::write(
         &pack,
@@ -159,11 +123,9 @@ mere.open('mere://filed')",
     let expected_author = participant_author(resident);
     assert_eq!(app.watches.watches().len(), 1, "the watch is standing");
 
-    // Everything the install itself stirred up is behind us.
     app.update(Action::ReseedLayout);
     let before = app.journal.lock().unwrap().entries().len();
 
-    // The user drops something in the inbox. Nobody asks the behavior to run.
     app.update(Action::OpenAddress(
         "https://example.com/inbox/thing".to_string(),
     ));
@@ -189,8 +151,6 @@ mere.open('mere://filed')",
     );
 }
 
-/// Residency, authority, and standing subscriptions end together: a watch
-/// outliving its body would wake nothing, forever.
 #[cfg(feature = "lua")]
 #[test]
 fn uninstalling_a_denizen_takes_its_watch_with_it() {
@@ -208,9 +168,6 @@ fn uninstalling_a_denizen_takes_its_watch_with_it() {
     let (&member, resident) = app.denizens.residents.iter().next().unwrap();
     let subject = resident.subject;
 
-    // Adopted rather than registered: the authority table is the install's,
-    // and this test is about removal, not about the containment law (which
-    // servitor proves on its own).
     app.watches.adopt(servitor::Watch {
         subject,
         scope: servitor::ScopePath::parse("folder").unwrap(),
@@ -226,8 +183,6 @@ fn uninstalling_a_denizen_takes_its_watch_with_it() {
     );
 }
 
-/// With the piccolo runtime: a run lowers the body's Actions through the
-/// spine, and the journal attributes the captured edits to the subject.
 #[cfg(feature = "lua")]
 #[test]
 fn denizen_runs_attributed() {
@@ -269,11 +224,6 @@ fn denizen_runs_attributed() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// The fork arm (G4-R R2): forking from a node mints a new session whose
-/// manifest carries the parent back-reference, snapshots the connected
-/// component (not the rest of the graph), carries the donor's per-node
-/// character as facets through the copy's id remap plus the container's
-/// scene settings, and opens by session-switch.
 #[test]
 fn fork_session_snapshots_the_component_with_its_facets() {
     let root = tempfile::tempdir().unwrap();
@@ -286,9 +236,6 @@ fn fork_session_snapshots_the_component_with_its_facets() {
     ));
     std::fs::create_dir_all(app.session_dir()).unwrap();
 
-    // A two-node connected component plus a disconnected bystander.
-    // Use the pane's visit lane for both opens so its saved selection carries
-    // the first member into the second open's browse-trail relation.
     app.update(Action::OpenAddress("https://fork.example/a".to_string()));
     let a_id = app
         .graph_runtimes
@@ -310,8 +257,6 @@ fn fork_session_snapshots_the_component_with_its_facets() {
         app.graph_runtimes.set_graph(g);
         id
     };
-    // Donor character: live content on `a` (so web.content refreshes true
-    // from live truth) and a scene damping.
     app.graph_runtimes.set_physics_damping(4.75);
     app.apply_update(Update::ContentSpawned {
         node: a_id,
@@ -351,8 +296,6 @@ fn fork_session_snapshots_the_component_with_its_facets() {
         "the fork minted its own real GraphId"
     );
 
-    // The persisted fork: the 2-node component (not the bystander), and
-    // the carried facets keyed by the REMAPPED ids.
     let fork_dir = session::session_dir(&app.data_root, fork_id);
     let fork_graph = session::load_session_graph(&fork_dir).expect("fork graph persisted");
     assert_eq!(fork_graph.nodes().count(), 2, "the component, nothing else");
@@ -392,10 +335,6 @@ fn fork_session_snapshots_the_component_with_its_facets() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// The world-carry: forking from a participant node re-bears its nested graph
-/// on the fork's copy AND copies the world file into the fork's session
-/// dir — donor and fork hold independent worlds thereafter (the kernel
-/// copy alone would leave the fork's participant un-resided).
 #[test]
 fn fork_carries_denizen_worlds_as_real_copies() {
     let root = tempfile::tempdir().unwrap();
@@ -445,7 +384,6 @@ fn fork_carries_denizen_worlds_as_real_copies() {
         crate::denizen::nested_log_path(&app.session_dir(), &world_id).is_file(),
         "the donor keeps its own"
     );
-    // The fork rebuilds a full resident from its OWN dir.
     let fork_facets = session::load_node_facets(&fork_dir).expect("fork facets persisted");
     let rebuilt =
         crate::denizen::rebuild(&fork_facets, &fork_graph, &fork_dir, app.personae_root());

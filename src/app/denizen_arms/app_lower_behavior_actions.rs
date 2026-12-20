@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Apply the behavior's declared deadband at actuation. Evaluation has
-    /// already happened, but none of its Actions have reached application
-    /// truth yet. The baseline moves only when this subject actually adds a
-    /// graph-journal entry.
     pub(super) fn lower_behavior_actions(
         &mut self,
         captured_session: crate::panes::SessionId,
@@ -326,8 +319,6 @@ impl App {
         Ok(())
     }
 
-    // Persist logical time monotonically even when the system clock moves back.
-    // Authority expiry continues to use the actual host clock independently.
     pub(super) fn resident_run_timestamp(&self, run_id: servitor::RunId) -> u64 {
         let observed = crate::denizen::now_ms();
         self.resident_runs
@@ -351,8 +342,6 @@ impl App {
         Ok(())
     }
 
-    /// Explicitly cancel a run in this adopted session. Cancellation does not
-    /// fabricate a receipt for a consequential operation already in flight.
     pub fn cancel_resident_run(
         &mut self,
         captured_session: crate::panes::SessionId,
@@ -367,8 +356,6 @@ impl App {
         )
     }
 
-    /// Resolve the one exact pending correlation after the host has inspected
-    /// its operation. Replay never invokes this path.
     pub fn reconcile_resident_run(
         &mut self,
         captured_session: crate::panes::SessionId,
@@ -444,9 +431,6 @@ impl App {
                 self.events
                     .push(AppEvent::DenizenStaged(pending.label.clone()));
                 self.pending_install = Some(pending);
-                // Surface the review: the palette opens on the actions
-                // lane, whose top rows are the Confirm (carrying the
-                // ASK) and Cancel.
                 self.omnibar = OmnibarState {
                     open: true,
                     text: ">".to_string(),
@@ -467,10 +451,6 @@ impl App {
     }
 
     pub(in super::super) fn uninstall_denizen(&mut self, member: Uuid) -> Vec<Effect> {
-        // Revocation, the mirror of install: the user's delegations to
-        // this participant are revoked (cascading to anything it delegated
-        // onward), and it stops residing. The node and its world are
-        // untouched — revoking authority destroys nothing.
         let Some(_) = self.denizens.residents.get(&member) else {
             return vec![Effect::Redraw];
         };
@@ -502,8 +482,6 @@ impl App {
             .expect("resident remained present after admission save");
         self.denizens.admissions = admissions;
         let revoked = self.denizens.authority.revoke_root_grants(resident.subject);
-        // A watch outliving its body would wake nothing, forever. Residency,
-        // authority, and standing subscriptions end together.
         self.watches.remove_subject(resident.subject);
         self.app_watches.remove_subject(resident.subject);
         self.time_watches.remove_subject(resident.subject);
@@ -525,8 +503,6 @@ impl App {
             return vec![Effect::Redraw];
         }
         let hex = resident.subject.to_hex();
-        // The certificates go with the residency: a later adopt must
-        // not resurrect the authority we just revoked.
         let path = crate::denizen::certs_path(&self.session_dir(), &hex);
         if path.is_file()
             && let Err(err) = std::fs::remove_file(&path)

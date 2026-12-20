@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[cfg(test)]
@@ -10,18 +7,14 @@ impl HubProbe {
         Ok(Self { hub, opened })
     }
 
-    /// The source the endpoint last disclosed for this document.
     pub(crate) fn source(&self) -> &str {
         &self.opened.binding.editable.source
     }
 
-    /// The address the endpoint discloses, which for a visited document is
-    /// the holder's own and not the one that was asked for.
     pub(crate) fn disclosed_address(&self) -> &str {
         &self.opened.binding.editable.address
     }
 
-    /// Author one revision through the hub's ordinary save path.
     pub(crate) fn save(&mut self, source: &str) -> Result<String, String> {
         self.hub
             .commands
@@ -50,7 +43,6 @@ impl HubProbe {
         }
     }
 
-    /// Wait for the hub to report that the holder is gone.
     pub(crate) fn wait_for_unavailable(&self, budget: Duration) -> Option<String> {
         let deadline = std::time::Instant::now() + budget;
         loop {

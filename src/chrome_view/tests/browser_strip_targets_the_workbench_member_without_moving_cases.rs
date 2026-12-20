@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -13,7 +10,6 @@ fn browser_strip_targets_the_workbench_member_without_moving_graph_selection() {
     let b = app.graph_runtimes.focused_member().unwrap();
     app.update(Action::OpenInWorkbench);
     app.update(Action::WorkbenchActivate(a));
-    // Settle the fixture fetches so the status row rests empty.
     for member in [a, b] {
         let request = app.content.active_fetch(member).unwrap();
         assert!(app.content.settle_fetch(member, request));
@@ -24,7 +20,6 @@ fn browser_strip_targets_the_workbench_member_without_moving_graph_selection() {
     assert!(intents.contains(&ChromeIntent::KeepNode(a)));
     assert!(!intents.contains(&ChromeIntent::KeepNode(b)));
     let dom = chrome.dom.borrow();
-    // The address sits in the pill; https carries no trust mark (D10, D20).
     let pill = dom.all_with_class(dom.document(), "address-pill");
     assert_eq!(pill.len(), 1);
     assert!(dom.outer_html(pill[0]).contains("https://example.test/a"));
@@ -69,7 +64,6 @@ fn the_pill_marks_an_unencrypted_address_and_opens_the_address_line() {
 fn a_narrow_bar_protects_the_pill_and_moves_reload_to_panes() {
     let mut app = crate::app::App::test_stub();
     app.update(Action::OpenAddress("mere://narrow".into()));
-    // Equal usable widths on platforms with left or right native controls.
     if cfg!(target_os = "macos") {
         let mut config = app.shell_chrome_config().clone();
         config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {
@@ -164,9 +158,6 @@ fn live_appearance_is_applied_to_the_retained_chrome_surface() {
     );
 }
 
-/// The forest topology: primary + a lens chrome are sibling window-roots
-/// of ONE document, and each window's scene lays out only ITS subtree —
-/// the omnibar card exists under the primary root and not the lens's.
 #[test]
 fn chrome_windows_are_forest_siblings_with_scoped_layout() {
     let app = open_omnibar_app();
@@ -176,22 +167,17 @@ fn chrome_windows_are_forest_siblings_with_scoped_layout() {
     let doc = dom.document();
     let roots: Vec<_> = dom.dom_children(doc).collect();
     assert_eq!(roots.len(), 2, "two window-roots under one document");
-    // The omnibar card renders under the PRIMARY root only.
     let cards = dom.all_with_class(doc, "omni");
     assert_eq!(cards.len(), 1, "one omnibar card in the whole forest");
     let chips = dom.all_with_class(doc, "whereami");
     assert_eq!(chips.len(), 2, "both windows carry the caption chip");
     drop(dom);
-    // Scoped scenes: the primary's has content; the lens's renders too
-    // (its chip), from its own root at its own size.
     let primary = chrome.scene(0, 1024, 600);
     let lens = chrome.scene(1, 800, 500);
     assert!(!primary.ops.is_empty(), "primary chrome paints");
     assert!(!lens.ops.is_empty(), "lens chrome paints its chip");
 }
 
-/// A suggestion-row click bubbles its ORIGINAL index — the new capability
-/// the retained view adds over the hand chrome.
 #[test]
 fn clicking_a_suggestion_row_bubbles_its_index() {
     let app = open_omnibar_app();
@@ -210,8 +196,6 @@ fn clicking_a_suggestion_row_bubbles_its_index() {
     assert_eq!(intents, vec![ChromeIntent::CommitRow(0)]);
 }
 
-/// A command row's label commits it and its own control keeps or drops
-/// it, each with the row's original index.
 #[test]
 fn a_command_rows_keep_control_is_its_own_target() {
     let app = open_omnibar_app();
@@ -280,8 +264,6 @@ fn install_review_wraps_intact_and_keeps_card_and_click_geometry() {
     );
 }
 
-/// The caret split mirrors the omnibar state: before/caret/after and the
-/// preedit ride the retained DOM (the receipt-proven IME honesty, kept).
 #[test]
 fn the_caret_split_mirrors_omnibar_state() {
     let mut app = App::test_stub();
@@ -320,10 +302,6 @@ fn the_caret_split_mirrors_omnibar_state() {
     );
 }
 
-/// The retention contract: a chrome that nothing has changed re-paints
-/// without re-cascading. This is the unit-level guard for the command
-/// palette open-lag receipt, which measured the unretained path at 36 ms
-/// of a 44 ms frame.
 #[test]
 fn an_unchanged_chrome_paints_without_cascading_again() {
     let app = open_omnibar_app();
@@ -333,8 +311,6 @@ fn an_unchanged_chrome_paints_without_cascading_again() {
     assert!(!chrome.scene(0, 1024, 600).ops.is_empty());
     assert_eq!(chrome.layout_rebuilds(0), 1, "the first frame cascades");
 
-    // Idle frames: sync still runs (the shell calls it every frame), but
-    // it writes no mutations, so nothing is invalidated.
     for _ in 0..5 {
         chrome.sync(&app, &[(0, 1024.0, 600.0)]);
         assert!(!chrome.scene(0, 1024, 600).ops.is_empty());
@@ -345,7 +321,6 @@ fn an_unchanged_chrome_paints_without_cascading_again() {
         "five idle frames must not re-cascade"
     );
 
-    // A resize is a per-root fact the layout detects for itself.
     assert!(!chrome.scene(0, 800, 600).ops.is_empty());
     assert_eq!(chrome.layout_rebuilds(0), 2, "a resize re-cascades");
 }
@@ -384,8 +359,6 @@ fn chrome_selectors_refuse_unpainted_menu_geometry_even_after_a_shared_drain() {
     assert_eq!(chrome.runner.state().menu, None);
 }
 
-/// A state change reaches the layout. The retention must not be so eager
-/// that a changed chrome keeps painting the old cascade.
 #[test]
 fn a_changed_chrome_cascades_again() {
     let mut app = open_omnibar_app();
@@ -404,12 +377,6 @@ fn a_changed_chrome_cascades_again() {
     );
 }
 
-/// The forest hazard, stated as a test: N window-roots share ONE DOM and
-/// therefore ONE mutation queue. A per-root drain would let whichever root
-/// rendered first swallow the batch, leaving every other window painting a
-/// tree that no longer exists — stale, not merely slow. The drain lives in
-/// `absorb_dom_mutations` for exactly this reason, and this asserts that a
-/// single change reaches BOTH roots.
 #[test]
 fn one_mutation_invalidates_every_window_root() {
     let mut app = open_omnibar_app();
@@ -422,8 +389,6 @@ fn one_mutation_invalidates_every_window_root() {
     assert_eq!(chrome.layout_rebuilds(0), 1);
     assert_eq!(chrome.layout_rebuilds(1), 1);
 
-    // The primary renders FIRST, which is precisely the ordering that
-    // would hide a per-root drain bug.
     app.update(Action::OmnibarChar('e'));
     chrome.sync(&app, &sizes);
     chrome.scene(0, 1024, 600);
@@ -436,9 +401,6 @@ fn one_mutation_invalidates_every_window_root() {
     );
 }
 
-/// A pointer press hit-tests the layout the frame painted, and pays no
-/// cascade to do it. Before retention this path rebuilt the whole subtree
-/// on every press, including presses that miss chrome entirely.
 #[test]
 fn a_press_hit_tests_without_cascading_again() {
     let app = open_omnibar_app();
@@ -447,8 +409,6 @@ fn a_press_hit_tests_without_cascading_again() {
     chrome.scene(0, 1024, 600);
     assert_eq!(chrome.layout_rebuilds(0), 1);
 
-    // A press well away from any chrome control: it still hit-tests, and
-    // it must not provoke a cascade to answer "nothing here".
     let intents = chrome.click(0, 5.0, 590.0, 1024, 600);
     assert!(
         intents.is_empty(),

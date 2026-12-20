@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn primary_no_hit_chord(first_release: winit::event::MouseButton) {
@@ -27,8 +24,6 @@ pub(super) fn primary_no_hit_chord(first_release: winit::event::MouseButton) {
     let after_first = captured_mouse(&f.content.contents.pool);
     f.release(pane, second_release);
 
-    // Check the terminal outcome before intermediate routing assertions, so
-    // the existing caller fault reports stranded custody rather than a count.
     assert_eq!(
         captured_mouse(&f.content.contents.pool),
         None,

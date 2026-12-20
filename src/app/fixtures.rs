@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Headless App constructors for tests and the projection host: an app with
-//! no ports and a scratch data root, so a test drives the spine without a
-//! window or a profile.
-
 use std::path::PathBuf;
 
 use cartography::canvas::Canvas;
@@ -19,8 +9,6 @@ use crate::ui::OmnibarState;
 
 use super::App;
 
-/// A test's root: in memory, one per scratch root, so a "restart" over the
-/// same root keeps its identity.
 #[cfg(test)]
 fn fixture_identity(
     data_root: &std::path::Path,
@@ -34,7 +22,6 @@ fn fixture_identity(
     ))
 }
 
-/// Outside tests a fixture app speaks as djinn's persona, or is pending.
 #[cfg(not(test))]
 fn fixture_identity(
     _data_root: &std::path::Path,
@@ -170,7 +157,6 @@ impl App {
         }
     }
 
-    /// Deterministic live graph truth for Graphshell's headed G3 receipt.
     pub(crate) fn projection_fixture() -> Self {
         use kernel::geometry::PortablePoint;
         use kernel::graph::Graph;

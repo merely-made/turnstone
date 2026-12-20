@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{arrangement::SettingsArrangement, *};
 use crate::panes::{PaneConfig, PaneId, PaneViewState};
 use cambium::PreparationPurpose;
@@ -211,10 +208,6 @@ impl SettingsPane {
                     state.editor.notice = "Arrangement saved.".into();
                 },
                 Err(error) => {
-                    // The reducer may have accepted this exact record in
-                    // memory before persistence failed. Keep its bounded
-                    // submission identity until sync sees that echo, so it
-                    // cannot be mistaken for an outside edit and block Retry.
                     state.editor.notice = format!("Could not save arrangement: {error}");
                 },
             }

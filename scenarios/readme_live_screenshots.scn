@@ -1,9 +1,3 @@
-# README tour: type an address, watch the page join the graph, then read a
-# web page, a Gemini capsule and a Gopher menu side by side in the Workbench.
-# Needs the network; run on a fresh TURNSTONE_ROOT. The window is sized in
-# logical pixels to fill a 1280x800 desktop's working area, so a 2x display
-# captures 2560x1504. Frame 06 is the README Workbench image and frame 07 the
-# Inspector image, both scaled to 1600 wide; all nine make the tour GIF.
 resize 1280 752
 settle 30
 key escape

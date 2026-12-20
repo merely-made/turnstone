@@ -1,53 +1,22 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Trail pane's rows: real recent + history rows off graph truth, with the
-//! host affordances a click lowers. Rung 5 slice D — the first non-canvas pane
-//! with real content.
-//!
-//! `incipit::trail` is the neutral vocabulary (`TrailInput` in, `TrailItem` out, on
-//! the P8 pattern); this host half gathers the inputs from the canvas graph and
-//! maps the items onto rows the pane renders and a click acts on. meerkat maps
-//! its Row items inert; turnstone makes them navigable, attaching the full url each
-//! row came from (the neutral `Row` item carries only display text). The Removed
-//! section is the recycle bin's mirror (`App::removed`, the eidetic deleted-node
-//! bin behind the bin port) minus nodes present in the graph; a Recover click
-//! restores the node's ORIGINAL identity (`Action::RecoverDeletedNode`).
-
 use incipit::trail::{TrailInput, TrailItem, TrailRemoved, build_trail_items};
 
 use crate::app::App;
 
-/// How the pane renders a row and what a click on it does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RowAction {
-    /// A section header ("Recent" / "This node" / "Removed"). Inert.
     Title,
-    /// A muted empty-state hint. Inert.
     Muted,
-    /// A visited url; a click navigates to it (through `Action::OpenAddress`).
     Navigate(String),
-    /// A removed node's recovery row, carrying the removed url; a click
-    /// re-opens it (`Action::RecoverNode`).
     Recover(String),
-    /// Restore this trashed SESSION (the uuid string; the shell lowers
-    /// `Action::RecoverSession` — the overmap O3 recovery arm).
     RecoverSession(String),
 }
 
-/// One Trail row: its display text and the affordance behind it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrailRow {
     pub text: String,
     pub action: RowAction,
 }
 
-/// Gather the Trail pane's rows from the canvas graph: the graph-wide
-/// recently-visited urls, then the focused node's own url history. Pure over the
-/// app's read-only graph.
 pub fn trail_rows(app: &App) -> Vec<TrailRow> {
     let graph = app.graph_runtimes.graph();
     let recent = crate::session::recent_visited_urls(graph, 8);
@@ -58,12 +27,6 @@ pub fn trail_rows(app: &App) -> Vec<TrailRow> {
         .map(|key| graph.node_history_projection(key).entries)
         .unwrap_or_default();
 
-    // The Removed section: the recycle bin's records (App's mirror of the
-    // eidetic deleted-node bin, newest first) whose node is ABSENT from the
-    // graph — a recovered node is present again, so its records derive away
-    // with nothing to reconcile. The bin is append-only (athanor purges
-    // later), so a node deleted twice has two records: keep the newest per
-    // id. node_id rides as the uuid string; recovery restores that identity.
     let mut seen = std::collections::HashSet::new();
     let removed: Vec<TrailRemoved> = app
         .removed
@@ -83,9 +46,6 @@ pub fn trail_rows(app: &App) -> Vec<TrailRow> {
         removed,
     });
 
-    // Attach the full url to each Row for navigation. build_trail_items emits the
-    // Recent rows then the This-node rows, each in input order, so consuming the
-    // two url lists in step recovers the target the neutral `Row` item dropped.
     let mut recent_it = recent.into_iter();
     let mut history_it = history.into_iter();
     let mut in_history = false;
@@ -114,11 +74,6 @@ pub fn trail_rows(app: &App) -> Vec<TrailRow> {
                     action: url.map(RowAction::Navigate).unwrap_or(RowAction::Muted),
                 }
             },
-            // The affordance IS the label ("Recover example.com/", the
-            // meerkat trail's presentation): a Removed row must not read
-            // identically to the same url's Recent row, or a text-addressed
-            // click (a receipt, an automation lane, a screen reader user)
-            // cannot tell navigate from recover.
             TrailItem::Recover { text, node_id } => TrailRow {
                 text: format!("Recover {text}"),
                 action: RowAction::Recover(node_id),
@@ -126,10 +81,6 @@ pub fn trail_rows(app: &App) -> Vec<TrailRow> {
         })
         .collect();
 
-    // The Removed SESSIONS section (overmap O3): the manifest trash, derived —
-    // `.trash/` holds each closed session's whole directory, so the trash IS
-    // the removed-sessions record (no parallel bin, per the overmap plan). The
-    // affordance is the label, like the node rows above.
     if !app.trash.is_empty() {
         rows.push(TrailRow {
             text: "Removed sessions".to_string(),

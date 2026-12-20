@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Explicit synthetic acceptance data, admitted through the actual owners.
 use super::*;
 pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     app: &mut crate::app::GraphshellApp<B>,
@@ -80,8 +74,6 @@ pub async fn seed<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     Ok(())
 }
 
-/// Opt-in reading fixture. It uses the ordinary normalized-document lane and
-/// persisted graph intake, so captures exercise the real portable text layout.
 pub async fn seed_reading<B: pandect::graph_session::LegacyTransactionBackend + Clone>(
     app: &mut crate::app::GraphshellApp<B>,
 ) -> Result<(), String> {

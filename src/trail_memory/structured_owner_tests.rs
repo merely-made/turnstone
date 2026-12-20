@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::research::{Bridge, ClipAccess, Context};
 use crate::research_records::{Binding, Candidate, QueryRequest, ScopeToken};
@@ -327,8 +325,6 @@ fn model_free_owner_enumeration_deduplicates_projection_and_refuses_ambiguous_no
     assert_eq!(result.rows.len(), 1);
     assert_eq!(result.rows[0].record_ids.len(), 2);
     assert_ne!(result.rows[0].record_ids[0], result.rows[0].record_ids[1]);
-    // Find the actual physical visit cost of a complete read, then show that
-    // separately dispatched commands consume the same operation ledger.
     let manifest = candidates[0].binding.manifest;
     let mut low = 0;
     let mut high = 1_000_000;
@@ -365,8 +361,6 @@ fn model_free_owner_enumeration_deduplicates_projection_and_refuses_ambiguous_no
     assert!(
         actor_read_with_budget(&actor, *session.as_uuid(), generation, manifest, budget).is_err()
     );
-    // The same limit can admit a capture and a property separately while a
-    // combined structured query must pay for both in its one ledger.
     let mut low = 0;
     let mut high = 1_000_000;
     while low < high {

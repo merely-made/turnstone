@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -170,7 +167,6 @@ fn role_and_composition_choices_reopen_from_the_saved_scene_into_the_form() {
         let actual = reopened
             .with_graph_pane(reopened_pane, |canvas| Readback::of(canvas))
             .unwrap();
-        // The speed is the canvas's pace, not part of the scene.
         assert_eq!(
             Readback {
                 speed: expected.speed,
@@ -186,7 +182,6 @@ fn role_and_composition_choices_reopen_from_the_saved_scene_into_the_form() {
                 || matches!(actual.schedule, Ok(Some(_)))
         );
 
-        // The form the pane draws opens on what was saved.
         let mut form = PhysicsForm::default();
         form.follow_roles(&actual);
         form.follow_composition(&actual);

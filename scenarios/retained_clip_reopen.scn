@@ -1,4 +1,3 @@
-# Fresh process over the receiving mere, with the package files unavailable.
 settle 20
 key escape
 assert snap network-offline == true
@@ -27,8 +26,6 @@ settle 20
 assert content-live
 assert snap browser-current ~ ${CLIP_VOICE}
 capture 07_voice_reopened
-# Resolve the visible link in the composed Workbench
-# and deliver the pointer through the ordinary content-session navigation path.
 click surface:content role:link Play voice note
 settle 150
 assert snap retained-voice ~ Ended

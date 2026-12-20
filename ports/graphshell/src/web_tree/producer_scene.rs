@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One graph scene source shared by presentation and portable export.
 use super::*;
 use cambium_rootstock::{
     PortableProducerError, PortableSceneUpdate, ProducedScene, ProducerFrameInfo,
@@ -92,8 +85,6 @@ impl CanvasProducer {
         if shared.fit_pending.replace(false) {
             canvas.fit_to_content();
         }
-        // The step budget is a share of the display's period, read from the
-        // frames' intervals (ruled 2026-10-04, "Infer the period").
         let frame_ms = frame
             .timestamp
             .map_or_else(now_ms, |timestamp| timestamp.as_secs_f64() * 1000.0);
@@ -116,9 +107,6 @@ impl CanvasProducer {
         let profile = shared.timing.borrow().active();
         #[cfg(feature = "remote")]
         if shared.remote_is_shown() {
-            // One leaf, the producer picks the scene: the board, mirroring
-            // the canvas's law and speed, ticked once a frame and drawn from
-            // its bodies.
             let stage = canvas.live_stage_spec().ok();
             let speed = canvas.physics_speed();
             drop(canvas);

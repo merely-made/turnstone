@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Fail-closed verifier for ordinary responsive-link qualification receipts.
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import struct
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Any
+
+CLI_DESCRIPTION = """Fail-closed verifier for ordinary responsive-link qualification receipts.
 
 Expected layout beneath QUALIFICATION_ROOT:
   build.json (source revision, package artifact hashes, and explicit process_records)
@@ -16,16 +22,6 @@ The JSON records are evidence inputs, not proof by their existence: process exit
 Cargo test suite summaries, log hashes, artifact hashes, browser scenario gates,
 and actual PNG bytes are checked here.
 """
-from __future__ import annotations
-
-import argparse
-import hashlib
-import json
-import re
-import struct
-import sys
-from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any
 
 SEED_SCENARIO = "p4_tree_link_paths"
 REOPEN_SCENARIO = "p4_tree_link_paths_reopen"
@@ -83,7 +79,6 @@ def sha256_file(path: Path) -> str:
 
 
 def absolute_evidence_path(value: str) -> bool:
-    """Recorded command paths belong to their source host, not this verifier OS."""
     return PurePosixPath(value).is_absolute() or PureWindowsPath(value).is_absolute()
 
 
@@ -324,7 +319,6 @@ def verify_browser_scenario(root: Path, scenario_name: str,
         path = folder / f"{name}.png"
         if not path.is_file() or path.stat().st_size == 0:
             fail(f"missing or empty expected PNG capture: {path}")
-        # loader.js records img.src.length: the encoded PNG data URL length.
         data_url_length = len("data:image/png;base64,") + 4 * ((path.stat().st_size + 2) // 3)
         if capture.get("bytes") != data_url_length:
             fail(f"{scenario_name}/{name}.png encoded data URL length disagrees with result.json")
@@ -337,7 +331,6 @@ def verify_browser_scenario(root: Path, scenario_name: str,
 def verify_source_comparison(root: Path,
                              seed_result: dict[str, Any],
                              reopen_result: dict[str, Any]) -> None:
-    """Compare source-owned observations captured by each scenario completion receipt."""
     def observations(document: dict[str, Any], label: str) -> dict[str, Any]:
         scenario = document.get("scenario")
         if not isinstance(scenario, dict):
@@ -368,7 +361,7 @@ def verify_source_comparison(root: Path,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("qualification_root", type=Path)
     args = parser.parse_args()
     root = args.qualification_root.resolve()

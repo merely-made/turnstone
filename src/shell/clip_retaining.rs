@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::retained_clip::owner_worker::Pending;
 
@@ -178,9 +175,6 @@ impl Shell {
     }
 }
 
-// Retention opens its result in the graph. A previously focused document can
-// remain the browser command target until the user opens the new graph member
-// in the Workbench, so this barrier checks that graph selection instead.
 fn selected_graph_clip(app: &crate::app::App) -> Option<eidetic::ManifestId> {
     let pane = app
         .focused_graph_pane()

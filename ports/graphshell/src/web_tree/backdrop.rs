@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graphshell's reference embedding. The recipes, paint and semantic reading
-//! are shared; this module owns only admission, view state and host effects.
 use super::*;
 use cambium::{BackdropSceneEvent, backdrop_scene_reading, button, on_key};
 use cartography::canvas::backdrop_surface::BackdropSurface;
@@ -598,12 +590,9 @@ pub(super) fn workspace(page: &TreePage) -> Option<Child> {
         },
     )));
     children.push(Box::new(el("div", bar).attr("class", "backdrop-scene-bar")));
-    // Keep the stage child stable while notices change during a gesture.
     children.push(Box::new(el("p", pane.error.clone()).attr("role", "alert")));
     if let Some(surface) = &pane.surface {
         children.push(Box::new(el("h2", surface.scene().title.clone())));
-        // Keep structural labels legible. Narrow hosts scroll the stage rather
-        // than compressing nested groups into overlapping text.
         let width = page.size.0.saturating_sub(590).max(680);
         let bounds = surface.scene().scene.bounds.size;
         let height = ((width.saturating_sub(48) as f32 * bounds.h / bounds.w) + 48.0)

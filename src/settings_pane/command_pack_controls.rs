@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Command packs section, beside the engine pack's (command packs D15).
-//! The admission level shows here and nowhere else (graph-behaviors D6).
-
 use super::*;
 use crate::action::Action;
 

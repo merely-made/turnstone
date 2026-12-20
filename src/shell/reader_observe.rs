@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
-//! Read-only observations of Reader's live surface appearances.
-//!
-//! This lives with the shell because the shell owns both the appearance
-//! registry and the surface plan. App-level observation deliberately has no
-//! viewport or renderer-session handles to inspect.
-
 use std::sync::Arc;
 
 use crate::surface::{Rect, SurfaceId, SurfaceKind};
@@ -51,12 +40,8 @@ pub(super) struct ReaderAppearanceObservation {
     pub(super) rect: Rect,
     pub(super) viewport: (u32, u32),
     pub(super) scroll_y: f32,
-    /// The window's layout scale: the reader's viewport is `rect / layout_scale`.
     pub(super) layout_scale: f32,
     pub(super) reading_preferences: tabard::ReadingPreferences,
-    /// A deterministic group number for source-document identity within this
-    /// one observation. It is assigned after sorting by surface id, so receipts
-    /// can prove sharing without serializing process-local Arc addresses.
     pub(super) source_group: usize,
 }
 

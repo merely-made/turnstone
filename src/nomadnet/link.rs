@@ -1,11 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Reticulum link behind NomadNet page and form requests. Only this module
-//! names Retinue, so a build without the `nomadnet` feature carries none of it.
-
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -17,8 +9,6 @@ use retinue::request::{Response, StringMapLimits, StringMapRequest};
 
 use super::{NomadNetAddress, parse_address};
 
-/// Independent native wire/envelope budgets and the exact application body cap.
-/// The timeout covers discovery, transfer, decoding and graceful shutdown.
 #[derive(Clone, Copy, Debug)]
 pub struct MicronFetchPolicy {
     pub timeout: Duration,
@@ -37,8 +27,6 @@ impl Default for MicronFetchPolicy {
 }
 
 impl MicronFetchPolicy {
-    /// Resolve product launch settings for each new request. Existing body and
-    /// timeout knobs retain their defaults/ranges; new wire budgets are explicit.
     pub fn from_environment() -> Result<Self, String> {
         let defaults = Self::default();
         Ok(Self {
@@ -93,11 +81,6 @@ fn positive_budget_from_environment(name: &str, fallback: usize) -> Result<usize
     }
 }
 
-/// Fetch a NomadNet page with the endpoint address supplied by the host.
-///
-/// `TURNSTONE_NOMADNET_TCP` is the local or remote Reticulum TCP interface.
-/// The destination's public identity is learned from an authenticated path
-/// response, so ordinary navigation never asks users to paste peer keys.
 pub async fn fetch_page(address: &str) -> Result<crate::action::FetchedPage, String> {
     let address = parse_address(address)
         .ok_or_else(|| "NomadNet address must be destinationhex:/absolute/page/path".to_string())?;
@@ -108,8 +91,6 @@ pub async fn fetch_page(address: &str) -> Result<crate::action::FetchedPage, Str
     fetch_page_on_interface_with_policy(address, tcp, MicronFetchPolicy::from_environment()?).await
 }
 
-/// The ordinary page operation with caller-supplied interface settings. The
-/// environment entry point above retains its existing validation and policy.
 #[cfg(test)]
 pub(crate) async fn fetch_page_on_interface(
     address: NomadNetAddress,
@@ -138,9 +119,6 @@ pub async fn fetch_page_on_interface_with_policy(
     let timeout = policy.timeout;
     let destination = AddressHash::from_bytes(address.destination_bytes());
     let result = tokio::time::timeout(timeout, async {
-        // Endpoint owns its interface and its Drop closes it. Keeping the full
-        // operation in this future makes cancellation and the host deadline
-        // release that transport even during connect or discovery.
         let mut secret = [0_u8; IDENTITY_LEN];
         getrandom::fill(&mut secret)
             .map_err(|error| format!("could not create ephemeral Reticulum identity: {error}"))?;
@@ -176,9 +154,6 @@ pub async fn fetch_page_on_interface_with_policy(
             policy.receive,
         )
         .await;
-        // The completed request drops its session, queuing its Resource proof
-        // and link close. Drain them before Endpoint::Drop aborts the writer;
-        // the existing outer request deadline still bounds this shutdown.
         endpoint.shutdown(timeout).await;
         result.map_err(|error| format!("NomadNet page request failed: {error}"))
     })
@@ -199,9 +174,6 @@ pub async fn fetch_page_on_interface_with_policy(
     })
 }
 
-/// Submit one already-authorized map to a native Micron handler.  This is a
-/// separate operation from page fetching: it never follows a response as a
-/// navigation and accepts only the exact destination/path the form named.
 pub async fn submit_form(
     address: &str,
     values: BTreeMap<String, String>,
@@ -291,9 +263,6 @@ pub async fn submit_form_on_interface_with_policy(
             .request_raw_with_limits(&packed, policy.receive)
             .await;
         drop(session);
-        // The session queues its close before shutdown. Let the queued
-        // Resource proof and link close reach the peer before Endpoint::Drop
-        // aborts the interface writer. The outer request deadline still applies.
         endpoint.shutdown(timeout).await;
         let response = response.map_err(|error| format!("Micron form response failed: {error}"))?;
         let response =
@@ -363,8 +332,6 @@ mod tests {
                     .respond_auto(received.request_id, vec![b'x'; 4096])
                     .await
                     .unwrap();
-                // Keep the response session live until the client has decoded
-                // its Resource, not merely until its proof was received.
                 let _ = done_rx.await;
             });
             let result = submit_form_on_interface(

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Copy link and Open in this browser for the selected object (S1).
 use super::*;
 use backstep::{ClipboardEvent, ClipboardRequest};
 use cambium::{button, el};
@@ -56,7 +49,6 @@ impl SavedProduct {
             app.host
                 .set_access_context(profile.access_context(js_sys::Date::now() as u64));
         }
-        // The owner's acceptance comes first; only an accepted intent opens a tab.
         self.status = match app.open_address(&address, ATTACHED_BROWSER_HANDLER) {
             Ok(chirograph::IntentResult::Accepted) => match crate::web_share::open_tab(
                 &address,
@@ -74,7 +66,6 @@ impl SavedProduct {
     }
 }
 
-/// Copy link is primary; opening is offered only where a browser is attached.
 pub(super) fn controls(product: &SavedProduct) -> Child {
     let mut children: Vec<Child> = vec![Box::new(button("Copy link", |page: &mut TreePage, _| {
         if let Some(product) = &mut page.product {

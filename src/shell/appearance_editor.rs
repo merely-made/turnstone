@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone owns the workshop window and selection policy. Tabard supplies
-//! its shared editor model and native bindings on the shell's existing device.
-
 use super::Shell;
 use cambium_genet_winit_host::{CloseRequest, HostOptions, WindowFrame, WinitHost};
 use cambium_rootstock::IdlePolicy;
@@ -144,8 +135,6 @@ impl Shell {
             {
                 self.main_receipt.workshop = Some(completion.get() == Some(true));
             }
-            // Saving the library does not select a theme. Refresh available
-            // definitions while preserving the application's existing choice.
             for pane in self.renderers.settings.values_mut() {
                 pane.reload_themes();
             }
@@ -199,7 +188,6 @@ impl Shell {
         true
     }
 
-    /// An app quit owes the workshop its normal save/discard/cancel decision.
     pub(super) fn request_close_with_theme_editor(&mut self) -> bool {
         let Some(editor) = self.theme_editor.as_mut() else {
             return false;
@@ -273,7 +261,6 @@ mod tests {
         assert_eq!(scenario.tick(&mut host), taproot::Progress::Running);
         assert!(host.requested);
         assert_eq!(scenario.tick(&mut host), taproot::Progress::Running);
-        // Every tick returns to the caller, so it can service native events.
         for _ in 0..3 {
             assert_eq!(scenario.tick(&mut host), taproot::Progress::Running);
             assert_eq!(host.applied, 0);

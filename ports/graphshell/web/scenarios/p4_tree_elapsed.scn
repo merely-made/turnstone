@@ -1,4 +1,3 @@
-# Run with nodes=128&seed=7&physics_max_steps=1.
 assert snap nodes == 128
 assert snap physics-step-cap == 1
 click role:button Fit graph

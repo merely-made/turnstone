@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Isolated real Djinn processes, using their ordinary custody and control doors.
-
-Custody is the djinn-custodian fixture (`coop_fixture_custodian`, Graphshell host/),
-served as its own process for the worker's whole life, as an installed custodian
-outlives Djinn restarts. The production `passphrase-fd` Djinn reaches it only
-through the client file handed to it as `--custodian` (engine-split D130).
-"""
 import json
 import os
 from pathlib import Path

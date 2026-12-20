@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The display period's tiebreaker (physics catalog plan, ruled 2026-10-06,
-//! "Worker rAF, main thread fallback"): a dedicated worker running its own
-//! rAF loop over a one-pixel `OffscreenCanvas`, doing no work, so it runs at
-//! one refresh whatever the page's load (on this machine and the ThinkPad,
-//! in Chrome and Firefox alike), and posting its intervals in batches for the
-//! frame budget. Where the worker has no rAF, fails to start or is turned
-//! off, the main thread's intervals stand in, and the budget says which.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -21,8 +7,6 @@ use web_sys::{Blob, BlobPropertyBag, MessageEvent, Url, Worker};
 
 use crate::web_speed::{FrameBudget, PeriodSource};
 
-/// The worker's script. `PLANTED` is replaced with `true` for the planted
-/// failure, the fallback's control.
 const SCRIPT: &str = "\
 const planted = PLANTED;
 if (planted || typeof requestAnimationFrame !== 'function' || typeof OffscreenCanvas !== 'function') {
@@ -48,7 +32,6 @@ struct Feed {
     unavailable: bool,
 }
 
-/// The worker and what it has posted since the last frame.
 pub(crate) struct PeriodWorker {
     worker: Option<Worker>,
     feed: Rc<RefCell<Feed>>,
@@ -57,8 +40,6 @@ pub(crate) struct PeriodWorker {
 }
 
 impl PeriodWorker {
-    /// Start the worker, unless the page turned it off; a worker that cannot
-    /// start leaves the main thread's intervals.
     pub(crate) fn start(source: PeriodSource) -> Self {
         let feed = Rc::new(RefCell::new(Feed::default()));
         let none = |feed| Self {
@@ -113,7 +94,6 @@ impl PeriodWorker {
         }
     }
 
-    /// Give the budget what the worker posted since the last frame.
     pub(crate) fn feed(&self, budget: &mut FrameBudget, now_ms: f64) {
         let mut feed = self.feed.borrow_mut();
         if feed.unavailable {

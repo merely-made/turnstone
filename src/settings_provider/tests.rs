@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn scratch_root(label: &str) -> PathBuf {
@@ -367,8 +364,6 @@ fn application_projection_describes_owner_axes_and_controls() {
         omnibar,
         ["omnibar.enter.page", "omnibar.enter.map", "omnibar.search", "omnibar.search.template"]
     );
-    // Named rather than merely counted: a row that silently stops being
-    // described is the failure this test should catch.
     assert!(
         specs
             .iter()
@@ -469,7 +464,6 @@ fn a_theme_mode_without_an_id_is_refused_by_name_and_never_rewritten() {
             .is_err()
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), old);
-    // A file that names neither is current and loads.
     std::fs::write(&path, r#"{"theme_id":null,"theme_mode":null,"ui_zoom":1.25}"#).unwrap();
     assert!(ApplicationSettingsProvider::load(&root).is_ok());
     let _ = std::fs::remove_dir_all(root);

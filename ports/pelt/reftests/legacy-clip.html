@@ -1,10 +1,4 @@
 <!doctype html>
-<!-- Legacy CSS `clip`. It applies to absolutely positioned elements only
-     (css-masking 1 section 6), and its four offsets are all measured from the
-     border-box top-left. `.hidden` is the visually-hidden skip-link idiom:
-     overflow:hidden alone still paints the 29x21 padding box, so only `clip`
-     takes it off the screen. `.kept` is the position gate -- same declaration,
-     static box, so the clip must be ignored and the whole strip paints. -->
 <html><head><style>
   body { margin: 0; font: 16px/1 monospace; }
   .hidden {

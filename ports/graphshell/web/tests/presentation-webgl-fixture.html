@@ -1,9 +1,4 @@
 <!doctype html><meta charset="utf-8"><title>Actual viewer presentation qualification</title>
-<!-- ?mode=presentation (default): the per-route presentation controls.
-     ?mode=compare: the same, with reduced motion and the WebGPU route taking the WebGL2 route's graph-command
-     click, so both backends reach one state and their captures compare (compare.py). It also records the
-     adapter, console warnings, root state, extent and last pixel; off 1x scale the last pixel only has to be opaque.
-     ?mode=auto-choice: only checks that Auto loads the one WebGL2 artifact, and presents on WebGL2, when a WebGPU device exists. -->
 <style>graphshell-tree{display:block;width:801px;height:641px}canvas{width:100%;height:100%}#scenario-captures{display:none}</style>
 <graphshell-tree data-render-backend="webgl2" data-presentation-diagnostics="true" data-wheel-mode="zoom"></graphshell-tree>
 <pre id="scenario-log"></pre><div id="scenario-captures"></div>

@@ -1,4 +1,3 @@
-# A fixture parser: its component is graphshell's mod-host `guest-parser` fixture guest.
 mod_id = "notes-parser"
 display_name = "Notes parser"
 version = "0.1.0"

@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ArrangeIntent {
-    /// The palette-equivalent action, or `None` for an id the catalogs do
-    /// not know (a stale row, a typo in a script).
     pub fn into_action(self) -> Option<Action> {
         match self {
             Self::Verb(verb) => Action::from_canvas_verb(verb),

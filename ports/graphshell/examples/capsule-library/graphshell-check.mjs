@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import { chromium } from 'playwright';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
@@ -47,7 +41,6 @@ const localKeys = () => page.evaluate(async () => {
   } finally { db.close(); }
 });
 const capture = async name => {
-  // Allow the presenter to finish a frame after the retained tree changes.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.screenshot({ path: join(root, name), fullPage: false });
   const pixels = await promisify(execFile)(process.env.CAPSULE_PYTHON || 'python3', ['-c',
@@ -57,8 +50,6 @@ const capture = async name => {
   receipt.captures.push(name);
   (receipt.pixels ??= {})[name] = visual;
 };
-// Cambium's mirror is an accessibility tree; actual pointer input hits the
-// painted canvas at those same retained rectangles.
 const click = async locator => {
   const box = await locator.boundingBox();
   assert.ok(box && box.width && box.height, 'No retained control rectangle');
@@ -191,7 +182,6 @@ try {
   const refused = (await state()).refusals.map(r => r.tag);
   assert.deepEqual(refused.slice(-4), ['denied', 'denied', 'malformed', 'unknown']);
   receipt.checks.typed_refusals = true;
-  // Send an already-returned navigation as though the worker were delayed.
   const queued = await state();
   const urlToOpen = queued.opened.entry.url;
   await click(page.getByRole('button', { name: 'Revoke navigation', exact: true }));
@@ -207,7 +197,6 @@ try {
   { generation: queued.generation, url: urlToOpen }));
   receipt.checks.queued_action_and_body_revocation = true;
 
-  // A rejected replacement leaves the current verified mount untouched.
   await assert.rejects(page.evaluate(async () => {
     const invalid = structuredClone(window.graphshellConfig);
     invalid.disclosure.capsules[0].entry.author = 'different author';
@@ -231,7 +220,6 @@ try {
   assert.deepEqual((await state()).grants, ['power:capsule-view']);
   receipt.checks.fresh_instance_after_interruption = true;
 
-  // The normal page reload opens a fresh host; retained data remains local.
   await page.reload({ waitUntil: 'domcontentloaded' });
   await wait(() => document.querySelector('graphshell-tree').dataset.appletReady === 'true');
   await click(page.getByRole('button', { name: 'Run catalogue and reader', exact: true }));

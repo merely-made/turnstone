@@ -1,5 +1,3 @@
-# Run against the fresh profile produced by `browsing-trail reopen`.
-# IDs are read from the saved product graph, not supplied by a fixture.
 settle 30
 key escape
 reveal-graph-member ${TRAIL_FIRST_SURFACE}

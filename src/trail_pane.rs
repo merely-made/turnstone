@@ -1,23 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Trail pane on cambium's `sectioned_list` — the hand-DOM Trail retired.
-//!
-//! `trail_view` stays the data half (graph truth -> `TrailRow`s on mere's P8
-//! vocabulary); this is the view half: rows regrouped into `ListSection`s, a
-//! row activation bubbling `TrailPaneAction` out of the runner (the grid's
-//! contract — a Trail row's activation IS a navigation), the shell lowering
-//! Navigate through `Action::OpenAddress` and Recover awaiting the deletion
-//! log.
-//!
-//! Row geometry moves from host arithmetic (`pane_rows`' fixed ROW_HEIGHT) to
-//! the shared taproot resolver: rows are normal-flow `list-row` blocks whose
-//! heights the host sheet decides, so `resolve` finds a row's rect from the
-//! laid-out DOM — the same path the Roster grid's rows and tabs take.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -31,23 +11,15 @@ use layout_dom_api::LayoutDom;
 use crate::app::App;
 use crate::trail_view::{RowAction, TrailRow, trail_rows};
 
-/// What a Trail row activation produces, bubbled out of the runner.
 pub enum TrailPaneAction {
-    /// Navigate to this url (the shell lowers `Action::OpenAddress`).
     Navigate(String),
-    /// Recover this removed node (awaits the deletion log, rung 6).
     Recover(String),
-    /// Restore this trashed session (overmap O3; the uuid string).
     RecoverSession(String),
 }
 
 impl cambium::Action for TrailPaneAction {}
 
-/// The pane's state: the gathered rows regrouped into sections (kept with
-/// their affordances, so the activation handler can look its row back up) and
-/// the pane size for the backdrop.
 struct TrailState {
-    /// Section title + that section's rows (with affordances).
     sections: Vec<(String, Vec<TrailRow>)>,
     viewport_w: f32,
     viewport_h: f32,
@@ -57,7 +29,6 @@ type TrailView = Box<dyn AnyView<TrailState, TrailPaneAction, GenetCtx, GenetEle
 type TrailRunner =
     GenetAppRunner<TrailState, fn(&TrailState) -> TrailView, TrailView, TrailPaneAction>;
 
-/// Regroup the flat `trail_rows` (headers inline) into sections.
 fn sectioned(rows: Vec<TrailRow>) -> Vec<(String, Vec<TrailRow>)> {
     let mut out: Vec<(String, Vec<TrailRow>)> = Vec::new();
     for row in rows {
@@ -65,8 +36,6 @@ fn sectioned(rows: Vec<TrailRow>) -> Vec<(String, Vec<TrailRow>)> {
             RowAction::Title => out.push((row.text, Vec::new())),
             _ => match out.last_mut() {
                 Some((_, rows)) => rows.push(row),
-                // A row before any header: give it an unnamed section rather
-                // than dropping it silently.
                 None => out.push((String::new(), vec![row])),
             },
         }
@@ -118,17 +87,11 @@ fn trail_pane_view(state: &TrailState) -> TrailView {
     )
 }
 
-/// The Trail pane: a retained cambium runner over the trail rows. Held by the
-/// shell like the Roster's grid.
 pub struct TrailPane {
     dom: DomHandle,
     runner: TrailRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole pane to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -211,7 +174,6 @@ impl TrailPane {
         }
     }
 
-    /// Refresh from graph truth at the pane's size.
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
         let sections = sectioned(trail_rows(app));
         self.runner.update(|state| {
@@ -221,7 +183,6 @@ impl TrailPane {
         });
     }
 
-    /// The pane's scene at its size, under the host's cambium sheet.
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
@@ -233,19 +194,14 @@ impl TrailPane {
         )
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// Route a click at pane-local `(x, y)`: hit-test the laid-out DOM and
-    /// dispatch; the row's action bubbles back. The same round trip as the
-    /// Roster's grid.
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<TrailPaneAction> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),
@@ -270,11 +226,6 @@ impl TrailPane {
         actions
     }
 
-    /// Resolve a selector to a window point within this pane's DOM at window
-    /// rect `rect`, via the shared taproot resolver — the same delegation
-    /// the Roster grid uses, so `click-row` finds a Trail `list-row` and a grid
-    /// `roster-cell` through one path. `row_center`'s bespoke walk collapsed
-    /// here.
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {
         if !sel.matches_surface("trail") {
             return None;
@@ -285,7 +236,6 @@ impl TrailPane {
             .map(|(x, y)| (rect[0] + x, rect[1] + y))
     }
 
-    /// Borrow this pane's DOM for the shared driver's `with_surfaces`.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }
@@ -327,8 +277,6 @@ mod tests {
         pane
     }
 
-    /// The migrated round trip: a click at a row's laid-out centre bubbles that
-    /// row's own affordance — Navigate carries the url the row was built from.
     #[test]
     fn clicking_a_row_bubbles_its_affordance() {
         let mut pane = pane_with_rows();
@@ -356,9 +304,6 @@ mod tests {
         );
     }
 
-    /// A muted row is drawn but inert: no centre is reported for activation
-    /// purposes... it IS findable (it's a list-row class) — but clicking it
-    /// bubbles nothing.
     #[test]
     fn a_muted_row_is_inert() {
         let mut pane = pane_with_rows();

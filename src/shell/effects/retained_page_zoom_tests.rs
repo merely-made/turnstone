@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::action::Action;
 
-/// One REAL Livery session over an inline body — no network, and no stub
-/// standing in for the capability report the palette gate actually reads.
 fn livery_session() -> Box<dyn inker::DocumentSession<netrender::Scene>> {
     crate::shell::standard_content_engines()
         .spawn(
@@ -23,9 +18,6 @@ fn opened_node(app: &mut crate::app::App) -> uuid::Uuid {
     app.graph_runtimes.focused_member().expect("a focused node")
 }
 
-/// The gate reads capability facts, and a live Livery session now reports
-/// page zoom as supported — so the three rows are offered without any
-/// engine-id special case in the palette.
 #[test]
 fn a_live_livery_session_is_offered_the_zoom_rows() {
     let mut app = crate::app::App::test_stub();
@@ -55,8 +47,6 @@ fn a_live_livery_session_is_offered_the_zoom_rows() {
         );
     }
 
-    // And the row the palette offers reaches the session, which answers
-    // with the level it settled on.
     let effects = app.update(Action::PageZoomIn { member: node });
     let scale = effects
         .iter()
@@ -78,8 +68,6 @@ fn a_live_livery_session_is_offered_the_zoom_rows() {
     assert_eq!((zoom.min, zoom.max), (0.25, 5.0));
 }
 
-/// Reset persists `None`, but a live session must still be told to go back
-/// to 1.0 — the request is cleared, the document is not left magnified.
 #[test]
 fn reset_returns_a_live_retained_session_to_the_default_scale() {
     let mut app = crate::app::App::test_stub();
@@ -130,9 +118,6 @@ fn reset_returns_a_live_retained_session_to_the_default_scale() {
     );
 }
 
-/// A lane without the control refuses, and the handler must absorb it: the
-/// capability gate makes this unreachable through the UI, but a chord or a
-/// script aimed at one must not panic or invent an applied level.
 #[test]
 fn an_unsupported_retained_lane_is_absorbed_quietly() {
     let mut app = crate::app::App::test_stub();
@@ -163,8 +148,6 @@ fn an_unsupported_retained_lane_is_absorbed_quietly() {
     );
 }
 
-/// The spawn seed point: a node carrying a persisted request hands it to a
-/// freshly spawned session, and a node at the default asks for nothing.
 #[test]
 fn a_fresh_retained_session_is_seeded_with_the_persisted_request() {
     let mut app = crate::app::App::test_stub();

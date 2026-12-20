@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ContentStates {
@@ -8,7 +5,6 @@ impl ContentStates {
         self.states.get(&node)
     }
 
-    /// The mirrored facts for a live node (absent for requested/failed/none).
     pub fn facts(&self, node: Uuid) -> Option<&ContentFacts> {
         self.facts.get(&node)
     }
@@ -66,8 +62,6 @@ impl ContentStates {
         }
     }
 
-    /// Effective shared controls take precedence over the legacy vocabulary.
-    /// Host loading/history remain separate from engine-owned navigation.
     pub fn offers(&self, node: Uuid, feature: inker::webcue::Feature) -> bool {
         if let Some(report) = self.cue_report(node) {
             return report.feature(feature).permits();
@@ -97,21 +91,14 @@ impl ContentStates {
         }
     }
 
-    /// What the node's live engine last reported it is presenting at. `None`
-    /// where the lane has no read-back at all, which is the honest answer for
-    /// every hosted surface today.
     pub fn page_zoom(&self, node: Uuid) -> Option<PageZoomFacts> {
         self.page_zoom.get(&node).copied()
     }
 
-    /// Record one engine's answer to a page-zoom request.
     pub fn note_page_zoom(&mut self, node: Uuid, zoom: PageZoomFacts) {
         self.page_zoom.insert(node, zoom);
     }
 
-    /// Whether a flip intent on `node` should spawn (true) or close (false):
-    /// live and in-flight content toggles OFF; empty and failed toggle ON
-    /// (a failed node retries — failure is a state, not a latch).
     pub fn flip_spawns(&self, node: Uuid) -> bool {
         !matches!(
             self.states.get(&node),
@@ -135,8 +122,6 @@ impl ContentStates {
         self.page_zoom.remove(&node);
     }
 
-    /// Begin one actor-backed request and return the exact older request it
-    /// supersedes, if any. Network phase is independent of session lifecycle.
     pub fn begin_fetch(
         &mut self,
         node: Uuid,
@@ -236,8 +221,6 @@ impl ContentStates {
         self.page_zoom.remove(&node);
     }
 
-    /// Retain the actor-owned response under both member and address. The URL
-    /// guard makes a late or superseded body unusable for a later navigation.
     pub fn note_fetched(
         &mut self,
         node: Uuid,
@@ -270,9 +253,6 @@ impl ContentStates {
             .note_fetched(url, document, received_bytes);
     }
 
-    /// Append one exact transport fragment and refresh the decoded document
-    /// from the whole prefix, so split UTF-8 code points cannot corrupt later
-    /// replacement frames.
     pub fn note_streamed(
         &mut self,
         node: Uuid,
@@ -309,9 +289,7 @@ impl ContentStates {
         self.loads.get(&node).and_then(|load| load.fetched(url))
     }
 
-    /// HTTP sessions need the terminal response for policy before opening a body.
     pub(crate) fn fetched_for_spawn(&self, node: Uuid, url: &str) -> Option<&FetchedDocument> {
-        // A stopped load can retain a prefix, so use the terminal admission.
         self.fetched(node, url).filter(|_| {
             !crate::browse::is_http_address(url) || self.source_admissions.contains_key(&node)
         })
@@ -321,8 +299,6 @@ impl ContentStates {
         self.source_admissions.keys().copied()
     }
 
-    /// A source-capture candidate is available only for the exact current
-    /// node/address pair. Incidental recall text never enters this seam.
     pub fn source_capture_candidate(&self, node: Uuid, url: &str) -> Option<&FetchedDocument> {
         self.fetched(node, url)
             .filter(|document| {
@@ -336,9 +312,6 @@ impl ContentStates {
             .filter(|document| document.effective_url.is_some() && document.acquired_at_ms != 0)
     }
 
-    /// Forget fetched source bodies and invalidate every outstanding fetch
-    /// admission. A terminal answer already queued for an older request then
-    /// fails `finish_fetch` and cannot repopulate this cache.
     pub(crate) fn clear_source_documents(&mut self) {
         self.peer_assets.clear();
         for load in self.loads.values_mut() {
@@ -347,8 +320,6 @@ impl ContentStates {
         self.source_admissions.clear();
     }
 
-    /// Only a complete, settled source can be offered for a new capture.
-    /// Fingerprints are computed at admission rather than on every UI frame.
     pub(crate) fn source_capture_admission(
         &self,
         node: Uuid,
@@ -365,7 +336,6 @@ impl ContentStates {
             .map(|response| (response.token, &response.identity))
     }
 
-    /// Source-scoped, cached projections. The admission token changes even on same-URL reload.
     pub(crate) fn linked_reading<'a>(
         &'a self,
         node: Uuid,
@@ -396,7 +366,6 @@ impl ContentStates {
         }
     }
 
-    /// Remove every transient fact owned by a node that has left the graph.
     pub fn forget_node(&mut self, node: Uuid) {
         self.source_admissions.remove(&node);
         self.note_closed(node);
@@ -420,7 +389,6 @@ impl ContentStates {
         }
     }
 
-    /// The node's content is gone (closed, or the port dropped it).
     pub fn note_closed(&mut self, node: Uuid) {
         self.states.remove(&node);
         self.facts.remove(&node);
@@ -429,7 +397,6 @@ impl ContentStates {
         self.page_zoom.remove(&node);
     }
 
-    /// Nodes currently holding live sessions (the shell composes these).
     pub fn live_nodes(&self) -> impl Iterator<Item = Uuid> + '_ {
         self.states
             .iter()
@@ -437,9 +404,6 @@ impl ContentStates {
             .map(|(id, _)| *id)
     }
 
-    /// Whether any spawn is still in flight (the effect is out, no session
-    /// yet). The automation lane's quiescence read: the gap between the spawn
-    /// effect and the live session must not read as quiet.
     pub fn any_requested(&self) -> bool {
         self.states
             .values()

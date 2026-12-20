@@ -1,7 +1,3 @@
-# Smolweb gate-2 headed receipt: a real Gemini status-10 response becomes an
-# in-app prompt. Submitting it refetches through the actor, then the retained
-# actor body spawns and composites without a second document request.
-# Network-dependent by design; run on a fresh scratch root.
 settle 30
 key escape
 open gemini://kennedy.gemi.dev/search

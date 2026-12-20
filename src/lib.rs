@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone application core and desktop host.
-//!
-//! The library boundary exposes the existing read model, action reducer, and
-//! remote projection adapter. Platform handles remain in [`shell`].
-
-// pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
-
-// pandect's kernel-specialised loads over this crate's graph, through their
-// `_with` twins (engine split D254, D257).
 pub(crate) fn materialize_snapshot(
     snapshot: &kernel::persistence::GraphSnapshot,
     placement: Option<pandect::graph_placement::PlacementProfile>,
@@ -128,7 +113,6 @@ pub(crate) mod outer_frame;
 mod overmap;
 mod pane;
 pub mod pane_binding;
-/// Turnstone's own pane model (was the `frisket` crate; folded in 2026-07-25).
 pub mod panes;
 mod peer_edition;
 mod personae_surface;

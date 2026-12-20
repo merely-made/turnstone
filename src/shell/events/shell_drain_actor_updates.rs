@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn next_fetch_update(
@@ -22,7 +19,6 @@ fn next_research_search_update(
 }
 
 impl Shell {
-    /// Apply the normal fetch and subresource completions without a window event.
     pub(in crate::shell) fn drain_fetch_updates(&mut self) {
         while let Some(raw) = next_fetch_update(
             || self.fetch_rx.try_recv().ok(),
@@ -63,8 +59,6 @@ impl Shell {
                 },
                 other => other,
             };
-            // The port adapter converts the service's types at the boundary;
-            // the app only ever sees the app-owned vocabulary.
             if let Some(update) = browse::update_from_fetch(raw, &mut self.pending_fetches) {
                 let effects = self.app.apply_update(update);
                 self.run_effects(effects);
@@ -72,7 +66,6 @@ impl Shell {
         }
     }
 
-    /// Apply the same queued worker completions during native scenario waits.
     pub(in crate::shell) fn drain_research_worker_updates(&mut self) {
         self.service_private_custody();
         self.drain_clip_reads();
@@ -108,7 +101,6 @@ impl Shell {
         let started = std::time::Instant::now();
         self.drain_fetch_updates();
         while let Ok(update) = self.bin_rx.try_recv() {
-            // The bin actor already speaks the app-owned vocabulary.
             let effects = self.app.apply_update(update);
             self.run_effects(effects);
         }
@@ -118,7 +110,6 @@ impl Shell {
         }
         self.drain_research_worker_updates();
         while let Ok(update) = self.trail_rx.try_recv() {
-            // Recall answers (RecallHits / RecallFailed), already app-owned.
             self.service_private_custody();
             let update = match update {
                 crate::action::Update::KeptSignatureChecked(reply) => {
@@ -188,9 +179,6 @@ impl Shell {
             self.finish_mod_turn(end);
         }
         while let Ok(update) = self.place_rx.try_recv() {
-            // One place answer the app never sees: a prepared dial is a
-            // shell-owned thing. The app learns of a refusal as an event and
-            // of a visit only as the document that then opens.
             if let crate::action::Update::PlaceDocumentVisit {
                 holder_root,
                 result,
@@ -208,14 +196,10 @@ impl Shell {
             let effects = self.app.apply_update(update);
             self.run_effects(effects);
         }
-        // Any cookie a fetch or a script set since the last drain goes to disk
-        // now; the flush is dirty-gated, so a quiet drain writes nothing.
         self.cookie_custody.flush();
         self.refresh_followed_surface_actions();
         self.drain_surface_web_events();
         self.drain_surface_accessibility();
-        // Semantic callbacks publish on their own wake, before any pixel
-        // frame acquisition or queued assistive action delivery.
         self.push_a11y_tree();
         self.drain_a11y_actions();
         self.drain_pending_windows(event_loop);
@@ -223,9 +207,6 @@ impl Shell {
         tracing::debug!(target: "turnstone::selfdrive", micros = started.elapsed().as_micros(), "native actor batch completed");
     }
 
-    /// Refresh changes need not move the window or change its scale. Sample
-    /// on the existing host cadence, with unchanged rates suppressed by the
-    /// runtime pool. No extra event-loop wake is needed while the host is idle.
     pub(super) fn observe_physics_display_rate(&mut self, force: bool) {
         let Some(window) = self.window.as_ref() else {
             return;
@@ -249,9 +230,6 @@ impl Shell {
             }));
     }
 
-    /// The Redshank command loop, one turn per event batch: take what the
-    /// mounted docks issued, apply it through the app's one listening
-    /// authority, then show every dock what the model and runtime now say.
     pub(in super::super) fn pump_research(&mut self) {
         #[cfg(feature = "peers")]
         self.app.document_versions.pump_version_group(

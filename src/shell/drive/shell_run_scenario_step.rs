@@ -1,17 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Execute one turnstone scenario step against the Shell — the app-specific
-    /// verbs the shared taproot loop hands to `Driveable::app_step`. This is
-    /// turnstone's former `scenario.rs` `tick()` (asserts) and `scenario_pump`'s
-    /// `Tick` execution (interactions), unified into one pass: an assert reads
-    /// the observation snapshot and returns `Err` on mismatch; an interaction
-    /// drives the Shell directly. The generic verbs (act/settle/capture/log,
-    /// assert event/text/snap) never arrive — the shared loop owns them; their
-    /// arms below are defensive.
     pub(super) fn run_scenario_step(&mut self, step: &crate::scenario::Step) -> Result<(), String> {
         use crate::action::CaretMove;
         use crate::scenario::{CmpOp, EditKey, Step};
@@ -375,7 +364,6 @@ impl Shell {
                         }
                     }
                 } else if !self.app.omnibar.open && self.type_surface_text(text) {
-                    // Commit through the same producer key stream as winit.
                 } else {
                     for c in text.chars() {
                         self.act(Action::OmnibarChar(c));
@@ -400,7 +388,6 @@ impl Shell {
                 } else if self.deliver_document_ime(&winit::event::Ime::Commit(text.clone())) {
                     self.request_redraw();
                 } else if self.type_surface_text(text) {
-                    // Hosted committed text is distinct from OS IME/preedit.
                 } else {
                     return Err("insert: no focused text editor".into());
                 }

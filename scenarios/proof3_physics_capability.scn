@@ -1,9 +1,3 @@
-# Physics is a capability, not a layout mode. The same Spiral arrangement is
-# shown twice: paused (its analytic placement held exactly) and then played
-# (the sim relaxes from that placement while the Spiral stays selected).
-# Force-directed is simply *no* arrangement with physics running — the fourth
-# cell, a frozen free graph, is reachable too. Offline sample ring; fresh
-# profile.
 settle 30
 key escape
 
@@ -18,13 +12,10 @@ act id:view:fit
 settle 20
 capture 01_spiral_paused
 
-# Play: the arrangement stays selected; the sim takes over from its seed.
 act id:physics:toggle
 settle 90
 capture 02_spiral_played
 
-# Back to no arrangement (physics resumes), then freeze it — the cell that
-# was unreachable while physics was welded to the layout mode.
 act Layout: Force-directed
 settle 60
 act id:physics:toggle

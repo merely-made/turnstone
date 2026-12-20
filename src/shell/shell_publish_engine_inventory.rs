@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -24,8 +21,6 @@ impl Shell {
     pub(super) fn rebind_smolweb_session(&mut self) {
         let directory = (!self.app.session_load_refused()).then(|| self.app.session_dir());
         self.smolweb_pack.bind_session(directory.as_deref());
-        // Retire correlation along with the actor. In particular, an old
-        // URL-only subresource reply must not satisfy the adopted session.
         self.pending_fetches = browse::PendingFetches::default();
         self.fetch_handle = fetch_port::FetchPort::Closed;
         let offline = || {
@@ -113,8 +108,6 @@ impl Shell {
         let previous = std::mem::take(&mut self.app.engine_inventory);
         self.publish_engine_inventory();
         let inventory_changed = self.app.engine_inventory != previous;
-        // Inventory is also published by unrelated effects. Compare the pack
-        // settings projections so an intervening publish cannot absorb an edit.
         let previous = self.live_settings.pack_settings();
         let next = self.smolweb_pack.settings();
         let disabled: Vec<_> = next.newly_disabled_parsers(&previous).collect();
@@ -280,22 +273,15 @@ impl Shell {
         Err("graft.servo is available only in a Windows, macOS or Linux build with `--features servo`".into())
     }
 
-    /// Poll the value projection after a settings pane persists a write. The
-    /// shell owns the redraw boundary and the `ShellChromeConfig`; the pane
-    /// remains a retained form with no renderer back-channel.
     pub(super) fn poll_live_settings(&mut self) -> bool {
         self.app
             .apply_chrome_settings_snapshot(&self.live_settings.snapshot())
     }
 
-    /// Lower one app intent through the spine and run what falls out. Syncs
-    /// the window's IME enablement to controlled chrome fields on transitions
-    /// (a platform call, so it lives here, not in `update`).
     pub(super) fn act(&mut self, action: Action) {
         let _ = self.act_with_command(action, None);
     }
 
-    /// Keyboard commands use the same declaration and reducer as the palette.
     pub(super) fn act_command(&mut self, action: Action) -> Option<cambium::Outcome> {
         let invocation = self.app.command_invocation(&action);
         self.act_with_command(action, invocation)
@@ -398,9 +384,6 @@ impl Shell {
         }
     }
 
-    /// Pump documents placed in the primary or any open lens. Lens-only
-    /// documents stay visible when the primary renders; an unplaced document
-    /// keeps its controller and state without scheduling another redraw.
     pub(super) fn all_content_plans(&self) -> Vec<crate::surface::Surface> {
         let mut plan = self.surface_plan();
         let mut lenses: Vec<_> = self.lens_windows.values().collect();
@@ -414,8 +397,6 @@ impl Shell {
     pub(super) fn sync_content_placements(&mut self) {
         use content_pool::HostPlacement;
         self.retain_reading_positions();
-        // Find and the decision UI deliberately retain the document command
-        // target, but while editing they own keyboard and IME focus exclusively.
         let focus = if self.app.omnibar.open
             || self.app.document_find.open
             || self.app.user_agent_decision.is_open()
@@ -428,8 +409,6 @@ impl Shell {
         let appearance = &self.app.shell_chrome_config().appearance;
         let color_mode = appearance.tabard_mode().profile();
         let colors = content_pool::PlacementColors::for_appearance(appearance);
-        // Surface plans and native pointer positions are physical pixels; the
-        // pool places content in layout pixels at its window's scale.
         let placement = |surface: crate::surface::Surface, window, active, scale| {
             let mut host = HostPlacement::for_focus(surface, window, active, focus, scale);
             host.color_mode = color_mode;
@@ -517,9 +496,6 @@ impl Shell {
                 }
             }
             let pending = host.content_sessions.pool.pump();
-            // A pump during another window's render can cross a timer's
-            // deadline and settle it. Keep that old receiver's final paint
-            // before replacing its scheduling observation.
             let due = host.document_clock.due_work(std::time::Instant::now());
             for work in &due {
                 if host

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Bounded, explicit structured research requests and owner adapter.
 use crate::research::{Context, Target};
 use crate::research_search::Member;
 use eidetic::records::{
@@ -307,8 +304,6 @@ pub struct PendingChoice {
     pub orphan: bool,
 }
 
-/// Bounded scenario evidence: disclose only fields needed to verify the
-/// selected result, never authors, methods, lifecycle refs or exclusion text.
 pub(crate) fn observation_record(record: &PropertyRecordV1) -> serde_json::Value {
     serde_json::json!({
         "id": record.id, "entity": record.entity, "property": record.property,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 pub fn is_knot_address(address: &str) -> bool {
     if inker::engine::is_retired_knot_format(address, None) {
         return false;

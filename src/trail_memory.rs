@@ -1,42 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The trail-memory port: browsing capture behind an armillary actor (the
-//! search surface wiring plan's W1 slice).
-//!
-//! Capture IS `eidetic::browsing` — the shell drains the app's semantic
-//! events each frame and forwards the navigation ones here; the actor owns a
-//! session-scoped `muniment::FjallStore` at `sessions/<id>/memory`,
-//! buffers traversals into per-owner `BrowsingTrace` segments through
-//! [`eidetic::BrowsingMemory`], and flushes a segment when it fills and on
-//! every lifecycle edge (switch, close, release). `from` chains inside the
-//! actor: an owner's last destination is the next event's origin, and a
-//! fresh actor starts at `None` (an origin event) rather than inventing one.
-//!
-//! Failures warn and drop the event rather than wedging navigation: capture
-//! is an observer of browsing, never a gate on it — which is also why it
-//! rides the observation drain instead of lowering an Effect.
-//!
-//! Legacy PageText records remain readable, but ordinary fetches no longer
-//! write extracted bodies. L1 keeps address, title and traversal history;
-//! source bytes enter durable storage only through explicit capture.
-//!
-//! The same actor answers **recall** (W2): the omnibar lowers
-//! `Effect::RecallQuery`, and [`TrailCommand::Recall`] projects the corpus
-//! through eidetic's fingerprint-keyed page table (W6d) — one record per page
-//! however many addresses reached it, now carrying its stored body — then
-//! mints BM25 over title, URL and text and a frecency fold over those records
-//! (flushing first, so this minute's pages are findable), fuses the lanes that
-//! are on, and answers `Update::RecallHits`. Current graph and recycle-bin titles overlay titleless
-//! trace pages only while those derived indexes are minted; they do not rewrite
-//! browsing history. The indexes are held here, never repaired — a corpus or
-//! title projection that moved re-mints.
-//! eidetic's concrete types stop at this boundary: the app sees `RecallHit`s,
-//! the same rule the bin port follows with `DeletedNode`.
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
@@ -80,18 +41,10 @@ mod worker_read_saved_source;
 mod worker_research_snapshot;
 mod worker_research_source;
 
-/// Traversals per stored trace segment. Segments are the flush granularity:
-/// small enough that a crash loses minutes, large enough that a stored trace
-/// is a meaningful corridor slice.
 const SEGMENT_SIZE: usize = 32;
 
 pub use eidetic_search::recall_mint::{RecallConfig, RecallSource};
 
-/// Commands the trail-memory actor takes (the shell sends these; ordering on
-/// the one channel is the consistency story, the bin actor's exact shape).
-/// The sealer is a short-lived capability tied to one host/profile generation.
-/// The callback must report the same epoch while that exact binding remains
-/// current; `None` or a different epoch withdraws publication rights.
 #[derive(Clone)]
 pub struct SourceCustody {
     pub sealer: std::sync::Arc<dyn eidetic::PayloadSealer + Send + Sync>,
@@ -116,10 +69,7 @@ pub enum TrailCommand {
     },
     ReopenNeighborhood(Box<crate::swatch_pane::NeighborhoodRead>),
     ResearchRecords(record_actor::Command),
-    /// Ordered custody adoption or withdrawal; no key material is held here.
     SetCustody(Option<SourceCustody>),
-    /// Acknowledge all prior custody work, including refreshing the shared
-    /// captured-source library, before another owner opens its projections.
     CustodyReady(std::sync::mpsc::SyncSender<()>),
     LoadSavedSources {
         generation: uuid::Uuid,
@@ -155,35 +105,27 @@ pub enum TrailCommand {
             Result<crate::saved_sources::Content, crate::research_storage::SourceReadError>,
         >,
     },
-    /// Read exact retained texts through this actor's existing store handle.
     InferenceSnapshot {
         owner: String,
         reply: std::sync::mpsc::SyncSender<
             Result<Vec<eidetic::models::recall::RetainedSourceText>, String>,
         >,
     },
-    /// Resolve an immutable page-text version, never the current URL.
     InferenceSource {
         source: eidetic::models::recall::RecallSourceId,
         version: String,
         reply: std::sync::mpsc::SyncSender<Result<String, String>>,
     },
-    /// Record one traversal for `owner` (an opaque persona tag — turnstone
-    /// passes the root identity's public key hex).
     Record {
         owner: String,
         url: String,
         transition: TraceTransition,
         at_ms: u64,
     },
-    /// Legacy automatic-text command retained for compatibility with queued
-    /// work. New commands are deliberately ignored under lifecycle ruling L1.
     RecordText {
         url: String,
         text: String,
     },
-    /// An explicit request to preserve one fetched HTML response. This remains
-    /// separate from `RecordText`: recall text is never source evidence.
     CaptureSourceDocument {
         capture_generation: uuid::Uuid,
         request: crate::source_capture::CaptureRequest,
@@ -191,32 +133,22 @@ pub enum TrailCommand {
         edition: Option<std::sync::Arc<fetch::peer::PeerAssets>>,
         document: Option<crate::content::FetchedDocument>,
     },
-    /// Commit the durable request receipt after owning facet/graph save ack.
     AcknowledgeSourceCapture {
         capture_generation: uuid::Uuid,
         request: crate::source_capture::CaptureRequest,
         directory: PathBuf,
     },
-    /// Flush every open segment to the store (a lifecycle edge).
     Flush,
-    /// Answer lexical recall over the stored corpus (the omnibar's recall
-    /// lane). The query rides back on the answer so the app can drop a reply
-    /// to text it has already typed past.
     Recall {
         query: String,
         limit: usize,
         sources: Vec<RecallSource>,
         config: RecallConfig,
     },
-    /// Flush, re-point the store at another session's memory dir (a session
-    /// switch), and restart origin chaining.
     Reopen {
         directory: PathBuf,
         capture_generation: uuid::Uuid,
     },
-    /// Flush, drop the open store, and ack — the close path's handshake:
-    /// Windows cannot rename a directory whose files are open, so the shell
-    /// releases the memory store BEFORE moving the session dir to the trash.
     Release(std::sync::mpsc::SyncSender<()>),
 }
 
@@ -224,64 +156,29 @@ pub enum TrailCommand {
 #[path = "trail_memory/source_capture_tests.rs"]
 mod source_capture_tests;
 
-/// What one [`RecallIndex::mint`] covered and what it cost. Every recall after
-/// a navigation re-mints from the whole corpus, so this is the price of the
-/// derived-not-repaired doctrine — the measurement the engine decision (keep
-/// tantivy, or an in-tree BM25) waits on. A receipt, not durable state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct MintReceipt {
-    /// Stored trace segments read.
     pub traces: usize,
-    /// Traversal events across those segments.
     pub events: usize,
-    /// Distinct pages by content fingerprint — one index document each.
     pub pages: usize,
-    /// How many of those pages carried a stored body into the index (W6c).
-    /// Zero on a corpus captured before text was kept, or refused by consent.
     pub pages_with_text: usize,
-    /// Distinct destination addresses that folded into those pages: tracking
-    /// parameters, fragments, mirrors. Zero means every address was its own
-    /// page (the corpus the URL key would have produced).
     pub collapsed_urls: usize,
-    /// Indexable text size: url + title bytes summed over every event. The
-    /// page bodies are counted separately, by [`text_bytes`](Self::text_bytes),
-    /// because they are per page rather than per event.
     pub corpus_bytes: usize,
-    /// Stored body bytes the index carried, summed over the pages that had one.
     pub text_bytes: usize,
-    /// The tantivy rebuild alone.
     pub lexical: Duration,
-    /// The frecency fold alone. Always measured: one pass over the corpus, and
-    /// the lane's weight is a fusion-time setting, so it needs no re-mint.
     pub frecency: Duration,
-    /// The page-table projection alone — fingerprinting every address and
-    /// folding the events onto the records the other lanes then index.
     pub page_table: Duration,
-    /// The behavioural lane's candidate index alone: one tokenized pass over
-    /// each record's addresses and title, so a keystroke narrows the corpus by
-    /// prefix lookup instead of scanning every page.
     pub candidates: Duration,
-    /// What that index costs resident, its keys excluded. Divided by
-    /// [`pages`](Self::pages) it is the lane's bytes per page.
     pub candidate_bytes: usize,
-    /// The whole mint, corpus walk and document fold included.
     pub total: Duration,
 }
 
-/// One disposable projection over the authoritative trace corpus: Eidetic's
-/// minted recall index plus the cost receipt of minting it.
 struct RecallIndex {
     minted: MintedRecall,
-    /// Emitted at mint; kept for the tests and harnesses that read it back.
     #[cfg(test)]
     receipt: MintReceipt,
 }
 
-/// Answer one recall. The corpus is the authority and both indexes are
-/// derived, so stale projections are re-minted rather than repaired: flush
-/// what is buffered (otherwise the pages visited this minute would be
-/// unrecallable), rebuild from every stored trace, then search. A failure is
-/// reported rather than silently answered as an empty trail.
 struct RecallRequest<'a> {
     sources: &'a [RecallSource],
     query: &'a str,
@@ -297,7 +194,6 @@ mod evaluation;
 #[path = "trail_memory/tests.rs"]
 mod tests;
 
-/// A read capability over the actor, not a second opener of its Fjall files.
 pub(crate) struct TrailInferenceOwner(pub std::sync::Arc<ActorHandle<TrailCommand>>);
 
 #[cfg(test)]
@@ -307,7 +203,6 @@ mod inference_owner_tests;
 #[path = "trail_memory/source_capture_receipts.rs"]
 mod source_capture_receipts;
 
-/// Exact capture/clip owner. It never delegates to the PageText compatibility resolver.
 pub(crate) struct CaptureInferenceOwner {
     pub trail: std::sync::Arc<ActorHandle<TrailCommand>>,
     pub bridge: crate::research::Bridge,

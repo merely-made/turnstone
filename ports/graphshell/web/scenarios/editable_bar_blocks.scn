@@ -1,4 +1,3 @@
-# Fresh origin: same source editor/history as the rhyme example.
 click role:button Panes
 click role:button Graph controls
 reveal role:button Editable document

@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Private corpus admission and opening-generation controls.
-
 use super::App;
 use crate::action::{Action, Effect, Update};
 use crate::saved_sources::{Admission, Content, Entry, Key, Selector, Target};

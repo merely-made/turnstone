@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's file-backed session graph envelope.
-//!
-//! Pandect no longer owns a loose `graph.json` writer. Turnstone retains its
-//! existing session directory owner and stores the declared placement beside
-//! the canonical snapshot in one atomic replacement.
-
 use std::io::{self, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -121,8 +112,6 @@ fn write_bytes_with_backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = std::fs::remove_file(&temporary);
         return Err(error);
     }
-    // The replacement file was flushed before renaming. Windows does not
-    // support opening a directory with the ordinary file-open operation.
     #[cfg(unix)]
     std::fs::File::open(parent)?.sync_all()?;
     Ok(())

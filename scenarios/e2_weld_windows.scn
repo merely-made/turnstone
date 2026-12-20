@@ -1,7 +1,3 @@
-# Windows Weld E2 receipt. The viewer is pinned before content comes alive, so
-# the captured frame can only be the CEF producer rather than Turnstone's
-# existing genet.web session lane. Run with --features weld, TURNSTONE_CEF_PATH,
-# and a fresh TURNSTONE_ROOT.
 settle 30
 key escape
 
@@ -23,10 +19,6 @@ assert content-live
 assert surface content
 capture 01_weld_example
 
-# Click example.com's visible "Learn more" link inside the CEF tile. This is
-# the same content-pointer seam winit drives; the resulting page transition is
-# visible evidence that Chromium received the input. The focused assertion and
-# semantic event prove the CEF commit also changed this same graph member.
 move-at 310 303
 settle 10
 assert event surface-cursor

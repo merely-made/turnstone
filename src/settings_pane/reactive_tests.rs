@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use apparatus_core::{RecordRef, RetentionLimits, RunId, SourceBootId};
 use cambium::reactive_diagnostics::{
@@ -22,9 +19,6 @@ struct TraceRecord {
     payload: crate::reactive_trace::ReactiveTracePayload,
 }
 
-/// Producer-gap assertions need a process where no other test thread evaluates
-/// views: Meristem's no_std trace sequence is process-wide, while a test's
-/// subscriber sees only its own thread. Returns true in the isolated rerun.
 fn in_own_process(test: &str) -> bool {
     const CHILD: &str = "TURNSTONE_REACTIVE_TEST_CHILD";
     if std::env::var_os(CHILD).is_some() {

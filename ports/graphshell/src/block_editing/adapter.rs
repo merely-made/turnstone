@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The pane's registry of block adapters, its memory of their answers, and the built-in rhyme
-//! adapter. The contract (the trait, its types) and `GuestAdapter` live in `block-adapter`;
-//! the guest world is `block-guest` in the graphshell protocol's WIT. A call on a host that
-//! cannot answer in the frame (the web Worker) may answer `AdapterError::Pending`, and the
-//! pane keeps a [`Memo`] and shows the previous answer as stale.
-
 use super::rhyme;
 use block_adapter::{
     AdapterError, Answer, BACKDROP_SCENE, BlockAdapter, BlockInput, Change, Claim, Command,
@@ -16,14 +5,12 @@ use block_adapter::{
 };
 use std::collections::{BTreeMap, HashMap};
 
-/// The adapters the pane can call, by class.
 #[derive(Default)]
 pub struct Registry {
     adapters: Vec<Box<dyn BlockAdapter>>,
 }
 
 impl Registry {
-    /// A registry holding the built-in adapters.
     pub fn with_builtins() -> Self {
         let mut registry = Self::default();
         registry
@@ -32,7 +19,6 @@ impl Registry {
         registry
     }
 
-    /// Two claims for one class are refused.
     pub fn register(&mut self, adapter: Box<dyn BlockAdapter>) -> Result<(), String> {
         let class = adapter.claim().class.clone();
         if class.is_empty() || class.contains(char::is_whitespace) {
@@ -65,7 +51,6 @@ impl Registry {
             .collect()
     }
 
-    /// The claims of every adapter that offers an example, for the pane's insert controls.
     pub fn examples(&self) -> Vec<&Claim> {
         self.adapters
             .iter()
@@ -75,16 +60,10 @@ impl Registry {
     }
 }
 
-/// What the pane says about a block whose class has no adapter.
 pub fn unclaimed_message(class: &str) -> String {
     format!("No block adapter is installed for the class \"{class}\"")
 }
 
-/// The pane's memory of an adapter's answers, keyed by the exact request.
-///
-/// A guest that answers later is asked once per distinct request. The latest answer to an
-/// earlier request stays available as stale until the new one arrives, so the pane does not
-/// flicker on every selection. A refusal is an answer and is kept.
 #[derive(Debug)]
 pub struct Memo<K: std::hash::Hash + Eq + Clone, V> {
     answers: HashMap<K, V>,
@@ -94,11 +73,8 @@ pub struct Memo<K: std::hash::Hash + Eq + Clone, V> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Lookup<'a, V> {
-    /// The answer to exactly this request.
     Fresh(&'a V),
-    /// The answer to an earlier request; the new one is outstanding.
     Stale(&'a V),
-    /// Nothing yet, and the request is outstanding.
     Pending,
 }
 
@@ -113,11 +89,8 @@ impl<K: std::hash::Hash + Eq + Clone, V> Default for Memo<K, V> {
 }
 
 impl<K: std::hash::Hash + Eq + Clone, V> Memo<K, V> {
-    /// Entries kept; the oldest answer goes first.
     pub const CAPACITY: usize = 32;
 
-    /// The state of `key`. Returns `true` in the second slot when the caller must now send
-    /// the request (first sight of the key); the key is then recorded as outstanding.
     pub fn lookup(&mut self, key: &K) -> (Lookup<'_, V>, bool) {
         if self.answers.contains_key(key) {
             self.last = Some(key.clone());
@@ -134,7 +107,6 @@ impl<K: std::hash::Hash + Eq + Clone, V> Memo<K, V> {
         (state, send)
     }
 
-    /// Record the answer to `key`.
     pub fn answer(&mut self, key: K, value: V) {
         self.asked.retain(|k| k != &key);
         if self.answers.len() >= Self::CAPACITY && !self.answers.contains_key(&key) {
@@ -146,7 +118,6 @@ impl<K: std::hash::Hash + Eq + Clone, V> Memo<K, V> {
         self.answers.insert(key, value);
     }
 
-    /// Forget everything (a guest was removed or the document was reopened).
     pub fn clear(&mut self) {
         self.answers.clear();
         self.asked.clear();
@@ -154,7 +125,6 @@ impl<K: std::hash::Hash + Eq + Clone, V> Memo<K, V> {
     }
 }
 
-/// The built-in adapter for `metre` blocks: authored rhyme groups.
 pub struct RhymeAdapter {
     claim: Claim,
 }

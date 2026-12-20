@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// Names known engines without using a closed list to decide registration.
 pub fn engine_label(id: &str) -> String {
     if let Some(label) = crate::engine_pack::parser_label(id) {
         return label.into();

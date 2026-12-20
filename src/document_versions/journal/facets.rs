@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A file save has two independent owner results: the accepted native
-//! bytes and, if changed, the document profile. Neither depends on a hold.
 use super::*;
 use crate::content_classes::{BuiltinContentClasses, NOTE_DOCUMENT_FACET};
 use serde_json::Value;
@@ -117,8 +112,6 @@ impl Keys {
         let mut log = self.journal()?;
         let table = log.ledger()?;
         for (id, edit) in table.prepared {
-            // A same-byte save without its writer acknowledgement cannot
-            // distinguish failure from success. Do not silently publish it.
             let committed = edit.before != Some(edit.result)
                 && log
                     .lookup(&edit.path)
@@ -270,8 +263,6 @@ impl Bridge {
             .as_ref()
             .ok_or_else(|| LOCKED.to_owned())
             .and_then(|keys| keys.journal()?.finish_owned(id, written));
-        // Publish the owner's edit before waking the independent history
-        // worker. A same-byte save needs the writer's explicit acknowledgement.
         if let Ok(Some(edit)) = &edit {
             state.reproject = true;
             if let Some(graph) = state.graph.as_mut() {

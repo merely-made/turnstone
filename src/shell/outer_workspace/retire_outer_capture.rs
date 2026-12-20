@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Withdraw only the physical window that owned this header gesture.
 pub(in super::super) fn retire_outer_capture(
     capture: &mut Option<OuterCapture>,
     window: u64,

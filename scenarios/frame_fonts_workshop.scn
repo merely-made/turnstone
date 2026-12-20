@@ -1,4 +1,3 @@
-# TURNSTONE_THEME_SCENARIO for a fresh private frame-fonts profile.
 settle 4
 click role:textbox @data-field=name
 input-text TurnstoneFrameFonts

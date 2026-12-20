@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Instrument presentation of the existing local mere and its scene.
-//! The graph/session, source keys, Forme arrangement and application appearance
-//! retain their current owners. This module is absent from the read-only viewer.
-
 use super::{Child, TreePage};
 use cambium::{
     ShellControl, ShellDensity, WorkspacePaneStatus, el, shell_control, shell_popup,
@@ -78,8 +68,6 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
         return None;
     }
     let product = page.product.as_ref()?;
-    // The document editor has its own reading/authoring toolbar and Close
-    // action. Do not offer hidden graph projections while it owns the scene.
     let navigation_active = !super::blocks_active(page);
     let density = ShellDensity::for_width(page.size.0 as f32, 1.0);
     let narrow = density.is_compact();
@@ -266,7 +254,6 @@ pub(super) fn inspector_header(page: &TreePage) -> Option<Child> {
     ))
 }
 
-/// The same shared shell rail as the native browser, with this host's smaller tool set.
 pub(super) fn activity_rail(page: &TreePage) -> Option<Child> {
     if !enabled(page) || super::blocks_active(page) { return None; }
     let map = !page.forme.as_ref().is_some_and(|pane| pane.workbench);

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The Comms pane a node naming a correspondent opens instead of a tile.
 use super::*;
 use graphshell::comms_open::{CommsOpen, CommsPane, open_node};
 use uuid::Uuid;
@@ -11,12 +5,9 @@ use uuid::Uuid;
 #[derive(Default)]
 pub(super) struct Pane {
     view: CommsPane,
-    /// Why the pane shows no conversation, when the last open found none.
     notice: Option<String>,
 }
 
-/// Open Comms rather than a tile when `member`'s address names a correspondent.
-/// Returns whether it did, so the caller skips the tile.
 pub(super) fn open_correspondent(page: &mut TreePage, member: Uuid) -> bool {
     let Some(address) = page
         .shared

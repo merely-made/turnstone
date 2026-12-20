@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product launch policy for ordinary fetches and body-less document loads.
-//! Micron's separate native wire/envelope/body settings live in `nomadnet`.
-
 use fetch::{ClientFetchPolicy, FetchActorPolicy};
 use mere_document_lanes::ResourceFetchPolicy;
 use std::time::Duration;
@@ -11,7 +5,6 @@ use std::time::Duration;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BrowserClientLimits {
     pub fetch: ClientFetchPolicy,
-    /// Fetch actor capacity, reserved before a command is enqueued.
     pub admission: FetchActorPolicy,
     pub resources: ResourceFetchPolicy,
 }

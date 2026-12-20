@@ -1,4 +1,3 @@
-# The driver installs after 01_before_install and removes after 02_pack_live.
 settle 30
 key escape
 open gemini://127.0.0.1:${TURNSTONE_A11Y_GEMINI_PORT}/capsule.gmi

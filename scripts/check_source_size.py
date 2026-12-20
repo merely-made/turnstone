@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Enforce the 600 physical-line ceiling for owned Rust source, including tests."""
-
 import argparse
 from pathlib import Path
+
+CLI_DESCRIPTION = """Enforce the 600 physical-line ceiling for owned Rust source, including tests."""
 
 ROOT = Path(__file__).resolve().parent.parent
 LIMIT = 600
@@ -10,7 +10,6 @@ SOURCE_ROOTS = ("src", "tests", "examples", "sandbox_bootstrap_win/src")
 
 
 def violations(root, limit=LIMIT):
-    """Inspect disk contents so newly added, untracked source cannot evade the gate."""
     failures = []
     paths = set(root.glob("*.rs")) | set((root / "sandbox_bootstrap_win").glob("*.rs"))
     for directory in SOURCE_ROOTS:
@@ -23,7 +22,7 @@ def violations(root, limit=LIMIT):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args()
     failures = violations(args.root)

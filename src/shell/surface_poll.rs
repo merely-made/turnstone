@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Mailbox polling until native producers expose an event-loop wake callback.
-//! Early event batches retain the deadline; a late wake polls once rather than
-//! replaying missed intervals. Ordinary redraws remain independent of this clock.
-
 use std::time::{Duration, Instant};
 
 pub(super) struct SurfacePollClock {
@@ -54,8 +44,6 @@ mod tests {
         let mut clock = SurfacePollClock::new(interval);
         let deadline = start + interval;
         assert_eq!(clock.deadline(true, start), Some(deadline));
-        // Each early batch enters new_events and then about_to_wait. None may
-        // restart the countdown, even when the batches never leave a quiet gap.
         for millis in 1..1000 {
             let now = start + Duration::from_millis(millis);
             assert!(!clock.poll_due(true, now));

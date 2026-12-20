@@ -1,10 +1,3 @@
-# Mod projects, the network: a mod granted `network` fetches from the one site its
-# mod.toml names and writes the answer into an open page. A redirect to another site
-# is refused. While a slow site is answering, the window opens the settings pane and
-# the row names the running turn; revoking the grant ends that fetch.
-# Serve the page and the site first: python scenarios/fixtures/mod_network_server.py
-# FRESH profile (TURNSTONE_ROOT, the data root), without TURNSTONE_OFFLINE.
-# TURNSTONE_MOD_FIXTURES names tests/fixtures/mod-projects.
 settle 30
 key escape
 

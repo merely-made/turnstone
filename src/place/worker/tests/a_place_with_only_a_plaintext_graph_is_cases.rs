@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// E2: a place whose shared graph is a plaintext store from before
-/// encryption is refused by name, not opened with an empty graph, and its
-/// plaintext records are never read as encrypted.
 #[test]
 fn a_place_with_only_a_plaintext_graph_is_refused_by_name() {
     let root = tempfile::tempdir().unwrap();
@@ -13,7 +7,6 @@ fn a_place_with_only_a_plaintext_graph_is_refused_by_name() {
     let identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0x84; 32])));
     let binding = binding(0x35);
     seed_profile(&directory, &identity, &binding, 1);
-    // Positive control: the same profile opens while its store is encrypted.
     let (open, snapshot) = open_cached_place(&directory, &binding, &shared(&identity), &settings()).unwrap();
     assert_eq!(snapshot.graph.nodes, 1);
     drop(open);
@@ -87,8 +80,6 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
     let joined = root.join("joiner");
     let joiner_id = joiner.master_public_key().to_bytes();
 
-    // Being invitable is a precondition, not a consequence: the identity
-    // exists and its pre-key is published before any envelope is authored.
     let published = prepare_group_identity(&joined, &joiner, binding.moot.0).unwrap();
     assert_eq!(
         prepare_group_identity(&joined, &joiner, binding.moot.0).unwrap(),
@@ -103,7 +94,6 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
         joiner_id,
     );
 
-    // The happy path: every domain answers, and only then is a secret sealed.
     let admitted =
         admit_invitation(&joined, &invite, &joiner, &settings()).expect("valid invitation");
     assert_eq!(admitted.binding, binding);
@@ -111,7 +101,6 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
     assert_eq!(admitted.group_members, 2, "Stickleback's crypto fold");
     assert_eq!(residue(&joined), (true, true, true));
 
-    // A tampered artifact never reaches a domain, and leaves no store.
     let tampered_dir = root.join("tampered");
     let mut tampered = invite.clone();
     let ArtifactRefV1::Inline { bytes, .. } = &mut tampered.governance else {
@@ -122,15 +111,11 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
     assert!(error.contains("declared digest"), "{error}");
     assert_eq!(residue(&tampered_dir), (false, false, false));
 
-    // A stranger holding the same envelope is refused by Gemot membership,
-    // not by anything the envelope says about itself.
     let stranger_dir = root.join("stranger");
     let error = admit_invitation(&stranger_dir, &invite, &stranger, &settings()).unwrap_err();
     assert!(error.contains("membership does not contain"), "{error}");
     assert_eq!(residue(&stranger_dir), (false, false, false));
 
-    // An envelope naming a non-member as its author is refused even though
-    // the welcome frames themselves are genuine.
     let forged_dir = root.join("forged-author");
     let mut forged = invite.clone();
     forged.inviter = stranger.master_public_key().to_bytes();
@@ -138,30 +123,18 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
     assert!(error.contains("outside Gemot membership"), "{error}");
     assert_eq!(residue(&forged_dir), (false, false, false));
 
-    // Check 4's two refusals need a welcome genuinely addressed to the
-    // directory under test, since every prepared identity draws a fresh
-    // random recipient. Each gets its own matched invitation.
-    //
-    // An epoch other than the one the invitation names is refused even
-    // though the welcome itself is genuine and processes cleanly.
     let (wrong_epoch_dir, mut wrong_epoch) =
         matched_case(&root, "wrong-epoch", &binding, &founder, &joiner);
     wrong_epoch.expected_epoch = [0xee; 32];
     let error = admit_invitation(&wrong_epoch_dir, &wrong_epoch, &joiner, &settings()).unwrap_err();
     assert!(error.contains("does not name"), "{error}");
 
-    // Membership heads the inviter pinned but Gemot did not converge to.
-    // This is what stops a welcome minted before a removal from handing the
-    // joiner a key a departed member still holds.
     let (stale_heads_dir, mut stale_heads) =
         matched_case(&root, "stale-heads", &binding, &founder, &joiner);
     stale_heads.membership_heads = vec![[0xaa; 32]];
     let error = admit_invitation(&stale_heads_dir, &stale_heads, &joiner, &settings()).unwrap_err();
     assert!(error.contains("did not converge"), "{error}");
 
-    // The inviter's own time bound, on an otherwise valid envelope, with a
-    // clock moved past it. Nothing is created, so expiry is cheap and
-    // cannot be reached by an envelope that would have failed anyway.
     let expired_dir = root.join("expired");
     let expired_clock = PlaceWorkerSettings {
         authority_clock: AuthorityClock::Fixed(invite.not_after_ms + 1),
@@ -171,7 +144,6 @@ fn a_valid_invitation_admits_and_a_refused_one_leaves_nothing_behind() {
     assert_eq!(error, "invitation expired at 1970-01-01T00:00:01Z");
     assert_eq!(residue(&expired_dir), (false, false, false));
 
-    // Aliased Commons scopes are refused before any store is created.
     let aliased_dir = root.join("aliased");
     let mut aliased = invite.clone();
     aliased.binding.chat = ChatSpaceId(aliased.binding.root.0);
@@ -193,8 +165,6 @@ fn an_authored_invitation_admits_on_the_other_side() {
     let host = root.join("host");
     let guest = root.join("guest");
 
-    // Both sides prepare a durable group identity before any envelope
-    // exists. This is the precondition, not a step in the flow.
     let joiner_prekey = prepare_group_identity(&guest, &joiner, binding.moot.0).unwrap();
     found_place_for_authoring(
         &host,
@@ -202,17 +172,12 @@ fn an_authored_invitation_admits_on_the_other_side() {
         &founder,
         joiner.master_public_key().to_bytes(),
     );
-    // The host founds its crypto group; the guest only prepares an
-    // identity. Different preconditions for different roles.
     found_place_group(&host, &founder, binding.moot.0).unwrap();
     assert!(
         found_place_group(&host, &founder, binding.moot.0).is_ok(),
         "founding twice must not strand the epochs already handed out"
     );
 
-    // Someone the Moot never admitted cannot be invited, and the refusal
-    // names the real reason rather than minting an envelope that could
-    // only ever be refused on arrival.
     let outsider_prekey =
         prepare_group_identity(&root.join("outsider"), &outsider, binding.moot.0).unwrap();
     let error = author_invitation(
@@ -243,8 +208,6 @@ fn an_authored_invitation_admits_on_the_other_side() {
     )
     .unwrap();
 
-    // The product path produced it and the product path accepts it: no
-    // test fixture stands between the two sides.
     let admitted = admit_invitation(&guest, &invite, &joiner, &settings())
         .expect("an authored invitation admits");
     assert_eq!(admitted.binding, binding);
@@ -254,12 +217,6 @@ fn an_authored_invitation_admits_on_the_other_side() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// Found, offer, invite, admit — through the product functions only, with
-/// no fixture standing between the two profiles.
-///
-/// The refusal in the middle is the point of the ordering: a pre-key whose
-/// root the Moot has never admitted cannot be invited, so an envelope is
-/// only ever minted for someone governance already knows.
 #[test]
 fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     let root = std::env::temp_dir().join(format!("turnstone-place-found-{}", uuid::Uuid::new_v4()));
@@ -269,21 +226,15 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     std::fs::create_dir_all(&guest).unwrap();
     let host_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd1; 32])));
     let guest_identity = Arc::new(RootIdentity::Local(InMemoryProvider::from_seed([0xd2; 32])));
-    // The product clock, not a fixture's: the windows under test are the
-    // ones a real founding opens.
     let settings = PlaceWorkerSettings::default();
 
     let binding = found_place(&host, &shared(&host_identity), "Hearth", &settings).unwrap();
-    // Founding samples the parent's not-before bound. A later admission
-    // must start after that bound, rather than reuse a pre-founding time.
     let now_ms = settings.authority_clock.now_ms();
     assert_eq!(binding.default_channel, DEFAULT_CHANNEL);
     assert_ne!(binding.moot.0, binding.root.0);
     assert_ne!(binding.moot.0, binding.chat.0);
     assert_ne!(binding.root.0, binding.chat.0);
 
-    // The founder's own writes read Effective against its own Moot; the
-    // self-delegation is what makes that true.
     let (opened, snapshot) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
     let permissions = snapshot.permissions.clone().unwrap();
     assert!(permissions.message_write, "the founder may speak here");
@@ -297,8 +248,6 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     assert!(!snapshot.graph_digest.is_empty() && !snapshot.chat_digest.is_empty());
     drop(opened);
 
-    // The guest publishes its group identity for this Moot. An offer, not
-    // an admission: nothing on the host has changed yet.
     let prekey = prepare_group_identity(&guest, &guest_identity, binding.moot.0).unwrap();
     let refused = author_invitation(
         &host,
@@ -334,7 +283,6 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
         true,
     )
     .unwrap();
-    // Idempotent: inviting the same root twice must not double the fold.
     let projection_grant = admit_member(
         &moot,
         &binding,
@@ -371,14 +319,10 @@ fn a_founded_place_invites_an_offered_prekey_and_admits_it() {
     assert_eq!(admitted.moot.members, 2);
     assert_eq!(admitted.group_members, 2);
 
-    // The admitted guest reopens through the ordinary path and holds the
-    // capability the delegation granted.
     let (guest_open, guest_snapshot) =
         open_cached_place(&guest, &binding, &shared(&guest_identity), &settings).unwrap();
     assert!(guest_snapshot.permissions.clone().unwrap().message_write);
     assert_eq!(guest_snapshot.personae_root, guest_root);
-    // Two peers that have converged on nothing yet still agree on the
-    // digest of nothing; the point is that the digest is comparable.
     assert_eq!(guest_snapshot.graph_digest, snapshot.graph_digest);
     drop(guest_open);
     let _ = std::fs::remove_dir_all(&root);

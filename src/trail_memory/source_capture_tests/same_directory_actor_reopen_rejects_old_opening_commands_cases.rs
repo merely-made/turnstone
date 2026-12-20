@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -118,8 +115,6 @@ fn same_directory_actor_reopen_rejects_old_opening_commands_before_writes() {
         _ => panic!("expected foreign-session acknowledgement refusal"),
     }
 
-    // Positive control immediately after same-directory Reopen: this cannot
-    // pass if the old Fjall owner prevented the new handle from opening.
     assert!(handle.command(TrailCommand::CaptureSourceDocument {
         edition: None,
         capture_generation: current_generation,

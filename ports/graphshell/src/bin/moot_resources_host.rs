@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Runnable Graphshell composition proof, with the same owner fixture as its
-//! CPU controls. These are public, unsealed in-memory owners; no live peer,
-//! persistent community, document editor or activity owner is installed.
-
 #[path = "../../examples/support/moot_resources_fixture.rs"]
 mod fixture;
 
@@ -121,8 +111,6 @@ fn main() {
     let clock = bob_clock.clone();
     let finite = receipt.is_some();
     let deadline_started = Instant::now();
-    // Proof-only bounded wake/deadline control. A failed drawable remains a
-    // failure; only an actual fresh presentation advances the stage driver.
     hooks.after_wake = Box::new(move |ctx| {
         if finite && deadline_started.elapsed() >= Duration::from_secs(35) {
             eprintln!("[moot-proof] finite startup/presentation deadline reached");
@@ -329,9 +317,6 @@ fn main() {
             }));
         });
     }
-    // Genet mounts this composition's main directly under the document. The
-    // host owns its palette and typography, including an opaque surface for
-    // the native frame's black clear; no synthetic body selector can supply it.
     let sheet = format!(
         "main{{font-family:sans-serif;font-size:16px;padding:16px;min-height:100vh;box-sizing:border-box;background:#f6f7f8;color:#20252b}}h1{{font-size:24px}}h2{{font-size:20px}}h3{{font-size:18px}}.readings{{display:flex;flex-wrap:wrap;gap:20px}}.reading{{flex:1;min-width:300px;padding:12px;border:1px solid #999;background:#fff}}button{{color:#20252b;background:#edf1f5;border:1px solid #6d7681;padding:4px 8px}}pre{{white-space:pre-wrap;overflow-wrap:anywhere}} {}",
         moot::resource_view::CSS

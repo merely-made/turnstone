@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-configured stable faces with an adjacent disclosed-data inspector.
 use super::*;
 use cambium::button;
 use graphshell::host_presenter::{HostPresenter, navigation_url};
@@ -73,7 +66,6 @@ pub(super) fn requested(root: &Element) -> Result<Option<Options>, String> {
     let summary_field = root
         .get_attribute("data-summary-field")
         .unwrap_or_else(|| "summary".into());
-    // The host names field roles. No repository or domain facts are hardcoded.
     let links = [
         ("Project page", "data-project-link-field"),
         ("Source repository", "data-source-link-field"),
@@ -212,8 +204,6 @@ pub(super) fn panel(page: &TreePage) -> Option<Child> {
     }
     let pane = page.presenter.as_ref()?;
     let p = &pane.model;
-    // Keep subject details ahead of an expanded roster, so choosing a project
-    // does not bury its summary beneath every other disclosed occurrence.
     let mut disclosure_rows: Vec<Child> = Vec::new();
     let mut rows: Vec<Child> = vec![
         Box::new(el("h2", "Project inspector")),
@@ -358,7 +348,6 @@ pub(super) fn panel(page: &TreePage) -> Option<Child> {
         for (label, field) in &pane.options.links {
             if let Some(value) = p.text(id, field) {
                 if let Some(url) = navigation_url(value) {
-                    // Host browser navigation is explicit and triggered by activation.
                     rows.push(Box::new(cambium::on_click(
                         el("a", label.clone()).attr("href", url.clone()),
                         move |_page: &mut TreePage, event| {

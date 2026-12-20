@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn parse_gemtext_feed(source_url: &str, body: &str) -> Result<ParsedFeed, String> {

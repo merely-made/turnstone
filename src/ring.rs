@@ -1,81 +1,20 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The action-ring classifier: the envelope lane's permission model.
-//!
-//! A wasm (or any future) participant emits actions through ONE stable envelope
-//! (`mere:script`'s `actions` interface — `{name, payload}`), and the whole
-//! `Action` surface is potentially emittable: no curated interface, no second
-//! compile-time authority. What decides is the action's **ring** — a
-//! capability-path family the emission classifies into — checked against the
-//! participant's grant at the moment of emission, exactly where the piccolo lane
-//! already denies (B2: capability from the grant, not a feature flag).
-//!
-//! Rings, mapped to grantable capabilities. Each is a servitor
-//! [`Cap::Power`](servitor::Cap): a CLOSED set whose coverage is equality, so
-//! adding a ring can never widen a grant already issued (the capability-model
-//! round, 2026-07-23; as string prefixes, a grant on `app/nav` covered
-//! `app/navigate`).
-//!
-//! - navigate — moving through content
-//! - panes — window / pane / workbench arrangement
-//! - dispatch — node + view edits, and the omnibar (the command surface)
-//! - session — fork / switch / close / delete / recover
-//! - **host-only** — NO grantable path exists. Gate management
-//!   (install / confirm / cancel / run) can never be covered by any
-//!   authority: a component confirming its own grant review would be
-//!   self-escalation, so it is structurally impossible, not policy-denied.
-//!
-//! [`ring_of`] is an exhaustive match with NO catch-all: adding an `Action`
-//! variant without classifying it is a compile error, never a silent default.
-//! A default profile ("scenario packs come preselected with navigate")
-//! shapes the install review's checkboxes; it never grants silently — the
-//! visible review stays the only place an ask becomes a grant.
-
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use servitor::{AuthorityProvider, Cap, Mode, Subject};
 
 use crate::action::Action;
 
-/// The permission ring an action classifies into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
     Navigate,
     Panes,
     Dispatch,
     Session,
-    /// Acting WITHIN a place this profile already belongs to: speaking in a
-    /// channel, sharing an address, refreshing what its lanes drained in.
-    ///
-    /// Grantable, and deliberately separate from `Session`. Automating a post
-    /// is ordinary, but it should not ride on a grant given for session
-    /// lifecycle: those policies genuinely differ, which is the test for
-    /// whether a ring earns its own variant. Deciding WHICH places a profile
-    /// belongs to stays host-only; see `JoinPlace`.
     Place,
-    /// Writing content INTO the graph: a note's body, authored by a helper
-    /// rather than by a person.
-    ///
-    /// Its own variant by the same test `Place` states. Folding it into
-    /// `Dispatch` would be worse than untidy: `Dispatch` is preselected by
-    /// `default_rings`, so every pack already installed would silently gain
-    /// the power to rewrite notes it was never reviewed for. A ring that
-    /// widens existing grants retroactively is not a ring, it is a mistake.
-    ///
-    /// Deliberately NOT preselected. A summarizer is useful and also the one
-    /// kind of helper that can overwrite what you wrote, so it should be
-    /// granted on purpose.
     Author,
     HostOnly,
 }
 
 impl Ring {
-    /// The grantable capability this ring checks (`Mode::Write`), or `None`
-    /// for the host-only ring: the structural floor, where no capability
-    /// exists, so no grant can ever cover it.
     pub fn cap(self) -> Option<Cap> {
         let name = match self {
             Ring::HostOnly => return None,
@@ -84,7 +23,6 @@ impl Ring {
         Some(Cap::Power(name.to_string()))
     }
 
-    /// The ring's display name (denials name the ring, attributably).
     pub fn name(self) -> &'static str {
         match self {
             Ring::Navigate => "navigate",
@@ -98,12 +36,8 @@ impl Ring {
     }
 }
 
-/// Classify an action into its ring. Exhaustive on purpose: a new `Action`
-/// variant fails to compile until someone decides its ring.
 pub fn ring_of(action: &Action) -> Ring {
     use Action::*;
-    // Navigating the web does not grant reads or playback of the host's local
-    // retained store. A narrower clip capability can replace this later.
     if let OpenAddress(address) = action
         && (matches!(crate::retained_clip::request(address), Ok(Some(_)))
             || address.starts_with(crate::resident_graph::ADDRESS_PREFIX))
@@ -111,10 +45,8 @@ pub fn ring_of(action: &Action) -> Ring {
         return Ring::HostOnly;
     }
     match action {
-        // Moving through content.
         OpenAddress(_) | FollowContentLink { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | Reload | Stop => Ring::Navigate,
 
-        // Window / pane / workbench arrangement.
         NewWindow
         | TearOutActivePane
         | FloatActivePane
@@ -127,8 +59,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | SetActivePaneDivider(_)
         | SetSplitRatio { .. }
         | ToggleMaximizePane
-        // Composing a pane's list sections edits its LEAF (the layout), so it
-        // is arrangement, not a node/view edit.
         | TogglePaneSection { .. }
         | MovePaneSection { .. }
         | OpenInWorkbench
@@ -152,8 +82,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | WorkbenchSplitOut { .. }
         | WorkbenchSetFractions { .. } => Ring::Panes,
 
-        // Node + view edits, and the omnibar: driving the command surface IS
-        // dispatch (an omnibar commit can do anything a suggestion offers).
         SetNodeSprite { .. }
         | KeepNode { .. }
         | KeepLink { .. }
@@ -205,8 +133,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | CloseDocumentFind
         | EditDocumentFind(_)
         | StepDocumentFind(_)
-        // Page zoom edits how one node is SHOWN, the same tier as its viewer
-        // override — not navigation, and never chrome or session scope.
         | PageZoomIn { .. }
         | PageZoomOut { .. }
         | PageZoomReset { .. }
@@ -223,7 +149,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | OmnibarCommitRow(_)
         | OmnibarShowAllCommands => Ring::Dispatch,
 
-        // The session tier: whole-session lifecycle and the recycle bin.
         SaveSession
         | ForkNode { .. }
         | ForkFocusedNode
@@ -237,44 +162,26 @@ pub fn ring_of(action: &Action) -> Ring {
         | EmptyRecycleBin
         | RecoverSession(_) => Ring::Session,
 
-        // Acting inside a place this profile already joined. Authoring is
-        // attributable to the user's Personae root and other members see it as
-        // their words, so it is grantable but never implied by `session`.
         SendPlaceMessage { .. }
         | ShareFocusedNode
         | Catalogue(SiteAction::WithdrawSite {..})
         | ResyncPlace
         | SetPlaceCollection(_) => Ring::Place,
 
-        // Authoring content into the graph. Its own ring, so granting it is a
-        // separate decision from granting dispatch.
         WriteNote { .. } | EditRelationship(_) => Ring::Author,
 
-        // Gate management: never emittable in effect, whatever the grant.
         InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
         | UninstallDenizen { .. } | RunDenizen { .. }
-        // Replaying a local shell transcript and opening its captured target
-        // are host gestures. A participant must not gain a route to another
-        // pane's frozen context through an otherwise grantable dispatch ring.
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)
-        // These are reports from a live engine callback, not intents a
-        // participant may synthesize to rewrite another member's address/title.
         | ContentNavigationCommitted { .. } | ContentTitleChanged { .. }
-        // A smolweb mutation always requires a local, literal confirmation.
-        // Neither the composer nor its file/body handoff is grantable.
         | ComposeFocusedSmolwebSubmission
         | ComposeFocusedMicronForm
         | BeginSmolwebSubmission { .. }
         | SmolwebSubmissionFile { .. }
-        // Standing network schedules consume host resources and therefore
-        // require a local gesture, like the visible review for W4 behaviors.
         | SubscribeFocusedFeed { .. }
         | UnsubscribeFocusedFeed
         | RefreshFeeds
         | MarkFocusedFeedEntryRead
-        // Choosing or admitting an external source may delegate local file
-        // authority. It must remain a literal host gesture until providers
-        // carry a narrower, independently verifiable source grant.
         | ChooseKnotDocumentFile { .. }
         | ChooseClipPackageFile
         | RetainProducerSelection { .. }
@@ -284,14 +191,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenAnswers
         | SummonContributedPane { .. }
         | OpenResidentGraphPrompt
-        // Personal theme authoring is a local settings gesture, with no
-        // participant grant to open or alter the user's shared library.
         | OpenThemeWorkshop
         | OpenAlembicWorkshop
-        // A web page may ask, but only a literal local interaction may grant,
-        // deny, or supply credentials to its exact pending callback. Keeping
-        // these controls host-only also prevents a participant from typing into a
-        // credential draft that happens to be visible.
         | ChoosePermission { .. }
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)
@@ -299,9 +200,6 @@ pub fn ring_of(action: &Action) -> Ring {
         | ToggleAuthenticationMemory
         | SubmitAuthentication { .. }
         | CancelAuthentication { .. }
-        // A viewport capture may contain authenticated page content. Keep the
-        // admission gesture literal until attachment disclosure has its own
-        // narrower authority.
         | PageMedia { .. }
         | CapturePage { .. }
         | ResearchSearch(..)
@@ -312,21 +210,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | CheckKeptSignature { .. }
         | ValidateKeptSource { .. }
         | RevealValidationEvidence { .. }
-        // Joining a place is a trust act, not a session act, so it sits at the
-        // structural floor beside gate management rather than in `Session`
-        // with `NewSession` and `SwitchSession`.
-        //
-        // Admission publishes this profile's Personae root into a foreign
-        // membership fold and seals durable group key material under it. A
-        // participant holding an ordinary `session` grant must not be able to
-        // federate the user with a community of its choosing, and no grant
-        // should be able to: this mirrors the calls plan's rule that accepting
-        // always requires a local gesture. Every admission check still runs
-        // afterwards; this only decides who may ask.
         | JoinPlace(_)
-        // The founding half of the vocabulary is the same trust act seen from
-        // the other side: founding, carding, offering, inviting and joining
-        // all decide WHICH community this profile's root appears in.
         | BeginFoundPlace
         | FoundPlace { .. }
         | BeginExportPlaceCard
@@ -347,10 +231,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::BeginProtectedSite {..})
         | Catalogue(SiteAction::BeginAdvertiseSite {..})
         | Catalogue(SiteAction::CommitSiteAdvertisement {..})
-        // Revoking decides who stays in the community, the same trust act.
         | RevokePlaceMember { .. }
-        // Leaving is still a host-owned session transition. A participant may not
-        // detach the user's place binding or tear down their live lanes.
         | LeavePlace
         | ReconnectPlace
         | RejoinPlace
@@ -362,13 +243,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | ReloadCommandPack { .. }
         | UnloadCommandPack { .. }
         | SetCommandPackLevel { .. }
-        // The whole ticket on the system clipboard is an exfiltration route
-        // out of the process. It stays beside the other place gestures.
         | CopyLocalRendezvous
         | CopyText(_)
-        // The person's own command menu. Dispatch is preselected for every
-        // participant, so a participant could otherwise rewrite what the
-        // palette keeps for them.
         | OmnibarToggleKeepRow(_)
         | OmnibarToggleKeepSelected
         | SetAnswerSelection { .. }
@@ -379,10 +255,6 @@ pub fn ring_of(action: &Action) -> Ring {
     }
 }
 
-/// May `subject` emit `action` under `authority`? The single deny point for
-/// the envelope lane: host-only refuses structurally, everything else asks
-/// the authority for the ring's path (write mode — an emission acts).
-/// The `Err` names the ring, so a denial is attributable by capability.
 pub fn emit_allowed(
     authority: &impl AuthorityProvider,
     subject: Subject,
@@ -390,9 +262,6 @@ pub fn emit_allowed(
 ) -> Result<(), String> {
     let ring = ring_of(action);
     let Some(cap) = ring.cap() else {
-        // One ring, two reasons. They deny identically, so the attribution
-        // belongs in the message rather than in a second enum variant that
-        // would behave the same. Split the ring only if the policies diverge.
         let what = match action {
             Action::OpenThemeWorkshop => "personal theme authoring",
             Action::OpenAlembicWorkshop => "retained-passage evidence workshop",
@@ -445,8 +314,6 @@ pub fn emit_allowed(
     }
 }
 
-/// Every ring, in privilege order (least first). Host-only is deliberately
-/// absent: it is not a choice a review can offer.
 pub const GRANTABLE_RINGS: [Ring; 6] = [
     Ring::Navigate,
     Ring::Panes,
@@ -456,10 +323,6 @@ pub const GRANTABLE_RINGS: [Ring; 6] = [
     Ring::Author,
 ];
 
-/// The interface-shaped names of the rings this subject's authority actually
-/// covers — the `caps.granted()` answer a component reads to skip a feature
-/// instead of emitting into a denial. The grant stays authoritative; this is
-/// the guest's read-only window onto it.
 pub fn granted_ring_names(authority: &impl AuthorityProvider, subject: Subject) -> Vec<String> {
     GRANTABLE_RINGS
         .iter()
@@ -471,21 +334,12 @@ pub fn granted_ring_names(authority: &impl AuthorityProvider, subject: Subject) 
         .collect()
 }
 
-/// An envelope that failed to become an action.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EnvelopeError {
-    /// No action by this name (or its payload shape is not yet decodable in
-    /// this build) — loud, never a silent drop.
     Unknown(String),
-    /// The name is known but the payload did not parse for it.
     Malformed(String),
 }
 
-/// Decode an emission envelope (`name` kebab-case, `payload` JSON, `""` for
-/// unit actions) into an [`Action`]. Decoding is NOT authority — a decoded
-/// host-only action still dies at [`emit_allowed`]; an undecodable name is a
-/// loud [`EnvelopeError::Unknown`]. The decodable set grows with need; the
-/// CLASSIFIER is what must stay total.
 pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeError> {
     fn field(payload: &str, key: &str) -> Result<serde_json::Value, EnvelopeError> {
         let value: serde_json::Value = serde_json::from_str(payload)
@@ -517,13 +371,11 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
     }
 
     Ok(match name {
-        // navigate
         "open-address" => Action::OpenAddress(string(payload, "url")?),
         "nav-back" => Action::NavBack,
         "nav-forward" => Action::NavForward,
         "reload" => Action::Reload,
         "stop" => Action::Stop,
-        // panes
         "new-window" => Action::NewWindow,
         "tear-out-active-pane" => Action::TearOutActivePane,
         "float-active-pane" => Action::FloatActivePane,
@@ -541,7 +393,6 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "new-tile" => Action::NewTile,
         "next-tile" => Action::NextTile,
         "previous-tile" => Action::PreviousTile,
-        // dispatch
         "reseed-layout" => Action::ReseedLayout,
         "fit-view" => Action::FitView,
         "toggle-isometric" => Action::ToggleIsometric,
@@ -554,7 +405,6 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "omnibar-insert" => Action::OmnibarInsert(string(payload, "text")?),
         "omnibar-commit" => Action::OmnibarCommit,
         "omnibar-close" => Action::OmnibarClose,
-        // session
         "save-session" => Action::SaveSession,
         "fork-node" => Action::ForkNode {
             member: member(payload)?,
@@ -575,7 +425,6 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "recover-session" => {
             Action::RecoverSession(crate::panes::SessionId::from_uuid(id(payload, "id")?))
         },
-        // host-only (decodable so the DENIAL is exact and attributable)
         "install-denizen" => Action::InstallDenizen {
             path: string(payload, "path")?,
         },

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeMap;
 
 use cambium::projection_table::{ProjectionTable, TableViewers};
@@ -55,7 +52,6 @@ impl RosterState {
             };
         }
         if let Some(table) = &mut projection.table {
-            // Leave space for the source control, tabs, caption, and status.
             let height = (self.viewport_h - 110.0 - table.header_height()).max(0.0);
             if table.viewport_height != height {
                 table.viewport_height = height;

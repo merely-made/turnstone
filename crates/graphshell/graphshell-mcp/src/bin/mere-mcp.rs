@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! `mere-mcp`: a stdio MCP server over one route of djinn's application door.
-//!
-//! ```text
-//! claude mcp add mere -- mere-mcp --app mcp.claude-code --route mere/main
-//! ```
-//!
-//! The server holds no key. It names itself with `--app`; djinn admits that id
-//! only for the routes its owner granted, and attributes accepted edits to the
-//! persona via that app. Standard output carries only MCP messages.
-
 use std::fs::File;
 use std::io::{self, BufReader};
 use std::process::ExitCode;
@@ -65,8 +49,6 @@ fn run() -> Result<(), String> {
     }
     let route = route.ok_or(format!("--route is required\n{USAGE}"))?;
     let route_id = AppRouteId::new(route.clone()).map_err(|error| error.to_string())?;
-    // The agent declares exactly the route it serves (capability door D27);
-    // the owner's grant for it decides.
     let declaration = ostiary::declaration::AppDeclaration {
         routes: vec![ostiary::declaration::NamePattern::exact(route_id.as_str())],
         ..Default::default()

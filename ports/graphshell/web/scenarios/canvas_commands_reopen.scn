@@ -1,5 +1,3 @@
-# Run in a NEW page load after canvas_commands.scn, on the same origin: the
-# kept command came back from the session, and is then removed again.
 assert title GRAPHSHELL H3 READY
 pointer down right 1000 150
 settle 1

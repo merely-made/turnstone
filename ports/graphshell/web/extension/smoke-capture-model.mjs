@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import "../extension/capture-model.js";
@@ -50,8 +44,6 @@ assert.deepEqual(
   "a replay with another title is a duplicate",
 );
 
-// A visit whose source facts conflict with its identity's first visit is
-// refused alone; the rest of the batch still merges.
 const visit = (id, change = {}) => ({ ...accepted, visit_id: id, at_ms: 100, ...change });
 const first = visit("a");
 const conflicting = visit("a", { url: "https://example.net/other" });
@@ -62,9 +54,6 @@ assert.deepEqual(batch.queue, [first, ...fresh], "the first visit stays and the 
 const twice = model.mergeQueue([], [first, conflicting]);
 assert.deepEqual(twice, { queue: [first], refused: [conflicting] }, "the earlier visit of a batch wins");
 
-// The conflict rule is the encounter ledger's: the fixture holds visit pairs
-// with the verdict `BrowserEncounterLedger::receive` gave them
-// (tests/capture_conflict_fixture.rs writes and checks it).
 const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/capture-conflicts.json", import.meta.url), "utf8"));
 assert.ok(fixture.length >= 10, "the fixture covers each source fact");
 for (const { name, first: prior, second, verdict } of fixture) {

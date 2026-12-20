@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use crate::research_search::{Member, Request};
 use eidetic_search::query::{
     Alias, ProducerKind, QueryMode, SearchQuery, SearchResult, SearchSettings, TagId,
@@ -222,7 +220,6 @@ impl Preferences {
     }
     pub fn save(&self, root: &std::path::Path) -> Result<(), String> {
         self.validate()?;
-        // Never replace a malformed or newer sidecar.
         Self::load(root)?;
         std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
         let temporary = root.join(format!(

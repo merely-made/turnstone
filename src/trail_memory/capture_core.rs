@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's side of the capture core promoted into `eidetic::capture`
-//! (memory-gates plan S6, D17): the Fleece annotator, the conversions between
-//! Turnstone's capture types and Eidetic's neutral ones, and the sync entry
-//! points the trail actor calls.
-//!
-//! Fleece sits above Eidetic, so Eidetic cannot name the annotation record;
-//! [`FleeceAnnotator`] is the seam it calls instead. Its `annotate` is pure,
-//! because the record's manifest id is its content hash and a retry has to
-//! land on the same address.
-
 use crate::action::StoredSourceDocument;
 use crate::research_storage::SourceReadError;
 use crate::source_capture::{CaptureRequest, DepositReceipt, SourceIdentity};
@@ -19,7 +6,6 @@ use eidetic::capture::{AcquisitionEvidence, CaptureError, SourceAnnotator};
 use eidetic::{Hash, ManifestId, Store, Timestamp};
 use gather::eidetic_bridge::{CaptureDomMode, CaptureEvidenceV1};
 
-/// Whether a response's media type is HTML.
 fn is_html(content_type: &str) -> bool {
     let essence = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     matches!(essence.as_str(), "text/html" | "application/xhtml+xml")
@@ -27,14 +13,10 @@ fn is_html(content_type: &str) -> bool {
 
 #[cfg(test)]
 thread_local! {
-    /// The Fleece release a test wants stamped into the record. The record
-    /// carries the release that wrote it, so tests that hold capture to frozen
-    /// bytes name the release those bytes were written by.
     pub(crate) static PINNED_FLEECE_VERSION: std::cell::Cell<Option<&'static str>> =
         const { std::cell::Cell::new(None) };
 }
 
-/// The annotation seam over `gather::FleeceAnnotationRecord`.
 pub(crate) struct FleeceAnnotator;
 
 #[async_trait::async_trait(?Send)]
@@ -50,8 +32,6 @@ impl SourceAnnotator for FleeceAnnotator {
             .effective_url
             .clone()
             .ok_or("sealed capture needs final URL")?;
-        // Only HTML goes through HTML capture: a page a mod parsed from other
-        // bytes is skipped, not annotated as if it were markup (mod projects D41).
         if document.content_type.as_deref().is_some_and(|ct| !is_html(ct)) {
             return Err("capture skipped: the body is not HTML".into());
         }
@@ -156,8 +136,6 @@ impl From<CaptureError> for SourceReadError {
     }
 }
 
-/// Eidetic's neutral document for a fetched one. `FetchedDocument` is a
-/// foreign type here, so this is a function rather than a `From`.
 pub(crate) fn neutral_document(document: &crate::content::FetchedDocument) -> core::FetchedDocument {
     core::FetchedDocument {
         bytes: document.bytes.clone(),
@@ -258,8 +236,6 @@ impl From<core::DepositReceipt> for DepositReceipt {
     }
 }
 
-/// Store the exact acquired bytes and the Fleece annotation that describes a
-/// canonical-text projection of them, in an unsealed store.
 pub(crate) fn capture_source_document_in(
     store: &mut dyn Store,
     document: &crate::content::FetchedDocument,
@@ -273,7 +249,6 @@ pub(crate) fn capture_source_document_in(
     .map_err(Into::into)
 }
 
-/// Admit only the exact locally addressed raw/annotation pair.
 pub(crate) fn verify_source_document_typed(
     store: &mut dyn Store,
     stored: &StoredSourceDocument,
@@ -286,7 +261,6 @@ pub(crate) fn verify_source_document_typed(
     .map_err(Into::into)
 }
 
-/// [`verify_source_document_typed`] with the error rendered to a string.
 pub(crate) fn verify_source_document(
     store: &mut dyn Store,
     stored: &StoredSourceDocument,

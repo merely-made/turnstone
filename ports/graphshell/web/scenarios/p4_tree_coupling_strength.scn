@@ -1,5 +1,3 @@
-# Fresh origin, product host, ?app=local&fixture=field-inspection&motion=normal.
-# Follow with the reopen page. This neutral fixture does not measure force effects.
 assert snap reduced-motion == false
 assert snap physics-paused == true
 click role:button Restore arrangement
@@ -58,7 +56,6 @@ click role:textbox Coupling strength
 input-text 0.125
 reveal role:button Preview coupling strength
 click role:button Preview coupling strength
-# Inspecting another field never retargets the open strength draft.
 reveal role:button Inspect field: Region overlap
 click role:button Inspect field: Region overlap
 assert snap field-inspector-id == 00000000-0000-0000-0000-000000000066

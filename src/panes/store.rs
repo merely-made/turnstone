@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Versioned shared-Workspace sidecars beside graph.json. The frame.json and
-//! windows.json before them are refused by name when nothing replaced them.
-
 #[cfg(test)]
 use std::fs;
 use std::io;
@@ -14,7 +5,6 @@ use std::path::{Path, PathBuf};
 
 use crate::panes::FrisketLayout;
 
-/// The primary layout.
 pub const FRAME_FILE: &str = "workspace.json";
 const OLD_FRAME_FILE: &str = "frame.json";
 pub const WINDOWS_FILE: &str = "window-workspaces.json";
@@ -22,8 +12,6 @@ const OLD_WINDOWS_FILE: &str = "windows.json";
 
 use super::workspace_store::{invalid, load, refuse_old_form, write};
 
-/// Panes saved in a form this build does not read. Opening without them would
-/// start on the default panes, and the next save would lose the old ones.
 pub fn refuse_old_panes(session_dir: &Path) -> Result<(), String> {
     refuse_old_form(session_dir, FRAME_FILE, OLD_FRAME_FILE)?;
     refuse_old_form(session_dir, WINDOWS_FILE, OLD_WINDOWS_FILE)
@@ -141,7 +129,6 @@ mod tests {
         for tag in ["Steward", "Apparatus"] {
             assert!(serde_json::from_value::<PaneContent>(tag.into()).is_err());
         }
-        // A kind no build registers stays itself; it is not turned into another pane.
         for kind in ["turnstone.steward", "turnstone.apparatus"] {
             let saved = serde_json::json!({ "Registered": kind });
             let content: PaneContent = serde_json::from_value(saved).unwrap();

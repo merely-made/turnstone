@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// One signed delegation admitting `subject` to both Commons domains.
-///
-/// Deterministic in its nonce, so a caller can recompute the certificate id
-/// later to revoke it without having retained the certificate.
 pub fn place_delegation(
     issuer: &dyn IdentityProvider,
     moot: [u8; 32],

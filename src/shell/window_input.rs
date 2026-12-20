@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Native input seams shared with the host's deterministic input fixtures.
 use super::content_pool::ContentKey;
 use crate::surface::{FocusTarget, Surface, SurfaceId, SurfaceKind};
 use inker::{
@@ -11,9 +8,6 @@ use std::collections::HashMap;
 
 pub(super) type Pool = PeltControllerPool<ContentKey, SurfaceId, netrender::Scene>;
 
-/// OS IME admission follows the live retained editor in this window. A hidden
-/// placement, a different window or a browser without retained composition
-/// cannot inherit another document's editable focus.
 pub(super) fn document_accepts_ime(pool: &Pool, focus: FocusTarget, window: u64) -> bool {
     let FocusTarget::Content { node, appearance } = focus else {
         return false;
@@ -35,9 +29,6 @@ pub(super) fn document_accepts_ime(pool: &Pool, focus: FocusTarget, window: u64)
             .is_some_and(|controller| controller.session().editable_focus())
 }
 
-/// Current published caret, mapped once from producer logical viewport to this
-/// native window's physical coordinates. Placement custody rejects geometry
-/// from another appearance, hidden receiver, replacement or window.
 pub(super) fn document_text_input_area(
     pool: &Pool,
     focus: FocusTarget,
@@ -170,7 +161,6 @@ impl TouchInput {
             }
             contact
         };
-        // Placements are in layout pixels; the contact is physical.
         let scale = pool
             .captured_placement(contact.pointer_id)
             .or(hit_id.as_ref())
@@ -194,18 +184,14 @@ impl TouchInput {
         effect.handled
     }
 
-    /// Actual native UA touch admission gate, before placement/receiver work.
     pub(super) fn reject_modal(&mut self, pool: &mut Pool, window: u64, open: bool) -> bool {
         if !open {
             return false;
         }
-        // A held prompt rejects page activation but must still retire the
-        // interrupted window's contacts, including physical Up/Cancel.
         self.cancel_window(pool, window);
         true
     }
 
-    /// Retire only this native window's pointers, preserving logical focus.
     pub(super) fn cancel_window(&mut self, pool: &mut Pool, window: u64) {
         pool.cancel_window_pointers(window);
         self.contacts.retain(|(source, _), _| *source != window);
@@ -265,8 +251,6 @@ pub(super) fn captured_mouse(pool: &Pool) -> Option<SurfaceId> {
     pool.captured_placement(1).copied()
 }
 
-/// A current retained mouse receiver in the event's own native window.
-/// This is independent of whether the new coordinates have a fresh plan hit.
 pub(super) fn captured_content_hit(
     pool: &Pool,
     window: u64,
@@ -294,7 +278,6 @@ pub(super) fn captured_content_hit(
     })
 }
 
-/// Resolve an admitted content press after current placements are revalidated.
 pub(super) fn content_press_target(
     focus: &mut FocusTarget,
     pool: &Pool,
@@ -312,7 +295,6 @@ pub(super) fn content_press_target(
     hit
 }
 
-/// The shared native button boundary and its optional content admission.
 pub(super) fn native_mouse_input(
     pool: &mut Pool,
     window_buttons: &mut HashMap<u64, PointerButtons>,
@@ -323,8 +305,6 @@ pub(super) fn native_mouse_input(
     button: Option<inker::MouseButton>,
     modifiers: KeyboardModifiers,
 ) -> Option<(ContentKey, PeltHostEffect)> {
-    // Capture retirement sends pool Cancel, not a physical button release.
-    // Record native Down/Up even when this event has no content admission.
     if matches!(phase, PointerPhase::Down | PointerPhase::Up) {
         let previous = window_buttons
             .get(&window)
@@ -356,8 +336,6 @@ pub(super) fn content_mouse_input(
     modifiers: KeyboardModifiers,
 ) -> Option<(ContentKey, PeltHostEffect)> {
     let appearance = appearance?;
-    // Pool custody may outlive a new host hit. Name the actual captured
-    // receiver when returning its navigation/submission effects.
     let appearance = captured_mouse(pool).unwrap_or(appearance);
     let placement = pool.placement(&appearance).cloned()?;
     if placement.window != window {
@@ -370,7 +348,6 @@ pub(super) fn content_mouse_input(
     let event = super::input::mouse_pointer_event(
         position.x, position.y, phase, button, buttons, modifiers,
     );
-    // The pool's placements are in layout pixels; the position is physical.
     let mut input = PeltInput::Pointer(event);
     input.to_layout(placement.scale_factor);
     let effect = pool.input_at(window, input);

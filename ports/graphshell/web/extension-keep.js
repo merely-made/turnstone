@@ -1,19 +1,4 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The "Page text" control of the extension's workspace: whether the text of
-// pages the person loads is kept, its permission, and its state. It is
-// separate from live remembering (the History panel). The worker queues
-// extracted text; the writer view hands it to the Rust app (event detail
-// `keep`) and acknowledges it only after the app has recorded it into
-// Eidetic's PageTextStore.
-
 const extensionApi = globalThis.browser ?? globalThis.chrome;
-// Reading a loaded page needs on-demand injection and access to its site.
-// Both are optional and asked for only when the person turns this on.
 const ACCESS = { permissions: ["scripting"], origins: ["<all_urls>"] };
 const SIZES = [32 * 1024, 128 * 1024, 256 * 1024];
 
@@ -31,7 +16,6 @@ function megabytes(bytes) {
   return `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
 }
 
-// Browser persistence state and quota, as the browser reports them.
 async function showStorage() {
   const line = node("#keep-storage");
   if (!line) return;
@@ -118,7 +102,6 @@ async function saveSize() {
   setStatus("Size limit saved. It applies to pages loaded from now on.");
 }
 
-// Wire the panel and hand the Rust app what was queued while no view was open.
 export async function prepareKeep(sendMessage) {
   send = sendMessage;
   const panel = node("#keep-panel");
@@ -136,7 +119,6 @@ export async function prepareKeep(sendMessage) {
   return { keys: pulled.keys };
 }
 
-// The next delivery for a live batch, or null when none is waiting.
 export async function pullKeep() {
   const status = await send({ type: "keep.status" });
   if (!(status.policy.enabled && status.permission) || status.queued === 0) return null;
@@ -144,8 +126,6 @@ export async function pullKeep() {
   return pulled.pages.length ? pulled : null;
 }
 
-// Acknowledge a delivery from the counts the app exposed on the root, or
-// record its failure so the person sees why the pages are still waiting.
 export async function finishKeep(keys, counts, prefix) {
   if (keys.length === 0) return { failed: false };
   const error = counts[`${prefix}Error`];

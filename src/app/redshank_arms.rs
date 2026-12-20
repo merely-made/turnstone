@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Redshank's episode tiles, where they meet Turnstone's graph.
-//!
-//! The listening authority itself is [`crate::redshank_host`]; this file owns
-//! only what belongs to `App`: routing an enclosure to a tile, applying the
-//! dock's commands, and projecting one library item, its progress, and its
-//! notes into the graph so they reopen after a restart.
-
 use periplus::FacetId;
 use redshank_model::ItemId;
 use redshank_surfaces::{CompactCommand, CompactPlayerState};
@@ -27,19 +14,13 @@ use super::App;
 #[path = "redshank_notes.rs"]
 mod notes;
 
-/// The tag an episode note node carries, beside `feed-entry` and `unread` on
-/// the episode itself.
 pub const REDSHANK_NOTE_TAG: &str = "redshank-note";
 
-/// One note's stable graph address. The node is durable session-graph state,
-/// so a restart finds it without reattaching anything.
 pub fn note_address(id: &redshank_model::AnnotationId) -> String {
     format!("mere://redshank/note/{}", id.0)
 }
 
 impl App {
-    /// Open one podcast episode as a Redshank tile: the library item, the
-    /// selection, the pane, and the graph association, in that order.
     pub fn open_redshank_episode(&mut self, payload: RedshankEpisodeSourceV1) -> Vec<Effect> {
         let item = payload.item_id();
         let outcome = self.redshank.open_item(payload.library_item());
@@ -55,7 +36,6 @@ impl App {
         effects
     }
 
-    /// Apply the commands the mounted docks issued this frame.
     pub fn apply_redshank_commands(
         &mut self,
         commands: Vec<(ItemId, CompactCommand)>,
@@ -73,7 +53,6 @@ impl App {
         effects
     }
 
-    /// Persist and project whatever one host command changed.
     fn fold_redshank_outcome(&mut self, item: &ItemId, outcome: HostOutcome) -> Vec<Effect> {
         if let Some(notice) = outcome.notice {
             self.events
@@ -91,8 +70,6 @@ impl App {
         effects
     }
 
-    /// Record where playback reached and keep the member's progress field in
-    /// step. Runs on the host's clock tick, beside the feed schedules.
     pub fn redshank_tick(&mut self, now_ms: u64) -> Vec<Effect> {
         if !self.redshank.record_progress(now_ms) {
             return Vec::new();
@@ -107,22 +84,14 @@ impl App {
         vec![Effect::SaveSession, Effect::Redraw]
     }
 
-    /// What a mounted dock should show for `item` right now.
     pub fn redshank_projection(&self, item: &ItemId) -> CompactPlayerState {
         self.redshank.project(item)
     }
 
-    /// The graph member an episode projects to: the association this session
-    /// already made, or the one recorded on a member's progress field (which
-    /// is how it survives a restart).
     pub fn redshank_member(&self, item: &ItemId) -> Option<Uuid> {
         if let Some(member) = self.redshank_members.get(item) {
             return Some(*member);
         }
-        // Node fields are derived and are not written to the session graph, so
-        // the durable association is the pair of stores that ARE: the library
-        // item names its feed and GUID, and the feed store names the member
-        // it bound. Re-minted on adoption, never repaired.
         let redshank_model::LibraryItem::FeedEpisode { feed_url, guid, .. } =
             self.redshank.model().library.get(item)?
         else {
@@ -131,11 +100,6 @@ impl App {
         self.feeds.episode_member(feed_url, guid)
     }
 
-    /// Re-mint the derived Redshank node fields for this session.
-    ///
-    /// Progress and note anchors are inspector fields over durable model
-    /// truth; a reopened session rebuilds them rather than reading them back
-    /// out of the graph.
     pub(super) fn reconcile_redshank_fields(&mut self) {
         let items: Vec<ItemId> = self.redshank.model().library.keys().cloned().collect();
         for item in items {
@@ -157,7 +121,6 @@ impl App {
         }
     }
 
-    /// Write the episode's progress onto its member as an inspectable field.
     fn write_redshank_progress(&mut self, item: &ItemId, member: Uuid) {
         let progress = self.redshank.model().progress.get(item).cloned();
         let value = json!({
@@ -188,7 +151,6 @@ impl App {
         }
     }
 
-    /// Project one timed note as a graph node hanging off its episode.
     fn project_redshank_note(&mut self, item: &ItemId, id: &redshank_model::AnnotationId) {
         let Some(note) = self.redshank.annotation(id).cloned() else {
             return;
@@ -241,11 +203,6 @@ impl App {
         }
     }
 
-    /// The one decision point: does this address open as a listening tile?
-    ///
-    /// An enclosure named by a subscribed feed entry wins first, because it
-    /// carries the show, the GUID, and the artwork. A bare audio address
-    /// still opens the dock, anchored on the address itself.
     pub(crate) fn redshank_episode_for_address(
         &self,
         url: &str,
@@ -283,8 +240,6 @@ impl App {
     }
 }
 
-/// A note's node title: its first line, elided, with the anchor in front so
-/// the graph reads in source time.
 fn note_title(plain_text: &str, offset_ms: u64) -> String {
     let seconds = offset_ms / 1000;
     let stamp = format!("{}:{:02}", seconds / 60, seconds % 60);
@@ -328,16 +283,12 @@ mod tests {
         std::env::temp_dir().join(format!("turnstone-redshank-{}", uuid::Uuid::new_v4()))
     }
 
-    /// An app on `root`/`session` with one subscribed feed and its episode.
     pub(super) fn subscribed(root: &Path, session: SessionId) -> App {
         let mut app = App::test_stub();
         app.data_root = root.to_path_buf();
         std::fs::create_dir_all(crate::session::session_dir(root, session)).unwrap();
         app.adopt_session(session);
         app.now_ms = Some(1_000);
-        // Visited directly on the active canvas rather than through the
-        // omnibar: an adopted session installs its own pane selection, so
-        // `OpenAddress` would leave the node in a pane the test cannot name.
         let key = app.graph_runtimes.visit(FEED);
         let source = app.graph_runtimes.graph().get_node(key).unwrap().id;
         app.feeds
@@ -382,15 +333,12 @@ mod tests {
         let mut app = subscribed(&root, SessionId::new());
         assert_eq!(episode_panes(&app), 0);
 
-        // The entry's own page routes to the tile, because the feed says it
-        // carries playable audio.
         app.update(Action::OpenAddress(PAGE.to_string()));
         assert_eq!(episode_panes(&app), 1);
         let item = crate::redshank_episode_surface::item_id(FEED, "episode-1");
         assert!(app.redshank.model().library.contains_key(&item));
         assert_eq!(app.redshank.selected(), Some(&item));
 
-        // A bare audio address opens the tile too, anchored on itself.
         let mut bare = App::test_stub();
         bare.data_root = scratch_root();
         bare.update(Action::OpenAddress(
@@ -398,7 +346,6 @@ mod tests {
         ));
         assert_eq!(episode_panes(&bare), 1);
 
-        // A page that is not audio still opens the reader.
         let mut reader = App::test_stub();
         reader.data_root = scratch_root();
         reader.update(Action::OpenAddress(
@@ -419,7 +366,6 @@ mod tests {
         app.update(Action::OpenAddress(PAGE.to_string()));
         let member = app.redshank_member(&item).expect("the episode's member");
 
-        // Begin freezes the actual target the editor must return on save.
         app.apply_redshank_commands(vec![(item.clone(), CompactCommand::BeginTextNote)]);
         assert_eq!(
             app.redshank
@@ -483,7 +429,6 @@ mod tests {
             Some(item.0.as_str())
         );
 
-        // Restart: the session graph and the listening model are both durable.
         if let Err(error) = app.persist_owned_graph() {
             tracing::warn!(%error, "listening graph checkpoint was refused");
         }
@@ -513,8 +458,6 @@ mod tests {
             Some("Marsh at dawn")
         );
         assert_eq!(reopened.redshank_member(&item), Some(member));
-        // The derived fields are re-minted on adoption, so the inspector
-        // shows the reopened note's anchor and the episode's progress again.
         assert!(
             reopened
                 .graph_runtimes

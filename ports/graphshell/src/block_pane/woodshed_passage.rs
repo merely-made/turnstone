@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Opt-in N2 fixture shared by the desktop and web block panes.
-
 use super::{
     Child, Document, Pane, PaneHost, action, button, el, source_revision, toolbar, workspace,
 };

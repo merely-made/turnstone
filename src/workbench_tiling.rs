@@ -1,62 +1,29 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Workbench geometry: platen's `TreeGeometry` walked into pixel rects within
-//! the Workbench pane (rung 5 slice E, option (b): the cambium path).
-//!
-//! `platen::Workbench` owns the tiling MODEL (the split tree of tab-stacks,
-//! the active tab per stack, every mutator) and is deliberately geometry-free:
-//! fractions, never rects. This module is the host-side geometry, the same
-//! role `pane.rs` plays for frisket: walk the canonical `TreeGeometry` (the
-//! persistence pair's layout half, derived from the live tree by
-//! `to_arrangement`) into placed cells and the divider bands between split
-//! children.
-//!
-//! Pure: a function of the geometry and the pane's area. No platen mutation —
-//! the model's ops are platen's own; this only reads. Splits here are N-ary
-//! (platen's `children: Vec<TreeBranch>`), unlike frisket's binary tree, so a
-//! divider band sits between each adjacent pair and a drag re-weights exactly
-//! that pair (the others keep their shares).
-
 use platen::{Axis, TreeGeometry};
 use uuid::Uuid;
 
 use crate::surface::Rect;
 
-/// The painted seam shares the outer frame's hairline width.
 pub const WB_SEAM: f32 = crate::pane::DIVIDER_WIDTH;
 
-/// One placed cell: a tab-stack at its rect. The tab bar occupies the top
-/// `ui::TABLIST_HEIGHT` of `rect`; [`CellPlacement::body`] is what remains.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellPlacement {
     pub chrome_scale: f32,
     pub reading_toolbar_height: f32,
     pub tab_edge: crate::chrome_layout::TabEdge,
     pub tab_policy: cambium::TabStripPolicy,
-    /// The stack's members in tab order.
     pub members: Vec<Uuid>,
-    /// Index of the active (visible) tab.
     pub active: usize,
-    /// The whole cell, tab bar included, pane-local.
     pub rect: Rect,
-    /// Path from the root to this leaf (the child index taken at each split
-    /// level — platen's `split_fractions` path vocabulary).
     pub path: Vec<usize>,
 }
 
 impl CellPlacement {
-    /// The active member, when the stack is non-empty.
     pub fn active_member(&self) -> Option<Uuid> {
         self.members
             .get(self.active.min(self.members.len().saturating_sub(1)))
             .copied()
     }
 
-    /// The cell's body rect (below the tab bar), pane-local.
     pub fn toolbar_rect(&self) -> Rect {
         let rect = self.stack_body();
         Rect::new(
@@ -134,28 +101,17 @@ impl CellPlacement {
     }
 }
 
-/// One divider band between two adjacent children of an N-ary split. Carries
-/// what a drag needs: the split's path (to aim `set_split_fractions`), which
-/// pair it re-weights, the pair's fractions, and the split's own rect (to turn
-/// a pointer point into new fractions).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WbDivider {
-    /// Walk-order index (the surface/input key for this band).
     pub index: u32,
-    /// The band itself, pane-local.
     pub rect: Rect,
-    /// The split's container rect, pane-local.
     pub area: Rect,
-    /// Path from the root to the SPLIT node.
     pub path: Vec<usize>,
-    /// The band sits between children `pair` and `pair + 1`.
     pub pair: usize,
     pub axis: Axis,
-    /// ALL the split's fractions (a drag rewrites the pair, keeps the rest).
     pub fractions: Vec<f32>,
 }
 
-/// A walked workbench: the cells and the seams between them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WorkbenchTiling {
     pub cells: Vec<CellPlacement>,
@@ -163,12 +119,10 @@ pub struct WorkbenchTiling {
 }
 
 impl WorkbenchTiling {
-    /// The cell containing pane-local `(x, y)`, if any.
     pub fn cell_at(&self, x: f32, y: f32) -> Option<&CellPlacement> {
         self.cells.iter().find(|c| c.rect.contains(x, y))
     }
 
-    /// The generous resize target around the painted divider, pane-local.
     pub fn divider_at(&self, x: f32, y: f32) -> Option<&WbDivider> {
         self.dividers.iter().rev().find(|d| {
             d.area.contains(x, y)
@@ -177,8 +131,6 @@ impl WorkbenchTiling {
     }
 }
 
-/// Walk `geom` into placed cells within `area` (pane-local coordinates).
-/// `None` (an empty workbench) yields an empty tiling.
 pub fn place_workbench(geom: Option<&TreeGeometry>, area: Rect) -> WorkbenchTiling {
     place_workbench_at(geom, area, crate::chrome_layout::TabEdge::Top)
 }
@@ -198,7 +150,6 @@ pub fn place_workbench_at(
     out
 }
 
-/// One geometry path for painted controls, document holes and input planning.
 pub(crate) fn place_reading_workbench(
     app: &crate::app::App,
     pane: crate::panes::PaneId,
@@ -256,8 +207,6 @@ fn walk(node: &TreeGeometry, area: Rect, path: &mut Vec<usize>, out: &mut Workbe
             if children.is_empty() {
                 return;
             }
-            // Normalize the fractions defensively (sanitize() promises a sum of
-            // 1, but a walked frame must never divide by drift).
             let sum: f32 = children.iter().map(|b| b.fraction.max(0.0)).sum();
             let fractions: Vec<f32> = if sum > 0.0 {
                 children.iter().map(|b| b.fraction.max(0.0) / sum).collect()
@@ -274,7 +223,6 @@ fn walk(node: &TreeGeometry, area: Rect, path: &mut Vec<usize>, out: &mut Workbe
                 Axis::Column => area.y,
             };
             for (i, (branch, frac)) in children.iter().zip(&fractions).enumerate() {
-                // Round each child's span so cells and seams tile exactly.
                 let end = match axis {
                     Axis::Row => area.x + area.w,
                     Axis::Column => area.y + area.h,
@@ -313,13 +261,6 @@ fn walk(node: &TreeGeometry, area: Rect, path: &mut Vec<usize>, out: &mut Workbe
     }
 }
 
-/// The action a workbench tab drop resolves to, from WHERE in the target cell
-/// it released. A body edge band (the outer quarter on each side) splits: out
-/// of its OWN cell when the drop cell already holds the dragged tab
-/// (platen's `split_out`), beside the target otherwise (`split_beside_axis`).
-/// The tab bar or the body's centre stacks into a DIFFERENT cell; on the own
-/// cell it is no drop at all (`None` — the shell treats it as a click). Pure,
-/// so the zones are testable; the shell calls it at the tab gesture's release.
 pub fn wb_drop_action(
     dragged: Uuid,
     target: Uuid,
@@ -364,9 +305,6 @@ pub fn wb_drop_action(
     }
 }
 
-/// New fractions for a divider drag: the pointer at pane-local `(x, y)` moves
-/// `div`'s pair boundary; the pair re-weights (each side clamped to a minimum
-/// share so neither collapses), every other child keeps its fraction.
 pub fn drag_fractions(div: &WbDivider, x: f32, y: f32) -> Vec<f32> {
     let n = div.fractions.len();
     let seams = WB_SEAM * (n.saturating_sub(1)) as f32;
@@ -374,19 +312,14 @@ pub fn drag_fractions(div: &WbDivider, x: f32, y: f32) -> Vec<f32> {
         Axis::Row => ((div.area.w - seams).max(1.0), div.area.x),
         Axis::Column => ((div.area.h - seams).max(1.0), div.area.y),
     };
-    // The boundary's position along the axis, in content (seam-less) space:
-    // the spans of the children before the pair, plus the pointer's offset
-    // into the pair's combined span.
     let before: f32 = div.fractions[..div.pair].iter().sum();
     let pair_total = div.fractions[div.pair] + div.fractions[div.pair + 1];
     let pointer = match div.axis {
         Axis::Row => x,
         Axis::Column => y,
     };
-    // Subtract the seams before this boundary to land in content space.
     let content_pos = (pointer - origin) - WB_SEAM * div.pair as f32;
     let mut first = content_pos / along - before;
-    // Clamp: neither side of the pair below 10% of the pair's own share.
     let min = pair_total * 0.1;
     first = first.clamp(min, pair_total - min);
     let mut out = div.fractions.clone();

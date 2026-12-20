@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graphshell's host appearance, separate from graph truth and a projection's
-//! authored `appearance`. Tabard owns definitions, validation and derivation;
-//! the application owns its preference record and its visual role mapping.
-
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -19,15 +9,10 @@ use tabard::{ResolvedThemeChoice, Theme, ThemePresentation, resolve_theme_choice
 pub const APPEARANCE_STORAGE_KEY: &str = "graphshell.application.appearance.v1";
 pub const MAX_APPEARANCE_BYTES: usize = 1_048_576;
 
-/// Graphshell's first-run theme: the Graphshell night seed set in dark mode,
-/// which derives within a step of the palette `styles.css` hard-coded
-/// (Merely design system, 2026-10-16). The person's stored choice wins.
 pub fn default_choice() -> ThemeChoice {
     ThemeChoice::new(THEME_ID_GRAPHSHELL_NIGHT, Some(Mode::Dark))
 }
 
-/// Host settings envelope; every member of `themes` remains the existing
-/// portable Tabard definition rather than a second theme format.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AppearanceDocument {
@@ -88,8 +73,6 @@ impl Appearance {
                     theme.id
                 ));
             }
-            // Reuse portable intake validation, including nonfinite harmony
-            // offsets and valid attached mode-sheet keys.
             let validated = tabard::portable::parse_theme_json(
                 &tabard::portable::theme_json(theme).map_err(|error| error.to_string())?,
             )
@@ -119,8 +102,6 @@ impl Appearance {
     pub fn resolved(&self) -> &ResolvedThemeChoice {
         &self.resolved
     }
-    /// The theme's authored font-role custom properties, for surfaces that
-    /// keep their own document; empty when the theme authors none.
     pub fn font_roles(&self) -> String {
         self.resolved.theme.typography.css_property_declarations()
     }
@@ -178,17 +159,12 @@ impl Appearance {
 
     fn from_explicit_choice(document: AppearanceDocument) -> Result<Self, String> {
         let mut candidate = Self::from_document(document)?;
-        // An explicit selection of a new definition chooses its supported
-        // default when the previous custom mode does not exist there. Stored
-        // unresolved choices remain untouched by `from_document`/`from_json`.
         candidate.document.choice = candidate.resolved.resolved.clone();
         candidate.resolved = resolve_theme_choice(&candidate.registry, &candidate.document.choice)
             .map_err(|error| error.to_string())?;
         Ok(candidate)
     }
 
-    /// Commit only after the application's independent settings store accepts
-    /// the bytes. Browser storage failure leaves the valid preference intact.
     pub fn accept(
         &mut self,
         candidate: Self,
@@ -199,9 +175,6 @@ impl Appearance {
         Ok(())
     }
 
-    /// Default roles support omitted authored properties; the exact authored
-    /// rules are appended last and remain authoritative. Those defaults are
-    /// the shared built-in, never a claimed derivation of arbitrary CSS.
     pub fn stylesheet(&self) -> String {
         tabard::presentation_stylesheet(
             &self.resolved.presentation,
@@ -212,8 +185,6 @@ impl Appearance {
     }
 }
 
-/// Product roles shared by both Graphshell browser compositions. Their
-/// structural layout remains owned by each existing application stylesheet.
 pub const ROLE_STYLESHEET: &str = r#"
 :root { --gs-canvas-background:var(--tabard-color-bg); --gs-canvas-edge:var(--tabard-color-text-dim); }
 .shell, main { color:var(--tabard-color-text); }

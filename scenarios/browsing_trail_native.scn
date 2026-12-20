@@ -1,7 +1,3 @@
-# Serve fixtures/browsing_trail at TRAIL_FIXTURE_BASE; use a fresh profile.
-# First run a calibration capture in a separate profile; set TRAIL_LINK_X/Y
-# before launch because the scenario expands all variables when it is loaded.
-# The wait-file marks when the full run is ready to continue.
 settle 30
 key escape
 open ${TRAIL_FIXTURE_BASE}/a.html

@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Identity, clock, and the grant this rehearsal mints for itself.
-//!
-//! ## The rehearsal shortcut, stated plainly
-//!
-//! Both sides derive the owner keypair from `G5_OWNER`, so the connecting side
-//! mints its own grant. A real deployment issues that certificate out of band
-//! and the viewer never holds the owner key. What this proves is the transport,
-//! admission, session-loop, and revocation path across two machines; it does
-//! not prove anything about how a grant is distributed. `--revoked` stays
-//! honest either way: revocation is by certificate id, so the server's refusal
-//! is the same one a real owner would cause.
-
 use personae::delegation::Issue;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -49,7 +31,6 @@ pub(crate) fn profile() -> ProfileRef {
     }
 }
 
-/// The grant the owner issues for projections on `network`.
 pub(crate) fn grant(
     owner: &InMemoryProvider,
     subject: [u8; 32],
@@ -68,12 +49,6 @@ pub(crate) fn grant(
                 path_prefix: PROJECTION_SERVICE.into(),
                 actions: [CONNECT_ACTION.to_string()].into_iter().collect(),
             },
-            // Back-dated a minute, and `not_before` matches `issued_at`
-            // because the rule is `issued_at <= not_before`. The minute is
-            // for clock skew: these two processes are on different machines
-            // and the responder judges validity by *its* clock, so a
-            // certificate stamped "valid from now" by a client whose clock
-            // runs slightly ahead is not yet valid to the server.
             now_ms().saturating_sub(60_000),
             now_ms().saturating_sub(60_000),
             Some(expires_at_ms),
@@ -84,12 +59,6 @@ pub(crate) fn grant(
     .expect("issue certificate")
 }
 
-/// The carrier and the Personae identity must be the same key.
-///
-/// D6 requires the claimed subject to *be* the peer the carrier authenticated,
-/// and the proof binding is derived from that identity on both sides. If these
-/// two ever diverge the failure surfaces far away, as `SessionProofInvalid`
-/// during admission, so it is asserted here where the cause is visible.
 pub(crate) fn assert_same_key(
     carrier: &IrohOverlay,
     me: &InMemoryProvider,

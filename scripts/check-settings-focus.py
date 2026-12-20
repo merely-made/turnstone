@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Check the keyboard focus path that scenarios/settings_focus.scn recorded.
-
-The scenario writes one redacted-tree snapshot per key press (f00..f19 for the forward
-Tab walk, b01..b03 for the Shift+Tab walk back). It must run with
-TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT=1 so labels are present. Pass the capture directory.
-
-Checks (all must hold):
-  * every snapshot's focus_node_id resolves to a published node;
-  * the forward walk visits exactly FORWARD_ORDER, then wraps to its first stop;
-  * Shift+Tab walks the same nodes backwards (by node id);
-  * every focus stop is on a Settings control (not the window or the outer chrome);
-  * focus stops whose node advertises no Focus action are printed as WARN (Undo, Redo and
-    Save arrangement are disabled at rest; the Switch advertises no Click or Focus either,
-    so this is not a reliable disabled test). --strict-focus-action makes them failures.
-"""
 import argparse
 import json
 import sys

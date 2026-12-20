@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlaceStanding {
-    /// The status row naming a withdrawal, if there is one.
     pub fn status_line(self) -> Option<String> {
         match self {
             Self::Member => None,
@@ -14,7 +10,6 @@ impl PlaceStanding {
         }
     }
 
-    /// Why a write or dial is refused, as a clause.
     pub fn refusal(self) -> Option<String> {
         match self {
             Self::Member => None,

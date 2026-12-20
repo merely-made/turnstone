@@ -1,4 +1,3 @@
-# One-shot recovery of existing positions on grouped-dataset.html.
 assert snap ready == true
 settle 3
 assert snap dataset == loaded

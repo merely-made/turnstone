@@ -1,4 +1,3 @@
-# Fresh qualification origin. Full written-tempo range, then normal save/reopen.
 click role:button Panes
 click role:button Graph controls
 reveal role:button Editable document

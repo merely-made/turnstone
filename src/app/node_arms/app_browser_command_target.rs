@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -15,8 +12,6 @@ impl App {
             .is_some_and(|facts| facts.engine == inker::routing::ENGINE_SCRYING_WEB))
     }
 
-    /// Browser commands follow the active pane's published member. The graph
-    /// cursor remains the fallback when no pane supplies a member.
     pub(crate) fn browser_command_target(&self) -> Option<(Uuid, String)> {
         let content_member = match self.focus {
             FocusTarget::Content { node, .. } => Some(node),
@@ -75,8 +70,6 @@ impl App {
             .is_some_and(|canvas| canvas.member_can_forward(node))
     }
 
-    /// Durable Keep belongs to one Surface. Showing the same Resource does
-    /// not transfer another view's retention choice.
     pub(crate) fn node_is_kept(&self, member: Uuid) -> bool {
         self.graph_runtimes
             .graph_containing_member(member)
@@ -90,9 +83,6 @@ impl App {
             })
     }
 
-    /// Promote one captured member into durable kept state. Idempotence makes
-    /// repeated UI or automation delivery harmless. Release belongs to the
-    /// retention-policy lane rather than being an accidental toggle here.
     pub(in super::super) fn keep_node(&mut self, member: Uuid) -> Vec<Effect> {
         if self.node_is_kept(member) {
             return vec![Effect::Redraw];
@@ -126,21 +116,10 @@ impl App {
     }
 
     pub(in super::super) fn delete_focused_node(&mut self) -> Vec<Effect> {
-        // Build the bin record off the LIVING node (identity, url,
-        // title, tags — everything recovery restores), then drop the
-        // node and reap what hung off it: the live content session
-        // and any workbench tile. The record stages through the bin
-        // port (Effect::RecordDeleted); the actor answers with the
-        // refreshed list, so `removed` mirrors the store, never a
-        // hand-kept copy.
         let record = self.graph_runtimes.focused_member().and_then(|m| {
             let graph = self.graph_runtimes.graph();
             let (key, node) = graph.get_node_by_id(m)?;
             let title = node.title.trim();
-            // The node's whole character rides the tombstone: its
-            // borne world (by id) and its facet bundle, so recovery
-            // restores residency/arrangement/web state, not just
-            // identity.
             let facets = self.graph_runtimes.facets().facets_of(&m).map(|f| {
                 serde_json::Value::Object(
                     f.iter()
@@ -167,9 +146,6 @@ impl App {
             return vec![Effect::Redraw];
         };
         let feed_entries = self.feeds.entry_members(record.node_id);
-        // Archive-never-orphan: the world's file moves to the archive
-        // slot BEFORE the bearing node leaves; a failed archive
-        // aborts the delete (the node stays, nothing is lost).
         if let Some(log_id) = &record.nested
             && let Err(err) = crate::denizen::archive_world(&self.session_dir(), log_id)
         {
@@ -177,7 +153,6 @@ impl App {
             return vec![Effect::Redraw];
         }
         let Some(member) = self.graph_runtimes.remove_focused() else {
-            // The node did not leave after all: put the world back.
             if let Some(log_id) = &record.nested {
                 let _ = crate::denizen::unarchive_world(&self.session_dir(), log_id);
             }
@@ -197,8 +172,6 @@ impl App {
                 );
             }
         }
-        // The record is the archive now: the live facets go, and a
-        // participant's runtime entry goes with its node.
         if self.denizens.residents.remove(&member).is_some() {
             let sdir = self.session_dir();
             self.denizens = crate::denizen::rebuild(
@@ -222,17 +195,9 @@ impl App {
     }
 
     pub(in super::super) fn recover_deleted_node(&mut self, id: Uuid) -> Vec<Effect> {
-        // Recover from the bin mirror BY IDENTITY: the node re-mints
-        // under its ORIGINAL id with its recorded title/tags (the
-        // canvas guards idempotency), gets selected + centered, joins
-        // the visit history, and refetches. The bin record stays in
-        // the store (append-only until athanor's pass); the Trail's
-        // Removed section derives it away because the node is present
-        // again.
         let Some(record) = self.removed.iter().find(|r| r.node_id == id).cloned() else {
             return vec![Effect::Redraw];
         };
-        // Unqualified old recycle labels are evidence, not content tag writes.
         let descriptive_tags: Vec<String> = record
             .tags
             .iter()
@@ -245,18 +210,12 @@ impl App {
             record.title.as_deref(),
             &descriptive_tags,
         );
-        // Residency came back; its standing subscriptions have to come with
-        // it, or a behavior silently stops waking after a reload.
         (
             self.watches,
             self.app_watches,
             self.time_watches,
             self.deadbands,
         ) = crate::denizen::load_watches(&self.session_dir());
-        // Restore the node's character from the tombstone: the facet
-        // bundle whole, then the borne world (file back to the live
-        // slot, pointer re-borne through the spine), then the participant
-        // runtime so a recovered resident resides again.
         if let Some(serde_json::Value::Object(map)) = &record.facets {
             for (facet_id, value) in map {
                 if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
@@ -292,8 +251,6 @@ impl App {
                 &sdir,
                 self.personae_root(),
             );
-            // Residency came back; its standing subscriptions come with it, or
-            // a recovered behavior silently stops waking.
             (
                 self.watches,
                 self.app_watches,
@@ -324,8 +281,6 @@ impl App {
             viewer: viewer.clone().unwrap_or_else(|| "auto".to_string()),
         });
         let mut effects = Vec::new();
-        // Live, in-flight or failed content respawns through the new route.
-        // Choosing a valid viewer also recovers a failed saved engine pin.
         if matches!(
             self.content.get(member),
             Some(
@@ -353,9 +308,6 @@ impl App {
         effects
     }
 
-    /// Whether `member` offers page zoom right now: live content whose engine
-    /// reports the control. The palette rows and the ctrl+wheel gesture ask
-    /// this same question; the arms below ask the refusing version.
     pub(crate) fn page_zoom_offered(&self, member: Uuid) -> bool {
         matches!(
             self.content.get(member),
@@ -363,7 +315,6 @@ impl App {
         ) && self.content.offers(member, inker::webcue::Feature::Zoom)
     }
 
-    /// One node's requested scale, defaulting an unset sidecar entry.
     pub(crate) fn requested_page_scale(&self, member: Uuid) -> f32 {
         self.browser
             .get(member)
@@ -413,9 +364,6 @@ impl App {
         self.set_page_scale(member, None)
     }
 
-    /// Write `member`'s REQUESTED page scale and ask its live surface to show
-    /// it. The two stay separate on purpose: the engine quantizes and bounds
-    /// what it applies, and never writes back over what was asked for.
     pub(super) fn set_page_scale(&mut self, member: Uuid, scale: Option<f32>) -> Vec<Effect> {
         self.browser.entry(member).page_scale = scale;
         self.events.push(AppEvent::PageZoomChanged {

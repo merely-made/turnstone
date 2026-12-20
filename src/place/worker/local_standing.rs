@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// This profile's standing at `at_ms`, from the retained membership and
-/// delegation folds.
-///
-/// An empty membership fold names nobody, so it withdraws nothing: only a
-/// fold that has members and lacks this root reads as a removal.
 pub(super) fn local_standing(
     members: &[MootMember],
     delegations: &gemot::moot::MootDelegations,

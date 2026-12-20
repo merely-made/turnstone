@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The application-settings projection.
-//!
-//! Turnstone owns the application settings store and its application namespace.
-//! The pane obtains its rows from that provider. Cambium selects controls by
-//! [`SettingControl`], never by a Turnstone setting id.
-
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -30,9 +18,6 @@ use crate::settings_provider::{
 };
 use crate::shell_services::{ShellChromeConfig, ThemeMode};
 
-/// The part of the application owner that the shell can observe while it is
-/// running. It is intentionally a value snapshot, rather than a callback into
-/// the settings pane or a route to the graph canvas.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChromeSettings {
     theme_id: Option<String>,
@@ -41,25 +26,18 @@ pub struct ChromeSettings {
     reader_colors: pandect::ReaderColors,
     document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
     presentation: Option<tabard::ThemePresentation>,
-    /// Under `System`, `presentation` is the dark reading and this the light
-    /// one; the shell picks between them by the OS preference.
     light_presentation: Option<tabard::ThemePresentation>,
     typography: tabard::Typography,
     interface_font_properties: String,
     ui_zoom: f32,
     shellbar_edge: ShellbarEdge,
     shellbar_hidden: bool,
-    /// Rounds one behavior cascade may run. Not chrome, but it rides the same
-    /// live snapshot because it is the same kind of thing: an application
-    /// setting the app must see change without a restart.
     cascade_budget: u32,
     pub(crate) engine_enablement: crate::engine_enablement::EngineEnableSet,
-    /// The stored Omnibar choices; unset ones take Turnstone's defaults.
     omnibar_enter_page: Option<pandect::OmnibarEnter>,
     omnibar_enter_map: Option<pandect::OmnibarEnter>,
     omnibar_search: Option<String>,
     omnibar_search_template: Option<String>,
-    /// The browser chords with the stored rebinds laid over the defaults.
     browser_chords: crate::shell_services::BrowserChords,
 }
 
@@ -166,9 +144,6 @@ impl ChromeSettings {
         !self.shellbar_hidden
     }
 
-    /// Project the application-owned snapshot onto the shell's typed chrome
-    /// value. This is deliberately a one-way value conversion: the provider
-    /// never reaches into a renderer or a graph runtime.
     pub(crate) fn apply_to(&self, chrome: &mut ShellChromeConfig) {
         chrome.shellbar.placement =
             crate::panes::ChromePlacement::Docked(match self.shellbar_edge {
@@ -231,16 +206,11 @@ pub(crate) fn validate_record(
     arrangement::validate_record(config, view)
 }
 
-/// A retained application-settings projection over Turnstone's provider.
 pub struct SettingsPane {
     dom: DomHandle,
     runner: SettingsRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. The sheet here is derived from the live
-    /// appearance, so an appearance change rebuilds and everything else
-    /// reuses; see [`crate::ui::RetainedLayout`].
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -249,9 +219,6 @@ impl SettingsPane {
         Self::with_live_settings(data_root, None)
     }
 
-    /// Construct a pane connected to the shell's value-facing settings seam.
-    /// This carries settings updates outward without importing the shell or its
-    /// graph runtime into the provider or pane.
     pub fn with_live_settings(
         data_root: PathBuf,
         live_settings: Option<LiveSettingsHandle>,
@@ -384,13 +351,11 @@ impl SettingsPane {
             .scene_scrolled(&mut self.dom.borrow_mut(), &sheet, w, h, &mut self.scroll)
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
         self.recompute_unsaved();
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
@@ -399,8 +364,6 @@ impl SettingsPane {
         self.dom.borrow()
     }
 
-    /// Resolve controls from the retained fragments used by paint and clicks.
-    /// A fresh generic probe layout does not share their shaped text geometry.
     pub(crate) fn selector_point(
         &self,
         selector: &taproot::Selector,
@@ -461,7 +424,6 @@ impl SettingsPane {
         });
     }
 
-    /// Native and scenario keys share the retained controls' keyboard route.
     pub(crate) fn key(&mut self, event: cambium::KeyEvent) {
         let _: Vec<()> = self.runner.dispatch_key(event);
         self.flush_editor_commands();

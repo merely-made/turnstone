@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ChromeSurfaces {
@@ -81,7 +78,6 @@ impl ChromeSurfaces {
         }
     }
 
-    /// Make sure a projection exists for `slot` (a lens window registering).
     pub fn ensure_slot(&mut self, slot: usize) {
         while self.projections.len() <= slot {
             let next = self.projections.len();
@@ -94,28 +90,10 @@ impl ChromeSurfaces {
         }
     }
 
-    /// How many full cascades one window-root has paid for.
-    ///
-    /// The retention contract in one number: it reaches 1 and stays there
-    /// while the chrome is merely repainted. Exposed so a receipt can assert
-    /// retention rather than infer it from a duration, which would make the
-    /// guard a benchmark and therefore flaky.
     pub fn layout_rebuilds(&self, slot: usize) -> u32 {
         self.layouts.get(slot).map_or(0, |layout| layout.rebuilds())
     }
 
-    /// Drain the shared DOM once and stale every root that reads it.
-    ///
-    /// This is the whole reason [`crate::ui::RetainedSubtreeLayout`] does not
-    /// drain for itself. The chrome is N window-roots over ONE `ScriptedDom`,
-    /// so a per-root drain would let whichever root ran first consume the
-    /// batch and leave the rest painting a tree that no longer exists. Draining
-    /// here, and invalidating every root when the batch is non-empty, cannot
-    /// produce that split.
-    ///
-    /// Every entry point that reads the layout calls this, not just `sync`: a
-    /// click dispatch mutates the DOM between frames, and a lens window can
-    /// render in a frame where the primary did not sync.
     pub(super) fn absorb_dom_mutations(&mut self) {
         let mut mutations = Vec::new();
         self.dom.borrow_mut().drain_mutations(&mut mutations);

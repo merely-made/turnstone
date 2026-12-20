@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// One authored command's answer, stepping past lane nudges.
 pub(super) fn authored(
     updates: &std::sync::mpsc::Receiver<Update>,
     request: u64,

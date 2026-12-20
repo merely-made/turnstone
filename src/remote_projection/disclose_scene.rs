@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Build the scene Turnstone discloses: the live graph projected through the
-/// spiral score, solved, and carried into routed relations.
-///
-/// Extracted from the endpoint's `snapshot` so the frozen-projection pane can
-/// freeze exactly what a remote peer would be served, rather than a second
-/// recipe that drifts from the first.
 pub(crate) fn disclose_scene(
     graph: &kernel::graph::Graph,
     focused: Option<NodeKey>,
@@ -17,9 +8,6 @@ pub(crate) fn disclose_scene(
 ) -> cartography::CoveredScene {
     let extents: HashMap<NodeKey, (f32, f32)> =
         graph.nodes().map(|(key, _)| (key, card_extent)).collect();
-    // The spiral reads keyed signals, most recent first (Mere F132). A
-    // disclosure is a one-off projection with no canvas behind it, so it
-    // takes a fresh registry for this graph.
     let signals = cartography::canvas::ChannelRegistry::new().disclose(
         graph,
         &[cartography::ORDER_RECENCY, cartography::WEIGHT_RECENCY],

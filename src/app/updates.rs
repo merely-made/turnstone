@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The port answers: every `Update` a port hands back, folded into app truth.
-//!
-//! The other half of the spine from `update`. Ports never touch state; they
-//! answer with one of these and the fold happens here.
-
 use crate::action::{Effect, Update};
 use crate::browse;
 use crate::observe::AppEvent;

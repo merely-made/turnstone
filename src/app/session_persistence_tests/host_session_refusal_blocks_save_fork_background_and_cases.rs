@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -121,8 +118,6 @@ fn host_session_fork_manifest_failure_never_publishes_or_switches() {
     app.graph_runtimes
         .visit("https://fork-publication.test/page");
     let seed = app.graph_runtimes.focused_member().unwrap();
-    // The fixture's manifest store deliberately has no publication root.
-    // Child graph/facets can persist, but manifest publication must fail.
     assert!(app.sessions.root().is_none());
     let count = app.sessions.len();
     assert!(app.fork_session_from(seed).is_empty());
@@ -134,7 +129,6 @@ fn host_session_fork_manifest_failure_never_publishes_or_switches() {
     let children: Vec<_> = std::fs::read_dir(app.data_root.join("sessions"))
         .unwrap()
         .map(|entry| entry.unwrap().path())
-        // The donor already has a directory for its held writer lease.
         .filter(|directory| *directory != app.session_dir())
         .collect();
     assert_eq!(children.len(), 1);

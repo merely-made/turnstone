@@ -1,4 +1,3 @@
-# At compact widths Inspector is an overlay; dismiss it before interacting with content.
 click role:button Panes
 click role:button Graph controls
 click role:button Restore arrangement

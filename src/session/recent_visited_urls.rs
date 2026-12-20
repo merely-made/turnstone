@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Return retained graph URLs ordered by the kernel's visit-history facet.
 pub(crate) fn recent_visited_urls(graph: &Graph, limit: usize) -> Vec<String> {
     let mut visited = graph
         .nodes()

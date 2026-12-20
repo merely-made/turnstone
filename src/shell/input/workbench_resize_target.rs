@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Admit a Workbench seam before document dispatch, including the invisible
-/// part of its grab band. Match appearance custody so another pane or float
-/// covering the same coordinates keeps its input.
 pub(super) fn workbench_resize_target(
     app: &crate::app::App,
     plan: &[crate::surface::Surface],

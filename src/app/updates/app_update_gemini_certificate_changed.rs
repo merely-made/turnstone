@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -102,9 +99,6 @@ impl App {
             ),
             Update::ContentSpawned { node, facts } => {
                 self.reading.find.retain(|target, _| target.member != node);
-                // Retained engines report their document title at admission,
-                // before later title-change events. Give tabs and captions
-                // the same identity as the opened document immediately.
                 let title = facts
                     .as_ref()
                     .and_then(|facts| facts.structure.as_ref())
@@ -210,22 +204,15 @@ impl App {
                 vec![Effect::Redraw]
             },
             Update::BinListed { records } => {
-                // The bin mirror replaces wholesale — the actor's answer IS
-                // the store's truth (never merged with a hand-kept copy).
                 self.removed = records;
                 vec![Effect::Redraw]
             },
             Update::BinFailed { error } => {
-                // Loud and attributable: the Removed section going quiet
-                // because the store broke must be visible divergence, not an
-                // empty list pretending nothing was deleted.
                 tracing::warn!(%error, "recycle bin failed");
                 self.events.push(AppEvent::BinFailed(error));
                 vec![Effect::Redraw]
             },
             Update::RecallHits { query, hits } => {
-                // Superseded answers drop: the omnibar has moved on, and the
-                // lane must never show hits for text that is no longer there.
                 if query != self.recall_query {
                     return Vec::new();
                 }
@@ -281,9 +268,6 @@ impl App {
                 }
                 let mut navigation=None;
                 match result {
-                    // Authoring changed what the place projects, so the answer
-                    // carries the re-folded snapshot rather than leaving the
-                    // app with a stale view of state it just changed.
                     Ok(mut snapshot) => {
                         navigation=snapshot.catalogue_navigation.take().and_then(|address|self.finish_catalogue_navigation(request,address));
                         if let Some(binding) = self.place.binding().cloned() {
@@ -295,8 +279,6 @@ impl App {
                             };
                         }
                     },
-                    // A refusal changes no state. The place is still open and
-                    // still whatever it was; the command simply did not happen.
                     Err(error) => {
                         tracing::warn!(%error, "place command refused");
                         self.events.push(AppEvent::PlaceRefused(error));
@@ -350,8 +332,6 @@ impl App {
                             snapshot,
                         }
                     },
-                    // Founding that failed founded nothing: there is no place
-                    // to be degraded about, exactly as with a refused invite.
                     Err(error) => {
                         tracing::warn!(%error, "founding refused");
                         self.events

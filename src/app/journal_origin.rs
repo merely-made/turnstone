@@ -1,12 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::App;
 use crate::host_journal::RuntimeOrigin;
 use crate::observe::AppEvent;
 
 impl App {
-    /// Called only at an accepted session/fixture baseline, after quiet setup.
     pub(crate) fn bind_behavior_journal(&mut self) -> Result<(), String> {
         self.behavior_binding = None;
         let graph = self.graph_runtimes.active_graph();
@@ -45,7 +41,6 @@ impl App {
         Ok(())
     }
 
-    /// Resolve the loaded authority context independently of pane focus/cursor.
     pub(crate) fn behavior_origin(&self) -> Option<RuntimeOrigin> {
         let origin = self.behavior_binding?;
         if origin.session != Some(self.session_id) {

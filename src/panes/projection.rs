@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Project a [`FrisketLayout`] into a uxtree subtree. Split out of
-//! `lib.rs` to keep the parent module under the workspace's 600-LOC
-//! ceiling.
-
 use accesskit::{Node, Role};
 use uxtree::{UxTree, node_id_for_path};
 
@@ -15,16 +5,6 @@ use crate::panes::{
     FrisketLayout, LayoutNode, PaneContent, PaneId, PaneNode, SpaceBlueprint, pane_definition,
 };
 
-/// Project a [`FrisketLayout`] into a uxtree subtree describing the
-/// pane structure.
-///
-/// Splits become `Role::Group` nodes annotated with axis + ratio in
-/// their description. Leaves become `Role::Group` nodes labeled by
-/// their `PaneContent` tag. The leaf nodes are addressable by stable
-/// id (derived from their `PaneId`); the host can use those ids to
-/// stitch each leaf's content subtree (workbench / orrery / â€¦) under
-/// the corresponding leaf node, or render content separately while
-/// keeping uxtree structurally aware of the layout.
 pub fn project_frisket(layout: &FrisketLayout) -> UxTree {
     project_frisket_with(layout, |_, _| None)
 }
@@ -67,15 +47,6 @@ pub(crate) fn pane_projection_ids(
     out
 }
 
-/// Project a frame layout, calling `content_for` at each leaf to ask
-/// for a content subtree to attach. The returned subtree's root becomes
-/// the leaf's accesskit child; its nodes are merged into the frame's
-/// node list. Resolver returning `None` leaves the leaf empty (same as
-/// [`project_frisket`]).
-///
-/// Use this when the host wants the frame's leaf nodes to actually
-/// carry their content's a11y / automation tree (workbench in pane 1,
-/// orrery in pane 2, â€¦) rather than tracking parallel subtrees.
 pub fn project_frisket_with<F>(layout: &FrisketLayout, mut content_for: F) -> UxTree
 where
     F: FnMut(&PaneContent, PaneId) -> Option<UxTree>,
@@ -103,17 +74,10 @@ where
     }
 }
 
-/// Project the active tiled branch of a [`SpaceBlueprint`]. The durable
-/// blueprint remains the tree authority; this emits only the part that may
-/// receive accessibility focus now. Inactive tab children deliberately do not
-/// enter the tree, matching the compositor's active-surface projection.
 pub fn project_space_blueprint(space: &SpaceBlueprint) -> UxTree {
     project_space_blueprint_with_float_layer(space, true)
 }
 
-/// As [`project_space_blueprint`], with the transient float-layer visibility
-/// supplied by the host. Pinned floats remain in the accessibility tree when
-/// ordinary floats are hidden, exactly as they remain in the compositor.
 pub fn project_space_blueprint_with_float_layer(
     space: &SpaceBlueprint,
     float_layer_visible: bool,

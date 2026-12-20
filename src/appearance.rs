@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Application appearance is a read-only projection of Tabard's authored
-//! library. Turnstone owns selection persistence and maps shared roles onto
-//! host chrome; Reader panes keep their own appearance authority.
-
 use std::path::{Path, PathBuf};
 use tabard::ResolvedThemeChoice;
 use tabard::library::ThemeLibraryStore;
@@ -16,10 +6,6 @@ use tabard::theme::{
     registry::{Mode, THEME_ID_DEFAULT, ThemeRegistry},
 };
 
-/// Application settings keep the chosen theme as plain values (engine split
-/// D79); these two convert at the edge. The stored and Tabard forms serialize
-/// to the same bytes. An unknown mode key, role or family reads as unset, as
-/// `ThemeChoice` always read one.
 pub(crate) fn choice_of(stored: &pandect::StoredTheme) -> ThemeChoice {
     let mut choice = ThemeChoice::new(
         stored.theme_id.clone(),
@@ -100,8 +86,6 @@ impl ThemeCatalog {
     }
 
     pub fn resolve(&self, choice: &ThemeChoice) -> Result<ResolvedThemeChoice, String> {
-        // Mode-only records are real legacy settings. Resolve their presentation
-        // through Tabard's default definition without rewriting the stored id.
         let effective = if choice.theme_id.is_empty() {
             ThemeChoice::new(THEME_ID_DEFAULT, choice.theme_mode.clone())
         } else {

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Worker {
@@ -15,10 +12,6 @@ impl Worker {
         queue_limits: QueueLimits,
     ) -> Result<Pending<Result<crate::retained_clip::ClipView, SourceReadError>>, &'static str>
     {
-        // The retained result consists of at most the selected body and one
-        // bounded serialized record. The shared ledger travels unchanged into
-        // the operation; owner ceilings are separately fixed on the owner.
-        // This is payload accounting, not allocator or process memory.
         let output = usize::try_from(policy.max_bytes)
             .ok()
             .and_then(|n| n.checked_add(policy.max_record_bytes))
@@ -91,9 +84,6 @@ impl OwnedNative {
     }
 }
 
-// Reserve the selected body and retained record that can coexist with the
-// queued input or serialized export. Internal storage/crypto allocations
-// remain governed by their existing limits, not this payload accounting.
 fn decoded_payload_limit(policy: crate::retained_clip::ClipLimits) -> Option<usize> {
     usize::try_from(policy.max_bytes)
         .ok()?
@@ -285,7 +275,6 @@ impl Worker {
             })
         })
     }
-    /// Only a claim for the exact prepared binding can publish this exact path.
     pub(crate) fn commit_export(
         &self,
         claim: crate::custody_binding::PublicationClaim,

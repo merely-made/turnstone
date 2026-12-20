@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Mere's bounded fetch actor at the product's receiving boundary: refusals,
-//! queue expiry, Stop and exit each settle the requesting page, through the
-//! same effect, command and update adapters the shell uses.
-
 use super::*;
 use crate::app::App;
 use crate::browse::PendingFetches;
@@ -29,8 +23,6 @@ fn port(max_active: usize, max_pending: usize, queue_ms: u64) -> (FetchPort, Rec
     (FetchPort::Network(actor), updates)
 }
 
-/// Accepts and holds connections without answering, so an admitted read keeps
-/// its running slot until it is cancelled.
 fn silent_origin() -> (u16, mpsc::Receiver<()>) {
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -64,7 +56,6 @@ impl Browser {
         }
     }
 
-    /// Apply an action and send its fetch commands; false if any was refused.
     fn run(&mut self, action: Action, port: &FetchPort) -> bool {
         let effects = self.app.update(action);
         effects
@@ -106,7 +97,6 @@ impl Browser {
     }
 }
 
-/// A page answer as it left the actor, read before the app adapter consumes it.
 #[derive(Debug, PartialEq)]
 enum Answer {
     Failed(fetch::FetchRequestId, String),
@@ -181,10 +171,8 @@ fn stop_releases_the_running_slot_for_the_next_page() {
     contacts.recv_timeout(ANSWER).expect("the first page reaches its origin");
     assert!(browser.run(Action::Stop, &port), "Stop is a control, not admitted work");
     assert!(!browser.loading(stopped));
-    // The actor's cancellation answer arrives after the app already retired it.
     browser.receive(&updates);
 
-    // A slot freed only by task destruction may lag the cancellation answer.
     let deadline = Instant::now() + ANSWER;
     let next = loop {
         let (node, _, admitted) =

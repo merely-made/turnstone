@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn reopen_connected_place(
@@ -50,7 +47,6 @@ pub(super) fn reopen_connected_place(
         settings.projection_setup(binding, identity),
         Some(watch),
     )?);
-    // Contact metadata is retained only after membership and routing checks.
     if let Some(card) = contact {
         crate::place::rendezvous::save_card_rendezvous(directory, binding, card, now_ms)?;
     }

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Real local file -> ordinary route -> shared host preparation/open boundary.
-//! No native window/GPU or network submission is performed by this fixture.
-
 use super::*;
 use crate::app::App;
 use crate::ui::{MicronFormStage, OmnibarMode};
@@ -50,7 +45,6 @@ fn request(app: &mut App, page: &LocalPage) -> (Uuid, String) {
 
 fn prepare(app: &App, spawn: &(Uuid, String)) -> Result<Option<PreparedContentController>, String> {
     let fetched = app.content.fetched(spawn.0, &spawn.1).cloned();
-    // Same product pin + standard policy used by Shell's SpawnContent arm.
     let decision = super::super::standard_route_policy().route(&inker::EngineRouteRequest {
         workspace_id: inker::WorkspaceRouteId::new("turnstone"),
         view: None,
@@ -101,8 +95,6 @@ fn accept(app: &mut App, spawn: &(Uuid, String), opened: &mut OpenedContentContr
     if let Some(source) = opened.source.take() {
         app.apply_update(source);
     }
-    // State acknowledgement follows a real successful controller; fact projection
-    // and Shell entry installation are outside this headless host-boundary fixture.
     app.apply_update(Update::ContentSpawned {
         node: spawn.0,
         facts: None,
@@ -259,7 +251,6 @@ fn local_micron_spawn_reload_missing_file_keeps_source_absent() {
     let reload = spawn_from(effects);
     assert_eq!(reload, spawn);
     assert!(app.content.fetched(spawn.0, &spawn.1).is_none());
-    // Both baseline engine fallback and repaired host preparation must fail.
     let failed =
         prepare(&app, &reload).and_then(|prepared| open(&app, prepared.expect("current request")));
     let error = match failed {
@@ -323,8 +314,6 @@ fn local_micron_spawn_source_update_binds_uuid_and_current_address() {
     let mut opened = open(&app, prepare(&app, &spawn).unwrap().unwrap())
         .unwrap()
         .unwrap();
-    // Add a second member through normal navigation, then navigate it to the
-    // same resource address. Sharing a URL does not share source admission.
     app.update(Action::OpenAddress("file:///sibling.mu".into()));
     let sibling = app.graph_runtimes.focused_member().unwrap();
     assert_ne!(spawn.0, sibling);
@@ -343,8 +332,6 @@ fn local_micron_spawn_source_update_binds_uuid_and_current_address() {
     assert_eq!(app.content.fetched(spawn.0, &spawn.1).unwrap().body, SOURCE);
     assert!(app.content.fetched(sibling, &page.url).is_none());
 
-    // Obtain another real result, then change its owner before delivery.
-    // Use sibling's actual Toggle effect, whose cache remains empty.
     let sibling_spawn = spawn_from(app.update(Action::ToggleNodeContent));
     assert_eq!(sibling_spawn, (sibling, page.url.clone()));
     let mut sibling_opened = open(&app, prepare(&app, &sibling_spawn).unwrap().unwrap())
@@ -393,8 +380,6 @@ fn retained_clip_spawn_uses_held_document_through_standard_pelt_controller() {
     let address = crate::retained_clip::address(eidetic::ManifestId::from_hash(eidetic::Hash::of(
         b"retained clip host composition fixture",
     )));
-    // Retained clips request content in OpenAddress itself; toggling here
-    // would close the actual request before host preparation can receive it.
     let spawn = spawn_from(app.update(Action::OpenAddress(address.clone())));
     assert_eq!(spawn.1, address);
     assert!(content_spawn_is_current(&app, spawn.0, &spawn.1));
@@ -420,7 +405,6 @@ fn retained_clip_spawn_uses_held_document_through_standard_pelt_controller() {
             },
         ],
     };
-    // A clip's host-resolved document must win over any fetched-body fallback.
     let fetched_body = "<html><title>Unrelated fetched body</title></html>";
     let fetched = crate::content::FetchedDocument {
         bytes: fetched_body.as_bytes().to_vec(),

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotVisitRegistry {
@@ -20,9 +17,6 @@ impl KnotVisitRegistry {
         self.holders.insert(root, hub);
     }
 
-    /// Let go of every visit. Called when the place closes: a visiting thread
-    /// drives its carrier on the lane runtime, so it must stop before that
-    /// runtime does.
     pub(crate) fn clear(&mut self) {
         self.holders.clear();
         self.local_root = None;

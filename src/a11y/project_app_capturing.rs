@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn project_app_capturing(
@@ -9,10 +6,6 @@ pub(super) fn project_app_capturing(
     contribution: &mut impl FnMut(crate::panes::PaneId) -> Option<UxTree>,
 ) -> UxTree {
     let chrome = project_chrome(app);
-    // Live documents, in graph order (deterministic), each from its mirrored
-    // structural outline. The visible canvas carries them when present;
-    // a full-width Workbench carries them while Orrery is an inactive tab.
-    // A document without a structural read is announced without children.
     let docs: Vec<UxTree> = app
         .graph_runtimes
         .graph()
@@ -49,8 +42,6 @@ pub(super) fn project_app_capturing(
             if orrery_pane.is_none() {
                 *orrery_pane = Some(id);
             }
-            // The canvas leaf carries the graph summary plus the live
-            // documents (their pixels composite over the canvas region).
             let count = app
                 .graph_for_pane(id)
                 .and_then(|graph| app.graph_runtimes.canvas(graph))
@@ -64,8 +55,6 @@ pub(super) fn project_app_capturing(
         PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::FROZEN_PROJECTION => {
             Some(project_frozen_projection(app))
         },
-        // Promoted read-only Diagnostics rows and Arrange refusal status contribute here;
-        // active built-in controls retain their separate qualification gate.
         PaneContent::Gloss(_) | PaneContent::Registered(_) => contribution(id),
         _ => None,
     });

@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Primary plan shared by presentation, input, and portable host-plan controls.
 pub(super) fn primary_content_plan(
     app: &App,
     contents: &NodeDocuments,

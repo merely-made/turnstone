@@ -1,5 +1,3 @@
-//! Bounded contact hints for an already admitted place, never admission evidence.
-
 use std::io::Read;
 use std::path::Path;
 
@@ -20,9 +18,6 @@ struct PlaceRendezvousV1 {
     moot: super::PlaceId,
     root: super::SharedContainerId,
     chat: super::ChatSpaceId,
-    // Invitation hints keep the original offer window. An explicit card
-    // refresh starts a contact-only window without replaying any welcome
-    // or governance, and conveys no authority.
     not_after_ms: u64,
     rendezvous: Vec<RendezvousV1>,
 }
@@ -56,14 +51,10 @@ impl PlaceRendezvousV1 {
                 tickets.push(entry.hint.clone());
             }
         }
-        // An empty list is not a failure. A founder saves a ticketless
-        // descriptor on purpose, and reopening it is a listen-only bind.
         Ok(tickets)
     }
 }
 
-/// Called by the worker only after admission. No welcome, key or governance
-/// artifact is represented here. A ticketless offer remains valid offline.
 pub(crate) fn save_admitted_rendezvous(
     directory: &Path,
     invite: &PlaceInviteV1,
@@ -84,9 +75,6 @@ pub(crate) fn save_admitted_rendezvous(
     replace_descriptor(directory, &bytes)
 }
 
-/// Called by the worker after founding. The founder has dialed nobody, so
-/// the descriptor it saves is deliberately empty: a place it holds itself
-/// needs an endpoint, not a contact hint, and reopening it listens.
 pub(crate) fn save_founder_rendezvous(
     directory: &Path,
     binding: &PlaceBindingV1,
@@ -96,8 +84,6 @@ pub(crate) fn save_founder_rendezvous(
         moot: binding.moot,
         root: binding.root,
         chat: binding.chat,
-        // Nothing to expire: an empty offer replays no welcome and reveals
-        // no address, so bounding it would only break the founder's reopen.
         not_after_ms: u64::MAX,
         rendezvous: Vec::new(),
     };
@@ -105,8 +91,6 @@ pub(crate) fn save_founder_rendezvous(
     replace_descriptor(directory, &bytes)
 }
 
-// Contact refresh has its own short window; it neither replays nor extends
-// an invitation's welcome or any authority certificate.
 const CONTACT_LIFETIME_MS: u64 = 10 * 60 * 1000;
 
 pub(crate) fn card_tickets(
@@ -131,9 +115,6 @@ pub(crate) fn card_tickets(
     .tickets(binding, 0)
 }
 
-/// Persist only public, bounded contact hints after the worker has reopened
-/// retained membership and imported the transport tickets. No admission state
-/// or grant is represented by this descriptor.
 pub(crate) fn save_card_rendezvous(
     directory: &Path,
     binding: &PlaceBindingV1,
@@ -168,8 +149,6 @@ fn replace_descriptor(directory: &Path, bytes: &[u8]) -> Result<(), String> {
     if result.is_err() {
         let _ = std::fs::remove_file(&temporary);
     }
-    // Rename replaces a file without deleting the usable old descriptor first.
-    // This is replacement failure safety, not a power-cut durability receipt.
     result.map_err(|error| format!("save rendezvous: {error}"))
 }
 
@@ -178,7 +157,6 @@ pub(crate) fn load_rendezvous(
     binding: &PlaceBindingV1,
     now_ms: u64,
 ) -> Result<Vec<String>, String> {
-    // A detached place cannot be resurrected by leftover contact metadata.
     let admitted = crate::session::load_place_binding(directory)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "place is no longer locally joined".to_string())?;
@@ -202,16 +180,8 @@ pub(crate) fn load_rendezvous(
     saved.tickets(binding, now_ms)
 }
 
-/// The projection grant a writer's admission stored, beside the descriptor.
-///
-/// A certificate, not contact metadata, so it lives in its own file: the
-/// descriptor is replaced wholesale on every renewed offer and a grant must
-/// not ride along with an address. It is authority over exactly one door and
-/// over nothing in Commons or Gemot.
 pub(crate) const PROJECTION_GRANT_FILE: &str = "place-projection-grant.json";
 
-/// Called by the worker only after admission has verified the digest, the
-/// signature, and that the certificate names this profile's root.
 pub(crate) fn save_projection_grant(directory: &Path, bytes: &[u8]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("projection grant exceeds the byte limit".into());
@@ -226,8 +196,6 @@ pub(crate) fn save_projection_grant(directory: &Path, bytes: &[u8]) -> Result<()
     result.map_err(|error| format!("save projection grant: {error}"))
 }
 
-/// The stored grant, or `None`. Absent is the ordinary case for a reader and
-/// for anyone admitted before this field existed, so it is not an error.
 pub(crate) fn load_projection_grant(directory: &Path) -> Option<Vec<u8>> {
     let file = std::fs::File::open(directory.join(PROJECTION_GRANT_FILE)).ok()?;
     let mut bytes = Vec::new();

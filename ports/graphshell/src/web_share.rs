@@ -1,22 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The attached browser's realization of Copy link and Open in this browser.
-//! Both start inside the user's gesture and report the browser's own answer;
-//! a refused clipboard or tab is a visible failure, never a false success.
-//! The clipboard is backstep's request/completion pair: the gesture hands
-//! [`clipboard`] a [`ClipboardRequest`], the browser's promise answers with the
-//! matching [`ClipboardEvent`].
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use backstep::{ClipboardError, ClipboardEvent, ClipboardRequest};
 use wasm_bindgen::{JsCast, JsValue};
 
-/// Where a finished copy or open reports its status line.
 pub(crate) type Outcome = Rc<RefCell<Option<String>>>;
 
 fn describe(error: JsValue) -> String {
@@ -37,7 +24,6 @@ fn function(target: &JsValue, method: &str) -> Option<js_sys::Function> {
     property(target, method).and_then(|value| value.dyn_into::<js_sys::Function>().ok())
 }
 
-/// Call `target.method(args)`; a thrown error becomes `Err`.
 fn call(target: &JsValue, method: &str, args: &[JsValue]) -> Result<JsValue, String> {
     let function = function(target, method).ok_or_else(|| format!("{method} is unavailable here"))?;
     let args: js_sys::Array = args.iter().collect();
@@ -55,8 +41,6 @@ fn settle(promise: JsValue, outcome: Outcome, done: String, failed: String) {
     });
 }
 
-/// A browser refusal (no gesture, no permission) is `Refused`; any other
-/// failure leaves the clipboard `Unavailable`.
 fn clipboard_error(error: &JsValue) -> ClipboardError {
     match property(error, "name").and_then(|name| name.as_string()).as_deref() {
         Some("NotAllowedError" | "SecurityError") => ClipboardError::Refused,
@@ -64,10 +48,6 @@ fn clipboard_error(error: &JsValue) -> ClipboardError {
     }
 }
 
-/// Carry a clipboard `request`; must start inside the user's gesture.
-/// `complete` receives the matching [`ClipboardEvent`] once the browser's
-/// promise settles, or at once when the page has no clipboard or the call
-/// throws.
 pub(crate) fn clipboard(request: ClipboardRequest, complete: impl FnOnce(ClipboardEvent) + 'static) {
     let (method, args) = match &request {
         ClipboardRequest::Read => ("readText", js_sys::Array::new()),
@@ -97,7 +77,6 @@ pub(crate) fn clipboard(request: ClipboardRequest, complete: impl FnOnce(Clipboa
     });
 }
 
-/// Open `url` in a new tab of the browser the extension runs in.
 pub(crate) fn open_tab(
     url: &str,
     outcome: Outcome,

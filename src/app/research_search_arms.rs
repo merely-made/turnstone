@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::research_search_values::apply_value;
 use super::{
     App,
@@ -93,7 +91,6 @@ impl App {
         self.research_search.request = Some(request.clone());
         vec![Effect::ResearchSearch(request), Effect::Redraw]
     }
-    /// Forget all private text and projections before custody or session changes.
     pub(crate) fn clear_private_research(&mut self) {
         let _ = self.invalidate_structured();
         if matches!(self.omnibar.mode, OmnibarMode::SavedSources) {
@@ -385,8 +382,6 @@ impl App {
             },
             _ => {},
         }
-        // Cancel work for the old structured scope before submitting the
-        // replacement search; canceling afterward would cancel the new job.
         let mut effects = if scope_changed {
             self.invalidate_structured()
         } else {

@@ -1,22 +1,13 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A project's document as an outline (mod projects MP5): the same form a
-//! fixture's `tree` uses, two spaces a level, `#text` then a JSON string.
-//! document-host keeps its own reader private, so this is a copy of it.
-
 use document_host::dom_view;
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LayoutDomMut, LocalName, Namespace, QualName};
 
-/// The document a project starts with when it names none.
 pub const DEFAULT_DOCUMENT: &str = "body\n  p\n    #text \"Hello\"\n";
 
 fn qual(local: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(local))
 }
 
-/// Parse an outline into a document.
 pub fn parse(tree: &str) -> Result<ScriptedDom, String> {
     let mut dom = ScriptedDom::new();
     let mut stack: Vec<NodeId> = vec![dom.document()];
@@ -46,7 +37,6 @@ pub fn parse(tree: &str) -> Result<ScriptedDom, String> {
     Ok(dom)
 }
 
-/// A document as an outline, one line per node.
 pub fn outline(dom: &ScriptedDom) -> Vec<String> {
     let view = dom_view::snapshot(dom, 0);
     let mut depth: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();

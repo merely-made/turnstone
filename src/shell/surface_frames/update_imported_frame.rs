@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(in super::super) fn update_imported_frame(
@@ -35,8 +32,6 @@ pub(in super::super) fn update_imported_frame(
     if matches!(&frame.texture, NativeTextureHandle::OwnedPayload(_)) {
         let result = update_scrying_frame(cached, frame, scrying_importer);
         if result.is_err() {
-            // A reused allocation may already contain the producer's next
-            // write. After a failed wait it cannot be sampled as an old frame.
             *cached = None;
         }
         return result;

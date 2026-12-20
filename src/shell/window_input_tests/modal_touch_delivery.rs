@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn modal_touch_delivery(
@@ -18,8 +15,6 @@ pub(super) fn modal_touch_delivery(
     ) {
         return false;
     }
-    // Placement construction is already held by the real-plan fixture; the
-    // rejected branch must return before any geometry, focus or page delivery.
     let plan = f.plan();
     let position = f.position(index);
     touch.deliver(

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A retained host bridge for Redshank's existing listening controls.
-
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -22,7 +17,6 @@ use uuid::Uuid;
 
 use crate::panes::SessionId;
 
-/// The owner and selection context under which a control was rendered.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct NoteScope {
     pub session: SessionId,
@@ -43,7 +37,6 @@ pub(crate) struct NoteProjection {
 }
 
 impl NoteProjection {
-    /// Control generations invalidate queued commands, but do not own drafts.
     pub(crate) fn same_capture_owner(&self, other: &Self) -> bool {
         self.capture == other.capture
             && match (&self.scope, &other.scope) {

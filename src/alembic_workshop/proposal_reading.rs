@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Resolve a citation from the current persisted proposal rather than looking
-/// up the source's latest live bytes. The UI request must name both the exact
-/// proposal digest and one of its owner-routed immutable source identities.
 pub(crate) fn proposal_reading(
     owner: &Owner,
     view: &athanor::alembic::workshop::WorkshopView,

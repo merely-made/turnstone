@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
-//! Turnstone persists Tabard's reading types; the reader lanes own theirs
-//! (engine split D16). These convert at the lanes' boundary, field by field.
-
 pub(super) fn lanes_anchor(anchor: tabard::ReadingAnchor) -> mere_document_lanes::ReadingAnchor {
     let tabard::ReadingAnchor {
         source,

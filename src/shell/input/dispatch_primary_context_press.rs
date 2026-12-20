@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(in super::super) fn dispatch_primary_context_press(
@@ -15,7 +12,6 @@ pub(in super::super) fn dispatch_primary_context_press(
     {
         return false;
     }
-    // The pointer palette (D21): a page under the pointer offers its link.
     let link = hit.and_then(|hit| match hit.kind {
         SurfaceKind::Content(node) => host.pointer_context_link(hit).map(|url| (node, url)),
         _ => None,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Window host namespaces and publication use the one Genet native adapter.
 use super::Shell;
 use crate::{
     a11y::{A11yRoute, action_envelope},

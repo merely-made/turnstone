@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -34,8 +31,6 @@ impl Shell {
         }
     }
 
-    /// Service bounded connection and loss notifications before accepting any
-    /// private actor reply. The epoch is local and cheap to inspect here.
     pub(super) fn service_private_custody(&mut self) {
         self.reader_recovery.prune(&mut self.app);
         self.retired_setups.retain(|setup| !setup.is_finished());
@@ -195,9 +190,6 @@ impl Shell {
             };
             self.pending_place_reopen = Some((self.app.session_id, generation, binding));
         } else if matches!(&self.app.place, crate::place::PlaceState::Joining { .. }) {
-            // A join can still be in flight in another owner when custody is
-            // lost. Rotate its generation and close the visible admission so
-            // stale replies cannot publish under the departed identity.
             self.app.place = crate::place::PlaceState::Failed {
                 error: "profile custody was lost during place admission".into(),
             };
@@ -340,7 +332,6 @@ impl Shell {
         }
         self.app.document_versions.lock();
         if let Some(binding) = self.custody_binding.take() {
-            // Retire through the same atomic state used by publication claim.
             binding.bound.retire();
             binding.watcher.request_stop();
             self.retired_watchers.push(binding.watcher);

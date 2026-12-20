@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Two serial source-bound macOS cases; caller owns the native runtime lane."""
 import plistlib
 import subprocess
 import sys
@@ -13,9 +6,11 @@ from pathlib import Path
 from common import (parser, fresh_output, read_json, write_json, verify_sources,
                     sha, check_budget, console_unlocked)
 
+USAGE_TEXT = """Two serial source-bound macOS cases; caller owns the native runtime lane."""
+
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(USAGE_TEXT)
     cli.add_argument('--package', type=Path, required=True)
     cli.add_argument('--launcher', type=Path, help='Explicit maintained launcher when tools and product source differ')
     args = cli.parse_args()

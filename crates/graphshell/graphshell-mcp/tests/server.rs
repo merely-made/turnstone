@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The server against a route that behaves like djinn's: it answers `Open`,
-//! refuses what the owner has not granted, and checks the revision a caller
-//! observed. Messages are the real JSON-RPC a harness sends.
-
 use std::io::Cursor;
 
 mod common;
@@ -21,7 +11,6 @@ use mere_overmap::wire::{
 };
 use serde_json::{Value, json};
 
-/// A note as an agent writes it: the payload's JSON.
 fn note(subject: &str) -> Value {
     serde_json::to_value(AppendNoteV1::new("decision", subject)).unwrap()
 }
@@ -248,7 +237,6 @@ fn a_stale_write_is_refused_with_the_current_revision() {
     assert_eq!(stale["result"]["isError"], true);
     assert_eq!(structured(&stale)["result"], "stale");
     assert_eq!(structured(&stale)["current_revision"], 2);
-    // This endpoint is not engine-backed, so the reply names no engine revision.
     assert!(structured(&stale).get("current_engine_revision").is_none());
 }
 
@@ -262,7 +250,6 @@ fn what_the_route_rejects_or_does_not_grant_reaches_the_model_as_a_tool_error() 
                "payload": {}, "observed_epoch": 3, "observed_revision": 1}),
     );
     assert_eq!(unknown["result"]["isError"], true);
-    // An intent the bridge cannot type is refused before the route (D232).
     let error = structured(&unknown)["error"].as_str().unwrap().to_owned();
     assert!(error.contains("notes.erase"), "{error}");
     let unadvertised = tool(

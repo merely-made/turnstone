@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub fn parse_document(source_url: &str, fetched: &FetchedPage) -> Result<ParsedFeed, String> {

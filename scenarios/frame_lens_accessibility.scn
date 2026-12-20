@@ -1,5 +1,3 @@
-# Fresh private stores. This queues AccessKit requests through each window's
-# real route table; it does not prove OS activation or human screen-reader use.
 settle 30
 key escape
 act id:pane:settings

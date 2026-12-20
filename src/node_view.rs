@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The page an internal address (`about:`, `graphshell:`, `mere:`) shows when
-//! nothing else claims it: the node's title and address, its text if it has
-//! any, and its links out and in. The host builds the document from the graph;
-//! [`NodeViewSessionEngine`] only presents what the host hands it.
-
 use inker::{
     Block, DocumentProvenance, DocumentSession, EngineDocument, InlineSpan, SessionEngine,
     SessionError, SessionSpawnRequest,
@@ -15,12 +7,9 @@ use netrender::Scene;
 
 use crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL;
 
-/// The node view's content type, which the engine checks.
 pub(crate) const CONTENT_TYPE: &str = "text/plain; profile=node-view";
 
 impl crate::app::App {
-    /// The node view for the member `node` at `address`, from the graph that
-    /// holds it, or `None` when no graph does.
     pub(crate) fn node_view(&self, node: uuid::Uuid, address: &str) -> Option<EngineDocument> {
         let graph = self.graph_runtimes.graph_containing_member(node)?;
         let canvas = self.graph_runtimes.canvas(graph)?;
@@ -29,7 +18,6 @@ impl crate::app::App {
     }
 }
 
-/// The node view of `key`, addressed as `address`.
 pub(crate) fn document(graph: &Graph, key: NodeKey, address: &str) -> EngineDocument {
     let title = graph.node_display_label(key);
     let mut blocks = vec![
@@ -76,7 +64,6 @@ pub(crate) fn document(graph: &Graph, key: NodeKey, address: &str) -> EngineDocu
     }
 }
 
-/// A heading and one row per neighbour and relation, sorted by title.
 fn links<'a>(
     graph: &Graph,
     heading: &str,
@@ -134,7 +121,6 @@ fn links<'a>(
     blocks
 }
 
-/// Presents a node view the host built. It has no graph and no fetcher.
 pub(crate) struct NodeViewSessionEngine;
 
 impl SessionEngine<Scene> for NodeViewSessionEngine {

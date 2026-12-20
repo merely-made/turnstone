@@ -1,5 +1,3 @@
-# Fresh separate --library. All mutations travel through visible controls and
-# the retained text/key route; no direct product-state setters.
 log Usable authoring: hex, authored default, exact CSS, save and reopen
 settle 4
 assert snap mode == light

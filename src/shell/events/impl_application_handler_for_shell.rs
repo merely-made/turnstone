@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ApplicationHandler for Shell {
@@ -16,10 +13,6 @@ impl ApplicationHandler for Shell {
         if let Err(error) = super::super::servo::pump() {
             tracing::warn!(%error, "Servo process event pump failed");
         }
-        // Native COM calls can consume/coalesce Win32 paint requests during
-        // input delivery. A deadline wake requests paint outside WM_PAINT so
-        // captured browser mailboxes and self-drive cannot lose their clock.
-        // Replace this fallback when the engines expose a host wake callback.
         self.drain_surface_web_events();
         let now = std::time::Instant::now();
         self.poll_engine_pack(now);
@@ -34,10 +27,6 @@ impl ApplicationHandler for Shell {
         let surface_due = self.surface_poll_clock.poll_due(active, now);
         if surface_due {
             let dirty = self.poll_hosted_frames();
-            // The mailbox clock belongs to native producers. Requeuing a
-            // quiet component lens every overdue interval can repeatedly
-            // service that window before another window receives its paint.
-            // Shared state/input/theme invalidation still requests all windows.
             if (self.shared_scenario.is_some()
                 || dirty.contains(&0)
                 || self
@@ -63,8 +52,6 @@ impl ApplicationHandler for Shell {
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.service_private_custody();
-        // Clear before draining: any later proxy callback admits another turn.
-        // Semantic publication remains independent of successful presentation.
         if std::mem::take(&mut self.actor_wake_pending) {
             self.drain_actor_updates(event_loop);
         }
@@ -102,8 +89,6 @@ impl ApplicationHandler for Shell {
         if let Err(error) = super::super::servo::pump() {
             tracing::warn!(%error, "Servo process event pump failed");
         }
-        // Live captured surfaces require a clock independent of paint delivery.
-        // Otherwise a minute supplies the idle W4 schedule clock.
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
             || self.native_frames.active();
@@ -137,9 +122,6 @@ impl ApplicationHandler for Shell {
         let attributes = super::super::titlebar::window_attributes()
             .with_title(&self.native_title)
             .with_surface_size(PhysicalSize::new(self.width, self.height))
-            // Hidden at creation on purpose: the AccessKit adapter must be
-            // installed before the window is first shown, and a window that
-            // flashes unbridged is a window a screen reader met too early.
             .with_visible(false);
         let window: Arc<dyn Window> = Arc::from(
             event_loop
@@ -185,7 +167,6 @@ impl ApplicationHandler for Shell {
             } else {
                 wgpu::Features::empty()
             },
-            // Match the native texture API used by the browser producers.
             #[cfg(all(any(feature = "weld", feature = "scry", feature = "servo"), windows))]
             backends: Some(wgpu::Backends::DX12),
             #[cfg(all(feature = "weld", target_os = "macos"))]
@@ -220,17 +201,11 @@ impl ApplicationHandler for Shell {
             },
         }
 
-        // Restored Weld-pinned nodes are requested before winit gives us a
-        // device. Now that the host exists, replay their ordinary spawn effect
-        // through the same registry path a live viewer change uses.
         let pending_surface_spawns = std::mem::take(&mut self.pending_surface_spawns);
         for (node, url) in pending_surface_spawns {
             self.run_effects(vec![crate::action::Effect::SpawnContent { node, url }]);
         }
 
-        // Always-offload physics: the simulation runs on an armillary actor
-        // thread and wakes this loop through the proxy when a layout snapshot
-        // lands, so a heavy settle never blocks compositing or input.
         let proxy = self.proxy.clone();
         let physics_wake: armillary::Wake = Arc::new(move || {
             let _ = proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -241,21 +216,14 @@ impl ApplicationHandler for Shell {
         self.window = Some(window);
     }
 
-    /// An actor woke us through the proxy: a physics layout snapshot or a
-    /// completed fetch is waiting. Drain fetches through the spine, then
-    /// redraw so `frame()` folds everything in (and chains while settling).
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
-        // Winit's macOS adapter drains proxy callbacks until its queue is empty.
-        // Projecting accessibility here can take longer than the producers'
-        // cadence, starving window/input events and the next presentation.
-        // Keep callbacks cheap; the retained actor queues drain once per batch.
         while let Ok(event) = self.events.try_recv() {
             match event {
                 crate::shell::ShellEvent::WindowCaption(id, command) => {
                     self.perform_caption(event_loop, id, command);
                 },
                 #[cfg(all(windows, feature = "scry"))]
-                crate::shell::ShellEvent::PageMediaReady => {}, // The owner polls in about_to_wait.
+                crate::shell::ShellEvent::PageMediaReady => {},
                 crate::shell::ShellEvent::ActorWake => self.actor_wake_pending = true,
                 crate::shell::ShellEvent::NativeFrameReady => self.request_native_frame_redraws(),
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
@@ -340,8 +308,6 @@ impl ApplicationHandler for Shell {
             tracing::debug!(target: "turnstone::selfdrive", "finished accessibility event delivery");
         }
         if self.window.as_ref().map(|w| w.id()) != Some(window_id) {
-            // A lens window's event (rung 7): canvas gestures through the
-            // lens's own camera; everything else is the primary's.
             if self.lens_windows.contains_key(&window_id) {
                 self.lens_event(event_loop, window_id, event);
                 self.drain_pending_windows(event_loop);
@@ -356,8 +322,6 @@ impl ApplicationHandler for Shell {
             },
             WindowEvent::ThemeChanged(theme) => self.publish_system_theme(Some(theme)),
             WindowEvent::Occluded(false) => {
-                // Acquisition can skip an occluded surface without another
-                // frame. Repaint on the actual platform visibility transition.
                 self.request_redraw();
             },
             WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. } => {
@@ -386,9 +350,6 @@ impl ApplicationHandler for Shell {
                 self.app.reflow_omnibar();
                 self.request_redraw();
             },
-            // Continuous gestures map onto the canvas's semantic input methods
-            // directly (they are already the right typed vocabulary); Actions
-            // are the app-intent tier above. (Architecture plan, the spine.)
             WindowEvent::ModifiersChanged(mods) => {
                 self.ctrl = mods.state().control_key();
                 self.alt = mods.state().alt_key();
@@ -430,8 +391,6 @@ impl ApplicationHandler for Shell {
                 ..
             } => self.reset_surface_cursor(),
             WindowEvent::MouseWheel { delta, .. } => {
-                // Lines-to-pixels: the canvas pan scale doubles as the content
-                // scroll scale (both want ~40px per wheel line).
                 let (dx, dy) = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x * WHEEL_PAN_SCALE, y * WHEEL_PAN_SCALE),
                     MouseScrollDelta::PixelDelta(p) => (p.x as f32, p.y as f32),
@@ -460,9 +419,6 @@ impl ApplicationHandler for Shell {
                     event.text.as_deref(),
                 );
             },
-            // IME composition. Preedit is ephemeral by the gesture law — it
-            // rides directly on state and only the commit lowers to an
-            // Action (`OmnibarInsert`, the same path a future paste takes).
             WindowEvent::Ime(ime) => {
                 super::super::controller_input::trace_native_ime(0, &ime);
                 if self.app.user_agent_decision.is_open() {

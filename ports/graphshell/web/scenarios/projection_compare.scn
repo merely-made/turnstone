@@ -1,6 +1,3 @@
-# The projection editor's comparison grid (Scenograph editor plan, S1, SE79 to
-# SE83): the working draft first, then every other family that compiles, over
-# the whole set and the selection; picking a cell applies it as one undo step.
 assert title GRAPHSHELL H3 READY
 act load-practice-projection
 settle 2

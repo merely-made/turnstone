@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browse lane: address opening, fetch, metadata enrichment, favicon
-//! discovery — and the fetch actor's adapter, converting the service's
-//! concrete types into the app-owned [`Update`] messages so the vocabulary
-//! stays port-agnostic. The folding itself is pure (testable; the app update
-//! never blocks). Live content (the engine registry, document lifecycle,
-//! verso-tile, content frames) is the separate `content` module born at
-//! obviation rung 4: notes, gemini documents, local media, and HTML are all
-//! content, while only some of it arrives by web fetching.
-//!
-//! Page fetches carry an exact request id across the actor boundary. The shell
-//! reattaches node ownership through [`PendingFetches`], so same-address loads
-//! stay distinct and stopping or replacing one cannot affect another.
-
 use std::collections::HashMap;
 
 use fetch::{FetchCommand, FetchUpdate};
@@ -32,9 +13,6 @@ pub(crate) struct DecodedImage {
     pub(crate) rgba: Vec<u8>,
 }
 
-/// The shell-owned correlation table: which node asked for each in-flight
-/// fetch. Port bookkeeping, not app truth (the app's record is the effect it
-/// emitted); keyed by the request id the actor echoes on every page answer.
 #[derive(Debug, Default)]
 pub struct PendingFetches {
     pages: HashMap<fetch::FetchRequestId, PendingPage>,

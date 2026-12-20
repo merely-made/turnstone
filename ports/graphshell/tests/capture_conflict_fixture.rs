@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The extension's capture queue refuses a visit by the encounter ledger's
-//! rule. This test judges visit pairs with `BrowserEncounterLedger::receive`
-//! and holds `web/extension/fixtures/capture-conflicts.json` equal to the
-//! result; `smoke-capture-model.mjs` replays the same file through
-//! `mergeQueue`. Either side drifting fails its own test. After an intended
-//! change, rewrite the file with `GRAPHSHELL_WRITE_FIXTURES=1`.
-
 use eidetic::import::encounters::{
     BrowserEncounter, BrowserEncounterLedger, BrowserEncounterRef, BrowserParent,
     BrowserSourceScope,
@@ -51,7 +38,6 @@ fn first() -> BrowserEncounter {
     }
 }
 
-/// Each case changes one source fact of `first()` and names the ledger's verdict.
 const CASES: &[(&str, fn(&mut BrowserEncounter), &str)] = &[
     ("identical_replay", |_| {}, DUPLICATE),
     (
@@ -134,7 +120,6 @@ struct Case {
     verdict: &'static str,
 }
 
-/// The visit as the extension queue stores and `capture.pull` delivers it.
 fn queued(encounter: &BrowserEncounter) -> BrowserVisit {
     BrowserVisit {
         source: encounter.identity.scope.product.clone(),

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Persist a score atomically. It is view state: a missing or malformed score
-/// must never prevent the graph session itself from opening.
 pub fn save_projection_score(session_dir: &Path, score: &Score) {
     let target = projection_score_path(session_dir);
     let tmp = target.with_extension("json.tmp");

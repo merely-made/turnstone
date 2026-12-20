@@ -1,14 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl coop::LifecycleDriver for ConformanceDriver {
     fn invite_wrong_target(&mut self) -> Result<(), String> {
-        // Unauthorized grant, refused by name before anything is
-        // authored: a reader invitation carrying a lifetime. Reuses the
-        // same offered pre-key the real invite uses below, since the
-        // refusal here is about the requested grant, not the offer.
         self.founder.0.command(PlaceWorkerCommand::Invite {
             session: self.founder_session,
             generation: 1,
@@ -18,8 +11,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
             lifetime_ms: Some(1),
         });
         match self.await_invited() {
-            // Admitted: the driver reports success, and `conform` is the
-            // one that flags an admission it expected refused.
             Ok(_) => Ok(()),
             Err(reason) => Err(reason),
         }
@@ -113,14 +104,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
         }
     }
 
-    /// Detach: release the live worker and forget the retained view,
-    /// leaving the binding, the rendezvous hints and the retained stores
-    /// under `guest` all untouched -- `mark_place_left` records the
-    /// retained summary beside `place.json` rather than deleting
-    /// anything, the same split `finish_leave_place` and
-    /// `Effect::LeavePlace`'s shell handler now draw. The retained
-    /// summary is read from the snapshot in hand, exactly as
-    /// `finish_leave_place` reads it from `PlaceState::Offline`.
     fn leave(&mut self) -> Result<(), String> {
         let Some(snapshot) = self.snapshot.take() else {
             return Err("not joined".into());
@@ -138,10 +121,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
         Ok(())
     }
 
-    /// Clear the left mark -- `rejoin_place`'s first step -- then
-    /// reconnect the same way a still-live place does: `leave` kept the
-    /// binding, the rendezvous hints and every retained store in place,
-    /// so there is nothing left to rebuild.
     fn rejoin(&mut self) -> Result<(), String> {
         crate::session::clear_place_left(&self.guest).map_err(|error| error.to_string())?;
         coop::LifecycleDriver::reconnect(self)
@@ -154,11 +133,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
 
     fn reconnect(&mut self) -> Result<(), String> {
         self.release_member();
-        // `release` acks once the actor stops taking commands, not once
-        // its lane tasks have dropped their store clones (see
-        // `bypass_after_restart`'s own note on this), so the reopen just
-        // below can briefly race a redb handle still closing. Retried
-        // the same way `reopen_by_hand` retries a raw `open_cached_place`.
         let deadline = Instant::now() + Duration::from_secs(30);
         loop {
             let identity = Arc::new(RootIdentity::Local(Self::member_identity()));
@@ -263,12 +237,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
         Ok(())
     }
 
-    /// Deliver an operation this member already holds: release its
-    /// worker, reopen its stores by hand -- K4's own bypass -- and
-    /// re-`accept` the retained membership removal `revoke` just
-    /// converged on. `now_ms` and the retained snapshot are left
-    /// exactly as `revoke` left them, so a report taken before and
-    /// after compares equal precisely when nothing changed.
     fn replay_duplicate(&mut self) -> Result<(), String> {
         self.release_member();
         let identity = Arc::new(Self::member_identity());
@@ -289,11 +257,6 @@ impl coop::LifecycleDriver for ConformanceDriver {
         if accepted {
             return Err("a replayed membership operation was accepted as new".into());
         }
-        // No live worker to restore: `conform` walks nothing after
-        // `replay_duplicate`, `report` reads `self.snapshot`/`self.left`
-        // rather than a live session, and this member is revoked, so a
-        // trailing `Reconnect` here would only be refused -- correctly,
-        // since a revoked member cannot reconnect.
         Ok(())
     }
 }

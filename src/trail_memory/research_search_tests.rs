@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::research::{Bridge, ClipAccess, ClipAdmission, Context};
 use crate::research_search::{Member, Request};
@@ -250,7 +248,6 @@ fn model_free_mixed_producers_scope_coverage_and_stale_revision() {
     let result = crate::research_search::run(&bridge, &actor, &request).unwrap();
     assert_eq!(result.total, 3);
     assert!(matches!(result.coverage, Coverage::Incomplete { .. }));
-    // Exercise real capture and sealed clip owners, including exact Unicode ranges.
     let left_input = result
         .inputs
         .iter()
@@ -337,7 +334,6 @@ fn model_free_mixed_producers_scope_coverage_and_stale_revision() {
     ] {
         assert!(result.hits.iter().any(|hit| hit.producer == kind));
     }
-    // Two individually admissible capture metadata records exceed the owner budget together.
     let second_capture = crate::saved_sources::Admission {
         key: crate::saved_sources::Key {
             node: uuid::Uuid::new_v4(),
@@ -379,7 +375,6 @@ fn model_free_mixed_producers_scope_coverage_and_stale_revision() {
         .unwrap_err()
         .contains("metadata")
     );
-    // The clip adapter also refuses only when the combined metadata crosses the budget.
     let mut clip_costs = Vec::new();
     for clip in &clips {
         request.selected = Some(vec![Member::Clip(clip.clone())]);

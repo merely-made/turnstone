@@ -1,17 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Mods on live pages (graphshell mod-projects MP5b; D14, D22 to D25): attach to
-//! the focused Livery page, lend its session for each turn, and detach when the
-//! page navigates or closes.
-
 use super::*;
 use crate::action::ModProjectAction as Step;
 use crate::mod_projects::{ModProjectHost, PageBinding, TurnEnd, livery_dom};
 
 impl Shell {
-    /// What identifies the content `node` shows now: its admission and the
-    /// retained session's identity.
     fn page_identity(&self, node: uuid::Uuid) -> Option<(Option<uuid::Uuid>, (u64, u64))> {
         let session = self.content_sessions.get(&node)?.session_identity()?;
         Some((
@@ -20,8 +11,6 @@ impl Shell {
         ))
     }
 
-    /// Detach every page mod whose page was navigated or closed (D25); the row
-    /// says why.
     pub(super) fn reconcile_mod_pages(&mut self) {
         let Some(mods) = self.app.mods.clone() else {
             return;
@@ -41,7 +30,6 @@ impl Shell {
         }
     }
 
-    /// Run a mod step that needs the live page.
     pub(super) fn run_mod_page_step(&mut self, step: Step) {
         let Some(mods) = self.app.mods.clone() else {
             return;
@@ -79,8 +67,6 @@ impl Shell {
         Ok("ok: attached to the focused page".into())
     }
 
-    /// Record a turn that ended, first replaying a page mod's turn onto its page. A
-    /// turn whose mod was detached meanwhile, or whose page went away, changes nothing.
     pub(super) fn finish_mod_turn(&mut self, end: TurnEnd) {
         let Some(mods) = self.app.mods.clone() else {
             return;

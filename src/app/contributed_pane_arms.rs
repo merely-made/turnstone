@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product-neutral admission of provider-owned panes.
-
 use crate::action::{Effect, SpaceRef};
 use crate::panes::{GraphId, PaneContent, PaneId, PaneKindId, PaneSource, PaneSpec};
 
@@ -228,8 +220,6 @@ mod tests {
 
 impl App {
     pub(super) fn open_answers(&mut self) -> Vec<Effect> {
-        // Re-enter the existing research view, retaining its exact choices.
-        // Explicit generic pane creation still supports separate question views.
         let mut existing = Vec::new();
         for layout in std::iter::once(&self.frisket).chain(self.lenses.iter().flatten()) {
             let Ok(frame) = layout.outer_workspace() else {
@@ -344,9 +334,6 @@ impl App {
         if generation != self.source_capture_generation
             || expected.session != *self.session_id.as_uuid()
             || chosen.iter().any(|target| {
-                // Existing stale choices may remain while the person removes
-                // them. Only additions need current admission; every ask still
-                // validates the entire selected scope against exact content.
                 !expected.chosen.contains(target) && !self.research_target_admitted(target)
             })
         {
@@ -415,7 +402,6 @@ mod research_view_tests {
         assert_eq!(app.maximized, Some(answers));
         assert_eq!(source(&app, answers), original);
         assert_eq!(app.frisket.iter_leaves().count(), count);
-        // The same lookup works after ordinary frame serialization/reopening.
         app.frisket = serde_json::from_slice(&serde_json::to_vec(&app.frisket).unwrap()).unwrap();
         app.active_pane = Some(graph);
         app.update(Action::OpenAnswers);
@@ -495,8 +481,6 @@ mod research_view_tests {
             .is_err(),
             "editing stale choices never admits their bytes for an ask"
         );
-        // An old control cannot erase a newer view, and retaining a stale ID
-        // does not grant authority to add a detached ID back into the view.
         app.update(select(both, vec![]));
         assert_eq!(source(&app, pane), remaining);
         app.update(select(remaining.clone(), chosen));
@@ -543,7 +527,6 @@ mod research_view_tests {
         );
         let chosen = source(&app, pane);
         assert_eq!(chosen.chosen, vec![target.clone().into()]);
-        // frame.json's ordinary serialized pane authority carries identities only.
         let serialized = serde_json::to_vec(&app.frisket).unwrap();
         let reopened: crate::panes::FrisketLayout = serde_json::from_slice(&serialized).unwrap();
         let frame = reopened.outer_workspace().unwrap();

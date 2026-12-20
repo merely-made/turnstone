@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::relationship_navigation::{
     EDITABLE_RELATIONS, EditableAssertion, RelationshipEdit, relation_label,
@@ -200,7 +197,6 @@ fn relationship_picker<T>(
     let page = cambium::PagedWindow::new(start, page_size, items.len());
     let mut rows = Vec::new();
     if page.is_paged() {
-        // Keep paging reachable in a short, zoomed popup, before the items.
         for (name, enabled, target) in [
             (
                 format!("Previous {noun}"),
@@ -402,7 +398,6 @@ pub(super) fn append_navigation_menu(
                         state.layout.document_tabs == edge,
                     ));
                 }
-                // macOS keeps its native traffic lights, which have no size to set.
                 if cfg!(not(target_os = "macos")) {
                     for icons in crate::chrome_layout::WindowButtonIcons::ALL {
                         let layout = crate::chrome_layout::ChromeLayout {
@@ -537,7 +532,6 @@ pub(super) fn append_navigation_menu(
         } else {
             (height + 4.0, menu_space)
         };
-        // The report has one interactive control after its static rows.
         let selected_row = if menu == ChromeMenu::ConnectionReport {
             rows.len() - 1
         } else {

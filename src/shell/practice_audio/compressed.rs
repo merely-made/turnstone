@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Decode once so the preview clock and Woodshed's cut refer to the same PCM frames.
 use std::{
     fs::File,
     io::ErrorKind,
@@ -155,8 +151,6 @@ mod tests {
 
     #[test]
     fn decoded_preview_uses_the_gapless_mp3_and_the_mp4_audio_track() {
-        // A 0.1 s, 660 Hz mono tone at 48 kHz. The MP4 has video in track 0 and
-        // 1024 AAC priming frames on its audio-track clock.
         for (name, frames) in [("tone.mp3", 4800), ("video-tone.mp4", 5824)] {
             let preview = convert(&fixture(name), &AtomicBool::new(false)).unwrap();
             let mut wav = hound::WavReader::open(preview.path()).unwrap();

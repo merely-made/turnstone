@@ -1,5 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
-//! Public and member journals never exchange unwrapped hints.
 use super::*;
 pub(super) const MODES: [CatalogueVisibility; 2] =
     [CatalogueVisibility::Public, CatalogueVisibility::Members];
@@ -179,9 +177,6 @@ fn refresh_inner(open: &OpenPlace, now: u64) -> Result<Vec<DiscoveredSite>, Stri
             ))
             .is_ok()
             {
-                // Protected intent is resealed to the current epoch on every retry.
-                // An old recipient cannot open later rotations, and no plaintext
-                // is sent when a key is missing or stale.
                 lanes.publish_catalogue(wire_bytes(open, &hint)?)?;
             }
         }

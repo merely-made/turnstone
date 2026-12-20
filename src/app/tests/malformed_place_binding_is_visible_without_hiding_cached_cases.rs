@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -41,18 +38,12 @@ fn malformed_place_binding_is_visible_without_hiding_cached_graph() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// The layout round-trip through the facet store: a session saved as
-/// graph.json + a saved scene (on the container id) re-adopts with each node
-/// back at its saved position and size, and the scene's own damping restored:
-/// the graph itself is position-free, so without the scene every node would
-/// park at the origin and the scene would reset to defaults.
 #[test]
 fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     let mut app = App::test_stub();
     app.data_root =
         std::env::temp_dir().join(format!("turnstone-facet-adopt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&app.data_root);
-    // A manifest so the session has a container id for its saved scene.
     let container = uuid::Uuid::from_u128(0xc0ffee);
     app.sessions.insert(pandect::GraphSessionManifest::new(
         app.session_id,
@@ -61,8 +52,6 @@ fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     let sdir = app.session_dir();
     std::fs::create_dir_all(&sdir).unwrap();
 
-    // A one-node session on disk: the graph, its per-node arrangement (a
-    // position and a size override), and the scene's own damping setting.
     let key = app.graph_runtimes.visit("https://layout.example");
     let id = app.graph_runtimes.graph().get_node(key).unwrap().id;
     session::save_session_graph(&sdir, app.graph_runtimes.graph());
@@ -75,15 +64,11 @@ fn adopt_session_restores_the_saved_canvas_layout_from_facets() {
     scene.cartography = pandect::CartographyGeometry::from_positions([(id, (444.0, -55.0))])
         .with_sizes([(id, 96.0)]);
     cartography::saved_scene::write_saved_scene(&mut facets, container, &scene);
-    // Browser state rides the same store now (web.* facets): live content
-    // was ON for this node, so the adopt must respawn it.
     let mut browser = crate::session::browser_node_state::BrowserNodeStates::new();
     browser.entry(id).content_on = true;
     crate::session::web_facets::write_web_states(&mut facets, &browser);
     session::save_node_facets(&sdir, &facets);
 
-    // Adopt (the boot/switch seam): the node comes back AND lands where
-    // it was left.
     let effects = app.adopt_session(app.session_id);
     assert!(
         effects
@@ -142,9 +127,6 @@ fn boot_launch_fetch_precedes_the_restored_content_spawn() {
     crate::session::web_facets::write_web_states(&mut facets, &browser);
     session::save_node_facets(&session_dir, &facets);
 
-    // This is the exact boot sequence after profile and identity setup. The
-    // restored content produces SpawnContent, then the command-line address
-    // is applied to that same persisted node.
     let mut effects = app.adopt_session(session_id);
     app.apply_launch_address(url, &mut effects);
 
@@ -184,10 +166,6 @@ fn boot_launch_fetch_precedes_the_restored_content_spawn() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// The B1 residency arc, headless: a staged install shows its ask, the
-/// confirm mints the participant (node + binding facet + gate-projected grant
-/// in a persisted nested world), and the runtime rebuilds from durable
-/// truth alone.
 #[test]
 fn denizen_installs_after_visible_review() {
     let mut app = App::test_stub();
@@ -266,10 +244,6 @@ fn denizen_installs_after_visible_review() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// Vault lock ruling 35: with the vault locked the identity is pending, not
-/// replaced. Participants keep residing but nothing they hold verifies, a new
-/// install refuses rather than signing with a fallback key, nothing on disk
-/// is rewritten, and the unlocked root brings their authority back.
 #[test]
 fn a_locked_vault_holds_participants_until_the_root_is_adopted() {
     use servitor::AuthorityProvider;
@@ -289,7 +263,6 @@ fn a_locked_vault_holds_participants_until_the_root_is_adopted() {
     let admissions = crate::resident_admission::path(&app.session_dir());
     let admitted = std::fs::read(&admissions).unwrap();
 
-    // The vault locks: the app runs with its identity pending.
     let root = app.identity.take().expect("the stub starts unlocked");
     app.denizens = crate::denizen::rebuild(
         app.graph_runtimes.facets(),
@@ -328,7 +301,6 @@ fn a_locked_vault_holds_participants_until_the_root_is_adopted() {
         AppEvent::DenizenRefused(reason) if reason == crate::denizen::PENDING_IDENTITY
     )));
 
-    // The vault unlocks: the same root returns, and with it the authority.
     app.adopt_profile_root(root.clone());
     assert!(
         app.denizens
@@ -348,9 +320,6 @@ fn a_locked_vault_holds_participants_until_the_root_is_adopted() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// The gate refuses a participant's petition outside its granted scope, and
-/// commits an in-scope one attributed — the servitor pipeline live over a
-/// resident's actual nested world.
 #[test]
 fn resident_petitions_run_through_the_gate() {
     let mut app = App::test_stub();
@@ -411,10 +380,6 @@ fn resident_petitions_run_through_the_gate() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
-/// The ruled install-review condition: a reviewer sees *when this runs* beside
-/// *what it may touch*, before either is granted. And confirming registers the
-/// watch, which only succeeds because the same install granted read over the
-/// region it named.
 #[cfg(feature = "lua")]
 #[test]
 fn the_review_names_the_watch_and_confirming_registers_it() {

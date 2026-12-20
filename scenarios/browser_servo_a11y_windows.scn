@@ -1,9 +1,3 @@
-# Real Servo delegate semantics composed through preserved AccessKit TreeIds.
-# Serve fixtures/browser_servo at SERVO_FIXTURE_BASE, fresh named process/app
-# profiles, 1024x600 client area. TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT=1 opts
-# into these known public DOM markers; protected text remains redacted.
-# Counts/text and *.foreign-a11y.json qualify in-process composition only.
-# Native OS activation, action support and screen-reader walks remain separate.
 settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/a11y.html?page=A
@@ -52,8 +46,6 @@ assert snap host-foreign-a11y-text ~ TOP A: red
 assert snap host-foreign-a11y-text ~ TOP B: red
 capture 01_two_native_semantic_forests
 record-idle a11y-two-pages
-# Root's read-only owned-process UIA observer activates/traverses the provider
-# after this checkpoint; leave both pages intact while that control runs.
 settle 900
 
 click surface:workbench .tab Servo A

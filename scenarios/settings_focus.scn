@@ -1,9 +1,3 @@
-# Settings keyboard focus path. Run headed with a fresh TURNSTONE_ROOT, a TURNSTONE_CAPTURE_DIR
-# and TURNSTONE_A11Y_PUBLIC_FIXTURE_RECEIPT=1 (labels in the tree), then:
-#   scripts/check-settings-focus.py <capture dir>
-# A click enters the Settings controls (key tab alone leaves focus on the window); each key
-# press is followed by a tree snapshot whose focus_node_id the script reads. The scenario's
-# own asserts only cover that input goes to the pane; the order and wrap checks are the script's.
 settle 20
 key escape
 resize 1180 950

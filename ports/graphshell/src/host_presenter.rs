@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Read-only occurrence selection and inspection over a validated host disclosure.
-//! The selection outlives a visible Fold projection, but never changes source facts.
 use std::collections::{BTreeMap, BTreeSet};
 
 use scenograph::presentation::{
@@ -74,8 +66,6 @@ impl HostPresenter {
         }
     }
 
-    /// Install a checkpoint of the same authority atomically. Departed occurrences
-    /// leave this view selection with an announcement, without changing retention.
     pub fn rebind(&mut self, envelope: HostDatasetV1) -> Result<(), String> {
         if envelope.dataset.source != self.envelope.dataset.source {
             return Err("Presenter refused a different source authority".into());
@@ -116,8 +106,6 @@ impl HostPresenter {
             .collect();
     }
 
-    /// Reconcile actual graph input for visible occurrences only. Hidden selected
-    /// subjects survive until an explicit removal/clear or a source departure.
     pub fn capture(&mut self, members: &[Uuid], focused: Option<&str>) -> bool {
         let before = (self.selected.clone(), self.inspected.clone());
         let visible = &self.visible;
@@ -185,16 +173,12 @@ impl HostPresenter {
             .collect()
     }
 
-    /// The first stable-face treatment uses R1 only for adjacent details. It
-    /// supplies known view state and actual scalar facts, with no fabricated
-    /// screen measurement, foreground pin or footprint/LOD decision.
     pub fn detail_resolution(&self, id: &str) -> Result<Resolution, String> {
         let occurrence = self.occurrence(id).ok_or("Item is no longer disclosed")?;
         let facts = occurrence
             .values
             .iter()
             .filter_map(|(key, value)| {
-                // Rules read scalars; references, dates and lists are not facts yet.
                 let scalar = match value {
                     ProjectionValue::Text(value) => Scalar::Text(value.clone()),
                     ProjectionValue::Number(value) => Scalar::Number(*value),
@@ -259,8 +243,6 @@ impl HostPresenter {
     }
 }
 
-/// Only ordinary web navigation is disclosed by the first viewer. The source
-/// text remains inspectable if a link is unsupported; credentials are refused.
 pub fn navigation_url(value: &str) -> Option<String> {
     let url = url::Url::parse(value).ok()?;
     (matches!(url.scheme(), "https" | "http")

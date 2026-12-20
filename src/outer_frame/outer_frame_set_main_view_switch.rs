@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OuterFrame {
@@ -11,8 +8,6 @@ impl OuterFrame {
         }
     }
 
-    /// The window's layout scale: the frame's DOM and sheet are in layout
-    /// pixels, `physical / scale`, and its scene is rasterized at `scale`.
     pub(crate) fn set_layout_scale(&mut self, scale: f32) {
         self.scale = crate::ui::clean_scale(scale);
     }
@@ -63,9 +58,6 @@ impl OuterFrame {
         }
         self.prepared_geometry = None;
         if self.size != size || self.laid_scale != scale {
-            // WindowDom presents the scope as a synthetic document. Its real
-            // styled child owns the viewport box and authored backdrop even
-            // when every station is floating.
             use layout_dom_api::LayoutDomMut;
             self.controls.dom.borrow_mut().set_attribute(
                 self.window_root,
@@ -80,8 +72,6 @@ impl OuterFrame {
         self.layout.borrow_mut().set_scale(scale);
         {
             use layout_dom_api::LayoutDomMut;
-            // The plan's area is physical; the frame is laid out in layout
-            // pixels.
             let area = self.workspace_area.unwrap_or(Rect::full(size.0, size.1));
             let style = format!(
                 "position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;",
@@ -138,8 +128,6 @@ impl OuterFrame {
         }
         let current = current_tile;
         self.controls.sync(session, workspace.clone(), current);
-        // Read/Map owns the primary view selection. Its canonical shared
-        // stack does not need a second row of frame tabs above document tabs.
         {
             use layout_dom_api::LayoutDomMut;
             let mut dom = self.controls.dom.borrow_mut();
@@ -198,8 +186,6 @@ impl OuterFrame {
         self.current = current;
         self.size = size;
         self.laid_scale = scale;
-        // Placement and input queries need current fragments, not a discarded
-        // paint list. Explicit scene production owns painting this layout.
         self.layout.borrow_mut().ensure(
             &mut self.controls.dom.borrow_mut(),
             &self.sheet,
@@ -215,8 +201,6 @@ impl OuterFrame {
         let mut out = Vec::new();
         let active = frame.active_tiled_ids();
         for (id, _, node) in body_slots(&dom, self.controls.root()) {
-            // Retained inactive bodies may still have cached fragments. Only
-            // the workspace's active tabs own native content placements.
             if !active.contains(&id) || maximize.is_some_and(|pane| pane.0 != id.0) {
                 continue;
             }
@@ -244,7 +228,6 @@ impl OuterFrame {
         Ok(out)
     }
 
-    /// Nearer floats last, with their actual retained outer and body apertures.
     pub(crate) fn floats(&self) -> Vec<(PaneId, Rect, Rect)> {
         if self.workspace.floating().is_empty()
             && std::env::var_os("TURNSTONE_PROFILE_BYPASS_FRAME_PREP").is_none()
@@ -285,8 +268,6 @@ impl OuterFrame {
         }
     }
 
-    /// Resolve only frame-owned furniture. Mounted pane descendants share the
-    /// same DOM and fragments, but their selectors belong to the pane owner.
     pub(crate) fn selector_point(
         &mut self,
         selector: &taproot::Selector,
@@ -462,8 +443,6 @@ impl OuterFrame {
         match action {
             accesskit::Action::Focus => {
                 self.controls.set_focus(Some(control.clone()));
-                // Frisket tabs use automatic selection; close/divider focus
-                // remains focus-only and never performs their default action.
                 Some(if matches!(control, Control::Tab(_)) {
                     self.controls.click(control)
                 } else {

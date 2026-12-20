@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -174,9 +171,6 @@ fn reader_placements_share_source_and_retain_independent_scroll_after_hide() {
         &reader(&contents, &first).source_document(),
         &reader(&contents, &second).source_document()
     ));
-    // Generic serif/sans faces can already cover the arrow on Linux.
-    // Request the supplied family when checking its exact bytes, keeping
-    // this registration check independent of system font availability.
     contents
         .pool
         .content_mut(&first)

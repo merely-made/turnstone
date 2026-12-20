@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Each plain receipt is refused by name; none is recovered from.
 pub(super) fn emit_capture_recovery(
     state: &mut Option<(FjallStore, BrowsingMemory)>,
     custody: &SourceCustody,

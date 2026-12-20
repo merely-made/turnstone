@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Transfer the sealed interval from the browser's isolated world into a temporary PCM WAV.
 use std::{fs::File, io::BufWriter, sync::Arc};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};

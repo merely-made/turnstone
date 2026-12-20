@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Current owner actions on a locally compiled projection.
-//!
-//! A host that already knows the owner supplies an exact occurrence-to-target
-//! mapping. Source names and imported datasets cannot discover or authenticate
-//! an owner. This adapter borrows that endpoint's protocol core for its entire
-//! lifetime; recipes, snapshots and the compiler gain no action authority.
-//! The view supplies its existing dataset and compiled selection directly, so
-//! browser and native controls need no additional editor/session wrapper.
-
 use std::collections::BTreeMap;
 
 use chirograph::{AdvertisedAction, ProjectionSession as OwnerSession, Revision, SceneEpoch};
@@ -22,9 +7,6 @@ use scenograph::RuntimeSourceBinding;
 
 use scenomise::projection::{CompiledProjection, ProjectionDataset};
 
-/// An explicitly supplied runtime association, scoped to one endpoint and one
-/// observed projection. No serialization, source-name lookup or first-match
-/// source lookup is provided. Repeated appearances must be mapped separately.
 pub struct BoundOwnerActions<'a> {
     binding: RuntimeSourceBinding<BTreeMap<String, InstanceId>>,
     owner: &'a mut SessionCore,
@@ -34,9 +16,6 @@ pub struct BoundOwnerActions<'a> {
 }
 
 impl<'a> BoundOwnerActions<'a> {
-    /// The integrating host must obtain `binding` from its known owner, never
-    /// from an imported recipe or a matching authority/domain/resource string.
-    /// The mapping uses the owner's item IDs, not the compiler's item IDs.
     pub fn new(
         binding: RuntimeSourceBinding<BTreeMap<String, InstanceId>>,
         owner: &'a mut SessionCore,
@@ -88,8 +67,6 @@ impl<'a> BoundOwnerActions<'a> {
             .client()
             .mounted(&self.session)
             .ok_or("owner projection is unavailable")?;
-        // A host mapping is scoped to the observation at which it was issued.
-        // Do not silently attach an old mapping to a new/reused owner item.
         if mounted.scene.epoch != self.epoch || mounted.scene.revision != self.revision {
             return Err("owner projection changed; obtain a fresh action binding".into());
         }
@@ -109,8 +86,6 @@ impl<'a> BoundOwnerActions<'a> {
         })
     }
 
-    /// Only the exact selected owner's supported, current offers. No
-    /// viewer-local actions or other occurrences' same-named actions enter it.
     pub fn actions(
         &self,
         dataset: &ProjectionDataset,
@@ -120,8 +95,6 @@ impl<'a> BoundOwnerActions<'a> {
         self.owner.current_actions(&target.session, target.target)
     }
 
-    /// Use the existing bounded form and opaque values unchanged, including
-    /// ordinary actions without a form. Opening a draft invokes nothing.
     pub fn open_action(
         &self,
         dataset: &ProjectionDataset,
@@ -137,9 +110,6 @@ impl<'a> BoundOwnerActions<'a> {
         Ok((target, ActionDraft::new(action)))
     }
 
-    /// Recheck selection and the current offer, then use the same endpoint's
-    /// existing command/wire path. The endpoint still decides authorization
-    /// and freshness; an accepted dispatch is not terminal completion.
     pub fn submit_action(
         &mut self,
         dataset: &ProjectionDataset,

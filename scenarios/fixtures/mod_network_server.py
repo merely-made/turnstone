@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
-"""Serve scenarios/mod_projects_network.scn on 127.0.0.1:43118.
-
-/page is the page a mod attaches to; /headline answers at once, /slow after eight
-seconds, /away with a redirect to localhost, a site the mod's manifest does not name.
-Each request is printed with whether it carried a cookie."""
 import http.server
 import time
 

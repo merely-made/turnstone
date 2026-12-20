@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Wasm mod projects in desktop Turnstone (graphshell mod-projects MP5; D1, D2,
-//! D5, D6, D12).
-//!
-//! A project is a folder: `mod.toml`, a component, a starting document and
-//! `fixtures/*.toml`. Projects live under `<data_root>/mod-projects/`; the
-//! opened set and each project's granted capabilities are `installed.json`.
-//! A mod links only the interfaces its manifest declares and the user granted
-//! with the row's toggle, at either level, so a component importing `net` is
-//! refused by name at check, attach and reload until `network` is granted. The
-//! browser build does not compile this module.
-
-// Every error here is a plain-words reason, a `String`; the doc says what fails.
 #![allow(clippy::missing_errors_doc)]
 
 use std::collections::{BTreeMap, VecDeque};
@@ -59,31 +41,25 @@ mod page_tests;
 #[cfg(test)]
 mod tests;
 
-/// The directory under the data root that holds the projects.
 pub const PROJECTS_DIR: &str = "mod-projects";
 const LIST_FILE: &str = "installed.json";
 const HISTORY: usize = 8;
 const LOG_TAIL: usize = 6;
-/// The last component that passed, kept in the project folder for rollback.
 const LAST_GOOD: &str = "last-good.wasm";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Installed {
     root: PathBuf,
     level: Level,
-    /// Granted capability names (`network`, ...); only declared ones count.
     #[serde(default)]
     granted: Vec<String>,
-    /// The sites the manifest named when the network was granted.
     #[serde(default)]
     sites: Vec<String>,
-    /// Media types a built-in claims that the user handed to this parser (D39).
     #[serde(default)]
     claimed: Vec<String>,
 }
 
 impl Installed {
-    /// A folder opened for the first time: nothing granted, nothing claimed.
     fn fresh(root: &Path, level: Level) -> Self {
         Self {
             root: root.to_path_buf(),
@@ -95,17 +71,13 @@ impl Installed {
     }
 }
 
-/// One opened project and what has happened to it.
 struct Project {
     root: PathBuf,
     level: Level,
     manifest: ModManifest,
     kind: ModKind,
-    /// The media types a parser declares (normalized, sorted).
     media_types: Vec<String>,
-    /// Declared types a built-in also claims, turned on for this parser (D39).
     claimed_on: Vec<String>,
-    /// The parser's live instance, dropped on a trap (D20).
     parser: Option<ParserHost>,
     viewer: Option<ViewerHost>,
     version: String,
@@ -114,13 +86,9 @@ struct Project {
     granted: Vec<ModCapability>,
     granted_sites: Vec<String>,
     script: Option<DocumentScript>,
-    /// The page the component is attached to, instead of `script` (MP5b).
     page: Option<page::PageAttach>,
-    /// The turn the script is out on; `script` and `page` are empty meanwhile.
     running: Option<turns::Running>,
-    /// Open while the attached instance may fetch.
     gate: Option<network::NetGate>,
-    /// Why a page attachment ended without a detach (navigation, close, a trap).
     detached: Option<String>,
     check_note: Option<String>,
     build_note: Option<String>,
@@ -130,7 +98,6 @@ struct Project {
     logs: Vec<String>,
     failure: Option<String>,
     building: bool,
-    /// The folder against its last pass, scanned on pane open and each action (D32).
     changes: Option<authoring::Changes>,
 }
 
@@ -147,7 +114,6 @@ struct State {
     refusals: VecDeque<String>,
 }
 
-/// The runtime, the builder adapter and the app-owned project list.
 pub struct ModProjectHost {
     directory: PathBuf,
     runtime: DocumentScriptRuntime,
@@ -155,7 +121,6 @@ pub struct ModProjectHost {
     toolchain: OnceLock<bool>,
     state: Mutex<State>,
     guests: OnceLock<guests::GuestRuntime>,
-    /// How each mod-parsed page was parsed, by address (D41).
     notes: Mutex<BTreeMap<String, (String, String)>>,
     network: OnceLock<Arc<ModNetwork>>,
     on_turn: OnceLock<turns::OnTurn>,
@@ -167,17 +132,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl ModProjectHost {
-    /// A host over `data_root/mod-projects`, reopening the projects its list
-    /// names. One that no longer admits is noted, not fatal.
     pub fn open(data_root: &Path) -> Self {
         Self::open_with(data_root, "cargo")
     }
 
-    /// As [`open`](Self::open), naming the cargo the build adapter shells out to.
     pub fn open_with(data_root: &Path, cargo: impl Into<PathBuf>) -> Self {
         let host = Self {
             directory: data_root.join(PROJECTS_DIR),
-            // Grants are per project (`Project::grant`); the runtime holds records.
             runtime: DocumentScriptRuntime::new(Vec::new()),
             cargo: cargo.into(),
             toolchain: OnceLock::new(),
@@ -242,8 +203,6 @@ impl ModProjectHost {
         state.refusals.truncate(HISTORY);
     }
 
-    /// Open the project folder at `root` at `level`, admitting its component;
-    /// the project's id.
     pub fn open_project(&self, root: &Path, level: Level) -> Result<String, String> {
         let result = self.try_open(&Installed::fresh(root, level));
         if let Err(line) = &result {
@@ -297,8 +256,6 @@ impl ModProjectHost {
         Ok(id)
     }
 
-    /// Copy `from` (the starter when `None`) into the projects directory under
-    /// its mod id and open it.
     pub fn create(&self, from: Option<&Path>) -> Result<String, String> {
         let result = files::create(&self.directory, from)
             .and_then(|root| self.try_open(&Installed::fresh(&root, Level::Conformant)));
@@ -325,9 +282,6 @@ impl ModProjectHost {
         result
     }
 
-    /// Check the component against its grants and the world (D1); every
-    /// mismatch is named. With no fixtures to run, a pass makes it the last
-    /// good component.
     pub fn check(&self, id: &str) -> Result<(), String> {
         self.with(id, |p, state| {
             self.check_in(id, p, state)?;
@@ -368,7 +322,6 @@ impl ModProjectHost {
         Err(line)
     }
 
-    /// Attach the checked component to the project's document (D5).
     pub fn attach(&self, id: &str) -> Result<(), String> {
         self.with(id, |p, state| {
             if p.kind != ModKind::Document {
@@ -420,7 +373,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Detach the script, from a turn under way too.
     pub fn detach(&self, id: &str) -> Result<(), String> {
         self.with(id, |p, _| {
             if !p.release() {
@@ -431,10 +383,6 @@ impl ModProjectHost {
         })
     }
 
-    /// Read `mod.toml` again, check the edited component, and swap it in on the
-    /// same document; a failure leaves the old instance attached (D3, D12). The
-    /// new component is admitted only after the swap succeeds, so the pin always
-    /// names the running component.
     pub fn reload(&self, id: &str) -> Result<String, String> {
         self.with(id, |p, state| self.reload_in(id, p, state))
     }
@@ -499,7 +447,6 @@ impl ModProjectHost {
         }
     }
 
-    /// Move the project to `level`: admit its component again at that level.
     pub fn set_level(&self, id: &str, level: Level) -> Result<(), String> {
         self.with(id, |p, _| {
             self.runtime
@@ -512,14 +459,12 @@ impl ModProjectHost {
         Ok(())
     }
 
-    /// The hash the install record pins for `id`.
     #[cfg(test)]
     fn pinned(&self, id: &str) -> Option<String> {
         self.runtime.record(id).map(|r| r.source_hash)
     }
 }
 
-/// The project's `fixtures/*.toml`, sorted.
 fn fixture_files(p: &Project) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(p.root.join("fixtures"))
         .into_iter()
@@ -532,9 +477,6 @@ fn fixture_files(p: &Project) -> Vec<PathBuf> {
     files
 }
 
-/// Keep the current component as `last-good.wasm`: the last one that passed its
-/// check and every fixture, or its check alone where the project has no
-/// fixtures (MP6 rolls back to it).
 fn promote(p: &Project) {
     if let Err(error) = std::fs::copy(&p.component, p.root.join(LAST_GOOD)) {
         tracing::warn!(%error, "could not keep the last good component");

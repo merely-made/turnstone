@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -15,10 +12,6 @@ fn opening_saved_source_uses_the_focused_panes_graph_not_the_compatibility_curso
     let (target, _) = target(key, "A 🐦 pane-owned passage.");
     let saved_url = crate::saved_sources::address(&target).unwrap();
 
-    // Pane 0 remains focused on the admitted source graph. Make a second
-    // graph active only through the legacy runtime cursor and give it the
-    // same local node-key shape, so a compatibility lookup selects the wrong
-    // node if the open path forgets its pane owner.
     let cursor_graph = crate::panes::GraphId::new();
     let mut cursor_canvas = Canvas::new();
     let cursor_key = cursor_canvas.visit("https://cursor-only.test/decoy");
@@ -60,8 +53,6 @@ fn opening_saved_source_uses_the_focused_panes_graph_not_the_compatibility_curso
             .is_some_and(|state| state.content_on)
     );
 
-    // A pane actually owned by another session cannot host the private reader,
-    // even while the compatibility cursor remains a different graph.
     let foreign_graph = crate::panes::GraphId::new();
     app.graph_runtimes.activate_or_insert(
         foreign_graph,
@@ -365,8 +356,6 @@ fn model_free_search_action_opens_the_exact_sealed_clip_reader() {
         .text_hash = eidetic::Hash::of(b"wrong").to_string();
     assert!(app.research_clip_document(node, &url, manifest).is_err());
 
-    // The search open has been accepted, but its queued reader spawn has not
-    // yet resolved the document. Custody advances without replacing identity.
     let identity = app.identity.clone().unwrap();
     let (target, request) = last_open.unwrap();
     let crate::research::Target::Clip(clip_target) = target.clone() else {

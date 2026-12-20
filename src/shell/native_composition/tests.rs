@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 fn mask_scene(blur: f32) -> paint_list_render::TranslatedDisplayList {
     let logical = 0xFFFF_0000_0000_0000;
@@ -135,7 +129,6 @@ fn allocated_producers_preserve_custody_and_rootstock_range() {
     assert!(first > 0 && first < 1 << 61);
     assert!(second > 0 && second < 1 << 61);
     assert_eq!(images[&0][&(7, 11)].key, first);
-    // Exercise the actual renderer key conversion's domain assertion.
     let _ = external_image_key(first);
     let _ = external_image_key(second);
 }

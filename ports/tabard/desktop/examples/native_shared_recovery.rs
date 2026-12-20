@@ -1,20 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit, finite two-independent-window shared-device recovery gate.
-//!
-//! Build only (root owns the compiler cache):
-//! `cargo build --locked --offline -p tabard-desktop --example native_shared_recovery -j 2`
-//! Run only after the native/GPU handoff and source/binary hashes are sealed:
-//! `native_shared_recovery --output EMPTY_DIR --run-id SOURCE_BOUND_RUN --allow-device-destroy`
-//! External process deadline: 90 seconds. Internal lifecycle deadline: 60 seconds;
-//! presentation waits: 10 seconds; every owned pixel readback: 5 seconds.
-//! This is two WinitHosts/WorkshopStates/DOMs, not the shared-forest run_windows API.
-//! Output is complete un-matted RGBA plus JSON; no source font/scene blobs.
-
 use std::{
     cell::RefCell,
     collections::BTreeSet,
@@ -120,8 +103,6 @@ fn image_json(image: &ProducerImageIdentity) -> Value {
            "stamp":image.stamp,"size":image.size,"owner":format!("{:?}",image.owner)})
 }
 
-/// The presented source is read back by the host, branded with the stamp it
-/// was presented under; the producer copies are this gate's own readbacks.
 enum Pending {
     Presented(CaptureFrame, PresentedFrame),
     Producer(PendingRgbaReadback),
@@ -194,7 +175,6 @@ fn valid_frame(frame: &RgbaFrame) -> Result<(), String> {
         "RGBA extent/32MiB bound failed",
     )?;
     require(!frame.is_blank(), "actual production frame is blank")?;
-    // Stop collecting after 13 unique colors; do not allocate a set per pixel.
     let mut colors = BTreeSet::new();
     for pixel in frame.rgba.chunks_exact(4) {
         colors.insert([pixel[0], pixel[1], pixel[2], pixel[3]]);
@@ -208,7 +188,7 @@ fn valid_frame(frame: &RgbaFrame) -> Result<(), String> {
 struct Captured {
     presentation: PresentedFrame,
     authority: Authority,
-    copies: Vec<CopyJob>, // complete presented source, Reader, Stylesheet
+    copies: Vec<CopyJob>,
 }
 struct CaptureSlot {
     seal: Option<Result<Authority, String>>,
@@ -236,7 +216,6 @@ fn arm(host: &mut NativeHost, slot: Rc<RefCell<CaptureSlot>>) {
         })
     }));
     host.s.pending_stamped_capture = Some(Box::new(move |result| {
-        // The observer runs before capture callbacks, so the stamp is here.
         let stamp = slot.borrow_mut().stamp.take();
         let result = result
             .map_err(|e| format!("complete presented capture refused: {e}"))
@@ -276,7 +255,6 @@ fn source_copy(
         "producer belongs to stale generation",
     )?;
     let mut scene = Scene::new(w, h);
-    // renderer_key is ALREADY the full physical key; no external_image_key conversion.
     scene.push_image_full(
         0.0,
         0.0,
@@ -299,7 +277,6 @@ fn source_copy(
         )
         .map_err(|e| format!("complete producer raster refused: {e:?}"))?;
     let pending = core.start_rgba8_readback(&texture, w, h)?;
-    // No texture/view survives this function; queued readback owns the copy.
     Ok(CopyJob::new(Pending::Producer(pending)))
 }
 
@@ -325,7 +302,6 @@ fn collect(
         .ok_or("presented host lacks core")?;
     let mut copies = vec![copy];
     for (kind, image) in authority.images.into_iter().enumerate() {
-        // Independent helper surfaces; never reuse a producer's private raster key.
         copies.push(source_copy(
             core,
             image,
@@ -364,7 +340,6 @@ fn compare(before: &RgbaFrame, after: &RgbaFrame) -> Result<Value, String> {
         sum += u64::from(d);
     }
     let mean = sum as f64 / before.rgba.len().max(1) as f64;
-    // Unchanged stricter native recovery limits, applied to all pixels including edges.
     require(
         max <= 3 && alpha <= 2 && mean <= 1.0,
         format!("recovery delta refused: RGBA{max},alpha{alpha},mean{mean}"),
@@ -439,8 +414,6 @@ struct Gate {
     hidden_sequence: u64,
     replacement_generation: u64,
     wake_event_loop: Arc<dyn Fn() + Send + Sync>,
-    /// Where the gate leaves its phase, proof and failure when the event loop
-    /// drops it: `run_app` takes the gate by value.
     out: Rc<RefCell<Option<GateOutcome>>>,
 }
 
@@ -546,7 +519,6 @@ impl Gate {
             options.initial_logical_size = (1180.0, 800.0);
             options.size_env = None;
             let mut hooks: HostHooks<WorkshopState, Logic, WorkshopView> = tabard_desktop::hooks();
-            // Actual close policy and native Hide path; no direct hidden-field mutation.
             if i == 1 {
                 hooks.close_request = Box::new(|_, _| CloseDisposition::Hide);
             }
@@ -754,9 +726,6 @@ impl Gate {
                     .as_ref()
                     .ok_or("old core detached before controlled notice")?;
                 let _ = core.device().poll(wgpu::PollType::Poll);
-                // The detach barrier accepts acknowledgments only after loss
-                // invalidation and readback cancellation have completed.
-                // device_failure() can expose the earlier pending notice.
                 if let Some(notice) = core.loss_notice() {
                     require(
                         notice.generation == self.lost_generation
@@ -764,7 +733,6 @@ impl Gate {
                         "controlled destroy did not yield actual matching Destroyed notice",
                     )?;
                     self.proof["loss"] = json!({"generation":notice.generation,"reason":format!("{:?}",notice.reason),"message":notice.message});
-                    // No event-loop interleave: prove A cannot replace an attached hidden B.
                     self.hosts[0].wake_turn();
                     require(
                         matches!(
@@ -977,8 +945,6 @@ impl ApplicationHandler for Gate {
         }
     }
     fn proxy_wake_up(&mut self, _: &dyn ActiveEventLoop) {
-        // Both independent subscriptions receive the turn, including the hidden host.
-        // AwaitNotice drives the detach-order assertion itself before allowing interleave.
         if self.phase != Phase::AwaitNotice {
             for host in &mut self.hosts {
                 host.wake_turn();

@@ -1,11 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-# Run one stage against a new, marker-owned synthetic custody fixture.
-# Prepare packages and dr-c-receipt-host as documented in the receiver receipt.
 param([Parameter(Mandatory)][ValidateSet('seed','export','receive','reopen','omitted')][string]$Stage)
 $ErrorActionPreference='Stop'
 $clipRepo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path

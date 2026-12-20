@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -55,7 +52,6 @@ fn first_media_demand_starts_one_runtime_and_keeps_the_wake() {
     host.set_wake(Arc::new(move || {
         seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     }));
-    // Invalid bytes exercise worker admission/error delivery without opening a device.
     host.play_retained_voice_bytes("bad-audio", vec![0; 16])
         .unwrap();
     let first = host.runtime().unwrap() as *const PlaybackRuntime;

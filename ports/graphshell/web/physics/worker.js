@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The viewer's physics Worker (a module Worker; the host plan, T7). It loads
-// `graphshell_physics.js`/`_bg.wasm` from beside it, then runs the loop the
-// actor thread runs natively: apply every message, answer with an update, then
-// one interval of ticks per 60 Hz timer while there is work, parking when
-// there is none. Messages are postcard bytes (`seiche::wire`), posted as
-// `Uint8Array`s whose buffers are transferred.
-//
-// Messages that arrive while the wasm loads wait, in order.
-
 import init, { PhysicsWorker } from "./graphshell_physics.js";
 
 const FRAME_MS = 1000 / 60;
@@ -31,7 +16,6 @@ const tick = () => {
   if (core.is_busy()) schedule(Math.max(0, FRAME_MS - (performance.now() - started)));
 };
 
-// One timer at a time: a burst of messages shares the interval that follows it.
 const schedule = (delay) => {
   if (timer === null) timer = setTimeout(tick, delay);
 };
@@ -46,8 +30,6 @@ self.onmessage = (event) => {
   else waiting.push(event.data);
 };
 
-// A wasm that does not load is reported to the page as a string (the page reads
-// every other message as bytes), so it can say its physics is unavailable.
 try {
   await init();
   core = new PhysicsWorker();

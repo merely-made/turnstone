@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Physical H7 offline-edit and convergence receipt.
-//!
-//! ```text
-//! h7_sync_peer serve --store <path>
-//! h7_sync_peer connect --store <path> --peer <ticket>
-//! h7_sync_peer serve|connect --store <path> --peer-file <path>
-//!
-//! H7_GRAPH  shared graph name
-//! H7_SEED   this device name
-//! H7_PEER   the other device name
-//! ```
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -35,7 +17,6 @@ use serde::Serialize;
 use transport::{IrohTransport, PeerID};
 use uuid::Uuid;
 
-// pandect's graph-generic types over this crate's graph, one alias each (engine split D244).
 pub(crate) type SyncProjection = pandect::personal_sync::SyncProjection<kernel::graph::Graph>;
 
 const GRAPH_DOMAIN: &[u8] = b"mere.graphshell/h7-physical-graph/v1";
@@ -157,8 +138,6 @@ async fn main() -> Result<(), String> {
     let joined = JoinedSpace::join::<_, u64, _, _>(
         &endpoint,
         &gossip,
-        // Must match the resident host's lane exactly, or this receipt peer
-        // and a real device would talk past each other.
         stickleback::lane_id("graphshell/personal-graph/v1", graph),
         store,
         graph,
@@ -335,7 +314,6 @@ fn selection() -> SyncSelection {
 }
 
 fn assert_offline(projection: &SyncProjection, role: Role) -> Result<(), String> {
-    // These v1 personal events replay raw Surface tags, not content-tag assertions.
     let expected = match role {
         Role::Windows => "windows",
         Role::Qpc => "qpc",

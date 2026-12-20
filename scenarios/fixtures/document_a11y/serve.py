@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Serve the fixed Gemini and Gopher accessibility fixtures.
-
-Supply a local TLS certificate and key. Ports are explicit, configurable, and
-printed as scenario environment assignments. The Micron URI is a local captured
-page: this fixture does not claim live Reticulum transport or human AT use.
-"""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,11 +6,18 @@ import socketserver
 import ssl
 import threading
 
+CLI_DESCRIPTION = """Serve the fixed Gemini and Gopher accessibility fixtures.
+
+Supply a local TLS certificate and key. Ports are explicit, configurable, and
+printed as scenario environment assignments. The Micron URI is a local captured
+page: this fixture does not claim live Reticulum transport or human AT use.
+"""
+
 ROOT = Path(__file__).resolve().parent
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--certificate", required=True)
     parser.add_argument("--key", required=True)
     parser.add_argument("--gemini-port", type=int, default=19770)

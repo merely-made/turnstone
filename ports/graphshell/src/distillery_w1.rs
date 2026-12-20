@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Graphshell half of Distillery W1.
-//!
-//! Distillery owns the job board and the Chronicle endpoint that reads it.
-//! Graphshell owns the client-side mount: discover the offered projection,
-//! apply its snapshot and diffs, retain the acknowledgement across
-//! same-session endpoint rediscovery,
-//! and realize the acknowledged scene as a frozen semantic table.
-//!
-//! This module deliberately depends only on Graphshell's endpoint traits. It
-//! does not mention Distillery's job types and therefore cannot become a
-//! second owner of that product's state. When the Distillery endpoint lands,
-//! its factory can be passed to [`ChronicleMount::discover`] unchanged.
-
 use std::collections::HashMap;
 use std::fmt::Display;
 
@@ -32,10 +13,6 @@ use graphshell_endpoint::{
 use sceno::InstanceId;
 use serde::{Deserialize, Serialize};
 
-/// A machine-readable summary of the Graphshell side of one W1 walk.
-///
-/// The endpoint remains the authority for revisions and diff contents. This
-/// receipt records only what the client observed after applying them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChronicleMountReceipt {
     pub endpoint_label: String,
@@ -49,11 +26,6 @@ pub struct ChronicleMountReceipt {
     pub frozen_table_rows: usize,
 }
 
-/// A product-neutral Graphshell mount for a resumable Chronicle endpoint.
-///
-/// `E` is supplied by the product host. The mount owns the disclosed client
-/// state and the remembered projection request, but never receives or stores
-/// the product's source authority beyond the endpoint value it is driving.
 pub struct ChronicleMount<E> {
     endpoint: E,
     descriptor: EndpointDescriptor,
@@ -73,16 +45,10 @@ where
     <E as PresentationSource>::Error: Display,
     <E as ResumableProjectionSource>::Error: Display,
 {
-    /// Discover an endpoint and select one offered projection.
-    ///
-    /// W1 has one Chronicle offer, so the default selects index zero. A host
-    /// that exposes several projections can use [`Self::from_offer`] with the
-    /// chosen index while keeping the same mount and frozen realization.
     pub fn discover(endpoint: E) -> Result<Self, String> {
         Self::from_offer(endpoint, 0)
     }
 
-    /// Discover an endpoint and select an explicit catalog offer.
     pub fn from_offer(endpoint: E, offer_index: usize) -> Result<Self, String> {
         let descriptor = endpoint.describe();
         let request = descriptor
@@ -103,7 +69,6 @@ where
         })
     }
 
-    /// Apply the endpoint's first full snapshot.
     pub fn mount(&mut self) -> Result<(), String> {
         let snapshot = self
             .endpoint
@@ -120,11 +85,6 @@ where
         Ok(())
     }
 
-    /// Repeat discovery while retaining the same admitted projection session.
-    ///
-    /// The client keeps its mounted scene and acknowledgement. The next call
-    /// to [`Self::resume`] asks the endpoint for a contiguous diff from that
-    /// acknowledgement, instead of silently taking a new snapshot.
     pub fn rediscover_same_session(&mut self) -> Result<&EndpointDescriptor, String> {
         let descriptor = self.endpoint.describe();
         let request = descriptor
@@ -141,16 +101,10 @@ where
         Ok(&self.descriptor)
     }
 
-    /// Replace the endpoint instance while retaining the mounted session.
-    ///
-    /// A product host calls this when a fresh process or resident observer has
-    /// the newer source materialization. The client acknowledgement survives;
-    /// the replacement endpoint remains the product's authority.
     pub fn replace_endpoint(&mut self, endpoint: E) {
         self.endpoint = endpoint;
     }
 
-    /// Resume from the client's last acknowledgement and apply the answer.
     pub fn resume(&mut self) -> Result<ResumeApplication, String> {
         let request = self
             .client
@@ -169,11 +123,6 @@ where
         Ok(result)
     }
 
-    /// Build the frozen semantic realization from the acknowledged snapshot.
-    ///
-    /// Item names come from endpoint presentation semantics. Graphshell does
-    /// not invent labels from product fields, and falls back to the scene's
-    /// source id when an endpoint omits one.
     pub fn frozen_scene(&self, name: &str) -> Result<FrozenScene, String> {
         let mounted = self
             .client
@@ -198,13 +147,10 @@ where
         ))
     }
 
-    /// Render the current frozen realization as the table-bearing HTML
-    /// alternate. This is the host-facing readable form used by W1.
     pub fn frozen_html(&self, name: &str) -> Result<String, String> {
         Ok(self.frozen_scene(name)?.to_html("chronicle"))
     }
 
-    /// Produce a receipt after the frozen realization has been built.
     pub fn receipt(&self, name: &str) -> Result<ChronicleMountReceipt, String> {
         let frozen = self.frozen_scene(name)?;
         let mounted = self
@@ -232,13 +178,10 @@ where
         })
     }
 
-    /// Serialize the receipt for a test artifact or host-owned evidence file.
     pub fn receipt_json(&self, name: &str) -> Result<String, String> {
         serde_json::to_string_pretty(&self.receipt(name)?).map_err(|error| error.to_string())
     }
 
-    /// Borrow the endpoint so a product-owned event can advance its source
-    /// between the initial mount and the rediscovery/resume step.
     pub fn endpoint_mut(&mut self) -> &mut E {
         &mut self.endpoint
     }
@@ -416,8 +359,6 @@ mod tests {
             1
         );
 
-        // This is deliberately a product-side mutation. Graphshell can only
-        // observe it through the endpoint's resume contract.
         mount.endpoint_mut().append();
         mount
             .rediscover_same_session()

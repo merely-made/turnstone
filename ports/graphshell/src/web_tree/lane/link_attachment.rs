@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Scenario-only attachment profiles for the ordinary `link-rest` graph.
-//!
-//! These profiles exercise real shared Canvas controls; they are scripted
-//! qualification inputs, not ordinary user controls or persisted settings.
-
 use super::*;
 use cartography::canvas::{NodeShape, responsive_links::LinkPathResponse};
 use scenograph::suggestion::{SuggestionMark, SuggestionSettings};
@@ -38,9 +27,6 @@ impl Profile {
     }
 }
 
-/// Set a real shared-view profile only when the normal link-rest source fixture
-/// is active. Each call starts from ordinary camera/shape/grammar/height state,
-/// but preserves the caller's view-local responsive path settings.
 pub(super) fn apply(shared: &Shared, profile: Profile) -> Result<(), String> {
     let canvas = shared.canvas.borrow();
     let source = super::link_rest_fields(&canvas, ProbeSnapshot::default());
@@ -108,8 +94,6 @@ fn distance(a: (f32, f32), b: (f32, f32)) -> f32 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
-/// Observe attachment through the same billboard model that paint and picking
-/// use. Values are explicitly marked as scripted profile observations.
 pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot {
     let canvas = page.shared.canvas.borrow();
     let report = canvas.link_path_response_report();
@@ -125,10 +109,6 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
     let mut max_body_rect_error = 0.0f32;
     let mut body_readback_error = None;
 
-    // Compare the shared billboard projection against Livery's hit-tested body
-    // bounds for every currently visible node. This is independent of the path
-    // endpoint checks below and catches a model/paint mismatch even when no
-    // responsive path happens to touch that node.
     for (key, _) in canvas.graph().nodes() {
         if !canvas.node_in_scope(key) {
             continue;
@@ -222,8 +202,6 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
                 max_boundary_error = max_boundary_error.max(endpoint_error);
             }
             max_stem = max_stem.max(distance(ground, center));
-            // Exercise the canonical silhouette segment clipper for each actual
-            // path endpoint segment; the encoded interval is readback only.
             let interval = billboard.segment_interior_interval(point, next_point);
             let ordered_points = if id == path.displayed_from {
                 path.points.clone()
@@ -283,8 +261,6 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
             if body_readback_missing == 0 {
                 format!("{max_body_rect_error:.3}")
             } else {
-                // Keep the numeric gate fail-closed while the separate error
-                // field explains why actual readback was unavailable.
                 "999.000".to_owned()
             },
         )

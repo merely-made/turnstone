@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Lay out the same padded, bordered card the retained chrome renders. A
-/// detached row has a different containing width and misses the input's size.
 pub(super) fn chrome_card_row_metrics(
     text: &str,
     review: bool,
@@ -34,8 +29,6 @@ pub(super) fn chrome_card_row_metrics(
     let root = dom.document();
     dom.append_child(root, card.node);
     let row = dom.all_with_class(root, "omni-row")[0];
-    // The caret is an inline span with its own glyph/font metrics. A plain
-    // text stand-in underestimates the live input line and the entire card.
     let snapshot = build_livery_snapshot(
         &*dom,
         &chrome_sheet(appearance),

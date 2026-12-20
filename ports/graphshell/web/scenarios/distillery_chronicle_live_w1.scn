@@ -1,8 +1,3 @@
-# W1 live path: the Djinn-owned receipt host posts one real job before the
-# browser joins its admitted Distillery Chronicle route over the WebRTC door.
-# Chronicle card titles are post hashes, so the host receipt identifies the
-# exact post; the page verifies Chronicle's supplied `Job` label and its
-# one-card projection here.
 wait
 assert snap remote-link == webrtc
 assert snap remote-state == open

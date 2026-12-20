@@ -42,8 +42,6 @@ fn update_runs_closure_and_marks_dirty() {
     let mut store = ManifestStore::new();
     let (sid, gid) = fixture_session(2);
     store.insert(GraphSessionManifest::new(sid, gid));
-    // Insert marks dirty; flush would need a root. We just check
-    // the update path independently of flushing.
     store.dirty.clear();
     assert!(!store.is_dirty(sid));
     let ok = store.update(sid, |m| {
@@ -106,11 +104,9 @@ fn load_from_disk_recovers_what_flush_wrote() {
 #[test]
 fn load_from_disk_records_malformed_manifests_without_panicking() {
     let root = temp_root("malformed");
-    // Create a session dir with garbage in its manifest.
     let bad_dir = root.join("bad-session");
     fs::create_dir_all(&bad_dir).unwrap();
     fs::write(bad_dir.join(MANIFEST_FILE), "not json {{").unwrap();
-    // And one well-formed for contrast.
     let (sid, gid) = fixture_session(7);
     let good_dir = root.join(sid.as_uuid().to_string());
     fs::create_dir_all(&good_dir).unwrap();
@@ -157,8 +153,6 @@ fn trash_lists_and_restores_with_identity_intact() {
     m.display_name = Some("expedition".to_string());
     store.insert(m);
     store.flush_dirty().unwrap();
-    // A sibling session file inside the dir must survive the round trip
-    // (the whole directory moves, sidecars and all).
     fs::write(
         root.join(sid.as_uuid().to_string()).join("facets.json"),
         "{}",
@@ -200,7 +194,6 @@ fn restore_never_clobbers_a_live_session() {
     store.insert(GraphSessionManifest::new(sid, gid));
     store.flush_dirty().unwrap();
     store.move_to_trash(sid).unwrap();
-    // The same id comes alive again (a re-mint under a hand-copied id).
     store.insert(GraphSessionManifest::new(sid, gid));
     store.flush_dirty().unwrap();
     assert!(

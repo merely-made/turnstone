@@ -1,5 +1,3 @@
-//! Stable identity and retirement of document appearances. Pure host planning.
-
 use super::{Rect, SurfaceKind};
 
 pub(crate) fn assign_content_appearance_ids(
@@ -45,9 +43,6 @@ pub(crate) fn reader_appearance_belongs_to_pane(
         workbench_appearance_role(pane, node),
         0x3000_0000_0000_0000 | pane.0,
     ];
-    // Lens slots retain their ordinal when a window closes. Include the
-    // primary host and every slot so closing a pane removes only its own
-    // appearances, including a suspended member, without disturbing peers.
     (0..=lens_slots).any(|host| {
         roles.iter().any(|role| {
             crate::surface::SurfaceId::content_appearance(

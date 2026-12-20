@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -154,7 +151,6 @@ impl App {
             self.graph_views.request_fit(pane);
         } else if let Some(camera) = visit.camera {
             if previous_graph.is_some() {
-                // A later visit within this graph can restore its camera before the fit draws.
                 self.graph_views.take_fit(pane);
             }
             self.with_graph_pane(pane, |canvas| {

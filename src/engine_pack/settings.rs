@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeMap;
 use std::io::Write;
 
@@ -120,7 +117,6 @@ impl Capability {
 }
 
 impl SmolwebPack {
-    /// Retire the old fetch scope before loading the adopted session's sidecar.
     pub(crate) fn bind_session(&self, directory: Option<&Path>) {
         let mut session = self.session.write().expect("Smolweb session lock");
         let generation = session
@@ -173,8 +169,6 @@ impl SmolwebPack {
                 generation,
                 enabled,
             } => {
-                // The shell serializes edits. Hold the guard through the save so
-                // no hop can see an override before it is durable.
                 let mut session = self.session.write().expect("Smolweb session lock");
                 let path = session
                     .path
@@ -246,7 +240,6 @@ impl SmolwebPack {
     }
 }
 
-// The manifest and a file at the worker path suffice for host policy tests.
 #[cfg(test)]
 impl SmolwebPack {
     pub(crate) fn install_test_fixture(&self) {

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::cell::{Cell, RefCell};
 use welding::macos_cef::{MacosCefConfig, MacosCefProducer, PreparedMacosCefProfile};
@@ -56,7 +53,6 @@ pub(crate) fn prepare_runtime() -> bool {
             );
         }
         if std::env::var_os("TURNSTONE_SCENARIO").is_some() {
-            // Isolated headed fixtures must not access the user's login keychain.
             config
                 .command_line_switches
                 .push(("use-mock-keychain".into(), None));
@@ -86,8 +82,6 @@ pub(in crate::shell) fn runtime() -> Result<Arc<CefRuntime>, String> {
 pub(crate) fn start_runtime_pump() -> objc2::rc::Retained<objc2_foundation::NSTimer> {
     use objc2_foundation::NSTimer;
 
-    // CEF can dispatch AppKit input while pumping. Let it run from AppKit's
-    // default loop while Winit has a handler, between individual callbacks.
     let callback = block2::RcBlock::new(|_: std::ptr::NonNull<NSTimer>| {
         if !APPKIT_DRAG_ACTIVE.get()
             && let Ok(runtime) = runtime()
@@ -95,13 +89,10 @@ pub(crate) fn start_runtime_pump() -> objc2::rc::Retained<objc2_foundation::NSTi
             runtime.do_message_loop_work();
         }
     });
-    // SAFETY: The block captures no state. The timer is created and invalidated
-    // on the main thread, and only the main thread owns the CEF runtime.
     unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(0.01, true, &callback) }
 }
 
 pub(in crate::shell) fn set_appkit_drag_active(active: bool) {
-    // AppKit's drag tracking owns the event queue until its terminal callback.
     APPKIT_DRAG_ACTIVE.set(active);
 }
 
@@ -109,7 +100,6 @@ pub(crate) fn shutdown_runtime() {
     RUNTIME.with(|runtime| {
         let runtime = runtime.borrow_mut().take();
         if let Some(Ok(runtime)) = runtime {
-            // CEF processes the close messages posted by dropping the surfaces.
             runtime.do_message_loop_work();
         }
     });

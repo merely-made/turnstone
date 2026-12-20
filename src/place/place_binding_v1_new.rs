@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlaceBindingV1 {
@@ -21,8 +18,6 @@ impl PlaceBindingV1 {
         Ok(binding)
     }
 
-    /// Validate product-level bounds after deserialization. Domain membership
-    /// and authority are intentionally not guessed here.
     pub fn validate(&self) -> Result<(), PlaceBindingError> {
         if self.version != PLACE_BINDING_VERSION {
             return Err(PlaceBindingError::UnsupportedVersion(self.version));

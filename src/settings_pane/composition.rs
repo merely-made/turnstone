@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Application-owned authored composition for the Settings rows.
-//!
-//! Component identity comes from the provider setting identity. The descriptor
-//! binding remains opaque to Cambium and is resolved here against the current
-//! provider projection before a row factory can be invoked.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -29,16 +17,11 @@ use super::{APPLICATION_REFERENCE, SettingsState, SettingsView, apply_value};
 
 const SETTING_KIND: &str = "turnstone.setting";
 
-/// Build the default flat Settings composition from the provider projection.
-/// Each setting keeps the same component identity across insertion and reorder.
 #[cfg(test)]
 pub(super) fn setting_rows(specs: &[SettingSpec]) -> SettingsView {
     settings_rows_for_specs(specs, LifecycleEventSink::default())
 }
 
-/// Validate the provider-derived default model, then render only the admitted
-/// transaction. This is the production composition path until Settings owns
-/// an authored transaction for user edits.
 pub(super) fn settings_rows_for_specs(
     specs: &[SettingSpec],
     sink: LifecycleEventSink,
@@ -63,10 +46,6 @@ pub(super) fn settings_rows_for_specs(
     retained_rows(&specs_by_id, &transaction, BTreeSet::new(), sink)
 }
 
-/// Raw model-rendering seams are test-only. A future authored editor must
-/// call `CompositionTransaction::apply` on its accepted transaction and only
-/// publish the accepted snapshot after validation succeeds; rendering a
-/// rejected candidate as an error view would discard retained component state.
 #[cfg(test)]
 pub(super) fn setting_rows_with_model(
     specs: &[SettingSpec],
@@ -76,8 +55,6 @@ pub(super) fn setting_rows_with_model(
     setting_rows_with_sink(specs, model, collapsed, LifecycleEventSink::default())
 }
 
-/// Test and host adapter for rebuilding an admitted composition while keeping
-/// its bounded lifecycle evidence sink alive across successive view props.
 #[cfg(test)]
 pub(super) fn setting_rows_with_sink(
     specs: &[SettingSpec],
@@ -181,9 +158,6 @@ pub(super) fn component_key(setting_id: &str) -> ComponentKey {
     ComponentKey(format!("turnstone.setting:{setting_id}"))
 }
 
-/// One provider spec as a Cambium row. The draft is the component's; this
-/// pane only sees the applied value, which it forwards to the provider under
-/// the id it passed in.
 fn pane_setting_row(spec: &SettingSpec) -> SettingsView {
     let setting_id = spec.id.clone();
     Box::new(setting_row(
@@ -236,25 +210,18 @@ impl CompositionValidator for SettingsCompositionValidator<'_> {
     }
 }
 
-/// Production composition: each durable instance has its own draft session and
-/// guarded binding even when two instances edit the same source setting.
 pub(super) fn managed_rows(state: &SettingsState) -> SettingsView {
     let mut inputs_by_key = BTreeMap::new();
     let mut row_props = BTreeMap::new();
     let mut input_error = None;
     let mut cache = state.presentation_cache.borrow_mut();
     for (key, row) in &state.rows {
-        // This is the single session read for this retained-view flush. Its
-        // frozen snapshot supplies both the dependency generation and label.
         let snapshot = row.session.snapshot();
         let generation = match cache.get(key) {
             Some((previous, generation)) if previous == &snapshot => *generation,
             Some((_, generation)) => match generation.checked_add(1) {
                 Some(next) => next,
                 None => {
-                    // A local stamp only needs to differ from the immediately
-                    // preceding snapshot. Resetting after exhaustion changes
-                    // MAX to zero and forces the retained factory to run.
                     input_error.get_or_insert(CompositionInputError::GenerationExhausted);
                     0
                 },
@@ -337,9 +304,6 @@ pub(super) fn managed_rows(state: &SettingsState) -> SettingsView {
     if attach_inputs {
         Box::new(retained.with_inputs(input_snapshot))
     } else {
-        // The previous accepted composition still renders through the legacy
-        // path. A local-only fallback must never be treated as a complete
-        // dependency set when one row's source stamp could not be built.
         Box::new(retained)
     }
 }
@@ -390,8 +354,6 @@ fn local_only_input(generation: u64) -> InputVector {
     .expect("one local input is valid")
 }
 
-/// Give each source incarnation a collision-free, per-pane numeric identity.
-/// The source contract intentionally leaves incarnation strings opaque.
 pub(super) fn owner_token(
     state: &SettingsState,
     source_id: u64,
@@ -465,7 +427,6 @@ fn publish_inputs(
             by_component.insert(key.clone(), causes.into_iter().collect());
         }
     }
-    // A flush names every component it evaluated, plus its capture (D28).
     queue.set_cause_limit(next.components().count().saturating_add(1));
     queue.publish_with_causes(next.clone(), by_component)
 }

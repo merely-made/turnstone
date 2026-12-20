@@ -1,19 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Adopt `id`'s persisted state wholesale — the load half of a boot and
-    /// the whole of a switch. Rebuilds canvas / panes / workbench / browser /
-    /// content from `sessions/<id>/` (missing files start fresh), reseeds
-    /// history and the focus restore, and returns the adoption's effects
-    /// (content respawns + lens-window reopens). Session-scoped view state
-    /// (omnibar, active pane, maximize) resets.
     pub fn adopt_session(&mut self, id: crate::panes::SessionId) -> Vec<Effect> {
-        // Invalidate old retained-source admissions before any fallible owner
-        // open. Keep the healthy custody binding available for a successful
-        // session projection after its new admissions are loaded.
         self.clear_private_research();
         self.research.invalidate_projection();
         self.behavior_binding = None;
@@ -34,8 +22,6 @@ impl App {
             runtime.session == Some(id) && runtime.persistence.owns_directory(&sdir)
         });
         if already_open {
-            // Preserve the canonical in-memory graph and its lease on a
-            // same-session re-adoption or switch-back.
             self.graph_runtimes.activate(graph);
         } else {
             self.graph_runtimes
@@ -98,8 +84,6 @@ impl App {
                 tracing::warn!(%err, "failed to touch the adopted session's manifest");
             }
         }
-        // This is the sole recovery boundary. Do not reload this store around
-        // nested `update` calls: the live table is what prevents overlap.
         self.resident_runs =
             crate::resident_runs::ResidentRuns::with_limits(self.resident_run_storage_limits);
         self.resident_run_error = None;
@@ -127,17 +111,6 @@ impl App {
         let mut effects = vec![Effect::CancelResearchSearch];
         self.next_place_generation = self.next_place_generation.wrapping_add(1);
         let place_generation = self.next_place_generation;
-        // A shared session opens its private graph cache immediately while the
-        // worker materializes the retained Gemot, Commons, chat, and group
-        // state. The worker answer is accepted only for this generation.
-        // A left mark beside the binding means this session must not open
-        // lanes or reconnect on its own: the retained counts come from the
-        // marker `leave` wrote, cheap to read and exactly what `Left`'s own
-        // status row already shows, rather than opening the retained stores
-        // here just to recompute them before the person has even asked to
-        // rejoin. Read once, ahead of the binding match below, so a marker
-        // read failure and a marker hit share one branch instead of reading
-        // the file twice.
         let left_mark = session::load_place_left(&sdir);
         self.place = match session::load_place_binding(&sdir) {
             Ok(Some(binding)) if !matches!(left_mark, Ok(None)) => {
@@ -185,27 +158,14 @@ impl App {
                 }
             },
         };
-        // The graph: restored, else fresh — swapped IN PLACE through the
-        // canvas's own session-switch seam (mere's MG2 `set_graph`: physics
-        // actor and node pool stay alive, every node parks at the origin and
-        // halts; the saved layout is applied from the facet store next).
         self.feeds = crate::feed::FeedSubscriptions::load(&sdir);
         self.feeds.reconcile(self.graph_runtimes.graph());
-        // The listening model rides the session directory like the feeds do.
-        // A session with no audio output still reopens its library, progress
-        // and notes; only the runtime is absent.
-        // The new session keeps the shell's output and fetch handle.
         self.redshank = self.redshank.reopen(&sdir);
         self.redshank_members.clear();
         self.reconcile_redshank_fields();
         if let Some(score) = session::load_projection_score(&sdir) {
             self.graph_runtimes.restore_projection_score(score);
         }
-        // Restore the chosen arrangement beside the score it produced, so a
-        // reopened session comes back to the view the user left rather than to
-        // the surface default. Set through the runtimes directly: the app-level
-        // arm clears the score for a non-Spiral strategy, which is right for a
-        // fresh choice and wrong for a restore of the pair.
         let pending_scope = self
             .reading
             .scope
@@ -216,29 +176,13 @@ impl App {
         if let Some(scope) = pending_scope {
             self.reading.scope = scope;
         }
-        // The folds and the command menu ride the view intent; the scene
-        // itself is restored below, once the facets are reconciled.
         let mut opened_view = {
             let graph = self.graph_runtimes.active_graph();
             let runtime = self.graph_runtimes.get_mut(graph).expect("active graph");
             crate::scene_state::open_view(&sdir, graph, &mut runtime.canvas)
         };
         self.command_choices = opened_view.commands.clone();
-        // Preview imagery lives out of the graph now. The first paint queues
-        // only visible cache misses; the shell resolves those after the frame,
-        // so adoption does not decode the entire session into memory.
-        // The facet store (`facets.json`): pruned to the live graph's nodes
-        // (a deleted node's facets go with it), then the arrangement.* family
-        // re-dresses the canvas — the durable layout, since the graph itself
-        // is position-free. A session with no facets keeps the origin park and
-        // settles fresh on the first nudge. Order per the canvas seams:
-        // positions seed first (halting physics), sprites before their hulls,
-        // faces after sprites (so a switched-off sprite face stays switched).
-        // The removed-sessions cache (overmap O3): derived from the manifest
-        // trash, refreshed here and on close/recover.
         self.trash = self.sessions.list_trash();
-        // Canonical facets were read fallibly and overlaid during graph adoption.
-        // Current member-keyed sidecar state wins over cached feed projections.
         self.reconcile_feed_tags();
         let mut present: std::collections::BTreeSet<uuid::Uuid> = self
             .graph_runtimes
@@ -246,9 +190,6 @@ impl App {
             .nodes()
             .map(|(_, n)| n.id)
             .collect();
-        // Keep the container's `scene.*` facets through the reconcile: the
-        // container id is not a leaf graph node, so without this the prune
-        // would sweep the scene settings away.
         if let Some(container) = self.container_id() {
             present.insert(container);
         }
@@ -270,9 +211,6 @@ impl App {
             Err(error) => tracing::warn!(%error, "content-class reconciliation failed"),
         }
         let container = self.container_id();
-        // The canvas already holds the adopted graph; dress it with the scene
-        // saved on the container (cartography's scene host, shared with the
-        // mere view).
         let facets = self.graph_runtimes.facets().clone();
         let restored = self.graph_runtimes.open_saved_scene(&facets, container, None);
         if let Some(error) = &restored.refused {
@@ -288,8 +226,6 @@ impl App {
                 .expect("active graph")
                 .view = opened_view.state;
         }
-        // The participant runtime derives from the binding facets (agency) + the
-        // graph's `Node.nested` pointers (structure) + the nested logs.
         self.pending_install = None;
         self.denizens = crate::denizen::rebuild(
             self.graph_runtimes.facets(),
@@ -297,15 +233,12 @@ impl App {
             &sdir,
             self.personae_root(),
         );
-        // Residency came back; its standing subscriptions have to come with
-        // it, or a behavior silently stops waking after a reload.
         (
             self.watches,
             self.app_watches,
             self.time_watches,
             self.deadbands,
         ) = crate::denizen::load_watches(&self.session_dir());
-        // Session-scoped view state resets.
         self.omnibar = OmnibarState::default();
         self.document_find = crate::document_find::DocumentFindState::default();
         self.user_agent_decision = crate::user_agent_decision::UserAgentDecisionState::default();
@@ -313,15 +246,8 @@ impl App {
         self.active_pane = None;
         self.maximized = None;
         self.roster_tab = 0;
-        // The pane layout, and the lens-window spaces: each live slot gets
-        // its window reopened through the ordinary OpenWindow effect — the
-        // same port a fresh tear-out uses, so a restored window is spawned
-        // truth, not painted memory. The id ceiling spans EVERY space.
         self.frisket = session::load_frisket_layout(&sdir).unwrap_or_default();
         self.lenses = session::load_lens_spaces(&sdir);
-        // A5's live bridge is intentionally not written into the legacy
-        // frame sidecars. A session adopt therefore starts from those durable
-        // Frisket payloads and re-promotes a space only on its next float.
         self.primary_blueprint = None;
         self.lens_blueprints = vec![None; self.lenses.len()];
         let valid_graphs = self
@@ -354,9 +280,6 @@ impl App {
             .max()
             .unwrap_or(0)
             + 1;
-        // The legacy workbench sidecar belongs to this session's identity
-        // forme. Other Forme runtimes are lazy and therefore cannot overwrite
-        // this restored arrangement by merely appearing in another pane.
         let present = self
             .graph_runtimes
             .graph()
@@ -367,19 +290,12 @@ impl App {
         if let Some(workbench) = self.workbench_for_pane_mut(primary_graph_pane) {
             *workbench = session::load_workbench(&sdir, &present);
         }
-        // The history seeds from wherever the session opens (the focused
-        // node's url, or an empty sentinel Back can never step past).
         self.history = backstep::nav::History::new(
             self.graph_runtimes
                 .focused_url()
                 .map(str::to_string)
                 .unwrap_or_default(),
         );
-        // Restore WHERE the user was (rung 6): re-select the most recently
-        // visited node when nothing is selected (restored live content
-        // composes for the FOCUSED node), and CENTER the camera on it — the
-        // adopted session opens looking at its focus, not at whatever the
-        // default origin happens to crop.
         if self.graph_runtimes.focused_member().is_none()
             && let Some(last) = crate::session::recent_visited_urls(self.graph_runtimes.graph(), 1)
                 .into_iter()
@@ -388,8 +304,6 @@ impl App {
             self.graph_runtimes.select_by_url(&last);
         }
         self.graph_runtimes.center_on_selected();
-        // Bind the restored maps before installing any pane's camera. A map
-        // pinned to a different graph can stay open across session switches.
         let active_graph = self.graph_runtimes.active_graph();
         for (pane, content, graph) in self.frisket.iter_leaves().chain(
             self.lenses
@@ -410,12 +324,7 @@ impl App {
             self.graph_views.install(pane, canvas);
             self.publish_graph_context(pane);
         }
-        // Browser state + content-state restore, from the web.* facets. Every
-        // node whose content was ON respawns through the ordinary port, so
-        // `Live` here is spawned truth, never a painted memory.
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
-        // The bin mirror empties until the reopened session store answers
-        // (the shell re-points the bin actor on switch; BinListed refills).
         self.removed.clear();
         self.content = ContentStates::default();
         self.link_preview = None;
@@ -428,9 +337,6 @@ impl App {
                 });
             }
         }
-        // Apply the explicit pause after all layout/scene restoration, which
-        // can seed or reconcile physics. Never let the first frame move a
-        // session the person saved paused.
         if let Some(paused) = physics_paused {
             self.graph_runtimes.set_physics_paused(paused);
         }

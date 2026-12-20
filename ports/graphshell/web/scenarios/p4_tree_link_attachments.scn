@@ -1,7 +1,3 @@
-# Scripted profiles exercise shared ordinary-view camera, billboard, grammar,
-# shape and height behavior. These commands are qualification inputs; they are
-# not presented as ordinary user controls or source-graph settings.
-# tree.html?app=local&fixture=link-rest&scenario=scenarios/p4_tree_link_attachments.scn
 click role:button Fit graph
 settle 2
 assert snap physics-paused == true
@@ -21,8 +17,6 @@ remember ordinary-attachment-source
 remember ordinary-attachment-flat
 capture ordinary_link_attachments_flat
 
-# Turn on an ordinary temporary field response. The graph, labels and world
-# endpoints remain source-identical while camera and node presentation change.
 click role:button Temporary flow
 settle 2
 assert snap link-path-state == applied
@@ -132,8 +126,6 @@ same ordinary-attachment-source link-rest-source-facts
 same ordinary-attachment-source link-rest-graph-revision
 capture ordinary_link_attachments_lifted
 
-# Native input samples the current painted path in projected screen space and
-# resolves back to the correct ordinary source identity.
 click-link-path a1-b1 resource midpoint
 settle 2
 assert snap link-rest-selected ~ link:v1:resource

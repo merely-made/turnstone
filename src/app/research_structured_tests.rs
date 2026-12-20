@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::research_structured_state::{Draft, parse_interval, parse_value};
 use eidetic::records::{PropertyValue, ValueType};
 

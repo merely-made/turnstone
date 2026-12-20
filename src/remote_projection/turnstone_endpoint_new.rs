@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl TurnstoneEndpoint {
@@ -8,23 +5,12 @@ impl TurnstoneEndpoint {
         Self::with_card_extent(app, (248.0, 168.0))
     }
 
-    /// Deterministic live graph used by the cross-process projection receipt.
     pub fn fixture() -> Result<Self, String> {
         Self::new(App::projection_fixture())
     }
 
     pub fn with_card_extent(app: App, card_extent: (f32, f32)) -> Result<Self, String> {
         let session = ProjectionSession(SESSION.into());
-        // The endpoint's identity is DERIVED from the profile identity, not
-        // hashed out of its own name. Before the capability-model audit the
-        // subject was `blake3(session name)` — not a key at all, so nothing
-        // could ever prove it was this endpoint — and the endpoint then
-        // granted ITSELF the layout capability. A refusal there stated only
-        // "the endpoint did not grant itself", which is not an authority
-        // statement. Now: a per-session keypair derived from the user's
-        // master key, holding a capability the USER delegated to it.
-        // The endpoint speaks for the profile, so it waits for the vault to
-        // unlock like everything else that does.
         let root = app
             .identity
             .clone()
@@ -43,17 +29,6 @@ impl TurnstoneEndpoint {
         )
         .map_err(|error| format!("failed to project endpoint grant: {error:?}"))?;
 
-        // The AUTHORITY is a signed delegation from the profile identity: the
-        // user lets this endpoint present layout for this session, and
-        // nothing else. The projection above stays the browsable audit record
-        // of the same fact. Depth 0 — the endpoint may act, never delegate
-        // onward; that bumps to 1 when a remote viewer with its own key needs
-        // a narrower capability from it (the sub-delegation consumer named in
-        // the capability plan's follow-ons).
-        //
-        // One clock read: issuing at a later instant than the table's own
-        // `now` would leave `not_before` in its future and the endpoint
-        // authorized for nothing.
         let now = crate::denizen::now_ms();
         let certificate = root_certificate(
             IdentityProvider::master_public_key(root.as_ref()).to_bytes(),
@@ -66,7 +41,6 @@ impl TurnstoneEndpoint {
             0,
             *blake3::hash(salt.as_bytes()).as_bytes(),
         );
-        // Signed inside djinn (D11): only the certificate crosses.
         let signed = root
             .issue_certificate(certificate)
             .map_err(|error| format!("failed to sign the endpoint delegation: {error:?}"))?;
@@ -97,11 +71,6 @@ impl TurnstoneEndpoint {
         &self.app
     }
 
-    /// Known graph limits beside the last successful local snapshot.
-    ///
-    /// None means no snapshot has been installed. An empty note means no known
-    /// limit in that supplied graph, never world completeness. Chirograph V1
-    /// does not carry this note to remote clients.
     pub fn snapshot_coverage(&self) -> Option<&CoverageNote> {
         self.snapshot_coverage.as_ref()
     }
@@ -114,8 +83,6 @@ impl TurnstoneEndpoint {
         vec![
             AdvertisedAction {
                 intent: IntentReference(FIT_INTENT.into()),
-                // The stack's label for the verb (SE49), so the advertised
-                // card and Turnstone's own palette say the same thing.
                 label: fit_label().into(),
                 explanation: "Frame the disclosed Turnstone graph without changing it.".into(),
                 payload_schema: r#"{"type":"null"}"#.into(),

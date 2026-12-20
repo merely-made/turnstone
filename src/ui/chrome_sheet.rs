@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The chrome's live sheet, in layout pixels. It is regenerated from the
-/// shell-owned value snapshot so theme and zoom change the retained host
-/// surface on the next redraw, without a provider or pane reaching into a
-/// renderer; the window's layout scale is the layout's, not the sheet's.
 pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig) -> String {
     let zoom = appearance.zoom();
     let (z11, z12, z13, z14, z16) = (

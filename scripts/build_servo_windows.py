@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
 
-"""Build Turnstone with Servo and install that build's ANGLE pair on Windows.
-
-Pass additional cargo build options, e.g. --release --features weld,scry.
-Cargo reports both paths even on a fresh-cache hit. Its build directory can
-be completely separate from the executable directory.
-"""
 
 import json
 import os
@@ -45,8 +37,6 @@ def stage(source, binary):
     if binary.name.lower() != "turnstone.exe" or not binary.is_file():
         raise ValueError(f"expected a Windows Turnstone binary, got {binary}")
     directory = binary.parent
-    # Prepare and check both inputs before changing either sibling. Don't
-    # truncate a loaded DLL or leave a mixed pair on a failed replacement.
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         pending = []
         for name in DLLS:

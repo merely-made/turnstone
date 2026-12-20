@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Swatch presets: the named projections a swatch pane can show, each a pure
-//! `gather: fn(&App) -> SwatchModel` — the same currency as a section
-//! provider, so a pane pulls presets and sections the same way.
-
 use std::collections::HashMap;
 
 use cartography::canvas::{NodeState, palette};
@@ -20,28 +10,16 @@ use crate::overmap;
 
 use super::{SwatchActivate, SwatchModel, SwatchNode};
 
-/// A named swatch projection: the pane config the gloss-composite design
-/// calls a preset. `gather` is a pure `fn(&App) -> SwatchModel` — the same
-/// currency as the section providers, so presets compose the same way.
 #[derive(Clone, Copy)]
 pub struct ProjectionPreset {
-    /// Stable id (`"gloss.minimap"`, `"overmap.lineage"`).
     pub id: &'static str,
-    /// The swatch's accessible label.
     pub label: &'static str,
-    /// The `<custom-leaf>` registry key (stable per preset).
     pub leaf_key: u64,
-    /// Whether node labels render as visible text.
     pub node_labels: bool,
-    /// Whether the Expand chip renders.
     pub expand: bool,
-    /// Gather the projection from app truth.
     pub gather: fn(&App) -> SwatchModel,
 }
 
-/// The Gloss minimap as a preset: the live canvas geometry, colored by
-/// content state, a node click navigating to its url. Labels off (minimap
-/// density); Expand on (the canvas IS the fuller view).
 pub const GLOSS_MINIMAP: ProjectionPreset = ProjectionPreset {
     id: "gloss.minimap",
     label: "Graph minimap",
@@ -51,10 +29,6 @@ pub const GLOSS_MINIMAP: ProjectionPreset = ProjectionPreset {
     gather: gloss_gather,
 };
 
-/// The Overmap as a preset: sessions as container nodes with fork lineage,
-/// laid out by generation, a node click switching sessions. Labels on
-/// (session identity is the point); Expand on (leave the overmap for the
-/// canvas).
 pub const OVERMAP_LINEAGE: ProjectionPreset = ProjectionPreset {
     id: "overmap.lineage",
     label: "Session overmap",
@@ -64,8 +38,6 @@ pub const OVERMAP_LINEAGE: ProjectionPreset = ProjectionPreset {
     gather: overmap_gather,
 };
 
-/// A node's palette state from the host's content lifecycle (the same data
-/// the canvas colors by).
 fn content_state(app: &App, id: Uuid) -> NodeState {
     match app.content.get(id) {
         Some(NodeContent::Live)
@@ -79,9 +51,6 @@ fn content_state(app: &App, id: Uuid) -> NodeState {
     }
 }
 
-/// The minimap gather: `Canvas::minimap_geometry` normalized into `0..1`
-/// (aspect preserved by the larger span), each node keyed + activated by its
-/// url. (The GlossPane sync, now a pure function of app truth.)
 fn gloss_gather(app: &App) -> SwatchModel {
     let (geo_nodes, geo_edges) = app.graph_runtimes.minimap_geometry();
 
@@ -118,14 +87,10 @@ fn gloss_gather(app: &App) -> SwatchModel {
             position: norm(x, y),
             state: content_state(app, id),
             label,
-            // The url is the node's stable targeting key: two nodes can share
-            // a display label, so `click-node` resolves on this, not the label.
             key: Some(url.clone()),
             activate: Some(SwatchActivate::Open(url)),
         });
     }
-    // Edge endpoints come back as world points; matched back bit-exactly,
-    // which holds because both come from the same positions pass.
     for &((ax, ay), (bx, by), _w) in &geo_edges {
         if let (Some(&from), Some(&to)) = (
             by_pos.get(&(ax.to_bits(), ay.to_bits())),
@@ -137,14 +102,9 @@ fn gloss_gather(app: &App) -> SwatchModel {
     model
 }
 
-/// The overmap gather: the derived session graph laid out by lineage
-/// generation (left → right, siblings stacked), each node keyed by its
-/// session id and activated as a switch. (The OvermapPane sync, now a pure
-/// function of app truth.)
 fn overmap_gather(app: &App) -> SwatchModel {
     let graph = overmap::overmap_graph(&app.sessions);
 
-    // Depth by lineage: the CopiedFrom edge points child -> parent.
     let mut parent_of: HashMap<Uuid, Uuid> = HashMap::new();
     let mut by_key: HashMap<kernel::graph::NodeKey, Uuid> = HashMap::new();
     for (key, node) in graph.nodes() {
@@ -163,7 +123,7 @@ fn overmap_gather(app: &App) -> SwatchModel {
             id = parent;
             hops += 1;
             if hops > 64 {
-                break; // cycle guard; lineage is a tree in honest data
+                break;
             }
         }
         depth
@@ -182,10 +142,6 @@ fn overmap_gather(app: &App) -> SwatchModel {
         max_row = max_row.max(row);
         placed.push((node.id, depth, row));
     }
-    // Padded band, centering degenerate axes at 0.5 so a small overmap reads
-    // as a composed diagram rather than dots pinned to the pane corners. The
-    // right pad is deeper than the left: node labels render rightward, and a
-    // last-generation label must not clip at the swatch edge.
     let band = |t: f32| 0.12 + t * 0.62;
     let axis = |value: usize, max: usize| {
         if max == 0 {
@@ -224,7 +180,6 @@ fn overmap_gather(app: &App) -> SwatchModel {
             activate: session.map(SwatchActivate::Switch),
         });
     }
-    // Each link drawn with its kind: a fork, a pick, or containment.
     let lineage = overmap::lineage(&app.sessions);
     let label_of = |id: Uuid| {
         model
@@ -268,8 +223,6 @@ fn overmap_gather(app: &App) -> SwatchModel {
     model
 }
 
-/// The swatch's node identity color, from mere's palette — node color carries
-/// node identity everywhere, so no swatch may invent its own.
 pub(super) fn state_color(state: &NodeState) -> ColorF {
     let [r, g, b] = palette::unit(palette::accent(false, *state).bg);
     ColorF { r, g, b, a: 1.0 }

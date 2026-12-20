@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable, host-owned resident lifecycle state.
-//!
-//! Servitor supplies the portable binding and admission decision. Turnstone
-//! owns this versioned sidecar because lifecycle transitions, skipped wakes,
-//! and the mapping from a graph member to an instance are session facts.
-
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};

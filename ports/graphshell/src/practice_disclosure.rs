@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Bounded parsing for the named Woodshed musical-comparison disclosure.
-//!
-//! This is a product adapter, not an authentication claim. The fixed source
-//! tuple identifies the disclosure shape used by this practice proof; it does
-//! not establish who supplied the bytes or grant authority over Woodshed.
-//!
-//! The practice page receives the comparison as a host dataset
-//! (`scenomise::host_dataset`, mer3ly site canvas plan, Rulings 124 and 129):
-//! [`comparison_host_dataset`] carries the Woodshed evidence in ordinary
-//! typed fields of the projection dataset, and [`comparison_from_host_dataset`]
-//! rebuilds the record from them and checks it again. The comparison stays
-//! an occurrence of its own, as it was before the envelope.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use scenomise::host_dataset::{HOST_DATASET_SCHEMA_V1, HostDatasetRevision, HostDatasetV1};
@@ -28,7 +9,6 @@ use scenomise::projection::{
     ProjectionDataset, ProjectionFieldType, ProjectionOccurrence, ProjectionValue,
 };
 
-/// Maximum accepted UTF-8 input size before JSON parsing.
 pub const MAX_WOODSHED_DISCLOSURE_BYTES: usize = 256 * 1024;
 
 const AUTHORITY: &str = "woodshed";
@@ -40,11 +20,6 @@ const MAX_PITCHES: usize = 12;
 const MAX_TONE_LABEL_CHARS: usize = 24;
 const MAX_SUBJECT_LABEL_CHARS: usize = 100;
 
-/// Parse one bounded, self-consistent Woodshed comparison disclosure.
-///
-/// The returned record retains the original product evidence. Validation only
-/// rejects disclosures whose reported partitions or singleton motion disagree
-/// with their literal supplied pitch sets.
 pub fn parse_woodshed_comparison(json: &str) -> Result<ComparisonRecord, String> {
     if json.len() > MAX_WOODSHED_DISCLOSURE_BYTES {
         return Err("Woodshed disclosure exceeds the 256 KiB input limit".into());
@@ -225,11 +200,8 @@ fn validate_singleton_motion(
     Ok(())
 }
 
-/// The source adapter that names the comparison occurrence.
 const COMPARISON_ADAPTER: &str = "graphshell.comparison";
-/// Subject fields the dataset carries; any other subject disclosure is refused.
 const SUBJECT_EVIDENCE: [&str; 2] = ["pitch_set", "root_pitch_class"];
-/// Result fields the dataset carries; any other result disclosure is refused.
 const RESULT_EVIDENCE: [&str; 6] = [
     "version",
     "status",
@@ -239,14 +211,6 @@ const RESULT_EVIDENCE: [&str; 6] = [
     "singleton_motion",
 ];
 
-/// Carry one checked Woodshed comparison as a host dataset.
-///
-/// Each subject is an occurrence with its label, its pitch set as text
-/// (`"0:C 4:E 7:G"`, in disclosed order) and its root pitch class. The
-/// comparison is a third occurrence, identified by
-/// [`ComparisonRecord::relation`], carrying the two subjects, the method,
-/// and the result. `x` and `y` are this host's slots for the three cards.
-/// There are no relationships: the comparison is an occurrence, as before.
 pub fn comparison_host_dataset(record: &ComparisonRecord) -> Result<HostDatasetV1, String> {
     if let Some(key) = record.disclosed.keys().next() {
         return Err(format!(
@@ -363,7 +327,6 @@ pub fn comparison_host_dataset(record: &ComparisonRecord) -> Result<HostDatasetV
     let mut fields: BTreeMap<String, ProjectionFieldType> = BTreeMap::new();
     for occurrence in &occurrences {
         for (name, value) in &occurrence.values {
-            // An empty list does not say its own item type.
             if let Some(field_type) = value.field_type() {
                 fields.insert(name.clone(), field_type);
             }
@@ -389,11 +352,6 @@ pub fn comparison_host_dataset(record: &ComparisonRecord) -> Result<HostDatasetV
     })
 }
 
-/// Rebuild the Woodshed comparison a host dataset carries, and check it.
-///
-/// The dataset must hold exactly the two subjects and the comparison
-/// occurrence. The rebuilt record passes [`parse_woodshed_comparison`], and
-/// the comparison occurrence's identity must be the record's relation id.
 pub fn comparison_from_host_dataset(envelope: &HostDatasetV1) -> Result<ComparisonRecord, String> {
     let dataset = &envelope.dataset;
     let mut comparisons = dataset
@@ -505,7 +463,6 @@ pub fn comparison_from_host_dataset(envelope: &HostDatasetV1) -> Result<Comparis
     Ok(record)
 }
 
-/// `[{pitch_class: 0, label: "C"}, ...]` as `"0:C ..."`, in disclosed order.
 fn encode_pitches(value: &Value) -> Result<String, String> {
     let pitches = parse_pitch_set("pitch set", value)?;
     let mut entries = Vec::new();
@@ -520,7 +477,6 @@ fn encode_pitches(value: &Value) -> Result<String, String> {
     Ok(entries.join(" "))
 }
 
-/// The inverse of [`encode_pitches`]; the parse checks the members.
 fn decode_pitches(text: &str) -> Result<Value, String> {
     text.split_whitespace()
         .map(|entry| {
@@ -536,7 +492,6 @@ fn decode_pitches(text: &str) -> Result<Value, String> {
         .map(Value::Array)
 }
 
-/// The labels of a disclosed pitch set, joined for a card.
 pub fn tone_labels(value: &Value) -> String {
     value
         .as_array()
@@ -625,7 +580,6 @@ mod tests {
         );
     }
 
-    /// The served practice dataset, relative to this crate.
     const SERVED: &str = "web/fixtures/woodshed-comparison.host-dataset.json";
 
     fn record() -> ComparisonRecord {
@@ -636,9 +590,6 @@ mod tests {
         serde_json::to_string_pretty(&comparison_host_dataset(&record()).unwrap()).unwrap() + "\n"
     }
 
-    /// The relations scenario's dataset: the same comparison, and one
-    /// relationship its source discloses between the two subjects, added
-    /// only through the envelope's `relationships`.
     const SERVED_RELATIONS: &str = "web/fixtures/woodshed-comparison-relations.host-dataset.json";
 
     fn served_relations() -> String {
@@ -671,9 +622,6 @@ mod tests {
         serde_json::to_string_pretty(&envelope).unwrap() + "\n"
     }
 
-    /// The served files are these conversions of Woodshed's export, byte for byte.
-    /// `GRAPHSHELL_WRITE_PRACTICE_DATASET=1 cargo test -p graphshell
-    /// served_practice_dataset` rewrites it.
     #[test]
     fn served_practice_dataset_is_the_converted_woodshed_export() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(SERVED);

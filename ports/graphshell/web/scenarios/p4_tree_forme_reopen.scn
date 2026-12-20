@@ -1,4 +1,3 @@
-# Reopen the same local browser origin/profile after p4_tree_forme.scn.
 assert snap source == saved graph
 assert snap storage-reopened == true
 assert snap forme-accesses == 2

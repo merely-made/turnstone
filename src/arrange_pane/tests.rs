@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cartography::canvas::physics_controls::{read_two_law_mix, speed_preset};
 use cartography::canvas::{PhysicsLaw, Role};

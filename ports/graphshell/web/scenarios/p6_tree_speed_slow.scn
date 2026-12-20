@@ -1,9 +1,3 @@
-# Seiche's speed dial (physics catalog plan, 2026-10-03): slow motion on the
-# fixture (tree.html?physics_speed=0.2). Over the last thirty frames the
-# drawing moves on every one while the simulation steps on fewer, and the
-# canvas reports 0.2x. Time owed is wall time, so the share of frames that
-# step is 0.2 x the frame interval over a tick: one in five only at 60 Hz
-# (the canvas's native receipt holds that exactly).
 assert snap ready == true
 assert snap physics-speed == 0.2
 click role:button Play physics

@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
-    /// Both windows import on the primary render core and keep one producer cache.
     #[cfg(any(
         all(feature = "weld", target_os = "macos"),
         all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
@@ -51,9 +47,6 @@ impl Shell {
                 view: frame.view(),
                 raster: None,
                 raster_scale: 1.0,
-                // The importer sources carry explicit premultiplied output
-                // conventions; legacy direct composition must preserve them
-                // just as the shared staging lane does.
                 placement: ExternalTexturePlacement::new(surface.rect.dest())
                     .with_alpha(netrender::SourceAlpha::Premultiplied),
             });
@@ -73,7 +66,6 @@ impl Shell {
         Ok(page)
     }
 
-    /// Acquisition/import refusal withdraws content custody in either window.
     #[cfg(any(
         all(feature = "weld", target_os = "macos"),
         all(any(feature = "weld", feature = "scry", feature = "servo"), windows)
@@ -92,9 +84,6 @@ impl Shell {
         true
     }
 
-    /// Start one target-bound hosted capture. The pending target is recorded
-    /// before the engine is called, and the request id remains spent even when
-    /// the engine refuses admission.
     pub(in super::super) fn request_page_capture(
         &mut self,
         node: uuid::Uuid,
@@ -121,9 +110,6 @@ impl Shell {
         Ok(pending.request)
     }
 
-    /// Drain each producer's one host-facing stream before building a frame.
-    /// The bounded batch prevents a faulty producer from monopolising the UI
-    /// thread; another redraw continues the drain.
     pub(in super::super) fn drain_surface_web_events(&mut self) {
         const MAX_EVENTS_PER_SURFACE: usize = 256;
         let mut pending = Vec::new();
@@ -242,7 +228,6 @@ impl Shell {
                 }
             }
         }
-        // A terminal event may retire a producer and change its admission.
         let pending: Vec<_> = pending
             .into_iter()
             .map(|(node, event)| (node, self.content_sessions.admission(node), event))
@@ -375,9 +360,6 @@ impl Shell {
                         node,
                         url: url.clone(),
                     });
-                // This event observes a request rather than lowering a graph
-                // mutation. Publish it now so its order against adjacent
-                // producer events is retained.
                 self.run_effects(Vec::new());
                 self.offer_hosted_link(node, None, Some(url));
             },
@@ -480,10 +462,6 @@ impl Shell {
                 tracing::debug!(%node, %severity, %message, "surface backend diagnostic");
             },
             other => {
-                // S0 makes every producer event observable through one stream.
-                // Later gates give policy/download/representation events typed
-                // request ids and host actions; until then they remain loud in
-                // diagnostics rather than disappearing in a filtered poller.
                 tracing::debug!(%node, event = ?other, "surface event awaits host projection");
             },
         }

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native transfers are already written by the engine. Never fetch the URL
-//! again or turn the referring page itself into a download.
 use super::Shell;
 use crate::{
     action::Effect,

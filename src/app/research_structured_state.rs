@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use crate::research_records::{Binding, ManualProperty};
 use eidetic::records::{
     Cardinality, CivilDate, OffsetTimestamp, PropertyDefinitionV1, PropertyValue, RecordFilters,
@@ -253,7 +251,6 @@ pub fn optional(s: &str) -> Option<String> {
 }
 fn timestamp(s: &str) -> Result<OffsetTimestamp, String> {
     let s = s.trim();
-    // jiff accepts only an offset-qualified timestamp here; never consult local time.
     let ts: jiff::Timestamp = s
         .parse()
         .map_err(|_| "Enter YYYY-MM-DDTHH:MM:SS with Z or an explicit offset".to_string())?;

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -88,9 +85,6 @@ impl App {
         let workbench_pane = match workbench_pane {
             Some(pane) => pane,
             None => {
-                // A first Read projection replaces its map's main surface,
-                // keeping any adjacent tools. Opening Inspect first must not
-                // leave a spare map split beside the same document.
                 let reading_stack = self.space_of(graph_pane).filter(|space| {
                     self.space(*space).and_then(|layout| layout.outer_workspace().ok())
                         .is_some_and(|frame| {
@@ -131,8 +125,6 @@ impl App {
         self.reveal_pane(workbench_pane);
         self.focus = crate::surface::FocusTarget::Pane(workbench_pane);
         self.publish_member_context(workbench_pane, Some(member));
-        // A tile wants live content; spawn it unless it already has
-        // some (live or in flight). Failure surfaces as ever.
         if self.content.flip_spawns(member) {
             self.content.note_requested(member);
             self.events.push(AppEvent::ContentState {
@@ -151,9 +143,6 @@ impl App {
         pane: PaneId,
         section: String,
     ) -> Vec<Effect> {
-        // Mutate the pane's OWN leaf, in whichever space holds it, so
-        // the composition persists with frame.json and travels with a
-        // tear-out. Unknown pane / non-composable content: honest no-op.
         let Some(space) = self.space_of(pane) else {
             return vec![Effect::Redraw];
         };
@@ -181,8 +170,6 @@ impl App {
     }
 
     pub(in super::super) fn close_active_pane(&mut self) -> Vec<Effect> {
-        // The canvas (no active pane) has nothing to close. The op
-        // lands in whichever window's tree holds the pane.
         let Some((active, space)) = self
             .active_pane
             .and_then(|a| self.space_of(a).map(|s| (a, s)))
@@ -219,8 +206,6 @@ impl App {
         axis: WbAxis,
         after: bool,
     ) -> Vec<Effect> {
-        // The app vocabulary's axis maps onto Genet's at the platen
-        // call (the one place the tile contract is named).
         let axis = match axis {
             crate::action::WbAxis::Row => workbench::SplitAxis::Row,
             crate::action::WbAxis::Column => workbench::SplitAxis::Column,
@@ -362,9 +347,6 @@ impl App {
     }
 
     pub(in super::super) fn toggle_maximize_pane(&mut self) -> Vec<Effect> {
-        // Maximize is a PRIMARY view state (a lens's walk ignores it);
-        // a lens pane no-ops honestly instead of setting a flag its
-        // window would never show.
         if let Some(active) = self.active_pane
             && self.space_of(active) == Some(SpaceRef::Primary)
         {
@@ -386,7 +368,6 @@ impl App {
         let Some(mut path) = crate::pane::path_of(layout, active) else {
             return vec![Effect::Redraw];
         };
-        // The active leaf's parent split holds the divider.
         path.pop();
         if layout.set_split_ratio(&path, ratio) {
             vec![Effect::SaveSession, Effect::Redraw]

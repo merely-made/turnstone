@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Whether the tool pane of kind `id` is showing in this window.
 fn tool_visible(state: &ChromeState, id: &str) -> bool {
     state
         .tools
@@ -41,9 +37,6 @@ pub(super) fn append_window_navigation(
             state.scope_controls.clone(),
             scope_chrome_intent,
         )];
-        // The location slot edits the address while the Omnibar is open and
-        // shows the page's address otherwise (D10). With no page it falls back
-        // to the scope trail, whole on a wide bar and current-only below.
         let field: Option<ChromeView> = if row.collapsed {
             Some(super::address_pill::compact_address(state))
         } else if state.inline_address {
@@ -247,8 +240,6 @@ pub(super) fn append_window_navigation(
             children,
         );
 
-        // Menus and decisions own this overlay column while open. The deck's
-        // bindings stay retained, but cannot paint over or intercept commands.
         if context_cards_visible(state) {
             let cards = state
                 .focus_cards

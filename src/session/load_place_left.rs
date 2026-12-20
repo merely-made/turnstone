@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The retained counts a local leave recorded, or `None` when this session
-/// was not left (the ordinary case, and what a fresh reconnect leaves it as
-/// once `Rejoin` clears the mark).
 pub fn load_place_left(
     session_dir: &Path,
 ) -> Result<Option<crate::place::PlaceLeftSummary>, PlaceSidecarError> {

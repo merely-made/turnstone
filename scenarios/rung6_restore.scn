@@ -1,7 +1,3 @@
-# Rung 6 receipt, part 1: build the state a restart must bring back — a
-# graph, a live content session on the focused node, and the sidecars
-# (graph.json + browser_nodes.json + workbench.json + frame.json). Network-
-# dependent (example.com); run on a FRESH profile; part 2 reuses it.
 settle 30
 key escape
 

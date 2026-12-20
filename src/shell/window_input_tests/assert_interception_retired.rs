@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn assert_interception_retired(
@@ -34,8 +31,6 @@ pub(super) fn assert_interception_retired(
             }
             != 0
     );
-    // Immediate releases occur before a redraw/placement sync and cannot reach
-    // the retired producer. Physical masks still follow the real OS envelope.
     f.release(f.content.position(0), winit::event::MouseButton::Left);
     f.release(f.content.position(0), button);
     assert_eq!(f.content.buttons[&0], PointerButtons::NONE);

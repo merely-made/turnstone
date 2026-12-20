@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The native accessibility receipt (dynamics grammar plan, F67): the
-//! canvas's producer semantics read through cambium-winit-a11y's AccessKit
-//! lowering in the headless harness, as a desktop host would hand it to the
-//! OS adapter, and a reader's press routed back into the canvas. Then
-//! graphshell-client's tree with the viewer's own drag and pin on the local
-//! graph's items and the board's cards (F64). Each instrument's positive
-//! control is a planted defect it must catch.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -39,7 +25,6 @@ const SLOT: u64 = 3;
 const WIDTH: u32 = 1200;
 const HEIGHT: u32 = 800;
 
-/// The page: the canvas the slot draws, which its keys steer.
 struct Page {
     canvas: Rc<RefCell<Canvas>>,
 }
@@ -47,7 +32,6 @@ struct Page {
 type View = Box<dyn AnyView<Page, (), GenetCtx, GenetElement>>;
 type Logic = fn(&Page) -> View;
 
-/// The canvas as a producer, as the tree page's is, minus the pixels.
 struct Reader {
     canvas: Rc<RefCell<Canvas>>,
     plant: Plant,
@@ -65,7 +49,6 @@ impl TextureProducer for Reader {
     }
 }
 
-/// The tree page's leaf, minus the pixels: keys go to a keyboard move.
 fn view(_: &Page) -> View {
     let leaf = on_key(
         custom_leaf::<Page, ()>(SLOT, WIDTH, HEIGHT).attr(
@@ -126,8 +109,6 @@ fn harness(canvas: Rc<RefCell<Canvas>>, plant: Plant) -> Harness<Page, Logic, Vi
     host
 }
 
-/// One item as the AccessKit tree tells it: its label, its buttons, and the
-/// item key its buttons' actions name (items may share a label).
 #[derive(Debug)]
 struct Heard {
     label: String,
@@ -135,8 +116,6 @@ struct Heard {
     key: Option<u64>,
 }
 
-/// The canvas slot's node and its items, read from the projected tree, each
-/// item's key read through the produced-action map a press resolves by.
 fn hear(
     tree: &TreeUpdate,
     produced: &std::collections::HashMap<A11yNodeId, ProducedAction>,
@@ -175,9 +154,6 @@ fn hear(
     Some((slot.label().unwrap_or_default().to_string(), items))
 }
 
-/// The instrument: the tree a reader is handed names every item pictograph
-/// describes, each with its Drag and Pin buttons as advertised, and pressing
-/// the first item's Pin pins it. `Err` says which check failed.
 fn verify(canvas: &Rc<RefCell<Canvas>>, plant: Plant) -> Result<String, String> {
     let mut h = harness(canvas.clone(), plant);
     let expected = canvas.borrow().describe_items(DESCRIBED_ITEMS);
@@ -230,8 +206,6 @@ fn verify(canvas: &Rc<RefCell<Canvas>>, plant: Plant) -> Result<String, String> 
     ))
 }
 
-/// The receipt, and its positive controls: a missing item, a missing action
-/// and an action that does not route each fail the same check.
 #[test]
 fn a_screen_reader_reaches_the_canvas_items_and_their_buttons() {
     let heard = verify(&sample_canvas(), Plant::None).expect("the real tree passes");
@@ -247,9 +221,6 @@ fn a_screen_reader_reaches_the_canvas_items_and_their_buttons() {
     }
 }
 
-/// A reader's Drag starts a keyboard move and puts the app's focus on the
-/// slot, so the arrows, delivered through the host's key path, nudge the
-/// item; Enter drops it, and Escape on a second move puts it back.
 #[test]
 fn a_readers_drag_starts_a_keyboard_move_the_arrows_steer() {
     let canvas = sample_canvas();
@@ -290,7 +261,6 @@ fn a_readers_drag_starts_a_keyboard_move_the_arrows_steer() {
         "a seeded drop stays"
     );
 
-    // A second move, put back by Escape.
     h.a11y_produced_request(A11yAction::Click, action);
     h.press_key(&KeyPress::named(PressKey::ArrowRight));
     h.press_key(&KeyPress::named(PressKey::Escape));
@@ -354,8 +324,6 @@ fn recycled_slot_fixture(
         "graph slot reused"
     );
     if refresh {
-        // Rebuild semantics after replacement. A queued action still carries
-        // the identity token from the old description.
         host.prepare_frame();
     }
     (host, canvas, old, stale, replacement)
@@ -395,7 +363,6 @@ fn captured_pin_cannot_follow_same_member_restoration_between_semantic_reads() {
         ));
         true
     }));
-    // Both model transitions happened without rebuilding the published maps.
     host.a11y_produced_request(A11yAction::Click, stale);
     let current_slot = canvas
         .borrow()
@@ -513,10 +480,6 @@ fn app() -> GraphshellApp<muniment::MemoryBackend> {
     .expect("fixture")
 }
 
-/// The local route on the local graph's mounted items (F64, F67): each node
-/// lists Drag and Pin as local actions, invoking them pins and starts a
-/// keyboard move on the canvas, and the endpoint (the mere host) is not
-/// touched; an unlisted intent is refused.
 #[test]
 fn the_clients_tree_lists_the_local_graphs_drag_and_pin_through_the_local_route() {
     let mut app = app();
@@ -583,9 +546,6 @@ fn the_clients_tree_lists_the_local_graphs_drag_and_pin_through_the_local_route(
     );
 }
 
-/// The local route on the remote board's cards (F64, F67): each card lists
-/// the board's Drag and Pin; Pin pins it, after which it lists Pin alone (a
-/// pinned card refuses a drag), and Drag starts a keyboard move.
 #[test]
 fn the_clients_tree_lists_the_boards_drag_and_pin_through_the_local_route() {
     let mut app = app();

@@ -1,6 +1,3 @@
-# Rung 3 receipt, self-driven: find lane, caption, actions lane, at rest.
-# Offline by design (mere:// addresses fetch nothing). Run on a FRESH profile:
-# the first-run auto-open is dismissed up front so the script owns the state.
 settle 30
 key escape
 open mere://alpha
@@ -13,7 +10,6 @@ type alp
 assert omnibar open
 assert suggestions >= 1
 capture 02_find_lane
-# Caret honesty: the block caret draws at its true position, not the end.
 key left
 key left
 capture 02b_caret_mid_text
@@ -31,7 +27,6 @@ key escape
 act Toggle isometric view
 settle 20
 capture 05_isometric
-# The observation surface's stream half: semantic events were emitted.
 assert event address-opened mere://alpha
 assert event omnibar-committed
 log rung 3 self-drive complete

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// What the address pill says about a page's transport (synthesis D20).
-/// Engines hand over no certificate facts, so the scheme alone decides and
-/// `https` stays unmarked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrustMark {
     NotEncrypted,
@@ -11,7 +5,6 @@ pub(crate) enum TrustMark {
     Local,
 }
 
-/// The schemes each mark covers. A scheme in no row carries no mark.
 const MARKS: &[(TrustMark, &[&str])] = &[
     (
         TrustMark::NotEncrypted,
@@ -38,7 +31,6 @@ impl TrustMark {
         }
     }
 
-    /// Only an unencrypted address is a warning.
     pub(crate) fn warns(self) -> bool {
         self == Self::NotEncrypted
     }

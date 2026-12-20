@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Existing host fixtures address a setting id; actual rows address their
-/// independent durable component key and retain their own revision guard.
 pub(super) fn apply_value(state: &mut SettingsState, setting_id: &str, value: SettingValue) {
     let default = composition::component_key(setting_id);
     let key = state

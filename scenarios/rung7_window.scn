@@ -1,9 +1,3 @@
-# Rung 7 first-slice receipt, self-driven: a second window as a LENS — the
-# same graph through its own camera (one-state-N-windows). The scenario
-# drives the primary; the lens opens beside it, mirrored into the window
-# count the snapshot reports. Camera independence is unit-pinned (the
-# viewport install/stash seam); this receipt proves the window lifecycle
-# through the spine. Offline.
 settle 30
 key escape
 
@@ -16,7 +10,6 @@ assert event window-opened
 assert windows == 2
 capture 01_two_windows
 
-# The primary still drives: open another address while the lens is up.
 open mere://beta
 settle 5
 assert focused beta

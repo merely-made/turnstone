@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A publisher's addressed exchange for the version's independent key scope.
 use std::path::Path;
 
 use eidetic::{Hash, pack::to_canonical};
@@ -86,8 +82,6 @@ impl Transfer<'_> {
         if state.publisher != publisher {
             return Err("The offer does not name this publisher's version group".into());
         }
-        // The file locates authority; it does not establish current authority.
-        // Accept an old signed offer here even after its recipient was revoked.
         Ok((offer.scope, snapshot.governance.revision))
     }
 

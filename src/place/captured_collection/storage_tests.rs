@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use muniment::{Backend, FjallStore};
 
@@ -55,7 +53,6 @@ fn model_free_capture_library_publishes_unavailable_after_bounded_refresh_refusa
     };
     let error = refresh_local_capture_library(&mut bounded, &directory, &library).unwrap_err();
     assert!(error.contains("OutputItems"));
-    // This is the publication step performed by the trail actor on refresh failure.
     library.unavailable(error);
     assert!(matches!(library.snapshot_for(&directory, ticket),
         CaptureLibraryState::Unavailable(ref error) if error.contains("OutputItems")));

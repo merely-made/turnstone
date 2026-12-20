@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Deliver the native terminal event before returning non-content custody to
-/// Shell's renderer-specific release handling.
 pub(in super::super) fn dispatch_primary_release(
     host: &mut impl PrimaryPointerHost,
     x: f32,

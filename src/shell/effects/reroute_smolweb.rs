@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -79,8 +76,6 @@ impl Shell {
         )?
         .ok_or("the replacement could not be opened")?;
 
-        // Acquire the replacement before retiring the old producer. The
-        // saved viewer pin and host-held response belong to the node.
         self.app.content.note_requested(node);
         self.run_effects(vec![Effect::CloseContent { node }]);
         let route = pelt_core::PeltRoute {

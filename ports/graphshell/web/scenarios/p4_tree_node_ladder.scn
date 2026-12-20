@@ -1,6 +1,3 @@
-# Fresh dedicated normal-motion profile/origin, logical viewport 860x720.
-# Product, tree.html?app=local; Graph tools begins collapsed at this width.
-# Follow with reopen on the retained origin. Snapshot rendering remains unsupported.
 assert snap source == saved graph
 assert snap rules-count == 0
 assert snap rules-live-enabled == false
@@ -25,8 +22,6 @@ click role:button Add node ladder defaults
 assert snap rules-count == 4
 assert snap rules-valid == true
 assert snap node-rules-ready == false
-# Large thresholds make the browser fixture independent of viewport-fit zoom.
-# Native model checks qualify the normal 40/56 hysteresis thresholds separately.
 reveal role:button Edit rule 2: Compact node face
 click role:button Edit rule 2: Compact node face
 reveal role:textbox Rule condition JSON
@@ -59,7 +54,6 @@ assert snap dynamics-inspector-face-treatments == gnode-representation-glyph
 assert snap node-rules-attributes == 1
 same original-scene nodes graph-session forme forme-accesses forme-geometry forme-bounds forme-locked
 capture node_ladder_independent_inspector
-# A winning unsupported representation must not silently select a lower rule.
 reveal role:button Begin rule draft
 click role:button Begin rule draft
 reveal role:button Add node rule

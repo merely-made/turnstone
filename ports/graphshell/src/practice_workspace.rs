@@ -1,25 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Small, host-neutral state for a disclosed practice workspace.
-//!
-//! A product supplies the current source identity, occurrence identifiers,
-//! and a comparison disclosure. This module records navigation and
-//! validates snapshots, but does not calculate, reinterpret, or edit product
-//! material. In particular, [`ComparisonRecord::result`] is preserved as the
-//! product's JSON disclosure rather than translated into generic arithmetic.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-/// The serialized workspace schema supported by this reducer.
 pub const PRACTICE_WORKSPACE_VERSION: u16 = 1;
 
-/// A product authority and resource binding, without an authority handle.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PracticeSourceBinding {
     pub authority: String,
@@ -27,7 +11,6 @@ pub struct PracticeSourceBinding {
     pub resource: String,
 }
 
-/// The current product disclosure against which workspace state is checked.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PracticeSource {
     pub binding: PracticeSourceBinding,
@@ -48,44 +31,33 @@ impl PracticeSource {
     }
 }
 
-/// The source identity retained by a saved workspace.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PracticeSourceFingerprint {
     pub binding: PracticeSourceBinding,
     pub revision: String,
 }
 
-/// The product source identity of an occurrence in a comparison disclosure.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ComparisonSourceRef {
     pub adapter: String,
     pub id: String,
 }
 
-/// One side of a product-provided comparison.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ComparisonSubject {
     pub occurrence_id: String,
     pub source: ComparisonSourceRef,
     pub label: String,
-    /// Product fields such as Woodshed's `pitch_set`, retained verbatim for a
-    /// host that can present the original comparison evidence.
     #[serde(flatten)]
     pub disclosed: BTreeMap<String, serde_json::Value>,
 }
 
-/// The product's declared comparison method.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ComparisonMethod {
     pub id: String,
     pub version: u32,
 }
 
-/// An externally computed comparison record.
-///
-/// `result` retains product-specific evidence exactly as disclosed. The
-/// reducer uses only the source, revision, method, and occurrence pair to
-/// establish the stable relation identity.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ComparisonRecord {
     pub source: PracticeSourceBinding,
@@ -94,18 +66,11 @@ pub struct ComparisonRecord {
     pub left: ComparisonSubject,
     pub right: ComparisonSubject,
     pub result: serde_json::Value,
-    /// Additional product disclosure retained for persistence validation and
-    /// product-owned presentation, rather than silently discarded by serde.
     #[serde(flatten)]
     pub disclosed: BTreeMap<String, serde_json::Value>,
 }
 
 impl ComparisonRecord {
-    /// A stable relation identity derived from disclosed, non-arithmetic facts.
-    ///
-    /// The pair is deliberately ordered. Woodshed's `left_only`, `right_only`,
-    /// and singleton motion describe a directional comparison, so reversing
-    /// the subjects must not reuse the same graph source identity.
     pub fn relation(&self) -> ComparisonRelation {
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
         for value in [
@@ -138,11 +103,6 @@ impl ComparisonRecord {
         }
     }
 
-    /// Canonical JSON for the complete product disclosure.
-    ///
-    /// This includes `result` and flattened side evidence, unlike the stable
-    /// relation ID, so reopening cannot silently attach old notes to changed
-    /// product evidence at the same source revision.
     pub fn canonical_evidence(&self) -> String {
         let value = serde_json::to_value(self).expect("comparison record is serializable");
         let mut output = String::new();
@@ -174,7 +134,6 @@ impl ComparisonRecord {
     }
 }
 
-/// A stable relation derived from one disclosed comparison record.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ComparisonRelation {
     pub id: String,
@@ -184,7 +143,6 @@ pub struct ComparisonRelation {
     pub right_occurrence: String,
 }
 
-/// A view the host may realize.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PracticeView {
@@ -194,7 +152,6 @@ pub enum PracticeView {
     History,
 }
 
-/// A stable selection target. `Comparison` is the disclosed pair itself.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "value")]
 pub enum Selection {
@@ -202,31 +159,24 @@ pub enum Selection {
     Comparison,
 }
 
-/// The restorable navigation position.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PracticeLocation {
     pub view: PracticeView,
     pub selection: Selection,
 }
 
-/// An immutable, monotonically identified entry in chronological history.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct HistoryEntry {
     pub id: u64,
     pub location: PracticeLocation,
 }
 
-/// Host-owned runtime options retained with a snapshot.
-///
-/// This reducer does not change these settings. A host resolves `layout_id`
-/// and applies physics according to its own registered implementations.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct PracticeRuntimeConfig {
     pub layout_id: String,
     pub physics_enabled: bool,
 }
 
-/// The complete reducer state. The source is immutable for its lifetime.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PracticeWorkspace {
     source: PracticeSource,
@@ -238,14 +188,10 @@ pub struct PracticeWorkspace {
     runtime: PracticeRuntimeConfig,
 }
 
-/// A durable workspace payload. A host marks its own storage success after
-/// writing this value; creating a snapshot has no persistence side effect.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PracticeWorkspaceSnapshot {
     pub version: u16,
     pub source: PracticeSourceFingerprint,
-    /// Canonical copy of every disclosed comparison field retained at save
-    /// time. It is compared exactly during reopen.
     pub comparison_evidence: String,
     pub location: PracticeLocation,
     pub history: Vec<HistoryEntry>,
@@ -253,17 +199,13 @@ pub struct PracticeWorkspaceSnapshot {
     pub runtime: PracticeRuntimeConfig,
 }
 
-/// A host gesture accepted by the reducer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PracticeAction {
     Select(Selection),
     SelectView(PracticeView),
-    /// Restore the exact retained entry. IDs are monotonic, and old IDs may
-    /// become unavailable once the bounded buffer evicts them.
     ReturnTo(u64),
 }
 
-/// The result of reducing one action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PracticeOutcome {
     Changed,
@@ -345,7 +287,6 @@ impl PracticeWorkspace {
         self.comparison.relation()
     }
 
-    /// The other comparison subject when an occurrence is selected.
     pub fn relation_peer_for_selection(&self) -> Option<&ComparisonSubject> {
         let Selection::Occurrence(selected) = &self.location.selection else {
             return None;
@@ -371,8 +312,6 @@ impl PracticeWorkspace {
         &self.runtime
     }
 
-    /// Replace host-owned runtime settings after the host has resolved them.
-    /// This does not create a navigation entry or alter the immutable source.
     pub fn set_runtime(
         &mut self,
         runtime: PracticeRuntimeConfig,

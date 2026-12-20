@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Read legacy pane trees once; new edits use the shared Workspace reducer.
 use super::{FrisketLayout, GraphId, InsertSide, PaneContent, PaneId, PaneNode, SplitChoice};
 use std::collections::BTreeMap;
 use workbench::{

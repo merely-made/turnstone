@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Queue-only controls for the authored Settings arrangement.
-//!
-//! The event callbacks in this module record intent. The pane host performs
-//! validation, route preparation, confirmation, and publication later.
-
 use std::collections::{BTreeSet, VecDeque};
 
 use cambium::composition::{ComponentKey, ContainerKey, ContainerKind, PlacementNode};

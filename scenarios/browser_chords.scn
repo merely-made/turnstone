@@ -1,11 +1,7 @@
-# Fresh private stores. The browser chords through the real key seam
-# (synthesis plan D12 to D15). Offline: mere:// addresses fetch nothing.
 settle 12
 key escape
 resize 1180 800
 
-# From Map, Ctrl+L opens the address line and a typed address adds a node
-# to the twelve a fresh profile starts with.
 key ctrl+l
 assert omnibar open
 type mere://chords/one
@@ -15,7 +11,6 @@ assert omnibar closed
 assert focused chords/one
 assert nodes == 13
 
-# Ctrl+T opens the address in its own tile, whatever holds focus.
 key ctrl+t
 assert omnibar open
 type mere://chords/two
@@ -31,7 +26,6 @@ assert nodes == 15
 assert wb-cell chords/three
 capture chords_two_tiles
 
-# Ctrl+Tab walks the tiles in layout order and wraps; Shift walks back.
 key ctrl+tab
 settle 5
 assert wb-cell chords/two*
@@ -42,7 +36,6 @@ key ctrl+shift+tab
 settle 5
 assert wb-cell chords/two*
 
-# Ctrl+W closes the active tile and Ctrl+Shift+T brings it back.
 key ctrl+w
 settle 10
 assert event workbench-closed
@@ -51,7 +44,6 @@ key primary+shift+t
 settle 10
 assert wb-cell chords/two
 
-# Ctrl+H summons Trail and Ctrl+J summons Overview.
 key ctrl+h
 settle 10
 assert pane trail

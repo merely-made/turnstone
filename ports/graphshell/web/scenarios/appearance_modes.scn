@@ -1,4 +1,3 @@
-# Shared host appearance; no graph edits in this scenario.
 assert snap ready == true
 assert snap appearance-owner == application
 click role:button Appearance

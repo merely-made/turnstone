@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Drive one endpoint session for as long as anyone is reading it.
-///
-/// `visiting` changes exactly one thing: what a lost endpoint means. A local
-/// endpoint that stops is revoked and its document is gone; a holder that
-/// stops is unavailable and the last scene stays on screen.
 pub(super) fn run_hub(
     mut retained: RetainedEndpointSession,
     commands: Receiver<HubCommand>,
@@ -17,8 +9,6 @@ pub(super) fn run_hub(
     let mut mounted: Option<ProjectionSession> = None;
     let mut bindings = BTreeMap::<String, DocumentBinding>::new();
     let mut subscribers = BTreeMap::<u64, Subscriber>::new();
-    // Only a visited hub has a holder that can vanish. A local endpoint that
-    // stops has already answered the last request it will ever answer.
     let liveness = visiting.then(|| LivenessWatch::start(wake.clone()));
     loop {
         if let Some(watch) = &liveness {

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Inspector's graph-object handling facts. Turnstone owns viewer writes,
-//! engine capabilities and zoom; the pane mirrors these from its followed member.
-
 use crate::app::App;
 use crate::content::{EngineAvailability, EngineDescriptor, EngineFamily};
 
@@ -18,8 +9,6 @@ pub struct ViewerOption {
     pub disabled_in_settings: bool,
 }
 
-/// Registered and constructible lanes come first. Unavailable saved pins keep
-/// their own selected row rather than being presented as Auto.
 pub fn viewer_options(app: &App, saved: Option<&str>) -> Vec<ViewerOption> {
     let mut engines = app.engine_inventory.clone();
     if let Some(saved) = saved
@@ -84,7 +73,6 @@ pub fn index_for_viewer(options: &[ViewerOption], viewer: Option<&str>) -> usize
         .unwrap_or(options.len())
 }
 
-/// `None` refuses an unavailable/out-of-range row; `Some(None)` selects Auto.
 pub fn viewer_for_index(options: &[ViewerOption], index: usize) -> Option<Option<String>> {
     options
         .get(index)
@@ -93,9 +81,6 @@ pub fn viewer_for_index(options: &[ViewerOption], index: usize) -> Option<Option
 }
 
 pub fn capabilities(app: &App, member: Option<uuid::Uuid>) -> Vec<String> {
-    // The REQUESTED scale, which the sidecar holds whether or not a live
-    // engine ever applied it, plus the effective level beside it on the
-    // lanes that read one back (retained sessions do; hosted ones do not).
     let requested_zoom = crate::app::page_zoom_display(
         member
             .and_then(|member| app.browser.get(member))

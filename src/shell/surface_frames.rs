@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-side import for the neutral inker surface-frame vocabulary.
-//!
-//! Inker stays wgpu-free. Turnstone owns the one place that turns an acquired
-//! native resource into a texture view on this window's device, and retains the
-//! imported texture for the producer's resource epoch.
-
 use inker::{
     FrameHandleOwnership, NativeTextureHandle, SurfaceError, SurfaceFrame, SurfaceTextureFormat,
 };
@@ -45,8 +33,6 @@ struct FrameIdentity {
 pub(super) struct ImportedSurfaceFrame {
     pub(super) resource_epoch: u64,
     identity: FrameIdentity,
-    // A view does not retain a texture by itself, so this is the cached
-    // ownership. Each composition pass asks it for a fresh view.
     texture: wgpu::Texture,
 }
 

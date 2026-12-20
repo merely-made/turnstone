@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 pub(crate) fn advertise(
     open: &OpenPlace,
@@ -47,7 +46,6 @@ pub(crate) fn advertise(
     directory.ensure_capacity(provider, collection.collection_id.0, MAX_ENTRIES)?;
     let sequence = directory.next_sequence(provider, collection.collection_id.0)?;
     let snapshot = pollster::block_on(open.moot.snapshot()).map_err(|e| e.to_string())?;
-    // Check signed admission before granting publication scopes or writing records.
     let group = pollster::block_on(open.moot.membership()).map_err(|e| e.to_string())?;
     let inputs = gemot::moot::MootAuthorizationProvider::inputs(
         &group,
@@ -68,8 +66,6 @@ pub(crate) fn advertise(
         ));
     }
     let founding = founding_key(identity, moot)?;
-    // Only the actual constitutional founder can grant this explicit publishing
-    // action. Grants are narrow: provider writes; current Read members may read.
     let mut rules = snapshot.governance.rules.clone();
     let mut grants = vec![
         (provider, gemot::moot::records::fauna_cap()),

@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Verify a receipt packet: source inputs of both repositories, machine identities, and
-either the two-machine co-op behavior or the single-desktop baseline with its positive control."""
 import argparse
 import hashlib
 import json
@@ -55,7 +47,6 @@ def verify_sources(files, commit, root=ROOT):
 
 
 def assert_generated(names, commit, root):
-    """Recorded build-generated inputs: by hash only, so they must be absent from the commit."""
     for name in names:
         listed = subprocess.run(['git', 'cat-file', '-e', commit + ':' + name], cwd=root,
                                 capture_output=True)
@@ -63,9 +54,8 @@ def assert_generated(names, commit, root):
 
 
 def verify_graphics(graphics, machine):
-    """The native process held the recorded GPU's render node and loaded its Vulkan driver."""
     assert graphics['VK_DRIVER_FILES'] == machine['graphical_environment']['VK_DRIVER_FILES']
-    gpu = machine.get('gpu') or {'vendor': '0x1002', 'vulkan_library': 'libvulkan_radeon'}  # Older packets.
+    gpu = machine.get('gpu') or {'vendor': '0x1002', 'vulkan_library': 'libvulkan_radeon'}
     assert graphics['render_nodes'] and all(n['vendor'] == gpu['vendor'] for n in graphics['render_nodes'])
     library = Path(gpu['vulkan_library']).stem
     assert any(library in p for p in graphics['driver_libraries']), (library, graphics['driver_libraries'])
@@ -76,7 +66,6 @@ def verify_graphics(graphics, machine):
 
 
 def lock_differences(turnstone, host):
-    """Every shared crate (name, version) whose resolution differs: freeze.py's comparison."""
     def index(text):
         table = {}
         for p in tomllib.loads(text)['package']:
@@ -92,7 +81,6 @@ def lock_differences(turnstone, host):
 
 
 def verify_host(inputs, machine, args):
-    """Graphshell host/ at the revision Turnstone's lock pins, its lock and inputs (D130)."""
     host = inputs['host']
     lock = (locks.at_commit(ROOT, args.commit, 'Cargo.lock') if args.commit
             else locks.current(ROOT, 'Cargo.lock'))
@@ -108,7 +96,6 @@ def verify_host(inputs, machine, args):
     assert all(p['head'] == p['source'].split('#')[-1] and not p['tracked_code_changes']
                for p in host['suppliers'])
     assert 'passphrase-fd' in host['djinn_features'] and 'in-process-custody' not in host['djinn_features']
-    # Recorded, not required to agree; the record must be exactly what both locks say (coop-harness D2).
     host_lock = locks.at_commit(args.host_repo.resolve(), host['source_commit'], 'host/Cargo.lock')
     assert hashlib.sha256(host_lock).hexdigest() == host['lock_sha256']
     assert inputs['shared_lock_packages'] == lock_differences(lock.decode(), host_lock.decode())
@@ -116,8 +103,6 @@ def verify_host(inputs, machine, args):
 
 
 def never_ready(receipt, chosen):
-    """The positive control: the viewer ran its await to the deadline and never reached ready.
-    Judged on the viewer's own fields; an expired await leaves the receipt ok."""
     final = (receipt or {}).get('final') or {}
     status = final.get('status')
     if not receipt or status in {None, 'ready'} or final.get('attached') == chosen:
@@ -144,7 +129,6 @@ def check_capture(evidence, capture):
 
 
 def verify_native_phase(evidence, name, result):
-    """Bind the normalized Turnstone phase to its emitted observations and scenario outcome."""
     if result.get('viewer') != 'turnstone':
         return
     phase = evidence / 'native' / name
@@ -163,7 +147,6 @@ def verify_native_phase(evidence, name, result):
 
 
 def verify_turnstone_grants(machine, evidence, role):
-    """Turnstone and the owner-only seed helper use separate admission grants."""
     grant = read(evidence / (role + '-grant.json'))
     apps = read(evidence / (role + '-settings.json'))['applications']
     assert grant['prepare_sha256'] == machine['binaries']['coop_existing_graph']
@@ -189,7 +172,6 @@ def verify_review(HERE, evidence, names):
 
 
 def verify_baseline(HERE, q, args):
-    """One desktop: custody, grant, resident, seed, baseline phase, positive control."""
     evidence = HERE / 'accepted'
     assert q['result'] == 'ok' and q['custodian_launches'] == 1
     owner = q['machines']['owner']
@@ -211,14 +193,12 @@ def verify_baseline(HERE, q, args):
     assert set(owner['binaries']) == set(inputs['binaries'])
     assert all(owner['binaries'][n] == b['sha256'] and b['architecture'] == owner['architecture']
                and b['signing'].startswith(signing) for n, b in inputs['binaries'].items())
-    # Custody: the fixture custodian, handed to a production passphrase-fd Djinn.
     assert q['custody'] == owner['custody'] and q['custody'].startswith('fixture-custodian:')
     custodian = read(evidence / 'owner-resident/custodian.json')
     assert custodian['ready'] and custodian['profile'] == 'CrossGraphOwner'
     assert custodian['custody'] == 'fixture-custodian' and custodian['synthetic']
     log = (evidence / 'owner-resident/djinn-1.log').read_text()
     assert 'custody reached' in log and 'in_process=false' in log, 'Djinn did not reach the custodian'
-    # Consent: the grant came from Graphshell's own grant_for and is what Djinn loaded.
     grant = read(evidence / 'owner-grant.json')
     assert grant['origin'] == q['grant_origin'] and grant['prepare_sha256'] == owner['binaries']['coop_existing_graph']
     viewer = owner.get('viewer', 'graphshell_mere')
@@ -235,7 +215,6 @@ def verify_baseline(HERE, q, args):
     stopped = next(e for e in events if e['event'] == 'stopped')
     assert stopped['ok'] and stopped['reason'] == 'stop intent' and ready['pid'] == stopped['pid'] == status['pid']
     assert not (evidence / 'owner-resident/events-2.jsonl').exists(), 'one Djinn launch only'
-    # Seed through the door, then the viewer attached to the chosen graph and switched.
     chosen, private = q['graphs']['chosen'], q['graphs']['private']
     assert chosen != private and read(evidence / 'existing-graphs.json') == q['graphs']
     result = read(evidence / 'baseline.json')
@@ -255,7 +234,6 @@ def verify_baseline(HERE, q, args):
         graphics = read(evidence / 'baseline-graphics.json')
         assert graphics['pid'] == pid
         verify_graphics(graphics, owner)
-    # Positive control: launched after the resident stopped; never ready.
     control, outcome = read(evidence / 'control.json'), q['control']
     assert control.get('viewer', 'graphshell_mere') == viewer
     verify_native_phase(evidence, 'control', control)
@@ -299,8 +277,6 @@ def main():
     args = parser.parse_args()
     HERE = args.receipt.resolve()
     manifest = read(HERE / 'artifact-sha256.json')
-    # The capture review is written after the run, outside the manifest; it binds
-    # itself to the captures by their hashes.
     unlisted = {'artifact-sha256.json'} | ({'capture-review.json'} - set(manifest))
     actual = {p.relative_to(HERE).as_posix() for p in HERE.rglob('*')
               if p.is_file() and p.relative_to(HERE).as_posix() not in unlisted}
@@ -320,7 +296,6 @@ def main():
     turnstone = viewer == 'turnstone'
     assert q['custodian_launches'] == (2 if turnstone else 4)
     assert machines['owner']['machine_id'] != machines['guest']['machine_id']
-    # The owner may be Linux or macOS on any architecture; the receipt records which (D130).
     assert machines['owner']['operating_system'] in {'Darwin', 'Linux'}
     assert machines['guest']['architecture'] == 'x86_64'
     assert machines['guest']['operating_system'] == 'Linux'
@@ -358,7 +333,7 @@ def main():
         assert all(not p['compiled'] for p in source['external_path_packages'])
         assert all(p['head'] == p['source'].split('#')[-1] and not p['tracked_code_changes']
                    for p in source['suppliers'])
-        if 'host' in source:  # Packets from before the two-repository harness carry none.
+        if 'host' in source:
             verify_host(source, machine, args)
         expected_signing = 'ad-hoc,' if machine['operating_system'] == 'Darwin' else 'not applicable: native ELF'
         assert all(binary['signing'].startswith(expected_signing) for binary in source['binaries'].values())
@@ -425,7 +400,6 @@ def main():
     def update(name):
         raw = fields(name)['coop']
         if not raw and capture_roles[name] == 'owner':
-            # The Turnstone owner panel intentionally omits out-of-scope data.
             assert fields(name)['coop-available'] == 'false'
             return {'data': None, 'connection': []}
         return json.loads(raw)
@@ -463,8 +437,6 @@ def main():
         assert final['packets_sent'] > 0 and final['packets_recv'] > 0
         connections = [e for e in relay['events'] if e['event'] == 'connect']
         assert len(connections) >= 5 and len({e['endpoint'] for e in connections}) == 2
-        # Guest custody and relay share a clock. The controller restarts both
-        # custodians before launching either cold client; do not compare host clocks.
         guest_events = [json.loads(line) for line in (evidence / 'guest-resident' /
                         'events-2.jsonl').read_text().splitlines()]
         cold_ready = next(e['at_ms'] for e in guest_events if e['event'] == 'ready')
@@ -485,7 +457,6 @@ def main():
         assert relay_build['source_commit'] == machines['guest']['source_commit']
         assert relay_build['architecture'] == 'x86_64'
         assert relay_build['registry_files_verified'] > 0
-        # Packets from before D139 hold the relay's tracked lock among the files.
         verify_sources(relay_build['files'], args.commit)
     assert fields('owner-private-during-coop')['attached'] == private
     assert state('owner-private-during-coop') is None

@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Replay a browser capture delivery (`{policy, visits}`, the Companion
-//! extension's wire shape) through [`BrowserHistoryCapture`] into a fresh
-//! in-memory host, then print the captured graph as a host dataset.
-//!
-//! `browsing-host-dataset DELIVERY.json RESOURCE [PROVIDER] > dataset.json`
-
 use graphshell::capture::{BrowserHistoryCapture, BrowserVisit, HistoryCapturePolicy};
 use graphshell::capture_dataset::{CaptureDisclosure, capture_host_dataset};
 use graphshell_host::handlers::HandlerRegistry;

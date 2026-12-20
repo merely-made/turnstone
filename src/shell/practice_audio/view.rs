@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use cambium::{
     AnyView, GenetCtx, GenetElement, PointerClick, TextInput, clickable, el, lens, text,
     text_field_typed,

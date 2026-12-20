@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Bind the local owner's detail operations to shared Cambium controls.
 use super::*;
 use cambium::{button, el, lens, select, text_field_typed, textarea_typed};
 use cartography::canvas::Face;

@@ -1,5 +1,3 @@
-// Bounded copies of address and reader-open events for scenario evidence.
-// These observations never dispatch or change navigation.
 use std::collections::VecDeque;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -23,7 +21,6 @@ pub(super) struct AddressEventHistory {
     total: u64,
     dropped: u64,
     overflow: bool,
-    // None is a counted, redacted open. No arbitrary URI is retained.
     events: VecDeque<(u64, Option<crate::saved_sources::Target>)>,
 }
 

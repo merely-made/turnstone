@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capability-scoped Piccolo control scripts.
-//!
-//! This is Turnstone's app-control lane, not a web-page JavaScript substitute.
-//! A script receives a small observation snapshot and emits ordinary
-//! [`crate::action::Action`] values. The caller remains responsible for
-//! lowering those actions through [`crate::app::App::update`] and running the
-//! returned effects through the shell's ports.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -29,7 +15,6 @@ const NAVIGATE: u8 = 1 << 2;
 const CONTROL_PANES: u8 = 1 << 3;
 const AUTHOR_CONTENT: u8 = 1 << 4;
 
-/// The capabilities a control script may exercise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ScriptCapabilities(u8);
 
@@ -42,16 +27,11 @@ impl ScriptCapabilities {
         Self(READ_APP | DISPATCH_ACTION | NAVIGATE | CONTROL_PANES)
     }
 
-    /// Control plus authoring. Separate from [`control`](Self::control)
-    /// because writing content is a separate grant, and the privileged
-    /// omnibar lane should not acquire it by sharing a constructor.
     #[cfg(test)]
     pub(crate) const fn authoring() -> Self {
         Self(READ_APP | DISPATCH_ACTION | NAVIGATE | CONTROL_PANES | AUTHOR_CONTENT)
     }
 
-    /// Everything but reading the app. Exists for the tests that prove a
-    /// read-gated binding actually refuses.
     #[cfg(test)]
     pub(crate) const fn without_read() -> Self {
         Self(DISPATCH_ACTION | NAVIGATE | CONTROL_PANES)
@@ -62,9 +42,6 @@ impl ScriptCapabilities {
     }
 }
 
-/// The read surface exposed to a control script. Keep this as data rather than
-/// handing Lua an `App` reference: the script can observe the host, but it
-/// cannot mutate application state except by emitting typed Actions.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct AppSnapshot {
     focused_url: Option<String>,
@@ -105,17 +82,12 @@ impl AppSnapshot {
 
 struct ControlScriptHost {
     snapshot: AppSnapshot,
-    /// What woke this run, already serialized. Built once per run rather than
-    /// per call, so a body asking twice gets the same answer.
     trigger: String,
     capabilities: ScriptCapabilities,
     actions: RefCell<Vec<Action>>,
-    /// A behavior's proposed scalar output for deadband comparison. It is
-    /// metadata about the action batch, not permission to perform it.
     output: RefCell<Option<i64>>,
 }
 
-/// One behavior evaluation before anything is lowered into application truth.
 #[derive(Debug)]
 pub(crate) struct BehaviorRun {
     pub(crate) actions: Vec<Action>,
@@ -151,9 +123,6 @@ impl NativeFn<PiccoloEngine> for Snapshot {
     }
 }
 
-/// What woke this run: the matched entries, or an empty list when a person
-/// asked for it by hand. Gated on `app.read` like the snapshot, because it
-/// describes the graph.
 struct Trigger;
 
 impl NativeFn<PiccoloEngine> for Trigger {
@@ -167,9 +136,6 @@ impl NativeFn<PiccoloEngine> for Trigger {
     }
 }
 
-/// Declare this run's scalar output for actuation deadband comparison.
-/// Exactly one value is permitted so the host never has to guess which sample
-/// describes the batch it is about to lower.
 struct Output;
 
 impl NativeFn<PiccoloEngine> for Output {
@@ -188,10 +154,6 @@ impl NativeFn<PiccoloEngine> for Output {
     }
 }
 
-/// Write a note's body: the authoring lane a summarizing behavior needs.
-///
-/// Gated on the `Author` ring, which install never preselects, so a helper
-/// that can overwrite what you wrote has been granted that on purpose.
 struct Write;
 
 impl NativeFn<PiccoloEngine> for Write {
@@ -270,8 +232,6 @@ fn action_for(command: &str) -> Option<Action> {
         "save_session" => Some(Action::SaveSession),
         "reseed_layout" => Some(Action::ReseedLayout),
         "fit_view" => Some(Action::FitView),
-        // The analytic-layout lane (projection-engine proof 1): the runner
-        // reaches the same strategy switch the palette does.
         "layout_spiral" => Some(Action::SetLayoutStrategy(Some("phyllotaxis.default"))),
         "layout_force" => Some(Action::SetLayoutStrategy(None)),
         "toggle_isometric" => Some(Action::ToggleIsometric),
@@ -281,15 +241,11 @@ fn action_for(command: &str) -> Option<Action> {
         "toggle_live_content" => Some(Action::ToggleNodeContent),
         "close_pane" => Some(Action::CloseActivePane),
         "maximize_pane" => Some(Action::ToggleMaximizePane),
-        // The navigation lane (r3-owed row): the automation runner reaches the
-        // same Back/Forward/Reload the keyboard chords and palette do.
         "back" => Some(Action::NavBack),
         "forward" => Some(Action::NavForward),
         "reload" => Some(Action::Reload),
-        // The workbench lane (rung 5 slice E).
         "open_in_workbench" => Some(Action::OpenInWorkbench),
         "close_workbench_tile" => Some(Action::CloseWorkbenchTile),
-        // The window lane (rung 7): a lens over the same state.
         "new_window" => Some(Action::NewWindow),
         _ => None,
     }
@@ -312,15 +268,6 @@ fn pane_kind(pane: &str) -> Option<PaneKindId> {
     }
 }
 
-/// Derive a run's capabilities from a participant's structural caps (participant
-/// gate B2): each script capability class maps to the same servitor
-/// capability [`crate::ring`] gates emissions by, and the bit is set only when
-/// the provider covers it. A participant granted no rings evaluates read-less and
-/// dispatch-less, and the denial surfaces in the run.
-///
-/// One authority, two lane faces: this is the piccolo face, `emit_allowed` is
-/// the wasm one. They must ask the same questions or the "one grant" doctrine
-/// is a claim rather than a property.
 pub(crate) fn capabilities_from_grant(
     authority: &impl servitor::AuthorityProvider,
     subject: servitor::Subject,
@@ -345,11 +292,6 @@ pub(crate) fn capabilities_from_grant(
     ScriptCapabilities(bits)
 }
 
-/// Run a control script with full control capabilities against `app`,
-/// returning the Actions it emitted (the shell lowers them through the same
-/// `App::update` spine a keypress takes — the automation runner of the "one
-/// description, two runners" pair). A script error surfaces as `Err`, so a
-/// scenario `script` step fails loudly rather than silently emitting nothing.
 pub fn run_control(app: &App, source: &str, max_steps: u64) -> Result<Vec<Action>, String> {
     run_inner(
         app,
@@ -361,8 +303,6 @@ pub fn run_control(app: &App, source: &str, max_steps: u64) -> Result<Vec<Action
     .map(|run| run.actions)
 }
 
-/// Run one capability-scoped Lua control script and return the Actions it
-/// emitted. The host applies them later through the normal Action spine.
 pub(crate) fn run(
     app: &App,
     source: &str,
@@ -373,8 +313,6 @@ pub(crate) fn run(
     run_inner(app, source, capabilities, max_steps, trigger).map(|run| run.actions)
 }
 
-/// Run a resident behavior and keep the scalar output beside its actions so
-/// the actuation boundary can apply a declared deadband.
 pub(crate) fn run_behavior(
     app: &App,
     source: &str,

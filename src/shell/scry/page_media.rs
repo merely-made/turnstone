@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The host owns the gesture, document identity, destination and native scratch file.
-//! The player tap runs in a private world of the clicked document. The outer page owns provenance.
 mod frames;
 use super::{
     CallDevToolsProtocolMethodCompletedHandler, CoTaskMemPWSTR, PlatformWebSurfaceProducer,
@@ -37,7 +32,6 @@ struct Page {
     frames: Rc<RefCell<frames::Frames>>,
 }
 thread_local! {
-    // The factory is Send + Sync, but its WebView2 controllers are apartment-local.
     static PAGES: RefCell<HashMap<(u64, Uuid), Page>> = RefCell::new(HashMap::new());
 }
 
@@ -315,8 +309,6 @@ async fn run(
     if doc != take.document {
         return Err("This page has changed. Mark in again.".into());
     }
-    // The opaque object belongs to this precise frame document. Navigation or
-    // replacement destroys it even if the new child has the same address.
     if evaluate(&page, &take.session, &take.object, "true".into())
         .await
         .is_err()
@@ -383,8 +375,6 @@ async fn run(
         })
         .map_err(|e| e.to_string())?;
     result.await.map_err(|_| "Woodshed handoff stopped.")??;
-    // A successful send belongs to the persistent Woodshed loop. Release the native
-    // temporary and pause only the original page element if it is still there.
     if document(&page).await.is_ok_and(|current| current == doc) {
         let _ = evaluate(
             &page,

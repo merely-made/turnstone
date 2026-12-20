@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Main-document observations shared by the address bar and Inspector.
-//! Never read the network, persist a report or project a response URL verbatim.
-
 use super::{ContentLane, ContentStates, NodeContent, PageFetchPhase, Uuid, engine_label};
 
 use crate::session::web_facets::web_origin;
@@ -55,8 +49,6 @@ impl ContentStates {
             },
         };
         add("Page load", load);
-        // A hosted navigation owns its own response. A separately retained
-        // document (even one for the same address) cannot speak for it.
         if hosted {
             add("Connection details", "Not reported by this viewer");
             return rows;

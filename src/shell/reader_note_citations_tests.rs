@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn candidate(path: PathBuf, target: &Target) -> Candidate {
@@ -77,7 +74,6 @@ fn closed_note_lookup_uses_only_admitted_files_and_the_full_target() {
     assert_eq!(&current[rows[0].note_range.clone()], "café");
     assert_eq!(&duplicate[rows[2].note_range.clone()], "café");
 
-    // A later disk edit wins over any retained editor snapshot or prior rows.
     fs::write(
         &first,
         current.replace("\n\ncafé\n", "\n\nEdited on disk.\n"),

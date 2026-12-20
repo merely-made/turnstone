@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Map follows the application theme through pictograph's one adapter,
-//! the same mapping Graphshell applies to its canvas.
-
 use crate::shell_services::AppearanceConfig;
 use cartography::canvas::CanvasTheme;
 use tabard::ThemePresentation;
@@ -20,8 +11,6 @@ pub(crate) struct MapThemeCache {
 
 impl MapThemeCache {
     pub(crate) fn resolve(&mut self, appearance: &AppearanceConfig) -> Option<CanvasTheme> {
-        // Without a stored presentation the mode's built-in theme supplies the
-        // ground, as it does for the chrome.
         let builtin = ThemePresentation::AuthoredStylesheet(Vec::new());
         let presentation = appearance.theme_presentation.as_ref().unwrap_or(&builtin);
         let mode = appearance.tabard_mode();
@@ -45,8 +34,6 @@ impl MapThemeCache {
     }
 }
 
-/// The Map's clear colour: the theme's ground (sRGB) as the linear value the
-/// render target takes, or white when no theme applies.
 pub(crate) fn clear_color(theme: Option<CanvasTheme>) -> wgpu::Color {
     let Some(theme) = theme else {
         return wgpu::Color::WHITE;

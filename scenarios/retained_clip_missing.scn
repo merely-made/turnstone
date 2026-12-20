@@ -1,4 +1,3 @@
-# No acquired body or recording fallback for an unknown retained identity.
 settle 20
 key escape
 assert snap network-offline == true

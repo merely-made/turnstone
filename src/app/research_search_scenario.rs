@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::App;
 
 impl App {
-    /// Read a current admitted search summary without copying source bodies.
     pub(crate) fn scenario_research_search_summary(&self) -> Option<serde_json::Value> {
         let state = &self.research_search;
         if !self.omnibar.open

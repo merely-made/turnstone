@@ -1,22 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Surface ids named directly by a delta. Resource ids need graph projection.
-///
-/// Exhaustive by construction: a new `CapturedDelta` variant fails to compile
-/// here until it is classified, which is the same discipline `ring_of` uses
-/// for actions. A variant that silently touched nothing would be a behavior
-/// that silently stopped waking.
 pub fn touched_ids(delta: &CapturedDelta) -> Vec<&str> {
     use CapturedDelta as D;
     match delta {
         D::ReplayAddNodeWithIdIfMissing { id, .. } => vec![id.as_str()],
         D::ReplaySetShownResourceById { surface_id, .. } => vec![surface_id.as_str()],
 
-        // Resource UUIDs are not Surface UUIDs and must not become bare scopes.
-        // touched_surface_ids resolves these through the graph explicitly.
         D::ReplaySetResourceRecordById { .. } | D::ReplaySetResourceEdgesByIds { .. } => Vec::new(),
 
         D::ReplayRemoveNodeById { node_id, .. }
@@ -65,10 +54,6 @@ pub fn touched_ids(delta: &CapturedDelta) -> Vec<&str> {
             parent_id,
         } => vec![child_id.as_str(), parent_id.as_str()],
 
-        // Session-level and field/coupling deltas name no node. The physics
-        // tier is deliberately outside this vocabulary: spatial influence
-        // reaches the graph through fields, never through a petition, so a
-        // field change is not a thing a behavior is woken by.
         D::ReplaySetImportRecords { .. }
         | D::ReplayAddField { .. }
         | D::ReplayRetireFieldById { .. }

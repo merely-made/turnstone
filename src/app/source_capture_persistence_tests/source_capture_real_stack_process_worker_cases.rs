@@ -1,11 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Intentionally exits without destructors: the following process must recover
-/// Fjall's acknowledged writes without relying on a dropped store or actor
-/// lifecycle flush. This is an abrupt process-exit receipt, not power loss.
 #[test]
 fn source_capture_real_stack_process_worker() {
     let Ok(root) = std::env::var("TURNSTONE_R0_REAL_PROCESS_ROOT") else {
@@ -16,8 +10,6 @@ fn source_capture_real_stack_process_worker() {
     let handoff = root.join("real-capture-handoff.json");
     let (mut app, request, original_stored, document) = if stage == "fail-facets" {
         let (mut app, node) = fixture(root);
-        // R1 starts unkept: its new Keep and exact reference must travel
-        // together through both real file faults and four abrupt processes.
         let graph = app.graph_runtimes.active_graph();
         assert!(crate::surface_controls::set(
             app.graph_runtimes.canvas_mut(graph).unwrap(),
@@ -190,11 +182,6 @@ fn source_capture_real_stack_process_worker() {
             let target = if stage == "fail-facets" {
                 pandect::node_facets_path(&app.session_dir())
             } else {
-                // The following fresh process must recover the exact sidecar
-                // that would have committed before a graph replacement was
-                // interrupted. Seed that post-facet/pre-graph boundary here;
-                // the writer now rejects a blocked graph before starting the
-                // pair and cannot itself create this state under this fault.
                 let candidate = app.graph_runtimes.facets().clone();
                 pandect::save_node_facets(&app.session_dir(), &candidate).unwrap();
                 graph.clone()

@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Mark this session as having locally left its place: write a small marker
-/// beside `place.json` recording the retained counts at the moment of
-/// leaving. The binding, the rendezvous hints, and every retained store are
-/// left exactly as they were -- `Rejoin` needs all three, and the marker's
-/// presence alone is what `Left` reads on, not the binding's absence.
 pub fn mark_place_left(
     session_dir: &Path,
     retained: &crate::place::PlaceLeftSummary,

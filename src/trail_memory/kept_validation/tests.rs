@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use incipit_session::IncipitSessions;
 use std::{collections::BTreeSet, sync::Arc};
 
@@ -232,8 +229,6 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
         );
     });
 
-    // The stored Turtle and exact sealed response own the reopen. Drop the
-    // original store handle, delete the caller's Turtle and change generation.
     std::fs::remove_file(&shapes_path).unwrap();
     let generation_after_restart = Uuid::new_v4();
     let store = FjallStore::open(&sealed_dir).unwrap();
@@ -312,7 +307,6 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
     );
     assert_finding(&reopened);
 
-    // A later edit to the original file must not change a saved report's shapes.
     std::fs::write(&shapes_path, "@prefix ex: <https://example.invalid/> .").unwrap();
     let selected = request(generation_after_restart, Shapes::SelectRevision(saved_id))
         .run(&directory, generation_after_restart, Some(custody), Some(&store), &limits)
@@ -433,8 +427,6 @@ fn append_independent_source(
     })
 }
 
-// This edits the journal from outside the running GUI, with the same synthetic
-// broker and directory ownership checks the GUI uses for a saved source.
 #[cfg(target_os = "windows")]
 #[test]
 #[ignore = "requires the isolated headed L1 pin fixture and its custody broker"]

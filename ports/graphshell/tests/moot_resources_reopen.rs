@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Actual mount + signed durable owners. The process proof exits the writer
-//! before opening the same databases in a new reader. No GPU or live carrier.
-
 #[path = "../examples/support/moot_resources_fixture.rs"]
 mod fixture;
 use cambium::{DomHandle, GenetAppRunner, PointerClick};

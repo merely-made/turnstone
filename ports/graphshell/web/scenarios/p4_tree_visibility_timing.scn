@@ -1,4 +1,3 @@
-# Intentionally fail the timing receipt when an operator hides this real tab.
 click role:button Play physics
 settle 4
 timing start visibility-gap

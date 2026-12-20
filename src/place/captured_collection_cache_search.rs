@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl CapturedCollectionCache {
-    /// Search the current derived view. The index is transient and one result
-    /// represents one exact canonical-text group.
     pub fn search(&self, query: &str, limit: usize) -> Vec<CapturedSearchHit> {
         use eidetic_search::{DocumentIndex, DocumentIndexConfig, SearchDocument};
 

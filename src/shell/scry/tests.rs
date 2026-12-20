@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn keyboard_event(kind: native::KeyEventKind) -> native::KeyboardInput {
@@ -140,8 +137,6 @@ fn scry_keyboard_queue_waits_for_each_completion_before_next_command() {
     let now = Instant::now();
     let mut submitted = Vec::new();
     submitted.push(command_json(queue.next(now).unwrap().unwrap().params())["type"].clone());
-    // Repeated host polls cannot send char or keyUp before rawKeyDown's
-    // completion. Completion itself does not dispatch anything.
     assert!(queue.next(now).unwrap().is_none());
     assert_eq!(queue.pending.len(), 2);
     queue.complete(Ok(()));
@@ -204,8 +199,6 @@ fn scry_keyboard_queue_failure_and_timeout_retire_following_commands() {
         assert!(matches!(result, Err(native::WebSurfaceError::Platform(_))));
         assert!(queue.pending.is_empty());
         assert!(queue.in_flight.is_none());
-        // Late completions and newly typed keys cannot resume a retired
-        // stream; the shell observes this failure through acquire/send.
         queue.complete(Ok(()));
         assert!(queue.enqueue(vec!["late key".into()]).is_err());
         assert!(queue.next(now).is_err());

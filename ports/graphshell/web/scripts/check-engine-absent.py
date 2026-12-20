@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
 
-"""List the force engine's symbols in a wasm built with its name section kept.
+import argparse
+import collections
+import re
+import sys
+
+CLI_DESCRIPTION = """List the force engine's symbols in a wasm built with its name section kept.
 
 `cargo tree` shows what a crate may link; this shows what the module does. Build
 the viewer with `CARGO_PROFILE_VIEWER_STRIP=none` (so the raw module keeps its
@@ -22,24 +22,11 @@ overlays and combinators that option (b) keeps in the main module are listed
 as "kept", not failed on.
 """
 
-import argparse
-import collections
-import re
-import sys
-
-# Names are read as written (Rust v0 `_R...` or legacy `_ZN...`): every path in
-# either mangling is length-prefixed identifiers, so `8rapier2d` names the crate
-# and `6seiche10simulation` the `seiche::simulation` module, with no demangler.
 CRATE_TOKENS = ("rapier2d", "parry2d", "nalgebra", "simba", "glamx")
-# `seiche` modules that exist only with its `engine` feature and are not force
-# structs: the simulation and everything that steps it.
 SEICHE_ENGINE = (
     "simulation", "settle", "lagged", "sift", "propose", "node_body", "obstacles", "scene_sim",
     "fluid_coupling", "field", "emitter", "sync", "query", "tensor_forces",
 )
-# Option (b) (Graphshell host plan, T7) keeps the force structs, their `Declared`
-# terms, the combinators and the catalog builders in the main module; they are
-# listed, not failed on.
 SEICHE_KEPT = ("laws", "overlays", "forces", "barnes_hut", "compose", "grouped", "weighted")
 ROOT = r"(?:_|ZN)"
 CRATE = re.compile(ROOT + "(" + "|".join(f"{len(c)}{c}" for c in CRATE_TOKENS) + ")")
@@ -62,7 +49,6 @@ def leb(data, i):
 
 
 def function_names(data):
-    """The name section's function names (subsection 1), by function index."""
     names = {}
     i = 8
     while i < len(data):
@@ -91,7 +77,7 @@ def function_names(data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("wasm")
     parser.add_argument("--expect-present", action="store_true",
                         help="positive control: exit 1 unless engine symbols are found")

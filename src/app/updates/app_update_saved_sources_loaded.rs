@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -80,7 +77,6 @@ impl App {
                     node,
                     state: format!("streaming bytes={received}"),
                 });
-                // HTTP document policy arrives with the terminal response.
                 if browse::is_http_address(&url) {
                     return Vec::new();
                 }
@@ -111,15 +107,10 @@ impl App {
                 if !current {
                     return browse::apply_page(&mut self.graph_runtimes, node, url, result);
                 }
-                // A document fetch can race a switch to an engine that owns
-                // navigation and downloads. Its network error cannot close that
-                // producer, nor may its attachment replace the referring page.
                 let hosted = self.node_uses_web_surface(node);
                 if hosted && result.is_err() {
                     return Vec::new();
                 }
-                // Use this request's progress for acquisition context the
-                // terminal response does not supply.
                 let observed = matches!(
                     self.content.fetch_phase(node),
                     Some(crate::content::PageFetchPhase::Streaming { .. })
@@ -132,8 +123,6 @@ impl App {
                     .and_then(|fetched| fetched.http_response.as_ref())
                     .map(|response| response.final_url())
                     .or_else(|| observed.and_then(|previous| previous.effective_url.as_deref()));
-                // A media type an installed parser mod takes is a document, not a
-                // download (mod projects D38).
                 let mod_parsed = result.as_ref().ok().is_some_and(|fetched| {
                     self.mods.as_deref().is_some_and(|mods| {
                         crate::mod_parser::route(mods, fetched.content_type.as_deref()).is_some()

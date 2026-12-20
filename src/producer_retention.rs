@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Captured source offers over the existing Knot/Redshank owner contracts.
 use crate::{
     action::{Action, Effect},
     app::{App, research_note_arms::NoteChoice},
@@ -79,11 +75,6 @@ impl std::io::Write for CountWriter {
     }
 }
 
-/// Bound the borrowed complete note and possible source before the owner copies either.
-/// The serialized annotation includes representation and fingerprint; the complete
-/// library item includes every source variant and its metadata. The 18x multiplier covers at most 3x file-URL percent expansion followed by
-/// up to 6x JSON escaping. It bounds named serialized payload, not allocator
-/// overhead, RSS, or exact wire size.
 pub(crate) fn export_redshank_selection(
     model: &redshank_model::RedshankModel,
     id: &redshank_model::AnnotationId,
@@ -114,7 +105,6 @@ pub(crate) fn export_redshank_selection(
         .map_err(|e| format!("Redshank export refused: {e:?}"))
 }
 
-/// Produce the native owner's selection record; the complete source stays backing.
 pub(crate) fn export_knot_selection(
     address: &str,
     source: &str,
@@ -128,8 +118,6 @@ pub(crate) fn export_knot_selection(
     let quote = source
         .get(expected.start..expected.end)
         .ok_or("Knot selection range is invalid")?;
-    // Export repeats the quote and may JSON-escape address and text; backing
-    // copies the entire source. Refuse before constructing the owner anchor.
     let export_inputs = address
         .len()
         .checked_add(quote.len())

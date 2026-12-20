@@ -1,4 +1,3 @@
-# Same-executable viewport diagnosis; page metrics use normal title callbacks.
 settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/viewport.html

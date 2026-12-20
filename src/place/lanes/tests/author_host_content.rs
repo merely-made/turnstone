@@ -1,15 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Author retained graph and chat content on the host as the founder.
 pub(super) fn author_host_content(host: &Path, founder: &Arc<InMemoryProvider>, b: &PlaceBindingV1) {
     let moot = b.moot.0;
     let stores = place_store_dir(host);
-    // The founder's own writes must be Effective on the joiner, and a root
-    // grant alone covers nothing: MootDelegations::covers walks
-    // certificates only, so the founder delegates to itself.
     let rules = place_rules(founder.master_public_key().to_bytes(), moot);
     let moot_file = pollster::block_on(gemot::moot::MootFile::open_existing(
         stores.join("gemot"),
@@ -33,9 +26,6 @@ pub(super) fn author_host_content(host: &Path, founder: &Arc<InMemoryProvider>, 
     let mut graph =
         EncryptedReplica::for_identity(graph_backend, b.root.0, shared(founder), keys.clone()).unwrap();
     for index in 0..2 {
-        // Address as identity, matching what ShareNode authors: the
-        // fixture must produce what the product path produces, or the
-        // projection is proved against something nobody writes.
         pollster::block_on(graph.edit(move |log| {
             let address = format!("shared-{index}");
             log.insert_node(

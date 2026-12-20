@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Feed subscription actions and update folding.
-
 use crate::action::{Effect, FetchedPage};
 use crate::observe::AppEvent;
 use crate::surface_controls::{self, Control};
@@ -102,7 +94,6 @@ impl App {
         vec![Effect::SaveSession, Effect::Redraw]
     }
 
-    /// Supply the host clock to both W4 behaviors and feed schedules.
     pub fn tick(&mut self, now_ms: u64) -> Vec<Effect> {
         if self.session_load_refused() {
             return Vec::new();
@@ -217,7 +208,6 @@ impl App {
                     }
                     member
                 } else {
-                    // Equal content does not establish an entry placement.
                     let selected = canvas.selected_members();
                     let member = canvas.open_member_as_new_node(Some(node), &projection.entry.url);
                     canvas.set_selected_members(&selected);
@@ -258,8 +248,6 @@ impl App {
         }
     }
 
-    /// Current feed/read state is projected only from the member-keyed sidecar.
-    /// Keep and historical entry membership remain after unsubscribe.
     pub(super) fn reconcile_feed_tags(&mut self) {
         for member in self.graph_runtimes.member_ids() {
             let (source, entry, unread) = self.feeds.surface_flags(member);

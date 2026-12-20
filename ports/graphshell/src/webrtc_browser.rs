@@ -1,36 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser's glue: a `BrowserInitiator` as the join's frame channel, and
-//! the CBOR Sequence session over its frames.
-//!
-//! Everything with a rule in it lives elsewhere and runs on an ordinary
-//! `cargo test`: the join sequence in [`graphshell_host::webrtc_join`], the
-//! session protocol in `graphshell_client::SessionDriver`, and the
-//! byte-to-item reassembly in [`ItemAssembler`]. This module is what is left
-//! once those are taken out — a few dozen lines that know what a data channel
-//! is, and nothing else does.
-//!
-//! ## Frames in, items out
-//!
-//! The host presents its carrier as a byte stream and writes wire items to it
-//! ([`chirograph::wire`]), so an item may span frames and a frame may hold
-//! several items. The browser has no pump: each inbound frame's bytes go
-//! through the assembler, and each complete item reaches the driver. Outbound,
-//! a request item is cut at the carrier's frame ceiling, which the host's pump
-//! reassembles the same way.
-//!
-//! ## Two steps, because signaling is the page's
-//!
-//! [`BrowserJoin::create_offer`] produces the SDP; the page carries it wherever the
-//! host is and brings back the answer; [`BrowserJoin::complete`] does the
-//! rest. Nothing here fetches. The one HTTP request a receipt page makes is
-//! the page's own, and C5 replaces it with `mer3ly.net` without this module
-//! changing.
-
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::future::poll_fn;
@@ -39,8 +6,6 @@ use std::task::{Poll, Waker};
 
 use webrtc_carrier::{BrowserInitiator, DtlsFingerprint, FingerprintRole, MAX_FRAME_PAYLOAD_BYTES};
 
-// What a page needs to name to drive a join, re-exported so the page
-// depends on this module alone.
 pub use insigne::delegation::SignedDelegationCertificate;
 pub use notochord::HandshakeLimits;
 pub use personae::InMemoryProvider;
@@ -52,11 +17,6 @@ use graphshell_host::webrtc_join::{
     JoinError, JoinFrames, PeerJoin, fill_random, peer_join, peer_rejoin,
 };
 
-/// Frames arriving from the channel, queued until something asks.
-///
-/// `on_frame` runs with the initiator's own state already mutably borrowed
-/// (the C1 probe learned that the hard way), so the callback touches only this
-/// — a queue it owns and a waker it stores — and never the initiator.
 #[derive(Default)]
 struct Inbox {
     frames: VecDeque<Vec<u8>>,
@@ -64,7 +24,6 @@ struct Inbox {
     closed: Option<String>,
 }
 
-/// A data channel presented as the join's frame channel.
 pub struct BrowserFrames {
     initiator: Rc<BrowserInitiator>,
     inbox: Rc<RefCell<Inbox>>,
@@ -96,7 +55,6 @@ impl BrowserFrames {
         Self { initiator, inbox }
     }
 
-    /// The initiator, for `buffered_amount` and friends.
     pub fn initiator(&self) -> &BrowserInitiator {
         &self.initiator
     }
@@ -127,44 +85,26 @@ impl JoinFrames for BrowserFrames {
     }
 }
 
-/// A join in progress: offered, waiting for the page to bring back an answer.
 pub struct BrowserJoin {
     initiator: Rc<BrowserInitiator>,
     channel_label: String,
-    /// Known once the offer exists; `complete` refuses to run without it.
     own_fingerprint: Option<DtlsFingerprint>,
 }
 
-/// What survives a session: the subject and delegation a reconnect presents
-/// again, and the channel, which must be kept alive rather than dropped.
 pub struct RetiredSession {
-    /// The subject, for [`BrowserJoin::complete_rejoin`].
     pub ephemeral: InMemoryProvider,
-    /// The join it concluded; `joined.delegation` is what a rejoin presents.
     pub joined: PeerJoin,
-    /// The closed channel. Park it for the life of the page.
     pub frames: BrowserFrames,
 }
 
-/// A joined session: the frame channel and what the join concluded.
 pub struct BrowserSession {
-    /// The channel, now carrying the NDJSON session.
     pub frames: BrowserFrames,
-    /// The subject this session runs as. Kept so a reconnect can present the
-    /// same key with the retained delegation.
     pub ephemeral: InMemoryProvider,
-    /// What the host admitted.
     pub joined: PeerJoin,
     assembler: ItemAssembler,
 }
 
 impl BrowserJoin {
-    /// Build the peer connection.
-    ///
-    /// `config.protocol` is set to the projection protocol here whatever the
-    /// caller passed: the data channel's subprotocol is the string the link
-    /// challenge binds, and a caller choosing another would produce a
-    /// transcript the host cannot reproduce.
     pub fn new(mut config: BrowserInitiatorConfig) -> Result<Self, JoinError> {
         config.protocol = String::from_utf8_lossy(PROJECTION_PROTOCOL).into_owned();
         let channel_label = config.channel_label.clone();
@@ -179,10 +119,6 @@ impl BrowserJoin {
         })
     }
 
-    /// Create the offer, remembering this end's fingerprint from it.
-    ///
-    /// Register a candidate collector on [`initiator`](Self::initiator)
-    /// *before* this: gathering starts at `setLocalDescription`.
     pub async fn create_offer(&mut self) -> Result<String, JoinError> {
         let sdp = self
             .initiator
@@ -193,19 +129,10 @@ impl BrowserJoin {
         Ok(sdp)
     }
 
-    /// The initiator, so the page can register its candidate collector before
-    /// offering — gathering starts at `setLocalDescription`, and a collector
-    /// registered after it races the end-of-candidates signal.
     pub fn initiator(&self) -> &Rc<BrowserInitiator> {
         &self.initiator
     }
 
-    /// Apply the host's answer, open the channel, and run the join.
-    ///
-    /// The host's fingerprint is read from the answer SDP. That is the same
-    /// certificate the host's carrier binds from its handshake — the carrier's
-    /// loopback suite asserts negotiated equals declared — so both ends derive
-    /// the same transcript from what each can see.
     pub async fn complete(
         self,
         answer_sdp: &str,
@@ -225,8 +152,6 @@ impl BrowserJoin {
             .await
             .map_err(|error| JoinError::Channel(format!("channel never opened: {error}")))?;
 
-        // The ephemeral subject: fresh per join, never persisted, its private
-        // half never leaving this process.
         let mut seed = [0u8; 32];
         fill_random(&mut seed)?;
         let ephemeral = InMemoryProvider::from_seed(seed);
@@ -253,13 +178,6 @@ impl BrowserJoin {
 }
 
 impl BrowserJoin {
-    /// Apply the host's answer and rejoin as a subject the host already knows.
-    ///
-    /// The reconnect path. A fresh DTLS link, the host verified again over it,
-    /// and admission run again — but the delegation is the one the first join
-    /// was granted, presented by the same ephemeral subject, so the invitation
-    /// is not spent twice. Everything [`complete`](Self::complete) does except
-    /// the redemption.
     pub async fn complete_rejoin(
         self,
         answer_sdp: &str,
@@ -306,18 +224,6 @@ impl BrowserJoin {
 }
 
 impl BrowserSession {
-    /// End this session politely and hand back its channel to be *parked*,
-    /// never dropped.
-    ///
-    /// The initiator registers closures on the JS peer connection and data
-    /// channel. Dropping it frees those closures, but the browser still fires
-    /// the channel close event that the close itself provokes — into a
-    /// closure that no longer exists, which wasm-bindgen reports as "closure
-    /// invoked recursively or after being dropped". The C1 probe learned this
-    /// and wrote it down; the first headed reconnect here forgot it and threw
-    /// that exception on every reconnect. So: close, then keep the frames
-    /// alive for the life of the page. A few hundred bytes per retired
-    /// session, in exchange for a console clean enough to screenshot.
     pub fn retire(self) -> RetiredSession {
         self.frames.initiator().close();
         RetiredSession {
@@ -327,12 +233,10 @@ impl BrowserSession {
         }
     }
 
-    /// Send one wire item to the host, cut at the carrier's frame ceiling.
     pub async fn send_item(&mut self, item: &[u8]) -> Result<(), String> {
         self.writer().send_item(item).await
     }
 
-    /// The subject this session runs as, hex-encoded, for a receipt.
     pub fn subject_hex(&self) -> String {
         use personae::IdentityProvider;
         self.ephemeral
@@ -343,22 +247,12 @@ impl BrowserSession {
             .collect()
     }
 
-    /// The outbound half on its own, so one task can write while another
-    /// sits in [`next_item`](Self::next_item). Sending needs only the
-    /// initiator, which is shared; receiving owns the inbox.
     pub fn writer(&self) -> BrowserWriter {
         BrowserWriter {
             initiator: self.frames.initiator.clone(),
         }
     }
 
-    /// The next complete item from the host, or `None` when the channel is
-    /// gone.
-    ///
-    /// Frames are consumed as needed: several items may arrive in one frame
-    /// and are handed out one per call, and an item spanning frames is held
-    /// until its end arrives. A channel that closes inside an item is an
-    /// error.
     pub async fn next_item(&mut self) -> Result<Option<Vec<u8>>, String> {
         loop {
             if let Some(item) = self
@@ -379,21 +273,16 @@ impl BrowserSession {
     }
 }
 
-/// The outbound half of a session; see [`BrowserSession::writer`].
 #[derive(Clone)]
 pub struct BrowserWriter {
     initiator: Rc<BrowserInitiator>,
 }
 
 impl BrowserWriter {
-    /// Close the channel politely from this end. The reader's `next_item`
-    /// then returns `None`, and it retires the session (see
-    /// [`BrowserSession::retire`] for why the frames must be parked).
     pub fn close(&self) {
         self.initiator.close();
     }
 
-    /// Send one wire item to the host, cut at the carrier's frame ceiling.
     pub async fn send_item(&self, item: &[u8]) -> Result<(), String> {
         for chunk in item.chunks(MAX_FRAME_PAYLOAD_BYTES) {
             self.initiator
@@ -405,7 +294,6 @@ impl BrowserWriter {
     }
 }
 
-/// The `a=fingerprint:` attribute of an SDP, as this crate's fingerprint type.
 fn fingerprint_in(sdp: &str, role: FingerprintRole) -> Result<DtlsFingerprint, JoinError> {
     let value = sdp
         .lines()

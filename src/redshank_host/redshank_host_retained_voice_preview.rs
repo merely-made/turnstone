@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RedshankHost {
@@ -8,8 +5,6 @@ impl RedshankHost {
         self.snapshot().preview
     }
 
-    /// Play a host-resolved retained voice body on the existing output runtime.
-    /// This uses no microphone and leaves the recording target/model unchanged.
     pub fn play_retained_voice_bytes(&mut self, id: &str, bytes: Vec<u8>) -> Result<(), String> {
         if bytes.is_empty() || bytes.len() > redshank_playback::MAX_HOST_BLOB_BYTES {
             return Err("Retained voice-note audio exceeds its budget".into());
@@ -56,16 +51,10 @@ impl RedshankHost {
         Ok(())
     }
 
-    /// Open the model under `<session_dir>/redshank/`, creating nothing until
-    /// the first save. A store that cannot be read leaves an empty model
-    /// rather than refusing to run. `fetch` is the shell's handle; playback
-    /// streams through it and nothing else.
     pub fn open(session_dir: &Path, output: Output, fetch: Arc<dyn Fetch>) -> Self {
         Self::open_with(session_dir, output, Some(fetch))
     }
 
-    /// Configure playback without opening a session store or runtime. Refused
-    /// sessions keep this configuration so the next successful reopen recovers.
     pub(crate) fn detached(output: Output, fetch: Arc<dyn Fetch>) -> Self {
         Self {
             output,
@@ -83,9 +72,6 @@ impl RedshankHost {
         }
     }
 
-    /// Reopen under another session directory with this host's output and
-    /// handle. A host that never had a handle reopens its model and notes but
-    /// starts no runtime, rather than minting a handle of its own.
     pub fn reopen(&self, session_dir: &Path) -> Self {
         let mut host = Self::open_with(session_dir, self.output, self.fetch.clone());
         host.playback_wake = self.playback_wake.clone();
@@ -141,7 +127,6 @@ impl RedshankHost {
         self.selected.as_ref()
     }
 
-    /// Identity of the current control context, including selection and captures.
     pub(crate) fn control_generation(&self) -> uuid::Uuid {
         self.control_generation
     }
@@ -154,8 +139,6 @@ impl RedshankHost {
         self.runtime.get()
     }
 
-    /// The fetch handle this host streams through, for the session that
-    /// replaces it.
     pub fn fetch(&self) -> Option<Arc<dyn Fetch>> {
         self.fetch.clone()
     }
@@ -164,8 +147,6 @@ impl RedshankHost {
         self.output
     }
 
-    /// Write the model out. Silent on success; a store failure is a warning,
-    /// not a refusal, because the listener's next action must still work.
     pub fn save(&self) {
         let Some(store) = &self.store else {
             return;
@@ -175,10 +156,6 @@ impl RedshankHost {
         }
     }
 
-    /// Ensure `item` exists in the library, then select and load it.
-    ///
-    /// Idempotent: reopening the same episode keeps its progress and notes and
-    /// does not mint a second library item.
     pub fn open_item(&mut self, item: LibraryItem) -> HostOutcome {
         let id = item.id().clone();
         let known = self.model.library.contains_key(&id);
@@ -286,7 +263,6 @@ impl RedshankHost {
         self.selected.is_some() && snapshot.load_token == Some(self.token)
     }
 
-    /// Record where playback reached. Called each frame by the host loop.
     pub fn record_progress(&mut self, now_ms: u64) -> bool {
         let snapshot = self.snapshot();
         self.acknowledge_note_seek(&snapshot);
@@ -347,10 +323,6 @@ impl RedshankHost {
         true
     }
 
-    /// The capture target for a note on `item`, frozen at the current offset.
-    ///
-    /// A silent host still anchors: a listener reviewing an episode without
-    /// audio may annotate the position the model remembers.
     pub(super) fn anchor(&self, item: &ItemId) -> CaptureAnchor {
         let snapshot = self.snapshot();
         let live = self.matches(&snapshot)
@@ -404,12 +376,10 @@ impl RedshankHost {
         id
     }
 
-    /// The anchor a `BeginTextNote` froze, if the host is still holding one.
     pub fn pending_anchor(&self, item: &ItemId) -> Option<&CaptureAnchor> {
         self.anchors.get(item)
     }
 
-    /// Identity of the currently frozen capture, distinct after every begin.
     pub fn pending_capture_generation(&self, item: &ItemId) -> Option<uuid::Uuid> {
         self.capture_generations.get(item).copied()
     }

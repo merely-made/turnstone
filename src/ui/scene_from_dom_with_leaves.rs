@@ -1,19 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// [`scene_from_dom`] plus custom-paint leaves (the Gloss minimap swatch): size
-/// each `<custom-leaf>` from its laid-out box, re-paint the dirty ones through
-/// the registry into `cache`, and splice their commands at their boxes. The
-/// leaf-render pipeline the surfaces-in-cambium plan lists as what the host
-/// still owed.
-///
-/// **One-shot.** This builds a layout, uses it once and drops it, which is
-/// right for a test or a single measurement and wrong for anything that
-/// paints repeatedly: a renderer calling this per frame re-cascades and
-/// re-shapes its whole document to draw an unchanged screen. Panes go
-/// through [`RetainedLayout`] instead.
 pub fn scene_from_dom_with_leaves(
     dom: &ScriptedDom,
     sheet: &str,

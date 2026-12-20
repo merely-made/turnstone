@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn snapshot_hit_test<D>(
@@ -39,8 +36,6 @@ where
             return;
         };
         if x >= left && x <= left + width && y >= top && y <= top + height {
-            // DOM paint order is sufficient for Turnstone's translate-only
-            // pane/chrome surfaces; a deeper/later element replaces its host.
             hit = Some(node);
         }
     });

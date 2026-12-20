@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 
 pub(super) fn verify_three_owners(
@@ -15,8 +13,6 @@ pub(super) fn verify_three_owners(
     generation: uuid::Uuid,
     manifest: eidetic::ManifestId,
 ) {
-    // Add a retained note to the real capture and sealed property fixture.
-    // Each owner must fit alone; the whole query must pay one common ledger.
     let access = bridge.clip_access().unwrap();
     let mut note: serde_json::Value = serde_json::from_str(include_str!(
         "../../scenarios/fixtures/retained_clips/redshank.json"
@@ -45,8 +41,6 @@ pub(super) fn verify_three_owners(
         &*access.sealer,
     )
     .unwrap();
-    // Exercise the Mere reader directly so an Eidetic wrapper cannot hide a
-    // typed storage failure behind a display string.
     let mut refusal_limits = crate::research_storage::StorageLimits::default();
     refusal_limits.operation_read.max_visited_items = 0;
     let clip_owner = muniment::FjallStore::open_with_limits(

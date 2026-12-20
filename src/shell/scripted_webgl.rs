@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{RemoteFetcher, Scene, SessionRegistry, ShellEvent};
 use document_session_api::engine_ids::ENGINE_GENET_SCRIPTED;
 #[cfg(target_pointer_width = "64")]
@@ -76,8 +73,6 @@ impl ScriptedWebGl {
         remote: RemoteFetcher,
         proxy: crate::shell::ShellEventProxy,
     ) {
-        // Each engine numbers its own document generations, so their wake
-        // tracking needs a separate owner even though both wake this shell.
         let wake = || {
             let wake = ScriptWake::new();
             let proxy = proxy.clone();

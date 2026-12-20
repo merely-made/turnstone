@@ -1,5 +1,3 @@
-# Offline Settings arrangement save scenario. Run with a fresh TURNSTONE_ROOT;
-# the verify twin must reuse the same root in a new Turnstone process.
 settle 30
 key escape
 open mere://alpha

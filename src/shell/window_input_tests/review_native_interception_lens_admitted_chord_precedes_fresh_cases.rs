@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -69,7 +66,6 @@ fn review_native_interception_window_cancel_preserves_focus_and_foreign_touch() 
         None,
         Default::default()
     ));
-    // Give a second real admitted appearance its own foreign native window.
     let mut foreign = f
         .contents
         .pool
@@ -195,8 +191,6 @@ fn review_native_interception_window_cancel_preserves_focus_and_foreign_touch() 
             .collect::<Vec<_>>(),
         vec![PointerPhase::Down, PointerPhase::Move, PointerPhase::Up]
     );
-    // Unchanged placement sync must not silently repair an invented blur; no
-    // extra focus event is required because cancellation preserved focus.
     f.contents
         .pool
         .set_placements([(f.surfaces[0].id, own), (f.surfaces[1].id, foreign)]);
@@ -480,8 +474,6 @@ fn document_ime_admission_tracks_editable_focus_window_visibility_and_replacemen
     );
     assert!(!document_accepts_ime(&pool, focus, 1));
     pool.set_placements([(SurfaceId(10), placed(key(7), 1, 0., true))]);
-    // Focus loss retires editor composition; a new native editor focus admits
-    // the lens only, even though it retains the same content identity.
     editable.store(true, std::sync::atomic::Ordering::SeqCst);
     assert!(document_accepts_ime(&pool, focus, 1));
     assert!(!document_accepts_ime(&pool, focus, 0));

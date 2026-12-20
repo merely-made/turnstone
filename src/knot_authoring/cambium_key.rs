@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A neutral session key as the Cambium key event Knot's editor takes.
 pub(super) fn cambium_key(key: SessionKey, modifiers: SessionModifiers) -> Option<KeyEvent> {
     let key = match key {
         SessionKey::Character(text) => Key::Character(text),

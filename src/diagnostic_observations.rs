@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A redacted diagnostic copy at the existing app-event fanout. This neither
-//! replaces Trail nor provides operation correlation absent from AppEvent.
-
 use crate::observe::AppEvent;
 use apparatus_core::{
     Batch, Cursor, Inspection, InspectionLimits, InspectionLine, ObservationMetadata,
@@ -19,7 +13,6 @@ pub use reactive::{ReactiveAttachError, ReactiveObservationStats};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct EventCategory {
-    /// Fixed vocabulary only; never format or clone the event's fields.
     pub kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reactive: Option<crate::reactive_trace::ReactiveTracePayload>,
@@ -51,8 +44,6 @@ fn category(event: &AppEvent) -> EventCategory {
         FeedRefreshFailed { .. } => "feed-refresh-failed",
         WindowOpened => "window-opened",
         WindowClosed => "window-closed",
-        // Explicit partial classification: every remaining event is counted,
-        // but carries neither raw descriptions nor inferred operation meaning.
         _ => "other-app-event",
     };
     EventCategory {
@@ -61,8 +52,6 @@ fn category(event: &AppEvent) -> EventCategory {
     }
 }
 
-/// Count, accounted encoded bytes and age can be configured for each run.
-/// Any zero disables retention. Invalid values fail the requested receipt.
 pub fn limits_from(
     mut lookup: impl FnMut(&str) -> Option<String>,
 ) -> Result<RetentionLimits, &'static str> {
@@ -146,8 +135,6 @@ impl DiagnosticObservations {
         observations
     }
 
-    /// Independent read for the optional Gloss section. It neither consumes the
-    /// receipt cursor nor formats raw AppEvent fields, and enforces age on reads.
     pub fn inspection(&mut self) -> Result<Inspection, String> {
         if let Some(failure) = self.failure {
             return Err(failure.to_owned());
@@ -186,8 +173,6 @@ impl DiagnosticObservations {
     pub fn record(&mut self, event: &AppEvent) {
         self.drain_reactive(4_096);
         let payload = category(event);
-        // This small static category has a bounded JSON encoding. Its encoded
-        // length is the actual serializer result, not raw event size or a guess.
         let encoded_bytes = serde_json::to_vec(&payload)
             .expect("static category serializes")
             .len();
@@ -206,7 +191,6 @@ impl DiagnosticObservations {
         self.reactive.reconcile_store_floor(&self.store);
     }
 
-    /// UI consumers receive independent cursors; automation keeps its own stream.
     pub fn cursor(&self) -> Cursor {
         self.store.cursor()
     }
@@ -227,8 +211,6 @@ impl DiagnosticObservations {
         batch
     }
 
-    /// Attach the receiver to this run. Boot identity mismatch is rejected so
-    /// receipts cannot silently merge events from a different tracing setup.
     pub fn attach_reactive(
         &mut self,
         receiver: crate::reactive_trace::ReactiveTraceReceiver,
@@ -275,7 +257,6 @@ impl DiagnosticObservations {
             return Err("reactive coverage receipt admission failed".to_owned());
         }
         let mut cursor = self.cursor();
-        // One bounded batch includes all retained records and any earlier loss.
         let batch = self
             .read(&mut cursor, self.store.limits().max_records.max(1))
             .map_err(|_| "diagnostic observation read failed")?;
@@ -285,8 +266,6 @@ impl DiagnosticObservations {
             .map_err(|_| "diagnostic export write failed".to_owned())
     }
 
-    /// Called only for an explicitly requested scenario receipt. An export
-    /// failure changes the sentinel result; no ordinary run creates a file.
     pub fn write_scenario_receipt(
         &mut self,
         directory: &Path,
@@ -485,7 +464,6 @@ mod tests {
     #[test]
     fn successful_requested_receipt_exports_records_and_loss() {
         let directory = tempfile::tempdir().unwrap();
-        // The export's reactive coverage record takes one retained slot.
         let mut observed = DiagnosticObservations::new(RunId::from("receipt"), limits(2));
         observed.record(&AppEvent::WindowOpened);
         observed.record(&AppEvent::WindowClosed);

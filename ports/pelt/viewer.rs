@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Standalone Pelt reference-host entrypoint.
-
 use std::env;
 
 use genet_host_api::{DeferredShellEngine, EngineProfile, ShellEngine};
@@ -37,13 +31,8 @@ impl SelectedEngine {
 pub(crate) fn main() {
     let mut selected_engine = SelectedEngine::Livery;
     let mut url = None;
-    // JS backend for `--engine scripted` (boa default; nova needs --features
-    // scripted-nova). Parsed as a string so the flag exists even in builds without
-    // the scripted profile.
     let mut js_engine = String::from("boa");
-    // Physical client size for headed viewers.
     let mut size: Option<(u32, u32)> = None;
-    // Bounded headed capture/smoke run. Interactive profiles leave this unset.
     let mut frames: Option<u32> = None;
     let mut product_receipt: Option<pelt_desktop::ProductReceipt> = None;
     let mut artifact: Option<std::path::PathBuf> = None;
@@ -339,8 +328,6 @@ pub(crate) fn main() {
     );
 
     if netrender_smoke {
-        // Presentation-backend smoke: it is independent of the selected
-        // document engine and exits after its bounded receipt.
         run_optional_netrender_smoke();
         return;
     }
@@ -421,8 +408,6 @@ pub(crate) fn main() {
                             (3, inker::routing::ENGINE_GENET_SCRIPTED.to_owned()),
                             (4, inker::routing::ENGINE_SCRYING_WEB.to_owned()),
                         ],
-                        // P6 begins with a real automatic HTML route, then uses
-                        // its retained control to pin and release that one tile.
                         pelt_desktop::WorkspaceReceipt::Chrome => vec![
                             (1, inker::routing::ENGINE_NEMATIC_GEMTEXT.to_owned()),
                             (3, inker::routing::ENGINE_GENET_SCRIPTED.to_owned()),
@@ -610,8 +595,6 @@ pub(crate) fn main() {
                 let mut profile_overrides = (1..=tile_urls.len())
                     .map(|tile| (tile as u64, engine.to_owned()))
                     .collect::<Vec<_>>();
-                // A per-tile choice is more specific than the profile-wide
-                // `--engine` choice and therefore wins on duplicates.
                 profile_overrides.extend(tile_engine_overrides);
                 tile_engine_overrides = profile_overrides;
             }
@@ -643,8 +626,6 @@ pub(crate) fn main() {
     match selected_engine {
         SelectedEngine::Reader => run_reader_profile(url, size, frames),
         SelectedEngine::Livery => {
-            // Protocol-native content bypasses the HTML engine while retaining
-            // the same headed host. P4 will move this choice into Inker routing.
             #[cfg(feature = "smolweb")]
             if is_smolweb_url(&url) {
                 run_smolweb_profile(url, size, frames, product_receipt, artifact);
@@ -662,14 +643,11 @@ pub(crate) fn main() {
             }
         },
         SelectedEngine::Scripted => {
-            // Runs inline scripts on the chosen backend and retains the mutated
-            // document through the same owned Livery/Buckram route.
             run_scripted_profile(url, js_engine, size, frames, product_receipt, artifact);
         },
     }
 }
 
-/// Dispatch held HTML to the shared fleece reader lane.
 #[cfg(feature = "reader")]
 fn run_reader_profile(url: String, size: Option<(u32, u32)>, frames: Option<u32>) {
     let mut config = pelt_desktop::StaticViewerConfig::new(
@@ -701,7 +679,6 @@ fn run_reader_profile(_url: String, _size: Option<(u32, u32)>, _frames: Option<u
     std::process::exit(2);
 }
 
-/// Whether `url` is a smolweb scheme the native smolweb viewer handles.
 #[cfg(feature = "smolweb")]
 fn is_smolweb_url(url: &str) -> bool {
     [
@@ -716,7 +693,6 @@ fn is_smolweb_url(url: &str) -> bool {
     .any(|scheme| url.starts_with(scheme))
 }
 
-/// Parse a physical client size accepted by headed profiles.
 fn parse_size(value: &str) -> (u32, u32) {
     match parse_size_value(value) {
         Ok(size) => size,
@@ -799,8 +775,6 @@ fn validate_workspace_size_matrix(
     Ok(())
 }
 
-/// Parse a deterministic headed-frame limit. Zero would open and immediately close a
-/// window without proving it presented, so it is deliberately rejected.
 fn parse_frames(value: &str) -> u32 {
     match value.parse::<u32>().ok().filter(|value| *value > 0) {
         Some(value) => value,
@@ -879,7 +853,6 @@ fn product_receipt_fixture(receipt: pelt_desktop::ProductReceipt) -> String {
     }
 }
 
-/// Dispatch a smolweb URL to the owned headed document viewer.
 #[cfg(feature = "smolweb")]
 fn run_smolweb_profile(
     url: String,
@@ -936,8 +909,6 @@ fn run_smolweb_profile(
     }
 }
 
-/// Dispatch the scripted profile to the on-screen scripted viewer on the chosen JS
-/// backend. Present only when built with `--features scripted`.
 #[cfg(feature = "scripted")]
 fn run_scripted_profile(
     url: String,
@@ -996,7 +967,6 @@ fn run_scripted_profile(
     }
 }
 
-/// Dispatch script-free HTML to the owned Livery/Buckram document engine.
 #[cfg(feature = "livery")]
 fn run_livery_profile(
     url: String,
@@ -1049,7 +1019,6 @@ fn run_livery_profile(
     }
 }
 
-/// Dispatch multiple document URLs into the recursive TileTree + Frisket host.
 #[cfg(feature = "livery")]
 fn run_workspace_profile(
     urls: Vec<String>,
@@ -1068,8 +1037,6 @@ fn run_workspace_profile(
 ) {
     let mut config =
         pelt_desktop::WorkspaceViewerConfig::new(urls, pelt_desktop::WindowingMode::Headed);
-    // The real application owns a durable choice and shares Tabard definitions.
-    // Existing named receipts keep their explicitly injected/session-only store.
     let production = workspace_receipt.is_none()
         && !interaction_receipt
         && !capability_receipt
@@ -1535,8 +1502,6 @@ mod workspace_receipt_tests {
     }
 }
 
-/// Without the scripted profile compiled in, `--engine scripted` is a clean error
-/// pointing at the feature to enable.
 #[cfg(not(feature = "scripted"))]
 fn run_scripted_profile(
     _url: String,
@@ -1667,20 +1632,9 @@ fn run_optional_macos_present_smoke() {
 
 #[cfg(feature = "macos-present")]
 fn run_optional_macos_present_surfaces_smoke() {
-    // Same shape as the basic smoke but flips `declare_subsurface`
-    // on so the smoke also exercises the per-`SurfaceKey`
-    // declare/destroy/present path through `MacosCALayerBackend`.
-    // Visual: red full-viewport master with a green top-left
-    // quarter; the per-surface CALayer overlays the green region
-    // at 50% opacity, producing a yellow-ish blend if the
-    // per-surface path is correctly composited above the master
-    // CALayer.
     let config = pelt_desktop::MacosCALayerPresentSmokeConfig {
         title: "pelt — macos-calayer present smoke (with declared surface)".into(),
         declare_subsurface: true,
-        // `frames: 0` keeps the window open until the user closes
-        // it, so they can take a screenshot at their leisure
-        // (instead of the basic smoke's auto-exit after ~1s).
         frames: 0,
         ..pelt_desktop::MacosCALayerPresentSmokeConfig::default()
     };
@@ -1721,11 +1675,6 @@ fn run_optional_wayland_present_smoke() {
 
 #[cfg(feature = "linux-present")]
 fn run_optional_wayland_present_surfaces_smoke() {
-    // Same shape as the basic smoke but flips `declare_subsurface`
-    // on and runs frames=0 (held until window close) so the per-
-    // surface composition is visible long enough for the visual
-    // receipt: red master + green declared-quarter at 50% opacity
-    // producing olive blend where they compose.
     let config = pelt_desktop::WaylandPresentSmokeConfig {
         title: "pelt — wayland-subsurface present smoke (with declared surface)".into(),
         declare_subsurface: true,

@@ -1,4 +1,3 @@
-# Fixture URI is a local file; transport and human AT remain separate gates.
 settle 30
 key escape
 open ${TURNSTONE_A11Y_MICRON_URI}
@@ -8,7 +7,6 @@ settle 30
 assert content-live
 assert a11y link: First Micron >> link: Second Micron
 capture micron_document_a11y
-# The inline field is inert source text. The host's real editor owns editing.
 act Fill Micron form
 assert node role:textbox name = seed
 assert node role:status Enter to continue
@@ -17,6 +15,4 @@ assert node role:passwordinput secret
 key enter
 assert node role:status type send and press Enter
 capture micron_host_form_confirmation
-# Deliberately stop before network submission; the unit gate checks the exact
-# SubmitMicron effect and existing transport gates own request delivery.
 key escape

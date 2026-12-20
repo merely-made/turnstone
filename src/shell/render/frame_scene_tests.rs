@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{outer_frame::OuterFrame, panes::PaneId, surface::Surface};
 
@@ -64,8 +61,6 @@ fn shared_primary_and_lens_plans_do_not_paint_discarded_frame_scenes() {
                     surface.kind,
                     SurfaceKind::Frame | SurfaceKind::FloatFrame(_)
                 ) {
-                    // Both real render loops use this lazy scene-construction
-                    // seam; the callback emits the actual retained frame paint.
                     planned.push(Shell::frame_scene_for_plan(shared, || frame.scene()));
                 }
             }

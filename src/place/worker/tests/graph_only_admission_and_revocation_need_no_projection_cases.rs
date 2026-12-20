@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -115,13 +112,6 @@ fn graph_only_admission_and_revocation_need_no_projection_signer() {
     assert_eq!(snapshot.membership.members.len(), 1);
 }
 
-/// A reader's invitation: membership without delegation.
-///
-/// The two halves are separate questions and this proves they stay
-/// separate. Reading is answered by the welcome and the Moot's fold, so
-/// the founder's shared node reaches the reader's projection; authoring
-/// is answered by a capability nobody issued, so the reader's own worker
-/// refuses it before a store or a lane sees anything.
 #[test]
 fn a_reader_invitation_admits_a_member_that_cannot_author() {
     let root =
@@ -137,8 +127,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
 
     let binding = found_place(&host, &shared(&host_identity), "Hearth", &settings).unwrap();
 
-    // Authored BEFORE the invitation, so what the reader reads is content
-    // that existed before it was anybody here.
     const SHARED: &str = "https://shared.example/page";
     let (mut host_open, _) = open_cached_place(&host, &binding, &shared(&host_identity), &settings).unwrap();
     author_into_place(
@@ -174,8 +162,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
         true,
     )
     .unwrap();
-    // Idempotent for a reader too: no second membership fact, no
-    // delegation sneaking in on the way through.
     let projection_grant = admit_member(
         &moot,
         &binding,
@@ -211,9 +197,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
     assert_eq!(admitted.moot.members, 2);
     assert_eq!(admitted.group_members, 2);
 
-    // The graph lane's delivery, offline: the reader ends up holding the
-    // operations the founder authored, exactly as a sync round would
-    // leave it. Everything proved below is a verdict on those operations.
     std::fs::copy(
         place_store_dir(&host).join(GRAPH_STORE),
         place_store_dir(&guest).join(GRAPH_STORE),
@@ -231,8 +214,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
         "a reader holds neither write capability"
     );
     assert_eq!(reader_snapshot.personae_root, reader_root);
-    // Reading needs the welcome, not a delegation: the founder's node is
-    // here, and both peers digest it the same way.
     assert_eq!(reader_snapshot.graph.nodes, 1);
     assert_eq!(
         reader_snapshot.shared.addresses().collect::<Vec<_>>(),
@@ -241,8 +222,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
     assert_eq!(reader_snapshot.graph_digest, host_snapshot.graph_digest);
     assert_eq!(reader_snapshot.graph.pending_authority, 0);
 
-    // Its own worker refuses both authoring paths, with the reason the
-    // product surfaces as a place refusal.
     for command in [
         PlaceCommand::ShareNode {
             address: "https://reader.example/page".into(),
@@ -262,8 +241,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
         .unwrap_err();
         assert!(refused.contains("no effective capability"), "{refused}");
     }
-    // The refusal authored nothing: the shared graph is still the
-    // founder's one node.
     let after = place_snapshot(&reader_open, binding.moot.0, &settings).unwrap();
     assert_eq!(after.graph.nodes, 1);
     assert_eq!(after.chat.messages, 0);
@@ -271,9 +248,6 @@ fn a_reader_invitation_admits_a_member_that_cannot_author() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// T1 without lanes: revocation removes the member, revokes the
-/// delegation admission issued, and the door ledger rebuilt from the Gemot
-/// fold withdraws exactly the projection grant that admission issued.
 #[test]
 fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
     let root = tempfile::tempdir().unwrap();
@@ -319,9 +293,6 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
         true,
     )
     .unwrap();
-    // The group half of each admission. Gemot membership alone leaves the
-    // group session unable to resolve the root, and a revoke it cannot
-    // resolve is now refused rather than half-applied.
     let mut welcome = |open: &mut OpenPlace, seed: u8| {
         let directory = root.path().join(format!("member-{seed:02x}"));
         std::fs::create_dir_all(&directory).unwrap();
@@ -367,7 +338,6 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
         "and the delegation"
     );
 
-    // Refusals name their reason and author nothing.
     let refused = revoke_member(&mut open, &writer, reader_root, AUTHORITY_AT_MS).unwrap_err();
     assert_eq!(
         refused,
@@ -414,7 +384,6 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
         "the door refuses the issued grant"
     );
 
-    // A reader was issued no grant: its revocation is membership alone.
     let command = PlaceCommand::RevokeMember {
         member: reader_root,
     };
@@ -427,7 +396,6 @@ fn revoking_a_writer_withdraws_every_grant_its_admission_issued() {
             .len(),
         1
     );
-    // The founder's own standing is untouched.
     assert_eq!(last.standing, crate::place::PlaceStanding::Member);
     assert_eq!(
         last.permissions,

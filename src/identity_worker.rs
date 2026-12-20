@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::identity_inspection::{
     AcquiredDocument, AcquisitionPolicy, DocumentKind, Inputs, Pair, PairResult, Report,
     SourceRequest,
@@ -10,8 +7,6 @@ use std::sync::{Arc, mpsc};
 static ACTIVE_INSPECTIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const MAX_ACTIVE_INSPECTIONS: usize = 2;
 
-/// The native scenario wire is opt-in and maps only the two fixed HTTPS
-/// fixture origins. Ordinary sessions keep the standard TLS transport.
 pub(crate) fn transport_from_environment() -> Arc<dyn netfetcher::Transport> {
     let fixture_dir = if std::env::var_os("TURNSTONE_SCENARIO").is_some() {
         match (

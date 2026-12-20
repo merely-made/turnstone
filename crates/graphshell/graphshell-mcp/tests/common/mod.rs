@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A route that behaves like djinn's: it answers `Open`, refuses what the
-//! owner has not granted, and checks the revision a caller observed. Shared by
-//! the tests and the `notes_route` example.
 #![allow(dead_code)]
 
 use chirograph::{
@@ -27,7 +18,6 @@ use scenotime::{Revision, SceneEpoch, SceneSnapshot};
 
 const SESSION: &str = "mock:notes";
 
-/// A one-projection route holding notes; each is an instance with a card.
 pub struct Route {
     pub notes: Vec<String>,
     pub revision: u64,
@@ -185,7 +175,6 @@ impl Carrier for Route {
                         reason: format!("no intent {}", intent.intent),
                     }));
                 }
-                // The bridge sends the agent's note as canonical CBOR (D232).
                 let Ok(note) = chirograph::wire::decode::<AppendNoteV1>(&intent.payload) else {
                     return Ok(CarrierResponseBody::Intent(IntentResult::Rejected {
                         reason: "the note is not canonical CBOR".into(),

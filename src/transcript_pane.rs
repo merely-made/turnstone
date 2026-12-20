@@ -1,25 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Shell Transcript pane: the visible half of `ShellServices`.
-//!
-//! [`crate::shell_services::ShellTranscript`] has recorded every intentional
-//! shell interaction since A6 landed its data model, with correlation ids,
-//! targets, outcomes, and a `repeat` that mints a fresh entry from an old one.
-//! None of it was reachable: `ChromeBlueprint`'s transcript placement defaults
-//! to `Hidden` and nothing rendered it. This is the projection, so the plan's
-//! clause -- a command "can be repeated from a docked or floating transcript"
-//! -- has something to be repeated *from*.
-//!
-//! Two things it deliberately is not. It is not a tracing console: the
-//! transcript is a typed record of what a person asked for, so the shell keeps
-//! operational status and Comms keeps conversation. And it does not re-derive
-//! outcomes; it reads the ledger the shell already wrote, so what a row claims
-//! happened is what the shell recorded, not a second opinion.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -34,25 +12,18 @@ use crate::shell_services::{
     EntryPrivacy, ShellEntry, ShellEntryId, ShellInput, ShellIntent, ShellOutcome, ShellTranscript,
 };
 
-/// What a transcript row activation asks the shell to do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TranscriptPaneAction {
-    /// Run this entry's intent again, minting a fresh correlated entry.
     Repeat(ShellEntryId),
 }
 
 impl cambium::Action for TranscriptPaneAction {}
 
-/// One row as the view holds it: the entry's identity plus already-derived
-/// text, so laying out never re-reads the ledger.
 #[derive(Clone, Debug, PartialEq)]
 struct TranscriptRow {
     id: ShellEntryId,
     input: String,
     outcome: String,
-    /// Whether the entry is still awaiting its result. A pending row offers no
-    /// repeat, because repeating a command whose first run has not landed is
-    /// how a person doubles an effect by accident.
     pending: bool,
 }
 
@@ -71,11 +42,6 @@ type TranscriptRunner = GenetAppRunner<
     TranscriptPaneAction,
 >;
 
-/// How an entry's input reads in a row.
-///
-/// A redacted entry shows its label and never its text. The ledger is local,
-/// but a transcript is the one surface that puts old input back on screen long
-/// after the person who typed it stopped thinking about it.
 fn input_text(entry: &ShellEntry) -> String {
     match &entry.input {
         ShellInput::Redacted { label } => format!("{label} (redacted)"),
@@ -86,7 +52,6 @@ fn input_text(entry: &ShellEntry) -> String {
     }
 }
 
-/// How an entry's result reads in a row.
 fn outcome_text(entry: &ShellEntry) -> String {
     match &entry.outcome {
         ShellOutcome::Pending => "running".to_string(),
@@ -95,7 +60,6 @@ fn outcome_text(entry: &ShellEntry) -> String {
     }
 }
 
-/// The intent's own name, which is what a person recognises a past command by.
 fn intent_text(entry: &ShellEntry) -> String {
     match &entry.resolved_intent {
         ShellIntent::SelectNode { url } => format!("select {url}"),
@@ -105,7 +69,6 @@ fn intent_text(entry: &ShellEntry) -> String {
 }
 
 fn rows_from(transcript: &ShellTranscript) -> Vec<TranscriptRow> {
-    // Newest first: a transcript is read from the recent end.
     let mut rows: Vec<TranscriptRow> = transcript
         .entries()
         .map(|entry| TranscriptRow {
@@ -120,9 +83,6 @@ fn rows_from(transcript: &ShellTranscript) -> Vec<TranscriptRow> {
 }
 
 fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
-    // A pending row is muted, so it is visibly not activatable: repeating a
-    // command whose first run has not landed is how a person doubles an
-    // effect by accident.
     let rows: Vec<ListRow> = state
         .rows
         .iter()
@@ -163,16 +123,11 @@ fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
     )
 }
 
-/// The Transcript pane: a retained cambium runner over the shell ledger.
 pub struct TranscriptPane {
     dom: DomHandle,
     runner: TranscriptRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole pane to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -261,7 +216,6 @@ impl TranscriptPane {
         }
     }
 
-    /// Refresh from the shell ledger at the pane's size.
     pub fn sync(&mut self, transcript: &ShellTranscript, pane_w: f32, pane_h: f32) {
         let rows = rows_from(transcript);
         self.runner.update(|state| {
@@ -282,18 +236,14 @@ impl TranscriptPane {
         )
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         self.scroll.nudge(dx, dy);
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// Route a click at pane-local `(x, y)`, the same round trip the Trail and
-    /// Roster panes take.
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<TranscriptPaneAction> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),
@@ -338,7 +288,6 @@ mod tests {
         ShellTranscript::default()
     }
 
-    /// Record a completed navigation and hand back its id.
     fn completed(transcript: &mut ShellTranscript, url: &str) -> ShellEntryId {
         let id = transcript.record(
             ShellInput::Omnibar(url.to_string()),
@@ -364,10 +313,6 @@ mod tests {
         pane
     }
 
-    /// A6's third clause: a command "can be repeated from a docked or floating
-    /// transcript". The repeat mechanism already existed; until this pane there
-    /// was nothing to repeat it *from*, because the transcript's placement
-    /// defaults to Hidden and nothing rendered it.
     #[test]
     fn a_recorded_command_appears_and_its_row_repeats_that_entry() {
         let mut transcript = ledger();
@@ -388,9 +333,6 @@ mod tests {
         );
     }
 
-    /// A pending entry is muted and offers no repeat. Repeating a command whose
-    /// first run has not landed is how a person doubles an effect by accident,
-    /// so the row must be inert rather than merely discouraged.
     #[test]
     fn a_pending_entry_offers_no_repeat() {
         let mut transcript = ledger();
@@ -416,9 +358,6 @@ mod tests {
         );
     }
 
-    /// A redacted entry never puts its text back on screen. The ledger is
-    /// local, but the transcript is the one surface that shows old input long
-    /// after the person who typed it stopped thinking about it.
     #[test]
     fn a_redacted_entry_never_shows_its_input() {
         let mut transcript = ledger();
@@ -439,9 +378,6 @@ mod tests {
         );
         let pane = synced(&transcript);
 
-        // Asked through the resolver rather than by formatting the DOM: it is
-        // the same path a scenario runner would use to find the text, so a
-        // miss here means the text is genuinely not on screen.
         assert!(
             pane.resolve(
                 &taproot::Selector::class("list-row").containing("hunter2"),
@@ -460,7 +396,6 @@ mod tests {
         );
     }
 
-    /// Newest first: a transcript is read from the recent end.
     #[test]
     fn the_most_recent_command_leads() {
         let mut transcript = ledger();
@@ -486,7 +421,6 @@ mod tests {
         );
     }
 
-    /// An empty ledger says so rather than drawing an unlabelled void.
     #[test]
     fn an_empty_transcript_names_itself() {
         let pane = synced(&ledger());

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared proof setup: actual signed owners, caller-selected public unsealed
-//! storage and Notochord's verified sans-I/O admission. The default is memory;
-//! durable mount tests select redb. No live carrier or private custody is proved.
 #![allow(dead_code)]
 
 use eidetic::manifest::save_manifest;
@@ -81,7 +72,6 @@ impl Fixture {
 }
 
 impl<B: Backend + Clone> Fixture<B> {
-    /// Seed the same signed owner fixture into a caller-owned backend.
     pub async fn seed(moot: Moot<B>, blobs: B) -> Self {
         let alice = InMemoryProvider::from_seed([11; 32]);
         let bob = InMemoryProvider::from_seed([12; 32]);

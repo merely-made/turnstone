@@ -1,14 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The Stage's share of the split when the Utility Drawer first opens.
 const DRAWER_STAGE_SHARE: f32 = 0.70;
 
 impl App {
-    /// Named navigation must reveal its destination, including from a maximized
-    /// reader. Focus still belongs to the destination's graph or pane surface.
     pub(crate) fn reveal_pane(&mut self, pane: PaneId) {
         if let Some(space) = self.space_of(pane)
             && self.ensure_shared_space(space).is_ok()
@@ -35,8 +29,6 @@ impl App {
         self.graph_pane_for_navigation(graph)
     }
 
-    /// An explicit graph source must survive navigation even when another
-    /// loaded graph has members with the same identities.
     pub(crate) fn graph_pane_for_navigation(&self, graph: GraphId) -> Option<PaneId> {
         let source = self.active_pane.and_then(|pane| self.forme_for_pane(pane));
         let candidates = self
@@ -76,8 +68,6 @@ impl App {
         }
         self.focus = crate::surface::FocusTarget::Graph(pane);
         if map {
-            // Keep a useful framing and its zoom. A newly read member can be
-            // outside that view; reveal it without fitting the entire graph.
             self.with_graph_pane(pane, |canvas| {
                 let view = canvas.viewport();
                 if canvas.focused_screen_position().is_some_and(|(x, y)| {
@@ -116,8 +106,6 @@ impl App {
         let Some(pane) = self.graph_pane_for_navigation(graph) else {
             return vec![Effect::Redraw];
         };
-        // Read arranges members of the map. Visiting another member uses the
-        // current reading stack; an existing member keeps its arranged cell.
         let reading = self
             .frisket
             .iter_leaves()
@@ -158,9 +146,6 @@ impl App {
         self.graph_pane_select_member(pane, member);
         self.focus = crate::surface::FocusTarget::Graph(pane);
         let mut effects = self.open_in_workbench();
-        // The origin was captured before revealing the destination. Running the
-        // public action wrapper here would capture the newly revealed reading
-        // again and overwrite the history entry we are leaving.
         effects.extend(self.activate_workbench_member(member));
         effects
     }
@@ -264,7 +249,6 @@ impl App {
     }
 
     pub(in super::super) fn toggle_tool_pane(&mut self, kind: PaneKindId) -> Vec<Effect> {
-        // Main views have a dedicated switch; tool toggling never closes them.
         if matches!(kind.as_str(), kind::GRAPH | kind::WORKBENCH) {
             return vec![Effect::Redraw];
         }
@@ -362,7 +346,6 @@ impl App {
     }
 
     pub(in super::super) fn summon_pane(&mut self, kind: PaneKindId) -> Vec<Effect> {
-        // Opening settings is when the mod project rows look at their folders (MP6, D32).
         if kind.as_str() == crate::panes::kind::SETTINGS {
             if let Some(mods) = &self.mods {
                 mods.refresh_changes();
@@ -375,7 +358,6 @@ impl App {
             });
             return vec![Effect::Redraw];
         };
-        // A runtime kind opens a contributed pane on its own source (a viewer mod, MP7c).
         if let Some(source) = definition.default_source.clone() {
             return self.open_contributed_pane(kind, source);
         }
@@ -387,10 +369,6 @@ impl App {
             return vec![Effect::Redraw];
         };
         let id = PaneId(self.next_pane_id);
-        // Anchor on the active pane IN ITS OWN SPACE (a pane torn out
-        // to a lens summons its neighbors there — the window as pane
-        // host), else the primary Orrery (graph) leaf — meerkat's
-        // fixed Right-split off the graph pane, generalized.
         let (space, anchor) = match self
             .active_pane
             .and_then(|a| self.space_of(a).map(|s| (s, a)))
@@ -473,8 +451,6 @@ impl App {
         }
     }
 
-    /// Find an existing tiled Utility Drawer pane in `space` (a stack holding
-    /// only utility-drawer tools, never the primary Map/Read stack).
     fn utility_drawer_tile(&self, space: SpaceRef, exclude: Option<PaneId>) -> Option<PaneId> {
         fn find_stack(
             tree: &workbench::TileTree,
@@ -516,9 +492,6 @@ impl App {
         section: String,
         delta: i32,
     ) -> Vec<Effect> {
-        // Order IS the config's order, so a move is the same leaf edit
-        // as add/remove. Clamped at the ends: a stack has a top and a
-        // bottom, and silently wrapping would be a surprise.
         let Some(space) = self.space_of(pane) else {
             return vec![Effect::Redraw];
         };

@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
 
-"""Run the physical kept-version case using two existing SSH fleet aliases.
-
-Build Turnstone's peers lib tests on the reader host, then pass the absolute
-test executable path and a new local Code/testing/turnstone evidence folder.
-Both hosts must be able to dial each other directly on their private LAN.
-"""
 import argparse
 import ipaddress
 from pathlib import Path, PurePosixPath
 import shlex
 import subprocess
 import time
+
+CLI_DESCRIPTION = """Run the physical kept-version case using two existing SSH fleet aliases.
+
+Build Turnstone's peers lib tests on the reader host, then pass the absolute
+test executable path and a new local Code/testing/turnstone evidence folder.
+Both hosts must be able to dial each other directly on their private LAN.
+"""
 
 
 TEST = (
@@ -85,8 +84,6 @@ class Machine:
     def stop(self):
         if self.worker is None or self.worker.poll() is not None:
             return
-        # Signal only this run's timeout wrapper, and only while its actual
-        # process directory is this run's own fixture directory.
         try:
             self.run(
                 f"set -eu; cd {self.path()}; read -r owned < role.pid; "
@@ -100,8 +97,6 @@ class Machine:
 
 
 def move_file(source, destination, name):
-    # The allowed names below are only fixture messages and artifact types.
-    # Publish the received bytes under their final name only after all arrive.
     deadline = time.monotonic() + 100
     pending = source.path("out", name)
     while True:
@@ -179,7 +174,7 @@ def exchange(publisher, readers):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--publisher", required=True, help="SSH alias")
     parser.add_argument("--readers", required=True, help="SSH alias holding the built test executable")
     parser.add_argument("--publisher-lan", required=True, type=private_lan_ip)
@@ -217,7 +212,6 @@ def main():
     finally:
         publisher.stop()
         readers.stop()
-        # Only unlink the executable copied into this run's own scratch.
         publisher.run("rm -f -- " + publisher.path("peer-tests"), check=False)
 
 

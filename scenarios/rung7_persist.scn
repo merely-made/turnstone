@@ -1,7 +1,3 @@
-# Rung 7 depth receipt, run 1 of the restore twin: window records persist.
-# A pane tears out to a lens window; the tear-out saves the lens-window
-# sidecar (windows.json beside frame.json). Run 2 (rung7_persist_verify, on
-# THIS run's profile) proves the window comes back as a window. Offline.
 settle 30
 key escape
 

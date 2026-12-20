@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A selected exact collection remains selected after a remote fauna
-/// withdrawal. The changed record must enter through the real objects
-/// lane before the receiver re-folds; no local reopening can substitute
-/// for that ingress.
 #[test]
 fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     let root = tempfile::tempdir().unwrap();
@@ -17,16 +10,10 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     let founder = Arc::new(InMemoryProvider::from_seed(founder_seed));
     let joiner = RootIdentity::from_seed([0x9d; 32]);
 
-    // Both profiles retain the same captured text up front. That lets the
-    // receiver prove the selection filter, rather than merely showing
-    // that a peer without the local document has no search result.
     let (host_settings, requested, selected_share) =
         seed_exact_collection(&host, &Arc::new(RootIdentity::from_seed(founder_seed)), &b);
     let (guest_settings, _, _) = seed_exact_collection_captures(&guest);
 
-    // Invitation and group welcome require governed membership. The exact
-    // collection fixture already founded the Moot, so add only the new
-    // peer rather than founding a competing profile fixture.
     let host_moot = pollster::block_on(MootFile::open_existing(
         place_store_dir(&host).join("gemot"),
         MootId(b.moot.0),
@@ -69,7 +56,6 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &host_settings).unwrap();
-    // The space host spawns on the runtime it is started in (murm 348110d).
     let (endpoint, gossip) = {
         let _entered = runtime.enter();
         host_transport.space_parts().unwrap()
@@ -147,9 +133,6 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
         } if retained == &requested
     ));
 
-    // This is the host's normal command split: author into the retained
-    // Moot, recover the signed operation, then publish it on its existing
-    // objects handle. A received lane nudge is required before resync.
     let receipt = runtime
         .block_on(
             host_open
@@ -241,8 +224,6 @@ fn a_live_share_withdrawal_empties_the_receiver_selected_collection() {
     drop(host_open);
 }
 
-/// T3c's convergence half: a shared node crosses, a partition stops
-/// traffic without losing anything, and reconnecting converges both sides.
 #[test]
 fn a_partition_heals_and_both_sides_converge() {
     let _ = tracing_subscriber::fmt()
@@ -289,7 +270,6 @@ fn a_partition_heals_and_both_sides_converge() {
     .unwrap();
 
     let (host_open, _) = open_cached_place(&host, &b, &shared(&founder), &settings()).unwrap();
-    // The space host spawns on the runtime it is started in (murm 348110d).
     let (endpoint, gossip) = {
         let _entered = runtime.enter();
         host_transport.space_parts().unwrap()
@@ -326,7 +306,6 @@ fn a_partition_heals_and_both_sides_converge() {
         s.graph.nodes == 2 && s.moot.delegated_certificates == 2
     });
 
-    // A shared HTTPS node authored by the joiner reaches the host.
     worker.command(PlaceWorkerCommand::Author {
         session,
         generation: 1,
@@ -351,8 +330,6 @@ fn a_partition_heals_and_both_sides_converge() {
         }
     }
 
-    // Partition: the host leaves its lanes. Nothing is lost on either
-    // side, because authoring stores before it publishes.
     drop(host_lanes);
     worker.command(PlaceWorkerCommand::Author {
         session,
@@ -365,8 +342,6 @@ fn a_partition_heals_and_both_sides_converge() {
     });
     expect_authored(&updates, 2);
 
-    // Heal: the host rejoins and catches up on what it missed.
-    // The space host spawns on the runtime it is started in (murm 348110d).
     let (endpoint, gossip) = {
         let _entered = runtime.enter();
         host_transport.space_parts().unwrap()

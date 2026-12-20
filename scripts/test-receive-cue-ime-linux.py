@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Guard the native-event evidence boundary of the physical IME collector."""
 import importlib.util
 from pathlib import Path
 import tempfile

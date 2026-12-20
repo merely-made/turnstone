@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! View-local responsive path controls over the ordinary Graphshell canvas.
-//!
-//! The selected graph field and compatible-link group are references to current
-//! graph identities. The analytic presets below are explicitly temporary view
-//! values. Neither paths nor response settings are source truth.
-
 use super::*;
 use cambium::button;
 use cartography::canvas::responsive_link_adapter::ResponsivePathConfig;
@@ -111,7 +99,6 @@ fn write(page: &mut TreePage, response: LinkPathResponse) {
     page.shared.dirty.set(true);
 }
 
-/// Apply one local field preset centered on the current view center.
 pub(super) fn set_local_preset(page: &mut TreePage, preset: LocalPreset) {
     let size = page.shared.size.get();
     let center = page
@@ -161,8 +148,6 @@ pub(super) fn adjust_field_strength(page: &mut TreePage, increase: bool) {
     write(page, response);
 }
 
-/// Add or remove the one currently selected canonical LinkKey in the explicit
-/// compatibility group. No predicate or relationship inference is performed.
 pub(super) fn toggle_selected_compatible_link(page: &mut TreePage) -> Result<(), String> {
     let selected = page.shared.canvas.borrow().selected_link_keys();
     if selected.len() != 1 {

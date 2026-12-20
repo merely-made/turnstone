@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -91,8 +88,6 @@ fn chrome_is_laid_out_in_layout_pixels_per_window_and_hit_in_physical_ones() {
         "native density is not a persisted zoom edit"
     );
 
-    // The scene is in layout pixels (rasterized at 2x); the address field's
-    // physical centre, found through the retained layout, activates it.
     let scene = chrome.scene(0, 1600, 1200);
     assert_eq!((scene.viewport_width, scene.viewport_height), (800, 600));
     let id = chrome.projections[0];
@@ -245,8 +240,6 @@ fn rail_tabs_project_each_tile_and_keep_native_content_outside_the_rail() {
 
 #[test]
 fn toolbar_is_one_native_row_with_controls_clear_of_caption_buttons_at_all_widths() {
-    // A left inset is the macOS window controls; elsewhere the caption
-    // buttons sit on the right and the title row reserves room for them.
     let left = if cfg!(target_os = "macos") { 156.0 } else { 0.0 };
     for width in [320, 420, 800, 1024, 1400] {
         let mut app = App::test_stub();
@@ -465,7 +458,6 @@ fn relationship_menu_opens_from_panes_without_an_ambiguous_toolbar_target() {
 fn folded_actions_reach_the_same_targets_by_pointer_and_keyboard() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://alpha".into()));
-    // Equal usable widths on platforms with left or right native controls.
     if cfg!(target_os = "macos") {
         let mut config = app.shell_chrome_config().clone();
         config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {

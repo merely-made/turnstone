@@ -1,12 +1,3 @@
-# Settings keeps its live row state across pane moves: Float, Tear out (second window),
-# Return to primary, Dock. The distinctive state is an unapplied edit on "Show shellbar"
-# with the arrangement editor open: only a row holding a draft is offered
-# "Delete (draft must be settled)" instead of "Delete", so that button in the window that
-# owns the pane is the witness. (Not "Discard edit": node selectors match substrings and
-# the theme row's "Discard edits and reload" contains it.) Run headed with a fresh
-# TURNSTONE_ROOT. Free window-position moves have no scenario verb; this is the
-# pane-custody move only. An emptied torn-out window stays open after Return (windows
-# stays 2); the Dock step below runs in the primary window.
 settle 20
 key escape
 resize 1180 950
@@ -15,8 +6,6 @@ settle 10
 act id:pane:settings
 settle 5
 assert pane turnstone.settings
-# Focus this row's Apply button, then step back to its switch. Page colours
-# now comes before Show shellbar, so the first .toggle cannot identify it.
 click surface:settings .setting-apply @data-setting=chrome.shellbar.visible
 settle 2
 key shift+tab

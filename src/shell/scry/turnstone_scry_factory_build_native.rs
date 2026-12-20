@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl TurnstoneScryFactory {
@@ -32,8 +29,6 @@ impl TurnstoneScryFactory {
         )
         .with_download_dir(&self.download_dir)
         .with_dx12_fence_synchronizer(fence.clone());
-        // SAFETY: root owns the live offscreen HWND, every attached producer
-        // retains it, and this factory rejects construction off its UI thread.
         let producer = unsafe { PlatformWebSurfaceProducer::new_attached(&root, config) }
             .map_err(|error| spawn_error("construct WebView2 capture producer", error))?;
         let mut fences = self.fences.lock().map_err(|_| {

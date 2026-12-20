@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Shell {
@@ -445,7 +442,6 @@ impl Shell {
         true
     }
 
-    /// Let the workshop finish its pause-and-close path before quitting the app.
     pub(in super::super) fn request_close_with_alembic_workshop(&mut self) -> bool {
         let Some(window) = self.alembic_workshop.as_mut() else {
             return false;

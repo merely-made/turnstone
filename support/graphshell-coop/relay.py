@@ -1,10 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Own relay processes across a controlled outage; JSON control only, no forwarding."""
 import hashlib
 import json
 from pathlib import Path
@@ -48,7 +41,6 @@ class Relay:
                 return value
 
     def wait_for_rejoined(self):
-        """A listening relay does not yet prove either endpoint is reachable."""
         expected = {e['endpoint'] for e in self.segments[0]['events']
                     if e['event'] == 'connect'}
         assert len(expected) == 2, 'recovery must retain the same two endpoints'

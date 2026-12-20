@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A small host adapter for Cambium's shared scope route and visit history.
 use super::*;
 use cambium::scope_navigation::{HistoryTarget, NodeActivation};
 use graphshell::scope_policy::*;

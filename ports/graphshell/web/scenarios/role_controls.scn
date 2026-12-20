@@ -1,5 +1,3 @@
-# The old page's role selects (dynamics grammar plan, G7, F48): the recipe's
-# role under Arrangement, and the selected object's own role in its detail.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 assert snap arrangement-role == seeded

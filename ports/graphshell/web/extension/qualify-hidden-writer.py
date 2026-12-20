@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-"""Headed macOS extension qualification. Requires Python and websocket-client.
-
-Run with a new --out directory. Waits for the package producer's marker,
-then uses disposable browser profiles and retains JSON receipts and logs.
-"""
-
 import argparse
 import base64
 from datetime import datetime, timezone
@@ -29,6 +18,12 @@ import traceback
 import uuid
 
 import websocket
+
+CLI_DESCRIPTION = """Headed macOS extension qualification. Requires Python and websocket-client.
+
+Run with a new --out directory. Waits for the package producer's marker,
+then uses disposable browser profiles and retains JSON receipts and logs.
+"""
 
 
 CHROME = Path("/Applications/Google Chrome.app/Contents")
@@ -74,8 +69,6 @@ class Chrome(Protocol):
         self.log = log
 
     def __enter__(self):
-        # Chromium reads on fd 3 and writes on fd 4. Duplicate the source
-        # descriptors above that range before constructing the spawn actions.
         import fcntl
 
         request, self.writer = os.pipe()
@@ -87,7 +80,6 @@ class Chrome(Protocol):
             with self.log.open("wb") as log:
                 actions = [(os.POSIX_SPAWN_DUP2, fd, dest)
                            for fd, dest in [(source, 3), (sink, 4), (log.fileno(), 1), (log.fileno(), 2)]]
-                # The log descriptor can itself be 3 or 4.
                 actions = actions[2:] + actions[:2]
                 self.pid = os.posix_spawn(binary, [
                     binary, f"--user-data-dir={self.profile}", "--remote-debugging-pipe",
@@ -231,7 +223,6 @@ class Firefox(Protocol):
         return context
 
     def activate(self, page):
-        # BiDi cannot activate a privileged extension context after navigation.
         self.evaluate(page, """(
           browser.tabs.getCurrent().then(tab => browser.tabs.update(tab.id, {active: true})),
           true
@@ -357,8 +348,6 @@ def scenario(browser, url, receipt, out):
             follower, f"document.querySelector({selector})?.textContent === {json.dumps(value)}"), timeout=12)
     receipt["follower_before_submit"] = browser.evaluate(follower, STATE)
     wait("Submit from follower", lambda: browser.evaluate(follower, button("New node")), timeout=12)
-    # Once submitted, leave the hidden writer alone until the follower has an
-    # answer. These DOM listeners record events without driving either loop.
     acknowledged = observe(browser, follower, "follower_ack",
                            lambda s: events(s, "graphshell-edit-reply"), receipt, timeout=40)
     submissions = events(acknowledged, "graphshell-edit-submit")
@@ -426,9 +415,6 @@ def metadata_scenario(browser, writer, follower, receipt, out):
     title = f"{original} renamed"
     tags = ["headed", "hidden-writer"]
     open_details(browser, follower, original)
-    # Delay the follower's refresh for one commit. This creates a stale
-    # observer deterministically while both actual save requests go through
-    # the normal form, transport and writer admission path.
     browser.evaluate(follower, """(() => {
       globalThis.deferCommitRefresh = event => event.stopImmediatePropagation();
       document.addEventListener("graphshell-committed", deferCommitRefresh, true);
@@ -553,7 +539,7 @@ def qualify(name, package, out, marker):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--browser", choices=["chrome", "firefox", "both"], default="both")
     parser.add_argument("--marker", type=Path, default=Path("/tmp/mere-extension-ready"))

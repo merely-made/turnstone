@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Graph controls use the same canvas operations as the existing product page.
 use super::*;
 use cambium::{PointerButton, PointerEvent, PointerPhase, button, focusable_if, on_click};
 
@@ -127,7 +120,6 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
     if !resident && !hosted {
         let canvas = page.shared.canvas.borrow();
         let local_ready = page.product.as_ref().is_some_and(|p| !p.selection_locked());
-        // A follower stores no link visibility, so it offers none.
         let editing = !page.product.as_ref().is_some_and(|p| p.following());
         for (label, show, enabled) in [
             (
@@ -188,7 +180,6 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
     if page.product.is_some() {
         buttons.push(blocks::control(page));
     }
-    // Collapsed, the Graph tools region opens over the canvas from here.
     {
         buttons.push(Box::new(disclosure_trigger(
             "Graph tools",
@@ -214,8 +205,6 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
 
 impl TreePage {
     pub(super) fn pointer(&mut self, event: PointerEvent) {
-        // A cancellation always releases the gesture, including while a save
-        // temporarily locks selection.
         if event.phase == PointerPhase::Cancel {
             #[cfg(feature = "product")]
             {
@@ -278,8 +267,6 @@ impl TreePage {
                         || event.modifiers.alt
                         || event.modifiers.meta,
                 );
-                // Canvas right-drag is a marquee; shared menu handlers retain
-                // their default one-shot secondary press behavior.
                 if event.button == PointerButton::Secondary {
                     event.capture_pointer();
                 }
@@ -318,7 +305,6 @@ impl TreePage {
             },
             PointerPhase::Cancel => unreachable!("cancellation handled before selection lock"),
         }
-        // Modifier state belongs to this event, not later toolbar commands.
         canvas.set_ctrl(false);
         canvas.set_shift(false);
         canvas.set_alt(false);
@@ -355,22 +341,9 @@ impl TreePage {
     }
 }
 
-/// Probe-page configuration; the Canvas API accepts the same settings directly.
-/// The web host's GPU repulsion threshold: the node count at or above
-/// which the canvas stages `NodeExclusion` on the page's device, this host's
-/// measured crossover (physics stage 4.5 ms CPU against 1.5 on the device at
-/// 512 nodes, 1.1 against 3.1 at 256; ruled 2026-10-02, "Web N = 9, web
-/// threshold 400"). `gpu_threshold` overrides.
 pub(super) const WEB_GPU_THRESHOLD: usize = 400;
-/// How many steps old a device answer may be on this host. Chrome answers a
-/// readback about two frames after the submit, six steps at three a frame,
-/// so 9 covers it with a frame to spare (same ruling). `gpu_max_stale_steps`
-/// overrides.
 pub(super) const WEB_GPU_MAX_STALE_STEPS: u32 = 9;
 
-/// The page's GPU repulsion options: `gpu=off` keeps the CPU law (the
-/// baseline a receipt compares against), `gpu_threshold` and
-/// `gpu_max_stale_steps` override the host defaults above.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct GpuOptions {
     #[cfg_attr(not(feature = "canvas-gpu"), allow(dead_code))]
@@ -401,9 +374,6 @@ pub(super) fn gpu_options() -> Result<GpuOptions, String> {
     Ok(options)
 }
 
-/// The page's Meaning slice (dynamics grammar plan, G2, F35): `meaning_slice=0`
-/// runs a Meaning run whole on the frame it starts, `meaning_slice=<n>` spends
-/// at most `n` pair scores a frame; absent, the canvas's wasm default holds.
 pub(super) fn meaning_slice() -> Result<Option<Option<usize>>, String> {
     let search = web_sys::window()
         .ok_or("no window")?
@@ -419,8 +389,6 @@ pub(super) fn meaning_slice() -> Result<Option<Option<usize>>, String> {
     Ok(Some((scores > 0).then_some(scores)))
 }
 
-/// A planted accessibility defect from `?plant_a11y=` (`missing_item`,
-/// `missing_action`, `dead_action`): the receipts' positive control.
 pub(super) fn reader_plant() -> Result<graphshell::canvas_reader::Plant, String> {
     let search = web_sys::window()
         .ok_or("no window")?

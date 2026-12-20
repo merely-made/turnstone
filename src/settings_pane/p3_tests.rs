@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! End-to-end Settings consumer regressions through real retained DOM events.
-
 use super::*;
 use crate::panes::{PaneId, PaneViewState};
 use cambium::{SettingRowPhase, composition::ComponentKey};
@@ -386,7 +381,7 @@ fn dirty_rebind_is_disabled_and_a_queued_clean_rebind_is_rechecked() {
         assert_eq!(matches.len(), 1);
         matches[0]
     };
-    dispatch_node(&mut pane, clean_rebind); // Queue an intent while its render says clean.
+    dispatch_node(&mut pane, clean_rebind);
     toggle_draft_off(&mut pane, &key.0);
     pane.flush_editor_commands();
 

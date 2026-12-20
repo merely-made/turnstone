@@ -1,20 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Read one place artifact and lower what it holds back into an action.
-///
-/// Bounded and parsed to exactly the shape the caller asked for. A file that
-/// is missing, oversize, or of another kind is a refusal with the reason, not
-/// a guess and never a panic.
 pub(super) fn read_place_artifact(
     path: &str,
     kind: crate::action::PlaceArtifactKind,
 ) -> Result<Action, String> {
     use crate::action::PlaceArtifactKind;
 
-    /// The invitation bound already covers the largest artifact here.
     const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
     let metadata = std::fs::metadata(path).map_err(|error| format!("open {path}: {error}"))?;

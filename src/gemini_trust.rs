@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable Gemini server-certificate trust.
-//!
-//! The protocol layer performs the TLS comparison; this host-owned store keeps
-//! only capsule targets and SHA-256 fingerprints under Turnstone's data root.
-//! A changed certificate cannot replace its pin through [`fetch::SmolwebTofuStore`]:
-//! replacement requires the explicit, stale-safe [`GeminiTrustStore::accept_change`]
-//! path used by the shell after a human confirmation.
-
 use std::collections::BTreeMap;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -43,7 +29,6 @@ fn format_version() -> u16 {
     FORMAT_VERSION
 }
 
-/// Process-wide trust state backed by one profile file.
 #[derive(Debug)]
 pub struct GeminiTrustStore {
     path: PathBuf,
@@ -75,8 +60,6 @@ impl GeminiTrustStore {
         })
     }
 
-    /// Replace one changed pin only if the prompt still names current trust.
-    /// This prevents a stale decision from overwriting a pin changed elsewhere.
     pub fn accept_change(&self, target: &str, pinned: &str, seen: &str) -> io::Result<()> {
         let pinned_bytes = decode_fingerprint(pinned).map_err(io::Error::other)?;
         let seen_bytes = decode_fingerprint(seen).map_err(io::Error::other)?;

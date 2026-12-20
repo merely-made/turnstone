@@ -1,4 +1,3 @@
-# First Cambium control/input slice; bounded frames during explicit play.
 log phase 4: shared canvas controls and live physics
 click role:button Fit graph
 settle 2
@@ -6,8 +5,6 @@ assert snap physics-paused == true
 assert snap finite == true
 remember camera-start
 click role:button Pan right
-# Pan adds finite inertia. Establish a stationary baseline before testing
-# whether an unrelated focused button leaves graph-arrow shortcuts alone.
 wait 120
 assert snap moving == false
 assert snap focus-kind == button

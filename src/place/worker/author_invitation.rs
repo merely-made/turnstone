@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Author an invitation to this profile's own place for one published pre-key.
-///
-/// The counterpart to [`admit_invitation`], and deliberately the same shape in
-/// reverse: it reads only retained domain state, mints no authority, and every
-/// field it fills is one the recipient re-derives and checks independently.
-///
-/// The caller supplies `joiner_prekey` out of band. Which channel carried it is
-/// not this function's concern and must never become evidence: the bundle
-/// carries its own Personae attestation, which is what binds it to a person.
 #[allow(clippy::too_many_arguments)]
 pub fn author_invitation(
     directory: &Path,
@@ -30,7 +18,6 @@ pub fn author_invitation(
     ))
     .map_err(|error| format!("open Gemot store: {error}"))?;
     let mut group = PlaceGroup::open(directory, identity, binding.moot.0)?;
-    // Nothing is live here, so the add stays on the lane store until a sync.
     author_invitation_with(
         &moot,
         &mut group,

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native lifecycle and acceptance lane for the shared Tabard workshop.
-//! The runner owns the product's `WorkshopState` directly. The host supplies
-//! a window, a private default library path and frame captures.
-
 mod reader;
 mod recovery_control;
 
@@ -37,7 +27,6 @@ pub type WorkshopHarness = Harness<WorkshopState, Logic, WorkshopView>;
 type Context<'a> = AppCtx<'a, WorkshopState, Logic, WorkshopView>;
 type WorkshopRunner = Runner<WorkshopState, Logic, WorkshopView>;
 
-/// The host never chooses another product's theme directory implicitly.
 pub fn default_library_path() -> io::Result<PathBuf> {
     dirs::data_local_dir()
         .map(|directory| directory.join("mere").join("tabard").join("themes.json"))
@@ -55,8 +44,6 @@ pub enum Command {
     Help,
 }
 
-/// Parse OS strings so a library path need not be UTF-8. An explicit path
-/// bypasses application-data discovery entirely.
 pub fn parse_arguments(arguments: impl IntoIterator<Item = OsString>) -> io::Result<Command> {
     let mut arguments = arguments.into_iter();
     let mut library = None;
@@ -95,8 +82,6 @@ pub fn parse_arguments(arguments: impl IntoIterator<Item = OsString>) -> io::Res
 
 pub const USAGE: &str = "Tabard appearance workshop\n\nUsage: tabard-desktop [--library PATH]\n\nThe default authored library is mere/tabard/themes.json under the platform's\nlocal application data directory. --library selects a separate library file.\n\nTABARD_SCENARIO, TABARD_CAPTURE_DIR and TABARD_RECEIPT enable the headed\nMandrake acceptance lane. TABARD_WIDTH and TABARD_HEIGHT override window size.";
 
-/// Portable initialization without native window controls.
-/// Native windows and their harness use [`initialize_with_commands`].
 pub fn initialize(state: WorkshopState) -> Init<WorkshopState, Logic> {
     Init {
         state,
@@ -107,8 +92,6 @@ pub fn initialize(state: WorkshopState) -> Init<WorkshopState, Logic> {
     }
 }
 
-/// Bind native caption controls to the host's existing command queue without
-/// adding window state to the reusable authoring model.
 pub fn initialize_with_commands(
     state: WorkshopState,
     commands: &WindowCommands,
@@ -148,8 +131,6 @@ pub fn hooks() -> HostHooks<WorkshopState, Logic, WorkshopView> {
     })
 }
 
-/// Embedding/test hosts provide destination selection; the shared state owns
-/// validation and writing, including explicit collision replacement.
 pub fn hooks_with_exporter(
     mut destination: impl FnMut(&ExportArtifact) -> Option<PathBuf> + 'static,
 ) -> HostHooks<WorkshopState, Logic, WorkshopView> {
@@ -238,7 +219,6 @@ pub fn hooks_with_exporter(
     }
 }
 
-/// Mount the production view with the production host configuration.
 pub fn harness(state: WorkshopState) -> WorkshopHarness {
     let mut harness = Harness::with_command_init(
         |commands| initialize_with_commands(state, commands),
@@ -348,8 +328,6 @@ impl mandrake::Product for WorkshopLane {
         Some(capture_pending)
     }
 
-    /// Keyboard delivery is the runner's event path; pointer clicks use
-    /// Mandrake's ordinary selector resolution and host pointer delivery.
     fn app_step(
         &mut self,
         ctx: &mut Context<'_>,
@@ -425,8 +403,6 @@ impl mandrake::Product for WorkshopLane {
     }
 }
 
-/// Load before opening the window so a malformed or unreadable authored
-/// library produces a command-line error without constructing a replacement.
 pub fn run(library: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     let state = WorkshopState::load(library)?;
     let completion = Rc::new(Cell::new(None));

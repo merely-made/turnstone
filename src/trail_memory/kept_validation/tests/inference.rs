@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeMap;
 
 use eidetic::pack::{BodyValue, Entail, LensBody, PACK2_FORMAT, PackHeader, PackKind, TypedBody};

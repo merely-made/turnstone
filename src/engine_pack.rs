@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::fs;
 use std::io::{self, Read, Seek};
 use std::path::{Path, PathBuf};
@@ -147,8 +144,6 @@ impl SmolwebPack {
         if request.len() as u64 > protocol::REQUEST_LIMIT {
             return Err(io::Error::other("input exceeds its byte limit"));
         }
-        // Anonymous files keep the protocol off the command line and avoid
-        // blocking in a pipe operation before the child can be timed out.
         let mut stdin = tempfile::tempfile()?;
         std::io::Write::write_all(&mut stdin, &request)?;
         stdin.rewind()?;
@@ -163,7 +158,7 @@ impl SmolwebPack {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+            command.creation_flags(0x0800_0000);
         }
         let mut child = command.spawn()?;
         let deadline = Instant::now() + PROCESS_TIMEOUT;

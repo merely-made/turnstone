@@ -1,21 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host acceptance tests of `cartography::canvas::physics_controls` on Graphshell's
-//! reference fixture, as its tree page opens it. The actions moved to
-//! pictograph (Graphshell stack lift plan, P2 and L5); these tests drive
-//! `GraphshellApp`, so they stay with the host.
-
 use crate::product::ProductHost;
 use cartography::canvas::physics_controls::*;
 use cartography::canvas::{Canvas, PhysicsChoice, PhysicsKindSource, PhysicsLaw};
 use kernel::graph::NodeKey;
 
-/// Prints the reference fixture's relations as node-index pairs, for a
-/// probe elsewhere that needs the same topology. Diagnostic only.
 #[test]
 #[ignore = "diagnostic: prints the fixture topology"]
 fn print_fixture_topology() {
@@ -40,12 +27,8 @@ fn print_fixture_topology() {
     );
 }
 
-/// The tree page's canvas at the receipts' 1400 by 900 window.
 const TREE_CANVAS: (u32, u32) = (982, 627);
 
-/// The P2 fixture as the tree page opens it (`web_tree.rs`,
-/// `web_graphs::prepared_canvas`): the reference host's graph on the boot
-/// Spiral, fitted to the canvas.
 fn p2_fixture_canvas() -> Canvas {
     use crate::app::GraphshellApp;
     use graphshell_host::mere_host::{FIXTURE_PERSONA_ADDRESS, SelectedPersonaRef};
@@ -68,11 +51,6 @@ fn p2_fixture_canvas() -> Canvas {
     canvas
 }
 
-/// F10 (dynamics grammar plan, G1): Kinds reached as its receipt reaches
-/// it (Play, Free, Kinds by site), whose Play is the play control's
-/// continuous run, then 1 800 frames at 60 Hz, one step each. Its kinetic
-/// energy stays above the P2 floor of 1 at 6 s and at 30 s, so Kinds
-/// never rests on the P2 fixture.
 #[test]
 fn kinds_never_rests_on_the_p2_fixture() {
     use std::time::Duration;
@@ -115,9 +93,6 @@ fn kinds_never_rests_on_the_p2_fixture() {
     }
 }
 
-/// Diagnostic (energy-frame lane): every law reached as its tree receipt
-/// reaches it, then 3 600 frames at 60 Hz; the layout's world extent, the
-/// view's, the nodes off screen and each component's centroid over time.
 #[test]
 #[ignore = "diagnostic: prints the framing readings"]
 fn diag_law_framing_on_the_p2_fixture() {
@@ -125,7 +100,6 @@ fn diag_law_framing_on_the_p2_fixture() {
     use std::time::Duration;
     let (width, height) = TREE_CANVAS;
     let probe = p2_fixture_canvas();
-    // Components by union-find over the relation edges.
     let keys: Vec<_> = probe.graph().nodes().map(|(key, _)| key).collect();
     let mut parent: HashMap<_, _> = keys.iter().map(|&k| (k, k)).collect();
     fn root<K: Copy + Eq + std::hash::Hash>(parent: &mut HashMap<K, K>, k: K) -> K {
@@ -225,15 +199,6 @@ fn diag_law_framing_on_the_p2_fixture() {
     }
 }
 
-/// Orbit reached as its receipts reach it (Play, Free, Orbit), then
-/// `seconds` at 60 Hz under the host's `damping` (`None`, the canvas's
-/// default; ruled 2026-10-04, "Frictionless orbits + centring" and
-/// "Radial floor at 0.82"):
-/// the extent stays within 3x its first second's, the energy stays above
-/// the P2 floor of 1 every second, every node is on the tree page's canvas
-/// through the canvas's own camera at the receipts' two reads (1 s and
-/// 6 s), and the graph orbits: each node's angle about the centroid turns
-/// at least a revolution per 120 s on average.
 fn orbit_on_the_p2_fixture(seconds: u64, damping: Option<f32>) {
     use std::time::Duration;
     let (width, height) = TREE_CANVAS;
@@ -339,20 +304,17 @@ fn orbit_on_the_p2_fixture(seconds: u64, damping: Option<f32>) {
     );
 }
 
-/// The quick default: Orbit's bars over 30 s.
 #[test]
 fn orbit_stays_bound_and_orbiting_on_the_p2_fixture() {
     orbit_on_the_p2_fixture(30, None);
 }
 
-/// The full claim, 120 s (about 130 s in a debug build).
 #[test]
 #[ignore = "receipt: Orbit's bars over 120 s; run by Orbit-touching lanes"]
 fn orbit_stays_bound_and_orbiting_on_the_p2_fixture_for_two_minutes() {
     orbit_on_the_p2_fixture(120, None);
 }
 
-/// The same at no host damping, where the radial floor does the settling.
 #[test]
 #[ignore = "receipt: Orbit's bars over 120 s at no damping; run by Orbit-touching lanes"]
 fn orbit_stays_bound_and_orbiting_on_the_p2_fixture_at_no_damping() {
@@ -420,8 +382,6 @@ fn authored_grouping_preserves_the_v4_record_and_reopens_exactly() {
         crate::app::GraphshellApp::fixture(muniment::MemoryBackend::new(), persona).unwrap();
     let mut subject = p2_fixture_canvas();
 
-    // Make every surrounding v4 field observable, including both role-map
-    // scopes, so the grouped action's root replacement cannot hide a loss.
     let keys: Vec<_> = subject.graph().nodes().map(|(key, _)| key).collect();
     let mut same_site = None;
     'outer: for (i, &a) in keys.iter().enumerate() {
@@ -501,9 +461,6 @@ fn authored_grouping_preserves_the_v4_record_and_reopens_exactly() {
     assert_eq!(grouped.channels, original.channels);
     assert_eq!(grouped.target, original.target);
 
-    // The partition, the Group pull source, and role-target source are three
-    // independent choices. Editing Group pull retains the authored root and
-    // both role maps while writing its own channel.
     let mut choice = PhysicsChoice::live(&subject);
     choice.groups = PhysicsKindSource::Component;
     apply_physics(&mut subject, &choice);
@@ -550,8 +507,6 @@ fn authored_grouping_preserves_the_v4_record_and_reopens_exactly() {
     let saved_spec = cartography::canvas::saved_scene::scene_spec(&saved).unwrap();
     const ADDRESS: &str = "mere://scene/g4b2-grouping";
     app.host.save_product_scene(ADDRESS, &saved).unwrap();
-    // Clone the canonical facet before the later write replaces its stored
-    // value, so the byte-for-byte dynamics comparison has a stable witness.
     let facet = app
         .host
         .facet_value(ADDRESS, SAVED_SCENE_FACET)
@@ -1005,8 +960,6 @@ fn role_target_edits_preserve_the_v4_mix_and_nonempty_group_roles() {
     let resaved_facet = app.host.facet_value(ADDRESS, SAVED_SCENE_FACET).unwrap();
     assert_eq!(resaved_facet["dynamics"], facet["dynamics"]);
 
-    // A malformed typed spec is rejected atomically; the UI picker itself
-    // only constructs catalog variants and cannot emit this wrong family.
     let before_bad = subject.dynamics_spec().unwrap();
     let before_bad_geometry = subject.cartography_geometry();
     let mut unknown = before_bad.clone();
@@ -1041,7 +994,6 @@ fn role_target_edits_preserve_the_v4_mix_and_nonempty_group_roles() {
         .unwrap()
         .channel = "kind.site".into();
     let wrong_family_error = subject.set_dynamics_spec(&wrong_family).unwrap_err();
-    // Seiche rejects a wrong family before Canvas resolves the channel id.
     let refusal = wrong_family_error.to_string();
     assert!(refusal.contains("target.groups"), "{refusal}");
     assert!(refusal.contains("kind.site"), "{refusal}");
@@ -1072,7 +1024,6 @@ fn authored_two_stage_schedule_survives_v4_reopen_capture_progress_and_refusal()
         crate::app::GraphshellApp::fixture(muniment::MemoryBackend::new(), persona).unwrap();
     let mut subject = p2_fixture_canvas();
 
-    // Retain nonempty group and item target maps around the schedule root.
     let keys: Vec<_> = subject.graph().nodes().map(|(key, _)| key).collect();
     let mut same_site = None;
     'outer: for (i, &a) in keys.iter().enumerate() {
@@ -1131,7 +1082,6 @@ fn authored_two_stage_schedule_survives_v4_reopen_capture_progress_and_refusal()
         subject.graph().node_count()
     );
 
-    // A rejected shared overlay cannot replace the live schedule or its state.
     subject.set_physics_paused(true);
     let before_spec = subject.dynamics_spec().unwrap();
     let before_positions = subject.cartography_geometry();
@@ -1148,8 +1098,6 @@ fn authored_two_stage_schedule_survives_v4_reopen_capture_progress_and_refusal()
     assert_eq!(subject.physics_schedule_stage(), Some(1));
     assert!(subject.physics_paused());
 
-    // Source and role edits keep the paused stage and progress. The group/item
-    // role maps survive alongside the default role edit.
     let mut choice = PhysicsChoice::live(&subject);
     choice.kind = PhysicsKindSource::Degree;
     apply_physics(&mut subject, &choice);
@@ -1195,8 +1143,6 @@ fn authored_two_stage_schedule_survives_v4_reopen_capture_progress_and_refusal()
         Some(schedule.clone())
     );
 
-    // Clearing the recipe is explicit; reopening the saved scene restores the
-    // canonical two-stage root at stage zero, paused as saved.
     let choice = PhysicsChoice::live(&subject);
     apply_single_law(&mut subject, &choice).unwrap();
     assert_eq!(subject.physics_schedule_stage(), None);

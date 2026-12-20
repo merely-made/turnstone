@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Stop a member's worker the way a restart does, then act as a member
-/// that bypasses its own worker: reopen its stores by hand, optionally
-/// author a node its worker would refuse, and dial the founder's door with
-/// the grant it still holds. Returns the bind, held so the node can cross,
-/// and the door's refusal.
 pub(super) fn bypass_after_restart(
     founder: &ServedFounder,
     worker: &armillary::ActorHandle<PlaceWorkerCommand>,
@@ -21,8 +13,6 @@ pub(super) fn bypass_after_restart(
     String,
 ) {
     release(worker);
-    // Release does not wait for the sync actors' store clones the way a
-    // process exit would release them, so the reopen waits instead.
     let released = Instant::now();
     let deadline = released + Duration::from_secs(30);
     let (mut open, _) = loop {

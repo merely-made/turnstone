@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-/// The document's path inside the vault, with `/` separators.
-///
-/// Both the plain root and its canonical form are tried: the disclosed
-/// address comes from a directory walk and the configured root comes from the
-/// environment, and on Windows those differ by a verbatim prefix often enough
-/// that one comparison is not enough.
 pub(super) fn vault_relative(
     path: &std::path::Path,
     vault_root: &std::path::Path,

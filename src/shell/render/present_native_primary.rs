@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 impl Shell {
     pub(in super::super) fn present_native_primary(
@@ -29,12 +27,6 @@ impl Shell {
         let Some(host) = self.host.as_ref() else {
             return false;
         };
-        // Stage 6: composition and present. If the surface cannot be acquired
-        // nothing is presented, so there is no frame to report: the stages
-        // already written into `App` carry into the frame that does present,
-        // while this attempt's raster and compose time — still locals — is
-        // dropped with it. A dropped frame is worth knowing about, but it is
-        // the swapchain's story, not the chrome path's.
         let compose_started = std::time::Instant::now();
         let frame = match host.acquire_status() {
             genet_render_host::SurfaceAcquire::Frame(frame) => frame,
@@ -91,20 +83,13 @@ impl Shell {
             );
             return false;
         }
-        // wgpu 30 moved presentation from SurfaceTexture to Queue.
         host.queue().present(frame);
-        // This function runs inside AcceptedNativeFrame::publish.
         self.native_frames.pane_raster = pane_raster;
         reactive.submitted(generation);
         self.pending_native_diagnostics.extend(diagnostics);
         self.main_receipt.presented();
         let compose_elapsed = compose_started.elapsed();
 
-        // Scenario self-capture: compose the SAME layer views this frame just
-        // presented into an owned COPY_SRC target and read it back — the
-        // receipt is the presented frame, not a re-rasterization (a second
-        // `canvas.frame()` in the same pass produced stale, layer-dropping
-        // captures). Immune to focus theft and occlusion by construction.
         if let Some(path) = capture {
             tracing::info!(
                 open = palette,
@@ -132,11 +117,6 @@ impl Shell {
         timings.raster += raster_elapsed;
         timings.note_surface_raster(surface_raster);
         timings.compose += compose_elapsed;
-        // One line per presented frame, carrying the whole and its parts. The
-        // stage fields are what turn "the palette is open and the frame is
-        // slow" into "this stage is slow": `palette` labels each frame, so a
-        // closed-versus-open pair attributes its own delta without a second
-        // tool.
         let timings = &timings;
         let split = timings.surface_raster;
         let raster_totals = split.totals();
@@ -177,10 +157,6 @@ impl Shell {
             "frame"
         );
 
-        // An overlay bar mid-hold or mid-fade needs the next frame to draw it
-        // one step dimmer. Without this the renderer, being change-driven,
-        // would stop after the scroll and leave the bar frozen on screen --
-        // an auto-hiding bar that never hides.
         if (needs_redraw || self.native_frames.revision() != revision)
             && let Some(window) = self.window.as_ref()
         {

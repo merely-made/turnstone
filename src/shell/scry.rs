@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Windows system-webview construction on Turnstone's existing device.
-//!
-//! One capture-only composition root is shared by this factory's producers.
-//! Its private HWND never overlays the product window. Each producer needs
-//! its own DX12 fence: Scry 0.7.1 allocates fence values independently on each
-//! D3D11 capture context, so sharing a fence would let one page satisfy another
-//! page's wait. The host must import using the matching profile synchronizer.
-
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -39,9 +25,6 @@ use winit::dpi::PhysicalSize;
 static NEXT_FACTORY_ID: AtomicU64 = AtomicU64::new(1);
 
 thread_local! {
-    // COM/WinComp resources stay on the factory's construction thread. Weak
-    // entries release the owned HWND when its last producer goes away; factory
-    // identities keep unrelated shells from sharing a native tree.
     static COMPOSITION_ROOTS: RefCell<HashMap<u64, Weak<PlatformCompositionRoot>>> =
         RefCell::new(HashMap::new());
 }
@@ -54,28 +37,20 @@ pub(super) struct TurnstoneScryFactory {
     fences: Mutex<HashMap<PathBuf, Weak<Dx12FenceSynchronizer>>>,
 }
 
-/// Keep the current Inker adapter's command/event projection, while refusing
-/// capabilities which that pinned adapter does not actually forward.
 pub(super) struct TurnstoneScryEngine {
     factory: Arc<TurnstoneScryFactory>,
 }
 
 struct TurnstoneScryProducer {
-    // Unsubscribe before releasing the input queue or the native controller.
     _input_navigation: shared_native_producer_new::InputNavigation,
     inner: ScryingProducer,
     input: SharedNativeProducer,
     find: scrying_engine::webview2::WebViewFind,
     prompts: scrying_engine::webview2::WebViewPrompts,
     producer: Rc<RefCell<PlatformWebSurfaceProducer>>,
-    // Keep the outer SurfaceFrame's borrowed fence handle valid as well as
-    // the native producer's own retain. Importers retain their own clone.
     _fence: Arc<Dx12FenceSynchronizer>,
 }
 
-/// Share only the owner-thread native producer. Keep the pinned adapter's
-/// forwarding, with a completion-driven keyboard queue for host event loops.
-/// Other native APIs retain trait defaults.
 #[derive(Clone)]
 struct SharedNativeProducer(
     Rc<RefCell<PlatformWebSurfaceProducer>>,
@@ -84,13 +59,8 @@ struct SharedNativeProducer(
 
 const KEYBOARD_COMPLETION_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Completion callbacks only update this state. The owner-thread host poll
-/// submits the next command, without nesting a message loop or a COM call in
-/// the callback. Waiting for completion preserves rawKeyDown/char/keyUp order.
 #[derive(Default)]
 struct KeyboardDispatchQueue {
-    // The token holds no text, native view or queue. Late CDP callbacks
-    // identify their original document even after its commands are discarded.
     document: Rc<()>,
     pending: VecDeque<InputCommand>,
     in_flight: Option<Instant>,

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -54,7 +51,6 @@ fn a_routed_selection_changes_the_app_and_a_miss_says_so() {
     );
     assert!(!effects.is_empty(), "a landed selection redraws");
 
-    // The miss is loud and attributable, exactly like a pointer miss.
     let ghost = node_id_for_path("turnstone/frozen-projection/instance/ghost");
     let effects = apply_route(&mut app, None, ghost);
     assert!(effects.is_empty());

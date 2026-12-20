@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's window and owner service for the shared Alembic surface.
-
 use super::Shell;
 use athanor::alembic::workshop::{Control, Destination, Owner, Review};
 use athanor::alembic::workshop_native::{NativeHost, native_hooks, native_init};

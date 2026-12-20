@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Same-drain delivery through real App transfers, host plans and retained routes.
-
 use super::*;
 use crate::action::SpaceRef;
 use crate::contributed_surface::tests::{provider, root_text, source};
@@ -57,8 +53,6 @@ fn pane_rect(plan: &[crate::surface::Surface], pane: PaneId) -> Option<Rect> {
     plan.iter()
         .find_map(|surface| (surface.kind == SurfaceKind::Pane(pane)).then_some(surface.rect))
 }
-/// The pane's float record in `space`, and the pixels it resolves to in that
-/// window's own 800x600 workspace area.
 fn float_in(app: &App, space: SpaceRef, pane: PaneId) -> (workbench::FloatingTile, Rect) {
     let float = app
         .space(space)
@@ -146,8 +140,6 @@ fn publish(
         target_node: target,
         data: None,
     };
-    // Capture through the shared queue before an earlier host request
-    // mutates App. No intermediate publication follows.
     queue.enqueue_source(request);
     let queued = queue.take().pop().unwrap();
     (queue, queued)
@@ -224,9 +216,6 @@ fn stale_moved_action(action: A11yAction) {
     return_by_earlier_host_palette_request(&mut f);
     let current_primary = primary_content_plan(&f.app, &f.contents, 800, 600);
     let current_lens = lens::lens_content_plan(&f.app, &f.contents, 0, 800, 600);
-    // Floats are proportional to each window's workspace, and only the
-    // primary window reserves a navigation row, so the transfer keeps the
-    // relative record and the body's inset rather than lens pixels.
     let (primary_float, primary_window) = float_in(&f.app, SpaceRef::Primary, f.pane);
     assert_eq!(
         (primary_float.rect, primary_float.constraints),
@@ -247,7 +236,6 @@ fn stale_moved_action(action: A11yAction) {
         .zip(inset(old.rect, lens_window))
     {
         assert!(
-            // Body rects are snapped to whole pixels after layout.
             (now - before).abs() < 1.0,
             "the body keeps its inset inside the transferred float: {body:?} in {primary_window:?}, was {:?} in {lens_window:?}",
             old.rect

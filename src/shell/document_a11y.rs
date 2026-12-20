@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Controller-owned document semantics and placement-bound assistive actions.
 use crate::surface::Surface;
 use accesskit::{Action, Node, NodeId, Role, TreeId, TreeUpdate};
 use inker::{DocumentA11yAction, DocumentA11yNodeId, DocumentA11yProjection, DocumentA11yRole};
@@ -65,8 +61,6 @@ fn placement_admissions(
     tree_id: TreeId,
     snapshot: PlacementSnapshot,
 ) -> std::collections::HashMap<(TreeId, NodeId), super::a11y_bridge::Admission> {
-    // One immutable source observation belongs to this placement publication;
-    // controls and queued requests share it without copying every semantic node.
     let snapshot = std::sync::Arc::new(snapshot);
     snapshot
         .projection()
@@ -254,8 +248,6 @@ impl super::Shell {
                     "turnstone/doc/{key}/placement/{}",
                     placement.id.0
                 ));
-                // The projection's bounds are in the document's layout pixels;
-                // the plan rect and the accessibility tree are physical.
                 let scale = self
                     .content_sessions
                     .pool

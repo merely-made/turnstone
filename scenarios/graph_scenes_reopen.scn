@@ -2,7 +2,6 @@ settle 55
 key escape
 assert windows == 2
 assert lens-pane 0:orrery
-# Reopened graph is in the lens; activate it through ordinary native key input.
 key-window 1 escape
 assert physics paused
 assert snap scene-arrangement == mosaic.default
@@ -11,7 +10,6 @@ assert snap scene-foreground-pins == 0
 record-graph-scene 12_reopened
 record-graph-folds 12_reopened 1
 capture-lens 12_reopened
-# The primary Arrange remains bound after this fresh-process adoption too.
 click role:button Restore recipe seed
 settle 3
 assert snap scene-saved-seed == false

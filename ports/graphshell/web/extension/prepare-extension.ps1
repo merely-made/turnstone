@@ -1,9 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
@@ -33,7 +27,6 @@ Copy-Item -LiteralPath (Join-Path $webRoot "styles.css") -Destination $destinati
 foreach ($font in @("IBMPlexSans-Regular.ttf", "IBMPlexMono-Regular.ttf", "Newsreader-Regular.ttf", "NotoSansMath-Regular.ttf", "OFL-IBMPlex.txt", "OFL-Newsreader.txt", "OFL-NotoSansMath.txt")) {
   Copy-Item -LiteralPath (Join-Path $webRoot $font) -Destination $destinationPath
 }
-# Segmenter dictionaries the page fetches when reading text needs them.
 $dictionaries = Join-Path $destinationPath "dictionaries"
 New-Item -ItemType Directory -Force -Path $dictionaries | Out-Null
 foreach ($file in @("segmenter-southeast-asian.dict", "segmenter-chinese-japanese.dict", "LICENSE-Unicode.txt")) {

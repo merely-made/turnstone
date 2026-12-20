@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Independent exact-target reads; no controller stepping or source writes.
 use super::*;
 use cambium::{DetailRow, DetailSection, button, detail_panel};
 use cartography::canvas::{DynamicsInspection, DynamicsSubject, DynamicsTarget};
@@ -37,8 +31,6 @@ pub(super) fn update(page: &mut TreePage, report: Result<DynamicsInspection, Str
     page.dynamics_inspector.report = Some(report);
 }
 pub(super) fn choose(page: &mut TreePage, target: DynamicsTarget) {
-    // Re-arm on every explicit choice, including after Canvas replacement.
-    // Starting a new observation window clears old evidence without ticking.
     page.shared
         .canvas
         .borrow_mut()
@@ -170,7 +162,6 @@ pub(super) fn section(page: &TreePage) -> Child {
                             ),
                         ],
                     )])));
-                    // These are two independent reads; a schedule's record is not its current stage.
                     for (label, result) in [
                         ("Current stage", &report.live_stage),
                         ("Dynamics record (including schedule)", &report.record),

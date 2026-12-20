@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Run the behavior cascade for whatever has been committed since last time.
-///
-/// The after-dispatch drain: called once per action, after the action's own
-/// effects are decided, so a woken body sees the world the action left rather
-/// than the one it found.
 pub fn drain(app: &mut App) -> Vec<Effect> {
     if app.session_load_refused() || app.draining {
         return Vec::new();

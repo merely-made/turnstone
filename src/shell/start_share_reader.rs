@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The share reader, which speaks as the profile root.
 #[cfg(feature = "peers")]
 pub(super) fn start_share_reader(
     root: Arc<crate::identity::RootIdentity>,

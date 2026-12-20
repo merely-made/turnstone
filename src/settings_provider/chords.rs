@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser chords as application settings: one text row per command,
-//! stored only where a person's chord differs from the shipped one
-//! (synthesis D24, D29).
-
 use super::*;
 use crate::shell_services::{BrowserChords, BrowserCommand, KeyChord};
 
-/// A chord setting's id is this prefix and its command's id.
 const PREFIX: &str = "chords.";
 const HOW: &str = "Write keys such as ctrl+l or alt+left, two separated by a comma, or leave empty for none";
 
@@ -39,8 +31,6 @@ impl ApplicationSettingsProvider {
             .collect()
     }
 
-    /// Apply a chord setting to `candidate`. `None` when `setting_id` names
-    /// some other setting.
     pub(super) fn apply_chord(
         candidate: &mut ApplicationSettings,
         setting_id: &str,
@@ -100,7 +90,6 @@ mod tests {
         assert!(apply(&mut provider, "chords.browser.keep", "ctrl+f").is_err(), "Find holds it");
         assert!(apply(&mut provider, "chords.browser.keep", "d").is_err(), "a bare letter is typing");
         assert!(apply(&mut provider, "chords.browser.gone", "ctrl+g").is_err());
-        // The chord Trail gave up is free for another command.
         apply(&mut provider, "chords.browser.downloads", "ctrl+h").unwrap();
 
         let stored = ApplicationSettingsProvider::load(root.path()).unwrap();
@@ -110,7 +99,6 @@ mod tests {
         assert_eq!(chords.get("browser.downloads").map(String::as_str), Some("ctrl+h"));
         assert_eq!(value(&stored, "chords.browser.keep"), Some(SettingValue::Text(String::new())));
 
-        // Writing the shipped chord back drops the stored entry.
         apply(&mut provider, "chords.browser.downloads", "ctrl+j").unwrap();
         apply(&mut provider, "chords.browser.trail", "ctrl+h").unwrap();
         assert_eq!(provider.settings().key_chords.len(), 1);

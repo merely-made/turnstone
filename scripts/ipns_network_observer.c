@@ -1,4 +1,3 @@
-// Test observer for the native Turnstone process. Unix-domain custody IPC is local.
 #include <sys/socket.h>
 #include <sys/uio.h>
 #include <stdio.h>

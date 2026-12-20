@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl PlaceState {
-    /// Shared by the status surface and observation. Facts are from the last
-    /// worker snapshot; opening this view requests a fresh local snapshot.
     pub fn status_lines(&self) -> Vec<String> {
         let mut rows = match self {
             Self::Personal => vec!["Personal session: no shared place joined".into()],
@@ -38,9 +33,6 @@ impl PlaceState {
                     "Group key frames: {} pending; {} refused",
                     snapshot.group.pending_frames, snapshot.group.refused_frames
                 ));
-                // Parked records are held, not lost: they are offered again
-                // after every key refresh. Eviction is the one loss, so it
-                // says so on the same row rather than only in a log.
                 rows.push(format!(
                     "Awaiting keys: {} parked; {} re-admitted; {} evicted",
                     snapshot.group.parked_records,
@@ -73,24 +65,14 @@ impl PlaceState {
                     "Delivery: these sync observations do not confirm message delivery".into(),
                 );
                 if let Some(sync) = &snapshot.sync {
-                    // Listen-only is a real state and must never read as
-                    // connected: a founder alone in a place has lanes open and
-                    // nobody on them.
                     if sync.dialed_rendezvous == 0 {
                         rows.push("Listening for peers: none dialed".into());
                     }
                     rows.extend(
                         sync.local_rendezvous
                             .iter()
-                            // The full ticket stays in the snapshot, the
-                            // observation, and the exported card; only this
-                            // one-line row is elided.
                             .map(|ticket| format!("Local rendezvous: {}", elide_middle(ticket))),
                     );
-                    // "at last refresh" is dropped here: the header row above
-                    // already states every fact on this card is from the last
-                    // refresh, so repeating it per lane only pushed the row
-                    // past the card's text budget. (Mark, 2026-09-13)
                     rows.push(match &sync.projection {
                         Some(projection) => format!(
                             "Projection: serving {} to {} live session{}; {} refused",
@@ -128,8 +110,6 @@ impl PlaceState {
         rows
     }
 
-    /// This bind's own dialable tickets at the last refresh, whole. Empty
-    /// unless a place is open and its lanes reported one.
     pub fn local_rendezvous(&self) -> &[String] {
         match self {
             Self::Offline { snapshot, .. } => snapshot
@@ -141,11 +121,6 @@ impl PlaceState {
         }
     }
 
-    /// `None` for every state including `Left`: every "not joined" guard
-    /// (found, join, offer a pre-key) reads this the same way for a left
-    /// session as for a personal one. `Rejoin` alone needs the binding a
-    /// left session still remembers, so it reads [`Self::left_binding`]
-    /// instead.
     pub fn binding(&self) -> Option<&PlaceBindingV1> {
         match self {
             Self::Opening { binding, .. }
@@ -155,9 +130,6 @@ impl PlaceState {
         }
     }
 
-    /// The binding a locally left session still remembers, for `Rejoin`
-    /// alone. Every other guard uses [`Self::binding`], which reads `Left`
-    /// as not joined.
     pub fn left_binding(&self) -> Option<&PlaceBindingV1> {
         match self {
             Self::Left { binding, .. } => Some(binding),

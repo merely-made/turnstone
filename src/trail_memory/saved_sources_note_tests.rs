@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::fs;
 
 use chirograph::{
@@ -207,8 +204,6 @@ fn saved_note_citations_and_distinct_passage_shares_reopen_offline() {
     let expected = [(&b, QUOTE, 2), (&b, OTHER, 1), (&a, QUOTE, 1)];
     let passages = reading.groups.iter().flat_map(|group| &group.passages);
     assert_eq!(passages.clone().count(), expected.len());
-    // Ambiguous duplicates have no current position. Their groups are
-    // identified by target rather than an invented document ordering.
     for (admission, exact, count) in expected {
         let passage = passages.clone().find(|p| {
             p.target.key == admission.key && p.excerpt.as_deref() == Some(exact)

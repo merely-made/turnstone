@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::sync::Arc;
 
@@ -12,8 +9,6 @@ fn temp_dir() -> PathBuf {
     dir
 }
 
-/// One synthetic page's url and title. Deterministic, so a test can total
-/// the corpus bytes without asking the code under test.
 fn synthetic_page(index: usize) -> (String, String) {
     (
         format!("https://page{index}.example/trail/{index}"),
@@ -21,8 +16,6 @@ fn synthetic_page(index: usize) -> (String, String) {
     )
 }
 
-/// `events` traversals cycling over `pages` distinct URLs, chained and
-/// chunked into `SEGMENT_SIZE` segments exactly as the actor stores them.
 fn synthetic_traces(events: usize, pages: usize) -> Vec<BrowsingTrace> {
     let mut built = Vec::new();
     let mut segment = Vec::new();
@@ -63,8 +56,6 @@ fn expected_corpus_bytes(events: usize, pages: usize) -> usize {
         .sum()
 }
 
-/// The W6a receipt: counts are exact against a corpus the test built, and
-/// both mint lanes are actually timed.
 #[test]
 fn mint_receipt_counts_the_corpus_exactly() {
     const EVENTS: usize = 1_000;
@@ -88,8 +79,6 @@ fn mint_receipt_counts_the_corpus_exactly() {
     assert!(receipt.total >= receipt.lexical, "total covers both lanes");
 }
 
-/// W6d's done-condition: two addresses for one page are one page record,
-/// one index document, one hit, and one summed frecency.
 #[test]
 fn two_urls_for_one_page_recall_once_with_one_frecency() {
     let now = now_ms();
@@ -133,7 +122,6 @@ fn two_urls_for_one_page_recall_once_with_one_frecency() {
         "the row opens the latest address"
     );
 
-    // One combined score, not three split ones — and it is the sum.
     assert!(
         index.minted.frecency_score(addresses[1]).is_none(),
         "scored under the page's latest address only"
@@ -157,8 +145,6 @@ fn two_urls_for_one_page_recall_once_with_one_frecency() {
     );
 }
 
-/// L1's retention boundary: an ordinary body is absent while address and
-/// title remain recallable from the same traversal.
 #[test]
 fn ordinary_page_body_is_not_retained_but_address_and_title_recall() {
     const BODY: &str = "A kestrel hovers on a fixed point of air, head still while \
@@ -167,7 +153,6 @@ fn ordinary_page_body_is_not_retained_but_address_and_title_recall() {
     let url = "https://field.test/notes/7";
     let dir = temp_dir();
     let store = FjallStore::open(&dir).unwrap();
-    // Exercise the actor's boundary directly, including stale queued work.
     keep_page_text(&store, url, BODY);
     let texts = stored_page_texts(&store);
     assert!(
@@ -193,7 +178,6 @@ fn ordinary_page_body_is_not_retained_but_address_and_title_recall() {
     let index = RecallIndex::mint(&temp_dir(), &traces, &texts).unwrap();
     assert_eq!(index.receipt.pages_with_text, 0);
 
-    // "kestrel" is in neither the URL nor the title.
     assert!(!url.contains("kestrel"));
     let body_hits = index
         .search(
@@ -239,13 +223,10 @@ fn legacy_page_text_survives_ordinary_fetch_without_rewrite() {
     assert_eq!(stored_page_texts(&store).get(url), Some(legacy));
 }
 
-/// The W6a cost curve. A measurement run, not a correctness gate: build in
-/// release and pass `--ignored --nocapture`.
 #[test]
 #[ignore = "measurement run: cargo test --release ... -- --ignored --nocapture"]
 fn mint_receipt_scale_ladder() {
     for events in [1_000usize, 10_000, 100_000] {
-        // Hold the revisit ratio constant so the curve compares like sizes.
         let pages = events / 3;
         let traces = synthetic_traces(events, pages);
         let index = RecallIndex::mint(&temp_dir(), &traces, &PageTexts::default()).unwrap();
@@ -253,9 +234,6 @@ fn mint_receipt_scale_ladder() {
     }
 }
 
-/// Two records chain `from`, Flush persists, Release closes the store,
-/// and a fresh load reads one trace whose events carry the chain — the
-/// round trip W2's re-mint depends on.
 #[test]
 fn records_chain_and_round_trip() {
     let dir = temp_dir();
@@ -383,7 +361,6 @@ fn explicit_source_capture_keeps_exact_bytes_and_reopens_annotation() {
     );
 }
 
-/// A segment that fills flushes without an explicit Flush command.
 #[test]
 fn full_segment_flushes_itself() {
     let dir = temp_dir();
@@ -407,7 +384,6 @@ fn full_segment_flushes_itself() {
     assert_eq!(total, SEGMENT_SIZE);
 }
 
-/// The event mapping: the four navigation events map, the rest do not.
 #[test]
 fn navigation_mapping() {
     use crate::observe::AppEvent;
@@ -430,9 +406,6 @@ fn navigation_mapping() {
     assert_eq!(navigation(&AppEvent::WindowOpened), None);
 }
 
-/// Titles remain graph/bin authority: the actor overlays them into its
-/// derived index and re-mints when that projection changes, without a new
-/// traversal.
 #[test]
 fn recall_overlays_current_titles_and_remints_on_change() {
     let dir = temp_dir();
@@ -475,10 +448,6 @@ fn recall_overlays_current_titles_and_remints_on_change() {
     ack_rx.recv().unwrap();
 }
 
-/// W6b's done-condition: a typed prefix recalls the page the user keeps
-/// going back to, not the page whose title repeats the query. The decoy
-/// wins on BM25 (three occurrences in a short title) and loses on
-/// behaviour (one link click, two hundred days ago).
 #[test]
 fn typed_prefix_recall_follows_frecency_over_title_overlap() {
     const DAY_MS: u64 = 24 * 60 * 60 * 1_000;

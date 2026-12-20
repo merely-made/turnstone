@@ -1,5 +1,3 @@
-# Spartan headed mutation receipt. Run with the local acceptance fixture on
-# 127.0.0.1:30001; the fixture serves a typed =: prompt and validates submit.
 settle 30
 key escape
 open spartan://127.0.0.1:30001/form
@@ -11,7 +9,6 @@ assert content-live
 assert surface content
 capture 01_spartan_prompt
 
-# The prompt is the first content row in the retained Spartan document.
 click surface:content role:link Submit acceptance body
 assert omnibar open
 assert event smolweb-submission-composed spartan://127.0.0.1:30001/submit

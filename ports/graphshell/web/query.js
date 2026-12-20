@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The query page (graphshell:mere-cli D21). The join, the session and the rows
-// are Rust's (`query_remote`); this page only reads the invitation, fetches the
-// allowed query from the owner's signaling (D18), and hands both over.
 const $ = (id) => document.getElementById(id);
 
-// `#signal=…&invite=…` fills the form, so an owner can send one link.
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("signal")) $("signal").value = hash.get("signal");
 if (hash.get("invite")) $("fragment").value = hash.get("invite");

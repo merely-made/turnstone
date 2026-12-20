@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Process-local behavior capture. Origin is supplied by each installed graph,
-//! never recovered from focus or from the IDs a delta happens to name.
 use crate::panes::{GraphId, SessionId};
 use kernel::graph::capture::{CapturedDelta, DeltaRecorder};
 use kernel::graph::AttributedDelta;
@@ -23,8 +18,6 @@ impl RuntimeOrigin {
     }
 }
 
-/// A cascade temporarily owns its old table. A replacement session's table
-/// must survive when that cascade returns, including same-session reloads.
 pub fn restore_table<T>(
     destination: &mut T,
     old: T,
@@ -137,7 +130,6 @@ impl HostJournal {
         })
     }
 
-    /// A refused restored cursor must not disable an unrelated fresh session.
     pub fn raise_cursor_floor(&mut self, floor: u64) -> Result<(), JournalError> {
         if let Some(error) = self.execution_error() {
             return Err(error);
@@ -177,8 +169,6 @@ impl HostJournal {
         });
         Ok(seq)
     }
-    /// Clone under one lock: the boundary includes foreign entries, while the
-    /// payload contains only entries for this exact accepted graph lifetime.
     pub fn tail(&self, origin: RuntimeOrigin, cursor: u64) -> JournalTail {
         JournalTail {
             high_water: self.high_water,
@@ -207,7 +197,6 @@ pub fn recorder(journal: SharedJournal, origin: RuntimeOrigin) -> DeltaRecorder 
         },
     })
 }
-/// Exact typed attribution survives nested synchronous lowering and unwind.
 pub struct AuthorRestore {
     journal: SharedJournal,
     previous: Author,

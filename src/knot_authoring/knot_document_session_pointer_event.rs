@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl KnotDocumentSession {
@@ -60,9 +57,6 @@ impl KnotDocumentSession {
     }
 
     pub(super) fn run_authoring_requests(&mut self) -> Option<String> {
-        // One drain, in the order the toolbar was pressed. Taking the whole
-        // queue in a single `update` also costs one rebuild rather than one
-        // per verb.
         let requests = if self.runner.state().requests.is_empty() {
             Vec::new()
         } else {
@@ -246,14 +240,11 @@ impl KnotDocumentSession {
             || self.runner.state().editor.draft_facets() != facets
         {
             self.runner.update(|state| state.derived = None);
-            // Text and IME commits do not pass through the toolbar drain.
             self.observe_checkpoint_edit();
         }
         true
     }
 
-    /// The retained document surface exposed to Genet Probe. The borrow stays
-    /// inside `Automatable::with_surfaces`, matching Turnstone's pane DOMs.
     pub(crate) fn research_clip_handle(&self) -> Result<KnotClipHandle, String> {
         if self.visiting || !self.clip_available {
             return Err("This note does not offer local citation retention.".into());
@@ -318,14 +309,10 @@ impl KnotDocumentSession {
         &self.address
     }
 
-    /// The holder's Personae root, when this document is place-held.
     pub fn holder(&self) -> Option<String> {
         parse_place_held_address(&self.address).map(|(root, _)| crate::place::hex32(&root))
     }
 
-    /// Where this document is held and whether it can be reached: `local`,
-    /// `visiting`, or `unavailable`. A refusal never reaches a session, so it
-    /// is not one of these.
     pub fn hold_status(&self) -> &'static str {
         if matches!(self.runner.state().status, AuthoringStatus::Unavailable) {
             "unavailable"
@@ -336,11 +323,6 @@ impl KnotDocumentSession {
         }
     }
 
-    /// Blake3 hex over the derived source text this surface currently holds.
-    ///
-    /// The derived text when the endpoint disclosed one, the editor's own
-    /// source otherwise; a local and a visited window that agree on the
-    /// document agree on this string.
     pub fn derived_digest(&self) -> String {
         let state = self.runner.state();
         let source = state
@@ -457,22 +439,10 @@ impl KnotDocumentSession {
         }
     }
 
-    /// The current Knot input in Scenograph's durable binding vocabulary.
-    ///
-    /// A synchronized vault resource carries its authority-issued operation
-    /// head as a [`PublicSourceRevision`]. A file or other source without one
-    /// instead reports `RuntimeVerified`, and is bindable only through
-    /// [`Self::runtime_projection_source`].
     pub fn projection_input_binding(&self) -> Option<&ProjectionInputBinding> {
         self.projection_input.as_ref()
     }
 
-    /// Return the live-only Scenograph source binding for an unversioned Knot
-    /// resource.
-    ///
-    /// The returned witness retains the save token privately. It cannot be
-    /// produced for a synchronized vault, whose public operation head belongs
-    /// in durable provenance instead.
     pub fn runtime_projection_source(&self) -> Option<RuntimeSourceBinding<KnotRuntimeWitness>> {
         self.projection_input
             .as_ref()

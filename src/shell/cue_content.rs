@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared presentation over the real placement pool. Renderer caches own no
-//! document session, routing, fetch, history or semantic admission authority.
 use super::{CompositeLayer, content_pool::ContentKey};
 use crate::surface::{Surface, SurfaceId};
 use netrender::{WgpuHandles, external_texture::ExternalTexturePlacement};
@@ -30,8 +25,6 @@ struct Entry {
 
 #[derive(Clone, Copy, PartialEq)]
 struct DocumentFrameKey {
-    // Carry the submission's paint and placement identity through async
-    // completion. An older ready frame cannot settle newer input.
     session: pelt_core::PeltSessionIdentity,
     scope: Scope,
     revision: u64,
@@ -115,7 +108,6 @@ impl CueFrames {
             scale,
         }
         .validate()?;
-        // A replacement host never inherits pending frames from the old GPU.
         if self.host.as_ref().is_some_and(|host| {
             host.context(viewport)
                 .is_ok_and(|cx| cx.device != &handles.device || cx.queue != &handles.queue)

@@ -150,9 +150,6 @@ fn unavailable_binding_provenance_expires_with_bounded_undo_redo_history() {
             approval,
         },
     );
-    // Keep only one group live at a time so the test exercises provenance
-    // eviction rather than hitting the composition's structural limits.
-    // Each add/remove pair still advances the accepted history twice.
     for _ in 0..=HISTORY_LIMIT {
         commit(
             &mut arrangement,
@@ -563,8 +560,6 @@ fn record_validation_preserves_inert_unknown_sources_and_component_kinds() {
     let saved_again = restored.encode_config().unwrap();
     validate_record(&saved_again, &view).unwrap();
 
-    // Durable placeholders do not authorize introducing a new target through
-    // the live arrangement editor.
     let mut live = SettingsArrangement::from_application_specs(&specs).unwrap();
     assert!(matches!(
         live.preview(ArrangementOperation::AddSetting {

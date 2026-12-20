@@ -1,5 +1,4 @@
 <!doctype html>
-<!-- Copyright 2026 Mark Alan Boykin. SPDX-License-Identifier: MPL-2.0 -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Servo semantics fixture</title><link rel="stylesheet" href="fixture.css">
@@ -23,7 +22,6 @@
     ? `DOM-only ${page} initial` : `DOM-only ${page} result ${result}`;
   const entry = document.querySelector('#entry');
   entry.addEventListener('input', () => {
-    // This semantic change deliberately leaves the native title unchanged.
     const text = entry.value;
     setTimeout(() => { document.querySelector('#state').textContent = `DOM-only ${page} idle ${text}`; }, 200);
   });

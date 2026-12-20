@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 import { blake3 } from './noble/blake3.js';
 
 export const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
@@ -12,8 +7,6 @@ function unhex(value, length) {
   return Uint8Array.from(value.match(/../g), b => parseInt(b, 16));
 }
 
-// Mirrors pack.rs v1's struct-order serde encoding, including the part schema.
-// Do not treat arbitrary incoming property order as canonical.
 export function canonical(manifest) {
   return new TextEncoder().encode(JSON.stringify({
     name: manifest.name, version: manifest.version, author: manifest.author,

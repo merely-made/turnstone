@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
@@ -39,8 +36,6 @@ impl App {
         self.refresh_facets();
         crate::content_classes::reconcile(&mut self.graph_runtimes)
             .map_err(std::io::Error::other)?;
-        // Persist the sidecar's read status before its Surface projection. An
-        // error is observable and stops this save rather than reporting success.
         self.feeds.save(&directory)?;
         self.persist_owned_graph()
     }
@@ -104,9 +99,6 @@ impl App {
         )
     }
 
-    /// Refresh the browser-state sidecar from live truth before a save
-    /// (rung 6): each graph node's `content_on` mirrors its content
-    /// lifecycle (live or in flight), and entries for vanished nodes drop.
     pub fn refresh_browser_states(&mut self) {
         use crate::content::NodeContent;
         let present: std::collections::HashSet<uuid::Uuid> = self
@@ -145,9 +137,6 @@ impl App {
     }
 
     pub(in super::super) fn recover_session(&mut self, id: SessionId) -> Vec<Effect> {
-        // Overmap O3 recovery: the trashed directory moves back whole
-        // (graph + facets + bin), the manifest re-lists, and the
-        // ordinary switch adopts it — same identity by construction.
         match self.sessions.restore_from_trash(id) {
             Ok(true) => {
                 self.trash = self.sessions.list_trash();
@@ -167,10 +156,6 @@ impl App {
     }
 
     pub(in super::super) fn close_session(&mut self) -> Vec<Effect> {
-        // Trash the current session, then land on the newest remaining
-        // one; if it was the last, mint a fresh empty session. Either
-        // way the switch effect saves nothing for the trashed session
-        // (it is already gone) and adopts the target.
         let closing = self.session_id;
         let next = self
             .sessions
@@ -179,15 +164,10 @@ impl App {
             .max_by_key(|(_, m)| m.updated_at)
             .map(|(id, _)| id)
             .unwrap_or_else(|| Self::mint_session(&self.data_root, &mut self.sessions));
-        // The disk half (bin release + trash move + adopt-without-save)
-        // is ordering the SHELL owns — see Effect::TrashSession.
         vec![Effect::TrashSession { closing, next }]
     }
 
     pub(in super::super) fn begin_rename_session(&mut self) -> Vec<Effect> {
-        // Seed empty (the omnibar has no selection, so a seeded label
-        // could not be replaced by typing); the current label shows in
-        // the switcher, and an empty commit clears back to it.
         self.omnibar = OmnibarState {
             open: true,
             mode: crate::ui::OmnibarMode::RenameSession(self.session_id),
@@ -215,9 +195,6 @@ impl App {
     }
 
     pub(in super::super) fn empty_recycle_bin(&mut self) -> Vec<Effect> {
-        // Athanor's oven, on command: the bin actor clears its store
-        // and answers with the empty list (which refreshes the mirror).
-        // A no-op when the bin is already empty (honest — no event).
         if self.removed.is_empty() {
             return vec![Effect::Redraw];
         }
@@ -226,10 +203,6 @@ impl App {
         vec![Effect::EmptyRecycleBin, Effect::Redraw]
     }
 
-    /// Resolve the visible image misses the canvas observed in its last frame.
-    /// Content-addressing makes duplicate references one request, and the
-    /// canvas's byte-bounded LRU will ask again if an evicted digest later
-    /// returns to view.
     pub(crate) fn resolve_pending_images(&mut self) -> usize {
         let refs = self.graph_runtimes.take_image_requests();
         if refs.is_empty() {

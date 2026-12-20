@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::App;
 use crate::action::Effect;
 
@@ -66,7 +63,6 @@ impl App {
             },
         );
         let mut effects = self.open_in_workbench();
-        // Replacing the same content view must apply the new selected range.
         effects
             .retain(|effect| !matches!(effect, Effect::SpawnContent { node: n, .. } if *n == node));
         effects.push(Effect::SpawnContent { node, url });
@@ -76,7 +72,6 @@ impl App {
         }
         effects
     }
-    /// Snapshot and validate the current citation before or after worker I/O.
     pub(crate) fn research_clip_reader(
         &self,
         node: uuid::Uuid,

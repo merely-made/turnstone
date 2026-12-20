@@ -1,7 +1,3 @@
-# A local Gemini response with an unrenderable MIME type becomes an arrival:
-# exact bytes enter the session representation store, a collision-safe visible
-# copy lands in the configured download directory, and Overview projects the
-# durable custody record.
 settle 30
 key escape
 open gemini://127.0.0.1:19653/archive.bin

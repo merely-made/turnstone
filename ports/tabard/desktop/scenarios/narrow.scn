@@ -1,5 +1,3 @@
-# The normal Mesquite selector click reveals the actual mode control through
-# the host's scroll-into-view path before pointer delivery.
 log Narrow workshop preview remains reachable
 resize 640 780
 settle 3

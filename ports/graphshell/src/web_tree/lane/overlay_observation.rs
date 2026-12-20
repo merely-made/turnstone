@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Optional, bounded, read-only observations of the real retained overlay layout.
-//! This never changes exclusion policy, dispatches input, waits, or requests paint.
 use super::*;
 use cambium_rootstock::HostTree as _;
 use genet_scripted_dom::NodeId;
@@ -41,7 +33,6 @@ fn enabled() -> bool {
     let Ok(params) = web_sys::UrlSearchParams::new_with_str(&search) else {
         return false;
     };
-    // Duplicate flags and other values never enable this observer.
     let values = params.get_all("overlay_observe");
     values.length() == 1 && values.get(0).as_string().as_deref() == Some("1")
 }
@@ -106,7 +97,6 @@ fn policy(shared: &Shared) -> Result<Value, &'static str> {
     Ok(json!({"graph":gestures.graph,"exclusions":gestures.overlays}))
 }
 
-/// The gate is checked before any retained DOM/style/hit getter is called.
 pub(crate) fn observe(ctx: &AppCtx<'_, TreePage, Logic, Child>, shared: &Shared) -> Value {
     if !enabled() {
         return json!({"schema":"graphshell.painted-overlay-observation/v1","status":"disabled"});
@@ -164,8 +154,6 @@ fn observe_enabled(
                     "pointer-events",
                 ] {
                     let value = ctx.painted_style_value(node, property);
-                    // The existing computed getter returns an owned string; cap it before
-                    // cloning/serializing. No source CSS/property text is inferred here.
                     if value.as_ref().is_some_and(|s| s.len() > 128) {
                         return Err("computed_style_limit");
                     }
@@ -258,12 +246,9 @@ pub(crate) fn publish(ctx: &AppCtx<'_, TreePage, Logic, Child>, shared: &Shared)
     if text.len() > MAX_FRAME_BYTES {
         text = incomplete("serialized_frame_limit").to_string();
     }
-    // A failed attribute write is absence of evidence, never successful admission.
     let _ = shared.root.set_attribute(FRAME_ATTR, &text);
 }
 
-/// A passive entry receipt before the original gesture listener. Geometry is
-/// explicitly the last observed retained frame, never a new input-time layout.
 pub(crate) fn before_event(shared: &Shared, event: &web_sys::Event) {
     if !enabled() {
         return;

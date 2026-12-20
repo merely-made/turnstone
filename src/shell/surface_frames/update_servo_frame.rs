@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[cfg(feature = "servo")]
@@ -55,8 +52,6 @@ pub(super) fn update_servo_frame(
         ));
     }
     reuse_allocation(None, identity)?;
-    // The producer's pre-present hook already imported and normalized this
-    // paint on this exact device. Retain that custody through composition.
     *cached = Some(ImportedSurfaceFrame {
         resource_epoch: identity.epoch,
         identity,

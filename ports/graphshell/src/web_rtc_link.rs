@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The WebRTC link under a remote session, for whichever page holds it.
-//!
-//! The rules of the session — what each answer implies next, what the person
-//! is told — are `graphshell_client::RemoteSession`'s. What is left here is
-//! the browser's: joining a host through the C4 door (`BrowserJoin` →
-//! `BrowserSession`), the two pumps that move wire items between the channel and
-//! the session, rejoining as the same subject, and the fixture's `/nudge`
-//! hook. A page implements [`RemoteHost`] over wherever it keeps the session;
-//! the retained page keeps it in its shared state.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -31,8 +15,6 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Request, RequestInit, RequestMode, Response};
 
-/// What the browser can present of a remote scene. `NativeGlyph` is what
-/// the live fixture's cards require; the H3 canary offers portable cards.
 pub(crate) fn remote_profile() -> CapabilityProfile {
     CapabilityProfile::new([
         PresentationCapability::PortableCard,
@@ -41,28 +23,18 @@ pub(crate) fn remote_profile() -> CapabilityProfile {
     ])
 }
 
-/// How long to wait for ICE gathering before offering what has arrived.
 const GATHER_TIMEOUT_MS: i32 = 3_000;
 
-/// The channel a joined session speaks over.
 pub(crate) struct Transport {
     outbox: UnboundedSender<Vec<u8>>,
-    /// The channel's outbound half, kept so the page can close it.
     writer: BrowserWriter,
     pub(crate) subject: String,
     pub(crate) session_id: String,
-    /// The admitted transport binding changes when this logical session rejoins.
     shared_link: [u8; 16],
-    /// What a reconnect presents again: the same signaling server and the
-    /// same invitation (the delegation and subject come back from the
-    /// retired session).
     signal_url: String,
-    /// The invitation as its fragment; `InviteV1` is deliberately not
-    /// `Clone`, and a rejoin parses it again.
     invite_fragment: String,
 }
 
-/// A joined remote: the session's rules over the browser's channel.
 pub(crate) struct LiveRemote {
     pub(crate) session: RemoteSession,
     pub(crate) transport: Transport,
@@ -81,7 +53,6 @@ impl LiveRemote {
         }
         Ok(())
     }
-    /// Put whatever the session queued onto the channel, in order.
     pub(crate) fn flush(&mut self) {
         for item in self.session.take_outgoing() {
             if self.transport.outbox.unbounded_send(item).is_err() {
@@ -93,17 +64,11 @@ impl LiveRemote {
     }
 }
 
-/// Where a page keeps its remote session.
 pub(crate) trait RemoteHost: 'static {
-    /// The joined remote, if any.
     fn live(&mut self) -> Option<&mut LiveRemote>;
-    /// A join completed: this is now the page's remote session.
     fn adopt(&mut self, live: LiveRemote);
-    /// The link's status before a session exists; a join is in flight.
     fn pre_join(&mut self, status: &str);
-    /// The first join failed before a session existed.
     fn join_failed(&mut self, error: String);
-    /// Something changed: flush the session, mirror it, draw it.
     fn changed(&mut self);
     fn received(&mut self, item: &[u8]) {
         if let Some(live) = self.live() {
@@ -125,7 +90,6 @@ pub(crate) trait RemoteHost: 'static {
     }
 }
 
-/// Join a host over WebRTC and make it the page's remote session.
 pub(crate) fn connect<H: RemoteHost>(
     state: Rc<RefCell<H>>,
     signal_url: String,
@@ -134,8 +98,6 @@ pub(crate) fn connect<H: RemoteHost>(
     connect_as(state, signal_url, invite, None);
 }
 
-/// [`connect`] for a session that reads `query`'s rows instead of mounting a
-/// projection (graphshell:mere-cli D21).
 pub(crate) fn connect_querying<H: RemoteHost>(
     state: Rc<RefCell<H>>,
     signal_url: String,
@@ -227,8 +189,6 @@ async fn join<H: RemoteHost>(
     Ok(())
 }
 
-/// The two tasks a live session needs: outbound items onto the channel, and
-/// every inbound item into the session.
 fn spawn_pumps<H: RemoteHost>(
     state: Rc<RefCell<H>>,
     mut session: BrowserSession,
@@ -249,8 +209,6 @@ fn spawn_pumps<H: RemoteHost>(
                     && let Some(state) = send_state.upgrade()
                 {
                     let mut host = state.borrow_mut();
-                    // An old sender may finish after a replacement link was
-                    // installed. Its failure must not disconnect the new session.
                     if host
                         .live()
                         .is_some_and(|live| live.transport.shared_link == send_link)
@@ -259,7 +217,6 @@ fn spawn_pumps<H: RemoteHost>(
                         host.changed();
                     }
                 }
-                // Closing wakes the receive pump so it can retire the channel.
                 writer.close();
                 break;
             }
@@ -299,15 +256,11 @@ fn spawn_pumps<H: RemoteHost>(
                 break;
             }
         }
-        // Parked, never dropped: the channel's own close event still lands
-        // in the initiator's closures (see `BrowserSession::retire`).
         let retired = session.retire();
         RETIRED.with(|parked| parked.borrow_mut().push(retired));
     });
 }
 
-/// Close the channel from this end. The session retires when the close
-/// lands; the session and its mount are kept for a reconnect.
 pub(crate) fn disconnect<H: RemoteHost>(host: &mut H) -> Result<(), String> {
     let live = host.live().ok_or("Failed · no WebRTC link to disconnect")?;
     live.session.disconnect();
@@ -315,9 +268,6 @@ pub(crate) fn disconnect<H: RemoteHost>(host: &mut H) -> Result<(), String> {
     Ok(())
 }
 
-/// A new link to the same host as the same subject: the retired session's
-/// delegation is presented again, the invitation is not spent twice, and
-/// whatever moved while the link was down comes back by diff.
 pub(crate) fn reconnect<H: RemoteHost>(state: Rc<RefCell<H>>, host: &mut H) -> Result<(), String> {
     let live = host.live().ok_or("Failed · no WebRTC link to reconnect")?;
     let signal_url = live.transport.signal_url.clone();
@@ -325,8 +275,6 @@ pub(crate) fn reconnect<H: RemoteHost>(state: Rc<RefCell<H>>, host: &mut H) -> R
     let retired = RETIRED
         .with(|parked| parked.borrow_mut().pop())
         .ok_or("Failed · no retired session to rejoin as")?;
-    // The retired channel stays parked; only the subject and the delegation
-    // travel to the new link.
     PARKED.with(|parked| parked.borrow_mut().push(retired.frames));
     live.session.reconnecting();
     spawn_local(async move {
@@ -349,9 +297,6 @@ pub(crate) fn reconnect<H: RemoteHost>(state: Rc<RefCell<H>>, host: &mut H) -> R
     Ok(())
 }
 
-/// Ask the signaling server to move the board natively (`POST /nudge`), as
-/// a host would while a peer is away. A receipt hook: the fixture is the
-/// only server that answers it.
 pub(crate) fn nudge<H: RemoteHost>(state: Rc<RefCell<H>>, host: &mut H) -> Result<(), String> {
     let live = host.live().ok_or("Failed · no WebRTC link to nudge")?;
     let signal_url = live.transport.signal_url.clone();
@@ -417,12 +362,9 @@ async fn rejoin<H: RemoteHost>(
 
 thread_local! {
     static RETIRED: RefCell<Vec<RetiredSession>> = const { RefCell::new(Vec::new()) };
-    /// Channels of sessions that were rejoined as: their frames, kept alive.
     static PARKED: RefCell<Vec<BrowserFrames>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Offer, gather, splice, post, and hand back the answer — the C4a page's
-/// signaling, unchanged: one `POST /offer` that C5 replaces with `mer3ly.net`.
 async fn offer_and_signal(
     join: &mut BrowserJoin,
     signal_url: &str,
@@ -456,9 +398,6 @@ async fn offer_and_signal(
     JsFuture::from(Promise::race(&JsValue::from(race)))
         .await
         .map_err(|error| describe(&error))?;
-    // Default Chrome can keep every host candidate private behind mDNS.
-    // Signal the original offer: the native answer's real candidate permits
-    // authenticated peer-reflexive ICE without changing browser privacy.
     let full_offer = offer_with_candidates(&offer, &candidates.borrow());
     status("posting the offer");
     http("POST", &format!("{signal_url}/offer"), Some(&full_offer))
@@ -466,8 +405,6 @@ async fn offer_and_signal(
         .map_err(|error| format!("POST /offer: {error}"))
 }
 
-/// Drop what the host's ICE agent cannot pair with: mDNS `.local` names
-/// and non-UDP.
 fn candidate_is_usable(candidate: &str) -> bool {
     let fields: Vec<&str> = candidate.split_whitespace().collect();
     if fields.len() < 6 || !fields[2].eq_ignore_ascii_case("udp") {
@@ -515,7 +452,6 @@ pub(crate) async fn http(method: &str, url: &str, body: Option<&str>) -> Result<
     }
     let request = Request::new_with_str_and_init(url, &init).map_err(|error| describe(&error))?;
     if body.is_some() {
-        // A CORS *simple* request: no preflight for the fixture to answer.
         request
             .headers()
             .set("content-type", "text/plain")

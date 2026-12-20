@@ -1,4 +1,3 @@
-// Copyright 2026 Mark Alan Boykin. SPDX-License-Identifier: MPL-2.0
 "use strict";
 (() => {
   const page = document.documentElement.dataset.page;
@@ -45,8 +44,6 @@
     document.getElementById("summary").textContent = title;
     document.getElementById("state").textContent = JSON.stringify({ ...state, events: undefined }, null, 2);
     document.getElementById("events").textContent = JSON.stringify(events, null, 2);
-    // This diagnostic is optional. The visible state and title work through
-    // ordinary browser APIs even when the host does not project WebMessage.
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.postMessage(JSON.stringify({ reason, ...state }));
     }

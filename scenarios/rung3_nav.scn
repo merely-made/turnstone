@@ -1,6 +1,3 @@
-# The r3-owed nav receipt, self-driven: Back, Forward, Reload as palette
-# Actions over chrome's History cursor (Alt+Left/Right and Ctrl+R take the
-# same spine headed). Offline (mere:// addresses), so reruns are hermetic.
 settle 30
 key escape
 
@@ -10,7 +7,6 @@ open mere://beta
 settle 5
 assert focused beta
 
-# Back re-selects alpha without refetching; Forward redoes.
 act id:nav:back
 settle 5
 assert focused alpha
@@ -20,8 +16,6 @@ settle 5
 assert focused beta
 assert event nav-forward mere://beta
 
-# Reload announces itself (offline address: no fetch, no content — the
-# event is the spine receipt; the live-respawn path is unit-pinned).
 act id:nav:reload
 settle 5
 assert event reloaded mere://beta

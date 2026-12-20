@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The Moot-scoped capability a place delegation carries.
 pub fn place_scope(moot: [u8; 32]) -> CapabilityScope {
     CapabilityScope {
         domain: MOOT_DELEGATION_DOMAIN.into(),

@@ -1,4 +1,3 @@
-# W3C PROV-O, https://www.w3.org/TR/prov-o/
 id = "pack:provenance"
 version = "0.1.0"
 kind = ["vocabulary"]

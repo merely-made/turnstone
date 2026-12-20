@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! An exact document read grant is narrower than the shared Place doors.
 use eidetic::Hash;
 use gemot::moot::constitution::ConstitutionRules;
 use gemot::moot::{MootAccessLevel, MootMember, MootSnapshot};
@@ -10,8 +6,6 @@ use uuid::Uuid;
 use crate::place::PlaceId;
 use crate::place::version::KeptVersionScope;
 
-/// Names both the immutable retained version and the exact capture it binds.
-/// The principal is a Personae root, not a device or a transport identity.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct MootVersionRead {
     pub(crate) moot: PlaceId,
@@ -40,7 +34,6 @@ impl MootVersionRead {
         )
     }
 
-    /// Authorize against a current signed fold, never a cached Place projection.
     pub(super) fn authorize_snapshot(
         self,
         snapshot: &MootSnapshot,
@@ -70,8 +63,6 @@ impl MootVersionRead {
             return None;
         }
         let path = self.capability_path();
-        // Generic `grant_covers` also accepts an ancestor of this path.
-        // An invitation, general access, or a sibling version cannot cover it.
         rules.capability_grants.values().find_map(|grant| {
             (grant.path_prefix == path && grant.covers(self.person, &path, now_ms))
                 .then_some(grant.id)

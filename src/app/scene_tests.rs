@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use cartography::canvas::Canvas;
 use kernel::geometry::PortablePoint;
@@ -101,9 +98,6 @@ fn arrange_after_ordinary_graph_tear_out() -> (App, PaneId, PaneId, GraphId) {
             .any(|(_, content, _)| *content == PaneContent::Orrery)
     );
     assert_eq!(app.graph_for_pane(arrange), Some(owner));
-    // Ordinary tear-out seeds its destination with an Orrery before moving
-    // the original beside it. Close that seed through the normal pane action
-    // to establish one explicit selection owner in the receiving window.
     let seed = app
         .lenses
         .iter()

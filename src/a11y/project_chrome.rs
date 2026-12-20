@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The chrome subtree: the omnibar (a text input when open, with its live
-/// text and caret-free honesty) and the at-rest caption.
 pub(super) fn project_chrome(app: &App) -> UxTree {
     let mut nodes = Vec::new();
     let mut children = Vec::new();

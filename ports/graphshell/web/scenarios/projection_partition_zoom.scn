@@ -1,4 +1,3 @@
-# Run with app=local&form=tiles and app=local&form=rings.
 settle 6
 assert snap projection-executable == true
 assert snap projection-partition-viewport == 760x340

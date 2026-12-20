@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// This particular std guest imports only CLI, clocks and output-stream WASI
-// interfaces. No ambient environment, files, network, storage or user input
-// is supplied. This is not a general WASI implementation or a timing API: both
-// clocks stand at zero, as a pure guest's do on the desktop until its host sets a tick.
 export function wasi(log) {
   class Pollable { block() { throw new Error('Blocking WASI poll unavailable'); } }
   class InputStream {}

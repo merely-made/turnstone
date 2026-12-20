@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Offer a pre-key for `seed` and have the founder's product `Invite`
-/// admit it as a writer.
 pub(super) fn invite_writer(
     founder: &(
         armillary::ActorHandle<PlaceWorkerCommand>,

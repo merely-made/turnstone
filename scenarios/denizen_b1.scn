@@ -1,7 +1,3 @@
-# Participant gate B1 receipt: a local scenario pack installs from file
-# AFTER a visible grant review, runs from the palette, and its edits read
-# back attributed in the Inspector's Journal section. FRESH profile;
-# requires the piccolo feature (the runnable lane).
 settle 30
 key escape
 

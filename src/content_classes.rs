@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Turnstone's built-in content classes, defined through the same data and
-//! schema seams a pack uses.
-
 use eidetic::schema_facets::SchemaFacetValidator;
 use eidetic::{MereNativeFieldSpec, MereNativeSchemaBuilder, SchemaDefinition, SchemaFormat};
 use periplus::{
@@ -20,14 +11,9 @@ pub(crate) const DOWNLOAD_CLASS: &str = "turnstone.download";
 pub(crate) const WEB_PAGE_FACET: &str = "web.page";
 pub(crate) const NOTE_DOCUMENT_FACET: &str = "note.document";
 pub(crate) const DOWNLOAD_FACET: &str = "download.response";
-/// Listening progress on an episode member, and one timed note's anchor.
-/// Both are profile facets only: the class of the node they ride stays
-/// whatever `reconcile` derives, so a note is still a note.
 pub(crate) const REDSHANK_PROGRESS_FACET: &str = "redshank.progress";
 pub(crate) const REDSHANK_NOTE_FACET: &str = "redshank.note";
 
-/// The class/schema set Turnstone ships. Nothing here is privileged in
-/// chartulary: a pack can construct and register the same data types.
 pub(crate) struct BuiltinContentClasses {
     pub registry: ClassRegistry,
     pub validator: SchemaFacetValidator,
@@ -156,8 +142,6 @@ fn classify(node: &kernel::graph::Node, is_download: bool) -> Option<BuiltinClas
     }
 }
 
-/// Reconcile Turnstone's built-in class declarations and required profile
-/// facets against the live graph. Returns changed nodes.
 pub(crate) fn reconcile(canvas: &mut cartography::canvas::Canvas) -> Result<usize, FacetError> {
     let builtins = BuiltinContentClasses::new();
     let class_facet = FacetId::new(CLASS_FACET);
@@ -281,7 +265,6 @@ pub(crate) struct DownloadFacetRecord<'a> {
     pub error: Option<&'a str>,
 }
 
-/// Write the durable response record and declare the node's download class.
 pub(crate) fn set_download_record(
     canvas: &mut cartography::canvas::Canvas,
     node: uuid::Uuid,

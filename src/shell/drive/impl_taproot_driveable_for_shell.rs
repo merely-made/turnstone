@@ -1,15 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The `Driveable` half: the two things the shared taproot scenario loop
-/// cannot do itself. `capture` queues a screenshot the next render fulfills (into
-/// the active shared run's dir); `app_step` is left at its default (unknown verb
-/// fails loudly) — turnstone's ~30 app-specific verbs are the coordinated
-/// follow-on, homed here when the harness fully retires `scenario.rs`. Until
-/// then the shared loop drives turnstone through its generic verbs, proving the
-/// two grammars are one loop.
 impl taproot::Driveable for Shell {
     fn capture(&mut self, name: &str) -> bool {
         self.pending_capture = Some(self.shared_out_dir.join(format!("{name}.png")));
@@ -17,10 +7,6 @@ impl taproot::Driveable for Shell {
         true
     }
 
-    /// turnstone's app-specific verbs, reached when the shared grammar passes a
-    /// line through. The whole vocabulary now: parse the line with turnstone's own
-    /// parser and run it against the Shell via `run_scenario_step`. An unknown
-    /// verb fails loudly (parse returns Err), never a silent skip.
     fn app_step(&mut self, line: &str) -> Result<(), String> {
         if let Some(fields) = line.strip_prefix("wait-coop ") {
             self.pending_coop_wait = Some(PendingCoopWait::new(fields)?);
@@ -84,8 +70,6 @@ impl taproot::Driveable for Shell {
             if targets.len() != 1 {
                 return Err("inline target is absent, ambiguous or unsupported".into());
             }
-            // Scenario steps observe and dispatch synchronously on the UI
-            // thread. The frame still checks the current control and owner.
             return self
                 .apply_frame_a11y(slot, &targets[0], action)
                 .then_some(())
@@ -196,7 +180,6 @@ impl taproot::Driveable for Shell {
 }
 
 impl Shell {
-    /// Run a mod project scenario verb: act, or copy a file over a component.
     fn run_mod_verb(&mut self, verb: crate::scenario::mod_verbs::ModVerb) -> Result<(), String> {
         use crate::scenario::mod_verbs::ModVerb;
         match verb {
@@ -233,7 +216,6 @@ impl Shell {
         Ok(())
     }
 
-    /// Run a command pack scenario verb: act, or edit a file the pack reads.
     fn run_pack_verb(&mut self, verb: crate::scenario::pack_verbs::PackVerb) -> Result<(), String> {
         use crate::scenario::pack_verbs::PackVerb;
         match verb {

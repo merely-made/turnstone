@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Compose the frame's already-rasterized layers into an owned `COPY_SRC`
-/// target, read the pixels back, and encode a PNG at `path`. Composes the same
-/// layer list, each at its own placement, that the presented frame did, so the
-/// receipt matches what was shown (occlusion and all).
 pub(in super::super) fn capture_composed(
     host: &SurfaceHost,
     layers: &[CompositeLayer],

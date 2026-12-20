@@ -1,4 +1,3 @@
-# A loopback source and the enabled pack parser are supplied by the runner.
 settle 30
 key escape
 open ${TURNSTONE_PACK_FIXTURE}

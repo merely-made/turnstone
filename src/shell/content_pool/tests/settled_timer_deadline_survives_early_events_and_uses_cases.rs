@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -45,8 +42,6 @@ fn settled_timer_turn_mutates_its_actual_receiver_and_queues_only_current_visibl
             self.0.load(Ordering::Relaxed) as f64
         }
     }
-    // A hosted timer contract model. This verifies host scheduling and
-    // receiver custody, not conformance of any optional JS interpreter.
     struct Timer {
         now: f64,
         fired: bool,
@@ -148,7 +143,6 @@ fn settled_timer_turn_mutates_its_actual_receiver_and_queues_only_current_visibl
         schedule.deadline(start).is_some(),
         "settled timer still owns a wake"
     );
-    // A station move transfers the same timer receiver's paint admission.
     visible.window = 9;
     pool.set_placements([(1, visible)]);
     let deadline = start + std::time::Duration::from_secs(1);

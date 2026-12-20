@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use pelt_core::{PeltController, PeltControllerConfig};
 fn page(address: &str, engine: &str, body: &str) -> PeltController<netrender::Scene> {

@@ -1,10 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The pane's rows as plain text, for the observe snapshot and `assert row`:
-/// what a person reads off the pane, without rendering it.
 pub fn arrange_rows(app: &App) -> Vec<String> {
     let choice = Choice::of(app);
     let label = |catalog: &[(&str, &str)], id: &str| -> String {

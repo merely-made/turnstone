@@ -1,12 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl App {
-    /// Overview with `section` in view (D15: `Ctrl+J` is Overview at
-    /// Downloads). Reuses an Overview in the active space that composes the
-    /// section; otherwise summons one, whose default composition is Downloads.
     pub(in super::super) fn show_overview_section(&mut self, section: &'static str) -> Vec<Effect> {
         let composes = |content: &PaneContent| {
             matches!(content, PaneContent::Gloss(cfg) if cfg.sections.iter().any(|id| id == section))
@@ -34,7 +28,6 @@ impl App {
         effects
     }
 
-    /// The section `pane` should scroll to; it stays pending until cleared.
     pub(crate) fn section_reveal(&self, pane: PaneId) -> Option<&'static str> {
         self.section_reveal
             .and_then(|(target, section)| (target == pane).then_some(section))

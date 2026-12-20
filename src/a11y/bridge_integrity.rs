@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::collections::HashSet;
 
@@ -140,11 +137,6 @@ fn diagnostic_gloss_rows_attach_without_routes_and_retire_after_removal() {
     );
 }
 
-/// UIA stops traversal at a node whose children reference an id absent
-/// from the pushed tree, which reads to a person as "nothing after that
-/// when I hit down arrow". The in-process assert-a11y walk never caught
-/// this because it iterates the flat node list rather than following
-/// children.
 #[test]
 fn the_pushed_tree_has_no_dangling_children_and_no_duplicate_ids() {
     let app = App::test_stub();

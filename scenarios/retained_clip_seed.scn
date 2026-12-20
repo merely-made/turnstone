@@ -1,5 +1,3 @@
-# Receiver-only admission through the ordinary host Action/effect path.
-# Package producers have exited before this scenario starts.
 settle 20
 key escape
 assert snap network-offline == true

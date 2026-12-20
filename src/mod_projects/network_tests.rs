@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A granted mod on the network, over a wire the test holds: which sites it reaches,
-//! what a request carries, and what the window can do while a site is slow. `net.wasm`
-//! is document-host's own fixture guest; its `fetch` turn writes the answer into the
-//! document's first text node.
-
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -19,11 +11,9 @@ use netrender::Scene;
 const MOD: &str = "notes-mod";
 const SITES: &str = "\"allowed.test\", \"*.wild.test\"";
 
-/// A wire that records each request and answers by path.
 #[derive(Default)]
 struct Wire {
     seen: Mutex<Vec<netfetcher::WireRequest>>,
-    /// Requests whose answer was given up on before it came.
     dropped: Arc<AtomicUsize>,
 }
 
@@ -76,7 +66,6 @@ fn manifest(dir: &Path, sites: &str) {
     std::fs::write(dir.join(PROJECTS_DIR).join(MOD).join("mod.toml"), text).unwrap();
 }
 
-/// The net fixture, granted and attached to its document over `wire`.
 fn granted(wire: &Arc<Wire>, limits: ResourceFetchPolicy) -> (Arc<ModProjectHost>, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
     let host = Arc::new(ModProjectHost::open(dir.path()));
@@ -95,7 +84,6 @@ fn installed(host: &ModProjectHost, dir: &Path) {
     )
     .unwrap();
     manifest(dir, SITES);
-    // The manifest is read at a reload, which the missing grant then refuses.
     host.reload(MOD).unwrap_err();
     host.set_grant(MOD, "network", true).unwrap();
     host.reload(MOD).unwrap();
@@ -116,7 +104,6 @@ fn a_granted_mod_fetches_from_a_site_its_manifest_names_without_credentials() {
     let line = host.turn_blocking(MOD, "fetch", "https://allowed.test/plain").unwrap();
     assert_eq!(line, "turn fetch: applied, rev 1");
     assert_eq!(text(&host), "#text \"body of /plain\"");
-    // The answer set a cookie. The next request to the same site does not carry it.
     host.turn_blocking(MOD, "fetch", "https://deep.wild.test/again").unwrap();
     host.turn_blocking(MOD, "fetch", "https://allowed.test/again").unwrap();
     assert_eq!(lock(&wire.seen).len(), 3);
@@ -125,7 +112,6 @@ fn a_granted_mod_fetches_from_a_site_its_manifest_names_without_credentials() {
             assert!(!matches!(name.as_str(), "cookie" | "authorization" | "referer"), "{name}");
         }
     }
-    // An error page is the mod's to read, not a failure.
     host.turn_blocking(MOD, "fetch", "https://allowed.test/missing").unwrap();
     assert_eq!(text(&host), "#text \"nothing here\"");
 }
@@ -150,7 +136,6 @@ fn another_site_is_refused_before_the_wire_and_so_is_a_redirect_to_one() {
     let line = host.turn_blocking(MOD, "fetch", "https://allowed.test/away").unwrap();
     assert!(line.contains("redirects to elsewhere.test"), "{line}");
     assert_eq!(wire.urls(), ["https://allowed.test/away"], "the other site heard nothing");
-    // One between two named sites is followed.
     let line = host.turn_blocking(MOD, "fetch", "https://allowed.test/near").unwrap();
     assert_eq!(line, "turn fetch: applied, rev 1");
     assert_eq!(text(&host), "#text \"body of /plain\"");
@@ -174,14 +159,12 @@ fn the_browsers_size_and_time_limits_hold() {
     assert_eq!(wire.dropped.load(Ordering::SeqCst), 1, "the request was given up");
 }
 
-/// The ends of turns begun with [`ModProjectHost::turn`].
 fn ends(host: &ModProjectHost) -> mpsc::Receiver<TurnEnd> {
     let (tx, rx) = mpsc::channel();
     host.on_turn(Box::new(move |end| tx.send(end).unwrap()));
     rx
 }
 
-/// Wait until the wire has `n` requests: the turn is standing at its fetch.
 fn until_asked(wire: &Wire, n: usize) {
     let started = Instant::now();
     while lock(&wire.seen).len() < n {
@@ -198,7 +181,6 @@ fn a_slow_site_holds_up_nothing_and_detaching_ends_the_fetch() {
     let started = Instant::now();
     host.turn(MOD, "fetch", "https://allowed.test/slow").unwrap();
     until_asked(&wire, 1);
-    // The calls the window makes while a turn runs.
     let row = host.listing().rows.remove(0);
     assert_eq!(row.status, "Attached, revision 0, running turn fetch");
     assert!(row.attached);
@@ -211,7 +193,6 @@ fn a_slow_site_holds_up_nothing_and_detaching_ends_the_fetch() {
     assert_eq!(host.listing().rows[0].status, "Not attached");
     assert!(started.elapsed() < Duration::from_secs(12), "nothing waited for the site");
 
-    // The turn ends unheard, and the mod can be attached and run again.
     while wire.dropped.load(Ordering::SeqCst) == 0 {
         assert!(started.elapsed() < Duration::from_secs(12), "the fetch outlived its mod");
         std::thread::sleep(Duration::from_millis(5));
@@ -240,7 +221,6 @@ fn revoking_the_network_ends_a_fetch_under_way_and_refuses_the_next() {
     let line = host.turn_blocking(MOD, "fetch", "https://allowed.test/plain").unwrap();
     assert!(line.contains("network access has ended"), "{line}");
     assert_eq!(wire.urls().len(), 1);
-    // The rest of the mod goes on.
     assert_eq!(host.turn_blocking(MOD, "set", "On").unwrap(), "turn set: applied, rev 1");
 }
 
@@ -249,14 +229,12 @@ fn a_grant_covers_the_sites_it_was_given_for() {
     let wire = Arc::new(Wire::default());
     let (host, dir) = granted(&wire, limits());
     assert_eq!(host.listing().rows[0].sites, ["allowed.test", "*.wild.test"]);
-    // It outlasts a restart, and a manifest that names fewer sites.
     let again = ModProjectHost::open(dir.path());
     assert_eq!(again.listing().rows[0].capabilities, [("network".to_string(), true)]);
     manifest(dir.path(), "\"allowed.test\"");
     host.reload(MOD).unwrap();
     let line = host.turn_blocking(MOD, "fetch", "https://a.wild.test/plain").unwrap();
     assert!(line.contains("outside this script's net origins"), "{line}");
-    // A site the user was not shown ends it, at a reload and at a start.
     manifest(dir.path(), "\"allowed.test\", \"new.test\"");
     let why = host.reload(MOD).unwrap_err();
     assert!(why.contains("import mere:script/net is not granted"), "{why}");
@@ -332,7 +310,6 @@ fn a_page_mod_fetches_on_a_worker_and_the_page_changes_only_at_the_replay() {
     assert!(line.starts_with("turn fetch: applied, rev 1, page restyled "), "{line}");
     assert_eq!(heading(session.as_ref()), "body of /plain");
 
-    // The page goes away during the next one: its end is not heard.
     host.turn(MOD, "fetch", "https://allowed.test/slow").unwrap();
     until_asked(&wire, 2);
     assert_eq!(host.page_binding(MOD), Some(binding));

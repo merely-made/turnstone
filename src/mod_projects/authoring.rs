@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The authoring loop (mod projects MP6; D9, D29 to D32). The folder is the
-//! protocol: anything may edit it. A pass snapshots the project's text files into
-//! `last-good/`; the row diffs the folder against that snapshot and counts the
-//! files that moved. Rollback puts `last-good.wasm` back over the component and
-//! reloads through the pin; every edited file stays as it is.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -14,27 +5,20 @@ use similar::{ChangeTag, TextDiff};
 
 use super::{LAST_GOOD, ModProjectHost, Project, State, lock};
 
-/// The snapshot directory a pass writes beside `last-good.wasm`.
 pub(super) const SNAPSHOT: &str = "last-good";
-/// Diff lines the row carries; the rest are counted.
 const DIFF_LINES: usize = 10;
 const ROOT_FILES: [&str; 2] = ["mod.toml", "Cargo.toml"];
 const ROOT_DIRS: [&str; 2] = ["src", "fixtures"];
 
-/// What changed in a project folder since its last pass.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Changes {
     pub files: Vec<String>,
-    /// `name: -old` and `name: +new` lines, at most [`DIFF_LINES`].
     pub diff: Vec<String>,
-    /// Diff lines past the cap.
     pub more: usize,
-    /// Whether the component's bytes differ from `last-good.wasm`.
     pub wasm_differs: bool,
 }
 
 impl Changes {
-    /// The row's count line (D32); the diff names the files.
     pub fn words(&self) -> String {
         let n = self.files.len();
         format!(
@@ -43,7 +27,6 @@ impl Changes {
         )
     }
 
-    /// Whether the component is the one that passed (D29).
     pub fn component_words(&self) -> &'static str {
         if self.wasm_differs {
             "component.wasm differs from last-good.wasm"
@@ -79,13 +62,10 @@ fn walk(base: &Path, rel: &str, out: &mut BTreeMap<String, String>) {
     }
 }
 
-/// Text with CRLF read as LF, so a line-ending change alone is no edit.
 fn normalise(text: &str) -> String {
     text.lines().collect::<Vec<_>>().join("\n")
 }
 
-/// The project's text files under `base`, line endings normalised to LF: `mod.toml`, `Cargo.toml`, the
-/// document, and everything in `src/` and `fixtures/`.
 fn gather(base: &Path, document: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for name in ROOT_FILES.iter().copied().chain([document]) {
@@ -99,7 +79,6 @@ fn gather(base: &Path, document: &str) -> BTreeMap<String, String> {
     out
 }
 
-/// The document's path relative to the project folder, `/` separated.
 fn document_name(p: &Project) -> String {
     p.document.strip_prefix(&p.root).map_or_else(
         |_| "document.txt".into(),
@@ -107,7 +86,6 @@ fn document_name(p: &Project) -> String {
     )
 }
 
-/// Replace `last-good/` with the project's text files as they are now.
 pub(super) fn snapshot(p: &Project) {
     let dir = p.root.join(SNAPSHOT);
     let write = || -> std::io::Result<()> {
@@ -134,7 +112,6 @@ fn marked(name: &str, tag: char, text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The folder against its last pass; `None` before the first pass.
 pub(super) fn scan(p: &Project) -> Option<Changes> {
     let snap = p.root.join(SNAPSHOT);
     if !snap.is_dir() {
@@ -187,17 +164,12 @@ pub(super) fn scan(p: &Project) -> Option<Changes> {
 }
 
 impl ModProjectHost {
-    /// Scan every project's folder against its last pass (D32): on pane open and
-    /// after each action. Nothing watches the folder.
     pub fn refresh_changes(&self) {
         for p in lock(&self.state).projects.values_mut() {
             p.changes = scan(p);
         }
     }
 
-    /// Put `last-good.wasm` back over the component and reload through the pin
-    /// as Reload does; sources stay as edited (D30, D31). A page attachment must
-    /// detach first.
     pub fn rollback(&self, id: &str) -> Result<String, String> {
         self.with(id, |p, state| self.rollback_in(id, p, state))
     }

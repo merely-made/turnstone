@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Lossless admission of the former live station authority. Unsupported
-//! container forms refuse before either layout or host custody changes.
 use super::workspace_bridge::OuterWorkspace;
 use super::{LayoutNode, PaneContent, SpaceBlueprint};
 use workbench::{FloatingTile, TabStack, TileBranch, TileTree, Workspace};

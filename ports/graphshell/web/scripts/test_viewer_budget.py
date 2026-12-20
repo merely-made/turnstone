@@ -1,11 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""The delivery gate must reject incompressible oversized payloads."""
-
 import importlib.util
 from pathlib import Path
 import random
@@ -39,8 +31,6 @@ class DeliveryBudget(unittest.TestCase):
 
     def test_the_viewer_ships_one_artifact_and_webgpu_is_only_an_opt_in_comparison(self):
         self.assertEqual(set(builder.ARTIFACTS), {"webgl2"})
-        # Classic Vello reaches the artifact only through the WebGPU route or the
-        # full product; the build turns default features off.
         for classic in ("presentation-webgpu", "product"):
             self.assertNotIn(classic, builder.ARTIFACTS["webgl2"])
         self.assertEqual(set(builder.WEBGPU_COMPARISON), {"webgpu"})

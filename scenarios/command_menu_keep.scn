@@ -1,9 +1,3 @@
-# Scenograph C2 headed check, run 1 of 2 (FRESH profile): the `>` lane reads
-# through Cambium's menu session and command set. Search reaches a command
-# that is not kept, and Ctrl+D keeps it. A default (the catalogue's "Fit to
-# view") is dropped the same way. The choices are stored by id: a host-owned
-# command by its label, a shared verb by its catalogue id. Run 2
-# (command_menu_keep_restart.scn) reopens the same TURNSTONE_ROOT.
 settle 30
 key escape
 

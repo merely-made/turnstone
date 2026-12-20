@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Prepare through the same host boundary used by ordinary SpawnContent.
 pub(super) fn prepare_content_controller(
     app: &crate::app::App,
     node: uuid::Uuid,
@@ -49,7 +45,6 @@ pub(super) fn prepare_content_controller(
             .with_content_type(document.content_type);
     } else if let Some(document) = fetched {
         spawn = spawn.with_body(document.body);
-        // A mod parser reads the bytes as received (mod projects D40).
         if engine_id == crate::mod_parser::ENGINE_ID {
             spawn = spawn.with_body_bytes(document.bytes);
         }

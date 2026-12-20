@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SurfaceEngine for TurnstoneScryEngine {
@@ -27,7 +24,6 @@ impl SurfaceEngine for TurnstoneScryEngine {
         let prompts = scrying_engine::webview2::WebViewPrompts::new(&producer.borrow());
         let input = SharedNativeProducer::new(producer.clone());
         let input_navigation = shared_native_producer_new::InputNavigation::listen(&input)?;
-        // Authenticate the first navigation through the same handlers as reload.
         producer
             .borrow()
             .load_url(&request.url)

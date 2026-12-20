@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use accesskit::{NodeId, Role, TreeUpdate};
 use std::collections::{HashMap, HashSet};
 use uxtree::envelope::TreeAddress;
@@ -12,8 +9,6 @@ pub(super) fn protected_nodes(tree: &TreeUpdate) -> HashSet<NodeId> {
         .collect()
 }
 
-/// Turnstone's password policy protects the node and all of its descendants.
-/// Evaluate the policy using structure alone, including children across grafts.
 pub(crate) fn protected_addresses(forest: &[TreeUpdate]) -> HashSet<TreeAddress> {
     let roots: HashMap<_, _> = forest
         .iter()

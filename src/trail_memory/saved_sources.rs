@@ -1,18 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Exact-id backend for the app-owned saved-source projection.
-
 use crate::saved_sources::{Admission, Content, Entry, Target};
 use eidetic::ManifestId;
 use muniment::FjallStore;
 
-/// Load each supplied live-facet admission independently. Repeated references
-/// remain separate entries with their original occurrence positions; the
-/// search projection decides when identities are deduplicated.
 pub(super) fn load(store: &mut dyn eidetic::Store, admissions: &[Admission]) -> Vec<Entry> {
     admissions
         .iter()
@@ -31,7 +20,6 @@ pub(super) fn load(store: &mut dyn eidetic::Store, admissions: &[Admission]) -> 
         .collect()
 }
 
-/// Bound the accumulated corpus while reading one admitted capture at a time.
 pub(super) fn load_with_sealed_bounded(
     store: &mut dyn eidetic::Store,
     mut sealed: Option<&mut dyn eidetic::Store>,
@@ -111,7 +99,6 @@ pub(super) fn resolve_with_sealed(
     Ok(content)
 }
 
-/// Resolve an evidence open against one ledger shared by both storage owners.
 pub(super) fn resolve_with_budget(
     store: &FjallStore,
     sealed: Option<&FjallStore>,
@@ -134,8 +121,6 @@ pub(super) fn resolve_with_budget(
     )
 }
 
-/// Resolve one result against its exact admission and canonical-text version.
-/// A stale/wrong target is refused before it can produce a reader document.
 pub(super) fn resolve(
     store: &mut dyn eidetic::Store,
     admission: &Admission,

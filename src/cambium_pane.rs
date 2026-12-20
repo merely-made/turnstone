@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The cambium seam: a cambium view rendered into a turnstone pane surface, and
-//! the pane's pointer events routed back into it. Rung 5 slice D, the toolkit
-//! adoption.
-//!
-//! cambium builds a `ScriptedDom` — the exact type turnstone's chrome already lays
-//! out through Livery/Buckram into a paint list — so a cambium view drops into the
-//! compose-at-surface-rect seam slice A built. A `GenetAppRunner` holds the view's
-//! state and renders it into a `DomHandle`; turnstone composites that DOM, and
-//! routes a pane-local click back through retained Livery hit testing into
-//! `dispatch_click`, which returns the Actions the view emitted. Those lower
-//! through turnstone's ordinary spine — the same path a keypress takes.
-//!
-//! That round trip (render -> composite -> hit-test -> dispatch -> Action) is the
-//! general pane-event path every cambium pane reuses; the Roster's `data_grid` is
-//! its first consumer. Turnstone is cambium's first pixel host, so this integration
-//! is new: the catalog example is a headless acceptance test.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -47,9 +24,6 @@ mod tabs;
 const TABLE_TAB: usize = 4;
 const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Subgraphs", "Fields", "Table"];
 
-/// The Roster pane's state: the tab strip, the flat node rows, and the pane
-/// size — the height the grid virtualizes against, and both dimensions for the
-/// pane's own backdrop.
 struct RosterState {
     binding: crate::pane_binding::BindingViewState,
     tabs: TabStrip,
@@ -58,33 +32,23 @@ struct RosterState {
     fields: Vec<RosterFieldGridRow>,
     source: Option<RosterGraphSource>,
     projection: projection::RosterProjection,
-    /// Header-click sort keys, by tab index (Nodes, Links, Subgraphs, Fields).
     sorts: [sort::TabSort; 4],
     viewport_w: f32,
     viewport_h: f32,
 }
 
-/// What a Roster grid interaction produces. The shell lowers `Navigate` as
-/// `Action::OpenAddress`, so a grid click reaches the graph through the same
-/// spine as a keypress.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RosterAction {
     Binding(crate::pane_binding::BindingIntent),
     Navigate(String),
 }
 
-// Opt `RosterAction` into cambium's bubbling-action marker, so an `on_click`
-// handler may return it directly (the blanket `OptionalAction<A>` impl). Without
-// the marker only `()` handlers compile — cambium seals this deliberately, so an
-// app names the types it bubbles.
 impl cambium::Action for RosterAction {}
 
 type RosterView = Box<dyn AnyView<RosterState, RosterAction, GenetCtx, GenetElement>>;
 type RosterRunner =
     GenetAppRunner<RosterState, fn(&RosterState) -> RosterView, RosterView, RosterAction>;
 
-/// Two columns: the node's display name and its address, scaled to fit the
-/// live pane width so narrow tool columns do not overhang off the right edge.
 fn roster_spec(viewport_w: f32) -> GridSpec {
     let (node_w, address_w) = if viewport_w.is_finite() && viewport_w > 160.0 {
         let node_w = (viewport_w * 0.40).floor().max(88.0);
@@ -104,10 +68,6 @@ fn roster_spec(viewport_w: f32) -> GridSpec {
     }
 }
 
-/// The Roster pane: a tab strip over the active tab's view. The strip is
-/// cambium's (consumer-pulled by this pane), lensed onto our `tabs` field; the
-/// Nodes tab follows addresses; the Table tab reads the same graph through a
-/// sortable projection.
 fn roster_pane(state: &RosterState) -> RosterView {
     let strip = lens(
         |tabs: &mut TabStrip| tab_strip::<RosterAction>(tabs, &ROSTER_TABS),
@@ -137,11 +97,6 @@ fn roster_pane(state: &RosterState) -> RosterView {
         },
         _ => roster_grid(state),
     };
-    // The pane paints its own backdrop at the pane's full size. A tab whose body
-    // is text-sized (an empty state) covers only a few rows of pixels, and what
-    // sits under a pane is not the pane's colour — so without this the bare gap
-    // shows through. Geometry inline, per the sheet contract; the colour is the
-    // host sheet's `.pane`, the same one the hand-DOM panes wear.
     Box::new(
         el::<_, RosterState, RosterAction>(
             "div",
@@ -166,9 +121,6 @@ fn roster_pane(state: &RosterState) -> RosterView {
     )
 }
 
-/// The Nodes tab: the graph's node manifest as a grid. Cells own their text and
-/// their target url (cambium's runner retains the view, so a cell cannot borrow
-/// `state`); a click on either column emits `Navigate` for that row.
 fn roster_grid(state: &RosterState) -> RosterView {
     let keys = &state.sorts[0];
     let order = sort::order(keys, &sort::NODE_FIELDS, state.rows.len(), |row, col| {
@@ -188,13 +140,6 @@ fn roster_grid(state: &RosterState) -> RosterView {
                 Some(r) => (r.url.clone(), r.url.clone()),
                 None => (String::new(), String::new()),
             };
-            // `roster-cell` is the taproot hit target: a stable class whose
-            // direct child text is the cell's, so `click-row` resolves a grid
-            // row the same way it resolves a Trail `list-row`. A block `div`
-            // (not an inline `span`) so it has a box `absolute_rect` resolves AND
-            // fills the cell width, so the resolved centre lands on the
-            // clickable rather than in empty space past short text. No sheet rule
-            // — `.grid-cell` already styles it; this class is targeting only.
             Box::new(on_click(
                 el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell"),
                 move |_state: &mut RosterState, _click: PointerClick| {
@@ -214,10 +159,6 @@ fn roster_grid(state: &RosterState) -> RosterView {
     )
 }
 
-/// The pane-local y at the centre of grid row `idx` — below the tab strip and
-/// the grid's sticky header. A test helper now that `click-row` resolves off the
-/// DOM through taproot (`grid_dom_is_hit_testable` uses it to aim a probe
-/// click at a known row); kept because it pins the grid's row math to the layout.
 pub fn grid_row_center_y(idx: usize) -> f32 {
     let spec = roster_spec(0.0);
     crate::ui::TABLIST_HEIGHT
@@ -226,24 +167,15 @@ pub fn grid_row_center_y(idx: usize) -> f32 {
         + spec.row_height / 2.0
 }
 
-/// The label of Roster tab `idx`, clamped. The observation rendering of
-/// `App::roster_tab`, which is an index because the strip's selection is.
 pub fn tab_label(idx: usize) -> &'static str {
     ROSTER_TABS[idx.min(ROSTER_TABS.len() - 1)]
 }
 
-/// The Roster pane's cambium grid: a retained runner over the node rows. Held by
-/// the shell (the runner is `!Send`, like the content sessions) so its state and
-/// DOM persist between the frame that draws it and the click that hits it.
 pub struct RosterGrid {
     dom: DomHandle,
     runner: RosterRunner,
     scroll: crate::ui::PaneScroll,
-    /// Kept across frames. Rebuilding a layout per paint re-cascaded and
-    /// re-shaped the whole pane to draw an unchanged screen; see
-    /// [`crate::ui::RetainedLayout`] for the measurement.
     layout: crate::ui::RetainedLayout,
-    // Drop the runner and its widget resources before final mount custody.
     mount: Option<cambium::RetainedMount>,
 }
 
@@ -349,9 +281,6 @@ impl RosterGrid {
         }
     }
 
-    /// Refresh the grid from graph truth and the pane's size. Rebuilds the view
-    /// (and its DOM) through the runner. The size is the whole pane; the grid
-    /// virtualizes against what the tab strip leaves it.
     pub fn sync(&mut self, app: &App, pane_id: crate::panes::PaneId, pane_w: f32, pane_h: f32) {
         let data = roster_data_for_pane(app, pane_id);
         self.runner.update(|state| {
@@ -366,15 +295,11 @@ impl RosterGrid {
         });
     }
 
-    /// Which tab is active, and its label.
     pub fn selected_tab(&self) -> (usize, &'static str) {
         let i = self.runner.state().tabs.selected;
         (i, ROSTER_TABS[i.min(ROSTER_TABS.len() - 1)])
     }
 
-    /// Resolve a selector to a point within this pane's DOM at window rect
-    /// `rect` (`[x, y, w, h]`), using this pane's retained semantics and
-    /// geometry. Returns the window-space centre of the first visible match.
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {
         if !sel.matches_surface("roster") {
             return None;
@@ -385,14 +310,10 @@ impl RosterGrid {
             .map(|(x, y)| (rect[0] + x, rect[1] + y))
     }
 
-    /// Borrow this pane's DOM for the shared driver's `with_surfaces`. The Ref
-    /// guard lives for the caller's scope, which is why the trait hands surfaces
-    /// to a visitor rather than returning them.
     pub fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.dom.borrow()
     }
 
-    /// The grid's scene at the pane's size, under the host's cambium sheet.
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);
         self.layout.scene_scrolled(
@@ -404,7 +325,6 @@ impl RosterGrid {
         )
     }
 
-    /// Wheel delta from the shell.
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         let state = self.runner.state();
         if state.tabs.selected == TABLE_TAB && state.projection.table.is_some() {
@@ -418,14 +338,10 @@ impl RosterGrid {
         }
     }
 
-    /// Whether the overlay bars still need repainting as they fade.
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
     }
 
-    /// Route a click at pane-local `(x, y)` into the view: lay the DOM out at the
-    /// pane's size, hit-test the point to a DOM node, and dispatch. Returns the
-    /// Actions the view emitted (empty when the point hit nothing interactive).
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<RosterAction> {
         let hit = self.layout.hit_test_scrolled(
             &mut self.dom.borrow_mut(),
@@ -436,7 +352,6 @@ impl RosterGrid {
             y,
             &self.scroll,
         );
-        // The borrow is dropped: dispatch rebuilds the view into the same DOM.
         let actions = match hit {
             Some(node) => self.runner.dispatch_click(node, PointerClick::at((x, y))),
             None => Vec::new(),

@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::App;
 use crate::action::Effect;
 use crate::research_records::{Binding, Job, JobResult, PendingChoice, SavedResultChoice};

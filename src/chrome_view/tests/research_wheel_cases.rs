@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use eidetic::models::recall::RetainedSourceText;
 use eidetic_search::compare::{ComparisonRelationship, ComparisonSettings, compare};

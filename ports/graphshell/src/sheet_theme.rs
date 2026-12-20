@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! The one mapping from a surface theme to the sheet painter's roles.
-//!
-//! `sheet-leaf` paints a guest's vector sheet in three roles and names no theme; every pane
-//! that paints one (the block pane, the Mod viewer) takes its colours from here, so a web page
-//! and a native window read one mapping (mod projects D50).
-
 pub use sheet_leaf::surface_theme::{from_surface, ground_of, surface_of};
 
 #[cfg(all(test, feature = "web"))]
@@ -37,8 +26,6 @@ mod tests {
 
     #[test]
     fn text_in_the_ink_and_accent_roles_meets_aa_on_every_theme_and_mode() {
-        // The guest paints chord symbols and bar numbers in Role::Ink (and the selected event's
-        // in Role::Accent). Whatever the host maps those roles to must read against the pane.
         let appearance = crate::appearance::Appearance::default();
         let mut worst = (f32::MAX, String::new());
         let mut checked = 0;

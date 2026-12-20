@@ -1,18 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-// Writer and follower roles of the extension page, on a fake clock with a fake
-// Web Lock manager and BroadcastChannel shared by every page in the "browser".
-// Each page runs the real source in its own context.
 const source = fs.readFileSync(new URL("../extension-profile.js", import.meta.url), "utf8")
-  .replace(/^import \{[^}]*\} from "\.\/extension-keep\.js";\s*$/m, "const prepareKeep = async () => ({ keys: [] }), pullKeep = async () => null, finishKeep = async () => ({ failed: false });") // handover never keeps text
+  .replace(/^import \{[^}]*\} from "\.\/extension-keep\.js";\s*$/m, "const prepareKeep = async () => ({ keys: [] }), pullKeep = async () => null, finishKeep = async () => ({ failed: false });")
   .replace(/^export \{[^}]*\};\s*$/m, "globalThis.api = { claimWriter };");
 assert.ok(source.includes("globalThis.api"), "the export line was rewritten");
 
@@ -25,7 +16,6 @@ const world = {
   grant(name, owner, callback) {
     const lock = { name };
     this.held.set(name, owner);
-    // A callback that returns a pending promise keeps the lock until the page goes.
     Promise.resolve(callback(lock)).then(() => this.held.delete(name));
   },
   release(owner) {
@@ -132,8 +122,6 @@ function openPage() {
   page.context = context;
   vm.runInContext(queueSource, context);
   vm.runInContext(source, context);
-  // A stand-in for the Rust app on this page: it admits each request id once
-  // and replays its answer afterwards, or stays silent when told to.
   page.app = { admitted: [], replayed: 0, silent: false, hold: false, held: [], replies: [], ledger: new Map() };
   const dispatch = (type, detail) => context.document.dispatchEvent(new context.CustomEvent(type, { detail }));
   context.document.addEventListener("graphshell-edit-admit", (event) => {
@@ -182,7 +170,6 @@ function fresh() {
   world.posted.length = 0; world.log.length = 0; world.reloadRequests = []; world.now = 0;
 }
 
-// The writer reloads itself: a polling follower must not take the lock first.
 fresh();
 let writer = openPage();
 assert.equal(await writer.claim(), "writer");
@@ -191,7 +178,7 @@ assert.equal(await follower.claim(), "follower");
 writer.unload();
 await settle();
 assert.ok(world.posted.includes("reloading"), "an unloading writer announces itself");
-await world.advance(2000); // the follower polls into the vacancy
+await world.advance(2000);
 assert.equal(follower.role(), "follower", "the follower holds off during the grace");
 const reloaded = openPage();
 assert.equal(await reloaded.claim(), "writer", "the reloaded page claims the lock first");
@@ -199,7 +186,6 @@ await world.advance(10000);
 assert.equal(follower.role(), "follower", "the follower stays a follower");
 assert.equal(reloaded.role(), "writer");
 
-// The writer closes and nothing claims: the follower takes over after the grace.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -212,7 +198,6 @@ assert.equal(follower.role(), "follower", "no takeover inside the grace");
 await world.advance(2100);
 assert.equal(follower.role(), "writer", "the follower takes over once the grace has passed");
 
-// "Edit here": a deliberate handover swaps the roles and announces no reload.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -230,7 +215,6 @@ assert.equal(await back.claim(), "follower", "the old writer returns following")
 
 const edits = (id) => world.log.filter((m) => m.type === "edit" && m.request?.id === id).length;
 
-// A follower's edit reaches the writer, is admitted once and answered.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -246,8 +230,6 @@ await world.advance(60000);
 assert.equal(edits("a"), 1, "an answered edit is never sent again");
 assert.equal(follower.app.replies.length, 1);
 
-// Duplicate delivery: the same id arriving again while it is stored, and again
-// after it was answered, is admitted once.
 writer.app.hold = true;
 follower.queue("b");
 await settle();
@@ -264,7 +246,6 @@ assert.equal(writer.app.admitted.filter((id) => id === "b").length, 1, "admitted
 assert.ok(writer.app.replayed >= 1, "a repeat is answered from the record, not applied");
 assert.equal(follower.app.replies.filter((r) => r.id === "b").length, 1, "the follower is told once");
 
-// A writer that hears the edit and never answers: one resend, then a refusal.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -283,13 +264,10 @@ assert.equal(edits("c"), 2, "sent once and once more");
 await world.advance(60000);
 assert.equal(edits("c"), 2);
 
-// The writer goes mid-request: the follower that takes over is sent the edit
-// again, once, and answers it. The first follower hears the answer.
 fresh();
 writer = openPage();
 await writer.claim();
 writer.app.silent = true;
-// The view that waits longest (opened first) takes the lock; the other queued the edit.
 const heir = openPage();
 await heir.claim();
 follower = openPage();
@@ -310,8 +288,6 @@ await world.advance(60000);
 assert.equal(edits("d"), 2);
 assert.ok(follower.app.replies.every((r) => r.status === "admitted"));
 
-// The submitting tab itself inherits the lock. Its old mount goes away;
-// the replacement must decide the original requests, including stale bases.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -350,7 +326,6 @@ assert.equal(world.channels.size, 1, "only the writer channel remains");
 follower.elements["#handover-dismiss"].handlers.click();
 assert.equal(results.hidden, true);
 
-// An unanswered edit cannot stay pending forever if the remount fails.
 fresh();
 writer = openPage();
 await writer.claim();
@@ -368,7 +343,6 @@ assert.equal(follower.app.replies[0].status, "refused");
 assert.match(follower.elements["#handover-results"].textContent, /No answer/);
 assert.equal(world.channels.size, 1);
 
-// A writer admitting an edit does not hand over until it has answered.
 fresh();
 writer = openPage();
 await writer.claim();

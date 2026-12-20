@@ -1,16 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native NomadNet page access and the captured Micron presentation projection.
-//!
-//! A NomadNet address is deliberately not a URL. It keeps the user-facing
-//! Reticulum spelling, `destinationhex:/page/path`, and asks Retinue to learn
-//! the peer identity by a path request before opening the resource link.
-//! Retinue is linked only by the `nomadnet` feature; address handling and the
-//! Micron projection are always built.
-
 #[cfg(not(feature = "nomadnet"))]
 use std::collections::BTreeMap;
 
@@ -30,10 +17,8 @@ pub use link::{
     submit_form_on_interface_with_policy,
 };
 
-/// Stable engine id for Turnstone's retained Micron view.
 pub const ENGINE_ID: &str = nematic::ENGINE_MICRON;
 
-/// An ordinary NomadNet destination and its opaque absolute page path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NomadNetAddress {
     destination: [u8; 16],
@@ -57,7 +42,6 @@ impl NomadNetAddress {
     }
 }
 
-/// Parse only the native `destinationhex:/absolute/path` spelling.
 pub fn parse_address(address: &str) -> Option<NomadNetAddress> {
     let (destination, path) = address.split_once(':')?;
     if destination.len() != 32
@@ -89,7 +73,6 @@ fn hex_value(byte: u8) -> Option<u8> {
     }
 }
 
-/// Whether an address belongs to the captured Micron lane.
 pub fn is_micron_address(address: &str) -> bool {
     parse_address(address).is_some()
         || address.starts_with("file://")
@@ -106,7 +89,6 @@ pub fn is_micron_address(address: &str) -> bool {
                 .ends_with(".micron")
 }
 
-/// Retained adapter from Nematic's source-preserving Micron engine to document-canvas.
 pub struct MicronSessionEngine {
     local_fetcher: LocalFetcher,
 }
@@ -125,10 +107,6 @@ impl Default for MicronSessionEngine {
     }
 }
 
-/// Native Micron rendering qualifies same-node links with the active
-/// destination. Any remaining alias has no node authority in this session.
-/// Keep its label visible, but remove the unresolved link before the retained
-/// session can offer it to the browser's generic URL resolver.
 fn refuse_unresolved_aliases(document: &mut EngineDocument) {
     let mut refused = false;
     for block in &mut document.blocks {
@@ -243,7 +221,6 @@ impl SessionEngine<Scene> for MicronSessionEngine {
     }
 }
 
-/// Why a build without the `nomadnet` feature refuses native page requests.
 #[cfg(not(feature = "nomadnet"))]
 const LINK_NOT_BUILT: &str =
     "NomadNet access is not built into this Turnstone (enable the `nomadnet` feature)";

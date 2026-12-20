@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The same Genet content input view in native and browser hosts.
 use super::*;
 use cambium::{GenetCtx, GenetElement, View, custom_leaf};
 pub fn content_view<State: 'static, Action: 'static>(
@@ -23,10 +16,6 @@ pub fn content_view<State: 'static, Action: 'static>(
     )
 }
 
-/// Fill the space allocated by a column host, after its header and status.
-/// The producer receives the actual layout size rather than a fixed minimum.
-/// Wheel input stays in this bounded reader, including at its limits. The
-/// fixed-size `content_view` remains available for hosts that want chaining.
 pub fn filling_content_view<State: 'static, Action: 'static>(
     key: u64,
     slot: Rc<RefCell<ContentSlot>>,
@@ -68,8 +57,6 @@ fn content_view_with_style<State: 'static, Action: 'static>(
                             )
                             .attr("style", style),
                         move |_: &mut State, click| {
-                            // The tile's activation click must not replace the
-                            // retained input target before pointer capture starts.
                             click.stop_propagation();
                         },
                     ),

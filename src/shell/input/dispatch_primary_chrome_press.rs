@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(in super::super) fn dispatch_primary_chrome_press(
@@ -35,7 +32,6 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::Tool(kind) => {
             Action::ToggleToolPane(crate::panes::PaneKindId::new(kind))
         },
-        // Downloads are a section of Overview, as `Ctrl+J` (D15).
         crate::chrome_view::ChromeIntent::Downloads => Action::ShowDownloads,
         crate::chrome_view::ChromeIntent::ResourceNeighborhood => Action::SummonPane(
             crate::panes::PaneKindId::new(crate::panes::kind::RESOURCE_NEIGHBORHOOD),

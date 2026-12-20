@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SurfaceProviderRegistry {
@@ -46,8 +43,6 @@ impl SurfaceProviderRegistry {
         self.register(Box::new(provider))
     }
 
-    /// Remove the provider of `pane_kind`; whether there was one. A pane of that kind that is
-    /// already open keeps its session, and a new one finds no provider (mod projects MP7c, D60).
     pub fn unregister(&mut self, pane_kind: &PaneKindId) -> bool {
         let before = self.providers.len();
         self.providers
@@ -83,7 +78,6 @@ impl SurfaceProviderRegistry {
             .map(|provider| provider.as_ref())
     }
 
-    /// Admit a provider with a fresh host-created `ScriptedDom` handle.
     pub fn admit(
         &self,
         pane_kind: &PaneKindId,

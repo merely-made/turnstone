@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The contributed branch of the ordered native drain, shared by delivery controls.
 pub(super) fn dispatch_contributed_action(
     app: &mut App,
     sessions: &mut crate::contributed_surface::ContributedSurfaceSessions,

@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Descriptor and user actions for one independently encrypted kept version.
 use std::path::PathBuf;
 
 use eidetic::Hash;
@@ -18,7 +14,6 @@ pub struct KeptVersionScope {
 }
 
 impl KeptVersionScope {
-    /// This is deliberately not the Moot's chat/graph group id or a reader id.
     pub(crate) fn group_id(self) -> [u8; 32] {
         let mut digest = blake3::Hasher::new();
         digest.update(b"turnstone.kept-version.group/v1\0");
@@ -37,8 +32,6 @@ pub(crate) fn review_destination(moot: PlaceId, person: [u8; 32]) -> String {
     )
 }
 
-/// File artifacts follow the same user-directed exchange as Place offers.
-/// No action publishes a clear archive or modifies an ordinary Place group.
 pub enum KeptVersionAction {
     ReviewAuthority {
         moot: PlaceId,

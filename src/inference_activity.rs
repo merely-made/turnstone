@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-//! Process-local counts of the inference client operations this host sends.
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[derive(Default)]
@@ -16,8 +13,6 @@ impl Counters {
             "route_attempts": self.routes.load(Ordering::Relaxed),
             "corpus_publications": self.publications.load(Ordering::Relaxed),
             "generation_requests": self.generations.load(Ordering::Relaxed),
-            // This client has no model-load request. A resident's own actions
-            // are outside these process-local counters and need separate proof.
             "resident_model_loads": null,
         })
     }

@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Check the article fixture's producer rasters before and after a 120px scroll.
-
-This is source-texture evidence, separate from OS compositor acceptance.
-Requires Pillow, already installed on the ThinkPad receiving host.
-"""
 import argparse
 import hashlib
 import json
@@ -11,9 +6,15 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+CLI_DESCRIPTION = """Check the article fixture's producer rasters before and after a 120px scroll.
+
+This is source-texture evidence, separate from OS compositor acceptance.
+Requires Pillow, already installed on the ThinkPad receiving host.
+"""
+
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=CLI_DESCRIPTION)
     parser.add_argument("receiving", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
@@ -47,8 +48,6 @@ def main():
     assert before.size == after.size
     width, height = before.size
     assert width > 256 and height > 120
-    # Check movement as well as fill. The article's centre must match the
-    # prior frame shifted upward, and must differ from the unscrolled image.
     box = (128, 0, width - 128, height - 120)
     shifted = before.crop((128, 120, width - 128, height))
     current = after.crop(box)

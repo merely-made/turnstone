@@ -1,5 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 
 impl RetainedLayout {
@@ -14,8 +12,6 @@ impl RetainedLayout {
         }
     }
 
-    /// Scroll `owner` so `target`'s top sits at its top, clamped to the content.
-    /// False when either node has no painted box yet.
     pub(crate) fn scroll_element_to(
         &mut self,
         dom: &ScriptedDom,
@@ -31,7 +27,6 @@ impl RetainedLayout {
         true
     }
 
-    /// Scroll an overflow owner in this pane, including an inline mount.
     pub(crate) fn scroll_element(&mut self, dom: &ScriptedDom, node: DomNodeId, dy: f32) -> bool {
         if let Some((layout, owner)) = self.inline_target() {
             return cambium_rootstock::WindowDom::new(dom, owner).contains(node)

@@ -1,4 +1,3 @@
-# Explicit copied facts, shared intents, ordinary rendered controls.
 settle 6
 click role:button Portable scenes
 settle 3

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -87,11 +84,6 @@ fn hidden_livery_animation_reaches_quiescence_without_redraw() {
     );
 }
 
-/// SC controller-level input over Turnstone's own engines: a host-history
-/// controller hands a Spartan prompt's submission up as a POST the
-/// submission conversation completes, and a link up as a navigation the
-/// graph places. Keyboard focus and Enter reach the page through the same
-/// neutral input, and nothing loads in place.
 #[test]
 fn a_document_controller_hands_links_and_submissions_up() {
     use inker::{
@@ -156,11 +148,6 @@ fn a_document_controller_hands_links_and_submissions_up() {
     assert_eq!(controller.address(), address, "nothing loads in place");
 }
 
-/// Gate 1 of the smolweb browser gap analysis: Turnstone's default route
-/// for a Gemini address must name a registered retained-session engine,
-/// and that engine must lower real gemtext into paint plus a clickable
-/// navigation target. The body is supplied at the spawn seam so the
-/// receipt is deterministic and does not depend on a public capsule.
 #[test]
 fn gemini_route_lands_in_a_live_nematic_session() {
     let engines = standard_content_engines();
@@ -214,9 +201,6 @@ fn gemini_route_lands_in_a_live_nematic_session() {
     );
 }
 
-/// Scroll is a complete retained-document lane, not a gemtext fallback:
-/// its shared route, remote fetcher and ScrollEngine must remain registered
-/// together in the product host.
 #[test]
 fn scroll_route_lands_in_a_live_nematic_session() {
     let engines = standard_content_engines();
@@ -388,26 +372,19 @@ fn reader_pin_uses_held_html_and_switching_back_restores_original_rendering() {
     );
 }
 
-/// The one-state-N-windows invariant (rung 7): two windows on one graph
-/// hold DISTINCT cameras over shared positions. Install/stash through the
-/// canvas's viewport seam keeps a pan in one lens out of the other.
 #[test]
 fn lens_viewports_stay_distinct() {
     let mut canvas = cartography::canvas::Canvas::with_sample_graph();
     canvas.resize(800, 600);
     let a = canvas.viewport();
-    // Drive "window B": install, pan, stash.
     canvas.set_viewport(a);
     canvas.wheel(0.0, 240.0);
     let b = canvas.viewport();
-    // Restore "window A".
     canvas.set_viewport(a);
     assert_ne!(a, b, "B's wheel moved B's viewport (inertia counts)");
     assert_eq!(canvas.viewport(), a, "A's viewport is untouched");
 }
 
-/// The drop decode: a real PNG round-trips to a data-URI; a non-image
-/// file declines (and so becomes a node instead of a sprite).
 #[test]
 fn dropped_files_classify_by_decodability() {
     let dir = std::env::temp_dir().join(format!("turnstone-drop-{}", uuid::Uuid::new_v4()));

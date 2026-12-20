@@ -1,5 +1,3 @@
-# Browser presentation fixture uses this same retained input path.
-# Loss/restoration, removal and readback assertions live in the outer fixture.
 assert snap ready == true
 click-node https://example.test/i2p-port
 settle 2

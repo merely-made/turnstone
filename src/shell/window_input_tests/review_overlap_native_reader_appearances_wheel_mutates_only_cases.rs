@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -141,9 +138,6 @@ fn review_overlap_native_reader_appearances_wheel_mutates_only_top_view() {
 
 #[test]
 fn a_scaled_window_delivers_producer_pointers_in_physical_local_pixels() {
-    // The pool places content in layout pixels and the host divides physical
-    // pointers once; the surface producer, which owns physical pixels,
-    // receives the same local point it did before windows composed at a scale.
     let mut f = CallerCaptureFixture::new(0, None);
     f.scale = 2.;
     f.sync(true);
@@ -308,7 +302,6 @@ fn review_primary_modal_rejection_cancels_before_shell_clear_without_later_up() 
             .collect::<Vec<_>>()
     };
     assert_eq!(phases(), vec![PointerPhase::Down, PointerPhase::Cancel]);
-    // No redraw/sync between rejection and actual terminal input.
     f.release(a, Left);
     assert_eq!(f.content.buttons[&0], PointerButtons::AUXILIARY);
     f.release(a, Middle);
@@ -380,7 +373,6 @@ fn review_primary_modal_rejection_preserves_real_lens_custody() {
             .collect::<Vec<_>>(),
         vec![PointerPhase::Down]
     );
-    // Release the rejected primary button without entering the lens receiver.
     assert!(
         native_mouse_input(
             &mut f.content.contents.pool,
@@ -453,8 +445,6 @@ fn review_native_interception_chrome_retires_before_action_and_drop() {
         &mut f,
         Some(crate::chrome_view::ChromeIntent::KeepNode(node))
     ));
-    // Actual KeepNode preserves the content focus; it must stay logically
-    // focused while the pressed gesture alone is retired.
     assert_eq!(
         f.content.app.focus,
         FocusTarget::Content {
@@ -473,7 +463,6 @@ fn review_native_interception_chrome_retires_before_action_and_drop() {
         ],
         "receiver Cancel precedes actual removal focus loss and producer Drop"
     );
-    // The same primary Chrome admission must not clear a Lens-owned mirror.
     let mut foreign = PrimaryPaneCaptureFixture {
         content: CallerCaptureFixture::new(1, None),
         capture: None,

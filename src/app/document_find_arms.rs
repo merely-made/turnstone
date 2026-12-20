@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::action::{DocumentFindDirection, DocumentFindModel, Effect};
 
 use super::App;
@@ -44,8 +38,6 @@ impl App {
         } else {
             Vec::new()
         };
-        // Action-row commits clear the visible omnibar before lowering the
-        // chosen Action. Clear its captured shell context here as well.
         self.shell.close_omnibar();
         if self.document_find.target != Some(target) {
             if let Some(previous) = self.document_find.target {

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use async_trait::async_trait;
 use eidetic::{Backend, WriteOp};
@@ -55,9 +52,6 @@ fn actor_fixture_custody() -> crate::trail_memory::SourceCustody {
     }
 }
 
-/// Fail immediately before or after one real write. The latter models a write
-/// that committed before its acknowledgement was lost. Real Fjall deposits
-/// remain behind for a fresh owner to reopen and retry.
 struct FaultStore {
     inner: FjallStore,
     writes: AtomicUsize,
@@ -106,8 +100,6 @@ impl Backend for FaultStore {
         self.inner.scan(start, end).await
     }
     async fn apply(&self, ops: &[WriteOp]) -> Result<(), StoreError> {
-        // The capture path currently uses individual put acknowledgements.
-        // Preserve the same prefix-failure instrument if it adopts a batch.
         for op in ops {
             match op {
                 WriteOp::Put { key, value } => self.put(key, value).await?,

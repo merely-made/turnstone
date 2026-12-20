@@ -1,8 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# SPDX-License-Identifier: MPL-2.0
-# Current product tree, fresh dedicated origin/profile, normal motion.
-# The browser harness also changes appearance, viewport and page binding.
-# Captures use the host's production composed-frame readback.
 assert snap ready == true
 assert snap nodes >= 1
 assert snap finite == true

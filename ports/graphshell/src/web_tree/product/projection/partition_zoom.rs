@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Partition zoom controls and the measured remainder in the spatial preview.
 use super::*;
 use sceno::{Footprint, PartitionForm, Rect, Region, Vec2};
 
@@ -83,7 +76,6 @@ impl<'a> PartitionView<'a> {
                 area / (f64::from(self.bounds.size.w) * f64::from(self.bounds.size.h))
             },
             PartitionForm::Rings => {
-                // The outer arc occupies the first half of a Partition sector.
                 let center = Vec2::new(
                     self.bounds.origin.x + self.bounds.size.w / 2.0,
                     self.bounds.origin.y + self.bounds.size.h / 2.0,

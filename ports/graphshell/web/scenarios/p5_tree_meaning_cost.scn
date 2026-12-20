@@ -1,9 +1,3 @@
-# Meaning's cost on the web (dynamics grammar plan, G2, F35): run per size
-# with ?nodes=<n>&seed=7, once as the page ships (the run sliced over frames)
-# and once with ?meaning_slice=0 (the run whole on one frame). Physics is
-# paused, so a window times the frame's own work and Meaning's: first a
-# baseline with nothing to run, then the frames across Kinds by meaning's
-# run, until it lands.
 assert snap ready == true
 click role:combobox Arrangement
 settle 1

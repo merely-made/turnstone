@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained recipient service for one private Knot handoff at a time.
-//!
-//! This owns the protocol-scoped reader key and its p2panda carrier. The pane
-//! only holds temporary input and projects a checked document. Active mDNS is
-//! attempted first; the sender's endpoint ticket is a direct-address fallback,
-//! never a relay configuration.
-
 use std::sync::{Arc, Mutex, mpsc};
 
 use knot::{
@@ -26,7 +13,6 @@ use crate::identity::RootIdentity;
 use crate::place::lanes::PlaceIdentity;
 use crate::publish_service::{PROFILE_ID, PROFILE_REVISION};
 
-/// Reader-visible outcome retained while the Shared Knot pane is open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SharedKnotSnapshot {
     pub status: String,
@@ -50,7 +36,6 @@ enum ReaderCommand {
     Open(String),
 }
 
-/// Shell-owned handle for local ticket import and private one-document reads.
 pub struct ActiveShareReaderService {
     commands: Option<tokio_mpsc::UnboundedSender<ReaderCommand>>,
     shutdown: Option<tokio::sync::oneshot::Sender<()>>,
@@ -59,8 +44,6 @@ pub struct ActiveShareReaderService {
 }
 
 impl ActiveShareReaderService {
-    /// Starts a stable reader key and an active-mDNS carrier from the profile
-    /// root. It does not require a local Knot authoring host.
     pub fn start(identity: Arc<RootIdentity>) -> Result<Self, String> {
         let (commands, receiver) = tokio_mpsc::unbounded_channel();
         let (shutdown, shutdown_receive) = tokio::sync::oneshot::channel();
@@ -117,8 +100,6 @@ impl ActiveShareReaderService {
             .clone()
     }
 
-    /// The pasted ticket stays only in the command and worker stack; it is
-    /// not serialized into the shell's retained layout or session state.
     pub fn open(&self, ticket: String) {
         if let Some(commands) = &self.commands {
             let _ = commands.send(ReaderCommand::Open(ticket));
@@ -128,9 +109,6 @@ impl ActiveShareReaderService {
 
 impl Drop for ActiveShareReaderService {
     fn drop(&mut self) {
-        // Closing the command sender lets the async owner close its carrier;
-        // joining makes that close complete before the shell drops its last
-        // service state.
         self.commands.take();
         if let Some(shutdown) = self.shutdown.take() {
             let _ = shutdown.send(());
@@ -148,7 +126,6 @@ async fn run(
     snapshot: Arc<Mutex<SharedKnotSnapshot>>,
     ready: mpsc::SyncSender<Result<(), String>>,
 ) -> Result<(), String> {
-    // This device's own reader key, never the persona's (D100).
     let reader = identity
         .carrier(KNOT_READER_CARRIER_LABEL)
         .map_err(|error| format!("this device's Knot reader key: {error}"))?;

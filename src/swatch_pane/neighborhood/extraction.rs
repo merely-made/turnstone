@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeSet;
 
 use genet_static_dom::{StaticDocument, StaticNodeKind};
@@ -12,12 +9,6 @@ use url::Url;
 use super::{Claim, MAX_CLAIMS, MAX_HTML_BYTES, Page};
 use crate::content::FetchedDocument;
 
-/// Which page-carried JSON-LD scripts a processor call consumes.
-///
-/// Fleece always retains every script first. The caller then chooses the
-/// document-processing policy: kept-page claims use `All` so every retained
-/// assertion keeps its source block, while JSON-LD HTML processing can select
-/// the first script or one fragment-targeted script.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum JsonLdScriptSelection {
     First,
@@ -26,9 +17,6 @@ pub(crate) enum JsonLdScriptSelection {
 }
 
 impl JsonLdScriptSelection {
-    /// Apply HTML Content Algorithms selection options. A fragment target
-    /// takes precedence over `extractAllScripts` and is percent-decoded before
-    /// it is compared with script element IDs.
     pub(crate) fn for_html_options(
         target_fragment: Option<&str>,
         extract_all_scripts: bool,
@@ -50,9 +38,7 @@ pub(crate) enum JsonLdScriptSelectionError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum JsonLdProcessingStrictness {
-    /// Preserve page blocks and their per-block diagnostics for kept evidence.
     PreserveDiagnostics,
-    /// Stop when HTML selection or JSON-LD parsing cannot produce a result.
     Strict,
 }
 
@@ -88,9 +74,6 @@ pub(crate) fn extract_json_ld_blocks(
     }
 }
 
-/// Extract and interpret page JSON-LD using the common Fleece-to-Mere path.
-/// Strict consumers surface selection/parser errors; kept-page consumers keep
-/// valid sibling blocks and their diagnostics for evidence.
 pub(crate) fn process_html_json_ld(
     document: &StaticDocument,
     base: &Url,
@@ -112,11 +95,6 @@ pub(crate) fn process_html_json_ld(
     let claims = if strictness == JsonLdProcessingStrictness::Strict
         && matches!(selection, JsonLdScriptSelection::All)
     {
-        // The HTML algorithm's extractAllScripts option produces one JSON-LD
-        // array of script documents. Parsing each script as an independent
-        // document changes top-level `@graph` semantics, so strict processing
-        // must retain the array boundary. Kept-page storage intentionally
-        // follows the separate PreserveDiagnostics path above.
         let mut values = Vec::new();
         for block in &blocks {
             let value = serde_json::from_str::<serde_json::Value>(&block.dom_text)

@@ -1,4 +1,3 @@
-# Same origin/profile after appearance_modes.scn.
 assert snap ready == true
 assert snap appearance-owner == application
 assert snap appearance-theme == theme:graphshell-garden-receipt

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(in super::super) fn dispatch_lens_pane_release(
@@ -9,8 +6,6 @@ pub(in super::super) fn dispatch_lens_pane_release(
     position: (f32, f32),
     button: MouseButton,
 ) -> bool {
-    // Existing correct terminal rule: every other button is swallowed, only
-    // the host's same-window admitted Left can release this receiver.
     if host.lens_pane_admission().is_none() {
         return false;
     }

@@ -1,4 +1,3 @@
-# Run in a fresh CLI-reopened product session; the observer invokes native UIA.
 settle 40
 key escape
 reveal-graph-member ${TRAIL_SOURCE_SURFACE}

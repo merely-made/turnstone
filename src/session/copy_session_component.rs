@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Copy the displayed component across Surface and Resource relations. The
-/// supplier's older cross-graph helper walks only raw Surface edges. Fresh
-/// Surface identities retain copy provenance; Resource identities, records and
-/// held assertions travel verbatim within this component. The result is quiet.
 pub(crate) fn copy_session_component(
     source: &Graph,
     seed: uuid::Uuid,
@@ -34,8 +27,6 @@ pub(crate) fn copy_session_component(
         copy.id_remap.push((member, id));
         remap.insert(member.to_string(), id.to_string());
     }
-    // Preserve unshown Resource intermediates and tag concepts too. This is
-    // graph closure, with no fetches or changes to Keep/subscription policy.
     let mut neighbors: HashMap<uuid::Uuid, Vec<uuid::Uuid>> = HashMap::new();
     for (from, to, _) in source.resource_edges() {
         neighbors.entry(from.id()).or_default().push(to.id());

@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, Read};
@@ -76,7 +73,6 @@ pub(super) fn check_installed(directory: &Path) -> io::Result<()> {
     }
 }
 
-/// Whether the pack's switches hold. A refused old pack still keeps them.
 pub(super) fn switches_hold(directory: &Path) -> bool {
     match check_installed(directory) {
         Ok(()) => true,
@@ -186,7 +182,6 @@ fn status(directory: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Manage the first-party local Smolweb pack before opening the native app.
 pub fn command(args: impl Iterator<Item = OsString>) -> Result<(), String> {
     let args: Vec<_> = args.collect();
     let root = crate::session::default_turnstone_root();

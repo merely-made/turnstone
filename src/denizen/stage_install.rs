@@ -1,18 +1,10 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Stage a `.lua` file as a pending install: read it, derive the subject,
-/// and surface the review. `Err` is a human-readable refusal (unreadable
-/// file, empty source).
 pub fn stage_install(path: &Path) -> Result<PendingInstall, String> {
     let bytes = std::fs::read(path).map_err(|err| format!("unreadable pack: {err}"))?;
     if bytes.is_empty() {
         return Err("the pack is empty".to_string());
     }
-    // The subject is the bytes' blake3 either way: the same pack is the same
-    // participant whichever lane runs it, and an edited pack faces a fresh review.
     let subject = Subject::new(*blake3::hash(&bytes).as_bytes());
     let is_component = path
         .extension()
@@ -31,7 +23,6 @@ pub fn stage_install(path: &Path) -> Result<PendingInstall, String> {
     };
     let (watch_url, deadband) = match &body {
         PackBody::Scenario(source) => (parse_watch(source), parse_deadband(source)?),
-        // A component declares no watch yet: its bytes carry no comment lane.
         PackBody::Component(_) => (None, None),
     };
     let label = path

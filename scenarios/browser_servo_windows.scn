@@ -1,8 +1,3 @@
-# B3 real upstream Servo on the existing Windows host device.
-# Serve fixtures/browser_servo at SERVO_FIXTURE_BASE. Fresh application state,
-# a named shared Servo process profile, and a 1024x600 client area are required.
-# Title/address assertions come from native delegates; script/cookie APIs stay
-# unsupported. Review TOP red/BOTTOM blue pixels and input/result captures.
 settle 30
 key escape
 open ${SERVO_FIXTURE_BASE}/page-a.html

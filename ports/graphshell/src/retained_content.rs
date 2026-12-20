@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pelt content inside a Mere projection. The caller supplies admitted held
-//! bytes; reading never acquires a remote document or changes graph authority.
 use crate::product::ProductHost;
 use inker::{
     Block, DocumentProvenance, DocumentTrustState, EngineDocument, EngineProfileBinding,
@@ -36,8 +28,6 @@ pub mod mentions;
 pub mod fixture;
 pub use export::ClipExportScope;
 
-/// Admit an explicitly selected package through its Fleece owner, then add the
-/// retained reference through the existing Mere owner. No destination fetch.
 pub async fn import_clip<B: muniment::Backend + Clone>(
     app: &mut crate::app::GraphshellApp<B>,
     bytes: &[u8],
@@ -97,20 +87,15 @@ pub struct HeldContent {
     pub title: String,
     pub media_type: String,
     pub bytes: Vec<u8>,
-    /// Explicit choice among the caller's registered engines, e.g. Reader.
     pub engine: Option<String>,
     pub media: Option<HeldMedia>,
 }
-/// A bounded preview of an already retained portable packet; never fetches.
 pub fn retained_packet_excerpt(body:&str)->Option<String> {
     if body.len()>256*1024 {return None;}
     let document:inker::EngineDocument=serde_json::from_str(body).ok()?;
     mere_document_lanes::reading_excerpt(&document)
 }
 impl HeldContent {
-    /// Compare borrowed graph content with this retained source without
-    /// allocating a byte-vector clone. Hosts can use this before rebuilding a
-    /// `HeldContent` value for an unchanged access.
     pub fn matches_parts(
         &self,
         address: &str,
@@ -208,8 +193,6 @@ impl HeldContent {
             ),
             "image/png" | "image/jpeg" | "image/gif" | "image/webp" => {
                 use base64::Engine;
-                // Only the content-addressed held bytes become the image source.
-                // A remote-looking document address is not a fetch instruction.
                 let encoded = base64::engine::general_purpose::STANDARD.encode(&self.bytes);
                 (
                     format!(
@@ -262,16 +245,10 @@ pub struct ContentSlot {
     pub(crate) effects: Vec<PeltHostEffect>,
     pub(crate) visible: bool,
     glyph_runs: usize,
-    // Allocated by the content owner after an admitted layout/frame, never by
-    // semantic reads. Keys retain session identity across producer recreation.
     semantic_keys: BTreeMap<(u64, u64, u64), SemanticChild>,
-    // Derived lookup only: semantic_keys owns the strong child lives. Avoid a
-    // full key-map scan for every action when publishing a large document.
     semantic_child_tokens: BTreeMap<u64, cambium_rootstock::ProducerChildToken>,
 }
 impl ContentSlot {
-    /// The installed shared surface; direct callers own draining its ordered
-    /// events. The same retained session backs native input and portable scenes.
     pub fn cue_surface_mut(
         &mut self,
     ) -> inker::webcue::Result<&mut inker::cue::SessionSurface<Scene>> {
@@ -468,11 +445,9 @@ impl ContentSlot {
     }
 }
 
-/// Per-access retained controllers. Arrangement remains Forme/Workbench-owned.
 pub struct ContentHost {
     registries: PeltRegistries<Scene>,
     slots: BTreeMap<Uuid, Rc<RefCell<ContentSlot>>>,
-    /// Segmenter dictionaries the host has loaded, handed to every lane session.
     dictionaries: Vec<mere_document_lanes::DictionaryBlob>,
 }
 impl Default for ContentHost {
@@ -488,7 +463,6 @@ impl ContentHost {
     pub fn with_native_presentation(fonts: Vec<Vec<u8>>, family: Option<String>) -> Self {
         Self::with_native_font_roles(fonts, family.into_iter().collect(), Vec::new())
     }
-    /// Portable text roles use the same explicit host-held font inventory.
     pub fn with_native_font_roles(
         fonts: Vec<Vec<u8>>,
         families: Vec<String>,
@@ -496,8 +470,6 @@ impl ContentHost {
     ) -> Self {
         Self::with_mentions(fonts, families, generic_fonts, None)
     }
-    /// [`with_native_font_roles`](Self::with_native_font_roles), and guest
-    /// links naming a graph node show its face ([`mentions`]).
     pub fn with_mentions(
         fonts: Vec<Vec<u8>>,
         families: Vec<String>,
@@ -525,8 +497,6 @@ impl ContentHost {
             .with_host_loading(),
         )
     }
-    /// The existing Fleece/Eidetic owner verifies exact held parts without
-    /// fetching. Its private sealer and custody backend remain caller supplied.
     pub async fn open_clip(
         &mut self,
         access: Uuid,
@@ -547,8 +517,6 @@ impl ContentHost {
             dictionaries: Vec::new(),
         }
     }
-    /// Hand loaded segmenter dictionaries to every open lane session and every
-    /// later one; a session whose text wanted them lays out again.
     pub fn set_segmenter_dictionaries(
         &mut self,
         dictionaries: Vec<mere_document_lanes::DictionaryBlob>,
@@ -558,8 +526,6 @@ impl ContentHost {
             lane_dictionaries(&mut slot.borrow_mut().content, Some(&self.dictionaries));
         }
     }
-    /// Dictionaries the open lane sessions' text met without: what the host
-    /// should fetch and hand to [`Self::set_segmenter_dictionaries`].
     pub fn wanted_segmenter_dictionaries(&self) -> mere_document_lanes::SegmenterDictionaries {
         let mut wanted = mere_document_lanes::SegmenterDictionaries::default();
         for slot in self.slots.values() {
@@ -572,8 +538,6 @@ impl ContentHost {
     pub fn get(&self, access: Uuid) -> Option<Rc<RefCell<ContentSlot>>> {
         self.slots.get(&access).cloned()
     }
-    /// Compare borrowed graph bytes with an access's current held source before
-    /// materializing a replacement byte vector.
     pub fn source_matches_parts(
         &self,
         access: Uuid,
@@ -643,7 +607,6 @@ impl ContentHost {
         }
         Ok(slot)
     }
-    /// Hidden tabs retain their session but receive neither frames nor input.
     pub fn show_only(&mut self, visible: &[Uuid]) {
         for (access, slot) in &self.slots {
             let mut slot = slot.borrow_mut();
@@ -666,8 +629,6 @@ impl ContentHost {
     }
 }
 
-/// Give a lane session `load`ed dictionaries, if any, and report what its
-/// text still wants. Livery sessions lay out through Genet and are skipped.
 fn lane_dictionaries(
     content: &mut PeltContent<Scene>,
     load: Option<&[mere_document_lanes::DictionaryBlob]>,
@@ -697,8 +658,6 @@ mod tests;
 
 pub use inker::DocumentFindDirection as ReadFindDirection;
 
-// The lanes own their reading types (engine split D16); the port persists Tabard's
-// and converts here, at the edge.
 fn anchor_to_lanes(a: tabard::ReadingAnchor) -> mere_document_lanes::ReadingAnchor {
     mere_document_lanes::ReadingAnchor { source: a.source, revision: a.revision, text: a.text, offset: a.offset, exact: a.exact, prefix: a.prefix, suffix: a.suffix, line_offset: a.line_offset, fallback_y: a.fallback_y }
 }

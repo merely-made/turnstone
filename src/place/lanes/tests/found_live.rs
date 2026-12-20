@@ -1,9 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A founder's worker, live on a place its product `Found` opened.
 pub(super) fn found_live(
     host: &Path,
     seed: u8,

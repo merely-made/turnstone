@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-// The accept action reaches the browser as an ordinary bounded form, so it
-// needs no dedicated render arm. What this pins is the part that would fail
-// silently: a form whose single advertised choice is the waiting transfer, so
-// the submitted payload names which transfer was accepted.
-//
-// The shape below is what `PersonalSyncHost::supplemental_cards` composes.
-// Its Rust counterpart asserts the host produces it; this asserts the bridge
-// turns it into the payload the host expects back.
 import assert from "node:assert/strict";
 import "./action-form.js";
 
@@ -44,17 +30,12 @@ assert.deepEqual(
   "accepting composes a payload naming the transfer",
 );
 
-// A decision that names no transfer is ambiguous the moment two are waiting,
-// so an empty selection must not compose.
 assert.throws(
   () => forms.composePayload(acceptAction, {}),
   /Choose Transfer/,
   "an unselected transfer is refused rather than sent as an empty accept",
 );
 
-// The browser must not be able to accept a transfer the host did not offer on
-// this card. Server-side the drain re-checks against the offers addressed to
-// this device, but the client should not compose it in the first place.
 assert.throws(
   () => forms.composePayload(acceptAction, { transfer_id: "some-other-transfer" }),
   /not advertised/,
@@ -67,8 +48,6 @@ assert.throws(
   "an unadvertised field is refused",
 );
 
-// A mismatch here would mean the host advertised a form for a different
-// action, which the bridge must not paper over.
 assert.throws(
   () =>
     forms.composePayload(

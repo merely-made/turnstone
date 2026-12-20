@@ -1,4 +1,3 @@
-"""Controls for package paths, feature activation and source-specific Cargo identities."""
 import unittest
 
 from check_default_links import check_coop_features, package_features, parse_tree, violations

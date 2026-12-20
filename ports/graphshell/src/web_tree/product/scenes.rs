@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Saved scenes and transfers use the same MereHost facets and codicil operations.
 use graphshell::product::ProductHost;
 use super::*;
 use cambium::{button, checkbox, el, lens, select, textarea_typed};
@@ -42,7 +35,6 @@ impl Default for SceneControls {
     }
 }
 impl SavedProduct {
-    /// Diagnostic readback of the actual canonical v4 facet, not form state.
     pub(in crate::web_tree) fn saved_dynamics_value(&self) -> Option<serde_json::Value> {
         self.app
             .as_ref()?
@@ -73,7 +65,6 @@ impl SavedProduct {
         self.scenes.imported_nodes
     }
 
-    /// Preserve the ordinary command path without inventing UI observation context.
     pub(super) fn scene_action(
         &mut self,
         canvas: &mut Canvas,
@@ -163,7 +154,6 @@ impl SavedProduct {
                     self.scenes.codicil.text().as_bytes(),
                     viewport,
                 )?;
-                // Acceptance may precede a view error; count actual owner truth.
                 self.observed_session_changes += u64::from(previous_session != accepted.owner);
                 self.session = accepted.owner.to_string();
                 self.forme_new_session = Some(accepted.owner);

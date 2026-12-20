@@ -1,15 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use graphshell::query_views::QueryFreezeCorrelation;
 use mere_view::query::QueryProjection;
 use mere_view::query::editor::{Completion, RequestId, SaveRequest, SaveResult, Scope};
 
-/// The owner keeps this across an unconfirmed store write. Retry persists the
-/// same operation; it never repeats query creation or allocates another access.
 #[derive(Clone, PartialEq, Eq)]
 pub(super) enum PendingQuery {
     Save {
@@ -119,8 +112,6 @@ impl SavedProduct {
         self.persist_operation();
         Ok(correlation)
     }
-    /// Called once for the actual persistence completion, after restoring its
-    /// owner. No component infers success from presentation strings or flags.
     pub(super) fn complete_query(&mut self, pending: PendingQuery, result: &Result<(), String>) {
         if !matches!(
             &self.pending_operation,

@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Roster pane's rows: the graph's node manifest, off graph truth. Rung 5
-//! slice D — the second real pane, after Trail.
-//!
-//! `incipit::roster` is the neutral vocabulary (`NodeRowInput` in, content-bucketed
-//! `RosterRow` out, on the P8 pattern). The Roster is the data-view counterpart
-//! to the canvas's space-view: every node, sectioned by content type. This host
-//! half gathers the inputs from the canvas graph and flattens the rows (a section
-//! header, then its nodes) into what the pane renders and a click navigates to.
-//! Unlike Trail's neutral `Row`, `RosterRow` carries the url, so no re-attaching.
-//!
-//! Nodes, Links and Fields are gathered here. Subgraphs waits on its sources
-//! (synthesis plan D5): folds first, then forme-tree subgraphs.
-
 use incipit::roster::{
     FieldRowInput, LinkRowInput, NodeRowInput, build_field_rows, build_link_rows, build_node_rows,
 };
@@ -24,17 +5,12 @@ use incipit::roster::{
 use crate::app::App;
 use crate::content::NodeContent;
 
-/// How the pane renders a row and what a click on it does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RosterRowAction {
-    /// A content-type section header ("Web page", "Image", ...). Inert.
     Header,
-    /// A node row; a click navigates to its url (through `Action::OpenAddress`).
     Node(String),
 }
 
-/// One Roster row: display text, the affordance behind it, and whether it is the
-/// selected node (rendered highlighted).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RosterViewRow {
     pub text: String,
@@ -42,9 +18,6 @@ pub struct RosterViewRow {
     pub selected: bool,
 }
 
-/// Gather the Roster's Nodes rows from the canvas graph: every node, sectioned
-/// by content type, the focused node marked selected and any live node marked
-/// open. Pure over the app's read-only graph.
 pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
     let graph = app.graph_runtimes.graph();
     let focused = app.graph_runtimes.focused_member();
@@ -64,9 +37,6 @@ pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
         })
         .collect();
 
-    // Flatten: build_node_rows buckets by content type and stamps the first row
-    // of each bucket with a section header. Emit the header as its own inert row,
-    // then the node row.
     let mut out = Vec::new();
     for row in build_node_rows(inputs) {
         if let Some(header) = row.section_header {
@@ -85,10 +55,6 @@ pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
     out
 }
 
-/// One flat node row for the cambium `data_grid` (rung 5 slice D toolkit
-/// adoption). The grid is columned, not sectioned — the content-type buckets
-/// `roster_rows` renders as headers become a grid column instead — so this drops
-/// the section headers and keeps the node's fields per column.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RosterGridRow {
     pub member: uuid::Uuid,
@@ -105,9 +71,6 @@ pub(crate) struct RosterGraphSource {
     pub(crate) content_revision: u64,
 }
 
-/// Gather the Roster's node rows as flat grid rows (no section headers), for the
-/// cambium `data_grid`. Same graph-truth gather and `build_node_rows` sort as
-/// `roster_rows`; only the shaping differs.
 pub fn roster_grid_rows(app: &App) -> Vec<RosterGridRow> {
     roster_grid_rows_for_context(
         app,
@@ -145,9 +108,6 @@ pub(crate) struct RosterPaneData {
     pub(crate) fields: Vec<RosterFieldGridRow>,
 }
 
-/// Gather the Roster tabs' rows from an explicit published graph/member
-/// context. A follower pane supplies its own source through
-/// `App::follower_context`; this never reads the graph pool's active cursor.
 pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> RosterPaneData {
     let context = app.follower_context(pane);
     let graph_id = context.and_then(|context| context.graph).or_else(|| {
@@ -163,8 +123,6 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
     });
     let source = graph.map(|(id, canvas)| RosterGraphSource {
         id,
-        // Anonymous node captions can depend on relations; named nodes can
-        // change their title or address without a structural graph change.
         revision: canvas.graph().revision(),
         content_revision: canvas.graph().content_revision(),
     });

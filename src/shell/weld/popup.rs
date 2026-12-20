@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! CEF widget paints are not top-level browsing contexts. Fold them into
-//! the page texture before native staging: the page owns a single aperture.
 use crate::shell::{CompositeLayer, NodeDocuments, render};
 use genet_winit_host::SurfaceHost;
 use inker::SurfaceRect;
@@ -30,7 +25,6 @@ impl NodeDocuments {
             return Ok(false);
         };
         let paint = producer.acquire_popup_frame().map_err(|e| e.to_string())?;
-        // Visibility and placement are separate from the paint mailbox.
         let rect = producer.popup_rect();
         let Some(state) = self.hosted.get_mut(&node) else {
             return Ok(false);
@@ -60,8 +54,6 @@ impl NodeDocuments {
 }
 
 impl Popup {
-    /// The page-local target clips the widget to its own content. Neither a
-    /// second source key nor an unclipped overlay may cover adjacent panes.
     pub(in crate::shell) fn composite(&self, host: &SurfaceHost, page: &mut CompositeLayer) {
         let [width, height] = page.dimensions;
         let format = wgpu::TextureFormat::Rgba8Unorm;

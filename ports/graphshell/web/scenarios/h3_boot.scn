@@ -1,11 +1,5 @@
-# Expose retained disclosure controls; return focus to the original canvas key target.
 click role:button Remote session
 focus-retained .tree-canvas
-# The H3 boot receipt, driven by the page itself.
-#
-# One verb per rendered frame. `settle 1` after an `act` lets the frame and
-# its DOM mirror catch up before an assertion reads them. `capture` composes
-# the current frame and reads it back; `wait` holds until it has landed.
 assert title GRAPHSHELL H3 READY
 assert snap ready == true
 assert snap session == local

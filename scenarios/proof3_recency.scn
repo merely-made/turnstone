@@ -1,10 +1,3 @@
-# Projection-engine proof 3 (P3a): recency drives scale + spiral ordinal.
-# size-by-recency grows the newest-visited node and shrinks the oldest; the
-# Spiral then seats newest-first (freshest at the center, age spiralling
-# outward) and fits the view so the whole spiral frames. Offline (mere://
-# sample ring). Reopening alpha after gamma is deliberate: `visit()` stamps
-# the existing node through the graph delta, so alpha becomes the newest
-# score ordinal rather than merely moving focus. Fresh profile.
 settle 30
 key escape
 

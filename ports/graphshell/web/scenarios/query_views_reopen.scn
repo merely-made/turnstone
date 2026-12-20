@@ -1,4 +1,3 @@
-# Fresh page on the same dedicated origin; no reseeding or automatic query save.
 assert snap storage-reopened == true
 assert snap query-frozen-count == 1
 reveal role:button Edit query: Source view

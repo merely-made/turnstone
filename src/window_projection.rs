@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native-window host namespaces and one appearance per producer tree.
 use accesskit::{NodeId, Rect};
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
