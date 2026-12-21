@@ -27,13 +27,13 @@ Supplier paths name present code, not new dependencies.
 | --- | --- |
 | [Runtime pools](../src/app/runtime_pool.rs), [scene save](../src/scene_state.rs) | A graph runtime owns a Canvas. Forme runtimes are keyed by graph and Forme. Pane scopes, viewports and selections are separate. Opening another pane must not step a second copy of a shared arrangement. |
 | `graphshell/host/crates/canvas/cartography/src/canvas/`: `ambient/mod.rs`, `nodes.rs`, `frame/render_loop.rs` | One optional ambient simulation advances by 1/60 second per frame. Each of four loaders overwrites it. Its interface advances and paints. It cannot identify a page, bind a rule to data or return a contact. A vector of these would still be wallpaper. |
-| `cambium/crates/cambium/scenes/scenograph/src/{lib,dynamics}.rs` and Cartography `projection_dynamics.rs` | One optional `DynamicsSlot` per projection. The relationship adapter checks occurrence/instance mappings and refuses grouped dynamics without disclosed inputs. Reuse those checks. Extend the input, rather than inferring hidden groups. |
+| `scenograph/crates/scenograph/src/{lib,dynamics}.rs` and Cartography `projection_dynamics.rs` | One optional `DynamicsSlot` per projection. The relationship adapter checks occurrence/instance mappings and refuses grouped dynamics without disclosed inputs. Reuse those checks. Extend the input, rather than inferring hidden groups. |
 | `seiche/crates/conatus/seiche/src/`: `catalog/{inputs,algo,composition}.rs`, `spec.rs`, `sift.rs` | “By layer” computes graph depth. A grouped force partitions inputs for outer and inner laws. Neither gives each layer an independent rule or a policy for any pair. The sift mask has 16 kind bits and includes the common node group for node contacts. It cannot express arbitrary isolation. |
-| `graphshell/crates/sceno/src/scene.rs`, `graphshell/crates/scenotime/src/pick.rs` | The signed 16-bit paint layer participates in picking. Keep that ordering separate from simulation identity. Raising a page changes neither its peers nor their forces. |
+| `scenograph/crates/sceno/src/scene.rs`, `scenograph/crates/scenotime/src/pick.rs` | The signed 16-bit paint layer participates in picking. Keep that ordering separate from simulation identity. Raising a page changes neither its peers nor their forces. |
 
 The [synthesis plan](2026-12-01_graphshell_synthesis_plan.md) D41, D52,
 D56 and P4 govern worker execution and shared readings. Follow
-`graphshell/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
+`scenograph/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
 for ownership: the source supplies admitted records, Graphshell binds graph
 semantics, Scenograph compiles presentations, Seiche advances motion, and
 Turnstone supplies browsing actions. One host device serves the scene.

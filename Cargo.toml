@@ -28,9 +28,9 @@ required-features = ["weld"]
 
 [dependencies]
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 layout-dom-api = { version = ">=0.1.1", git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -96,7 +96,7 @@ proofs = { package = "mere-proofs", git = "https://github.com/merely-made/eideti
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 blake3 = "1"
 
-scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["coop", "goal-surface", "goal-surface-view", "link-inspection", "live-view", "mere-host", "pinned-shacl"] }
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
@@ -239,10 +239,10 @@ peer-facts = { git = "https://github.com/merely-made/armillary.git", branch = "m
 genet-events = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 html5ever = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 ostiary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
-sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 graphshell-endpoint = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 incipit = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
@@ -297,6 +297,7 @@ arboard = { git = "https://github.com/mark-ik/arboard", branch = "mark-ik/x11rb-
 bindgen = { git = "https://github.com/mark-ik/rust-bindgen", branch = "mark-ik/itertools-0.15" }
 rust-ipns = { git = "https://github.com/dariusc93/rust-ipfs", branch = "libp2p-next" }
 # house patches --from https://github.com/merely-made/mere.git
+# Written by `house patches` (eidetic, crates/house) from the upstream's [patch.crates-io]; `house patches --check` fails when they drift.
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
@@ -399,11 +400,11 @@ parley = { package = "genet-parley", version = ">=0.10.0", git = "https://github
 personae = { version = ">=0.3.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 pictograph = { version = "0.2.0", git = "https://github.com/merely-made/emblem.git", branch = "main", default-features = false }
 proofs = { package = "mere-proofs", version = "0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-sceno = { version = ">=0.0.7", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-sceno-backdrops = { version = ">=0.0.1", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { version = ">=0.0.7", git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenomise = { version = ">=0.0.8", git = "https://github.com/merely-made/cambium.git", branch = "main" }
-scenotime = { version = ">=0.0.5", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+sceno = { version = ">=0.0.7", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno-backdrops = { version = ">=0.0.1", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenograph = { version = ">=0.0.7", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenomise = { version = ">=0.0.8", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { version = ">=0.0.5", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 script-didge = { version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 servitor = { version = ">=0.0.3", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 sha2 = "0.11"
@@ -451,3 +452,14 @@ too_many_lines = "warn"
 
 [lints]
 workspace = true
+
+# Scenograph split overlap; removed once both donors retire their copies.
+[patch."https://github.com/merely-made/graphshell.git"]
+curation = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno-backdrops = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+
+[patch."https://github.com/merely-made/cambium.git"]
+scenograph = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
