@@ -225,7 +225,7 @@ fn summon_enforces_registry_multiplicity_in_one_space() {
 }
 
 #[test]
-fn rename_session_through_the_omnibar_mode() {
+fn rename_session_in_the_session_sheet() {
     use crate::ui::OmnibarMode;
 
     let mut app = App::test_stub();
@@ -235,13 +235,12 @@ fn rename_session_through_the_omnibar_mode() {
     assert_eq!(app.session_label(id), id.as_uuid().to_string()[..8]);
 
     app.update(Action::BeginRenameSession);
-    assert!(app.omnibar.open);
-    assert!(matches!(app.omnibar.mode, OmnibarMode::RenameSession(rid) if rid == id));
+    assert!(!app.omnibar.open);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Rename);
 
-    app.omnibar.text = "Research".to_string();
-    app.update(Action::OmnibarCommit);
+    app.enter_sheet(Some("Research"));
     assert_eq!(app.session_label(id), "Research");
-    assert!(!app.omnibar.open, "commit closes the bar");
+    assert!(app.sheet.is_none());
     assert!(
         matches!(app.omnibar.mode, OmnibarMode::Address),
         "mode resets"

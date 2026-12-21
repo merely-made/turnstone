@@ -4,21 +4,19 @@ use crate::{
     panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSchemaId},
 };
 use cambium::{
-    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, PointerClick, ResolvedSurfaceEvent,
-    RetainedSurfaceSession, SurfaceEffect, SurfaceViewport, TextInput, clickable, el, lens,
-    text_field_typed,
+    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, PointerClick,
+    RetainedSurfaceSession, TextInput, clickable, el, lens, text_field_typed,
 };
 use distillery::inference_protocol::{RunStateV1, RunV1};
-use genet_scripted_dom::NodeId;
-use surface_api::{
-    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
-};
 use serde::{Deserialize, Serialize};
 use std::{
     cell::RefCell,
     collections::BTreeMap,
     rc::Rc,
     sync::{Arc, Weak},
+};
+use surface_api::{
+    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
 };
 
 pub(crate) use crate::answer_source_contract::answer_source_value;
@@ -72,11 +70,6 @@ struct AnswerState {
 type AnswerView = Box<dyn AnyView<AnswerState, (), GenetCtx, GenetElement>>;
 type AnswerRunner = GenetAppRunner<AnswerState, fn(&AnswerState) -> AnswerView, AnswerView, ()>;
 
-struct AnswerSession {
-    descriptor: SurfaceDescriptor,
-    runner: AnswerRunner,
-}
-
 #[cfg(test)]
 #[path = "inference_surface/tests.rs"]
 mod tests;
@@ -109,7 +102,35 @@ use ask_format::ask_format;
 #[path = "inference_surface/answer_view.rs"]
 mod answer_view;
 use answer_view::answer_view;
-#[path = "inference_surface/answer_session_effects.rs"]
-mod answer_session_effects;
-#[path = "inference_surface/impl_retained_surface_session_for_answer.rs"]
-mod impl_retained_surface_session_for_answer;
+
+fn refresh_answer(runner: &mut AnswerRunner, viewport: cambium::SurfaceViewport) -> bool {
+    let state = runner.state();
+    let next = state.service.snapshot();
+    if state.snapshot.revision == next.revision
+        && state.width == viewport.width
+        && state.height == viewport.height
+    {
+        return false;
+    }
+    runner.update(|state| {
+        if state.local_status == "Sending question…"
+            && state
+                .active
+                .as_ref()
+                .is_some_and(|id| next.runs.iter().any(|run| &run.run == id))
+        {
+            state.local_status.clear();
+        }
+        state.snapshot = next;
+        state.width = viewport.width;
+        state.height = viewport.height;
+    });
+    true
+}
+
+fn remember_draft(state: &mut AnswerState) {
+    *state.draft.borrow_mut() = Draft {
+        question: state.question.clone(),
+        active: state.active.clone(),
+    };
+}

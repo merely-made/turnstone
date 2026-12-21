@@ -15,6 +15,7 @@ pub struct GraphRuntime {
     pub graph: GraphId,
     pub session: Option<SessionId>,
     pub canvas: Canvas,
+    pub(crate) subgraphs: crate::roster_view::SubgraphIndex,
     pub(crate) scene_save_pending: bool,
     pub(crate) scene_restore_pending: bool,
     pub(crate) scene_transition: Option<cartography::canvas::physics_controls::ArrangementTransition>,

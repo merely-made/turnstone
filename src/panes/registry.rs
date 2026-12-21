@@ -16,26 +16,7 @@ pub use runtime::{
     DefinitionRef, define_runtime_pane, remove_runtime_pane, runtime_palette_entries, runtime_pane_ids,
 };
 
-pub mod kind {
-    pub const GRAPH: &str = "turnstone.graph";
-    pub const WORKBENCH: &str = "turnstone.workbench";
-    pub const TILE: &str = "turnstone.tile";
-    pub const GLOSS: &str = "turnstone.gloss";
-    pub const RESOURCE_NEIGHBORHOOD: &str = "turnstone.resource-neighborhood";
-    pub const ROSTER: &str = "turnstone.roster";
-    pub const INSPECTOR: &str = "turnstone.inspector";
-    pub const TRAIL: &str = "turnstone.trail";
-    pub const ALEMBIC: &str = "turnstone.alembic";
-    pub const COMMS: &str = "turnstone.comms";
-    pub const OVERMAP: &str = "turnstone.overmap";
-    pub const PUBLISHING: &str = "turnstone.publishing";
-    pub const SHARED_KNOT: &str = "turnstone.shared-knot";
-    pub const DEVICE_RECEIPTS: &str = "turnstone.device-receipts";
-    pub const FROZEN_PROJECTION: &str = "turnstone.frozen-projection";
-    pub const SETTINGS: &str = "turnstone.settings";
-    pub const ARRANGE: &str = "turnstone.arrange";
-    pub const TRANSCRIPT: &str = "turnstone.transcript";
-}
+pub use crate::application::kind;
 
 pub mod source_schema {
     pub const PERSONA_MEMORY: &str = "turnstone.persona-memory";
@@ -330,7 +311,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
     )),
     drawer(pane!(
         kind::TRAIL,
-        "Trail",
+        "Memory",
         PaneSourceShape::contextual(
             &[FixedSourceKind::Graph, FixedSourceKind::Session],
             GRAPH_SESSION_CONTEXT
@@ -342,7 +323,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         PaneRenderer::Trail,
         Some(PanePaletteEntry {
             order: 20,
-            label: Cow::Borrowed("Open Trail pane")
+            label: Cow::Borrowed("Open Memory pane")
         }),
         Some(|| PaneContent::Trail)
     )),
@@ -363,7 +344,7 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
     ),
     pane!(
         kind::COMMS,
-        "Comms",
+        "Places / Co-op",
         PaneSourceShape::fixed(&[
             FixedSourceKind::Session,
             FixedSourceKind::External(source_schema::PLACE)

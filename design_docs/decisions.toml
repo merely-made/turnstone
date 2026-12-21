@@ -485,6 +485,90 @@ draws_on = ["graphshell:pane-workspace D4", "graphshell:pane-workspace D5", "gra
 amends = ["graphshell-synthesis D36", "graphshell-synthesis D44"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D59"]
+title = "One subgraph index per graph runtime (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "Use session subgraphs and retain the independent outline and pressure policy"
+amends = ["graphshell-synthesis D5", "graphshell-synthesis D51"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D60"]
+title = "Keep interaction checks in Graphshell (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Drive shared interaction checks from real Turnstone completions"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D61"]
+title = "Arrange controls simulation (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Organize browsing into configurable simulation layers with rules in the Mere"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D62"]
+title = "Bind saved views to their source (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Save source and cursor with view intent and preserve failed resolutions"
+draws_on = ["graphshell-synthesis D7"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D63"]
+title = "Share retained surface sessions and pane plumbing (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Reuse Cambium sessions and Graphshell pane composition"
+draws_on = ["graphshell-synthesis D44"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D64"]
+title = "Scope JSON-LD script selection to data navigation (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Scope fragment selection to explicit linked data navigation"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D65"]
+title = "A body belongs to an occurrence (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Give each appearance an independent body and keep the page identity"
+draws_on = ["graphshell-synthesis D61"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D66"]
+title = "A layer can follow a saved query (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "roster"
+summary = "Combine saved readings and per-layer membership edits"
+draws_on = ["graphshell-synthesis D52", "graphshell-synthesis D61"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D67"]
+title = "Choose effects per layer pair (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Set interaction rules per layer pair and permit directed influences"
+draws_on = ["graphshell-synthesis D61"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D68"]
+title = "Share definitions and run motion locally (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Share authorized initial conditions and solve motion on each device"
+draws_on = ["graphshell-synthesis D41", "graphshell-synthesis D61"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D69"]
+title = "Keep a selection independently of inserting it in a note (Mark, 2026-12-20)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "stack"
+summary = "Keep document selections as retained clips independently of optional note insertion"
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

@@ -69,9 +69,14 @@ physics setters, and most of the 101 compiler-dead Turnstone items, which are wr
 8. **The audit's T4 action is half done already.** It asks for "one delegating helper beside the trait in Cambium".
    `RunnerSurfaceSession` is that helper. It lacks three hooks the larger sessions need.
 
-## Decisions for Mark
+## Decisions answered, 2026-12-20
 
-Four questions. Each lists the recommended option first.
+The questions below preserve the options at review time. Mark chose the first option on all four.
+[Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) records Q1 under D59, Q2 under D60,
+Q3 under D61 and Q4 under D62. D61 and D65–D68 refine Q3: the four ambient loaders may retire when
+the physical layers can replace their useful behavior. D59, D62, D63 and D64 also settle the
+outline, arrangement store, facet cards, Cambium sessions, W1 pane shell and explicit JSON-LD navigation.
+Acceptance checks remain work, not outstanding votes.
 
 **Q1. What feeds the explicit Subgraphs section (synthesis D5, D51, P4)?** `SessionSubgraphs` (558 lines plus `saved`,
 `held` and `classifier`) has revision-gated reconcile, checked SPARQL derivation, coverage, freeze and `subgraphs.json`.

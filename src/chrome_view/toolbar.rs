@@ -192,7 +192,7 @@ fn items(state: &ChromeState) -> Vec<Item> {
                 "Inspect",
                 crate::panes::kind::INSPECTOR,
             ),
-            (ids::PANE_TRAIL, "trail", "Trail", crate::panes::kind::TRAIL),
+            (ids::PANE_TRAIL, "trail", "Memory", crate::panes::kind::TRAIL),
         ] {
             items.push(Item {
                 in_panes: true,

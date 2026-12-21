@@ -93,6 +93,7 @@ pub(super) struct SavedProduct {
     link_rest_fixture: bool,
     link_family_assertion_fixture: bool,
     link_history_fixture: bool,
+    pub(super) turnstone: bool,
     intake_open: bool,
     intake_address: TextInput,
     intake_title: TextInput,
@@ -152,7 +153,19 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
         .map_err(|_| "cannot read page options")?;
     let params =
         web_sys::UrlSearchParams::new_with_str(&search).map_err(|_| "invalid page options")?;
-    let requested = params.get("app").as_deref() == Some("local");
+    let turnstone = root.has_attribute("data-turnstone");
+    if turnstone {
+        let application = turnstone::application::installed().map_err(ToString::to_string)?;
+        application.resolve("").map_err(|error| error.to_string())?;
+        params.delete("render_backend");
+        if !params.to_string().as_string().is_some_and(|rest| rest.is_empty()) {
+            return Err("Turnstone opens its local profile without test parameters".into());
+        }
+        root.set_attribute("data-application", "turnstone").map_err(|_| "invalid application root")?;
+        let missing = application.missing_tools().iter().map(ToString::to_string).collect::<Vec<_>>();
+        root.set_attribute("data-unavailable-tools", &missing.join("; ")).map_err(|_| "invalid application root")?;
+    }
+    let requested = turnstone || params.get("app").as_deref() == Some("local");
     let public_page = root.tag_name().eq_ignore_ascii_case("graphshell-view");
     if !requested && (!public_page || web_graphs::requested().is_some()) {
         return Ok(None);
@@ -177,9 +190,14 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
     } else {
         crate::web_capture::local_profile_input(&super::super::window()?)?
     };
+    if turnstone && local_profile.is_none() {
+        return Err("Turnstone needs a local profile to open your Mere".into());
+    }
     let following = local_profile.is_some()
         && crate::web_capture::following_input(&super::super::window()?)?;
-    let database = if local_profile.is_some() {
+    let database = if turnstone {
+        "turnstone-local-v1"
+    } else if local_profile.is_some() {
         graphshell::local_profile::LOCAL_PROFILE_DATABASE
     } else if link_effects_fixture {
         "graphshell-link-effects-p9-v1"
@@ -327,6 +345,7 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
             || promoted_link_fixture
             || link_effects_fixture,
         link_history_fixture,
+        turnstone,
         intake_open: false,
         intake_address: TextInput::new(""),
         intake_title: TextInput::new(""),
@@ -1074,6 +1093,16 @@ impl SavedProduct {
         Ok(())
     }
 
+    pub(super) fn save_location(&mut self, address: &str) {
+        if !self.turnstone || self.selection_locked() || self.following() {
+            return;
+        }
+        self.intake_open = true;
+        self.intake_address = TextInput::new(address);
+        self.intake_title = TextInput::new("");
+        self.add_address();
+    }
+
     fn add_address(&mut self) {
         if self.following() {
             self.queue_address();
@@ -1085,7 +1114,9 @@ impl SavedProduct {
         let Some(app) = self.app.as_mut() else {
             return;
         };
-        match create_address(app, self.intake_address.text(), self.intake_title.text()) {
+        let address = self.intake_address.text();
+        let normalized = self.turnstone.then(|| crate::web_tree::location::resolve_address(address)).flatten();
+        match create_address(app, normalized.as_deref().unwrap_or(address), self.intake_title.text()) {
             Ok(member) => self.store_intake(member),
             Err(error) => {
                 self.status = error;

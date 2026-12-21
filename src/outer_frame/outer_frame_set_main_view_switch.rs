@@ -128,6 +128,15 @@ impl OuterFrame {
         }
         let current = current_tile;
         self.controls.sync(session, workspace.clone(), current);
+        let drawer = crate::chrome_layout::Drawer::in_workspace(
+            self.workspace_area.map_or(size.0 as f32, |a| a.w), scale, appearance.zoom(),
+        );
+        let controls_root = self.controls.root();
+        super::drawer::project(
+            &mut self.controls.dom.borrow_mut(),
+            controls_root,
+            &workspace, &frame, drawer,
+        );
         {
             use layout_dom_api::LayoutDomMut;
             let mut dom = self.controls.dom.borrow_mut();

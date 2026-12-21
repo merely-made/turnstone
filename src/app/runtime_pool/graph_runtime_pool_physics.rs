@@ -29,13 +29,6 @@ impl GraphRuntimePool {
         self.physics().profile_id()
     }
 
-    pub fn edit_physics(
-        &mut self,
-        edit: impl FnOnce(&mut PhysicsChoice),
-    ) -> Result<(), OverlayRefusal> {
-        Self::edit_canvas_physics(self.active_canvas_mut(), edit)
-    }
-
     pub(crate) fn edit_canvas_physics(
         canvas: &mut Canvas,
         edit: impl FnOnce(&mut PhysicsChoice),
@@ -45,36 +38,5 @@ impl GraphRuntimePool {
             tracing::warn!(%error, "the canvas refused the physics change");
         }
         write.refusal.map_or(Ok(()), Err)
-    }
-
-    pub fn set_physics_law(&mut self, law: PhysicsLaw) -> Result<(), OverlayRefusal> {
-        self.edit_physics(|choice| choice.law = law)
-    }
-
-    pub fn set_physics_overlays(
-        &mut self,
-        overlays: Vec<PhysicsOverlay>,
-    ) -> Result<(), OverlayRefusal> {
-        self.edit_physics(|choice| choice.overlays = overlays)
-    }
-
-    pub fn set_physics_kind_source(&mut self, source: PhysicsKindSource) {
-        let _ = self.edit_physics(|choice| choice.kind = source);
-    }
-
-    pub fn set_physics_mass_source(&mut self, source: PhysicsMassSource) {
-        let _ = self.edit_physics(|choice| choice.mass = source);
-    }
-
-    pub fn set_physics_depth_source(&mut self, source: PhysicsDepthSource) {
-        let _ = self.edit_physics(|choice| choice.depth = source);
-    }
-
-    pub fn apply_physics_profile(&mut self, id: &str) -> bool {
-        let Some(profile) = self.physics().with_profile(id) else {
-            return false;
-        };
-        let _ = self.edit_physics(|choice| *choice = profile);
-        true
     }
 }

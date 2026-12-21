@@ -3,12 +3,8 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use cambium::{
-    DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, el,
-};
+use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, el};
 use dramatis_surface::Worker;
-use genet_scripted_dom::NodeId;
 use graphshell_dramatis_pane::{Child, Pane};
 use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
@@ -99,11 +95,22 @@ impl SurfaceProvider for PersonaeProvider {
             }),
         );
         let state = Pane::new(worker);
-        Ok(Box::new(Session {
-            descriptor: self.descriptor.clone(),
-            runner: GenetAppRunner::new(dom, view as fn(&State) -> Child<State>, state),
-            dirty,
-        }))
+        Ok(Box::new(
+            cambium::RunnerSurfaceSession::new(
+                self.descriptor.clone(),
+                GenetAppRunner::new(dom, view as fn(&State) -> Child<State>, state),
+                |_| SurfaceAvailability::Available,
+                |_, _| {},
+                |()| Vec::new(),
+            )
+            .with_refresh(move |runner, _| {
+                if !dirty.swap(false, Ordering::AcqRel) {
+                    return false;
+                }
+                runner.update(State::refresh);
+                true
+            }),
+        ))
     }
 }
 
@@ -117,92 +124,4 @@ fn view(pane: &State) -> Child<State> {
         )
         .attr("class", "personae-surface"),
     )
-}
-
-struct Session {
-    descriptor: SurfaceDescriptor,
-    runner: GenetAppRunner<State, fn(&State) -> Child<State>, Child<State>, ()>,
-    dirty: Arc<AtomicBool>,
-}
-
-impl Session {
-    fn effects(&mut self) -> Vec<SurfaceEffect> {
-        let mut effects = vec![SurfaceEffect::Redraw];
-        if let Some(exit) = self.runner.take_focus_exit() {
-            effects.push(SurfaceEffect::FocusExit(exit));
-        }
-        effects
-    }
-}
-
-impl RetainedSurfaceSession for Session {
-    fn descriptor(&self) -> &SurfaceDescriptor {
-        &self.descriptor
-    }
-    fn availability(&self) -> SurfaceAvailability {
-        SurfaceAvailability::Available
-    }
-    fn dom(&self) -> DomHandle {
-        self.runner.dom()
-    }
-    fn root(&self) -> NodeId {
-        self.runner.root()
-    }
-    fn focus(&self) -> Option<NodeId> {
-        self.runner.focus()
-    }
-    fn set_focus(&mut self, node: Option<NodeId>) -> Vec<SurfaceEffect> {
-        self.runner.set_focus(node);
-        self.effects()
-    }
-    fn focus_traverse(&mut self, forward: bool) -> Vec<SurfaceEffect> {
-        self.runner.focus_traverse(forward);
-        self.effects()
-    }
-    fn focusables(&self) -> Vec<NodeId> {
-        self.runner.focusables()
-    }
-    fn pointer_capture(&self) -> Option<NodeId> {
-        self.runner.pointer_capture()
-    }
-    fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.pointer_target(hit)
-    }
-    fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.hover_target(hit)
-    }
-    fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.wheel_target(hit)
-    }
-    fn set_focus_exits(&mut self, exits: bool) -> bool {
-        self.runner.set_focus_exits(exits);
-        true
-    }
-    fn sync_viewport(&mut self, _: SurfaceViewport) -> Vec<SurfaceEffect> {
-        if !self.dirty.swap(false, Ordering::AcqRel) {
-            return Vec::new();
-        }
-        self.runner.update(State::refresh);
-        self.effects()
-    }
-    fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
-        match event {
-            ResolvedSurfaceEvent::Click { target, event } => {
-                self.runner.dispatch_click(target, event)
-            },
-            ResolvedSurfaceEvent::Key(event) => self.runner.dispatch_key(event),
-            ResolvedSurfaceEvent::PointerDown { target, event } => {
-                self.runner.dispatch_pointer_down(target, event)
-            },
-            ResolvedSurfaceEvent::PointerMove(event) => self.runner.dispatch_pointer_move(event),
-            ResolvedSurfaceEvent::PointerUp(event) => self.runner.dispatch_pointer_up(event),
-            ResolvedSurfaceEvent::Hover { target, event } => {
-                self.runner.dispatch_hover(target, event)
-            },
-            ResolvedSurfaceEvent::Wheel { target, event } => {
-                self.runner.dispatch_wheel(target, event)
-            },
-        };
-        self.effects()
-    }
 }

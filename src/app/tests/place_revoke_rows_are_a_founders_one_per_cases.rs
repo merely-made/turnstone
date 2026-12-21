@@ -129,8 +129,7 @@ fn place_invite_lifetime_suffix_is_read_from_the_right() {
     app.place = open_place(local, Vec::new());
     let commit = |app: &mut App, begin: Action, line: &str| -> Vec<Effect> {
         app.update(begin);
-        app.omnibar.text = line.to_string();
-        app.update(Action::OmnibarCommit)
+        app.enter_sheet(Some(line))
     };
     let reads = |effects: &[Effect]| -> Vec<(String, PlaceArtifactKind)> {
         effects
@@ -324,12 +323,8 @@ fn place_contact_refresh_is_local_scoped_and_rechecks_the_request_session() {
     };
     app.next_place_generation = 4;
     app.update(Action::BeginRefreshPlaceContact);
-    assert_eq!(
-        app.omnibar.mode,
-        crate::ui::OmnibarMode::Place(crate::ui::PlacePrompt::RefreshContact)
-    );
-    app.omnibar.text = "current-card.json".into();
-    let effects = app.update(Action::OmnibarCommit);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(crate::ui::PlacePrompt::RefreshContact));
+    let effects = app.enter_sheet(Some("current-card.json"));
     assert!(matches!(&effects[..], [Effect::ReadPlaceArtifact {
         path, kind: crate::action::PlaceArtifactKind::Contact { session, generation: 4 },
     }, Effect::Redraw] if path == "current-card.json" && *session == app.session_id));

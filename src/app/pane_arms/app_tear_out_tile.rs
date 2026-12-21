@@ -183,6 +183,9 @@ impl App {
             });
             return vec![Effect::Redraw];
         }
+        if self.sheet.is_some_and(|sheet| sheet.pane == active) {
+            self.sheet = None;
+        }
         let Some(layout) = self.space_mut(space) else {
             return vec![Effect::Redraw];
         };

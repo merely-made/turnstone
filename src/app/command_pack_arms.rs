@@ -4,7 +4,6 @@ use super::{App, palette::CONTEXT_COMMANDS};
 use crate::action::{Action, Effect};
 use crate::command_packs::{APP_TARGET, Level, PACK_CATEGORY};
 use crate::observe::AppEvent;
-use crate::ui::{OmnibarMode, OmnibarState};
 
 fn level(dev: bool) -> Level {
     if dev { Level::Dev } else { Level::Conformant }
@@ -48,36 +47,15 @@ impl App {
         context
     }
 
-    pub(super) fn pack_status_rows(&self, row_limit: usize) -> Vec<crate::ui::Suggestion> {
-        use crate::ui::Suggestion;
-        let mut rows = vec![Suggestion::Hint("Command pack and mod project refusals and failed reloads")];
-        rows.extend(
-            self.packs
-                .iter()
-                .flat_map(|packs| packs.status_lines())
-                .map(Suggestion::Prompt),
-        );
-        rows.extend(self.mod_status_rows());
-        rows.truncate(row_limit.max(1));
-        rows
+    pub(crate) fn pack_status_lines(&self) -> Vec<String> {
+        self.packs.iter().flat_map(|packs| packs.status_lines())
+            .chain(self.mods.iter().flat_map(|mods| mods.status_lines())
+                .filter(|line| !line.starts_with("No mod project")))
+            .collect()
     }
 
     pub(super) fn open_pack_status(&mut self) -> Vec<Effect> {
-        let mut effects = self.cancel_smolweb_conversation();
-        let target = self.fallback_shell_context();
-        self.shell.begin_omnibar(target);
-        self.recall.clear();
-        self.recall_query.clear();
-        self.omnibar = OmnibarState {
-            open: true,
-            mode: OmnibarMode::PackStatus,
-            ..OmnibarState::default()
-        };
-        self.focus = crate::surface::FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
-        self.events.push(AppEvent::OmnibarOpened);
-        effects.push(Effect::Redraw);
-        effects
+        self.summon_pane(crate::panes::PaneKindId::new(crate::panes::kind::SETTINGS))
     }
 
     pub(super) fn run_pack_command(&mut self, id: String) -> Vec<Effect> {
@@ -205,9 +183,9 @@ mod tests {
         app.update(Action::RunPackCommand {
             id: "demo-pack:reload".into(),
         });
-        assert!(app.omnibar.open);
-        assert!(matches!(app.omnibar.mode, OmnibarMode::PackStatus));
-        let rows = format!("{:?}", app.omnibar.suggestions);
+        assert!(!app.omnibar.open);
+        assert!(app.active_pane.and_then(|id| app.pane_content(id)).is_some_and(|pane| pane.kind_id().as_str() == crate::panes::kind::SETTINGS));
+        let rows = app.pack_status_lines().join("\n");
         assert!(rows.contains("not granted nav:reload"), "{rows}");
     }
 }

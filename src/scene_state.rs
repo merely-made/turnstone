@@ -1,15 +1,28 @@
 use std::io;
 use std::path::Path;
 
+use cartography::canvas::Canvas;
 use cartography::canvas::physics_controls::FREE_ARRANGEMENT;
 use cartography::canvas::saved_scene::{self, SceneReadError};
-use cartography::canvas::Canvas;
+use graphshell_host::live_view::{
+    LIVE_VIEW_RECORD_VERSION, LiveViewCursor, LiveViewRecord, LiveViewSource,
+};
 use incipit::view::ViewIntent;
 use pandect::{NodeFacetStore, SavedSceneV3};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::panes::GraphId;
+
+const VIEW_PROVIDER: &str = "turnstone.graph";
+
+fn live_source(graph: GraphId) -> LiveViewSource {
+    LiveViewSource {
+        provider: VIEW_PROVIDER.to_owned(),
+        scope: scope(graph),
+        cursor: LiveViewCursor::Live,
+    }
+}
 
 const OLD_FOLDS_FILE: &str = "folds.json";
 const WORKING_SCENE: &str = "Turnstone working scene";
@@ -21,6 +34,7 @@ pub(crate) fn scope(graph: GraphId) -> String {
 #[derive(Default)]
 pub(crate) struct ViewState {
     pub(crate) read_only: bool,
+    pub(crate) unavailable_source: Option<LiveViewSource>,
     scene_refused: bool,
     retained: Vec<Value>,
 }
@@ -69,8 +83,8 @@ pub(crate) fn refuse_old_facets(
     facets: &NodeFacetStore,
     container: Option<Uuid>,
 ) -> Result<(), String> {
-    let saved = container
-        .is_some_and(|id| cartography::saved_scene::stored_scene(facets, id).is_some());
+    let saved =
+        container.is_some_and(|id| cartography::saved_scene::stored_scene(facets, id).is_some());
     let old = container.is_some_and(|id| cartography::scene_facets::has_scene_facets(facets, id))
         || !cartography::arrangement_facets::read_arrangement_geometry(facets, container)
             .is_empty();
@@ -99,6 +113,32 @@ pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> Open
     match read_object(&path) {
         Ok(None) => {},
         Ok(Some(mut object)) => {
+            if object.contains_key("source") || object.contains_key("view") {
+                let record = serde_json::from_value::<LiveViewRecord>(Value::Object(object));
+                match record {
+                    Ok(record)
+                        if record.validate().is_ok() && record.source == live_source(graph) =>
+                    {
+                        opened.commands = record.view.commands.unwrap_or_default();
+                        opened.state.retained = record.view.retained_folds;
+                        let missing = canvas.restore_folds(record.view.folds);
+                        opened
+                            .state
+                            .retained
+                            .extend(missing.into_iter().map(|fold| json!(fold)));
+                    },
+                    Ok(record) => {
+                        tracing::warn!(source = ?record.source, path = ?path, "saved view cannot be resolved against this graph");
+                        opened.state.unavailable_source = Some(record.source);
+                        opened.state.read_only = true;
+                    },
+                    Err(error) => {
+                        tracing::warn!(%error, path = ?path, "invalid saved view preserved unread");
+                        opened.state.read_only = true;
+                    },
+                }
+                return opened;
+            }
             if let Some(Value::Array(records)) = object.remove("folds") {
                 raw_folds.extend(records);
             }
@@ -160,6 +200,7 @@ fn read_object(path: &Path) -> io::Result<Option<serde_json::Map<String, Value>>
 
 pub(crate) fn save_view(
     dir: &Path,
+    graph: GraphId,
     canvas: &Canvas,
     commands: &cambium::CommandChoices,
     state: &ViewState,
@@ -173,15 +214,18 @@ pub(crate) fn save_view(
         commands: (commands != &cambium::CommandChoices::default()).then(|| commands.clone()),
         ..ViewIntent::default()
     };
-    let bytes = serde_json::to_vec_pretty(&intent).map_err(|error| error.to_string())?;
+    let record = LiveViewRecord {
+        version: LIVE_VIEW_RECORD_VERSION,
+        source: live_source(graph),
+        view: intent,
+    };
+    record.validate().map_err(|error| error.to_string())?;
+    let bytes = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let target = crate::session::view_intent_path(dir);
     let tmp = target.with_extension("json.tmp");
     let result = (|| -> io::Result<()> {
         std::fs::write(&tmp, &bytes)?;
-        if target.exists() {
-            std::fs::remove_file(&target)?;
-        }
         std::fs::rename(&tmp, &target)
     })();
     if let Err(error) = result {
@@ -217,4 +261,3 @@ pub(crate) fn read_scene(
 ) -> Option<Result<SavedSceneV3, SceneReadError>> {
     cartography::saved_scene::stored_scene(facets, container).map(saved_scene::read_scene)
 }
-

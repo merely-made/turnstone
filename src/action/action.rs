@@ -353,6 +353,7 @@ pub enum Action {
     SwitchSession(crate::panes::SessionId),
     CloseSession,
     BeginRenameSession,
+    AnswerSheet { id: uuid::Uuid, text: Option<String> },
     RenameSession {
         id: crate::panes::SessionId,
         name: String,

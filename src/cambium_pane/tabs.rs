@@ -128,3 +128,28 @@ pub(super) fn fields_tab(state: &RosterState) -> RosterView {
         |_| false,
     )
 }
+
+pub(super) fn subgraphs_tab(state: &RosterState) -> RosterView {
+    let rows = &state.subgraphs;
+    three_column(
+        state,
+        Tab {
+            index: 2,
+            fields: &["subgraph", "binding", "members"],
+        },
+        RosterTab::Subgraphs.empty_label(),
+        ["Subgraph", "Source", "Members"],
+        [0.36, 0.38],
+        rows.len(),
+        |row, col| {
+            let entry = rows.get(row)?;
+            let value = match col {
+                0 => entry.name.clone(),
+                1 => entry.source.clone(),
+                _ => entry.count.map(|n| n.to_string()).unwrap_or_default(),
+            };
+            Some((value, None))
+        },
+        |_| false,
+    )
+}

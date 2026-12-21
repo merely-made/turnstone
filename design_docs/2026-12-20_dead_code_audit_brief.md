@@ -1,6 +1,8 @@
 # Dead and redundant code audit: turnstone, mere, cambium, graphshell
 
-**Status:** 2026-12-20: findings and recommended actions. Nothing was removed or rewritten.
+**Status:** Historical audit, 2026-12-20. Nothing was removed during this review.
+See the [answered verdicts](2026-12-20_dead_code_verdicts_brief.md#decisions-answered-2026-12-20)
+and [synthesis D59–D68](2026-12-01_graphshell_synthesis_plan.md) for the subsequent rulings.
 
 **Question (Mark, 2026-12-20).** "dead and redundant code audit?"
 

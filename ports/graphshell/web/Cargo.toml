@@ -24,13 +24,14 @@ physics-engine = ["graphshell/physics-engine", "cartography/physics-engine", "gr
 presentation-webgpu = ["cambium-web/webgpu", "cambium-web/portable"]
 presentation-webgl2 = ["cambium-web/webgl"]
 without-table-layout = ["genet-render/without-table-layout"]
-product = ["physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "dep:mere-lanes", "dep:gather"]
+product = ["dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "dep:mere-lanes", "dep:gather"]
 applets = ["graphshell/applets", "muniment/indexeddb"]
 remote = ["graphshell/webrtc-browser", "dep:mere-overmap", "dep:mere-view", "dep:futures-channel", "dep:futures-util"]
 canvas-gpu = ["graphshell/canvas-gpu", "cartography/gpu", "graphshell-host/board-gpu"]
 image-decode = ["genet-render/image-decode", "taproot/image-decode", "cambium-rootstock/image-decode", "mandrake/image-decode", "cambium-web/image-decode", "graphshell/image-decode", "cartography/image-decode"]
 
 [dependencies]
+turnstone = { path = "../../..", optional = true, default-features = false }
 mere-view = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional=true }
 platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["workspace-editor"], optional = true }
 mere-overmap = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }

@@ -1,6 +1,5 @@
 use super::*;
 
-const DRAWER_STAGE_SHARE: f32 = 0.70;
 
 impl App {
     pub(crate) fn reveal_pane(&mut self, pane: PaneId) {
@@ -275,15 +274,23 @@ impl App {
                 .ok()
                 .is_some_and(|frame| frame.active_ids().contains(&workbench::TileId(pane.0)))
         });
+        let focused = self.active_pane.filter(|id| {
+            kind.as_str() == kind::COMMS
+                && Some(*id) != existing
+                && self.space_of(*id) == Some(SpaceRef::Primary)
+        });
         let Some(pane) = existing else {
-            self.reveal_pane(main);
+            if focused.is_none() {
+                self.reveal_pane(main);
+            }
             return self.summon_pane(kind);
         };
+        let beside = focused.unwrap_or(main);
+        let before_drawer = self.is_drawer_pane(beside);
         let existing_drawer = self.utility_drawer_tile(SpaceRef::Primary, Some(pane));
         let Some(frame) = self.frisket.workspace_mut() else {
             return vec![Effect::Redraw];
         };
-        let mut opened_new_drawer = false;
         let target = if visible {
             let Some(path) = crate::panes::workspace_bridge::path_for(
                 frame.workspace.tiled(),
@@ -317,10 +324,13 @@ impl App {
                 index,
             }
         } else {
-            opened_new_drawer = crate::panes::is_utility_drawer_kind(kind.as_str());
             workbench::DropTarget::Edge {
-                tile: workbench::TileId(main.0),
-                edge: workbench::Edge::Right,
+                tile: workbench::TileId(beside.0),
+                edge: if before_drawer {
+                    workbench::Edge::Left
+                } else {
+                    workbench::Edge::Right
+                },
             }
         };
         let _ = frame.apply(
@@ -331,9 +341,6 @@ impl App {
             .into(),
         );
         self.reveal_pane(if visible { main } else { pane });
-        if opened_new_drawer {
-            self.set_active_pane_divider(DRAWER_STAGE_SHARE);
-        }
         if visible && self.focus == crate::surface::FocusTarget::Pane(pane) {
             self.focus = if matches!(self.pane_content(main), Some(PaneContent::Orrery)) {
                 crate::surface::FocusTarget::Graph(main)
@@ -418,6 +425,13 @@ impl App {
             == crate::panes::PlacementPolicy::UtilityDrawer)
             .then(|| self.utility_drawer_tile(space, None))
             .flatten();
+        let side = if kind.as_str() == kind::COMMS
+            && anchor.is_some_and(|pane| self.is_drawer_pane(pane))
+        {
+            InsertSide::Left
+        } else {
+            InsertSide::Right
+        };
         let Some(layout) = self.space_mut(space) else {
             return vec![Effect::Redraw];
         };
@@ -432,16 +446,11 @@ impl App {
         let placed = if let Some(drawer_pane) = drawer_target {
             layout.summon_in_stack(drawer_pane, new_leaf)
         } else {
-            layout.summon_leaf(&anchor_path, InsertSide::Right, new_leaf)
+            layout.summon_leaf(&anchor_path, side, new_leaf)
         };
         if placed {
             self.next_pane_id += 1;
             self.reveal_pane(id);
-            if drawer_target.is_none()
-                && definition.default_placement == crate::panes::PlacementPolicy::UtilityDrawer
-            {
-                self.set_active_pane_divider(DRAWER_STAGE_SHARE);
-            }
             self.index_pane_spaces();
             self.events
                 .push(AppEvent::PaneSummoned(definition.display_name.to_string()));
@@ -449,6 +458,11 @@ impl App {
         } else {
             vec![Effect::Redraw]
         }
+    }
+
+    fn is_drawer_pane(&self, id: PaneId) -> bool {
+        self.pane_content(id)
+            .is_some_and(|pane| crate::panes::is_utility_drawer_kind(pane.kind_id().as_str()))
     }
 
     fn utility_drawer_tile(&self, space: SpaceRef, exclude: Option<PaneId>) -> Option<PaneId> {

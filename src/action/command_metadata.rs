@@ -205,6 +205,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::TearOutTile { .. }
         | Action::SwitchSession(..)
         | Action::BeginRenameSession
+        | Action::AnswerSheet { .. }
         | Action::RenameSession { .. }
         | Action::CancelInstallDenizen
         | Action::FocusCard(..)

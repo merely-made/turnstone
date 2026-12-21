@@ -13,7 +13,6 @@ mod workspace_store;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod store;
 
-pub mod tearout;
 
 #[cfg(test)]
 mod blueprint_tests;
@@ -103,8 +102,8 @@ impl PaneContent {
             Self::Workbench => "Read",
             Self::Inspector => "Inspect",
             Self::Roster => "Roster",
-            Self::Trail => "Trail",
-            Self::Comms => "Comms",
+            Self::Trail => "Memory",
+            Self::Comms => "Places / Co-op",
             Self::Gloss(_) => "Overview",
             Self::Alembic => "Alembic",
             Self::Overmap(_) => "Overmap",

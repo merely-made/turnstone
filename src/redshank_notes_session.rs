@@ -2,17 +2,13 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use cambium::{
-    DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, el, lens,
-};
-use genet_scripted_dom::NodeId;
-use surface_api::{SurfaceAvailability, SurfaceDescriptor, SurfaceUnavailableReason};
+use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, el, lens};
 use redshank_model::{CaptureAnchor, ItemId};
 use redshank_surfaces::{
     CompactCommand, CompactPlayerState, FullView, ItemRow, ListenPane, NoteRowActions, NoteSummary,
     RedshankSurfaceState, TextCapture, TransportState,
 };
+use surface_api::{SurfaceAvailability, SurfaceUnavailableReason};
 use uuid::Uuid;
 
 use crate::panes::SessionId;
@@ -158,126 +154,6 @@ fn project_state(
         .collect();
 }
 
-struct NoteSession {
-    runner: Runner,
-    dock: NoteDock,
-    projection: NoteProjection,
-    viewport: Option<SurfaceViewport>,
-    descriptor: SurfaceDescriptor,
-}
-
-impl NoteSession {
-    fn refresh(&mut self) -> Vec<SurfaceEffect> {
-        let next = self.dock.snapshot();
-        if next == self.projection {
-            return Vec::new();
-        }
-        let old = self.projection.clone();
-        self.runner
-            .update(|state| project_state(state, Some(&old), &next));
-        self.projection = next;
-        vec![SurfaceEffect::Redraw]
-    }
-
-    fn take_commands(&mut self) {
-        let mut outbound = Vec::new();
-        self.runner.update(|state| {
-            let commands: Vec<_> = state.drain_commands().collect();
-            for command in commands {
-                if !state.apply_presentation(&command) {
-                    outbound.push(command);
-                }
-            }
-        });
-        let mut queue = self.dock.commands.borrow_mut();
-        for command in outbound {
-            queue.push_back(NoteCommand {
-                scope: self.projection.scope.clone(),
-                capture_generation: self.projection.capture.as_ref().map(|(id, _)| *id),
-                command,
-            });
-        }
-    }
-}
-
-impl RetainedSurfaceSession for NoteSession {
-    fn descriptor(&self) -> &SurfaceDescriptor {
-        &self.descriptor
-    }
-    fn availability(&self) -> SurfaceAvailability {
-        match &self.runner.state().compact.transport {
-            TransportState::Unavailable(message) => {
-                SurfaceAvailability::Unavailable(SurfaceUnavailableReason::Other(message.clone()))
-            },
-            _ => SurfaceAvailability::Available,
-        }
-    }
-    fn dom(&self) -> DomHandle {
-        self.runner.dom()
-    }
-    fn root(&self) -> NodeId {
-        self.runner.root()
-    }
-    fn focus(&self) -> Option<NodeId> {
-        self.runner.focus()
-    }
-    fn set_focus(&mut self, node: Option<NodeId>) -> Vec<SurfaceEffect> {
-        self.runner.set_focus(node);
-        vec![SurfaceEffect::Redraw]
-    }
-    fn focus_traverse(&mut self, forward: bool) -> Vec<SurfaceEffect> {
-        self.runner.focus_traverse(forward);
-        vec![SurfaceEffect::Redraw]
-    }
-    fn focusables(&self) -> Vec<NodeId> {
-        self.runner.focusables()
-    }
-    fn pointer_capture(&self) -> Option<NodeId> {
-        self.runner.pointer_capture()
-    }
-    fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.pointer_target(hit)
-    }
-    fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.hover_target(hit)
-    }
-    fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.wheel_target(hit)
-    }
-    fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
-        let resized = self.viewport != Some(viewport);
-        self.viewport = Some(viewport);
-        let mut effects = self.refresh();
-        if resized && effects.is_empty() {
-            effects.push(SurfaceEffect::Redraw);
-        }
-        effects
-    }
-    fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
-        match event {
-            ResolvedSurfaceEvent::Click { target, event } => {
-                self.runner.dispatch_click(target, event)
-            },
-            ResolvedSurfaceEvent::Key(event) => self.runner.dispatch_key(event),
-            ResolvedSurfaceEvent::PointerDown { target, event } => {
-                self.runner.dispatch_pointer_down(target, event)
-            },
-            ResolvedSurfaceEvent::PointerMove(event) => self.runner.dispatch_pointer_move(event),
-            ResolvedSurfaceEvent::PointerUp(event) => self.runner.dispatch_pointer_up(event),
-            ResolvedSurfaceEvent::Hover { target, event } => {
-                self.runner.dispatch_hover(target, event)
-            },
-            ResolvedSurfaceEvent::Wheel { target, event } => {
-                self.runner.dispatch_wheel(target, event)
-            },
-        };
-        self.take_commands();
-        let mut effects = vec![SurfaceEffect::Redraw];
-        effects.extend(self.refresh());
-        effects
-    }
-}
-
 pub(crate) fn session(dom: DomHandle, dock: NoteDock) -> Box<dyn RetainedSurfaceSession> {
     let projection = dock.snapshot();
     let mut state = RedshankSurfaceState::default();
@@ -285,13 +161,46 @@ pub(crate) fn session(dom: DomHandle, dock: NoteDock) -> Box<dyn RetainedSurface
     state.listen_pane = ListenPane::Notes;
     project_state(&mut state, None, &projection);
     let runner = Runner::new(dom, view as Logic, state);
-    Box::new(NoteSession {
-        runner,
-        dock,
-        projection,
-        viewport: None,
-        descriptor: redshank_surfaces::surface_api::compact_descriptor(),
-    })
+    let current = Rc::new(RefCell::new(projection));
+    let dispatched = current.clone();
+    let queue = dock.commands.clone();
+    Box::new(
+        cambium::RunnerSurfaceSession::new(
+            redshank_surfaces::surface_api::compact_descriptor(),
+            runner,
+            |state| match &state.compact.transport {
+                TransportState::Unavailable(message) => SurfaceAvailability::Unavailable(
+                    SurfaceUnavailableReason::Other(message.clone()),
+                ),
+                _ => SurfaceAvailability::Available,
+            },
+            |_, _| {},
+            |()| Vec::new(),
+        )
+        .with_refresh(move |runner, _| {
+            let next = dock.snapshot();
+            let mut old = current.borrow_mut();
+            if next == *old {
+                return false;
+            }
+            runner.update(|state| project_state(state, Some(&old), &next));
+            *old = next;
+            true
+        })
+        .after_dispatch(move |state| {
+            let projection = dispatched.borrow();
+            let commands: Vec<_> = state.drain_commands().collect();
+            for command in commands {
+                if !state.apply_presentation(&command) {
+                    queue.borrow_mut().push_back(NoteCommand {
+                        scope: projection.scope.clone(),
+                        capture_generation: projection.capture.as_ref().map(|(id, _)| *id),
+                        command,
+                    });
+                }
+            }
+        }),
+    )
 }
 
 #[cfg(test)]

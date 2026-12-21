@@ -77,10 +77,6 @@ pub(crate) fn addressed(tail: &str) -> Result<PaneSource, String> {
     }))
 }
 
-pub(crate) fn source(domain: &str) -> PaneSource {
-    source_at(domain, None)
-}
-
 pub(crate) fn source_at(domain: &str, revision: Option<scenotime::EngineRevision>) -> PaneSource {
     encode(ResidentSource {
         domain: domain.into(),
@@ -162,7 +158,7 @@ mod tests {
         let restored: ResidentSource = serde_json::from_value(original.clone()).unwrap();
         assert_eq!(restored.domain, "notes");
         assert!(restored.revision.is_none());
-        let PaneSource::Fixed(SourceRef::External { payload, .. }) = source(&restored.domain)
+        let PaneSource::Fixed(SourceRef::External { payload, .. }) = source_at(&restored.domain, None)
         else {
             panic!("resident graph sources are external");
         };

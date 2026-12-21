@@ -219,6 +219,7 @@ fn fold_records_round_trip_in_the_view_intent_and_expanding_stays_view_only() {
     let expected = canvas.fold_records().to_vec();
     scene_state::save_view(
         dir.path(),
+        graph,
         &canvas,
         &Default::default(),
         &ViewState::default(),
@@ -229,7 +230,7 @@ fn fold_records_round_trip_in_the_view_intent_and_expanding_stays_view_only() {
     assert_eq!(canvas.fold_records(), expected);
     let before = canvas.graph().nodes().count();
     assert!(canvas.expand_selected_fold());
-    scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).unwrap();
+    scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state).unwrap();
     assert_eq!(canvas.graph().nodes().count(), before);
     let reopened = scene_state::open_view(dir.path(), graph, &mut canvas);
     assert!(canvas.fold_records().is_empty());
@@ -244,7 +245,8 @@ fn unreadable_and_interrupted_view_intents_survive_saves_byte_for_byte() {
         let opened = scene_state::open_view(dir.path(), graph, &mut canvas);
         assert!(opened.state.read_only);
         assert!(
-            scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).is_err()
+            scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state)
+                .is_err()
         );
         assert_eq!(std::fs::read(view_file(dir.path())).unwrap(), raw);
     }
@@ -253,7 +255,10 @@ fn unreadable_and_interrupted_view_intents_survive_saves_byte_for_byte() {
     std::fs::write(&tmp, b"interrupted evidence").unwrap();
     let opened = scene_state::open_view(dir.path(), graph, &mut canvas);
     assert!(opened.state.read_only);
-    assert!(scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).is_err());
+    assert!(
+        scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state)
+            .is_err()
+    );
     assert!(!view_file(dir.path()).exists());
     assert_eq!(std::fs::read(tmp).unwrap(), b"interrupted evidence");
 }
@@ -276,15 +281,54 @@ fn stale_foreign_future_and_overlapping_fold_records_are_retained() {
     let opened = scene_state::open_view(dir.path(), graph, &mut canvas);
     assert_eq!(canvas.fold_records().len(), 1);
     assert_eq!(opened.state.retained_len(), 4);
-    scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).unwrap();
+    scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state).unwrap();
     let saved: Value =
         serde_json::from_slice(&std::fs::read(view_file(dir.path())).unwrap()).unwrap();
     for raw in rejected {
-        assert!(saved["retained_folds"].as_array().unwrap().contains(&raw));
+        assert!(
+            saved["view"]["retained_folds"]
+                .as_array()
+                .unwrap()
+                .contains(&raw)
+        );
     }
     canvas.expand_selected_fold();
-    scene_state::save_view(dir.path(), &canvas, &opened.commands, &opened.state).unwrap();
+    scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state).unwrap();
     let reopened = scene_state::open_view(dir.path(), graph, &mut canvas);
     assert!(canvas.fold_records().is_empty());
     assert_eq!(reopened.state.retained_len(), 4);
+}
+
+#[test]
+fn saved_views_never_substitute_a_live_graph_for_another_source() {
+    let (dir, graph, mut canvas) = fold_fixture();
+    let path = view_file(dir.path());
+    scene_state::save_view(
+        dir.path(),
+        graph,
+        &canvas,
+        &Default::default(),
+        &ViewState::default(),
+    )
+    .unwrap();
+    let saved: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved["source"]["scope"], scene_state::scope(graph));
+    for (key, value) in [
+        ("cursor", json!({"historical":{"cursor":"before"}})),
+        ("provider", json!("another.graph")),
+        ("scope", json!("another:session")),
+    ] {
+        let mut bad = saved.clone();
+        bad["source"][key] = value;
+        let bytes = serde_json::to_vec(&bad).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let opened = scene_state::open_view(dir.path(), graph, &mut canvas);
+        assert!(opened.state.read_only && opened.state.unavailable_source.is_some());
+        assert!(canvas.fold_records().is_empty());
+        assert!(
+            scene_state::save_view(dir.path(), graph, &canvas, &opened.commands, &opened.state)
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
 }

@@ -51,7 +51,7 @@ impl Shell {
                             guards.push(("roster", rect, g.dom_ref()));
                         }
                     },
-                    Some(PaneContent::Trail) => {
+                    Some(PaneContent::Trail | PaneContent::Comms) => {
                         if let Some(pane) = self.renderers.trail.get(&id) {
                             guards.push(("trail", rect, pane.dom_ref()));
                         }

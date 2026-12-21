@@ -14,6 +14,7 @@ impl SettingsPane {
         let admission = app.settings_pane_record_admission(pane);
         self.runner.update_deferred(|state| {
             state.pane_id = Some(pane);
+            state.pack_status = app.pack_status_lines();
             state.pane_admission = admission.ok();
         });
         match app.read_settings_pane_record(pane) {

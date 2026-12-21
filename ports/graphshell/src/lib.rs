@@ -111,8 +111,6 @@ pub mod local_profile;
 pub mod local_projection;
 #[cfg(feature = "web")]
 pub mod local_scene;
-#[cfg(feature = "alembic-workshop")]
-pub mod mere_host_alembic;
 #[cfg(feature = "web")]
 pub mod node_presentation;
 #[cfg(feature = "web")]

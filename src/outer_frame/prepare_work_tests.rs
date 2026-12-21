@@ -183,3 +183,47 @@ fn settled_pane_reuses_native_projection_until_geometry_focus_or_routes_change()
             .all(|route| frame.controls.admits(route))
     );
 }
+
+#[test]
+fn live_drawer_reflows_at_the_post_rail_boundary_without_resizing_the_saved_split() {
+    use crate::panes::{PaneKindId, kind};
+    let mut app = crate::app::App::test_stub();
+    let stage = app.default_graph_pane();
+    app.update(crate::action::Action::SummonPane(PaneKindId::new(
+        kind::INSPECTOR,
+    )));
+    let drawer = app.active_pane.unwrap();
+    let layout = app.frisket.clone();
+    let mut frame = OuterFrame::default();
+    let mut appearance = app.shell_chrome_config().appearance.clone();
+    for (left, available, zoom, expected) in [
+        (56.0, 900.0, 1.0, 580.0),
+        (200.0, 899.0, 1.0, 899.0),
+        (0.0, 1024.0, 1.0, 704.0),
+        (56.0, 900.0, 1.1, 900.0),
+        (56.0, 990.0, 1.1, 638.0),
+        (0.0, 1125.0, 1.25, 725.0),
+    ] {
+        appearance.ui_zoom = zoom;
+        let width = 320.0 * zoom;
+        frame.set_workspace_area(Rect::new(left, 0.0, available, 680.0));
+        let bodies = frame
+            .prepare(
+                &app.frisket,
+                app.active_pane,
+                None,
+                ((left + available) as u32, 680),
+                &appearance,
+                app.session_id.as_uuid().as_u128(),
+            )
+            .unwrap();
+        let body = |id| bodies.iter().find(|(pane, _)| *pane == id).unwrap().1;
+        assert!((body(drawer).w - width).abs() <= 1.0, "{bodies:?}");
+        assert!((body(stage).w - expected).abs() <= 1.0, "{bodies:?}");
+        assert!(
+            (body(drawer).x + width - available - left).abs() <= 1.0,
+            "{bodies:?}"
+        );
+        assert_eq!(app.frisket, layout);
+    }
+}

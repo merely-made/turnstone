@@ -156,6 +156,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SwitchSession(_)
         | CloseSession
         | BeginRenameSession
+        | AnswerSheet { .. }
         | RenameSession { .. }
         | DeleteFocusedNode
         | RecoverDeletedNode(_)

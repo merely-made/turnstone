@@ -79,6 +79,7 @@ mod outer_frame_new;
 mod outer_frame_set_main_view_switch;
 #[path = "outer_frame/tree_at.rs"]
 mod tree_at;
+mod drawer;
 use tree_at::tree_at;
 #[path = "outer_frame/attr.rs"]
 mod attr;

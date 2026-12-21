@@ -34,15 +34,6 @@ impl App {
             .collect()
     }
 
-    pub(super) fn mod_status_rows(&self) -> Vec<crate::ui::Suggestion> {
-        self.mods
-            .iter()
-            .flat_map(|mods| mods.status_lines())
-            .filter(|line| !line.starts_with("No mod project"))
-            .map(crate::ui::Suggestion::Prompt)
-            .collect()
-    }
-
     pub(super) fn run_mod_project(&mut self, step: Step) -> Vec<Effect> {
         let Some(mods) = self.mods.clone() else {
             return vec![Effect::Redraw];
@@ -207,9 +198,9 @@ mod tests {
         std::fs::copy(net, dir.path().join("mod-projects/notes-mod/component.wasm")).unwrap();
         step(&mut app, Step::Check("notes-mod".into()));
         assert!(last(&app).contains("refused: notes-mod: check failed: import mere:script/net is not granted"));
-        assert!(app.omnibar.open);
-        assert!(matches!(app.omnibar.mode, OmnibarMode::PackStatus));
-        let rows = format!("{:?}", app.omnibar.suggestions);
+        assert!(!app.omnibar.open);
+        assert!(app.active_pane.and_then(|id| app.pane_content(id)).is_some_and(|pane| pane.kind_id().as_str() == crate::panes::kind::SETTINGS));
+        let rows = app.pack_status_lines().join("\n");
         assert!(rows.contains("import mere:script/net is not granted"), "{rows}");
     }
 }

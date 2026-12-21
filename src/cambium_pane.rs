@@ -30,6 +30,7 @@ struct RosterState {
     rows: Vec<RosterGridRow>,
     links: Vec<RosterLinkGridRow>,
     fields: Vec<RosterFieldGridRow>,
+    subgraphs: Vec<crate::roster_view::SubgraphRow>,
     source: Option<RosterGraphSource>,
     projection: projection::RosterProjection,
     sorts: [sort::TabSort; 4],
@@ -76,7 +77,7 @@ fn roster_pane(state: &RosterState) -> RosterView {
     let body: RosterView = match state.tabs.selected {
         0 => roster_grid(state),
         1 => tabs::links_tab(state),
-        2 => tabs::empty(incipit::roster::RosterTab::Subgraphs.empty_label()),
+        2 => tabs::subgraphs_tab(state),
         3 => tabs::fields_tab(state),
         TABLE_TAB => match state.projection.table.as_ref() {
             Some(_) => Box::new(lens(
@@ -195,6 +196,7 @@ impl RosterGrid {
             rows: Vec::new(),
             links: Vec::new(),
             fields: Vec::new(),
+            subgraphs: Vec::new(),
             source: None,
             projection: Default::default(),
             sorts: Default::default(),
@@ -289,6 +291,7 @@ impl RosterGrid {
             state.rows = data.rows;
             state.links = data.links;
             state.fields = data.fields;
+            state.subgraphs = data.subgraphs;
             state.viewport_w = pane_w;
             state.viewport_h = pane_h;
             state.sync_projection();

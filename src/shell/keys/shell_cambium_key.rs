@@ -157,7 +157,9 @@ impl Shell {
             return false;
         };
         if self.renderers.inline_mount(pane_id).is_some() {
-            if matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
+            if matches!(key, WinitKey::Named(WinitNamedKey::Escape))
+                && !self.app.sheet.is_some_and(|sheet| sheet.pane == pane_id)
+            {
                 self.renderers.blur_inline(pane_id);
                 let plan = if self.input_window == 0 {
                     self.surface_plan()

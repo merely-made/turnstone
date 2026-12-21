@@ -308,17 +308,7 @@ impl App {
             },
             _ => {},
         }
-        self.omnibar = OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::Place(prompt),
-            ..OmnibarState::default()
-        };
-        let target = self.fallback_shell_context();
-        self.shell.begin_omnibar(target);
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
-        self.events.push(AppEvent::OmnibarOpened);
-        vec![Effect::Redraw]
+        self.request_sheet(crate::app::sheet::Prompt::Place(prompt))
     }
 
     pub fn found_place(&mut self, name: String) -> Vec<Effect> {

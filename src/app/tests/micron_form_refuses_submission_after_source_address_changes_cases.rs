@@ -78,7 +78,8 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
             .any(|effect| matches!(effect, Effect::ReconnectPlace { .. }))
     );
     assert!(crate::observe::snapshot(&app).place_status[0].contains("retained data only"));
-    app.update(Action::OmnibarInsert("flora".into()));
+    assert!(!app.omnibar.open);
+    assert!(matches!(app.active_pane.and_then(|id| app.pane_content(id)), Some(crate::panes::PaneContent::Comms)));
     let current = OfflinePlaceSnapshot {
         sync: Some(PlaceSyncSnapshot {
             lanes: vec![PlaceLaneSnapshot {
@@ -103,8 +104,7 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
         generation: 8,
         result: Ok(current),
     });
-    assert!(app.omnibar.suggestions.iter().any(|row| matches!(row,
-        crate::ui::Suggestion::Prompt(text) if text == "Flora: idle; 2 rounds; 3 accepted ops")));
+    assert!(app.place.status_lines().iter().any(|text| text == "Flora: idle; 2 rounds; 3 accepted ops"));
     let observed = crate::observe::snapshot(&app).place_status;
     assert!(observed[0].contains("peer reachability unknown"));
     assert!(
@@ -133,8 +133,7 @@ fn place_status_refresh_is_local_filtered_and_generation_scoped() {
     });
     assert!(crate::observe::snapshot(&app).place_status[0].contains("refresh failed"));
     app.update(Action::ShowPlaceStatus);
-    assert!(app.omnibar.suggestions.iter().any(|row| matches!(row,
-        crate::ui::Suggestion::Prompt(text) if text.contains("refresh failed"))));
+    assert!(app.place.status_lines().iter().any(|text| text.contains("refresh failed")));
 }
 
 #[test]
@@ -355,14 +354,10 @@ fn place_founding_prompts_commit_escape_and_refuse() {
     }
 
     app.update(Action::BeginFoundPlace);
-    assert!(app.omnibar.open);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::FoundPlace)
-    );
-    app.omnibar.text = "Hearth".to_string();
+    assert!(!app.omnibar.open);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(PlacePrompt::FoundPlace));
     let session = app.session_id;
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = app.enter_sheet(Some("Hearth"));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::FoundPlace { name, session: s, .. } if name == "Hearth" && *s == session
@@ -371,7 +366,7 @@ fn place_founding_prompts_commit_escape_and_refuse() {
         app.place,
         crate::place::PlaceState::Joining { .. }
     ));
-    assert!(!app.omnibar.open, "commit closes the bar");
+    assert!(app.sheet.is_none());
 
     let generation = app.place.generation().unwrap();
     app.apply_update(Update::PlaceFounded {
@@ -387,8 +382,8 @@ fn place_founding_prompts_commit_escape_and_refuse() {
 
     app.place = crate::place::PlaceState::Personal;
     app.update(Action::BeginJoinPlaceFile);
-    assert_eq!(app.omnibar.mode, OmnibarMode::Place(PlacePrompt::Join));
-    app.update(Action::OmnibarClose);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(PlacePrompt::Join));
+    app.enter_sheet(None);
     assert!(!app.omnibar.open);
     assert_eq!(app.omnibar.mode, OmnibarMode::Address);
 

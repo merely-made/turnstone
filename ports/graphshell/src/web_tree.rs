@@ -1947,7 +1947,9 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
         })
     });
     if root.has_attribute("data-owns-title") {
-        document.set_title(if root.tag_name().eq_ignore_ascii_case("graphshell-view") {
+        document.set_title(if root.has_attribute("data-turnstone") {
+            "Turnstone"
+        } else if root.tag_name().eq_ignore_ascii_case("graphshell-view") {
             "GRAPHSHELL H3 READY · Graphshell"
         } else {
             "Graphshell, one tree"

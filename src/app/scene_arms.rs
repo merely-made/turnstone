@@ -60,6 +60,7 @@ impl App {
         pandect::save_node_facets(&directory, runtime.canvas.facets())?;
         crate::scene_state::save_view(
             &directory,
+            runtime.graph,
             &runtime.canvas,
             &self.command_choices,
             &runtime.view,

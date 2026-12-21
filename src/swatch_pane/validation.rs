@@ -269,6 +269,7 @@ pub(super) struct State {
     diagnostics: Vec<String>,
     claims: Option<DetailSection>,
     has_claims: bool,
+    pub(super) data: super::data_navigation::Navigation,
     capture_status: String,
     pub(super) pending: Option<Uuid>,
     pub(super) result: Option<Result<Report, String>>,
@@ -286,6 +287,7 @@ impl State {
         app: &App,
         member: Option<Uuid>,
         page: Option<&super::neighborhood::Page>,
+        address: Option<&str>,
     ) {
         let kept = member.and_then(|member| app.kept_structured_source(member));
         if self.kept != kept || self.member != member {
@@ -297,6 +299,7 @@ impl State {
             self.schema_selected.clear();
             self.show_schema_choices = false;
         }
+        self.data.sync(page.and_then(|page| page.data.as_ref()), address);
         self.member = member;
         self.kept = kept;
         if let Some(page) = page
@@ -443,15 +446,16 @@ fn schema_picker(open: bool) -> SwatchView {
 }
 
 pub(super) fn controls(state: &State) -> Vec<SwatchView> {
-    if !state.has_claims && state.kept.is_none() {
-        return Vec::new();
+    let mut rows = state.data.controls();
+    if state.data.is_open() || (!state.has_claims && state.kept.is_none()) {
+        return rows;
     }
     let displayed = state
         .result
         .as_ref()
         .and_then(|result| result.as_ref().ok());
     let diagnostics = displayed.map_or(&state.diagnostics, |report| &report.diagnostics);
-    let mut rows = vec![note("Structured data")];
+    rows.push(note("Structured data"));
     rows.extend(diagnostics.iter().cloned().map(note));
     let Some(source) = &state.kept else {
         rows.push(note("Keep this source to validate its claims."));

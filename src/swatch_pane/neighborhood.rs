@@ -66,6 +66,7 @@ pub(super) struct Page {
     label: Option<String>,
     claims: Vec<Claim>,
     pub(super) structured: Option<mere::acquire::page_claims::PageClaims>,
+    pub(super) data: Option<std::sync::Arc<super::data_navigation::Document>>,
     pub(super) scripts: Vec<super::signature::Script>,
     pub(super) capture_hash: String,
     partial: bool,
@@ -328,6 +329,7 @@ impl Sources {
             app,
             member,
             member.and_then(|member| self.pages.get(&member)?.page()),
+            member.and_then(|member| graph.get_node_by_id(member).map(|(_, node)| node.url())),
         );
         let origin = member.and_then(|member| {
             self.pages

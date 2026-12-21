@@ -1,6 +1,6 @@
 use super::*;
-use graphshell::scope_policy::{ScopeCommand, ScopeLevel};
 use cambium::{KeyEvent, TextFieldMode, TextInput, caret_field_children, on_key, request_focus};
+use graphshell::scope_policy::{ScopeCommand, ScopeLevel};
 use uuid::Uuid;
 
 #[derive(Default)]
@@ -14,6 +14,8 @@ pub(super) struct State {
 enum Destination {
     Scope(ScopeLevel),
     Document(Uuid),
+    Save(String),
+    External(String),
 }
 struct Choice {
     title: String,
@@ -30,6 +32,14 @@ pub(super) fn edit(page: &mut TreePage) {
     page.instrument.navigation.open = false;
     page.shared.dirty.set(true);
 }
+pub(super) fn resolve_address(input: &str) -> Option<String> {
+    let app = turnstone::application::installed().ok()?;
+    match app.resolve(input).ok()? {
+        turnstone::application::Destination::Address(url) => Some(url),
+        _ => None,
+    }
+}
+
 fn choices(page: &TreePage) -> Vec<Choice> {
     let query = page.instrument.location.input.text().trim().to_lowercase();
     let mut candidates = vec![
@@ -79,10 +89,52 @@ fn choices(page: &TreePage) -> Vec<Choice> {
     };
     candidates.retain(|c| score(c) < 99);
     candidates.sort_by_key(score);
+    if let Some(product) = page.product.as_ref().filter(|product| product.turnstone)
+        && let Some(address) = resolve_address(page.instrument.location.input.text())
+    {
+        let existing = canvas
+            .graph()
+            .nodes()
+            .any(|(_, node)| node.url() == address);
+        if turnstone::browser::external_address(&address).is_some() {
+            candidates.insert(
+                0,
+                Choice {
+                    title: "Open in a browser tab".into(),
+                    address: address.clone(),
+                    destination: Destination::External(address.clone()),
+                },
+            );
+        }
+        if !existing && !product.selection_locked() && !product.following() {
+            candidates.insert(
+                0,
+                Choice {
+                    title: "Save to this Mere".into(),
+                    address: address.clone(),
+                    destination: Destination::Save(address),
+                },
+            );
+        }
+    }
     candidates.truncate(8);
     candidates
 }
 fn accept(page: &mut TreePage, destination: Destination) {
+    if let Destination::External(address) = &destination {
+        if let Some(url) = turnstone::browser::external_address(address)
+            && let Some(window) = web_sys::window()
+        {
+            let _ = window.open_with_url_and_target_and_features(
+                url.as_str(),
+                "_blank",
+                "noopener,noreferrer",
+            );
+        }
+        page.instrument.location.open = false;
+        page.shared.dirty.set(true);
+        return;
+    }
     if page
         .forme
         .as_ref()
@@ -94,6 +146,12 @@ fn accept(page: &mut TreePage, destination: Destination) {
     }
     page.instrument.location.open = false;
     match destination {
+        Destination::Save(address) => {
+            if let Some(product) = &mut page.product {
+                product.save_location(&address);
+            }
+        },
+        Destination::External(_) => unreachable!(),
         Destination::Scope(level) => {
             super::scope_navigation::command(page, ScopeCommand::To(level.into()))
         },

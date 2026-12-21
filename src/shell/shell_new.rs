@@ -19,8 +19,16 @@ impl Shell {
         let (proxy, events) = ShellEventProxy::channel(proxy);
         let client_limits = crate::client_limits::BrowserClientLimits::from_environment()
             .expect("Turnstone client limit configuration is invalid");
+        let root = crate::session::default_turnstone_root();
+        let fresh = match std::fs::read_dir(&root) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        };
+        let project = crate::application::installed().expect("invalid Turnstone application");
         let (mut app, boot_effects) = App::boot(address.as_deref());
-        match crate::chrome_layout::ChromeLayout::load(&app.data_root) {
+        match crate::chrome_layout::ChromeLayout::load_interactive(
+            &app.data_root, fresh && !app.session_load_refused(), project.activity_rail,
+        ) {
             Ok(layout) => {
                 let mut chrome = app.shell_chrome_config().clone();
                 chrome.layout = layout;

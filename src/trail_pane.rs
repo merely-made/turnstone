@@ -12,6 +12,8 @@ use crate::app::App;
 use crate::trail_view::{RowAction, TrailRow, trail_rows};
 
 pub enum TrailPaneAction {
+    Edited,
+    Place(Box<crate::action::Action>),
     Navigate(String),
     Recover(String),
     RecoverSession(String),
@@ -19,7 +21,17 @@ pub enum TrailPaneAction {
 
 impl cambium::Action for TrailPaneAction {}
 
+struct Places {
+    session: crate::panes::SessionId,
+    joined: bool,
+    status: Vec<String>,
+    filter: cambium::TextInput,
+}
+
 struct TrailState {
+    places: Option<Places>,
+    sheet: Option<crate::app::sheet::Sheet>,
+    draft: cambium::TextInput,
     sections: Vec<(String, Vec<TrailRow>)>,
     viewport_w: f32,
     viewport_h: f32,
@@ -43,7 +55,96 @@ fn sectioned(rows: Vec<TrailRow>) -> Vec<(String, Vec<TrailRow>)> {
     out
 }
 
+fn places_view(places: &Places) -> TrailView {
+    use crate::action::Action;
+    let mut controls: Vec<TrailView> = Vec::new();
+    let mut command = |label: &'static str, action: Action| {
+        controls.push(Box::new(cambium::on_click(
+            el("button", label).attr("class", "places-command"),
+            move |_: &mut TrailState, _: PointerClick| {
+                TrailPaneAction::Place(Box::new(action.clone()))
+            },
+        )));
+    };
+    if places.joined {
+        command("Message", Action::BeginSendPlaceMessage);
+        command("Invite a reader", Action::BeginInviteToPlaceAsReader);
+        command("Invite a writer", Action::BeginInviteToPlace);
+        command("Export card", Action::BeginExportPlaceCard);
+        command("Refresh contact", Action::BeginRefreshPlaceContact);
+    } else {
+        command("Found a place", Action::BeginFoundPlace);
+        command("Join from file", Action::BeginJoinPlaceFile);
+        command("Offer prekey", Action::BeginOfferPlacePrekey);
+    }
+    command("Refresh status", Action::ShowPlaceStatus);
+    command("Rename session", Action::BeginRenameSession);
+    let status = crate::status_filter::view(
+        "Filter place status",
+        &places.filter,
+        &places.status,
+        |state: &mut TrailState| &mut state.places.as_mut().expect("visible Places pane").filter,
+    );
+    let status = cambium::map_action(status, |_, ()| TrailPaneAction::Edited);
+    Box::new(
+        el(
+            "section",
+            (status, el("div", controls).attr("class", "places-actions")),
+        )
+        .attr("class", "pane places-pane"),
+    )
+}
+
+fn answer_sheet(state: &TrailState, submit: bool) -> Option<TrailPaneAction> {
+    Some(TrailPaneAction::Place(Box::new(
+        crate::action::Action::AnswerSheet {
+            id: state.sheet?.id,
+            text: submit.then(|| state.draft.text().to_owned()),
+        },
+    )))
+}
+
+fn sheet_view(sheet: crate::app::sheet::Sheet) -> TrailView {
+    let label = sheet.prompt.label();
+    let input = cambium::lens(
+        move |draft: &mut cambium::TextInput| {
+            cambium::request_focus(
+                cambium::text_field_typed(draft).attr("aria-label", label),
+                true,
+            )
+        },
+        |state: &mut TrailState| &mut state.draft,
+    );
+    let input = cambium::map_action(input, |_, ()| TrailPaneAction::Edited);
+    let button = |name: &'static str, submit| {
+        cambium::on_click(
+            el("button", name).attr("class", "places-command"),
+            move |state: &mut TrailState, _: PointerClick| answer_sheet(state, submit),
+        )
+    };
+    Box::new(
+        el(
+            "section",
+            (
+                el("div", label).attr("class", "pane-prompt"),
+                el("div", input).attr("class", "pane-input"),
+                el("div", (button("Submit", true), button("Cancel", false)))
+                    .attr("class", "places-actions"),
+            ),
+        )
+        .attr("class", "pane places-pane")
+        .attr("role", "dialog")
+        .attr("aria-label", label),
+    )
+}
+
 fn trail_pane_view(state: &TrailState) -> TrailView {
+    if let Some(sheet) = state.sheet {
+        return sheet_view(sheet);
+    }
+    if let Some(places) = &state.places {
+        return places_view(places);
+    }
     let sections: Vec<ListSection> = state
         .sections
         .iter()
@@ -106,6 +207,9 @@ impl TrailPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = TrailState {
+            places: None,
+            sheet: None,
+            draft: cambium::TextInput::new(""),
             sections: Vec::new(),
             viewport_w: 0.0,
             viewport_h: 0.0,
@@ -149,6 +253,19 @@ impl TrailPane {
         self.layout.selector_point(&self.dom.borrow(), selector)
     }
     pub(crate) fn key_inline(&mut self, event: cambium::KeyEvent) -> Vec<TrailPaneAction> {
+        if self.runner.state().sheet.is_some() {
+            use cambium::{Key, NamedKey};
+            let submit = match event.key {
+                Key::Named(NamedKey::Enter) => Some(true),
+                Key::Named(NamedKey::Escape) => Some(false),
+                _ => None,
+            };
+            if let Some(submit) = submit {
+                return answer_sheet(self.runner.state(), submit)
+                    .into_iter()
+                    .collect();
+            }
+        }
         self.runner.dispatch_key(event)
     }
     pub(crate) fn blur_inline(&mut self) {
@@ -172,6 +289,40 @@ impl TrailPane {
         if let Some(mount) = &self.mount {
             self.layout.bind_inline(layout, mount);
         }
+    }
+
+    pub(crate) fn sync_places(
+        &mut self,
+        app: &App,
+        pane: crate::panes::PaneId,
+        pane_w: f32,
+        pane_h: f32,
+    ) {
+        self.runner.update(|state| {
+            state.viewport_w = pane_w;
+            state.viewport_h = pane_h;
+            let sheet = app.sheet.filter(|sheet| sheet.pane == pane);
+            if state.sheet != sheet {
+                state.sheet = sheet;
+                state.draft = cambium::TextInput::new("");
+            }
+            if state
+                .places
+                .as_ref()
+                .is_none_or(|p| p.session != app.session_id)
+            {
+                state.places = Some(Places {
+                    session: app.session_id,
+                    joined: false,
+                    status: Vec::new(),
+                    filter: cambium::TextInput::new(""),
+                });
+            }
+            if let Some(places) = &mut state.places {
+                places.joined = app.place.binding().is_some();
+                places.status = app.place.status_lines();
+            }
+        });
     }
 
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {

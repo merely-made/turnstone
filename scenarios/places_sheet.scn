@@ -1,0 +1,39 @@
+settle 30
+key escape
+capture fresh
+act Rename session
+settle 8
+assert pane comms
+assert omnibar closed
+capture rename
+type Research
+key enter
+settle 8
+assert session Research
+assert event session-renamed
+assert omnibar closed
+act Found place
+settle 8
+assert pane comms
+assert omnibar closed
+type Draft
+settle 3
+capture draft
+key escape
+settle 8
+assert session Research
+assert omnibar closed
+capture places
+act Rename session
+settle 5
+type Other
+key escape
+settle 5
+assert session Research
+assert omnibar closed
+act Open Inspector pane
+settle 8
+assert pane inspector
+assert pane comms
+capture drawer
+log Places sheets and drawer complete

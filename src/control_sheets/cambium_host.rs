@@ -7,6 +7,12 @@ pub const CAMBIUM_HOST: ControlSheet = ControlSheet {
     drawn_selectors: &DRAWN_SELECTORS,
     measured_selectors: &MEASURED_SELECTORS,
     tokens: control_tokens! [
+        Length "pane-control-gap" [] => "var(--tabard-space-3, 6px)";
+        Length "pane-control-radius" [] => "var(--tabard-radius-sm, 4px)";
+        Length "pane-input-min-height" [] => "30px";
+        Length "pane-input-line-height" [] => "18px";
+        Length "pane-input-padding" [] => "5px 7px";
+        Length "pane-command-padding" [] => "var(--tabard-space-3, 6px) 10px";
         Color "grid-background" [] => "var(--tabard-color-bg, rgb(22, 27, 40))";
         Color "grid-text" [] => "var(--tabard-color-text, rgb(210, 216, 230))";
         Length "grid-font-size" [] => "var(--tabard-font-interface-size, 13px)";

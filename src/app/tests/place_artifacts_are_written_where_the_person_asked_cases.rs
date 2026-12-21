@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn place_artifacts_are_written_where_the_person_asked() {
-    use crate::ui::{OmnibarMode, PlacePrompt};
+    use crate::ui::PlacePrompt;
 
     let mut app = App::test_stub();
     let binding = crate::place::PlaceBindingV1::new(
@@ -27,12 +27,8 @@ fn place_artifacts_are_written_where_the_person_asked() {
     };
 
     app.update(Action::BeginExportPlaceCard);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::ExportCard)
-    );
-    app.omnibar.text = "place-card.json".to_string();
-    let effects = app.update(Action::OmnibarCommit);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(PlacePrompt::ExportCard));
+    let effects = app.enter_sheet(Some("place-card.json"));
     let bytes = effects
         .iter()
         .find_map(|effect| match effect {
@@ -52,8 +48,7 @@ fn place_artifacts_are_written_where_the_person_asked() {
     );
 
     app.update(Action::BeginSendPlaceMessage);
-    app.omnibar.text = "hello".to_string();
-    let effects = app.update(Action::OmnibarCommit);
+    let effects = app.enter_sheet(Some("hello"));
     assert!(effects.iter().any(|effect| matches!(
         effect,
         Effect::RunPlaceCommand {
@@ -160,10 +155,9 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
         ),
     ] {
         app.update(action);
-        assert!(app.omnibar.open);
-        assert_eq!(app.omnibar.mode, OmnibarMode::Place(prompt));
-        app.omnibar.text = "offer.json".to_string();
-        let effects = app.update(Action::OmnibarCommit);
+        assert!(!app.omnibar.open);
+        assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(prompt));
+        let effects = app.enter_sheet(Some("offer.json"));
         assert!(
             effects.contains(&Effect::ReadPlaceArtifact {
                 path: "offer.json".into(),
@@ -174,15 +168,12 @@ fn place_reader_invitation_and_share_rows_act_only_inside_a_place() {
             }),
             "{prompt:?} lowered {effects:?}"
         );
-        assert!(!app.omnibar.open, "commit closes the bar");
+        assert!(app.sheet.is_none());
     }
 
     app.update(Action::BeginInviteToPlaceAsReader);
-    assert_eq!(
-        app.omnibar.mode,
-        OmnibarMode::Place(PlacePrompt::InviteReader)
-    );
-    app.update(Action::OmnibarClose);
+    assert_eq!(app.sheet.unwrap().prompt, crate::app::sheet::Prompt::Place(PlacePrompt::InviteReader));
+    app.enter_sheet(None);
     assert!(!app.omnibar.open);
     assert_eq!(app.omnibar.mode, OmnibarMode::Address);
 
@@ -390,20 +381,13 @@ fn a_profile_with_no_vault_still_registers_a_knot_engine() {
 }
 
 #[test]
-fn place_status_leaves_the_omnibar_open_over_a_pane_open() {
+fn place_status_opens_places_without_taking_over_the_omnibar() {
     let mut app = App::test_stub();
     app.update(Action::ShowPlaceStatus);
-    assert!(app.omnibar.open, "Place status shows in the omnibar");
-
-    let open_roster = app
-        .available_actions()
-        .into_iter()
-        .find(|(label, _)| label == "Open Roster pane")
-        .map(|(_, action)| action)
-        .expect("the Roster pane is in the palette");
-    app.update(open_roster);
-    assert!(
-        app.omnibar.open,
-        "opening a pane does not dismiss the omnibar; the next press does"
-    );
+    let pane = app.active_pane.expect("Places is focused");
+    assert!(matches!(app.pane_content(pane), Some(crate::panes::PaneContent::Comms)));
+    assert!(!app.omnibar.open);
+    app.update(Action::ShowPlaceStatus);
+    assert_eq!(app.active_pane, Some(pane));
+    assert!(!app.omnibar.open);
 }

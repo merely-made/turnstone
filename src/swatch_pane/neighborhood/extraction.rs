@@ -17,6 +17,14 @@ pub(crate) enum JsonLdScriptSelection {
 }
 
 impl JsonLdScriptSelection {
+    pub(in crate::swatch_pane) fn matches(&self, index: usize, id: Option<&str>) -> bool {
+        match self {
+            Self::First => index == 0,
+            Self::All => true,
+            Self::Targeted(target) => id == Some(target.as_str()),
+        }
+    }
+
     pub(crate) fn for_html_options(
         target_fragment: Option<&str>,
         extract_all_scripts: bool,
@@ -59,19 +67,15 @@ pub(crate) fn extract_json_ld_blocks(
     selection: &JsonLdScriptSelection,
 ) -> Result<Vec<gather::EmbeddedJsonLdBlock>, JsonLdScriptSelectionError> {
     let blocks = gather::extract_json_ld_blocks(document);
-    match selection {
-        JsonLdScriptSelection::All => Ok(blocks),
-        JsonLdScriptSelection::First => blocks
-            .into_iter()
-            .next()
-            .map(|block| vec![block])
-            .ok_or(JsonLdScriptSelectionError::NoMatchingScript),
-        JsonLdScriptSelection::Targeted(id) => blocks
-            .into_iter()
-            .find(|block| block.element_id.as_deref() == Some(id))
-            .map(|block| vec![block])
-            .ok_or(JsonLdScriptSelectionError::NoMatchingScript),
+    if matches!(selection, JsonLdScriptSelection::All) {
+        return Ok(blocks);
     }
+    blocks
+        .into_iter()
+        .enumerate()
+        .find(|(index, block)| selection.matches(*index, block.element_id.as_deref()))
+        .map(|(_, block)| vec![block])
+        .ok_or(JsonLdScriptSelectionError::NoMatchingScript)
 }
 
 pub(crate) fn process_html_json_ld(
@@ -203,6 +207,7 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
             ObservationSource::Response,
         ));
     }
+    page.data = Some(super::super::data_navigation::Document::new(base, extracted.blocks));
     let structured = extracted.claims;
     page.partial |= !structured.diagnostics.is_empty();
     project_structured_claims(&mut page, hash, &structured);

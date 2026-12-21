@@ -90,6 +90,7 @@ impl GraphRuntimePool {
         runtime.scene_save_pending = false;
         runtime.scene_restore_pending = false;
         runtime.canvas = canvas;
+        runtime.subgraphs = Default::default();
         runtime.instance = uuid::Uuid::new_v4();
         runtime.origin = None;
         let _ = self.bind_recording(self.active);

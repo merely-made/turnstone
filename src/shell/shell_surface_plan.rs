@@ -122,10 +122,12 @@ impl Shell {
             };
         }
         match content {
-            PaneContent::Trail => {
+            PaneContent::Trail | PaneContent::Comms => {
                 if let Some(pane) = self.renderers.trail.get_mut(&pane_id) {
                     for action in input!(pane) {
                         match action {
+                            crate::trail_pane::TrailPaneAction::Edited => {},
+                            crate::trail_pane::TrailPaneAction::Place(action) => out.push(*action),
                             crate::trail_pane::TrailPaneAction::Navigate(url) => {
                                 out.push(Action::OpenAddress(url))
                             },

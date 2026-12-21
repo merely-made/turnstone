@@ -254,13 +254,17 @@ impl Shell {
         let dom = self.renderers.dom.clone();
         let mount = || Some(cambium::RetainedMount::new(dom.clone()));
         match content {
-            Some(PaneContent::Trail) => {
+            Some(PaneContent::Trail | PaneContent::Comms) => {
                 let pane = self
                     .renderers
                     .trail
                     .entry(pane_id)
                     .or_insert_with(|| crate::trail_pane::TrailPane::new_in(mount()));
-                pane.sync(&self.app, pw, ph);
+                if matches!(content, Some(PaneContent::Comms)) {
+                    pane.sync_places(&self.app, pane_id, pw, ph);
+                } else {
+                    pane.sync(&self.app, pw, ph);
+                }
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Roster) => {

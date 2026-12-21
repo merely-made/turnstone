@@ -1,6 +1,7 @@
 mod inspection;
 mod linked;
 pub(crate) use linked::LinkPage;
+mod data_navigation;
 mod neighborhood;
 pub(crate) use neighborhood::{NeighborhoodRead, NeighborhoodReply};
 mod presets;

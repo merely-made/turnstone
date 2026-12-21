@@ -3,6 +3,9 @@ key escape
 act New session
 settle 5
 act Rename session
+settle 5
+assert pane comms
+assert omnibar closed
 type R2 Private One
 key enter
 settle 5
@@ -47,6 +50,9 @@ act id:session:save
 act New session
 settle 5
 act Rename session
+settle 5
+assert pane comms
+assert omnibar closed
 type R2 Foreign Two
 key enter
 settle 5

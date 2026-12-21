@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TrustMark {
+pub enum TrustMark {
     NotEncrypted,
     PinnedCertificate,
     Local,
@@ -8,22 +8,28 @@ pub(crate) enum TrustMark {
 const MARKS: &[(TrustMark, &[&str])] = &[
     (
         TrustMark::NotEncrypted,
-        &["http", "ws", "ftp", "gopher", "finger", "spartan", "nex", "guppy"],
+        &[
+            "http", "ws", "ftp", "gopher", "finger", "spartan", "nex", "guppy",
+        ],
     ),
     (TrustMark::PinnedCertificate, &["gemini", "titan"]),
     (TrustMark::Local, &["mere", "file", "about", "data"]),
 ];
 
 impl TrustMark {
-    pub(crate) fn for_address(address: &str) -> Option<Self> {
+    pub fn for_address(address: &str) -> Option<Self> {
         let scheme = address.split_once(':')?.0;
         MARKS
             .iter()
-            .find(|(_, schemes)| schemes.iter().any(|known| scheme.eq_ignore_ascii_case(known)))
+            .find(|(_, schemes)| {
+                schemes
+                    .iter()
+                    .any(|known| scheme.eq_ignore_ascii_case(known))
+            })
             .map(|(mark, _)| *mark)
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
             Self::NotEncrypted => "Not encrypted",
             Self::PinnedCertificate => "Pinned certificate",
@@ -31,7 +37,7 @@ impl TrustMark {
         }
     }
 
-    pub(crate) fn warns(self) -> bool {
+    pub fn warns(self) -> bool {
         self == Self::NotEncrypted
     }
 }

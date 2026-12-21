@@ -144,20 +144,6 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
-    if let OmnibarMode::Place(prompt) = state.mode {
-        state.suggestions.push(Suggestion::Hint(prompt.hint()));
-        state.selected = 0;
-        return;
-    }
-
-    if matches!(state.mode, OmnibarMode::RenameSession(_)) {
-        state
-            .suggestions
-            .push(Suggestion::Hint("Enter to rename this session"));
-        state.selected = 0;
-        return;
-    }
-
     if state.all_selected {
         state.selected = 0;
         return;

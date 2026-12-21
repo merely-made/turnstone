@@ -30,7 +30,7 @@ const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
     (BrowserCommand::PreviousTile, "browser.previous_tile", "Previous tile", "ctrl+shift+tab"),
     (BrowserCommand::NewWindow, "browser.new_window", "New window", "ctrl+n"),
     (BrowserCommand::Keep, "browser.keep", "Keep page", "ctrl+d"),
-    (BrowserCommand::Trail, "browser.trail", "Trail", "ctrl+h"),
+    (BrowserCommand::Trail, "browser.trail", "Memory", "ctrl+h"),
     (BrowserCommand::Downloads, "browser.downloads", "Downloads", "ctrl+j"),
 ];
 

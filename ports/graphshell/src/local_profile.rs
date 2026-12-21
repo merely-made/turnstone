@@ -14,6 +14,7 @@ const LOCAL_PROFILE_KIND: &str = "profile:graphshell-browser-local";
 pub enum Browser {
     Chromium,
     Firefox,
+    Web,
 }
 
 impl Browser {
@@ -21,6 +22,7 @@ impl Browser {
         match self {
             Self::Chromium => "chromium",
             Self::Firefox => "firefox",
+            Self::Web => "web",
         }
     }
 }

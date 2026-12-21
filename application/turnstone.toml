@@ -1,0 +1,63 @@
+schema = 1
+id = "turnstone"
+revision = 1
+
+[entries.start]
+workspace = "main"
+input = "location"
+output = "destination"
+steps = ["turnstone.resolve"]
+
+[workspaces.main]
+root = "turnstone.graph"
+tools = [
+    "turnstone.roster",
+    "turnstone.overmap",
+    "turnstone.comms",
+    "turnstone.inspector",
+    "turnstone.arrange",
+    "turnstone.trail",
+]
+
+[workspaces.main.settings]
+activity_rail = "true"
+
+[roles."turnstone.resolve"]
+version = 1
+input = "location"
+output = "destination"
+
+[roles."turnstone.graph"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.roster"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.overmap"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.comms"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.inspector"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.arrange"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.trail"]
+version = 1
+input = "context"
+output = "pane"

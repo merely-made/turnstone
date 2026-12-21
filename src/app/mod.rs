@@ -88,6 +88,7 @@ pub struct App {
     pub forme_runtimes: FormeRuntimePool,
     pub pane_context: ContextIndex,
     pub omnibar: OmnibarState,
+    pub(crate) sheet: Option<sheet::Sheet>,
     pub reading: crate::reading_view::ReadingState,
     pub(crate) command_choices: cambium::CommandChoices,
     pub document_find: crate::document_find::DocumentFindState,
@@ -226,3 +227,5 @@ mod app_write_note;
 mod origin_viewer;
 
 mod catalogue;
+
+pub(crate) mod sheet;

@@ -148,6 +148,37 @@ Turnstone, Genet host packages, and Servo runtime packages.
 Canvas, Cambium over Genet's DOM and layout seam, and NetRender over a WebGPU
 canvas. Its browser dependencies stay out of the `graphshell` package.
 
+### Turnstone in a browser tab (development)
+
+The product build links the [Turnstone library](../../src/lib.rs) and reads
+the same [application definition](../../application/turnstone.toml) as the
+desktop. The browser host still supplies its own workspace controls. For
+a local run from the Turnstone repository root, use a `wasm-bindgen` CLI
+matching the resolved package and the `wasm32-unknown-unknown` Rust target:
+
+```powershell
+$env:CARGO_TARGET_DIR = 'C:\t\cargo-targets\turnstone'
+cargo check -p turnstone --lib --target wasm32-unknown-unknown
+Set-Location ports/graphshell/web
+cargo build -p graphshell-web --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir pkg "$env:CARGO_TARGET_DIR\wasm32-unknown-unknown\debug\graphshell_web.wasm"
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+Open [Turnstone](http://127.0.0.1:8080/turnstone.html). Choose **Search**,
+type an address, and select **Save to this Mere** to retain its URL in the map.
+Reload at the same origin, open Search and type the same address to find
+the saved entry. **Open in a browser tab** sends an HTTP(S) destination to
+the enclosing browser. Saving an address does not capture the page body.
+To exercise the fallback append `?render_backend=webgl2` to the app URL.
+
+Use one writer tab at a time. The origin owns the profile key in local
+storage and the graph in IndexedDB (`turnstone-local-v1`). A different
+origin, port or browser profile has separate data. Clearing site storage
+can erase that data. The development package is not the public viewer or
+a deployable release. Desktop panes and service providers remain incomplete
+on this host. For a read-only site use the separate viewer build.
+
 ### Instrument retained-data reference workspace
 
 `web/workspace.html` opens the existing local-mere reference route

@@ -1,0 +1,266 @@
+# Simulation layers for browsing
+
+**Status, 2026-12-20: design agreed, implementation pending.**
+[Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md) D61 and
+D65–D68 record the four choices. The record shapes, UI details and solver
+integration below describe how to implement them; they are not shipped.
+
+A layer groups appearances of data and gives them common rules for motion.
+You can put the pages you are working on in one layer and the references
+they cite in another, then let only the citation links pull between them.
+You can turn that pull off without removing a single citation. You can also
+keep those references still and let your working pages move around them.
+
+“Global” means that all members of the layer inherit its rules wherever
+that definition is used. Hiding the layer in one pane must not silently
+change another pane’s simulation. A layer is neither an access grant nor a
+Mere stratum. A resource, the surface currently browsing it, a row in a
+reading and the on-screen body for that row have different identities.
+
+## What is already there
+
+Read against Turnstone `7aa2e354` and its current work, Graphshell
+`ac4782b9`, Mere `684a91977`, Cambium `3ffd3cef` and Seiche `a4bf671a`.
+Supplier paths name present code, not new dependencies.
+
+| Code | What to keep, and where it stops |
+| --- | --- |
+| [Runtime pools](../src/app/runtime_pool.rs), [scene save](../src/scene_state.rs) | A graph runtime owns a Canvas. Forme runtimes are keyed by graph and Forme. Pane scopes, viewports and selections are separate. Opening another pane must not step a second copy of a shared arrangement. |
+| `graphshell/host/crates/canvas/cartography/src/canvas/`: `ambient/mod.rs`, `nodes.rs`, `frame/render_loop.rs` | One optional ambient simulation advances by 1/60 second per frame. Each of four loaders overwrites it. Its interface advances and paints. It cannot identify a page, bind a rule to data or return a contact. A vector of these would still be wallpaper. |
+| `cambium/crates/cambium/scenes/scenograph/src/{lib,dynamics}.rs` and Cartography `projection_dynamics.rs` | One optional `DynamicsSlot` per projection. The relationship adapter checks occurrence/instance mappings and refuses grouped dynamics without disclosed inputs. Reuse those checks. Extend the input, rather than inferring hidden groups. |
+| `seiche/crates/conatus/seiche/src/`: `catalog/{inputs,algo,composition}.rs`, `spec.rs`, `sift.rs` | “By layer” computes graph depth. A grouped force partitions inputs for outer and inner laws. Neither gives each layer an independent rule or a policy for any pair. The sift mask has 16 kind bits and includes the common node group for node contacts. It cannot express arbitrary isolation. |
+| `graphshell/crates/sceno/src/scene.rs`, `graphshell/crates/scenotime/src/pick.rs` | The signed 16-bit paint layer participates in picking. Keep that ordering separate from simulation identity. Raising a page changes neither its peers nor their forces. |
+
+The [synthesis plan](2026-12-01_graphshell_synthesis_plan.md) D41, D52,
+D56 and P4 govern worker execution and shared readings. Follow
+`graphshell/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
+for ownership: the source supplies admitted records, Graphshell binds graph
+semantics, Scenograph compiles presentations, Seiche advances motion, and
+Turnstone supplies browsing actions. One host device serves the scene.
+
+## A layer is a resource in the Mere
+
+Proposed durable records, expressed as types. A reference is stable across
+renaming, reordering and reopening. IDs in the data model are not GPU slots.
+
+```text
+LayerSet { id, revision, ordered_layers: [LayerRef], coupling: [Coupling] }
+LayerRef { resource, revision }
+Layer { id, revision, label, membership, rules, seed }
+Membership { source, reading?, include: [MemberRef], exclude: [MemberRef] }
+MemberRef = Surface(key) | Resource(iri) | Occurrence(reading, key)
+Rules { dynamics: DynamicsSlot, placement, role, channels, boundaries, exceptions }
+Coupling { id, from, to, effect, parameters, selector? }
+Effect = Contact | Link | Field
+```
+
+- Give each layer and set its own IRI. Keep membership and named rules
+  queryable from the Mere. A rule names its target layer, effect, parameters,
+  units, source references and provenance. Reuse existing typed recipes for
+  the numeric details. An attributed assertion of membership does not create
+  an ordinary hyperlink or a new visit. Keep the layer definition itself out
+  of automatic browsing membership unless selected explicitly.
+- A possible storage pattern is `mere_view::query::{read_spec,save_spec}`
+  in `graphshell/host/crates/views/mere-view/src/query.rs`: a Resource,
+  a versioned validated definition facet, a fresh nonce for creation and an
+  expected definition for edits. Project the admitted facts into Mere’s RDF
+  query surface from those records. Test that a query for a page’s layers
+  and one for a layer’s active rules return the facts Arrange shows. A JSON
+  blob accessible only to the renderer would fail that test. Do not persist
+  a second editable set of facts in the UI.
+- Publish a set revision with its exact layer revisions and couplings.
+  Validate all references, finite quantities, units, source scope and
+  compatibility before changing the active set. Reject stale writes and
+  keep the draft. For multi-record edits, stage immutable revisions and
+  publish the manifest conditionally. Undo writes a new revision. Removing
+  a layer from a set retires its incident couplings there; it does not
+  delete the underlying data or the layer from other sets.
+- A saved scene binds a set reference, its revision policy and any explicit
+  pins. The current `SavedSceneV3` Rust type uses the
+  `graphshell.saved-scene/v4` facet (`mere/crates/system/pandect/src/saved_scene.rs`).
+  The existing `DynamicsSpec` wire reader denies unknown fields. Extend the
+  scene binding deliberately rather than appending unknown layer keys to
+  the dynamics object. Unlayered scenes retain their existing motion.
+  Preserve unreadable or newer records. A missing definition must remain
+  identifiable instead of opening the active graph in its place.
+
+## How it would feel in Turnstone
+
+In [Arrange](../src/arrange_pane.rs), choose **Layers**. Each row identifies
+the source and count, with separate controls for visibility, picking and
+motion. Choosing a row scopes the existing law, speed, grouping, field and
+seed controls to that layer. Two laws mixed inside one layer are still one
+layer. Dragging a row changes draw order, not its law. **Show only this
+layer** is a pane-local way to look through a crowded map, not a change
+to the graph or a reason to recompute everyone’s positions.
+
+For a selected layer, **Interactions** lists the other layers it affects and
+those that affect it. Add a row by naming the other layer and the effect.
+Describe the result in words, for example “Working pages keep clear of
+Reading list” or “Only citation links pull in both directions”. The common
+case needs a short list. A grid can summarize a dense set without requiring
+someone with 33 layers to fill in 528 pairs. Show inherited settings and
+the scope of a change before applying it to other uses of the layer.
+
+A page’s **Layers** action answers two questions: “Why is this here?” and
+“What is moving it?” The first traces the source row and manual edits.
+The second reports the active law, pin or boundary and contributing
+layers, with the frame and rule revisions that supplied them. A selected
+body may have a measured force, an estimate, or only an applicable rule.
+Label those differently. Do not invent a per-body force from a recipe.
+
+For a reading shared with Table, sorting moves the rows in Table. On the
+map, a layer can explicitly use that order for placement, for instance
+as the slots of a compact Forme. A free-moving layer can follow the same
+reading without giving up its positions. Filtering changes the members in
+both; collapsing the Forme changes only the occupied area. The folded
+stack keeps the reading and its expansion state, not a new collection of
+copied pages. Expanding it restores the cells and updates the boundary in
+the same tick. A pinned nonmember inside the boundary is a visible
+constraint conflict, not permission to silently unpin it.
+
+## From browsing to bodies
+
+Arrange shows a list of layers with source, count, rule, visibility and
+motion state. Add an empty layer, use a selection or follow a reading.
+A destination selector beside the address field determines where **new**
+surfaces go. Moving an existing surface changes membership. Following a
+link in place preserves that surface’s explicit membership; a resource
+rule follows the addressed resource instead. The picker must say which
+one the user is changing. A rule can make newly visited pages appear in
+another layer without rewriting the surface’s trail.
+
+Evaluate each reading once for its admitted source revision and scope.
+A membership explanation can say “matched saved query”, “included by hand”
+or “excluded here”. Under D66 the result is
+`(matches ∪ includes) − excludes`. Match by typed identity, not URL text.
+An explicit include already matched by the reading does not add a duplicate.
+Distinct solution occurrences survive. A member exclusion covers its
+occurrences in that layer; an occurrence exclusion affects only that row.
+Keep a missing member unresolved. Refuse cyclic derivations, including a
+rule that selects its own generated positions. Sorting is not movement
+unless rank explicitly drives an arrangement.
+
+Proposed runtime key:
+
+```text
+Simulation = (graph incarnation, arrangement identity, set revision, admission generation)
+Body = (layer ID, reading or manual membership ID, stable occurrence key)
+Frame = (simulation, source revisions, input generation, tick)
+```
+
+A body points back to its source, surface when applicable, and disclosed
+relationships. Reuse the body through a sort; replace it on identity
+change. If the provider cannot identify a repeated row across refreshes,
+expire the old handles instead of transferring a pin by row number. Map
+body keys to dense frame-local indices. Solve and present each accepted
+frame with matching hit targets, accessibility tree and records. Existing
+`DynamicsTarget::Access` and `Pair` in Cartography `dynamics_inspection.rs`
+only carry member UUIDs. An occurrence target must also identify the layer
+and frame. A delayed drag or click cannot act on a recycled index.
+
+## Interactions and cost
+
+Use a sparse set of explicit pair rules. Unlisted layer pairs are isolated
+under D67. Compute internal forces from the layer’s own
+dynamics. A cross-layer coupling opts in to a specific effect:
+
+| Effect | Inputs and consequence |
+| --- | --- |
+| Contact | A symmetric pair passes broad-phase candidates to collision testing. Suppress disabled pairs before contact solving. Pinned bodies can obstruct; they cannot be displaced. |
+| Link | A disclosed relationship supplies endpoints and an optional strength. Resolve the actual occurrences; avoid an accidental Cartesian product for repeated rows. A visible link can remain physically inert. |
+| Field | One layer can export a boundary, density or vector field. A named receiving layer samples it. A one-way influence does not apply a reaction to the sender. |
+
+A compact Forme could expose its occupied rectangle as a boundary. Exempt
+its own cells from exclusion and let selected layers repel nonmembers.
+Cartography `forme_region.rs` currently validates one region with unique
+member IDs. It needs per-occurrence binding before the same member can
+be held differently in two layers. The collapsed stack would publish its
+own smaller bounds. Moving a boundary cannot add or remove members.
+
+Compile the enabled pairs into adjacency lists. Partition disconnected
+components into independent solves. Connected layers share one coordinate
+space, unit convention and tick. Start each tick from one snapshot, gather
+per-layer forces and enabled pair effects, resolve contacts and integrate
+each body once. Feedback reads the previous completed state. Two-way link
+forces are accumulated once per pair; directed fields are not collisions.
+Enforce isolation in force kernels, neighbor queries and aggregate trees as
+well as contact masks. Disabling contacts alone leaves long-range forces
+leaking across layers. Reuse native masks only for exactly representable
+policies; otherwise filter candidate pairs by full layer identity or refuse
+the unsupported backend. Never wrap a layer number into a mask bit.
+
+Measure bodies, active couplings, broad-phase candidates, links, field
+samples, solver time, transfers and missed input frames. With `L` layers
+and `E` enabled pairs the policy index costs `O(L+E)`. Actual force work
+depends on the selected laws and candidate density; an all-to-all law can
+still be quadratic. Bound admitted work across the entire scene, not once
+per layer. Present a cost estimate before enabling a dense coupling.
+Avoid allocating a worker, texture or GPU device per layer. A visibility
+toggle is local; skipping a hidden source changes the physics if a visible
+recipient depends on it. Sleep only complete inactive components. Record
+the reason when motion pauses. Never silently discard selected effects.
+
+Route CPU work through the existing [web transport](../ports/graphshell/src/web_physics_worker.rs)
+or the corresponding native executor. Bound pending snapshots and reject
+late frames by the full generation key. On worker failure continue from
+the last accepted tick under D41’s bounded fallback, or report unavailable
+motion. Reduced motion and keyboard operation must retain the ability to
+inspect, select, move and pin members without animation.
+
+## Sharing and local motion (D68)
+
+Admit each source, reading, relationship and rule before simulation. A
+viewer without access to a layer must not infer it via moving bodies,
+counts, hidden collisions or an exported field. Partition the admitted
+input before computing motion on each device.
+On revocation withdraw dependent results and invalidate old worker output.
+A private filter is not an access boundary.
+
+Share authorized definitions, initial positions and anchors. Each device
+runs its own simulation. Moving an unpinned page changes its local motion.
+Editing a shared anchor changes an input to the simulation, subject to the
+ordinary permission and revision checks. Motion itself is not a series of
+Mere writes. After reconnect, resolve the shared edits and recompute the
+affected bodies locally. Inspect the inputs rather than promising that two
+devices render the same tick.
+
+## Agreed choices
+
+| Synthesis | Mark’s choice, 2026-12-20 | Consequence |
+| --- | --- | --- |
+| D65 | Independent body per occurrence | Two pins on one page can differ. Cost scales with appearances. |
+| D66 | Saved query with inclusions and exclusions | Show why a page belongs, even after a query changes. |
+| D67 | Pair-specific effects, including one-way fields | A boundary can repel pages without receiving a reaction. |
+| D68 | Share permitted rules, seeds and anchors, solve locally | Peers can differ visually. An offline peer can still move its own pages. |
+
+## What would justify removing the four loaders?
+
+Separate their seeded demo setup from simulation capabilities. N-body
+and particle life can inform pair-force laws. Life and sand need cell
+state and an update rule, not merely a force preset. Keep a simulation
+as a provider only where it can expose useful data or accept meaningful
+inputs. A cell field derived from admitted activity could drive a chosen
+layer; a painted bitmap cannot. Compare behavior, controllable parameters,
+work per tick, reset and replay before retiring an existing effect.
+
+## Acceptance checks
+
+- Load an unlayered scene and sets of 1, 3, 4, 17 and 33 layers. Exercise
+  the last pair and the first pair independently. Reorder, rename, reopen
+  and confirm stable IDs. Detect truncation by deliberately aliasing bits.
+- Keep two occurrences of one resource in a sorted reading. Pin only one,
+  change membership during a drag, reopen from another pane, then deliver
+  the old pointer event and worker result. Both must be refused.
+- Replay identical input with an isolated neighbor present and absent.
+  Its presence must not perturb positions, forces or contacts in the other
+  layer. Enable one documented effect and observe its expected influence.
+  Reverse a one-way field and verify the unaffected side switches.
+- Save, query, export and reopen an admitted set through native and web
+  storage. Exercise a stale edit, missing source, historical cursor, draft
+  conflict, revoked layer and unsupported schema. Verify the original bytes
+  survive a failed restore and no hidden interaction remains.
+- Operate the list, pair editor and inspection with keyboard and accessible
+  names. Measure fixed-tick replay, worst dense pairs, idle work and worker
+  loss with the same scene on both hosts. Compare CPU and GPU trajectories
+  within published tolerances rather than promising pixel identity.

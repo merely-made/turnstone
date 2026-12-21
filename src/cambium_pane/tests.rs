@@ -469,7 +469,7 @@ fn links_tab_renders_rows_and_subgraphs_waits_for_a_source() {
     let mut g = RosterGrid::new();
     g.sync(&app, app.default_graph_pane(), 512.0, 600.0);
     g.scene(512, 600, 1.0);
-    for (tab_idx, label, grids) in [(1, "Links", 1), (2, "Subgraphs", 0)] {
+    for (tab_idx, label, grids) in [(1, "Links", 1), (2, "Subgraphs", 1)] {
         g.scene(512, 600, 1.0);
         let (x, y) = g
             .resolve(
@@ -483,7 +483,7 @@ fn links_tab_renders_rows_and_subgraphs_waits_for_a_source() {
         assert_eq!(
             d.all_with_class(d.document(), "grid").len(),
             grids,
-            "{label}: Links is a live grid; Subgraphs has no source yet"
+            "{label}: each tab must project its bound graph"
         );
     }
 }

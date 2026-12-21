@@ -1,21 +1,17 @@
 use std::sync::Arc;
 
-use cambium::{
-    DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, TextInput,
-};
+use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, TextInput};
 use chirograph::PortableCardV1;
-use genet_scripted_dom::NodeId;
-use surface_api::{
-    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
-    SurfaceSourceShape, SurfaceUnavailableReason,
-};
 use mere_view::{
     HostAction, MereView, MereViewElement, MereViewModel, MereViewRequest, MereViewState,
     NodeState, StatusNote, ViewStatus,
 };
 use ostiary::app_admission::AppRouteId;
 use sprigging::{ColorF, LeafRegistry};
+use surface_api::{
+    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
+    SurfaceSourceShape, SurfaceUnavailableReason,
+};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::panes::{PaneKindId, PaneSource, SourceRef, SourceSchemaId};
@@ -36,7 +32,7 @@ use linked::resident_route;
 pub(crate) use linked::{LinkedRoutes, Share};
 pub(crate) use record::surface_record;
 use source::ResidentSource;
-pub(crate) use source::{addressed, source, source_at};
+pub(crate) use source::{addressed, source_at};
 
 pub(crate) const ADDRESS_PREFIX: &str = "mere://resident/";
 pub(crate) const PANE_KIND: &str = "turnstone.resident-graph";
@@ -173,12 +169,54 @@ impl SurfaceProvider for ResidentGraphProvider {
             size: (1, 1),
         };
         state.connect();
-        Ok(Box::new(GraphSession {
-            descriptor: self.descriptor.clone(),
-            runner: GenetAppRunner::new(dom, view::view as fn(&State) -> GraphView, state),
-            leaves: LeafRegistry::new(),
-            leaf_dirty: true,
-        }))
+        Ok(Box::new(
+            cambium::RunnerSurfaceSession::new(
+                self.descriptor.clone(),
+                GenetAppRunner::new(dom, view::view as fn(&State) -> GraphView, state),
+                |state| match &state.model.status {
+                    ViewStatus::Unavailable(note) => SurfaceAvailability::Unavailable(
+                        SurfaceUnavailableReason::Other(note.message.clone()),
+                    ),
+                    _ => SurfaceAvailability::Available,
+                },
+                |_, _| {},
+                |()| Vec::new(),
+            )
+            .with_mere_focus(|state| {
+                let graph = state
+                    .saved_revision
+                    .as_ref()
+                    .map(|r| r.session.clone())
+                    .or_else(|| {
+                        if state.connection.is_none()
+                            || !matches!(state.model.status, ViewStatus::Ready)
+                        {
+                            return None;
+                        }
+                        coop::attached(&state.model).map(|id| id.as_uuid().to_string())
+                    });
+                Some(cambium::MereFocus {
+                    domain: state.domain.clone(),
+                    mere_id: state.model.mere_id.map(|id| id.to_string()),
+                    graph,
+                })
+            })
+            .with_refresh(viewport::sync_graph_viewport)
+            .with_record(|state| {
+                Some(surface_record(
+                    LABEL,
+                    &state.model.title,
+                    &state.model.status,
+                    state.focused.as_deref(),
+                    state.record.as_ref(),
+                ))
+            })
+            .with_actions(State::published_actions, State::submit_record_action)
+            .with_leaf_painter(LeafRegistry::new(), |state, leaves| {
+                let leaf = state.mere_view().paint_leaf(node_color);
+                leaves.insert(GRAPH_LEAF, Box::new(leaf));
+            }),
+        ))
     }
 }
 
@@ -211,7 +249,12 @@ impl State {
     fn connect(&mut self) {
         self.action_generation = uuid::Uuid::new_v4();
         let result = self.route.clone().and_then(|route| {
-            worker::Connection::start(route, self.wake.clone(), self.saved_revision.clone(), self.target.clone())
+            worker::Connection::start(
+                route,
+                self.wake.clone(),
+                self.saved_revision.clone(),
+                self.target.clone(),
+            )
         });
         match result {
             Ok(connection) => {
@@ -366,138 +409,6 @@ impl State {
 
 type GraphView = MereViewElement<State, ()>;
 type Runner = GenetAppRunner<State, fn(&State) -> GraphView, GraphView, ()>;
-
-struct GraphSession {
-    descriptor: SurfaceDescriptor,
-    runner: Runner,
-    leaves: LeafRegistry<u64>,
-    leaf_dirty: bool,
-}
-
-impl GraphSession {
-    fn effects(&mut self) -> Vec<SurfaceEffect> {
-        let mut effects = vec![SurfaceEffect::Redraw];
-        if let Some(exit) = self.runner.take_focus_exit() {
-            effects.push(SurfaceEffect::FocusExit(exit));
-        }
-        effects
-    }
-}
-
-impl RetainedSurfaceSession for GraphSession {
-    fn mere_focus(&self) -> Option<cambium::MereFocus> {
-        let state = self.runner.state();
-        let graph = state.saved_revision.as_ref().map(|r| r.session.clone()).or_else(|| {
-            if state.connection.is_none() || !matches!(state.model.status, ViewStatus::Ready) {
-                return None;
-            }
-            coop::attached(&state.model).map(|id| id.as_uuid().to_string())
-        });
-        Some(cambium::MereFocus { domain: state.domain.clone(), mere_id: state.model.mere_id.map(|id| id.to_string()), graph })
-    }
-
-    fn descriptor(&self) -> &SurfaceDescriptor {
-        &self.descriptor
-    }
-    fn availability(&self) -> SurfaceAvailability {
-        match &self.runner.state().model.status {
-            ViewStatus::Unavailable(note) => SurfaceAvailability::Unavailable(
-                SurfaceUnavailableReason::Other(note.message.clone()),
-            ),
-            _ => SurfaceAvailability::Available,
-        }
-    }
-    fn published_record(&self) -> Option<cambium::SurfaceRecord> {
-        let state = self.runner.state();
-        Some(surface_record(
-            LABEL,
-            &state.model.title,
-            &state.model.status,
-            state.focused.as_deref(),
-            state.record.as_ref(),
-        ))
-    }
-    fn published_actions(&self) -> Option<cambium::SurfaceActions> {
-        self.runner.state().published_actions()
-    }
-    fn submit_action(
-        &mut self,
-        submission: cambium::SurfaceActionSubmission,
-    ) -> Result<(), String> {
-        let mut result = Err("Graph unavailable.".into());
-        self.runner
-            .update(|state| result = state.submit_record_action(submission));
-        result
-    }
-    fn dom(&self) -> DomHandle {
-        self.runner.dom()
-    }
-    fn root(&self) -> NodeId {
-        self.runner.root()
-    }
-    fn focus(&self) -> Option<NodeId> {
-        self.runner.focus()
-    }
-    fn set_focus(&mut self, node: Option<NodeId>) -> Vec<SurfaceEffect> {
-        self.runner.set_focus(node);
-        self.effects()
-    }
-    fn focus_traverse(&mut self, forward: bool) -> Vec<SurfaceEffect> {
-        self.runner.focus_traverse(forward);
-        self.effects()
-    }
-    fn focusables(&self) -> Vec<NodeId> {
-        self.runner.focusables()
-    }
-    fn pointer_capture(&self) -> Option<NodeId> {
-        self.runner.pointer_capture()
-    }
-    fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.pointer_target(hit)
-    }
-    fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.hover_target(hit)
-    }
-    fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.wheel_target(hit)
-    }
-    fn set_focus_exits(&mut self, exits: bool) -> bool {
-        self.runner.set_focus_exits(exits);
-        true
-    }
-    fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
-        self.sync_graph_viewport(viewport)
-    }
-    fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
-        match event {
-            ResolvedSurfaceEvent::Click { target, event } => {
-                self.runner.dispatch_click(target, event)
-            },
-            ResolvedSurfaceEvent::Key(event) => self.runner.dispatch_key(event),
-            ResolvedSurfaceEvent::PointerDown { target, event } => {
-                self.runner.dispatch_pointer_down(target, event)
-            },
-            ResolvedSurfaceEvent::PointerMove(event) => self.runner.dispatch_pointer_move(event),
-            ResolvedSurfaceEvent::PointerUp(event) => self.runner.dispatch_pointer_up(event),
-            ResolvedSurfaceEvent::Hover { target, event } => {
-                self.runner.dispatch_hover(target, event)
-            },
-            ResolvedSurfaceEvent::Wheel { target, event } => {
-                self.runner.dispatch_wheel(target, event)
-            },
-        };
-        self.leaf_dirty = true;
-        self.effects()
-    }
-    fn leaves(&mut self) -> Option<&mut LeafRegistry<u64>> {
-        if !std::mem::take(&mut self.leaf_dirty) {
-            return Some(&mut self.leaves);
-        }
-        let leaf = self.runner.state().mere_view().paint_leaf(node_color);
-        self.leaves.insert(GRAPH_LEAF, Box::new(leaf));
-        Some(&mut self.leaves)
-    }
-}
 
 pub(crate) fn node_color(kind: &mere_view::MereNodeKind) -> ColorF {
     let (r, g, b) = match kind.state() {

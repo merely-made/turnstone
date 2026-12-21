@@ -1,4 +1,3 @@
-use crate::place::catalogue::CatalogueAction as SiteAction;
 use super::*;
 
 impl App {
@@ -148,82 +147,6 @@ impl App {
             ];
         }
         vec![Effect::Redraw]
-    }
-
-    pub(super) fn commit_place_prompt(&mut self, prompt: crate::ui::PlacePrompt) -> Vec<Effect> {
-        use crate::ui::PlacePrompt;
-        let text = self.omnibar.text.trim().to_string();
-        let action = match prompt {
-            PlacePrompt::AdvertiseSite {subject,expected_address,visibility} => Action::Catalogue(SiteAction::CommitSiteAdvertisement {subject,expected_address,visibility,abstract_text:text.clone()}),
-            PlacePrompt::FoundPlace => Action::FoundPlace { name: text.clone() },
-            PlacePrompt::ExportCard => Action::ExportPlaceCard { path: text.clone() },
-            PlacePrompt::RefreshContact => Action::RefreshPlaceContact { path: text.clone() },
-            PlacePrompt::OfferPrekey => Action::OfferPlacePrekey { path: text.clone() },
-            PlacePrompt::Invite | PlacePrompt::InviteReader => {
-                match crate::place::split_invite_lifetime(&text) {
-                    Ok((path, lifetime_ms)) => Action::InviteToPlace {
-                        path: path.to_string(),
-                        access: if prompt == PlacePrompt::Invite {
-                            crate::place::PlaceInviteAccess::Writer
-                        } else {
-                            crate::place::PlaceInviteAccess::Reader
-                        },
-                        lifetime_ms,
-                    },
-                    Err(reason) => {
-                        self.omnibar = OmnibarState::default();
-                        return self.refuse_place(reason);
-                    },
-                }
-            },
-            PlacePrompt::Join => Action::JoinPlaceFile { path: text.clone() },
-            PlacePrompt::SendMessage => match self.place.binding() {
-                Some(binding) => Action::SendPlaceMessage {
-                    channel: binding.default_channel.clone(),
-                    body: text.clone(),
-                },
-                None => {
-                    self.omnibar = OmnibarState::default();
-                    let mut fx = self.refuse_place("this session is not in a place");
-                    fx.push(Effect::Redraw);
-                    return fx;
-                },
-            },
-        };
-        let label = match prompt {
-            PlacePrompt::AdvertiseSite {..} => "Advertise public site",
-            PlacePrompt::FoundPlace => "Found place",
-            PlacePrompt::ExportCard => "Export place card",
-            PlacePrompt::RefreshContact => "Refresh place contact",
-            PlacePrompt::OfferPrekey => "Offer place pre-key",
-            PlacePrompt::Invite => "Invite to place",
-            PlacePrompt::InviteReader => "Invite to place as reader",
-            PlacePrompt::Join => "Join place",
-            PlacePrompt::SendMessage => "Send place message",
-        };
-        let target = self.fallback_shell_context();
-        let entry = self.shell.record_omnibar(
-            ShellInput::Omnibar(text),
-            ShellIntent::Command {
-                label: label.into(),
-                action: action.clone(),
-            },
-            target,
-            EntryPrivacy::Ordinary,
-        );
-        self.omnibar = OmnibarState::default();
-        if self.focus == FocusTarget::Chrome {
-            self.focus = FocusTarget::Graph(self.default_graph_pane());
-        }
-        let mut fx = self.update(action);
-        self.shell.complete(
-            entry,
-            ShellOutcome::Completed {
-                summary: label.to_lowercase(),
-            },
-        );
-        fx.push(Effect::Redraw);
-        fx
     }
 
     pub(super) fn open_omnibar_address(

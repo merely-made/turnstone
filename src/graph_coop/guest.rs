@@ -3,17 +3,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cambium::{
-    DomHandle, GenetAppRunner, ResolvedSurfaceEvent, RetainedSurfaceSession, SurfaceEffect,
-    SurfaceViewport, el,
-};
+use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, el};
 use chirograph::PortableCardV1;
-use genet_scripted_dom::NodeId;
+use mere_view::{MereView, MereViewModel, MereViewRequest, MereViewState, StatusNote, ViewStatus};
+use sprigging::LeafRegistry;
 use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId, SurfaceSourceShape,
 };
-use mere_view::{MereView, MereViewModel, MereViewRequest, MereViewState, StatusNote, ViewStatus};
-use sprigging::LeafRegistry;
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSchemaId};
@@ -154,13 +150,52 @@ impl SurfaceProvider for Provider {
             size: (1, 1),
             action_generation: uuid::Uuid::new_v4(),
         };
-        Ok(Box::new(Session {
-            descriptor: self.descriptor.clone(),
-            runner: GenetAppRunner::new(dom, view as fn(&State) -> Child<State>, state),
-            dirty,
-            leaves: LeafRegistry::new(),
-            leaf_dirty: true,
-        }))
+        Ok(Box::new(
+            cambium::RunnerSurfaceSession::new(
+                self.descriptor.clone(),
+                GenetAppRunner::new(dom, view as fn(&State) -> Child<State>, state),
+                |_| SurfaceAvailability::Available,
+                |_, _| {},
+                |()| Vec::new(),
+            )
+            .with_record(|state| {
+                Some(crate::resident_graph::surface_record(
+                    LABEL,
+                    &state.model.title,
+                    &state.model.status,
+                    state.focused.as_deref(),
+                    state.record(),
+                ))
+            })
+            .with_actions(State::action_offers, State::submit_record_action)
+            .with_leaf_painter(LeafRegistry::new(), |state, leaves| {
+                let leaf = state
+                    .mere_view()
+                    .paint_leaf(crate::resident_graph::node_color);
+                leaves.insert(GRAPH_LEAF, Box::new(leaf));
+            })
+            .with_refresh(move |runner, viewport| {
+                let size = (
+                    viewport.width.max(1.0) as u32,
+                    (viewport.height as u32)
+                        .saturating_sub(DETAIL_HEIGHT + CONTROL_HEIGHT)
+                        .max(96),
+                );
+                let changed = dirty.swap(false, Ordering::AcqRel);
+                if !changed && runner.state().size == size {
+                    return false;
+                }
+                runner.update(|state| {
+                    if changed {
+                        state.refresh();
+                    }
+                    state.size = size;
+                    state.view.lay_out(&state.model, size.0, size.1);
+                });
+
+                true
+            }),
+        ))
     }
 }
 
@@ -404,162 +439,4 @@ fn view(state: &State) -> Child<State> {
             .attr("class", "resident-graph")
             .attr("data-coop-observation", observation),
     )
-}
-
-type Runner = GenetAppRunner<State, fn(&State) -> Child<State>, Child<State>, ()>;
-
-struct Session {
-    descriptor: SurfaceDescriptor,
-    runner: Runner,
-    dirty: Arc<AtomicBool>,
-    leaves: LeafRegistry<u64>,
-    leaf_dirty: bool,
-}
-
-impl Session {
-    fn effects(&mut self) -> Vec<SurfaceEffect> {
-        let mut effects = vec![SurfaceEffect::Redraw];
-        if let Some(exit) = self.runner.take_focus_exit() {
-            effects.push(SurfaceEffect::FocusExit(exit));
-        }
-        effects
-    }
-}
-
-impl RetainedSurfaceSession for Session {
-    fn descriptor(&self) -> &SurfaceDescriptor {
-        &self.descriptor
-    }
-
-    fn availability(&self) -> SurfaceAvailability {
-        SurfaceAvailability::Available
-    }
-
-    fn published_record(&self) -> Option<cambium::SurfaceRecord> {
-        let state = self.runner.state();
-        Some(crate::resident_graph::surface_record(
-            LABEL,
-            &state.model.title,
-            &state.model.status,
-            state.focused.as_deref(),
-            state.record(),
-        ))
-    }
-
-    fn published_actions(&self) -> Option<cambium::SurfaceActions> {
-        self.runner.state().action_offers()
-    }
-
-    fn submit_action(
-        &mut self,
-        submission: cambium::SurfaceActionSubmission,
-    ) -> Result<(), String> {
-        let mut result = Err("Graph unavailable.".into());
-        self.runner
-            .update(|state| result = state.submit_record_action(submission));
-        result
-    }
-
-    fn dom(&self) -> DomHandle {
-        self.runner.dom()
-    }
-
-    fn root(&self) -> NodeId {
-        self.runner.root()
-    }
-
-    fn focus(&self) -> Option<NodeId> {
-        self.runner.focus()
-    }
-
-    fn set_focus(&mut self, node: Option<NodeId>) -> Vec<SurfaceEffect> {
-        self.runner.set_focus(node);
-        self.effects()
-    }
-
-    fn focus_traverse(&mut self, forward: bool) -> Vec<SurfaceEffect> {
-        self.runner.focus_traverse(forward);
-        self.effects()
-    }
-
-    fn focusables(&self) -> Vec<NodeId> {
-        self.runner.focusables()
-    }
-
-    fn pointer_capture(&self) -> Option<NodeId> {
-        self.runner.pointer_capture()
-    }
-
-    fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.pointer_target(hit)
-    }
-
-    fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.hover_target(hit)
-    }
-
-    fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.wheel_target(hit)
-    }
-
-    fn set_focus_exits(&mut self, exits: bool) -> bool {
-        self.runner.set_focus_exits(exits);
-        true
-    }
-
-    fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
-        let size = (
-            viewport.width.max(1.0) as u32,
-            (viewport.height as u32)
-                .saturating_sub(DETAIL_HEIGHT + CONTROL_HEIGHT)
-                .max(96),
-        );
-        let changed = self.dirty.swap(false, Ordering::AcqRel);
-        if !changed && self.runner.state().size == size {
-            return Vec::new();
-        }
-        self.runner.update(|state| {
-            if changed {
-                state.refresh();
-            }
-            state.size = size;
-            state.view.lay_out(&state.model, size.0, size.1);
-        });
-        self.leaf_dirty = true;
-        self.effects()
-    }
-
-    fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
-        match event {
-            ResolvedSurfaceEvent::Click { target, event } => {
-                self.runner.dispatch_click(target, event)
-            },
-            ResolvedSurfaceEvent::Key(event) => self.runner.dispatch_key(event),
-            ResolvedSurfaceEvent::PointerDown { target, event } => {
-                self.runner.dispatch_pointer_down(target, event)
-            },
-            ResolvedSurfaceEvent::PointerMove(event) => self.runner.dispatch_pointer_move(event),
-            ResolvedSurfaceEvent::PointerUp(event) => self.runner.dispatch_pointer_up(event),
-            ResolvedSurfaceEvent::Hover { target, event } => {
-                self.runner.dispatch_hover(target, event)
-            },
-            ResolvedSurfaceEvent::Wheel { target, event } => {
-                self.runner.dispatch_wheel(target, event)
-            },
-        };
-        self.leaf_dirty = true;
-        self.effects()
-    }
-
-    fn leaves(&mut self) -> Option<&mut LeafRegistry<u64>> {
-        if std::mem::take(&mut self.leaf_dirty) {
-            let leaf = self
-                .runner
-                .state()
-                .mere_view()
-                .paint_leaf(crate::resident_graph::node_color);
-            self.leaves.insert(GRAPH_LEAF, Box::new(leaf));
-        }
-        Some(&mut self.leaves)
-    }
 }

@@ -2,6 +2,7 @@ use super::*;
 
 impl App {
     pub fn adopt_session(&mut self, id: crate::panes::SessionId) -> Vec<Effect> {
+        self.sheet = None;
         self.clear_private_research();
         self.research.invalidate_projection();
         self.behavior_binding = None;
@@ -179,6 +180,7 @@ impl App {
         let mut opened_view = {
             let graph = self.graph_runtimes.active_graph();
             let runtime = self.graph_runtimes.get_mut(graph).expect("active graph");
+            runtime.subgraphs = crate::roster_view::SubgraphIndex::open(&sdir);
             crate::scene_state::open_view(&sdir, graph, &mut runtime.canvas)
         };
         self.command_choices = opened_view.commands.clone();

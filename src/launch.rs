@@ -91,6 +91,27 @@ fn launch_command_line() -> i32 {
 fn start_app(address: Option<String>, visit: Option<guest::Visit>) -> i32 {
     use tracing_subscriber::prelude::*;
 
+    let address = match crate::application::installed()
+        .map_err(ToString::to_string)
+        .and_then(|app| {
+            app.resolve(address.as_deref().unwrap_or_default())
+                .map_err(|error| error.to_string())
+        }) {
+        Ok(crate::application::Destination::Address(url))
+            if address
+                .as_deref()
+                .and_then(crate::shell::practice_audio::normalize_recording_path)
+                .is_none() =>
+        {
+            Some(url)
+        },
+        Ok(crate::application::Destination::Resume) => None,
+        Ok(_) => address,
+        Err(error) => {
+            eprintln!("Turnstone could not open its application: {error}");
+            return 1;
+        },
+    };
     let diagnostic_run = apparatus_core::RunId::from(uuid::Uuid::new_v4().to_string());
     let reactive_boot = apparatus_core::SourceBootId::from(uuid::Uuid::new_v4().to_string());
     let (reactive_layer, reactive_receiver) =

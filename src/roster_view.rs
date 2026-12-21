@@ -71,17 +71,6 @@ pub(crate) struct RosterGraphSource {
     pub(crate) content_revision: u64,
 }
 
-pub fn roster_grid_rows(app: &App) -> Vec<RosterGridRow> {
-    roster_grid_rows_for_context(
-        app,
-        app.focused_graph_pane()
-            .and_then(|pane| app.graph_for_pane(pane))
-            .and_then(|graph| app.graph_runtimes.canvas(graph)),
-        app.focused_graph_pane()
-            .and_then(|pane| app.graph_pane_focused_member(pane)),
-    )
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RosterLinkGridRow {
     pub from_title: String,
@@ -106,6 +95,7 @@ pub(crate) struct RosterPaneData {
     pub(crate) rows: Vec<RosterGridRow>,
     pub(crate) links: Vec<RosterLinkGridRow>,
     pub(crate) fields: Vec<RosterFieldGridRow>,
+    pub(crate) subgraphs: Vec<SubgraphRow>,
 }
 
 pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> RosterPaneData {
@@ -132,6 +122,9 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
         rows: roster_grid_rows_for_context(app, canvas, focused),
         links: roster_links_for_context(canvas, focused),
         fields: roster_fields_for_context(canvas),
+        subgraphs: graph_id.and_then(|id| app.graph_runtimes.get(id))
+            .map(|runtime| runtime.subgraphs.rows(&runtime.canvas))
+            .unwrap_or_default(),
     }
 }
 
@@ -247,3 +240,6 @@ fn roster_fields_for_context(
         })
         .collect()
 }
+
+mod subgraphs;
+pub(crate) use subgraphs::{SubgraphIndex, SubgraphRow};

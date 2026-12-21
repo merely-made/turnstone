@@ -127,32 +127,29 @@ pub(super) fn append_window_navigation(
                     Some(state.map_active),
                 ),
             ];
-            for (mark, label, id) in [
-                ("⊞", "Roster", crate::panes::kind::ROSTER),
-                ("❖", "Overmap", crate::panes::kind::OVERMAP),
-            ] {
-                let visible = tool_visible(state, id);
-                projections.push(activity_button(
-                    mark,
-                    label,
-                    label,
-                    ChromeIntent::Tool(id.to_string()),
-                    Some(visible),
-                ));
-            }
             let mut tools = Vec::new();
-            for (mark, label, id) in [
-                ("ⓘ", "Inspect", crate::panes::kind::INSPECTOR),
-                ("⊟", "Arrange", crate::panes::kind::ARRANGE),
-                ("↶", "Trail", crate::panes::kind::TRAIL),
-            ] {
-                let visible = tool_visible(state, id);
-                tools.push(activity_button(
+            for id in crate::application::installed().into_iter().flat_map(|project| project.tools()) {
+                use crate::panes::kind;
+                let (mark, label) = match id {
+                    kind::ROSTER => ("⊞", "Roster"),
+                    kind::OVERMAP => ("❖", "Overmap"),
+                    kind::COMMS => ("◎", "Places / Co-op"),
+                    kind::INSPECTOR => ("ⓘ", "Inspect"),
+                    kind::ARRANGE => ("⊟", "Arrange"),
+                    kind::TRAIL => ("↶", "Memory"),
+                    _ => continue,
+                };
+                let group = if crate::panes::is_utility_drawer_kind(id) {
+                    &mut tools
+                } else {
+                    &mut projections
+                };
+                group.push(activity_button(
                     mark,
-                    label,
+                    if id == kind::COMMS { "Places" } else { label },
                     label,
                     ChromeIntent::Tool(id.to_string()),
-                    Some(visible),
+                    Some(tool_visible(state, id)),
                 ));
             }
             tools.push(activity_button(

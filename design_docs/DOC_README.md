@@ -106,6 +106,7 @@ set.
 - [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks, and native offline reopening.
 
 - [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): the authored reference browser, one Graphshell runner, stock project and personal overrides, with the [Memory lifecycle](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55), shared query results, native, web and Companion delivery, migration, performance, code quality and reference app retirement.
+- [Simulation layers](2026-12-20_simulation_layers_design.md): configurable physical layers of browsing data, rule ownership in the Mere and agreed local motion (D61, D65–D68).
 - [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.
 - [Compare: selection sources, selection commands and shared scenes](2026-10-21_compare_selection_and_shared_scenes_plan.md):
   proposed next slice. A snapshot, live or frozen selection source in `curation`;
@@ -156,8 +157,8 @@ set.
 
 ## Current architecture, audits, and design records
 
-- [Dead and redundant code audit](2026-12-20_dead_code_audit_brief.md): unused and duplicated code in Turnstone, Mere, Cambium and Graphshell at `main` on 2026-12-20, with a recommended action for each finding; four decisions are open and nothing has been removed.
-- [Dead code verdicts](2026-12-20_dead_code_verdicts_brief.md): what each audited piece is worth against the live code and the plans, with a verdict of adopt, keep, replace, delete or fix; eight proposed plan changes and four questions for Mark are open, and nothing has been removed.
+- [Dead and redundant code audit](2026-12-20_dead_code_audit_brief.md): unused and duplicated code in Turnstone, Mere, Cambium and Graphshell at `main` on 2026-12-20, with a recommended action for each finding; historical baseline before synthesis D59–D69.
+- [Dead code verdicts](2026-12-20_dead_code_verdicts_brief.md): what each audited piece is worth against the live code and the plans, with a verdict of adopt, keep, replace, delete or fix; the four choices are answered in synthesis D59–D62, with follow-ups in D63–D69.
 - [Viewer build audit](2026-11-07_viewer_build_audit_brief.md): what the app's web viewer is for, what it pulls, and its build rulings of 2026-11-07 and 11-08; moved from Mere with the app (D113).
 - [Redshank episode surface](2026-09-14_redshank_episode_surface_plan.md):
   Turnstone as the listening port's second host — the contributed compact dock

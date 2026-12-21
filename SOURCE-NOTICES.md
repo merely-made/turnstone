@@ -310,7 +310,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/browse/pending_fetches_note_page.rs`
 - `src/browse/still_current.rs`
 - `src/browse/tests.rs`
-- `src/browse/trust_mark.rs`
+- `src/browser/trust_mark.rs`
 - `src/browse/update_from_fetch.rs`
 - `src/browsing_trail.rs`
 - `src/browsing_trail/tests.rs`
@@ -493,7 +493,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/inference_service/update.rs`
 - `src/inference_service/worker.rs`
 - `src/inference_surface/answer_provider_new.rs`
-- `src/inference_surface/answer_session_effects.rs`
 - `src/inference_surface/answer_source.rs`
 - `src/inference_surface/answer_source_value.rs`
 - `src/inference_surface/answer_view.rs`
@@ -501,7 +500,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/inference_surface/ask_format.rs`
 - `src/inference_surface/ask_with_evidence.rs`
 - `src/inference_surface/button.rs`
-- `src/inference_surface/impl_retained_surface_session_for_answer.rs`
 - `src/inference_surface/impl_surface_provider_for_answer_provider.rs`
 - `src/inference_surface/row.rs`
 - `src/inference_surface/selected.rs`
@@ -1714,7 +1712,6 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/graphshell/src/local_profile.rs`
 - `ports/graphshell/src/local_projection.rs`
 - `ports/graphshell/src/local_scene.rs`
-- `ports/graphshell/src/mere_host_alembic.rs`
 - `ports/graphshell/src/moot_resources.rs`
 - `ports/graphshell/src/moot_resources/owner.rs`
 - `ports/graphshell/src/node_presentation.rs`
@@ -2034,7 +2031,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/panes/projection.rs`
 - `src/panes/registry.rs`
 - `src/panes/store.rs`
-- `src/panes/tearout.rs`
 - `src/panes/tests.rs`
 - `src/place.rs`
 - `src/place/captured_collection.rs`

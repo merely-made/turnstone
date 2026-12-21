@@ -167,20 +167,6 @@ impl App {
         vec![Effect::TrashSession { closing, next }]
     }
 
-    pub(in super::super) fn begin_rename_session(&mut self) -> Vec<Effect> {
-        self.omnibar = OmnibarState {
-            open: true,
-            mode: crate::ui::OmnibarMode::RenameSession(self.session_id),
-            ..OmnibarState::default()
-        };
-        let target = self.fallback_shell_context();
-        self.shell.begin_omnibar(target);
-        self.focus = FocusTarget::Chrome;
-        self.recompute_omnibar_suggestions();
-        self.events.push(AppEvent::OmnibarOpened);
-        vec![Effect::Redraw]
-    }
-
     pub(in super::super) fn rename_session(&mut self, id: SessionId, name: String) -> Vec<Effect> {
         let name = name.trim().to_string();
         let applied = self.sessions.update(id, |m| {

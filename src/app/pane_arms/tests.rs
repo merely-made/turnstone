@@ -119,3 +119,26 @@ fn show_downloads_reuses_an_overview_that_composes_downloads_and_marks_the_revea
     assert_eq!(app.frisket.iter_leaves().count(), count);
     assert_eq!(app.section_reveal(overview), Some("downloads"));
 }
+
+#[test]
+fn places_opens_next_to_the_focused_tool_without_displacing_the_drawer() {
+    let mut app = App::test_stub();
+    app.update(Action::SummonPane(PaneKindId::new(kind::INSPECTOR)));
+    let drawer = app.active_pane.unwrap();
+    let toggle = Action::ToggleToolPane(PaneKindId::new(kind::COMMS));
+    app.update(toggle.clone());
+    let places = app.active_pane.unwrap();
+    for attempt in 0..2 {
+        if attempt > 0 {
+            app.update(toggle.clone());
+            app.reveal_pane(drawer);
+            app.update(toggle.clone());
+        }
+        assert_eq!(app.active_pane, Some(places));
+        let frame = app.frisket.outer_workspace().unwrap();
+        let active = frame.active_tiled_ids();
+        assert_eq!(active.len(), 3);
+        assert_eq!(active[1], workbench::TileId(places.0));
+        assert_eq!(active[2], workbench::TileId(drawer.0));
+    }
+}

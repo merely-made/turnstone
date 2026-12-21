@@ -98,7 +98,7 @@ impl Shell {
                             self.input_window = 0;
                         }
                         match self.pane_content(id) {
-                            Some(PaneContent::Trail) => {
+                            Some(PaneContent::Trail | PaneContent::Comms) => {
                                 let dims = plan.iter().find(|s| s.id == hit.id).map(|s| {
                                     (
                                         s.rect.w.round().max(1.0) as u32,
@@ -113,6 +113,8 @@ impl Shell {
                                 };
                                 for action in actions {
                                     match action {
+                                        crate::trail_pane::TrailPaneAction::Edited => {},
+                                        crate::trail_pane::TrailPaneAction::Place(action) => self.act(*action),
                                         crate::trail_pane::TrailPaneAction::Navigate(url) => {
                                             self.act(Action::OpenAddress(url))
                                         },

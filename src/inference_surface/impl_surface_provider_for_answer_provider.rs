@@ -88,9 +88,16 @@ impl SurfaceProvider for AnswerProvider {
             height: 0.,
         };
         let runner = GenetAppRunner::new(dom, answer_view as fn(&AnswerState) -> AnswerView, state);
-        Ok(Box::new(AnswerSession {
-            descriptor: self.descriptor.clone(),
-            runner,
-        }))
+        Ok(Box::new(
+            cambium::RunnerSurfaceSession::new(
+                self.descriptor.clone(),
+                runner,
+                |_| SurfaceAvailability::Available,
+                |_, _| {},
+                |()| Vec::new(),
+            )
+            .with_refresh(refresh_answer)
+            .after_dispatch(remember_draft),
+        ))
     }
 }

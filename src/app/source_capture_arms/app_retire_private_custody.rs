@@ -2,6 +2,7 @@ use super::*;
 
 impl App {
     pub(crate) fn retire_private_custody(&mut self) -> Vec<Effect> {
+        self.sheet = None;
         self.clear_private_research();
         self.source_capture_generation = uuid::Uuid::new_v4();
         self.identity = None;
@@ -9,7 +10,6 @@ impl App {
         let catalogue_ui = matches!(
             self.omnibar.mode,
             crate::ui::OmnibarMode::CatalogueSites { .. }
-                | crate::ui::OmnibarMode::Place(crate::ui::PlacePrompt::AdvertiseSite { .. })
         ) || self.omnibar.suggestions.iter().any(|row| {
             matches!(
                 row,

@@ -40,38 +40,6 @@ impl App {
             }
             return vec![Effect::Redraw];
         }
-        if let crate::ui::OmnibarMode::Place(prompt) = self.omnibar.mode {
-            return self.commit_place_prompt(prompt);
-        }
-        if let crate::ui::OmnibarMode::RenameSession(id) = self.omnibar.mode {
-            let name = self.omnibar.text.clone();
-            let target = self.fallback_shell_context();
-            let entry = self.shell.record_omnibar(
-                ShellInput::Omnibar(name.clone()),
-                ShellIntent::Command {
-                    label: "Rename session".into(),
-                    action: Action::RenameSession {
-                        id,
-                        name: name.clone(),
-                    },
-                },
-                target,
-                EntryPrivacy::Ordinary,
-            );
-            self.omnibar = OmnibarState::default();
-            if self.focus == FocusTarget::Chrome {
-                self.focus = FocusTarget::Graph(self.default_graph_pane());
-            }
-            let mut fx = self.update(Action::RenameSession { id, name });
-            self.shell.complete(
-                entry,
-                ShellOutcome::Completed {
-                    summary: "renamed session".into(),
-                },
-            );
-            fx.push(Effect::Redraw);
-            return fx;
-        }
         if matches!(
             self.omnibar.selection(),
             Some(Suggestion::Act {

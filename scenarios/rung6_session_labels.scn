@@ -9,7 +9,8 @@ capture 01_derived_label
 
 act Rename session
 settle 5
-assert omnibar open
+assert pane comms
+assert omnibar closed
 type Research
 key enter
 settle 5

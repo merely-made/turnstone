@@ -27,7 +27,14 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 37);
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 11);
-    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), 29);
+    let choices: usize = pane.runner.state().rows.values().map(|row| {
+        match row.session.snapshot().observed_spec.control {
+            surface_api::settings::SettingControl::Choice { options } => options.len(),
+            _ => 0,
+        }
+    }).sum();
+    assert!(choices > 0);
+    assert_eq!(dom.all_with_class(dom.document(), "radio").len(), choices);
 }
 
 #[test]

@@ -170,6 +170,7 @@ impl Shell {
         }
         if let Err(error) = crate::scene_state::save_view(
             &dir,
+            runtime.graph,
             &runtime.canvas,
             &self.app.command_choices,
             &runtime.view,

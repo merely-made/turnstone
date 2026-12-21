@@ -3,7 +3,8 @@ key escape
 
 act Found place
 settle 5
-assert omnibar open
+assert pane comms
+assert omnibar closed
 type Demo
 key enter
 settle 10

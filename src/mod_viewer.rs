@@ -1,20 +1,19 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use cambium::{
-    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, ResolvedSurfaceEvent,
-    RetainedSurfaceSession, SurfaceEffect, SurfaceViewport, custom_leaf, el, status_note,
+    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, RetainedSurfaceSession,
+    custom_leaf, el, status_note,
 };
-use genet_scripted_dom::NodeId;
 use kernel::graph::Graph;
-use surface_api::{
-    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
-    SurfaceSourceShape, SurfaceUnavailableReason,
-};
 use mod_host::ViewedScene;
 use sceno::Footprint;
 use serde::Deserialize;
 use sheet_leaf::{ColorF, SheetLeaf, SheetTheme, TextRun};
 use sprigging::LeafRegistry;
+use surface_api::{
+    ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
+    SurfaceSourceShape, SurfaceUnavailableReason,
+};
 
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::mod_projects::ModProjectHost;
@@ -214,7 +213,6 @@ impl State {
 }
 
 type Child = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
-type Runner = GenetAppRunner<State, fn(&State) -> Child, Child, ()>;
 
 fn view(state: &State) -> Child {
     let mut body: Vec<Child> = Vec::new();
@@ -366,127 +364,43 @@ impl SurfaceProvider for ModViewerProvider {
             theme: None,
             outcome: Outcome::Waiting,
         };
-        Ok(Box::new(Session {
-            descriptor: self.descriptor.clone(),
-            runner: GenetAppRunner::new(dom, view as fn(&State) -> Child, state),
-            leaves: LeafRegistry::new(),
-            leaf_dirty: true,
-        }))
-    }
-}
-
-struct Session {
-    descriptor: SurfaceDescriptor,
-    runner: Runner,
-    leaves: LeafRegistry<u64>,
-    leaf_dirty: bool,
-}
-
-impl Session {
-    fn effects(&mut self) -> Vec<SurfaceEffect> {
-        let mut effects = vec![SurfaceEffect::Redraw];
-        if let Some(exit) = self.runner.take_focus_exit() {
-            effects.push(SurfaceEffect::FocusExit(exit));
-        }
-        effects
-    }
-}
-
-impl RetainedSurfaceSession for Session {
-    fn descriptor(&self) -> &SurfaceDescriptor {
-        &self.descriptor
-    }
-    fn availability(&self) -> SurfaceAvailability {
-        match &self.runner.state().outcome {
-            Outcome::Failed(why) => {
-                SurfaceAvailability::Unavailable(SurfaceUnavailableReason::Other(why.clone()))
-            },
-            _ => SurfaceAvailability::Available,
-        }
-    }
-    fn dom(&self) -> DomHandle {
-        self.runner.dom()
-    }
-    fn root(&self) -> NodeId {
-        self.runner.root()
-    }
-    fn focus(&self) -> Option<NodeId> {
-        self.runner.focus()
-    }
-    fn set_focus(&mut self, node: Option<NodeId>) -> Vec<SurfaceEffect> {
-        self.runner.set_focus(node);
-        self.effects()
-    }
-    fn focus_traverse(&mut self, forward: bool) -> Vec<SurfaceEffect> {
-        self.runner.focus_traverse(forward);
-        self.effects()
-    }
-    fn focusables(&self) -> Vec<NodeId> {
-        self.runner.focusables()
-    }
-    fn pointer_capture(&self) -> Option<NodeId> {
-        self.runner.pointer_capture()
-    }
-    fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.pointer_target(hit)
-    }
-    fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.hover_target(hit)
-    }
-    fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        self.runner.wheel_target(hit)
-    }
-    fn set_focus_exits(&mut self, exits: bool) -> bool {
-        self.runner.set_focus_exits(exits);
-        true
-    }
-    fn sync_viewport(&mut self, viewport: SurfaceViewport) -> Vec<SurfaceEffect> {
-        let mut changed = false;
-        self.runner
-            .update(|state| changed = state.refresh(viewport.width));
-        if !changed {
-            return Vec::new();
-        }
-        self.leaf_dirty = true;
-        self.effects()
-    }
-    fn dispatch(&mut self, event: ResolvedSurfaceEvent) -> Vec<SurfaceEffect> {
-        match event {
-            ResolvedSurfaceEvent::Click { target, event } => {
-                self.runner.dispatch_click(target, event)
-            },
-            ResolvedSurfaceEvent::Key(event) => self.runner.dispatch_key(event),
-            ResolvedSurfaceEvent::PointerDown { target, event } => {
-                self.runner.dispatch_pointer_down(target, event)
-            },
-            ResolvedSurfaceEvent::PointerMove(event) => self.runner.dispatch_pointer_move(event),
-            ResolvedSurfaceEvent::PointerUp(event) => self.runner.dispatch_pointer_up(event),
-            ResolvedSurfaceEvent::Hover { target, event } => {
-                self.runner.dispatch_hover(target, event)
-            },
-            ResolvedSurfaceEvent::Wheel { target, event } => {
-                self.runner.dispatch_wheel(target, event)
-            },
-        };
-        self.effects()
-    }
-    fn leaves(&mut self) -> Option<&mut LeafRegistry<u64>> {
-        if std::mem::take(&mut self.leaf_dirty) {
-            let state = self.runner.state();
-            let leaf = match (&state.outcome, state.theme) {
-                (Outcome::Shown(shown), Some((theme, ground))) => {
-                    SheetLeaf::new(shown.viewed.sheet.clone(), theme)
-                        .ok()
-                        .map(|l| l.on_ground(ground))
+        Ok(Box::new(
+            cambium::RunnerSurfaceSession::new(
+                self.descriptor.clone(),
+                GenetAppRunner::new(dom, view as fn(&State) -> Child, state),
+                |state| match &state.outcome {
+                    Outcome::Failed(why) => SurfaceAvailability::Unavailable(
+                        SurfaceUnavailableReason::Other(why.clone()),
+                    ),
+                    _ => SurfaceAvailability::Available,
                 },
-                _ => None,
-            };
-            match leaf {
-                Some(leaf) => self.leaves.insert(SHEET_LEAF, Box::new(leaf)),
-                None => drop(self.leaves.remove(&SHEET_LEAF)),
-            }
-        }
-        Some(&mut self.leaves)
+                |_, _| {},
+                |()| Vec::new(),
+            )
+            .with_refresh(move |runner, viewport| {
+                let mut changed = false;
+                runner.update(|state| changed = state.refresh(viewport.width));
+                if !changed {
+                    return false;
+                }
+
+                true
+            })
+            .with_leaf_painter(LeafRegistry::new(), |state, leaves| {
+                let leaf = match (&state.outcome, state.theme) {
+                    (Outcome::Shown(shown), Some((theme, ground))) => {
+                        SheetLeaf::new(shown.viewed.sheet.clone(), theme)
+                            .ok()
+                            .map(|l| l.on_ground(ground))
+                    },
+                    _ => None,
+                };
+                match leaf {
+                    Some(leaf) => leaves.insert(SHEET_LEAF, Box::new(leaf)),
+                    None => drop(leaves.remove(&SHEET_LEAF)),
+                }
+            }),
+        ))
     }
 }
 
