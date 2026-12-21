@@ -780,6 +780,40 @@ inputs, settings and platform capabilities, not that any device can run
 every engine. A host with fewer capabilities must still explain the
 definition and its unmet requirements.
 
+**One selected definition in both adapters.** Use Graphshell D10, W7–W8
+(`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`)
+and Mere D9–D12
+(`mere/design_docs/mere_docs/implementation_strategy/2026-11-05_domain_adoption_plan.md`).
+Keep the bundled `application/turnstone.toml` as
+stock input and recovery material. Move selection out of
+`src/application.rs::installed()` into each host instance. Keep
+`--inspect-application` useful for a selected definition even when its
+root cannot be provided. Print declared and resolved roles separately.
+The branded launcher may select Turnstone; a compatible fork should
+not have to call itself Turnstone to use the same providers.
+
+- Native: select and check the definition before
+  [launch](../src/launch.rs). Pass the selected instance to the
+  [rail](../src/chrome_view/append_window_navigation.rs), shell defaults,
+  address entry and browser commands. Read the root, tools, entry and
+  defaults from that instance. Replace the fixed graph-root test with
+  actual mount capability checks. A tool must have a usable contribution
+  as well as a pane kind. Keep the real location and trust UI host-owned.
+- Web: split module loading from profile acquisition in
+  `ports/graphshell/web/turnstone.js`.
+  Read the definition and explain requirements before requesting the
+  writer lock or creating local state. Supply the same prepared entry to
+  [the mount](../ports/graphshell/src/web_tree/product.rs) and address
+  resolver. Keep platform I/O in the adapter; replace the mount's parallel
+  workspace decisions with W0 components. A graph-only host can explain a
+  missing tool. A host without file access can still inspect admitted
+  definitions; it cannot promise checkout writes.
+- Keep `turnstone.resolve` as a browser offer. Resolving an address is
+  distinct from navigating or restoring a session. Give simultaneous
+  requests distinct identities and use the real provider generation.
+  A prepared launch consumes its explicit request once, even when the
+  window rerenders or the project changes.
+
 **Move composition out of boot.** Split [boot](../src/app/session_lifecycle/app_boot.rs)
 so inspecting the application, even with a missing provider, cannot
 start the browser, create a profile, fetch an address or run a mod.
@@ -948,6 +982,46 @@ For a given connection, the upper bound in bytes is `goodput_Mbps × 125 × (tar
 **P11 done when:** the D41 execution, recovery and W1 identity cost checks pass and optimized builds meet agreed, named workload budgets on the supported hosts. Establish those budgets from reproducible baselines, not the debug Wasm size or viewer cap. Use configurable units-last limits. Verify quiescence, pixel markers, delta/rebuild parity and fresh semantics. A planted idle timer, stale surface or full repaint of unchanged tiles must fail the relevant check. Keep workload records locally, including failures.
 
 ### P12. Readable code and durable convergence checks
+
+**The Turnstone project in its own browser (P7, Graphshell D10).**
+Open the named application project at `application/turnstone.toml`.
+Distinguish its declared sources and dependencies from the repository
+that also contains Rust providers, tests and ports. Inspect can follow
+a role to its owner without making all provider sources part of the
+application's private draft.
+
+| Action | Observable result |
+| --- | --- |
+| Inspect this control | Show installed, linked or preview context, exact source and active revision, effective override, provider and binding status. Do not execute the command. |
+| Customize | Edit the personal layer. Show when it masks a project change. Clearing it reveals the current parent. |
+| Open project | Edit the owning TOML and assets with W8. Include authored additions, changes from other editors and deletions in declared scope. Show repository status separately. |
+| Link development session | Show candidate changes next to the running revision. Apply explicitly or enable validated reload for this session. An invalid candidate leaves the browser usable. |
+| Recover draft | Compare the private revision to its base and local files. Recover explicitly through the project owner, with changes visible to the linked session like other edits. |
+| Install revision | Select and activate a reviewed revision through W7. Keep the last working installation recoverable. |
+
+Reuse the [mod project diff](../src/mod_projects/authoring.rs) for text
+review where appropriate. Its file list and line normalization cannot
+establish source membership, exact byte identity or the base for
+recovery. Use the shared adapter for those. Preserve the separate mod
+build and rollback path.
+
+**Joint project check (P7, P12, W7, W8, Mere D9–D12).** Use the real
+Turnstone project with unchanged executables. Inspect the Memory rail
+item (`turnstone.trail`), trace its position to `workspaces.main.tools`
+and its renderer to the provider. Move it in a personal override, clear
+the override, then move it in the project. Review the source diff and
+open the changed definition in equivalent branded and general hosts. Keep the existing saved pane
+and view keys. A separate host pinned to stock must
+stay unchanged. Require equivalent results with equivalent offers;
+the graph-only inventory must identify unavailable tools by name.
+
+Recover an uncommitted project change on a paired device into a different
+checkout. Change the same file externally during review and require a
+fresh comparison. A successful recovery changes the selected source,
+not the installed app. Break a required role and inspect the reason
+without creating a profile or repeating the last address request.
+Use D60's shared interaction checks and Turnstone's actual completions.
+These checks complement the multi-step workflow and release gates below.
 
 **Application source and authoring (D58).** Make the shipped project a
 normal input to packaging and review. Validate its references against
