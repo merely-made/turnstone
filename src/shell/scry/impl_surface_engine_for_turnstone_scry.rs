@@ -9,16 +9,23 @@ impl SurfaceEngine for TurnstoneScryEngine {
         &self,
         request: &SurfaceSpawnRequest,
     ) -> Result<Box<dyn SurfaceProducer>, SurfaceError> {
-        let producer = Rc::new(RefCell::new(self.factory.build_native(request)?));
-        page_media::register(
-            self.factory.id,
-            Path::new(&request.profile.user_data_dir),
-            &producer,
-        );
-        let fence = self
-            .factory
-            .synchronizer_for_profile(Path::new(&request.profile.user_data_dir))
-            .map_err(|error| spawn_error("retain producer fence", error))?;
+        self.factory
+            .spawn_surface(request, None)
+            .map(|(surface, _)| surface)
+    }
+}
+
+impl TurnstoneScryFactory {
+    pub(in crate::shell) fn spawn_surface(
+        &self,
+        request: &SurfaceSpawnRequest,
+        session: Option<uuid::Uuid>,
+    ) -> Result<(Box<dyn SurfaceProducer>, Arc<Dx12FenceSynchronizer>), SurfaceError> {
+        let (producer, fence) = self.build_native(request)?;
+        let producer = Rc::new(RefCell::new(producer));
+        if let Some(session) = session {
+            page_media::register(self.id, session, &producer);
+        }
         let handle = fence.shared_handle().0 as usize as u64;
         let find = scrying_engine::webview2::WebViewFind::new(&producer.borrow());
         let prompts = scrying_engine::webview2::WebViewPrompts::new(&producer.borrow());
@@ -28,14 +35,17 @@ impl SurfaceEngine for TurnstoneScryEngine {
             .borrow()
             .load_url(&request.url)
             .map_err(|error| spawn_error("start initial navigation", error))?;
-        Ok(Box::new(TurnstoneScryProducer {
-            _input_navigation: input_navigation,
-            inner: ScryingProducer::new(Box::new(input.clone()), Some(handle)),
-            find,
-            prompts,
-            input,
-            producer,
-            _fence: fence,
-        }))
+        Ok((
+            Box::new(TurnstoneScryProducer {
+                _input_navigation: input_navigation,
+                inner: ScryingProducer::new(Box::new(input.clone()), Some(handle)),
+                find,
+                prompts,
+                input,
+                producer,
+                _fence: fence.clone(),
+            }),
+            fence,
+        ))
     }
 }

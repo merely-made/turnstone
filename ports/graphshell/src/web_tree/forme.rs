@@ -10,6 +10,7 @@ use platen::workspace::{DropEffect, FormeLoadGate, FormeLoadTicket, FormeWriteFe
 use uuid::Uuid;
 use workbench::{ContentSource, SplitAxis, Tile, TileEvent, TileTree};
 
+pub(super) mod named;
 mod views;
 pub(super) use views::{
     activate_view, document, documents, duplicate_control, open_retained, open_selected, read_related,
@@ -35,6 +36,7 @@ pub(super) struct Pane {
     cancelled_drag: bool,
     pub(super) reading_ui: std::collections::BTreeMap<Uuid, cambium::ReadFind>,
     controls: mere_view::workbench_editor::WorkbenchEditor,
+    named: named::State,
 }
 impl Pane {
     pub(super) async fn open(product: &product::SavedProduct) -> Result<Self, String> {
@@ -79,6 +81,7 @@ impl Pane {
             cancelled_drag: false,
             reading_ui: Default::default(),
             controls: Default::default(),
+            named: Default::default(),
         };
         pane.refresh_controls();
         Ok(pane)
@@ -204,7 +207,12 @@ impl Pane {
                 Ok(Outcome::Conflict) => Err("Saved workbench changed elsewhere".to_string()),
                 Err(error) => Err(error),
             };
-            self.status = match self.session.finish_save(proposal, result) {
+            let result = self.session.finish_save(proposal, result);
+            if self.finish_named_write(&result) {
+                self.refresh_controls();
+                return true;
+            }
+            self.status = match result {
                 Ok(()) => {
                     self.retry = None;
                     "Workbench saved".into()
@@ -1194,7 +1202,11 @@ pub(super) fn section(page: &TreePage) -> Child {
             |editor: &mut mere_view::workbench_editor::WorkbenchEditor| {
                 mere_view::workbench_editor::view(editor)
             },
-            |page: &mut TreePage| &mut page.forme.as_mut().expect("Forme pane mounted").controls,
+            |page: &mut TreePage| {
+                let pane = page.forme.as_mut().expect("Forme pane mounted");
+                pane.refresh_controls();
+                &mut pane.controls
+            },
         )));
         children.push(Box::new(el(
             "p",
@@ -1284,19 +1296,7 @@ pub(super) fn section(page: &TreePage) -> Child {
         if editable && !pane.saving && pane.session.pending_personal().is_some() {
             children.push(Box::new(button(
                 "Discard unsaved change",
-                |page: &mut TreePage, _| {
-                    if let Some(pane) = &mut page.forme
-                        && !pane.saving
-                    {
-                        pane.retry = None;
-                        if let Err(error) = pane.session.discard() {
-                            pane.status = error;
-                        } else {
-                            pane.status = "Unsaved change discarded".into();
-                        }
-                        changed(page);
-                    }
-                },
+                |page: &mut TreePage, _| named::discard_personal(page),
             )));
         }
         if editable && !pane.saving && pane.retry.is_some() {
@@ -1310,9 +1310,6 @@ pub(super) fn section(page: &TreePage) -> Child {
                     }
                 },
             )));
-        }
-        if !pane.status.is_empty() {
-            children.push(Box::new(status_note("", pane.status.clone())));
         }
         let forme_controls = children.split_off(forme_start);
         children.push(Box::new(cambium::on_key(

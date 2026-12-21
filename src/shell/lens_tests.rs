@@ -518,3 +518,6 @@ fn header_return_focus_preserves_primary_and_lens_actual_appearance() {
     ));
     assert_eq!(contents.get(&node).unwrap().session_identity(), identity);
 }
+
+#[path = "lens_tests/live_views.rs"]
+mod live_views;

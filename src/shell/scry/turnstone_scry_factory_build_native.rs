@@ -4,7 +4,7 @@ impl TurnstoneScryFactory {
     pub(super) fn build_native(
         &self,
         request: &SurfaceSpawnRequest,
-    ) -> Result<PlatformWebSurfaceProducer, SurfaceError> {
+    ) -> Result<(PlatformWebSurfaceProducer, Arc<Dx12FenceSynchronizer>), SurfaceError> {
         require_owner_thread(self.owner)?;
         let profile = profile_path(&request.profile.user_data_dir)?;
         if request.fence_handle.is_some() {
@@ -31,11 +31,6 @@ impl TurnstoneScryFactory {
         .with_dx12_fence_synchronizer(fence.clone());
         let producer = unsafe { PlatformWebSurfaceProducer::new_attached(&root, config) }
             .map_err(|error| spawn_error("construct WebView2 capture producer", error))?;
-        let mut fences = self.fences.lock().map_err(|_| {
-            SurfaceError::SpawnFailed("Scry producer-fence lookup was poisoned".into())
-        })?;
-        fences.retain(|_, fence| fence.strong_count() != 0);
-        fences.insert(profile, Arc::downgrade(&fence));
-        Ok(producer)
+        Ok((producer, fence))
     }
 }

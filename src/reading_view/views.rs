@@ -22,14 +22,16 @@ impl App {
             .active
             .get(&pane)
             .filter(|target| {
-                target.member == member
+                self.live_document(**target) == member
                     && w.has_tile(target.id())
-                    && w.document_for_view(target.id()) == member
+                    && w.document_for_view(target.id()) == target.member
             })
             .copied()
             .or_else(|| {
-                w.view_for_document(member)
+                w.slot_views()
+                    .flat_map(|slot| slot.members.iter().copied())
                     .map(|view| self.read_target(pane, view))
+                    .find(|&target| self.live_document(target) == member)
             })
             .unwrap_or_else(|| ReadTarget::primary(pane, member))
     }
@@ -102,7 +104,7 @@ impl App {
             });
             self.reading.trails.insert(target, trail);
         }
-        self.publish_member_context(target.pane, Some(target.member));
+        self.publish_member_context(target.pane, Some(self.live_document(target)));
     }
 
     pub(crate) fn remember_focused_reading(&mut self) {
@@ -162,6 +164,7 @@ impl App {
             return vec![Effect::Redraw];
         }
         let target = self.read_target(source.pane, view);
+        self.retain_surface_start(source, view);
         let preferences = self.reading.preferences(source);
         self.reading.preferences.set(target, preferences);
         if let Some(mut trail) = self.reading.trails.get(&source).cloned()

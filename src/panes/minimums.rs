@@ -1,3 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
+mod profile;
+
 use super::{PaneMinimum, PaneMinimums, pane_definition};
 use crate::application::Application;
 use cambium::{ComponentView, PointerClick, button, component, el, setting_row};

@@ -2,6 +2,7 @@ use super::*;
 
 impl App {
     pub(super) fn refuse_unzoomable(&mut self, member: Uuid) -> bool {
+        let member = self.focused_surface_session(member);
         if !matches!(
             self.content.get(member),
             Some(crate::content::NodeContent::Live)
@@ -54,7 +55,11 @@ impl App {
         }
     }
 
-    pub(in super::super) fn request_node_content(&mut self, node: Uuid, url: String) -> Vec<Effect> {
+    pub(in super::super) fn request_node_content(
+        &mut self,
+        node: Uuid,
+        url: String,
+    ) -> Vec<Effect> {
         self.content.note_requested(node);
         self.events.push(AppEvent::ContentState {
             node,
@@ -69,6 +74,20 @@ impl App {
         };
         let (node, url) = target;
         self.events.push(AppEvent::Reloaded(url.clone()));
+        let session = self.focused_surface_session(node);
+        if self.reading.pages.contains(session) && self.node_uses_web_surface(session) {
+            self.content.take_surface_traversal(session);
+            return self.send_live_control(session, crate::action::ContentControl::Reload);
+        }
+        if session != node
+            && matches!(
+                self.content.get(session),
+                Some(crate::content::NodeContent::Failed(_))
+            )
+        {
+            self.content.note_closed(session);
+            return vec![Effect::Redraw];
+        }
         let mut find_effects = self.forget_page(node);
         find_effects.extend(self.invalidate_micron_submission());
 
@@ -115,7 +134,10 @@ impl App {
             node,
             state: "requested".to_string(),
         });
-        vec![Effect::CloseContent { node }, Effect::SpawnContent { node, url }]
+        vec![
+            Effect::CloseContent { node },
+            Effect::SpawnContent { node, url },
+        ]
     }
 
     pub(in super::super) fn stop_focused(&mut self) -> Vec<Effect> {
@@ -123,6 +145,7 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.link_preview = None;
+        let node = self.focused_surface_session(node);
         if let Some(request) = self.content.active_fetch(node) {
             if self.content.stop_fetch(node, request) {
                 self.events.push(AppEvent::ContentState {
@@ -157,6 +180,19 @@ impl App {
     ) -> Vec<Effect> {
         let start = self.events.len();
         let tile = page.map(|page| page.node);
+        if let Some(page) = page
+            && crate::shell::web_link(&url)
+        {
+            let prior = self.focus;
+            self.focus = page.focus;
+            let view = self.focused_surface_session(page.node);
+            if self.reading.pages.contains(view) && self.node_uses_web_surface(view) {
+                self.events.push(AppEvent::AddressOpened(url.clone()));
+                self.content.take_surface_traversal(view);
+                return self.send_live_control(view, crate::action::ContentControl::Navigate(url));
+            }
+            self.focus = prior;
+        }
         let mut effects = match tile {
             Some(node) => self.open_address_in_tile(node, url.clone()),
             None => self.update(Action::OpenAddress(url.clone())),

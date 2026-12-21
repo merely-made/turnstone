@@ -184,6 +184,9 @@ impl App {
             .then(|| std::mem::take(&mut self.reading.scope));
         self.reading =
             crate::reading_view::ReadingState::load_with_limits(&sdir, self.project.forme_limits());
+        self.reading.named = crate::panes::named::native::Personal::load(
+            &sdir, &self.project.workspace_key(), self.graph_runtimes.active_graph(),
+        );
         if let Some(scope) = pending_scope {
             self.reading.scope = scope;
         }

@@ -89,7 +89,7 @@ impl App {
         let Some(workbench) = self.workbench_for_pane(reader) else { return Vec::new() };
         let mut seen = std::collections::HashSet::new();
         workbench.open_members().into_iter()
-            .map(|view| workbench.document_for_view(view))
+            .map(|view| self.live_document(self.read_target(reader, view)))
             .filter(|&member| seen.insert(member))
             .collect()
     }
@@ -104,7 +104,7 @@ impl App {
         let tree = workbench.to_tile_tree(|member| workbench::Tile {
             id: workbench::TileId(members.iter().position(|m| *m == member).unwrap() as u64),
             title: graph
-                .get_node_by_id(workbench.document_for_view(member))
+                .get_node_by_id(self.live_document(self.read_target(reader, member)))
                 .map(|(k, _)| graph.node_display_label(k))
                 .unwrap_or_else(|| "Unavailable access".into()),
             content: workbench::ContentSource::Open {
@@ -128,7 +128,7 @@ impl App {
             members
                 .get(tile.id.0 as usize)
                 .copied()
-                .map(|id| self.read_target(reader, id).member)
+                .map(|id| self.live_document(self.read_target(reader, id)))
                 .filter(|id| graph.get_node_by_id(*id).is_some())
                 .map(|id| cambium::FormeSwatchTile {
                     id,
@@ -258,7 +258,7 @@ impl App {
                 crate::panes::SourceSelector::Graph,
             )
             .and_then(|c| c.member)
-            .filter(|m| members.iter().any(|id| self.read_target(reader, *id).member == *m));
+            .filter(|m| members.iter().any(|id| self.live_document(self.read_target(reader, *id)) == *m));
         let swatch = cambium::FormeSwatch::from_tree("Reading layout".into(), &tree, |tile| {
             let view = members.get(tile.id.0 as usize).copied()?;
             let target = self.read_target(reader, view);

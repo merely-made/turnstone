@@ -195,6 +195,14 @@ passage with the same appearance and a copy of both directions of reading
 history. Subsequent changes belong to that view. This does not clone a
 running website’s forms or scripts.
 
+Use the compass for **Back** and **Forward**. A single arrow moves through
+the focused reader’s history. A double arrow follows the wider trail, for
+example back to Map. Hover or focus the button to see where it leads.
+
+On desktop a duplicate live page loads separately when visible. The two
+views can use the same site sign-in where the engine supports it. Following
+a link in one view leaves the other on its original document.
+
 Opening the same saved item again keeps the current view if it shows that
 item, otherwise it selects the first matching tab in layout order. Choose
 a particular tab to go straight to it. Closing one leaves the other and
@@ -221,6 +229,23 @@ explicit edit. Use **Undo** or **Redo** before **Apply**, or **Discard** to
 leave the saved layout unchanged. A refused save is not a successful edit.
 Under **Arrange**, look for the refusal, retry a failed write or discard the
 pending personal change.
+
+**Name a layout.** Open **Arrange → Named arrangements**. Enter a new
+name and choose **Apply** beside the name to capture the current layout.
+Choose **Apply named arrangement** to save it. **Open** restores the
+panes, reading splits, tabs and duplicate views in that graph. If a pane
+or document is missing, the current layout stays in place.
+
+To replace a saved arrangement, choose **Edit**, arrange the workspace,
+then use **Capture current layout**. **Undo capture** and **Redo capture**
+change the draft. **Discard draft** leaves the named copy alone. Your
+personal layout keeps working independently. Named copies exclude
+reading history, scroll positions and personal settings.
+
+**Adjust pane sizes.** In **Arrange → Pane minimums**, enter a width and
+height in logical pixels, for example `320x180`, and choose **Apply**.
+Other sessions of this project and workspace use those minimums in this
+local profile. **Reset** follows the current project default again.
 
 **Opening another project.** Start with a copy of the application TOML.
 Set its own `id`, choose `turnstone.graph` or `turnstone.workbench` as the
@@ -259,9 +284,9 @@ such as `turnstone.graph`; its values are strings such as `320x180`.
 returns changes to the host. Pass each change to `set_pane_minimum` with
 a write callback. The host must report success only when the write has
 succeeded. Failure leaves the previous sizes in effect. Reset removes
-one key so the current application value takes effect. The stock hosts
-currently read application defaults; the automatic scope of a personal
-save is still undecided.
+one key so the current application value takes effect. Both stock hosts scope this record
+to the local profile and application workspace, independently of the
+named arrangements in a graph.
 
 Use one writer tab at a time. The origin owns the profile key in local
 storage and the graph in IndexedDB (`turnstone-local-v1`). A different

@@ -88,21 +88,22 @@ impl App {
         let (member, url) = target;
         let mut effects = Vec::new();
         let workbench_pane = self.reader_pane_for(graph_pane);
-        let preferred = workbench_pane.map(|pane| self.read_target_for_document(pane, member).id());
+        let preferred = workbench_pane
+            .map(|pane| self.read_target_for_document(pane, member))
+            .filter(|target| self.live_document(*target) == member)
+            .map(|target| target.id());
         let peer = stack
             .then(|| self.active_tile(workbench_pane.unwrap_or(graph_pane)))
             .flatten();
         let Some(Some(view)) = self.edit_workbench(graph_pane, |w| {
             w.ensure_tiled();
-            let existing = preferred
-                .filter(|&id| w.has_tile(id) && w.document_for_view(id) == member)
-                .or_else(|| w.view_for_document(member));
+            let existing = preferred.filter(|&id| w.has_tile(id));
             if let Some(view) = existing {
                 w.activate(view);
                 Some(view)
             } else {
-                w.open_view_in_slot_of(member, member, peer)
-                    .then_some(member)
+                let id = if w.has_tile(member) { Uuid::new_v4() } else { member };
+                w.open_view_in_slot_of(id, member, peer).then_some(id)
             }
         }) else {
             return vec![Effect::Redraw];
@@ -153,7 +154,7 @@ impl App {
         self.remember_reading(self.read_target(workbench_pane, view));
         self.record_scope_reading(workbench_pane, member);
         effects.push(Effect::SaveReadingPreferences);
-        if self.content.flip_spawns(member) {
+        if self.read_target(workbench_pane, view).member == member && self.content.flip_spawns(member) {
             self.content.note_requested(member);
             self.events.push(AppEvent::ContentState {
                 node: member,

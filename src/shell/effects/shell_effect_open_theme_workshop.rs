@@ -54,6 +54,12 @@ impl Shell {
                 request_id,
                 result,
             } => self.settings_pane_record_result(pane, request_id, result),
+            Effect::SaveArrangement(write) => self.app.write_arrangement(*write),
+            Effect::SavePaneMinimum(change) => {
+                if let Err(error) = self.app.project.save_profile_minimum(&self.app.data_root, change) {
+                    tracing::warn!(%error, "pane minimum could not be saved");
+                }
+            },
             Effect::SaveChromeLayout(layout) => {
                 if let Err(error) = layout.save(&self.app.data_root) {
                     tracing::warn!(%error, "chrome placement could not be saved");

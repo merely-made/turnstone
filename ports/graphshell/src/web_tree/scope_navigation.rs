@@ -211,16 +211,31 @@ pub(super) fn label(page: &TreePage, place: &ScopePlace<Uuid, Uuid>) -> String {
         ScopeLevel::Overmap => "Meres".into(),
     }
 }
+fn reader_step(page: &TreePage, forward: bool) -> Option<Uuid> {
+    let pane = page.forme.as_ref()?;
+    if !pane.stage.record.focused(turnstone::panes::kind::WORKBENCH) {
+        return None;
+    }
+    let preferences = &pane.current().preferences;
+    let view = preferences.focused_reading?;
+    let trail = preferences.trail_for_view(view)?;
+    let available = if forward { trail.can_forward() } else { trail.can_back() };
+    (available && trail.current() == Some(&view)).then_some(view)
+}
+
+fn history_target(page: &TreePage, forward: bool) -> Option<HistoryTarget> {
+    if reader_step(page, forward).is_some() {
+        return Some(HistoryTarget::Page);
+    }
+    page.instrument.scope.navigation.destination(forward)
+        .map(|v| HistoryTarget::Trail(label(page, &v.place)))
+}
+
 pub(super) fn controls(page: &TreePage) -> Child {
-    let nav = &page.instrument.scope.navigation;
     let place = place(page);
     let snapshot = ScopeControls {
-        back: nav
-            .destination(false)
-            .map(|v| HistoryTarget::Trail(label(page, &v.place))),
-        forward: nav
-            .destination(true)
-            .map(|v| HistoryTarget::Trail(label(page, &v.place))),
+        back: history_target(page, false),
+        forward: history_target(page, true),
         up: place.as_ref().and_then(|p| p.up()).map(|p| label(page, &p)),
         down: place
             .as_ref()
@@ -285,6 +300,11 @@ pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
         _ => None,
     };
     let target = if let Some(forward) = history {
+        if let Some(view) = reader_step(page, forward) {
+            page.instrument.scope.hint = None;
+            super::forme::step_reading(page, view, forward);
+            return;
+        }
         page.instrument
             .scope
             .navigation
@@ -549,20 +569,10 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
         )
         .with_field(
             "scope-back",
-            page.instrument
-                .scope
-                .navigation
-                .destination(false)
-                .is_some()
-                .to_string(),
+            history_target(page, false).is_some().to_string(),
         )
         .with_field(
             "scope-forward",
-            page.instrument
-                .scope
-                .navigation
-                .destination(true)
-                .is_some()
-                .to_string(),
+            history_target(page, true).is_some().to_string(),
         )
 }

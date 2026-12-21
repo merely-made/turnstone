@@ -56,7 +56,24 @@ impl Shell {
         &self,
         plan: &[crate::surface::Surface],
     ) -> Vec<(uuid::Uuid, accesskit::Rect)> {
-        foreign_placements(&self.surface_a11y, self.app.focus, plan)
+        let mut plan = plan.to_vec();
+        for surface in &mut plan {
+            if let SurfaceKind::Content(member) = surface.kind {
+                surface.kind =
+                    SurfaceKind::Content(self.content_sessions.surface_session(member, surface.id));
+            }
+        }
+        foreign_placements(&self.surface_a11y, self.hosted_focus(), &plan)
+    }
+
+    fn hosted_focus(&self) -> FocusTarget {
+        match self.app.focus {
+            FocusTarget::Content { node, appearance } => FocusTarget::Content {
+                node: self.content_sessions.surface_session(node, appearance),
+                appearance,
+            },
+            other => other,
+        }
     }
     pub(super) fn window_foreign_a11y_placements(
         &self,
@@ -83,6 +100,7 @@ impl Shell {
                 let SurfaceKind::Content(node) = surface.kind else {
                     return None;
                 };
+                let node = self.content_sessions.surface_session(node, surface.id);
                 self.surface_a11y
                     .ready(node)
                     .then_some(crate::window_projection::Appearance {
@@ -98,7 +116,7 @@ impl Shell {
                     })
             })
         });
-        let focused = match self.app.focus {
+        let focused = match self.hosted_focus() {
             FocusTarget::Content { node, appearance } => Some((node, appearance.0)),
             _ => None,
         };

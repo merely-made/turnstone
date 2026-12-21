@@ -35,7 +35,7 @@ impl App {
         let current = self.scope_place();
         let target = |forward| {
             self.compass_step(&current, forward).map(|step| match step {
-                CompassStep::Page => HistoryTarget::Page,
+                CompassStep::Page | CompassStep::Reader(_) => HistoryTarget::Page,
                 CompassStep::Trail(visit) => HistoryTarget::Trail(self.scope_label(&visit.place)),
             })
         };

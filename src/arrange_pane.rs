@@ -36,6 +36,8 @@ const VERBS: [CanvasCommand; 8] = [
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ArrangeIntent {
+    Named(crate::panes::named::Command),
+    Minimum(crate::panes::minimums::Change),
     SetLayout(String),
     Verb(CanvasCommand),
     SetRole(String),
@@ -58,6 +60,8 @@ pub enum ArrangeIntent {
 
 #[derive(Clone, Debug, PartialEq)]
 struct Choice {
+    named: crate::panes::named::Controls,
+    minimums: crate::panes::minimums::Controls,
     layout: String,
     readback: Readback,
     status: Option<String>,

@@ -234,8 +234,23 @@ fn event(page: &mut TreePage, owner: GraphId, mut event: WorkspaceEvent) {
     page.shared.dirty.set(true);
 }
 
+fn set_minimum(page: &mut TreePage, change: panes::minimums::Change) {
+    let (Some(product), Some(pane)) = (&mut page.product, &mut page.forme) else {
+        return;
+    };
+    if let Some(sizes) = product.save_minimum(change) {
+        pane.stage.minimums = sizes;
+    }
+    page.shared.dirty.set(true);
+}
+
 pub(super) fn arrangement_controls(page: &TreePage) -> Vec<Child> {
-    let mut sections = vec![forme::section(page)];
+    let mut sections = Vec::new();
+    if let Some(project) = page.product.as_ref().and_then(|p| p.project.as_ref()) {
+        sections.push(panes::minimums::view(project.minimum_controls(), set_minimum));
+    }
+    sections.extend(forme::named::controls(page));
+    sections.push(forme::section(page));
     if !page.resident_mere_shown() {
         sections.push(physics::section(page));
     }

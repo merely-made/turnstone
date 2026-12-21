@@ -70,10 +70,7 @@ impl Shell {
         if let Some(placement) = self.content_sessions.pool.placement(&appearance) {
             input.to_layout(placement.scale_factor);
         }
-        let node = match content {
-            super::content_pool::ContentKey::Node(node)
-            | super::content_pool::ContentKey::Reader { node, .. } => node,
-        };
+        let node = content.member();
         let effect = match input {
             pelt_core::PeltInput::Keyboard(_)
             | pelt_core::PeltInput::ScrollKey(_)

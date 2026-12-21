@@ -7,6 +7,7 @@ impl App {
         let Some((target, _)) = self.browser_command_target() else {
             return vec![Effect::Redraw];
         };
+        let target = self.focused_surface_session(target);
         if !matches!(
             self.content.get(target),
             Some(crate::content::NodeContent::Live)

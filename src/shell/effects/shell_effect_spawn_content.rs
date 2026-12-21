@@ -253,8 +253,11 @@ impl Shell {
                     view: None,
                     node: None,
                     address: url.clone(),
-                    content_type: fetched.and_then(|document| document.content_type.clone())
-                        .or_else(|| crate::shell::gestures::local_page_mime(&url).map(str::to_owned)),
+                    content_type: fetched
+                        .and_then(|document| document.content_type.clone())
+                        .or_else(|| {
+                            crate::shell::gestures::local_page_mime(&url).map(str::to_owned)
+                        }),
                     pinned_engine: pinned,
                 };
                 let decision = super::super::routing::route_for_enabled_engines(
@@ -296,8 +299,13 @@ impl Shell {
                 ) {
                     ContentSpawnDispatch::PendingBrowser => return,
                     ContentSpawnDispatch::Browser => {
-                        let update =
-                            self.spawn_browser_surface(node, &url, &decision, route_source);
+                        let url = self.app.live_restart(node, node).unwrap_or(url);
+                        let update = self.spawn_browser_surface(
+                            crate::shell::live_views::SurfaceOwner::member(node),
+                            &url,
+                            &decision,
+                            route_source,
+                        );
                         let effects = self.app.apply_update(update);
                         self.run_effects(effects);
                         return;

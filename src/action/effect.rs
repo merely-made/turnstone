@@ -96,6 +96,8 @@ pub enum Effect {
         request_id: uuid::Uuid,
         result: Result<(), String>,
     },
+    SaveArrangement(Box<crate::panes::named::ArrangementWrite>),
+    SavePaneMinimum(crate::panes::minimums::Change),
     SaveChromeLayout(crate::chrome_layout::ChromeLayout),
     CopyText(String),
     ChooseKnotDocumentFile {

@@ -122,6 +122,7 @@ struct AdmittedResponse {
 
 #[derive(Debug, Default)]
 pub struct ContentStates {
+    pub(crate) live_views: HashMap<Uuid, live_views::LiveView>,
     pub(crate) hosted_downloads: std::collections::HashSet<Uuid>,
     states: HashMap<Uuid, NodeContent>,
     facts: HashMap<Uuid, ContentFacts>,
@@ -132,6 +133,8 @@ pub struct ContentStates {
     pub(crate) peer_assets: HashMap<Uuid, std::sync::Arc<fetch::peer::PeerAssets>>,
     source_admissions: HashMap<Uuid, AdmittedResponse>,
 }
+
+pub(crate) mod live_views;
 
 #[cfg(test)]
 #[path = "content/tests.rs"]

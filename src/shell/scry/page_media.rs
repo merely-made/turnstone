@@ -15,7 +15,6 @@ use std::{
     cell::RefCell,
     collections::HashMap,
     future::Future,
-    path::Path,
     pin::Pin,
     rc::{Rc, Weak},
     sync::Arc,
@@ -35,27 +34,21 @@ thread_local! {
     static PAGES: RefCell<HashMap<(u64, Uuid), Page>> = RefCell::new(HashMap::new());
 }
 
-pub(super) fn register(factory: u64, profile: &Path, page: &Rc<Producer>) {
-    if let Some(member) = profile
-        .file_name()
-        .and_then(|s| s.to_str())
-        .and_then(|s| s.parse().ok())
-    {
-        let frames = frames::Frames::install(&page.borrow().webview()).unwrap_or_else(|e| {
-            tracing::warn!(%e, "could not enable embedded player selection");
-            Rc::default()
-        });
-        PAGES.with_borrow_mut(|pages| {
-            pages.retain(|_, page| page.producer.strong_count() != 0);
-            pages.insert(
-                (factory, member),
-                Page {
-                    producer: Rc::downgrade(page),
-                    frames,
-                },
-            );
-        });
-    }
+pub(super) fn register(factory: u64, session: Uuid, page: &Rc<Producer>) {
+    let frames = frames::Frames::install(&page.borrow().webview()).unwrap_or_else(|e| {
+        tracing::warn!(%e, "could not enable embedded player selection");
+        Rc::default()
+    });
+    PAGES.with_borrow_mut(|pages| {
+        pages.retain(|_, page| page.producer.strong_count() != 0);
+        pages.insert(
+            (factory, session),
+            Page {
+                producer: Rc::downgrade(page),
+                frames,
+            },
+        );
+    });
 }
 
 #[derive(Clone, PartialEq, Eq)]

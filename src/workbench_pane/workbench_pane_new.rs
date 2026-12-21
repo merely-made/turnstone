@@ -150,7 +150,7 @@ impl WorkbenchPane {
             .map(|c| {
                 let targets = c.members.iter().map(|&id| app.read_target(pane_id, id)).collect::<Vec<_>>();
                 let target = targets.get(c.active).copied();
-                let labels = targets.iter().map(|target| label_of(target.member)).collect();
+                let labels = targets.iter().map(|target| label_of(app.live_document(*target))).collect();
                 let hint = match target.map(|t| app.content.get(t.member)) {
                     Some(Some(NodeContent::Live)) => String::new(),
                     Some(Some(NodeContent::Requested)) => "content loading".to_string(),

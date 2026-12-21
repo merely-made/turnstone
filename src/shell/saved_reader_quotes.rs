@@ -253,6 +253,7 @@ impl Shell {
             .keys()
             .copied()
             .filter(|key| match key {
+                ContentKey::Live { .. } => false,
                 ContentKey::Node(owner) | ContentKey::Reader { node: owner, .. } => *owner == node,
             })
             .collect();
@@ -275,6 +276,7 @@ impl Shell {
             if let Some(host) = &self.host {
                 let surface = match key {
                     ContentKey::Node(node) => SurfaceId::content(node),
+                    ContentKey::Live { .. } => continue,
                     ContentKey::Reader { appearance, .. } => appearance,
                 };
                 host.core().invalidate_surface(surface.0);

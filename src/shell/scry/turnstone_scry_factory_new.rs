@@ -11,20 +11,7 @@ impl TurnstoneScryFactory {
             owner: std::thread::current().id(),
             host: HostWgpuContext::new(device, queue),
             download_dir,
-            fences: Mutex::new(HashMap::new()),
         }
-    }
-
-    pub(in super::super) fn synchronizer_for_profile(
-        &self,
-        profile: &Path,
-    ) -> Result<Arc<Dx12FenceSynchronizer>, String> {
-        self.fences
-            .lock()
-            .map_err(|_| "Scry producer-fence lookup was poisoned".to_owned())?
-            .get(profile)
-            .and_then(Weak::upgrade)
-            .ok_or_else(|| "Scry has no live producer fence for this profile".to_owned())
     }
 
     pub(super) fn composition_root(&self) -> Result<Arc<PlatformCompositionRoot>, SurfaceError> {

@@ -8,7 +8,7 @@ impl App {
     }
 
     pub(crate) fn boot_selected(
-        project: crate::application::Application,
+        mut project: crate::application::Application,
         address: Option<&str>,
         fresh: bool,
     ) -> (Self, Vec<Effect>) {
@@ -19,6 +19,7 @@ impl App {
             eprintln!("[turnstone] {error}");
         }
 
+        project.restore_profile_minimums(&data_root);
         let journal = crate::host_journal::shared_journal();
 
         kernel::graph::set_captured_delta_hook(None);

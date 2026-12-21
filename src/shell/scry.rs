@@ -1,9 +1,9 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Weak};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
@@ -34,7 +34,6 @@ pub(super) struct TurnstoneScryFactory {
     owner: ThreadId,
     host: HostWgpuContext,
     download_dir: PathBuf,
-    fences: Mutex<HashMap<PathBuf, Weak<Dx12FenceSynchronizer>>>,
 }
 
 pub(super) struct TurnstoneScryEngine {

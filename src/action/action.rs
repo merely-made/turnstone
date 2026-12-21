@@ -341,6 +341,8 @@ pub enum Action {
     SetSettingsPaneRecord(crate::action::SettingsPaneRecordIntent),
     RevealGraphMember(uuid::Uuid),
     ToggleToolPane(PaneKindId),
+    NamedArrangement(crate::panes::named::Command),
+    SetPaneMinimum(crate::panes::minimums::Change),
     SetChromeLayout(crate::chrome_layout::ChromeLayout),
     TearOutTile {
         member: uuid::Uuid,

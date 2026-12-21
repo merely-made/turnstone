@@ -12,10 +12,29 @@ const READING_SYMBOL_FONT: &[u8] = include_bytes!("../../assets/NotoSansMath-Reg
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum ContentKey {
     Node(uuid::Uuid),
+    Live {
+        node: uuid::Uuid,
+        view: uuid::Uuid,
+    },
     Reader {
         node: uuid::Uuid,
         appearance: SurfaceId,
     },
+}
+
+impl ContentKey {
+    pub(super) fn member(self) -> uuid::Uuid {
+        match self {
+            Self::Node(node) | Self::Live { node, .. } | Self::Reader { node, .. } => node,
+        }
+    }
+
+    pub(super) fn session(self) -> uuid::Uuid {
+        match self {
+            Self::Live { view, .. } => view,
+            _ => self.member(),
+        }
+    }
 }
 
 pub(super) struct HostPlacement {
@@ -64,6 +83,8 @@ impl HostPlacement {
 #[derive(Default)]
 pub(crate) struct NodeDocuments {
     pub(super) hosted: std::collections::HashMap<uuid::Uuid, super::hosted::HostState>,
+    live_views: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
+    pub(super) visible_views: std::collections::HashMap<SurfaceId, uuid::Uuid>,
     admissions: std::collections::HashMap<uuid::Uuid, uuid::Uuid>,
     pub(super) cue_cursors: std::collections::HashMap<uuid::Uuid, inker::CursorShape>,
     pub(super) pool: PeltControllerPool<ContentKey, SurfaceId, Scene>,
@@ -74,18 +95,39 @@ impl NodeDocuments {
         self.admissions.get(&node).copied()
     }
 
+    pub(super) fn key(&self, id: uuid::Uuid) -> ContentKey {
+        match self.live_views.get(&id) {
+            Some(&node) => ContentKey::Live { node, view: id },
+            None => ContentKey::Node(id),
+        }
+    }
+
+    pub(super) fn surface_session(&self, node: uuid::Uuid, appearance: SurfaceId) -> uuid::Uuid {
+        self.visible_views.get(&appearance).copied().unwrap_or(node)
+    }
+
+    pub(super) fn insert_live_view(
+        &mut self,
+        node: uuid::Uuid,
+        view: uuid::Uuid,
+        content: PeltContent<Scene>,
+    ) {
+        self.live_views.insert(view, node);
+        self.insert(view, content);
+    }
+
     pub fn get(&self, node: &uuid::Uuid) -> Option<&PeltContent<Scene>> {
-        self.pool.content(&ContentKey::Node(*node))
+        self.pool.content(&self.key(*node))
     }
     pub fn get_mut(&mut self, node: &uuid::Uuid) -> Option<&mut PeltContent<Scene>> {
-        self.pool.content_mut(&ContentKey::Node(*node))
+        self.pool.content_mut(&self.key(*node))
     }
     pub fn contains_key(&self, node: &uuid::Uuid) -> bool {
         self.get(node).is_some()
     }
     pub fn iter(&self) -> impl Iterator<Item = (&uuid::Uuid, &PeltContent<Scene>)> {
         self.pool.iter().filter_map(|(key, content)| match key {
-            ContentKey::Node(node) => Some((node, content)),
+            ContentKey::Node(node) | ContentKey::Live { view: node, .. } => Some((node, content)),
             _ => None,
         })
     }
@@ -101,7 +143,7 @@ impl NodeDocuments {
         self.clear_appearances(node);
         self.cue_cursors.remove(&node);
         self.admissions.insert(node, uuid::Uuid::new_v4());
-        let mut old = self.pool.insert(ContentKey::Node(node), content);
+        let mut old = self.pool.insert(self.key(node), content);
         if let Some(surface) = old.as_mut().and_then(PeltContent::cue_surface_mut) {
             let _ = surface.retire();
         }
@@ -112,7 +154,8 @@ impl NodeDocuments {
         self.clear_appearances(*node);
         self.admissions.remove(node);
         self.cue_cursors.remove(node);
-        let mut old = self.pool.remove_content(&ContentKey::Node(*node));
+        let mut old = self.pool.remove_content(&self.key(*node));
+        self.live_views.remove(node);
         if let Some(surface) = old.as_mut().and_then(PeltContent::cue_surface_mut) {
             let _ = surface.retire();
         }
@@ -120,6 +163,8 @@ impl NodeDocuments {
     }
     pub fn clear(&mut self) {
         self.hosted.clear();
+        self.live_views.clear();
+        self.visible_views.clear();
         self.admissions.clear();
         self.cue_cursors.clear();
         let keys: Vec<_> = self.pool.keys().copied().collect();
@@ -168,6 +213,9 @@ impl NodeDocuments {
         node: uuid::Uuid,
         appearance: SurfaceId,
     ) -> Option<&PeltContent<Scene>> {
+        if let Some(&view) = self.visible_views.get(&appearance) {
+            return self.pool.content(&ContentKey::Live { node, view });
+        }
         self.pool
             .content(&ContentKey::Reader { node, appearance })
             .or_else(|| self.get(&node))
@@ -188,7 +236,12 @@ impl NodeDocuments {
                 continue;
             };
             let mut key = ContentKey::Node(node);
-            if let Some(controller) = canonical.document() {
+            if let Some(&view) = self.visible_views.get(&host.surface.id) {
+                key = ContentKey::Live { node, view };
+                if self.pool.content(&key).is_none() {
+                    continue;
+                }
+            } else if let Some(controller) = canonical.document() {
                 let reader = controller
                     .session()
                     .as_any_ref()

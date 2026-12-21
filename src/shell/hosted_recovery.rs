@@ -41,6 +41,12 @@ impl Shell {
 
     pub(super) fn retire_failed_page(&mut self, node: uuid::Uuid, reason: &str) {
         self.run_effects(vec![crate::action::Effect::CloseContent { node }]);
+        if self.app.content.live_views.contains_key(&node) {
+            self.app.content.note_failed(node, reason.into());
+            self.app.refuse_workbench(reason.into());
+            self.request_redraw();
+            return;
+        }
         let effects = self.app.apply_update(crate::action::Update::ContentFailed {
             node,
             error: reason.into(),
@@ -49,7 +55,7 @@ impl Shell {
     }
 }
 
-fn is_hosted_engine(engine: &str) -> bool {
+pub(super) fn is_hosted_engine(engine: &str) -> bool {
     matches!(
         engine,
         inker::routing::ENGINE_WELD_CHROMIUM

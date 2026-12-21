@@ -126,7 +126,7 @@ impl App {
         let Some(effects) = self.show_reading_view(target, None) else {
             return vec![Effect::Redraw];
         };
-        self.record_scope_reading(owner, target.member);
+        self.record_scope_reading(owner, self.live_document(target));
         effects
     }
 
@@ -147,7 +147,7 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.reveal_pane(pane);
-        self.graph_pane_select_member(pane, target.member);
+        self.graph_pane_select_member(pane, self.live_document(target));
         self.with_graph_pane(pane, |canvas| canvas.center_on_selected());
         self.focus = crate::surface::FocusTarget::Graph(pane);
         vec![Effect::SaveSession, Effect::Redraw]

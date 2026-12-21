@@ -54,8 +54,6 @@ impl ChromeSurfaces {
             zoom: 1.0,
             scope_controls: Default::default(),
             scope_crumbs: Vec::new(),
-            can_back: false,
-            can_forward: false,
             focused_node: None,
             focused_kept: false,
             page_media_action: None,

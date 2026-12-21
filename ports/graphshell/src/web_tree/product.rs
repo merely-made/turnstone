@@ -148,7 +148,9 @@ pub(super) fn open(
     Box::pin(open_inner(root, project))
 }
 
-async fn open_inner(root: &Element, project: Project) -> Result<Option<SavedProduct>, String> {
+mod minimums;
+
+async fn open_inner(root: &Element, mut project: Project) -> Result<Option<SavedProduct>, String> {
     let search = super::super::window()?
         .location()
         .search()
@@ -195,6 +197,9 @@ async fn open_inner(root: &Element, project: Project) -> Result<Option<SavedProd
     };
     if turnstone && local_profile.is_none() {
         return Err("Turnstone needs a local profile to open your Mere".into());
+    }
+    if let (Some(application), Some(profile)) = (&mut project, &local_profile) {
+        minimums::load(application, profile);
     }
     let following = local_profile.is_some()
         && crate::web_capture::following_input(&super::super::window()?)?;

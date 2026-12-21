@@ -89,7 +89,8 @@ impl App {
             .active_pane
             .filter(|p| self.pane_content(*p) == Some(&PaneContent::Workbench))
             .or(self.reading.scope.reader);
-        let target = reader.zip(place.focus)
+        let target = reader
+            .zip(place.focus)
             .map(|(pane, member)| self.read_target_for_document(pane, member));
         let anchor = target.and_then(|t| self.reading.anchors.get(&t).cloned());
         let map = self.graph_pane_for_navigation(place.graph);
@@ -183,6 +184,16 @@ impl App {
         };
         let trail = if let Some(forward) = history {
             match self.compass_step(&origin.place, forward) {
+                Some(CompassStep::Reader(target)) => {
+                    self.reading.scope.hint = None;
+                    let direction = if forward {
+                        cambium::ReadCommand::Forward
+                    } else {
+                        cambium::ReadCommand::Back
+                    };
+                    return self
+                        .read_action(crate::reading_view::ReadAction::Command(target, direction));
+                },
                 Some(CompassStep::Page) if forward => return self.nav_forward(),
                 Some(CompassStep::Page) => return self.nav_back(),
                 Some(CompassStep::Trail(visit)) => Some(visit.clone()),
@@ -400,7 +411,11 @@ impl App {
                 .or(self.reading.scope.reader);
             if let Some(anchor) = reader
                 .zip(visit.place.focus)
-                .and_then(|(pane, member)| self.reading.anchors.get(&self.read_target_for_document(pane, member)))
+                .and_then(|(pane, member)| {
+                    self.reading
+                        .anchors
+                        .get(&self.read_target_for_document(pane, member))
+                })
                 .cloned()
             {
                 visit.anchor.get_or_insert_with(Default::default).reading = Some(anchor);

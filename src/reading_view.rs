@@ -55,6 +55,7 @@ pub enum ReadAction {
 pub type FindUi = cambium::ReadFind;
 #[derive(Default)]
 pub struct ReadingState {
+    pub(crate) pages: crate::content::live_views::Lineages,
     pub cards: cambium::FocusCardDeck<crate::focus_card::Target>,
     preferences: tabard::ReadingProjections<ReadTarget>,
     pub find: BTreeMap<ReadTarget, FindUi>,
@@ -62,6 +63,7 @@ pub struct ReadingState {
     pub trails: BTreeMap<ReadTarget, tabard::ReadingTrail<ReadVisit>>,
     pub(crate) active: BTreeMap<PaneId, ReadTarget>,
     pub(crate) workbench_error: Option<String>,
+    pub(crate) named: crate::panes::named::native::Personal,
     pub(crate) workbench_notice: Option<String>,
     pub excerpts: BTreeMap<Uuid, String>,
     pub scope: crate::scope_navigation::ScopeState,
@@ -85,6 +87,8 @@ pub struct ReadVisit {
 }
 #[derive(Serialize, Deserialize)]
 struct SavedReading {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pages: BTreeMap<Uuid, crate::content::live_views::SavedPage>,
     choices: Vec<Choice>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     trails: Vec<(PaneId, tabard::ReadingTrail<ReadVisit>)>,
@@ -156,6 +160,7 @@ impl ReadingState {
                 return Err(crate::old_form::refusal(&path, "a bare list of choices"));
             }
             let SavedReading {
+                pages,
                 choices,
                 trails,
                 scope,
@@ -173,6 +178,7 @@ impl ReadingState {
                 .navigation
                 .validate(|place| place.valid(), |bookmark| bookmark.validate())?;
             let mut state = Self {
+                pages: crate::content::live_views::Lineages::restore(pages, limits.remembered_ids)?,
                 limits,
                 scope,
                 ..Default::default()
@@ -257,13 +263,17 @@ impl ReadingState {
             })
             .collect();
         let saved = SavedReading {
+            pages: self.pages.saved(),
             choices,
             trails: Vec::new(),
             scope: self.scope.clone(),
         };
         let bytes = serde_json::to_vec_pretty(&saved).map_err(|e| e.to_string())?;
         self.preferences.validate()?;
-        if saved.choices.len() > self.limits.remembered_ids || bytes.len() > 2 * 1024 * 1024 {
+        if saved.choices.len() > self.limits.remembered_ids
+            || saved.pages.len() > self.limits.remembered_ids
+            || bytes.len() > 2 * 1024 * 1024
+        {
             return Err("Reading state exceeds size limit".into());
         }
         std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
@@ -400,6 +410,17 @@ impl App {
                     return vec![Effect::Redraw];
                 };
                 self.reading.trails.insert(destination, trail);
+                let forward = command == C::Forward;
+                let scope = &mut self.reading.scope.navigation;
+                if scope.destination(forward).is_some_and(|next| {
+                    next.place.level == crate::scope_navigation::ScopeLevel::Document
+                        && next.place.graph == visit.graph
+                        && next.place.focus == Some(visit.member)
+                        && next.anchor.as_ref().and_then(|a| a.view).unwrap_or(visit.member)
+                            == destination.id()
+                }) {
+                    scope.step(forward);
+                }
                 if let Some(anchor) = anchor {
                     self.reading.anchors.insert(destination, anchor.clone());
                     effects.push(Effect::RestoreReadingAnchor {

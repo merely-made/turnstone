@@ -12,6 +12,8 @@ impl ArrangePane {
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = ArrangeState {
             choice: Choice {
+                named: Default::default(),
+                minimums: Default::default(),
                 layout: FREE_LAYOUT_ID.to_string(),
                 readback: Readback::default(),
                 status: None,

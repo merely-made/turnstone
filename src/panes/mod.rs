@@ -4,6 +4,7 @@ mod blueprint;
 pub mod drawer;
 mod fit;
 pub mod minimums;
+pub mod named;
 mod layout;
 mod legacy_bridge;
 mod projection;

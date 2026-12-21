@@ -8,11 +8,25 @@ impl App {
     }
 
     pub(crate) fn page_practice_target(&self) -> Option<Uuid> {
-        self.web_page_member().filter(|member| self.content.facts(*member)
-            .is_some_and(|facts| facts.engine == inker::routing::ENGINE_SCRYING_WEB))
+        self.web_page_member()
+            .map(|member| self.focused_surface_session(member))
+            .filter(|session| {
+                self.content
+                    .facts(*session)
+                    .is_some_and(|facts| facts.engine == inker::routing::ENGINE_SCRYING_WEB)
+            })
     }
 
     pub(crate) fn browser_command_target(&self) -> Option<(Uuid, String)> {
+        if let Some(target) = self.focused_read_target()
+            && self.node_uses_web_surface(target.member)
+        {
+            let current = self.live_document(target);
+            let graph = self.graph_runtimes.graph_containing_member(target.member)?;
+            let canvas = self.graph_runtimes.canvas(graph)?;
+            let (_, node) = canvas.graph().get_node_by_id(current)?;
+            return Some((current, node.url().to_owned()));
+        }
         let content_member = match self.focus {
             FocusTarget::Content { node, .. } => Some(node),
             _ => None,
@@ -46,6 +60,12 @@ impl App {
     }
 
     pub(crate) fn member_can_back(&self, node: Uuid) -> bool {
+        let session = self.focused_surface_session(node);
+        if self.node_uses_web_surface(session)
+            && let Some(enabled) = self.live_can_step(session, true)
+        {
+            return enabled;
+        }
         if self.content.surface_traversal_pending(node) {
             return false;
         }
@@ -61,6 +81,12 @@ impl App {
     }
 
     pub(crate) fn member_can_forward(&self, node: Uuid) -> bool {
+        let session = self.focused_surface_session(node);
+        if self.node_uses_web_surface(session)
+            && let Some(enabled) = self.live_can_step(session, false)
+        {
+            return enabled;
+        }
         if self.content.surface_traversal_pending(node) {
             return false;
         }
@@ -246,10 +272,9 @@ impl App {
             if let Err(err) = crate::denizen::unarchive_world(&sdir, log_id) {
                 tracing::warn!(%err, log_id, "world unarchive failed; recovering empty");
             }
-            let _ = self.graph_runtimes.set_node_nested_for(
-                member,
-                Some(kernel::graph::LogId::new(log_id.clone())),
-            );
+            let _ = self
+                .graph_runtimes
+                .set_node_nested_for(member, Some(kernel::graph::LogId::new(log_id.clone())));
             self.denizens = crate::denizen::rebuild(
                 self.graph_runtimes.facets(),
                 self.graph_runtimes.graph(),
@@ -314,6 +339,7 @@ impl App {
     }
 
     pub(crate) fn page_zoom_offered(&self, member: Uuid) -> bool {
+        let member = self.focused_surface_session(member);
         matches!(
             self.content.get(member),
             Some(crate::content::NodeContent::Live)
@@ -321,6 +347,10 @@ impl App {
     }
 
     pub(crate) fn requested_page_scale(&self, member: Uuid) -> f32 {
+        let session = self.focused_surface_session(member);
+        if let Some(view) = self.content.live_views.get(&session) {
+            return view.scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT);
+        }
         self.browser
             .get(member)
             .and_then(|state| state.page_scale)
@@ -370,14 +400,19 @@ impl App {
     }
 
     pub(super) fn set_page_scale(&mut self, member: Uuid, scale: Option<f32>) -> Vec<Effect> {
-        self.browser.entry(member).page_scale = scale;
+        let session = self.focused_surface_session(member);
+        if let Some(view) = self.content.live_views.get_mut(&session) {
+            view.scale = scale;
+        } else {
+            self.browser.entry(member).page_scale = scale;
+        }
         self.events.push(AppEvent::PageZoomChanged {
             node: member,
             percent: super::super::page_zoom_percent(scale),
         });
         vec![
             Effect::ScaleContent {
-                node: member,
+                node: session,
                 scale: scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT),
             },
             Effect::SaveSession,

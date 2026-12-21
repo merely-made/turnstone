@@ -302,7 +302,8 @@ impl super::Shell {
         scale: f32,
     ) -> std::result::Result<(Option<CompositeLayer>, bool), String> {
         if let crate::surface::SurfaceKind::Content(node) = surface.kind
-            && let Some(hosted) = self.content_sessions.hosted.get(&node)
+            && let session = self.content_sessions.surface_session(node, surface.id)
+            && let Some(hosted) = self.content_sessions.hosted.get(&session)
         {
             return Ok((hosted.retained_cue(surface), false));
         }

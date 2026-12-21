@@ -2,7 +2,9 @@ use super::*;
 
 pub fn workbench_cells(app: &App) -> Vec<String> {
     let label_of = |member: uuid::Uuid| -> String {
-        let member = app.active_workbench().map_or(member, |w| w.document_for_view(member));
+        let member = app.workbench_owner_pane().map_or(member, |pane| {
+            app.live_document(app.read_target(pane, member))
+        });
         app.graph_runtimes
             .graph()
             .nodes()

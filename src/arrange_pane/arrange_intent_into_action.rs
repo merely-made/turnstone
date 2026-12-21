@@ -3,6 +3,8 @@ use super::*;
 impl ArrangeIntent {
     pub fn into_action(self) -> Option<Action> {
         match self {
+            Self::Named(command) => Some(Action::NamedArrangement(command)),
+            Self::Minimum(change) => Some(Action::SetPaneMinimum(change)),
             Self::Verb(verb) => Action::from_canvas_verb(verb),
             Self::SetRole(id) => field_option(FieldId::Role, &id).map(Action::SetPhysicsRole),
             Self::SetRoleGroups(id) => {

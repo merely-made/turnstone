@@ -26,7 +26,7 @@ pub struct ScopeBookmark {
 
 pub type Navigation =
     cambium::scope_navigation::ScopeNavigation<ScopePlace<GraphId, Uuid>, ScopeBookmark>;
-type Visit = cambium::scope_navigation::ScopeVisit<ScopePlace<GraphId, Uuid>, ScopeBookmark>;
+type Visit = ScopeVisit<ScopePlace<GraphId, Uuid>, ScopeBookmark>;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ScopeState {
     pub navigation: Navigation,
@@ -52,10 +52,39 @@ mod presentation;
 
 enum CompassStep<'a> {
     Page,
+    Reader(ReadTarget),
     Trail(&'a Visit),
 }
 
 impl App {
+    fn compass_reader(&self) -> Option<ReadTarget> {
+        let pane = self.active_pane?;
+        if self.pane_content(pane) != Some(&PaneContent::Workbench) {
+            return None;
+        }
+        self.focused_read_target()
+            .filter(|target| target.pane == pane)
+            .or_else(|| {
+                self.active_tile(pane)
+                    .map(|view| self.read_target(pane, view))
+            })
+    }
+
+    pub(crate) fn history_command(&mut self, forward: bool) -> Vec<Effect> {
+        if self.compass_reader().is_some() {
+            let direction = if forward {
+                ScopeDirection::Forward
+            } else {
+                ScopeDirection::Back
+            };
+            self.scope_command(ScopeCommand::Navigate(direction))
+        } else if forward {
+            self.nav_forward()
+        } else {
+            self.nav_back()
+        }
+    }
+
     fn compass_step(
         &self,
         place: &ScopePlace<GraphId, Uuid>,
@@ -65,10 +94,28 @@ impl App {
         if scope.pending.is_some() {
             return None;
         }
+        let session = place.focus.map(|m| self.focused_surface_session(m));
         let surface = place.level == ScopeLevel::Document
-            && place.focus.is_some_and(|m| self.node_uses_web_surface(m));
-        if surface && place.focus.is_some_and(|m| self.content.surface_traversal_pending(m)) {
+            && session.is_some_and(|id| self.node_uses_web_surface(id));
+        if surface && session.is_some_and(|id| self.content.surface_traversal_pending(id)) {
             return None;
+        }
+        if !surface
+            && place.level == ScopeLevel::Document
+            && let Some(target) = self.compass_reader()
+            && let Some(trail) = self.reading.trails.get(&target)
+            && trail.current().is_some_and(|visit| {
+                visit.member == target.member
+                    && visit.view == target.view
+                    && visit.graph == place.graph
+            })
+            && if forward {
+                trail.can_forward()
+            } else {
+                trail.can_back()
+            }
+        {
+            return Some(CompassStep::Reader(target));
         }
         let page = if forward {
             self.focused_can_forward()
@@ -78,7 +125,9 @@ impl App {
         if surface && page {
             return Some(CompassStep::Page);
         }
-        scope.navigation.destination(forward)
+        scope
+            .navigation
+            .destination(forward)
             .map(CompassStep::Trail)
             .or_else(|| page.then_some(CompassStep::Page))
     }

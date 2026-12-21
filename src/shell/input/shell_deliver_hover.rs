@@ -163,6 +163,7 @@ impl Shell {
             return;
         }
         let preview_changed = self.app.set_link_preview(None);
+        let node = self.content_sessions.surface_session(node, appearance);
         if !self.content_sessions.has_surface(&node) {
             self.reset_surface_cursor();
             return;
@@ -398,10 +399,7 @@ impl Shell {
         let Some((content, effect)) = routed else {
             return false;
         };
-        let node = match content {
-            super::super::content_pool::ContentKey::Node(node)
-            | super::super::content_pool::ContentKey::Reader { node, .. } => node,
-        };
+        let node = content.member();
         self.apply_content_effect(node, effect);
         true
     }

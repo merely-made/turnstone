@@ -101,7 +101,7 @@ fn items(state: &ChromeState) -> Vec<Item> {
         name,
         state.focused_node.map(|_| intent),
     )];
-    if let (Some(member), Some(command)) = (state.focused_node, state.page_media_action) {
+    if let Some((member, command)) = state.page_media_action {
         use crate::action::PageMediaCommand::*;
         let (id, icon, name) = match command {
             MarkIn => ("media.mark-in", "mark-in", "Mark in on playing media"),

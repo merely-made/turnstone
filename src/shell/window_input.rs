@@ -15,9 +15,7 @@ pub(super) fn document_accepts_ime(pool: &Pool, focus: FocusTarget, window: u64)
     let Some(placement) = pool.placement(&appearance) else {
         return false;
     };
-    let same_node = match placement.content {
-        ContentKey::Node(owner) | ContentKey::Reader { node: owner, .. } => owner == node,
-    };
+    let same_node = placement.content.member() == node;
     same_node
         && placement.window == window
         && placement.visible
@@ -38,9 +36,7 @@ pub(super) fn document_text_input_area(
         return None;
     };
     let placement = pool.placement(&appearance)?;
-    let owner = match placement.content {
-        ContentKey::Node(owner) | ContentKey::Reader { node: owner, .. } => owner,
-    };
+    let owner = placement.content.member();
     if owner != node
         || placement.window != window
         || !placement.focused
@@ -108,10 +104,11 @@ impl TouchInput {
             let SurfaceKind::Content(node) = hit.kind else {
                 return false;
             };
-            if pool.placement(&hit.id).is_none_or(|p| p.window != window)
-                || pool
-                    .content(&ContentKey::Node(node))
-                    .is_none_or(|content| content.lane() != pelt_core::PeltLane::Surface)
+            if pool
+                .placement(&hit.id)
+                .filter(|p| p.window == window && p.content.member() == node)
+                .and_then(|p| pool.content(&p.content))
+                .is_none_or(|content| content.lane() != pelt_core::PeltLane::Surface)
             {
                 return false;
             }
@@ -265,9 +262,7 @@ pub(super) fn captured_content_hit(
     {
         return None;
     }
-    let node = match placement.content {
-        ContentKey::Node(node) | ContentKey::Reader { node, .. } => node,
-    };
+    let node = placement.content.member();
     Some(crate::surface::HitResult {
         id,
         kind: SurfaceKind::Content(node),

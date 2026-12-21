@@ -50,9 +50,7 @@ impl NodeDocuments {
         plan: &[(SurfaceId, pelt_core::PeltPlacement<ContentKey>)],
     ) {
         for (key, content) in self.pool.surfaces_mut() {
-            let ContentKey::Node(node) = *key else {
-                continue;
-            };
+            let node = key.session();
             let state = self.hosted.entry(node).or_default();
             if !state.direct && content.cue_surface().is_none() {
                 state.direct = true;
@@ -129,7 +127,7 @@ impl NodeDocuments {
         if !self
             .pool
             .placement(&owner)
-            .is_some_and(|p| p.content == ContentKey::Node(node))
+            .is_some_and(|p| p.content == self.key(node))
         {
             return Ok(None);
         }
@@ -144,9 +142,10 @@ impl NodeDocuments {
         node: Uuid,
         appearance: &SurfaceId,
     ) -> Option<pelt_core::PeltLayer<netrender::Scene>> {
+        let node = self.surface_session(node, *appearance);
         if self.hosted.get(&node).is_some_and(|s| s.direct) {
             let p = self.pool.placement(appearance)?;
-            return (p.content == ContentKey::Node(node)
+            return (p.content == self.key(node)
                 && p.visible
                 && self
                     .pool
@@ -160,11 +159,12 @@ impl NodeDocuments {
         let FocusTarget::Content { node, appearance } = focus else {
             return None;
         };
+        let node = self.surface_session(node, appearance);
         let state = self.hosted.get(&node)?;
         let placement = self.pool.placement(&appearance)?;
         (state.accepts_ime
             && state.focus == Some((appearance, window))
-            && placement.content == ContentKey::Node(node)
+            && placement.content == self.key(node)
             && placement.window == window
             && placement.focused
             && self.pool.focused_content(window) == Some(&placement.content)
@@ -191,6 +191,7 @@ impl NodeDocuments {
                 return false;
             },
         };
+        let key = self.key(node);
         let state = self.hosted.get_mut(&node).unwrap();
         let composing = matches!(event, SurfaceImeEvent::Preedit { .. });
         if matches!(event, SurfaceImeEvent::Cancel) && !state.composing {
@@ -198,7 +199,7 @@ impl NodeDocuments {
         }
         let Some(producer) = self
             .pool
-            .content_mut(&ContentKey::Node(node))
+            .content_mut(&key)
             .and_then(|content| content.surface_producer_mut())
         else {
             return false;
@@ -237,7 +238,7 @@ impl NodeDocuments {
     }
 }
 
-pub(super) fn web_link(url: &str) -> bool {
+pub(crate) fn web_link(url: &str) -> bool {
     url::Url::parse(url).is_ok_and(|u| {
         matches!(u.scheme(), "https" | "http") && u.username().is_empty() && u.password().is_none()
     })
@@ -266,15 +267,15 @@ impl super::Shell {
         let Some(p) = self.content_sessions.pool.placement(&appearance) else {
             return;
         };
-        if node != owner
-            || p.content != ContentKey::Node(node)
+        if p.content.member() != owner
+            || p.content.session() != node
             || !p.visible
             || !p.focused
             || self.content_sessions.pool.focused_content(p.window) != Some(&p.content)
         {
             return;
         }
-        let link = url.filter(|url| web_link(url)).map(|url| (node, url));
+        let link = url.filter(|url| web_link(url)).map(|url| (owner, url));
         if point.is_none() && link.is_none() {
             return;
         }
@@ -365,7 +366,7 @@ impl super::Shell {
             let Some(placement) = self.content_sessions.pool.placement(&owner) else {
                 continue;
             };
-            if placement.content != ContentKey::Node(node) {
+            if placement.content != self.content_sessions.key(node) {
                 continue;
             }
             let scale = placement.scale_factor;

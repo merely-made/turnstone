@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
+pub mod named;
+
 pub type FormeWorkspace = platen::workspace::FormeWorkspace<GraphshellFormePreferences>;
 pub type GraphshellFormeSession = platen::workspace::FormeSession<GraphshellFormePreferences>;
 pub type GraphshellSaveKind = platen::workspace::SaveKind<GraphshellFormePreferences>;
@@ -12,6 +14,8 @@ pub type GraphshellPreparedSave = platen::workspace::PreparedSave<GraphshellForm
 pub struct GraphshellFormePreferences {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub workspaces: BTreeMap<String, serde_json::Value>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub named_layouts: BTreeMap<String, serde_json::Value>,
     #[serde(default)]
     pub inspector_source: crate::pane_source::InspectorSource,
     #[serde(default)]

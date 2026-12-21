@@ -66,6 +66,10 @@ impl WorkspaceRecord {
         Ok(record)
     }
 
+    pub(super) fn retain_cursor(&mut self, current: &Self) {
+        self.next = self.next.max(current.next);
+    }
+
     pub(crate) fn next_identity(&self) -> u64 {
         self.next
     }

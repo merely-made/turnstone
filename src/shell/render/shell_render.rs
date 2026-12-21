@@ -231,6 +231,7 @@ impl Shell {
                             )
                         ))]
                         if let Some(result) = surface_frame {
+                            let node = self.content_sessions.surface_session(node, surface.id);
                             match self.import_content_layer(
                                 node,
                                 surface,

@@ -20,12 +20,9 @@ impl NodeSurfaces for NodeDocuments {
         &mut self,
     ) -> impl Iterator<Item = (uuid::Uuid, &mut dyn inker::SurfaceProducer)> {
         self.pool.surfaces_mut().filter_map(|(key, content)| {
-            let content_pool::ContentKey::Node(node) = key else {
-                return None;
-            };
             content
                 .surface_producer_mut()
-                .map(|producer| (*node, producer))
+                .map(|producer| (key.session(), producer))
         })
     }
 

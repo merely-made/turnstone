@@ -118,9 +118,7 @@ impl Shell {
             .pool
             .iter()
             .filter_map(|(key, content)| {
-                let super::super::content_pool::ContentKey::Node(node) = *key else {
-                    return None;
-                };
+                let node = key.session();
                 Some((node, *key, content.cue_surface()?.capabilities().clone()))
             })
             .collect::<Vec<_>>();
@@ -210,9 +208,7 @@ impl Shell {
             }
         }
         for (key, content) in self.content_sessions.pool.surfaces_mut() {
-            let super::super::content_pool::ContentKey::Node(node) = *key else {
-                continue;
-            };
+            let node = key.session();
             if content.cue_surface().is_some() {
                 continue;
             }

@@ -69,6 +69,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | SetSettingsPaneRecord(..)
         | RevealGraphMember(_)
         | ToggleToolPane(_)
+        | NamedArrangement(_)
+        | SetPaneMinimum(_)
         | SetChromeLayout(_)
         | TearOutTile { .. }
         | WorkbenchActivate(_)

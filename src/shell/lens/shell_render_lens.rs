@@ -136,6 +136,7 @@ impl Shell {
                                 )
                             ))]
                             {
+                                let node = self.content_sessions.surface_session(node, surface.id);
                                 match self.import_content_layer(
                                     node,
                                     surface,

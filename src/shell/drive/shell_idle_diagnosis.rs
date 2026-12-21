@@ -7,10 +7,7 @@ impl Shell {
             .content_sessions
             .pool
             .pending_contents()
-            .map(|key: &super::super::content_pool::ContentKey| match *key {
-                super::super::content_pool::ContentKey::Node(node)
-                | super::super::content_pool::ContentKey::Reader { node, .. } => node,
-            })
+            .map(|key| key.session())
             .collect::<Vec<_>>();
         unsettled_sessions.sort_unstable();
         unsettled_sessions.dedup();

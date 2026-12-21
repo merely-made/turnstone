@@ -49,6 +49,12 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
                 el::<_, ArrangeState, ArrangeIntent>(
                     "div",
                     (
+                        crate::panes::named::view(choice.named.clone(), |_, command| {
+                            ArrangeIntent::Named(command)
+                        }),
+                        crate::panes::minimums::view(choice.minimums.clone(), |_, change| {
+                            ArrangeIntent::Minimum(change)
+                        }),
                         section("Arrangement"),
                         choice_row(
                             "arrangement",

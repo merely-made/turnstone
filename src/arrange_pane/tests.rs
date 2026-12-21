@@ -263,3 +263,37 @@ fn the_rows_read_the_canvas_back() {
     assert!(rows.contains(&"Overlays: Grid".to_string()), "{rows:?}");
     assert!(rows.contains(&"Profile: Lattice".to_string()), "{rows:?}");
 }
+
+#[test]
+fn minimum_changes_route_from_arrange_to_profile_storage_without_editing_the_layout() {
+    use crate::action::Effect;
+    use crate::panes::kind;
+    let mut app = App::test_stub();
+    let profile = tempfile::tempdir().unwrap();
+    let before = app.frisket.clone();
+    app.project
+        .load_pane_minimums(Ok(Some(r#"{"turnstone.graph":"373x139"}"#.into())));
+    let mut pane = ArrangePane::new();
+    pane.sync(&app, 320.0, 700.0);
+    let click = |pane: &mut ArrangePane, label: &str| {
+        let selector = taproot::Selector::class("setting-apply").containing(label);
+        let node = taproot::matching_estimated_fixture(&*pane.dom.borrow(), &selector)[0];
+        pane.runner.dispatch_click(node, PointerClick::at((0.0, 0.0)))
+    };
+    assert!(click(&mut pane, "Pane minimums").is_empty());
+    let reset = click(&mut pane, "Reset Map").pop().unwrap();
+    let change = app
+        .update(reset.into_action().unwrap())
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::SavePaneMinimum(change) => Some(change),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(app.project.pane_minimums()[kind::GRAPH].width, 373);
+    app.project
+        .save_profile_minimum(profile.path(), change)
+        .unwrap();
+    assert!(!app.project.pane_minimums().contains_key(kind::GRAPH));
+    assert_eq!(app.frisket, before);
+}

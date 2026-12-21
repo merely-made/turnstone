@@ -678,6 +678,78 @@ summary = "Keep personal minimums outside the authored project"
 draws_on = ["graphshell-synthesis D76"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D84"]
+title = "Remember personal pane minimums per project and workspace (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Remember pane minimums for each local project workspace"
+draws_on = ["graphshell-synthesis D83"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D85"]
+title = "Name the complete arrangement (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Name both layout levels without personal settings or history"
+draws_on = ["graphshell-synthesis D74"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D86"]
+title = "Give visible duplicates independent live sessions (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Isolate live sessions by showing while retaining document identity"
+draws_on = ["graphshell-synthesis D70"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D87"]
+title = "Let the compass navigate the focused reader (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Route compass history through the focused reader"
+draws_on = ["graphshell-synthesis D82"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D88"]
+title = "Double the arrow to leave the current history (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Preserve the doubled arrow for crossing scope history"
+draws_on = ["graphshell-synthesis D87"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D89"]
+title = "Navigation belongs to a showing (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Navigate each live view along its own graph lineage"
+draws_on = ["graphshell-synthesis D86"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D90"]
+title = "Reopen the exact graph arrangement (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Reopen the same graph tools and reading views"
+draws_on = ["graphshell-synthesis D85"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D91"]
+title = "Refuse an incomplete named layout (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Refuse an incomplete arrangement without replacing the workspace"
+draws_on = ["graphshell-synthesis D90"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D92"]
+title = "Keep site sign-in separate from view identity (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Share site storage where available and isolate view routing"
+draws_on = ["graphshell-synthesis D86"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

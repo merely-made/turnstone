@@ -42,6 +42,7 @@ impl Shell {
             Effect::ResearchCompare(request) => self.research_worker.submit_compare(request),
             Effect::CancelResearchSearch => self.research_worker.cancel(),
             Effect::ControlContent { node, control } => {
+                let traversal = self.app.content.surface_traversal_pending(node);
                 let result = self
                     .content_sessions
                     .get_mut(&node)
@@ -50,6 +51,9 @@ impl Shell {
                     .and_then(|content| {
                         if content.cue_browser_mut().is_some() {
                             let command = match control {
+                                crate::action::ContentControl::Navigate(address) => {
+                                    inker::webcue::Command::Navigate { address }
+                                },
                                 crate::action::ContentControl::Back => inker::webcue::Command::Back,
                                 crate::action::ContentControl::Forward => {
                                     inker::webcue::Command::Forward
@@ -64,7 +68,41 @@ impl Shell {
                                 .map(Some)
                                 .map_err(|e| e.to_string());
                         }
+                        if traversal
+                            && let Some(surface) = content
+                                .surface_producer_mut()
+                                .and_then(|producer| producer.as_web_surface())
+                        {
+                            let missing = match control {
+                                crate::action::ContentControl::Back if !surface.can_go_back() => {
+                                    Some(true)
+                                },
+                                crate::action::ContentControl::Forward
+                                    if !surface.can_go_forward() =>
+                                {
+                                    Some(false)
+                                },
+                                _ => None,
+                            };
+                            if let Some(address) =
+                                missing.and_then(|back| self.app.missing_native_step(node, back))
+                            {
+                                return surface
+                                    .navigate_to_url(&address)
+                                    .map(|_| None)
+                                    .map_err(|error| error.to_string());
+                            }
+                        }
                         let effect = content.command(match control {
+                            crate::action::ContentControl::Navigate(address) => {
+                                return content
+                                    .surface_producer_mut()
+                                    .and_then(|producer| producer.as_web_surface())
+                                    .ok_or_else(|| "The showing has no browser surface".to_owned())?
+                                    .navigate_to_url(&address)
+                                    .map(|_| None)
+                                    .map_err(|error| error.to_string());
+                            },
                             crate::action::ContentControl::Back => {
                                 inker::SessionNavigationCommand::Back
                             },
@@ -80,19 +118,13 @@ impl Shell {
                         });
                         effect.error.map_or(Ok(None), Err)
                     });
-                if let Ok(Some(request)) = &result {
-                    if matches!(
-                        control,
-                        crate::action::ContentControl::Back
-                            | crate::action::ContentControl::Forward
-                    ) {
-                        self.app
-                            .content
-                            .bind_surface_traversal_request(node, *request);
-                    }
+                if traversal && let Ok(Some(request)) = &result {
+                    self.app
+                        .content
+                        .bind_surface_traversal_request(node, *request);
                 }
                 if let Err(error) = result {
-                    tracing::warn!(%node, ?control, %error, "web content control failed");
+                    tracing::warn!(%node, %error, "web content control failed");
                     self.app.content.note_surface_stopped(node);
                 }
                 self.request_redraw();
@@ -125,7 +157,9 @@ impl Shell {
                 let _ = (member, command);
             },
             Effect::CaptureContent { node } => {
-                if let Err(error) = self.request_page_capture(node) {
+                if let Err(error) =
+                    self.request_page_capture(self.app.focused_surface_session(node))
+                {
                     tracing::warn!(%node, %error, "page capture request refused");
                 }
             },

@@ -158,6 +158,13 @@ pub(in crate::web_tree) fn step_reading(page: &mut TreePage, view: Uuid, forward
         anchors.insert(destination, anchor.clone());
     }
     let mut scope = scope_navigation::copy_scope(page);
+    if scope.destination(forward).is_some_and(|next| {
+        next.place.level == graphshell::scope_policy::ScopeLevel::Document
+            && next.place.focus == Some(destination)
+            && next.place.graph == pane.model().document.graph_id
+    }) {
+        scope.step(forward);
+    }
     if let Some(mut current) = scope.current().cloned() {
         current.place = current.place.reading(current.place.graph, destination);
         current.anchor = anchor.clone();

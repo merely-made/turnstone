@@ -69,6 +69,7 @@ impl ChromeSurfaces {
         let open = omnibar.open;
         let browser_target = app.browser_command_target();
         let focused = browser_target.as_ref().map(|(member, _)| *member);
+        let session = focused.map(|member| app.focused_surface_session(member));
         let caption = crate::app::navigation_caption(app);
         let visible = app
             .frisket
@@ -180,10 +181,8 @@ impl ChromeSurfaces {
             })
             .unwrap_or_default();
         let focused_kept = focused.is_some_and(|member| app.node_is_kept(member));
-        let can_back = focused.is_some_and(|member| app.member_can_back(member));
-        let can_forward = focused.is_some_and(|member| app.member_can_forward(member));
-        let fetching = focused.is_some_and(|node| app.content.fetch_in_progress(node));
-        let fetch_status = focused.and_then(|node| match app.content.fetch_phase(node) {
+        let fetching = session.is_some_and(|node| app.content.fetch_in_progress(node));
+        let fetch_status = session.and_then(|node| match app.content.fetch_phase(node) {
             Some(crate::content::PageFetchPhase::Requested) => Some("Requested".to_string()),
             Some(crate::content::PageFetchPhase::Streaming { received_bytes, .. }) => {
                 Some(format!("Streaming  {received_bytes} bytes"))
@@ -210,7 +209,7 @@ impl ChromeSurfaces {
         let link_preview = app
             .page_media_status
             .as_ref()
-            .filter(|(member, _, _)| Some(*member) == focused)
+            .filter(|(member, _, _)| Some(*member) == session)
             .map(|(_, status, _)| status.clone())
             .or_else(|| {
                 app.link_preview
@@ -376,8 +375,6 @@ impl ChromeSurfaces {
             }
             state.scope_controls = scope_controls;
             state.scope_crumbs = app.scope_crumbs();
-            state.can_back = can_back;
-            state.can_forward = can_forward;
             state.page_media_action = app.page_practice_target().and_then(|member| {
                 app.page_media_status
                     .as_ref()
@@ -386,6 +383,7 @@ impl ChromeSurfaces {
                         Some(crate::action::PageMediaCommand::MarkIn),
                         |(_, _, action)| *action,
                     )
+                    .map(|command| (member, command))
             });
             if state.menu == Some(ChromeMenu::ConnectionReport)
                 && (state.focused_node != focused || state.address != address || state.open)
@@ -393,7 +391,7 @@ impl ChromeSurfaces {
                 state.menu = None;
             }
             state.connection_report = if state.menu == Some(ChromeMenu::ConnectionReport) {
-                focused.zip(address.as_deref()).map_or_else(Vec::new, |(member, url)| {
+                session.zip(address.as_deref()).map_or_else(Vec::new, |(member, url)| {
                     app.content.connection_report(member, url)
                 })
             } else {

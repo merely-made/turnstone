@@ -132,7 +132,13 @@ impl App {
             Action::PageZoomIn { member } => self.page_zoom_in(member),
             Action::PageZoomOut { member } => self.page_zoom_out(member),
             Action::PageZoomReset { member } => self.page_zoom_reset(member),
-            Action::PageMedia { member, command } => vec![Effect::PageMedia { member, command }],
+            Action::PageMedia { member, command } => {
+                if self.page_practice_target() == Some(member) {
+                    vec![Effect::PageMedia { member, command }]
+                } else {
+                    vec![Effect::Redraw]
+                }
+            },
             Action::CapturePage { member } => vec![Effect::CaptureContent { node: member }],
             Action::CaptureSourceDocument { target } => self.begin_source_capture(target),
             Action::RetrySourceDocumentCapture { request } => self.retry_source_capture(request),
@@ -178,8 +184,8 @@ impl App {
             Action::Scope(command) => self.scope_command(command),
             Action::FocusCard(command) => self.focus_card_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
-            Action::NavBack => self.nav_back(),
-            Action::NavForward => self.nav_forward(),
+            Action::NavBack => self.history_command(false),
+            Action::NavForward => self.history_command(true),
             Action::Reload => self.reload_focused(),
             Action::Stop => self.stop_focused(),
             Action::KeepNode { member } => self.keep_node(member),
@@ -436,6 +442,8 @@ impl App {
             },
             Action::RevealGraphMember(member) => self.reveal_graph_member(member),
             Action::ToggleToolPane(kind) => self.toggle_tool_pane(kind),
+            Action::NamedArrangement(command) => self.named_arrangement(command),
+            Action::SetPaneMinimum(change) => vec![Effect::SavePaneMinimum(change), Effect::Redraw],
             Action::SetChromeLayout(layout) => {
                 let mut chrome = self.shell_chrome_config().clone();
                 chrome.layout = layout;

@@ -148,13 +148,14 @@ impl Shell {
         self.scry_frame_importers.remove(&node);
     }
 
-    pub(super) fn spawn_browser_surface(
+    pub(in super::super) fn spawn_browser_surface(
         &mut self,
-        node: uuid::Uuid,
+        owner: crate::shell::live_views::SurfaceOwner,
         url: &str,
         decision: &inker::routing::EngineRouteDecision,
         source: pelt_core::PeltRouteSource,
     ) -> Update {
+        let node = owner.session;
         let result = (|| -> Result<crate::content::ContentFacts, String> {
             let scry = decision.engine_id == inker::routing::ENGINE_SCRYING_WEB;
             let servo_profile = if decision.engine_id == inker::routing::ENGINE_GRAFT_SERVO {
@@ -174,13 +175,13 @@ impl Shell {
                     .data_root
                     .join("scry")
                     .join("webview2-profiles")
-                    .join(node.to_string())
+                    .join(owner.profile.to_string())
             } else {
                 self.app
                     .data_root
                     .join("weld")
                     .join("cef-cache")
-                    .join(node.to_string())
+                    .join(owner.profile.to_string())
             };
             let (existing, leaf) = if cfg!(target_os = "macos")
                 && !scry
@@ -236,17 +237,21 @@ impl Shell {
                 },
                 fence_handle: None,
             };
-            let mut producer = self
-                .surface_engines
-                .spawn(decision, &spawn)
-                .map_err(|error| error.to_string())?;
+            let spawn_registered = || {
+                self.surface_engines
+                    .spawn(decision, &spawn)
+                    .map_err(|error| error.to_string())
+            };
+            #[cfg(not(all(feature = "scry", windows)))]
+            let mut producer = spawn_registered()?;
             #[cfg(all(feature = "scry", windows))]
-            if scry {
-                let fence = self
+            let mut producer = if scry {
+                let (producer, fence) = self
                     .scry_factory
                     .as_ref()
                     .ok_or_else(|| "Scry factory was not retained by the host".to_owned())?
-                    .synchronizer_for_profile(&profile)?;
+                    .spawn_surface(&spawn, Some(node))
+                    .map_err(|error| error.to_string())?;
                 let host = self
                     .host
                     .as_ref()
@@ -259,7 +264,10 @@ impl Shell {
                         fence,
                     ),
                 );
-            }
+                producer
+            } else {
+                spawn_registered()?
+            };
             let scale = self.app.shell_chrome_config().layout_scale(0);
             if decision.engine_id == inker::routing::ENGINE_WELD_CHROMIUM {
                 producer
@@ -307,7 +315,12 @@ impl Shell {
             #[cfg(not(all(feature = "servo", any(target_os = "macos", target_os = "linux"))))]
             let content =
                 pelt_core::PeltContent::from_surface(producer, (spawn.width, spawn.height), route);
-            self.content_sessions.insert(node, content);
+            if node == owner.member {
+                self.content_sessions.insert(node, content);
+            } else {
+                self.content_sessions
+                    .insert_live_view(owner.member, node, content);
+            }
             self.activate_surface_accessibility(node, false);
             self.page_captures.register_surface(node);
             tracing::info!(%node, %url, engine = %decision.engine_id, "surface content live");
@@ -363,6 +376,8 @@ impl Shell {
                 | Effect::SaveGraphSnapshot { .. }
                 | Effect::PersistSettingsPaneRecord { .. }
                 | Effect::SettingsPaneRecordResult { .. }
+                | Effect::SaveArrangement(..)
+                | Effect::SavePaneMinimum(..)
                 | Effect::SaveChromeLayout(..)
                 | Effect::SaveGraphFolds { .. }
                 | Effect::CopyText(..)
@@ -490,7 +505,7 @@ impl Shell {
 }
 
 impl Shell {
-    pub(super) fn close_node_content(&mut self, node: uuid::Uuid) {
+    pub(in super::super) fn close_node_content(&mut self, node: uuid::Uuid) {
         self.interrupt_hosted_downloads(node);
         self.reader_recovery.remove(&mut self.app, node);
         self.pending_clip_reads.remove(&node);

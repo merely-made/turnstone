@@ -463,6 +463,7 @@ impl Shell {
                     }),
             );
         }
+        self.sync_live_views(&placements);
         self.content_sessions.sync_placements(
             placements,
             self.content_engines.clone(),

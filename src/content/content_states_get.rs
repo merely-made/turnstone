@@ -400,7 +400,7 @@ impl ContentStates {
     pub fn live_nodes(&self) -> impl Iterator<Item = Uuid> + '_ {
         self.states
             .iter()
-            .filter(|(_, s)| matches!(s, NodeContent::Live))
+            .filter(|(id, s)| matches!(s, NodeContent::Live) && !self.live_views.contains_key(*id))
             .map(|(id, _)| *id)
     }
 

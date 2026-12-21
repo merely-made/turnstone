@@ -153,10 +153,21 @@ impl App {
         url: String,
         new_surface: bool,
     ) -> Vec<Effect> {
-        self.open_address_beside(source, url, Landing::Link { source, new_surface })
+        self.open_address_beside(
+            source,
+            url,
+            Landing::Link {
+                source,
+                new_surface,
+            },
+        )
     }
 
-    pub(in super::super) fn open_address_in_tile(&mut self, member: Uuid, url: String) -> Vec<Effect> {
+    pub(in super::super) fn open_address_in_tile(
+        &mut self,
+        member: Uuid,
+        url: String,
+    ) -> Vec<Effect> {
         self.open_address_beside(member, url, Landing::Replace { member })
     }
 
@@ -239,9 +250,10 @@ impl App {
         let replaced = matches!(landing, Landing::Replace { .. });
         let Some(node) = self
             .with_graph_pane(pane, |canvas| match landing {
-                Landing::Link { source, new_surface } => {
-                    canvas.follow_link(source, &url, new_surface)
-                },
+                Landing::Link {
+                    source,
+                    new_surface,
+                } => canvas.follow_link(source, &url, new_surface),
                 Landing::Replace { member } => {
                     canvas.navigate_member(member, &url).then_some(member)
                 },
@@ -336,6 +348,9 @@ impl App {
         if let Some(effects) = self.retained_clip_control(&url) {
             return effects;
         }
+        if self.reading.pages.contains(member) && self.node_uses_web_surface(member) {
+            return self.commit_live_page(member, url);
+        }
         let Some(graph) = self.graph_runtimes.graph_containing_member(member) else {
             tracing::warn!(%member, %url, "content navigation named an unknown member");
             return Vec::new();
@@ -385,6 +400,7 @@ impl App {
         member: Uuid,
         title: String,
     ) -> Vec<Effect> {
+        let member = self.surface_document(member);
         let Some(graph) = self.graph_runtimes.graph_containing_member(member) else {
             tracing::warn!(%member, "content title named an unknown member");
             return Vec::new();
@@ -415,6 +431,10 @@ impl App {
         let Some((node, _)) = self.browser_command_target() else {
             return vec![Effect::Redraw];
         };
+        let session = self.focused_surface_session(node);
+        if self.node_uses_web_surface(session) && self.reading.pages.contains(session) {
+            return self.live_step(session, back);
+        }
         if self.node_uses_web_surface(node) {
             if self.content.surface_traversal_pending(node) {
                 return vec![Effect::Redraw];

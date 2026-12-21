@@ -201,6 +201,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::SetSettingsPaneRecord(..)
         | Action::RevealGraphMember(..)
         | Action::ToggleToolPane(..)
+        | Action::NamedArrangement(..)
+        | Action::SetPaneMinimum(..)
         | Action::SetChromeLayout(..)
         | Action::TearOutTile { .. }
         | Action::SwitchSession(..)
