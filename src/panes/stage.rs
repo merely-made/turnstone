@@ -277,7 +277,7 @@ pub fn frame_rules(zoom: f32) -> String {
         2.0 * zoom,
         168.0 * zoom,
         4.0 * zoom,
-        8.0 * zoom,
+        3.0 * zoom,
         cambium::ShellMetrics::INTERFACE_FONT_SIZE * zoom,
         cambium::ShellMetrics::INTERFACE_FONT_SIZE * zoom,
         20.0 * zoom,

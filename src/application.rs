@@ -1,5 +1,6 @@
 pub mod kind;
 mod selection;
+mod workspace;
 
 use incipit::application::{Inventory, Outcome, Payload, Prepared, Refusal};
 use std::sync::{
@@ -22,6 +23,7 @@ fn next_id() -> Result<u64, Refusal> {
 #[derive(Clone)]
 pub struct Application {
     activation: Arc<Activation>,
+    sizing: Option<Arc<crate::panes::minimums::Sizing>>,
     pub activity_rail: bool,
 }
 
@@ -32,6 +34,7 @@ struct Activation {
     workspace: String,
     inventory: Inventory,
     entry: Prepared,
+    placement: workspace::Placement,
     started: AtomicBool,
 }
 

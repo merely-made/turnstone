@@ -105,7 +105,13 @@ impl CallerCaptureFixture {
         if self.window == 0 {
             super::super::super::primary_content_plan(&self.app, &self.contents, 1200, 900)
         } else {
-            super::super::super::lens::lens_content_plan(&self.app, &self.contents, 0, 1200, 900)
+            super::super::super::lens::lens_content_plan(
+                &self.app,
+                &self.contents,
+                0,
+                self.app.viewport.0 as u32,
+                self.app.viewport.1 as u32,
+            )
         }
     }
 

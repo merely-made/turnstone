@@ -22,15 +22,68 @@ pub struct GraphshellFormePreferences {
     pub reading_anchors: BTreeMap<Uuid, tabard::ReadingAnchor>,
     #[serde(default)]
     pub reading_trail: tabard::ReadingTrail<Uuid>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub reading_trails: BTreeMap<Uuid, tabard::ReadingTrail<Uuid>>,
     #[serde(default)]
     pub scope_navigation: crate::scope_policy::ScopeNavigation<tabard::ReadingAnchor>,
 }
+impl GraphshellFormePreferences {
+    pub fn trail_for_view(&self, view: Uuid) -> Option<&tabard::ReadingTrail<Uuid>> {
+        if self.focused_reading == Some(view) {
+            Some(&self.reading_trail)
+        } else {
+            self.reading_trails.get(&view)
+        }
+    }
+}
+
 impl platen::workspace::WorkspacePreferences for GraphshellFormePreferences {
     fn focused_reading(&self) -> Option<Uuid> {
         self.focused_reading
     }
     fn set_focused_reading(&mut self, member: Option<Uuid>) {
+        if self.focused_reading == member {
+            return;
+        }
+        if let Some(previous) = self.focused_reading {
+            if let Some(anchor) = self.reading_anchors.get(&previous) {
+                self.reading_trail.anchor_current(anchor.clone());
+            }
+            self.reading_trails
+                .insert(previous, self.reading_trail.clone());
+        }
+        if let Some(view) = member
+            && let Some(saved) = self.reading_trails.remove(&view)
+        {
+            self.reading_trail = saved;
+        }
         self.focused_reading = member;
+    }
+    fn duplicated_view(&mut self, source: Uuid, duplicate: Uuid) {
+        self.reading_preferences
+            .set(duplicate, self.reading_preferences.get(&source));
+        let mut trail = self.trail_for_view(source).cloned().unwrap_or_default();
+        if !trail.replace_current(duplicate) {
+            trail.visit(duplicate);
+        }
+        if let Some(anchor) = self
+            .reading_anchors
+            .get(&source)
+            .or_else(|| trail.current_anchor())
+            .cloned()
+        {
+            self.reading_anchors.insert(duplicate, anchor.clone());
+            trail.anchor_current(anchor);
+        }
+        if let Some(mut visit) = self.scope_navigation.current().cloned()
+            && visit.place.level == crate::scope_policy::ScopeLevel::Document
+            && visit.place.focus == Some(source)
+        {
+            visit.place.focus = Some(duplicate);
+            visit.anchor = trail.current_anchor().cloned();
+            self.scope_navigation.capture(visit);
+        }
+        self.reading_trails.insert(duplicate, trail);
     }
     fn visit_reading(&mut self, member: Uuid) {
         self.reading_trail.visit(member);
@@ -44,7 +97,24 @@ impl platen::workspace::WorkspacePreferences for GraphshellFormePreferences {
         )
     }
     fn validate(&self, graph_id: Uuid, members: &[Uuid]) -> Result<(), String> {
+        self.validate_with_limits(graph_id, members, platen::FormeLimits::default())
+    }
+    fn validate_with_limits(
+        &self,
+        graph_id: Uuid,
+        members: &[Uuid],
+        limits: platen::FormeLimits,
+    ) -> Result<(), String> {
         self.reading_trail.validate()?;
+        if self.reading_trails.len() > limits.remembered_ids {
+            return Err("Too many reading histories".into());
+        }
+        for (view, trail) in &self.reading_trails {
+            if !members.contains(view) {
+                return Err("Reading history has no projection".into());
+            }
+            trail.validate()?;
+        }
         self.scope_navigation.validate(
             |place| {
                 place.valid()
@@ -53,7 +123,7 @@ impl platen::workspace::WorkspacePreferences for GraphshellFormePreferences {
             },
             |anchor| anchor.validate().is_ok(),
         )?;
-        if self.reading_anchors.len() > 1024 {
+        if self.reading_anchors.len() > limits.remembered_ids {
             return Err("Too many reading anchors".into());
         }
         for (access, anchor) in &self.reading_anchors {
@@ -104,6 +174,10 @@ pub fn project_region(
 ) -> Result<Option<cartography::canvas::FormeRegion>, String> {
     workspace.project_region(owner, graph).map(canvas_region)
 }
+
+#[cfg(test)]
+#[path = "forme_workspace/views_tests.rs"]
+mod views_tests;
 
 #[cfg(test)]
 #[path = "forme_session_lifecycle_tests.rs"]

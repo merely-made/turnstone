@@ -491,6 +491,7 @@ impl App {
             } => self.move_pane_section(pane, section, delta),
             Action::OpenInWorkbench => self.open_in_workbench(),
             Action::WorkbenchActivate(member) => self.activate_workbench_member(member),
+            Action::DuplicateView => self.duplicate_view(),
             Action::CloseWorkbenchTile => self.close_workbench_tile(),
             Action::ReopenClosedReading => self.reopen_closed_reading(),
             Action::NewTile => self.open_new_tile(),
@@ -511,10 +512,8 @@ impl App {
                 after,
             } => self.workbench_split_out(dragged, axis, after),
             Action::WorkbenchSetFractions { path, fractions } => {
-                if let Some(owner) = self.workbench_owner_pane()
-                    && let Some(workbench) = self.workbench_for_pane_mut(owner)
-                {
-                    workbench.set_split_fractions(&path, &fractions);
+                if let Some(owner) = self.workbench_owner_pane() {
+                    self.edit_workbench(owner, |w| w.set_split_fractions(&path, &fractions));
                 }
                 vec![Effect::Redraw]
             },

@@ -59,6 +59,15 @@ impl TurnstoneHost {
             .join("; ")
     }
 
+    pub async fn reconcile_pane(&self, profile: String, saved: String) -> Result<(), JsValue> {
+        if self.launched {
+            return Err(JsValue::from_str("The workspace is already mounted"));
+        }
+        super::detach::reconcile(&self.project, &profile, &saved)
+            .await
+            .map_err(|error| JsValue::from_str(&error))
+    }
+
     pub fn mount(&mut self, root: Element) -> Result<(), JsValue> {
         if !root.has_attribute("data-turnstone") {
             return Err(JsValue::from_str("Turnstone needs an application mount"));

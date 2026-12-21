@@ -10,6 +10,12 @@ use platen::workspace::{DropEffect, FormeLoadGate, FormeLoadTicket, FormeWriteFe
 use uuid::Uuid;
 use workbench::{ContentSource, SplitAxis, Tile, TileEvent, TileTree};
 
+mod views;
+pub(super) use views::{
+    activate_view, document, documents, duplicate_control, open_retained, open_selected, read_related,
+    step_reading,
+};
+
 type WriteDone = Rc<RefCell<Option<Result<Outcome, String>>>>;
 
 pub(super) struct Pane {
@@ -37,7 +43,17 @@ impl Pane {
             .get(&forme_workspace::slot(session))
             .await
             .map_err(|e| e.to_string())?;
-        let session = FormeSession::from_bytes(bytes.as_deref(), session, &product.graph())?;
+        let limits = product
+            .project
+            .as_ref()
+            .map(|app| app.forme_limits())
+            .unwrap_or_default();
+        let session = FormeSession::from_bytes_with_limits(
+            bytes.as_deref(),
+            session,
+            &product.graph(),
+            limits,
+        )?;
         Self::from_session(backend, session, product.project.as_ref())
     }
     fn from_session(
@@ -69,7 +85,7 @@ impl Pane {
     }
 
     pub(super) fn reading_visible(&self) -> bool {
-        self.stage.record.active(turnstone::panes::kind::WORKBENCH)
+        self.stage.reading_visible()
     }
 
     pub(super) fn show_reading(&mut self, reading: bool) {
@@ -85,7 +101,7 @@ impl Pane {
     }
 
     fn save_stage(&mut self) {
-        if !self.stage.pending() || self.saving {
+        if !self.stage.pending() || !self.available() {
             return;
         }
         self.stage.dirty = false;
@@ -167,10 +183,14 @@ impl Pane {
     pub(super) fn drop_effect(&self) -> &'static str {
         self.feedback.map_or("none", |(effect, _)| effect.label())
     }
+    pub(super) fn available(&self) -> bool {
+        !self.saving && self.retry.is_none() && self.session.pending_personal().is_none()
+    }
+
     pub(super) fn ready(&self) -> bool {
         self.completed.borrow().is_some()
             || self.controls.has_effects()
-            || (!self.saving && self.stage.pending())
+            || (self.available() && self.stage.pending())
     }
     fn poll(&mut self) -> bool {
         let Some(result) = self.completed.borrow_mut().take() else {
@@ -205,7 +225,7 @@ impl Pane {
                 read_only: self.backend.is_read_only(),
                 editing: self.session.editing(),
                 dirty: self.session.dirty(),
-                busy: self.session.busy() || self.saving,
+                busy: self.session.busy() || !self.available(),
                 can_undo: self.session.can_undo(),
                 can_redo: self.session.can_redo(),
                 visible: self.model().visible,
@@ -307,9 +327,12 @@ pub(super) fn after_graph_change(page: &mut TreePage) {
                     .drag
                     .as_ref()
                     .is_some_and(|(member, _, _)| canvas.graph().get_node_by_id(*member).is_none());
-                let missing_move = pane
-                    .moving
-                    .is_some_and(|member| canvas.graph().get_node_by_id(member).is_none());
+                let missing_move = pane.moving.is_some_and(|member| {
+                    canvas
+                        .graph()
+                        .get_node_by_id(pane.model().document_for_view(member))
+                        .is_none()
+                });
                 pane.candidate = None;
                 pane.feedback = None;
                 if missing_drag || missing_move {
@@ -360,7 +383,13 @@ pub(super) fn poll_owner(page: &mut TreePage) {
         return;
     }
     if page.forme_owner.loading.is_none() {
-        let graph = page.product.as_ref().expect("actual Product owner").graph();
+        let product = page.product.as_ref().expect("actual Product owner");
+        let limits = product
+            .project
+            .as_ref()
+            .map(|app| app.forme_limits())
+            .unwrap_or_default();
+        let graph = product.graph();
         let completed = Rc::new(RefCell::new(None));
         let returned = completed.clone();
         let load_backend = backend.clone();
@@ -371,7 +400,12 @@ pub(super) fn poll_owner(page: &mut TreePage) {
                 Err("Workbench owner still has an earlier pending write".into())
             } else {
                 match load_backend.get(&forme_workspace::slot(ticket.owner)).await {
-                    Ok(bytes) => FormeSession::from_bytes(bytes.as_deref(), ticket.owner, &graph),
+                    Ok(bytes) => FormeSession::from_bytes_with_limits(
+                        bytes.as_deref(),
+                        ticket.owner,
+                        &graph,
+                        limits,
+                    ),
                     Err(error) => Err(error.to_string()),
                 }
             });
@@ -483,7 +517,7 @@ pub(super) fn poll(page: &mut TreePage) {
     let command = page
         .forme
         .as_mut()
-        .filter(|pane| !pane.saving)
+        .filter(|pane| pane.available())
         .and_then(|pane| pane.pending_read_commands.pop_front());
     if let Some((member, command)) = command {
         super::reading::read_command(page, member, command);
@@ -512,7 +546,18 @@ pub(super) fn edit(
     let Some(pane) = &mut page.forme else {
         return;
     };
-    if pane.saving {
+    if !pane.available() {
+        return;
+    }
+    if !pane.session.editing() && pane.stage.key.is_some() {
+        match pane
+            .session
+            .personal_edit(|workspace| change(workspace, page.shared.canvas.borrow().graph()))
+        {
+            Ok(kind) => pane.save(kind),
+            Err(error) => pane.status = error,
+        }
+        changed(page);
         return;
     }
     let immediate = !pane.session.editing() && auto_open;
@@ -543,40 +588,6 @@ pub(super) fn edit(
     }
     changed(page);
 }
-pub(super) fn open_selected(page: &mut TreePage) {
-    let selected = page.shared.canvas.borrow().selected_members();
-    let tiles: Vec<_> = selected
-        .iter()
-        .copied()
-        .filter(|&member| !super::comms_pane::open_correspondent(page, member))
-        .collect();
-    if tiles.is_empty() && !selected.is_empty() {
-        return;
-    }
-    super::scope_navigation::capture_origin(page);
-    if selected.is_empty() {
-        if let Some(pane) = &mut page.forme {
-            pane.status = "Select a node to open it in the workbench".into();
-        }
-        return;
-    }
-    edit(page, None, true, |workspace, graph| {
-        for member in tiles {
-            workspace.open(member, graph)?;
-        }
-        Ok(())
-    });
-    if let Some(pane) = &mut page.forme {
-        pane.show_reading(true);
-    }
-    if let Some(member) = page
-        .forme
-        .as_ref()
-        .and_then(|p| p.current().preferences.focused_reading)
-    {
-        super::scope_navigation::record_reading(page, member);
-    }
-}
 pub(super) fn show_projection(page: &mut TreePage, map: bool) {
     if map {
         super::scope_navigation::command(
@@ -599,47 +610,12 @@ pub(super) fn show_projection(page: &mut TreePage, map: bool) {
     }
     page.shared.dirty.set(true);
 }
-pub(super) fn open_retained(page: &mut TreePage, member: Uuid) {
-    if super::comms_pane::open_correspondent(page, member) {
-        return;
-    }
-    super::scope_navigation::capture_origin(page);
-    let (anchors, trail) = super::reading::capture_progress(page);
-    edit(page, None, true, move |workspace, graph| {
-        workspace.preferences.reading_anchors = anchors;
-        workspace.preferences.reading_trail = trail;
-        workspace.open(member, graph)
-    });
-    if let Some(pane) = &mut page.forme {
-        pane.show_reading(true);
-    }
-    super::scope_navigation::record_reading(page, member);
-}
-
-pub(super) fn read_related(page: &mut TreePage, member: Uuid) {
-    if super::comms_pane::open_correspondent(page, member) {
-        return;
-    }
-    super::scope_navigation::capture_origin(page);
-    let (anchors, trail) = super::reading::capture_progress(page);
-    edit(page, None, true, move |workspace, graph| {
-        workspace.preferences.reading_anchors = anchors;
-        workspace.preferences.reading_trail = trail;
-        workspace.read(member, graph)
-    });
-    if let Some(pane) = &mut page.forme {
-        pane.show_reading(true);
-    }
-    super::scope_navigation::record_reading(page, member);
-    page.shared.dirty.set(true);
-}
-
 pub(super) fn bind_inspector(
     page: &mut TreePage,
     source: graphshell::pane_source::InspectorSource,
 ) {
     if let Some(pane) = &mut page.forme {
-        if pane.saving {
+        if !pane.available() {
             return;
         }
         let update = pane.session.preferences_update(false, move |preferences| {
@@ -687,17 +663,30 @@ fn tile_event(page: &mut TreePage, event: TileEvent) {
         TileEvent::DividerMoved { split, .. } => Some(format!("divider:{:?}", split.0)),
         _ => None,
     };
+    if page.forme.as_ref().is_none_or(|p| !p.available()) {
+        return;
+    }
+    let progress = activated.map(|_| super::reading::capture_progress(page));
     edit(
         page,
         key,
         matches!(event, TileEvent::Activated(_) | TileEvent::Closed(_)),
-        |workspace, graph| workspace.event(event, graph),
+        |workspace, graph| {
+            if let Some((anchors, trail)) = progress {
+                workspace.preferences.reading_anchors = anchors;
+                workspace.preferences.reading_trail = trail;
+            }
+            workspace.event(event, graph)
+        },
     );
     if let Some(member) = activated {
         if let Some(pane) = &mut page.forme {
             pane.show_reading(true);
         }
-        page.shared.canvas.borrow_mut().select_member(member);
+        page.shared
+            .canvas
+            .borrow_mut()
+            .select_member(document(page, member));
         selection_changed(page);
         super::scope_navigation::record_reading(page, member);
     }
@@ -753,7 +742,10 @@ pub(super) fn close_reading(page: &mut TreePage, member: Uuid) {
     if current == Some(member)
         && let Some(next) = next
     {
-        page.shared.canvas.borrow_mut().select_member(next);
+        page.shared
+            .canvas
+            .borrow_mut()
+            .select_member(document(page, next));
         selection_changed(page);
         if reading {
             super::scope_navigation::record_reading(page, next);
@@ -812,7 +804,7 @@ fn preview(page: &mut TreePage, target: Uuid, edge: workbench::Edge) {
     );
     match result {
         Ok(candidate) => {
-            let region = pane.model().region();
+            let region = pane.model().view_region();
             pane.feedback = region
                 .cells
                 .iter()
@@ -1165,7 +1157,7 @@ fn split_controls(tree: &workbench::TileTree, path: Vec<usize>, out: &mut Vec<Ch
                 let Some(f) = &mut p.forme else {
                     return;
                 };
-                if f.saving || f.model().locked {
+                if !f.available() || (f.model().locked && f.stage.key.is_none()) {
                     return;
                 }
                 if let Some(mut shares) = f.model().layout().split_fractions(&at) {
@@ -1238,7 +1230,7 @@ pub(super) fn section(page: &TreePage) -> Child {
                 if let Some(f) = &p.forme {
                     let mut canvas = p.shared.canvas.borrow_mut();
                     canvas.clear_selection();
-                    for m in f.model().members() {
+                    for m in documents(f.model()) {
                         canvas.toggle_select_member(m);
                     }
                 }
@@ -1247,7 +1239,7 @@ pub(super) fn section(page: &TreePage) -> Child {
             },
         )));
         let editable = !pane.backend.is_read_only();
-        if editable && !pane.model().locked {
+        if editable && (!pane.model().locked || pane.stage.key.is_some()) {
             if let Some(tree) = pane.model().tile_tree(canvas.graph()) {
                 split_controls(&tree, Vec::new(), &mut children);
             }
@@ -1260,6 +1252,8 @@ pub(super) fn section(page: &TreePage) -> Child {
                     arrange(p, axis)
                 })));
             }
+        }
+        if editable && pane.session.editing() {
             for (label, dx, dy, scale) in [
                 ("Move forme left", -40., 0., 1.),
                 ("Move forme right", 40., 0., 1.),
@@ -1287,7 +1281,25 @@ pub(super) fn section(page: &TreePage) -> Child {
                 |p: &mut TreePage, _| finish_preview(p, false),
             )));
         }
-        if editable {
+        if editable && !pane.saving && pane.session.pending_personal().is_some() {
+            children.push(Box::new(button(
+                "Discard unsaved change",
+                |page: &mut TreePage, _| {
+                    if let Some(pane) = &mut page.forme
+                        && !pane.saving
+                    {
+                        pane.retry = None;
+                        if let Err(error) = pane.session.discard() {
+                            pane.status = error;
+                        } else {
+                            pane.status = "Unsaved change discarded".into();
+                        }
+                        changed(page);
+                    }
+                },
+            )));
+        }
+        if editable && !pane.saving && pane.retry.is_some() {
             children.push(Box::new(button(
                 "Retry workbench save",
                 |p: &mut TreePage, _| {
@@ -1346,303 +1358,21 @@ pub(super) fn section(page: &TreePage) -> Child {
     )
 }
 
-fn offer_link_values(page: &TreePage, member: Uuid, links: Vec<String>) {
-    let Ok(mut canvas) = page.shared.canvas.try_borrow_mut() else {
-        return;
-    };
-    if !canvas.suggestion_settings().on || canvas.has_offered_links(member) {
-        return;
-    }
-    canvas.offer_page_links(member, links);
-    page.shared.dirty.set(true);
-}
-
-struct ReadingTile {
-    address: String,
-    title: String,
-    tags: Vec<String>,
-}
-
-fn tile_faces(
-    tree: &TileTree,
-    metadata: &std::collections::BTreeMap<Uuid, ReadingTile>,
-    out: &mut std::collections::HashMap<workbench::TileId, String>,
-) {
-    match tree {
-        TileTree::Stack(stack) => {
-            for tile in &stack.tabs {
-                if let ContentSource::Open { id, .. } = &tile.content
-                    && let Ok(member) = id.parse::<Uuid>()
-                    && let Some(reading) = metadata.get(&member)
-                {
-                    out.insert(
-                        tile.id,
-                        cartography::canvas::inline_face_url(&reading.address),
-                    );
-                }
-            }
-        },
-        TileTree::Split { children, .. } => {
-            for child in children {
-                tile_faces(&child.tree, metadata, out);
-            }
-        },
+pub(super) fn save_notice(page: &TreePage) -> Child {
+    if let Some(pane) = &page.forme
+        && !pane.saving
+        && !pane.status.is_empty()
+        && pane.status != "Workbench saved"
+    {
+        Box::new(el("p", pane.status.clone()).attr("role", "status"))
+    } else {
+        Box::new(el("span", ()).attr("style", "display:none"))
     }
 }
 
-fn tile_members(tree: &TileTree, out: &mut Vec<Uuid>) {
-    match tree {
-        TileTree::Stack(stack) => {
-            for tile in &stack.tabs {
-                if let ContentSource::Open { id, .. } = &tile.content
-                    && let Ok(id) = id.parse()
-                {
-                    out.push(id);
-                }
-            }
-        },
-        TileTree::Split { children, .. } => {
-            for child in children {
-                tile_members(&child.tree, out);
-            }
-        },
-    }
-}
+mod tiles;
+pub(super) use tiles::workbench;
 
-pub(super) fn workbench(page: &TreePage) -> Option<Child> {
-    let pane = page.forme.as_ref().filter(|p| p.reading_visible())?;
-    let displayed = pane.candidate.as_ref().unwrap_or_else(|| pane.model());
-    let (tree, tile_metadata) = {
-        let canvas = page.shared.canvas.borrow();
-        let graph = canvas.graph();
-        let tree = displayed.tile_tree(graph);
-        let mut metadata = std::collections::BTreeMap::new();
-        if let Some(tree) = &tree {
-            let mut members = Vec::new();
-            tile_members(tree, &mut members);
-            for member in members {
-                let Some((key, node)) = graph.get_node_by_id(member) else {
-                    continue;
-                };
-                let mut tags: Vec<_> = graph
-                    .node_content_tags(key)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .collect();
-                tags.sort();
-                metadata.insert(
-                    member,
-                    ReadingTile {
-                        address: node.url().to_owned(),
-                        title: node.title.clone(),
-                        tags,
-                    },
-                );
-            }
-        }
-        (tree, metadata)
-    };
-    Some(match tree {
-        None => turnstone::panes::empty_read("Panes and Read selected"),
-        Some(tree) => {
-            let mut faces = std::collections::HashMap::new();
-            tile_faces(&tree, &tile_metadata, &mut faces);
-            let moving = pane.moving;
-            let locked = pane.model().locked || pane.backend.is_read_only();
-            let reading_shared = page.shared.clone();
-            let reading_store = page.product.as_ref().and_then(|p| p.retained_store());
-            let mut query_appearances = std::collections::BTreeMap::new();
-            let mut appearances = std::collections::BTreeMap::new();
-            super::reading::prepare(page);
-            for member in super::reading::active_members(&tree) {
-                if let Some(snapshot) = super::query_view::appearance(page, member) {
-                    query_appearances.insert(member, snapshot);
-                    continue;
-                }
-                let (appearance, links) = {
-                    let canvas = page.shared.canvas.borrow();
-                    let graph = canvas.graph();
-                    let Some((_, node)) = graph.get_node_by_id(member) else {
-                        continue;
-                    };
-                    let address = node.url();
-                    let appearance = if matches!(
-                        mere_document_lanes::retained_clip::request(address),
-                        Ok(Some(mere_document_lanes::retained_clip::ClipRequest::Read(
-                            _
-                        )))
-                    ) {
-                        Some(super::reading::clip_appearance(
-                            &reading_shared,
-                            member,
-                            address,
-                            reading_store.clone(),
-                        ))
-                    } else {
-                        node.body.as_deref().map(|body| {
-                            super::reading::appearance_parts(
-                                &reading_shared,
-                                member,
-                                address,
-                                &node.title,
-                                node.media_type.as_deref().unwrap_or("text/plain"),
-                                body,
-                            )
-                        })
-                    };
-                    let links =
-                        if canvas.suggestion_settings().on && !canvas.has_offered_links(member) {
-                            node.body.as_deref().map(|body| {
-                                gather::page_links::html_links(
-                                    address,
-                                    node.media_type.as_deref(),
-                                    body,
-                                )
-                            })
-                        } else {
-                            None
-                        };
-                    (appearance, links)
-                };
-                if let Some(links) = links {
-                    offer_link_values(page, member, links);
-                }
-                if let Some(appearance) = appearance {
-                    appearances.insert(member, appearance);
-                }
-            }
-            let reading_toolbars: std::collections::BTreeMap<_, _> = pane
-                .model()
-                .members()
-                .iter()
-                .map(|member| (*member, super::reading::toolbar_snapshot(page, *member)))
-                .collect();
-            let tab_visibility: std::collections::BTreeMap<_, _> = displayed
-                .layout()
-                .slot_views()
-                .flat_map(|stack| {
-                    let visible = cambium::TabStripPolicy::Multiple.visible(stack.members.len());
-                    stack
-                        .members
-                        .iter()
-                        .copied()
-                        .map(move |member| (member, visible))
-                        .collect::<Vec<_>>()
-                })
-                .collect();
-            let tile_metadata = Rc::new(tile_metadata);
-            let query_appearances = Rc::new(query_appearances);
-            let appearances = Rc::new(appearances);
-            let reading_toolbars = Rc::new(reading_toolbars);
-            let tab_visibility = Rc::new(tab_visibility);
-            let local = super::stage::active(page) && !page.shared.remote_is_shown();
-            let reading = move |tile: &Tile| -> Slot<TreePage, ()> {
-                let ContentSource::Open { id, .. } = &tile.content else {
-                    return Slot::Hole;
-                };
-                let Some(member) = id.parse::<Uuid>().ok() else {
-                    return Slot::View(Box::new(el("p", "This access is no longer present")));
-                };
-                let Some(metadata) = tile_metadata.get(&member) else {
-                    return Slot::View(Box::new(el("p", "This access is no longer present")));
-                };
-                let title = metadata.title.clone();
-                let address = metadata.address.clone();
-                let mut controls: Vec<Child> = Vec::new();
-                if !metadata.tags.is_empty() {
-                    controls.push(Box::new(
-                        el("p", metadata.tags.join(" · ")).attr("class", "shell-reading-status"),
-                    ));
-                }
-                controls.push(super::reading::toolbar(
-                    member,
-                    reading_toolbars[&member].clone(),
-                    tab_visibility.get(&member).copied().unwrap_or(false),
-                ));
-                if let Some(snapshot) = query_appearances.get(&member) {
-                    controls.push(super::query_view::render(snapshot.clone()));
-                }
-                if let Some(appearance) = appearances.get(&member) {
-                    controls.push(super::reading::render(appearance.clone()));
-                } else if local && !query_appearances.contains_key(&member) {
-                    controls.push(super::location::address_only(member, &address));
-                }
-                if !locked {
-                    controls.push(Box::new(
-                        button("Move tile", move |p: &mut TreePage, _| {
-                            begin_move(p, member);
-                        })
-                        .attr("data-forme-move", "true")
-                        .attr(
-                            "data-forme-control",
-                            json!([address.as_str(), "move"]).to_string(),
-                        )
-                        .attr("aria-label", format!("Move tile: {title}")),
-                    ));
-                    if moving.is_some_and(|m| m != member) {
-                        for (label, edge) in [
-                            ("Preview left", workbench::Edge::Left),
-                            ("Preview right", workbench::Edge::Right),
-                            ("Preview above", workbench::Edge::Top),
-                            ("Preview below", workbench::Edge::Bottom),
-                        ] {
-                            controls.push(Box::new(
-                                button(label, move |p: &mut TreePage, _| preview(p, member, edge))
-                                    .attr("data-forme-preview", format!("{edge:?}").to_lowercase())
-                                    .attr(
-                                        "data-forme-control",
-                                        json!([
-                                            address.as_str(),
-                                            format!("{edge:?}").to_lowercase()
-                                        ])
-                                        .to_string(),
-                                    )
-                                    .attr("aria-label", format!("{label}: {title}")),
-                            ));
-                        }
-                    }
-                }
-                Slot::View(Box::new(
-                    el("article", controls)
-                        .attr(
-                            "class",
-                            if appearances.contains_key(&member) {
-                                "reading-pane retained-reading-pane"
-                            } else {
-                                "reading-pane"
-                            },
-                        )
-                        .attr("aria-label", format!("Reading access {title}"))
-                        .attr("data-forme-access", member.to_string())
-                        .attr("data-forme-address", address),
-                ))
-            };
-            Box::new(
-                cambium::on_key(
-                    el(
-                        "div",
-                        cambium::frisket_with_faces(
-                            &tree,
-                            None,
-                            &|_| None,
-                            &|tile| faces.get(&tile).cloned(),
-                            cambium::TabStripPolicy::Multiple,
-                            tile_event,
-                            reading,
-                        ),
-                    ),
-                    |p: &mut TreePage, event| {
-                        if shortcut(p, &event) {
-                            event.prevent_default();
-                            event.stop_propagation();
-                        }
-                    },
-                )
-                .attr("class", "forme-workbench cambium-document-rail"),
-            )
-        },
-    })
-}
 pub(super) const SHEET: &str = " .forme-workbench { width:100%;height:100%;min-height:0; } \
     .forme-workbench .frisket-content { background:inherit; } .reading-pane { padding:8px;color:inherit;height:100%;box-sizing:border-box;min-height:0;overflow:auto; } \
     .retained-reading-pane { display:flex;flex-direction:column;overflow:hidden; } \
@@ -1651,24 +1381,3 @@ pub(super) const SHEET: &str = " .forme-workbench { width:100%;height:100%;min-h
     .pelt-reading > p { flex-shrink:0; } \
     .reading-pane button { padding:4px 8px;min-height:28px;border:1px solid currentColor; } .reading-map-control { align-self:flex-start;margin-bottom:6px; } \
     .reading-address { overflow-wrap:anywhere; } .reading-body { white-space:pre-wrap;overflow-wrap:anywhere; } ";
-
-pub(super) fn activate_from_rail(page: &mut TreePage, member: Uuid) {
-    super::scope_navigation::capture_origin(page);
-    if !page
-        .forme
-        .as_ref()
-        .is_some_and(|pane| pane.current().layout().has_tile(member))
-    {
-        return;
-    }
-    edit(page, None, true, |workspace, graph| {
-        workspace.open(member, graph)
-    });
-    if let Some(pane) = &mut page.forme {
-        pane.show_reading(true);
-    }
-    page.shared.canvas.borrow_mut().select_member(member);
-    selection_changed(page);
-    super::scope_navigation::record_reading(page, member);
-    page.shared.dirty.set(true);
-}

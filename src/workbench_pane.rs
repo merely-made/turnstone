@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::app::App;
 use crate::content::NodeContent;
 use crate::surface::Rect;
-use crate::workbench_tiling::{WorkbenchTiling, place_workbench_at};
+use crate::workbench_tiling::WorkbenchTiling;
 
 struct CellView {
     tabs: Rect,
@@ -21,6 +21,7 @@ struct CellView {
     vertical: bool,
     appearance_role: Option<u64>,
     members: Vec<Uuid>,
+    targets: Vec<crate::reading_view::ReadTarget>,
     rect: Rect,
     labels: Vec<String>,
     strip: TabStrip,
@@ -36,6 +37,7 @@ struct CellView {
 
 struct WorkbenchState {
     cells: Vec<CellView>,
+    notice: Option<String>,
     read_actions: Vec<crate::action::Action>,
     viewport_w: f32,
     viewport_h: f32,

@@ -61,7 +61,7 @@ impl Shell {
                     .flatten()
                     .flat_map(|layout| layout.iter_leaves()),
             )
-            .filter(|(_, kind, _)| matches!(kind, crate::panes::PaneContent::Workbench))
+            .filter(|(_, kind, _)| matches!(kind, crate::panes::PaneContent::Workbench | crate::panes::PaneContent::Tile(_)))
             .map(|(pane, _, _)| pane)
             .collect();
         let mut excerpts = std::collections::BTreeMap::new();
@@ -95,14 +95,8 @@ impl Shell {
             let super::content_pool::ContentKey::Reader { node, appearance } = key else {
                 continue;
             };
-            let target = panes.iter().find_map(|pane| {
-                let target = crate::reading_view::ReadTarget {
-                    pane: *pane,
-                    member: node,
-                };
-                (0..=self.app.lenses.len() as u64)
-                    .any(|window| target.appearance(window) == appearance)
-                    .then_some(target)
+            let target = panes.iter().find_map(|&pane| {
+                self.app.read_target_for_appearance(pane, node, appearance)
             });
             let Some(target) = target else {
                 continue;
@@ -127,7 +121,7 @@ impl Shell {
                 .map(tabard_anchor);
             if let Some(anchor) = anchor {
                 changed |= self.app.retain_scope_anchor(target, &anchor);
-                if let Some(trail) = self.app.reading.trails.get_mut(&target.pane) {
+                if let Some(trail) = self.app.reading.trails.get_mut(&target) {
                     if trail.current().is_some_and(|visit| visit.member == node)
                         && trail.current_anchor() != Some(&anchor)
                     {
@@ -232,10 +226,7 @@ impl Shell {
                     self.app.pane_content(pane),
                     Some(crate::panes::PaneContent::Workbench)
                 )
-                && SurfaceId::content_appearance(
-                    node,
-                    crate::surface::appearance::workbench_appearance_role(pane, node),
-                ) == id
+                && self.app.read_target_for_appearance(pane, node, id).is_some()
             {
                 return ReaderAppearanceRole::Workbench;
             }

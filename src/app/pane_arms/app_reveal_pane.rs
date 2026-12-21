@@ -1,6 +1,5 @@
 use super::*;
 
-
 impl App {
     pub(crate) fn reveal_pane(&mut self, pane: PaneId) {
         if let Some(space) = self.space_of(pane)
@@ -103,94 +102,38 @@ impl App {
         let Some(pane) = self.graph_pane_for_navigation(graph) else {
             return vec![Effect::Redraw];
         };
-        let reading = self
-            .frisket
-            .iter_leaves()
-            .chain(
-                self.lenses
-                    .iter()
-                    .flatten()
-                    .flat_map(|space| space.iter_leaves()),
-            )
-            .find_map(|(id, content, _)| {
-                (matches!(content, PaneContent::Workbench)
-                    && self.forme_for_pane(id) == self.forme_for_pane(pane))
-                .then_some(id)
-            });
-        let target = reading
-            .and_then(|id| {
-                self.pane_context.resolve_context(
-                    id,
-                    &crate::panes::ContextBinding::Own,
-                    crate::panes::SourceSelector::Graph,
-                )
-            })
-            .and_then(|context| context.member)
-            .or_else(|| {
-                self.workbench_for_pane(pane).and_then(|workbench| {
-                    workbench
-                        .slot_views()
-                        .find_map(|slot| slot.members.get(slot.active).copied())
-                })
-            });
-        if let Some(workbench) = self.workbench_for_pane_mut(pane)
-            && !workbench.has_tile(member)
-            && let Some(target) = target
-        {
-            workbench.open_in_slot_of(member, target);
-        }
         self.reveal_pane(pane);
         self.graph_pane_select_member(pane, member);
         self.focus = crate::surface::FocusTarget::Graph(pane);
-        let mut effects = self.open_in_workbench();
-        effects.extend(self.activate_workbench_member(member));
+        self.open_workbench_document(true)
+    }
+
+    pub(in super::super) fn activate_workbench_member(&mut self, view: Uuid) -> Vec<Effect> {
+        let owner = self.workbench_owner_pane().or_else(|| {
+            let member = self.browser_command_target().map(|(member, _)| member);
+            self.primary_graph_for_navigation(member)
+        });
+        let Some(owner) = owner
+            .and_then(|pane| self.reader_pane_for(pane))
+            .filter(|pane| {
+                self.workbench_for_pane(*pane)
+                    .is_some_and(|w| w.has_tile(view))
+            })
+        else {
+            return vec![Effect::Redraw];
+        };
+        let target = self.read_target(owner, view);
+        let Some(effects) = self.show_reading_view(target, None) else {
+            return vec![Effect::Redraw];
+        };
+        self.record_scope_reading(owner, target.member);
         effects
     }
 
-    pub(in super::super) fn activate_workbench_member(&mut self, member: Uuid) -> Vec<Effect> {
-        let owner = self.workbench_owner_pane();
-        let activated = owner
-            .and_then(|pane| self.workbench_for_pane_mut(pane))
-            .is_some_and(|workbench| workbench.activate(member));
-        if !activated {
-            return vec![Effect::Redraw];
-        }
-        if let Some(owner) = owner {
-            self.publish_member_context(owner, Some(member));
-            self.record_scope_reading(owner, member);
-            if let Some(graph) = self.graph_for_pane(owner) {
-                self.reading
-                    .trails
-                    .entry(owner)
-                    .or_default()
-                    .visit(crate::reading_view::ReadVisit { graph, member });
-            }
-        }
-        vec![
-            Effect::SaveSession,
-            Effect::SaveReadingPreferences,
-            Effect::Redraw,
-        ]
-    }
-
     pub(crate) fn read_visit_in_pane(&mut self, pane: PaneId, member: Uuid) -> Vec<Effect> {
-        if let Some(workbench) = self.workbench_for_pane_mut(pane) {
-            if !workbench.has_tile(member) {
-                let current = workbench
-                    .slot_views()
-                    .find_map(|slot| slot.members.get(slot.active).copied());
-                if let Some(current) = current {
-                    workbench.open_in_slot_of(member, current);
-                } else {
-                    workbench.open_tile(member);
-                }
-            }
-            workbench.activate(member);
-        }
-        self.reveal_pane(pane);
-        self.publish_member_context(pane, Some(member));
-        self.focus = crate::surface::FocusTarget::Pane(pane);
-        vec![Effect::SaveSession, Effect::Redraw]
+        let target = self.read_target_for_document(pane, member);
+        self.show_reading_view(target, None)
+            .unwrap_or_else(|| vec![Effect::Redraw])
     }
 
     pub(crate) fn reveal_reading_on_graph(

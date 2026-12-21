@@ -99,7 +99,7 @@ pub(super) fn lens_content_plan_with_rects(
                 .cells
                 .iter()
                 .filter_map(|c| {
-                    let m = c.active_member()?;
+                    let m = app.read_target(pane, c.active_member()?).member;
                     contents.contains_key(&m).then(|| (m, c.body()))
                 })
                 .collect()
@@ -114,12 +114,13 @@ pub(super) fn lens_content_plan_with_rects(
         for cell in
             crate::workbench_tiling::place_reading_workbench(app, pane, geom.as_ref(), rect).cells
         {
-            if let Some(node) = cell.active_member()
+            if let Some(view) = cell.active_member()
+                && let node = app.read_target(pane, view).member
                 && contents.contains_key(&node)
             {
                 appearance_roles.push((
                     node,
-                    crate::surface::appearance::workbench_appearance_role(pane, node),
+                    crate::surface::appearance::workbench_appearance_role(pane, view),
                     cell.body(),
                 ));
             }
@@ -174,11 +175,14 @@ pub(super) fn lens_content_plan_with_rects(
             for cell in
                 crate::workbench_tiling::place_reading_workbench(app, id, geom.as_ref(), rect).cells
             {
-                if let Some(node) = cell.active_member().filter(|n| contents.contains_key(n)) {
+                if let Some(view) = cell.active_member()
+                    && let node = app.read_target(id, view).member
+                    && contents.contains_key(&node)
+                {
                     let body = cell.body();
                     appearance_roles.push((
                         node,
-                        crate::surface::appearance::workbench_appearance_role(id, node),
+                        crate::surface::appearance::workbench_appearance_role(id, view),
                         body,
                     ));
                     surfaces.push(crate::surface::Surface {

@@ -120,7 +120,7 @@ impl ChromeSurfaces {
             .iter_leaves()
             .filter(|(_, _, graph)| *graph == navigation_graph)
             .filter_map(|(pane, _, _)| app.workbench_for_pane(pane))
-            .flat_map(|workbench| workbench.open_members())
+            .flat_map(|w| w.open_members().into_iter().map(|v| w.document_for_view(v)))
             .collect::<std::collections::HashSet<_>>();
         let reading_stacks = app
             .primary_graph_for_navigation(focused)
@@ -137,7 +137,7 @@ impl ChromeSurfaces {
                                     app.graph_runtimes
                                         .canvas(navigation_graph)
                                         .and_then(|canvas| {
-                                            canvas.graph().get_node_by_id(*member).map(
+                                            canvas.graph().get_node_by_id(workbench.document_for_view(*member)).map(
                                                 |(key, _)| canvas.graph().node_display_label(key),
                                             )
                                         })

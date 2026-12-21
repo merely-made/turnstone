@@ -18,6 +18,8 @@ use uuid::Uuid;
 #[serde(deny_unknown_fields)]
 pub struct ScopeBookmark {
     pub reader: Option<PaneId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<Uuid>,
     pub map: Option<PaneId>,
     pub reading: Option<tabard::ReadingAnchor>,
 }

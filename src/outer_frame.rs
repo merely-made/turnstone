@@ -27,6 +27,8 @@ pub struct OuterFrame {
     workspace_root: NodeId,
     workspace_area: Option<Rect>,
     main_view_switch: bool,
+    compact: bool,
+    minimums: crate::panes::PaneMinimums,
     scrolls: Vec<(u64, u32, u32)>,
     pub(crate) body_focus: Option<NodeId>,
     pub(crate) controls: FrameControls,

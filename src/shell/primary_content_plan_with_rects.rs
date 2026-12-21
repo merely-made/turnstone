@@ -92,7 +92,7 @@ pub(super) fn primary_content_plan_with_rects(
                 .cells
                 .iter()
                 .filter_map(|c| {
-                    let m = c.active_member()?;
+                    let m = app.read_target(*pane, c.active_member()?).member;
                     contents.contains_key(&m).then(|| (m, c.body()))
                 })
                 .collect::<Vec<_>>()
@@ -106,29 +106,12 @@ pub(super) fn primary_content_plan_with_rects(
         });
     let tiled_in_lens = |id: &uuid::Uuid| {
         wb_in_lens && {
-            app.lenses
-                .iter()
-                .enumerate()
-                .filter_map(|(ordinal, space)| {
-                    space.as_ref().and_then(|space| {
-                        space
-                            .iter_leaves()
-                            .find(|(_, content, _)| matches!(content, PaneContent::Workbench))
-                            .and_then(|(pane, _, _)| app.workbench_for_pane(pane))
-                            .and_then(|workbench| workbench.to_arrangement().1)
-                            .map(|geometry| (ordinal, geometry))
-                    })
-                })
-                .any(|(_, geom)| {
-                    crate::workbench_tiling::place_workbench_at(
-                        Some(&geom),
-                        area,
-                        app.shell_chrome_config().layout.document_tabs,
-                    )
-                    .cells
-                    .iter()
-                    .any(|c| c.active_member() == Some(*id))
-                })
+            app.lenses.iter().flatten().flat_map(|space| space.iter_leaves())
+                .filter(|(_, content, _)| matches!(content, PaneContent::Workbench))
+                .filter_map(|(pane, _, _)| app.workbench_for_pane(pane))
+                .any(|w| w.slot_views().any(|slot| {
+                    slot.members.get(slot.active).is_some_and(|&view| w.document_for_view(view) == *id)
+                }))
         }
     };
     let tile_paned = |id: &uuid::Uuid| {
@@ -174,12 +157,13 @@ pub(super) fn primary_content_plan_with_rects(
         for cell in
             crate::workbench_tiling::place_reading_workbench(app, *pane, geom.as_ref(), *rect).cells
         {
-            if let Some(node) = cell.active_member()
+            if let Some(view) = cell.active_member()
+                && let node = app.read_target(*pane, view).member
                 && contents.contains_key(&node)
             {
                 appearance_roles.push((
                     node,
-                    crate::surface::appearance::workbench_appearance_role(*pane, node),
+                    crate::surface::appearance::workbench_appearance_role(*pane, view),
                     cell.body(),
                 ));
             }
@@ -228,11 +212,14 @@ pub(super) fn primary_content_plan_with_rects(
             for cell in
                 crate::workbench_tiling::place_reading_workbench(app, id, geom.as_ref(), rect).cells
             {
-                if let Some(node) = cell.active_member().filter(|n| contents.contains_key(n)) {
+                if let Some(view) = cell.active_member()
+                    && let node = app.read_target(id, view).member
+                    && contents.contains_key(&node)
+                {
                     let body = cell.body();
                     appearance_roles.push((
                         node,
-                        crate::surface::appearance::workbench_appearance_role(id, node),
+                        crate::surface::appearance::workbench_appearance_role(id, view),
                         body,
                     ));
                     surfaces.push(crate::surface::Surface {

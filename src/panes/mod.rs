@@ -2,9 +2,14 @@ use serde::{Deserialize, Serialize};
 
 mod blueprint;
 pub mod drawer;
+mod fit;
+pub mod minimums;
 mod layout;
 mod legacy_bridge;
 mod projection;
+mod reading_fit;
+pub use fit::{PaneMinimum, PaneMinimums, StageProjection};
+pub use reading_fit::compact_reading;
 mod record;
 mod registry;
 mod stage;

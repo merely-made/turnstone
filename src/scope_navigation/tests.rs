@@ -57,10 +57,7 @@ fn close_prefers_the_remaining_tab_in_its_own_stack_over_another_cell() {
     app.workbench_for_pane_mut(reader).unwrap().open_tile(c);
     app.update(Action::WorkbenchActivate(b));
     app.update(Action::Reading(crate::reading_view::ReadAction::Close(
-        ReadTarget {
-            pane: reader,
-            member: b,
-        },
+        ReadTarget::primary(reader, b),
     )));
     assert_eq!(
         app.browser_command_target().map(|(member, _)| member),
@@ -132,20 +129,14 @@ fn close_controls_preserve_documents_and_return_the_last_reading_to_its_map() {
     let reader = app.active_pane.unwrap();
     app.update(Action::ReadGraphMember(b));
     app.update(Action::Reading(crate::reading_view::ReadAction::Close(
-        ReadTarget {
-            pane: reader,
-            member: a,
-        },
+        ReadTarget::primary(reader, a),
     )));
     assert_eq!(app.scope_place().focus, Some(b));
     assert_eq!(app.scope_place().level, ScopeLevel::Document);
     assert!(!app.workbench_for_pane(reader).unwrap().has_tile(a));
     assert!(app.workbench_for_pane(reader).unwrap().has_tile(b));
     app.update(Action::Reading(crate::reading_view::ReadAction::Close(
-        ReadTarget {
-            pane: reader,
-            member: b,
-        },
+        ReadTarget::primary(reader, b),
     )));
     assert_eq!(app.scope_place().level, ScopeLevel::Neighborhood);
     assert_eq!(app.scope_place().focus, Some(b));
@@ -206,10 +197,7 @@ fn up_down_keeps_reading_anchor_and_neighborhood_does_not_edit_graph() {
         fallback_y: 600.0,
     };
     app.reading.anchors.insert(
-        ReadTarget {
-            pane: reader,
-            member: a,
-        },
+        ReadTarget::primary(reader, a),
         anchor.clone(),
     );
     command(&mut app, ScopeDirection::Up);
@@ -224,10 +212,7 @@ fn up_down_keeps_reading_anchor_and_neighborhood_does_not_edit_graph() {
     assert_eq!(app.scope_place().level, ScopeLevel::Document);
     assert_eq!(app.scope_place().focus, Some(a));
     assert!(effects.contains(&Effect::RestoreReadingAnchor {
-        target: ReadTarget {
-            pane: reader,
-            member: a
-        },
+        target: ReadTarget::primary(reader, a),
         anchor
     }));
 }
@@ -369,7 +354,7 @@ fn selecting_a_mere_and_entering_it_preserves_cross_session_history() {
 fn a_cold_current_visit_uses_the_latest_saved_reading_position() {
     let (mut app, a, _, _) = fixture();
     let pane = app.active_pane.unwrap();
-    let target = ReadTarget { pane, member: a };
+    let target = ReadTarget::primary(pane, a);
     let mut anchor = tabard::ReadingAnchor {
         source: "https://scope.test/a".into(),
         revision: 42,

@@ -702,39 +702,7 @@ impl TreePage {
 type Child = Box<dyn AnyView<TreePage, (), GenetCtx, GenetElement>>;
 type Logic = fn(&TreePage) -> Child;
 
-fn view(page: &TreePage) -> Child {
-    #[cfg(feature = "product")]
-    if let Some(proof) = blocks::woodshed_passage(page) {
-        return proof;
-    }
-    if let Some(view) = responsive_links::view(page) {
-        return view;
-    }
-    #[cfg(feature = "product")]
-    if let Some(view) = practice::view(page) {
-        return view;
-    }
-    #[cfg(feature = "applets")]
-    if {
-        let applet = page.shared.applet.borrow();
-        applet.mount.is_some() && !applet.show_workspace
-    } {
-        return applet::view(page);
-    }
-    let (width, height) = page.size;
-    let document_active = blocks_active(page);
-    #[cfg(feature = "product")]
-    let shared_workspace = stage::active(page);
-    #[cfg(not(feature = "product"))]
-    let shared_workspace = false;
-    let docked = !shared_workspace && !document_active && tools_docked(page);
-    let canvas_width = if presenter::docked(page) {
-        width.saturating_sub(presenter::WIDTH).max(1)
-    } else if docked {
-        width.saturating_sub(TOOLS_WIDTH).max(1)
-    } else {
-        width.max(1)
-    };
+fn map_view(page: &TreePage, canvas_width: u32, shared_workspace: bool) -> Child {
     let canvas = custom_leaf::<TreePage, ()>(CANVAS_KEY, canvas_width, 1);
     let canvas = if shared_workspace {
         canvas.attr("style", "display:block;width:100%;min-width:0;height:1px")
@@ -792,6 +760,57 @@ fn view(page: &TreePage) -> Child {
         ),
         page.commands.focus_graph,
     );
+    #[cfg(feature = "product")]
+    let field_controls = focus_card::field_controls(page);
+    #[cfg(not(feature = "product"))]
+    let field_controls: Option<Child> = None;
+    let graph=el("div",(graph,field_controls))
+        .attr("class","tree-map-canvas")
+        .attr("style","position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0;");
+    Box::new(graph)
+}
+
+fn view(page: &TreePage) -> Child {
+    #[cfg(feature = "product")]
+    if let Some(proof) = blocks::woodshed_passage(page) {
+        return proof;
+    }
+    if let Some(view) = responsive_links::view(page) {
+        return view;
+    }
+    #[cfg(feature = "product")]
+    if let Some(view) = practice::view(page) {
+        return view;
+    }
+    #[cfg(feature = "applets")]
+    if {
+        let applet = page.shared.applet.borrow();
+        applet.mount.is_some() && !applet.show_workspace
+    } {
+        return applet::view(page);
+    }
+    let (width, height) = page.size;
+    let document_active = blocks_active(page);
+    #[cfg(feature = "product")]
+    let shared_workspace = stage::active(page);
+    #[cfg(not(feature = "product"))]
+    let shared_workspace = false;
+    let docked = !shared_workspace && !document_active && tools_docked(page);
+    let canvas_width = if presenter::docked(page) {
+        width.saturating_sub(presenter::WIDTH).max(1)
+    } else if docked {
+        width.saturating_sub(TOOLS_WIDTH).max(1)
+    } else {
+        width.max(1)
+    };
+    let graph = map_view(page, canvas_width, shared_workspace);
+    #[cfg(feature = "product")]
+    let workbench = if page.forme.as_ref().and_then(|pane| detach::read_size(&pane.stage)).is_some() {
+        None
+    } else {
+        forme_workbench(page)
+    };
+    #[cfg(not(feature = "product"))]
     let workbench = forme_workbench(page);
     let showing_workbench = workbench.is_some();
     let inline_product_controls = showing_workbench || !instrument_class(page).is_empty();
@@ -811,13 +830,6 @@ fn view(page: &TreePage) -> Child {
     #[cfg(not(feature = "product"))]
     let scene_header: Option<Child> = None;
     #[cfg(feature = "product")]
-    let field_controls = focus_card::field_controls(page);
-    #[cfg(not(feature = "product"))]
-    let field_controls: Option<Child> = None;
-    let graph=el("div",(graph,field_controls))
-        .attr("class","tree-map-canvas")
-        .attr("style","position:relative;display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0;");
-    #[cfg(feature = "product")]
     let backdrop_workspace = blocks::workspace(page).or_else(|| backdrop::workspace(page));
     #[cfg(not(feature = "product"))]
     let backdrop_workspace: Option<Child> = None;
@@ -835,7 +847,7 @@ fn view(page: &TreePage) -> Child {
     let panes_dismiss = instrument::dismiss(page);
     #[cfg(not(feature = "product"))]
     let panes_dismiss: Option<Child> = None;
-    Box::new(
+    let body: Child = Box::new(
         on_key(
             el(
                 "main",
@@ -977,7 +989,6 @@ fn view(page: &TreePage) -> Child {
                                 (
                                     scene_header,
                                     {
-                                        let graph = Box::new(graph) as Child;
                                         #[cfg(feature = "product")]
                                         let fallback =
                                             scope_navigation::overmap(page).or(backdrop_workspace);
@@ -1070,7 +1081,8 @@ fn view(page: &TreePage) -> Child {
         )
         .capture(true)
         .focusable(false),
-    )
+    );
+    body
 }
 
 fn instrument_class(page: &TreePage) -> &'static str {
@@ -2284,6 +2296,8 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                     ctx.runner.update(location::poll);
                 }
                 stage::measure(ctx);
+                #[cfg(feature = "product")]
+                detach::measure(ctx);
                 scope_navigation::refresh(ctx.runner.state());
                 reading::prepare(ctx.runner.state());
                 if reading::needs_progress_save(ctx.runner.state()) {
@@ -2428,9 +2442,14 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 }
             }
 
-            let (graph, overlays) = gestures::layout_rects(ctx);
-            {
+            #[cfg(feature = "product")]
+            let graph_here = !detach::graph_detached(ctx.runner.state());
+            #[cfg(not(feature = "product"))]
+            let graph_here = true;
+            if graph_here {
+                let (graph, overlays) = gestures::layout_rects(ctx);
                 let mut gestures = after_shared.gestures.borrow_mut();
+                gestures.graph_in_viewport = false;
                 gestures.graph = graph;
                 gestures.overlays = overlays;
             }
@@ -2675,6 +2694,8 @@ mod source_binding;
 mod speed;
 #[cfg(feature = "product")]
 mod stage;
+#[cfg(feature = "product")]
+mod detach;
 mod visibility;
 
 #[cfg(feature = "remote")]

@@ -227,3 +227,38 @@ fn live_drawer_reflows_at_the_post_rail_boundary_without_resizing_the_saved_spli
         assert_eq!(app.frisket, layout);
     }
 }
+
+#[test]
+fn constrained_workspace_switches_the_real_pane_and_reopens_at_device_scale() {
+    use crate::panes::{GraphId, WorkspaceRecord, kind};
+    let app = crate::app::App::test_stub();
+    let mut record = WorkspaceRecord::new(kind::GRAPH, GraphId::nil());
+    record.arrange_read(GraphId::nil(), true).unwrap();
+    let saved = record.layout.clone();
+    let map = record.layout.pane_for_kind(kind::GRAPH).unwrap();
+    let mut frame = OuterFrame::default();
+    frame.set_layout_scale(2.);
+    frame.set_main_view_switch(true);
+    for (width, focus, count) in [
+        (1280, record.current, 2),
+        (668, record.current, 1),
+        (668, map, 1),
+        (1280, map, 2),
+    ] {
+        frame.set_workspace_area(Rect::new(112., 0., width as f32, 1000.));
+        let bodies = frame
+            .prepare(
+                &record.layout,
+                Some(focus),
+                None,
+                (width + 112, 1000),
+                &app.shell_chrome_config().appearance,
+                1,
+            )
+            .unwrap();
+        assert_eq!(bodies.len(), count, "{bodies:?}");
+        assert!(bodies.iter().any(|(id, rect)| *id == focus && rect.w > 0.));
+        assert_eq!(frame.compact, count == 1);
+        assert_eq!(record.layout, saved);
+    }
+}

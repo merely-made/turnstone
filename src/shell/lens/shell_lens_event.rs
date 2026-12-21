@@ -249,6 +249,7 @@ impl Shell {
                                 inker::PhysicalPosition { x, y },
                                 hit,
                             );
+                            self.app.remember_focused_reading();
                             self.pointer_capture = Some(hit.kind);
                             self.content_mouse(
                                 hit.id,

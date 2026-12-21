@@ -14,6 +14,7 @@ pub(in super::super) fn frame_body_geometry(
         SpaceRef::Primary => 0,
         SpaceRef::Lens(ordinal) => ordinal + 1,
     };
+    frame.set_minimums(app.project.pane_minimums());
     frame.set_main_view_switch(space == SpaceRef::Primary);
     frame.set_layout_scale(app.shell_chrome_config().layout_scale(slot));
     frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(

@@ -287,12 +287,13 @@ pub(super) fn prepare(page: &TreePage) {
             .forme
             .as_ref()
             .filter(|p| p.reading_visible())
-            .and_then(|p| p.current().tile_tree(graph));
+            .and_then(|p| p.stage.reading_tree(p.current(), graph));
         let visible = tree.as_ref().map(active_members).unwrap_or_default();
         let projection = retained
             .iter()
             .filter_map(|access| {
-                let (_, node) = graph.get_node_by_id(*access)?;
+                let document = super::forme::document(page, *access);
+                let (_, node) = graph.get_node_by_id(document)?;
                 if node.body.is_none()
                     && !matches!(
                         mere_document_lanes::retained_clip::request(node.url()),
@@ -305,7 +306,7 @@ pub(super) fn prepare(page: &TreePage) {
                 }
                 Some(mere_document_lanes::reading_lifecycle::AccessProjection {
                     access: *access,
-                    membership: graph.surface_node_lifetime(*access)?,
+                    membership: graph.surface_node_lifetime(document)?,
                     source: node.url().to_owned(),
                     visible: visible.contains(access),
                 })
@@ -1081,7 +1082,7 @@ pub(super) fn toolbar_snapshot(page: &TreePage, member: Uuid) -> ToolbarSnapshot
             .canvas
             .borrow()
             .graph()
-            .get_node_by_id(member)
+            .get_node_by_id(super::forme::document(page, member))
             .map(|(_, node)| node.title.clone())
             .filter(|title| !title.is_empty())
             .unwrap_or_else(|| "document".into()),
@@ -1158,34 +1159,7 @@ pub(super) fn read_command(page: &mut TreePage, member: Uuid, command: cambium::
             return;
         },
         C::Back | C::Forward => {
-            if pane.saving {
-                return;
-            }
-            let (mut anchors, mut trail) = capture_progress(page);
-            let Some(destination) = trail.step(command == C::Forward) else {
-                return;
-            };
-            if page
-                .shared
-                .canvas
-                .borrow()
-                .graph()
-                .get_node_by_id(destination)
-                .is_none()
-            {
-                return;
-            }
-            if let Some(anchor) = trail.current_anchor().cloned() {
-                anchors.insert(destination, anchor.clone());
-                if let Some(binding) = page.shared.reading.borrow().bindings.get(&destination) {
-                    binding.slot.borrow_mut().restore_reading_anchor(anchor);
-                }
-            }
-            super::forme::edit(page, None, true, move |workspace, graph| {
-                workspace.preferences.reading_anchors = anchors;
-                workspace.preferences.reading_trail = trail;
-                workspace.read(destination, graph)
-            });
+            super::forme::step_reading(page, member, command == C::Forward);
             return;
         },
         C::Smaller => value.step_text(false),
@@ -1270,7 +1244,7 @@ fn progress(page: &TreePage) -> BTreeMap<Uuid, tabard::ReadingAnchor> {
         .map(|p| p.model().preferences.reading_anchors.clone())
         .unwrap_or_default();
     for (member, binding) in &page.shared.reading.borrow().bindings {
-        if let Some(anchor) = binding.slot.borrow().reading_anchor() {
+        if binding.restored && let Some(anchor) = binding.slot.borrow().reading_anchor() {
             anchors.insert(*member, anchor);
         }
     }
@@ -1280,7 +1254,7 @@ pub(super) fn needs_progress_save(page: &TreePage) -> bool {
     let Some(pane) = page
         .forme
         .as_ref()
-        .filter(|p| !p.saving && p.retry.is_none() && !p.session.editing())
+        .filter(|p| p.available() && !p.session.editing())
     else {
         return false;
     };
@@ -1303,7 +1277,7 @@ pub(super) fn persist_progress(page: &mut TreePage) {
     let anchors = progress(page);
     super::scope_navigation::retain_anchor(page, &anchors);
     if let Some(pane) = &mut page.forme {
-        if !pane.saving {
+        if pane.available() {
             let mut trail = pane.model().preferences.reading_trail.clone();
             if let Some(anchor) = trail
                 .current()
@@ -1321,7 +1295,10 @@ pub(super) fn persist_progress(page: &mut TreePage) {
     }
 }
 pub(super) fn show_graph(page: &mut TreePage, member: Uuid) {
-    page.shared.canvas.borrow_mut().select_member(member);
+    page.shared
+        .canvas
+        .borrow_mut()
+        .select_member(super::forme::document(page, member));
     page.shared.canvas.borrow_mut().center_on_selected();
     if let Some(pane) = &mut page.forme {
         pane.show_reading(false);
@@ -1336,7 +1313,7 @@ pub(super) fn preview_excerpt(page: &TreePage, member: Uuid) -> Option<String> {
         .canvas
         .borrow()
         .graph()
-        .get_node_by_id(member)?
+        .get_node_by_id(super::forme::document(page, member))?
         .1
         .url()
         .to_owned();
@@ -1354,7 +1331,9 @@ pub(super) fn preview_excerpt(page: &TreePage, member: Uuid) -> Option<String> {
         });
     let excerpt = excerpt.or_else(|| {
         let canvas = page.shared.canvas.borrow();
-        let (_, node) = canvas.graph().get_node_by_id(member)?;
+        let (_, node) = canvas
+            .graph()
+            .get_node_by_id(super::forme::document(page, member))?;
         let body = node.body.as_ref().filter(|body| body.len() <= 256 * 1024)?;
         if node.media_type.as_deref() == Some("application/vnd.mere.document+json") {
             graphshell::retained_content::retained_packet_excerpt(body)

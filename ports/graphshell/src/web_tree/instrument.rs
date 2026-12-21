@@ -1,7 +1,7 @@
 use super::{Child, TreePage};
 use cambium::{
-    ShellControl, ShellDensity, WorkspacePaneStatus, el, shell_control, shell_popup,
-    shell_toolbar, title_bar, workspace_pane_header,
+    ShellControl, ShellDensity, WorkspacePaneStatus, el, shell_control, shell_popup, shell_toolbar,
+    title_bar, workspace_pane_header,
 };
 
 #[derive(Default)]
@@ -29,10 +29,10 @@ pub(super) const SHEET: &str = r#"
 .tree-instrument .workspace-app-identity { font-size:12px; white-space:nowrap; overflow:hidden; }
 .tree-instrument .workspace-app-identity h1 { display:inline; }
 .tree-instrument .workspace-shell-header { position:relative; flex:0 0 auto; z-index:25; }
-.tree-instrument .workspace-panes { position:absolute; top:100%; right:8px; z-index:25; width:220px; }
+.tree-instrument .workspace-panes { position:absolute; top:100%; right:8px; z-index:25; width:220px; max-height:85vh; overflow-y:auto; }
 .tree-instrument .workspace-related { position:absolute; top:100%; right:8px; z-index:25; width:360px; max-width:90%; max-height:70vh; overflow-y:auto; }
 .tree-instrument .workspace-related-heading { margin:0; font-weight:500; }
-.tree-instrument .workspace-locations { position:absolute; top:100%; left:96px; right:8px; z-index:26; max-height:320px; overflow-y:auto; background:var(--workspace-surface); }
+.tree-instrument .workspace-locations { position:absolute; top:100%; left:8px; right:8px; z-index:26; max-height:320px; overflow-y:auto; background:var(--workspace-surface); }
 .tree-instrument .workspace-location-input { width:100%; min-width:0; height:28px; padding:3px 7px; border:1px solid var(--workspace-rule); background:var(--workspace-surface); color:var(--workspace-ink); font-size:13px; }
 .tree-instrument .tree-tools > .cambium-source-binding { margin-bottom:8px; }
 .tree-instrument .workspace-related .shell-navigation-detail { overflow-wrap:anywhere; }
@@ -70,12 +70,21 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
     let product = page.product.as_ref()?;
     let navigation_active = !super::blocks_active(page);
     let density = ShellDensity::for_width(page.size.0 as f32, 1.0);
-    let narrow = density.is_compact();
-    let mut trailing: Vec<Child> = Vec::new();
-    if navigation_active {
-        trailing.push(super::focus_card::control(page));
-        trailing.push(super::focus_card::forme_control(page));
-        trailing.push(super::navigation::control(page));
+    let compact = density.is_compact();
+    let editing = compact && page.instrument.location.open;
+    let mut leading = Vec::new();
+    let mut trailing = Vec::new();
+    let mut overflow = Vec::new();
+    if navigation_active && !editing {
+        leading.push(super::scope_navigation::controls(page));
+        let actions = if compact {
+            &mut overflow
+        } else {
+            &mut trailing
+        };
+        actions.push(super::focus_card::control(page));
+        actions.push(super::focus_card::forme_control(page));
+        actions.push(super::navigation::control(page));
         trailing.push(control(
             "Panes",
             ShellControl {
@@ -88,11 +97,21 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
             },
         ));
     }
+    let location = if compact && !editing {
+        let label = if density == ShellDensity::Tiny {
+            "Search"
+        } else {
+            "Address or search"
+        };
+        control(label, ShellControl::default(), super::location::edit)
+    } else {
+        super::location::view(page)
+    };
     let toolbar = shell_toolbar(
         "Map navigation",
-        if navigation_active {vec![super::scope_navigation::controls(page)]} else {Vec::new()},
+        leading,
         Box::new(
-            el("div", super::location::view(page))
+            el("div", location)
                 .attr("class", "workspace-app-identity")
                 .attr("data-mere-session", product.session.clone()),
         ),
@@ -105,86 +124,93 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
         .unwrap_or("Graphshell")
         .to_owned();
     let bar = title_bar(
-        Box::new(el("span", brand).attr("class", "workspace-brand")),
+        Box::new(
+            el("span", if compact { String::new() } else { brand })
+                .attr("class", "workspace-brand"),
+        ),
         toolbar,
         Box::new(el("div", ())),
         Box::new(el("div", ())),
     );
     let popup = (navigation_active && page.instrument.panes_open).then(|| {
-        Box::new(
-            el(
-                "div",
-                shell_popup(
-                    "Panes",
-                    vec![
-                        super::focus_card::selection_control(page),
-                    control(
-                            "Inspector",
-                            ShellControl {
-                                pressed: Some(page.tools_open()),
-                                ..Default::default()
-                            },
-                            |page| {
-                                page.set_tools(!page.tools_open());
-                                page.instrument.panes_open = false;
-                            },
-                        ),
-                        control(
-                            "Graph controls",
-                            ShellControl {
-                                pressed: Some(page.instrument.graph_controls),
-                                ..Default::default()
-                            },
-                            |page| {
-                                page.instrument.graph_controls = !page.instrument.graph_controls;
-                                page.instrument.panes_open = false;
-                            },
-                        ),
-                        control(
-                            "Document tools",
-                            ShellControl {
-                                pressed: Some(page.instrument.document_controls),
-                                ..Default::default()
-                            },
-                            |page| {
-                                page.instrument.document_controls =
-                                    !page.instrument.document_controls;
-                                page.instrument.panes_open = false;
-                            },
-                        ),
-                        control(
-                            "Read selected",
-                            ShellControl {
-                                disabled: page.shared.canvas.borrow().selected_members().is_empty()
-                                    || page.forme.is_none(),
-                                ..Default::default()
-                            },
-                            |page| {
-                                super::forme::open_selected(page);
-                                page.instrument.panes_open = false;
-                            },
-                        ),
-                        control(
-                            if page.forme.as_ref().is_some_and(|p| p.stage.record.active(turnstone::panes::kind::GRAPH) && p.reading_visible()) {
-                                "Stack Map and Read"
-                            } else {
-                                "Read beside Map"
-                            },
-                            ShellControl { disabled: !super::stage::active(page), ..Default::default() },
-                            |page| {
-                                let split = !page.forme.as_ref().is_some_and(|p| p.stage.record.active(turnstone::panes::kind::GRAPH) && p.reading_visible());
-                                super::stage::arrange_read(page, split);
-                            },
-                        ),
-                        control("All commands…", ShellControl::default(), |page| {
-                            page.instrument.panes_open = false;
-                            super::commands::open_keyboard(page);
-                        }),
-                    ],
-                ),
-            )
-            .attr("class", "workspace-panes"),
-        ) as Child
+        overflow.extend([
+            super::focus_card::selection_control(page),
+            control(
+                "Inspector",
+                ShellControl {
+                    pressed: Some(page.tools_open()),
+                    ..Default::default()
+                },
+                |page| {
+                    page.set_tools(!page.tools_open());
+                    page.instrument.panes_open = false;
+                },
+            ),
+            control(
+                "Graph controls",
+                ShellControl {
+                    pressed: Some(page.instrument.graph_controls),
+                    ..Default::default()
+                },
+                |page| {
+                    page.instrument.graph_controls = !page.instrument.graph_controls;
+                    page.instrument.panes_open = false;
+                },
+            ),
+            control(
+                "Document tools",
+                ShellControl {
+                    pressed: Some(page.instrument.document_controls),
+                    ..Default::default()
+                },
+                |page| {
+                    page.instrument.document_controls = !page.instrument.document_controls;
+                    page.instrument.panes_open = false;
+                },
+            ),
+            control(
+                "Read selected",
+                ShellControl {
+                    disabled: page.shared.canvas.borrow().selected_members().is_empty()
+                        || page.forme.is_none(),
+                    ..Default::default()
+                },
+                |page| {
+                    super::forme::open_selected(page);
+                    page.instrument.panes_open = false;
+                },
+            ),
+            control(
+                if page.forme.as_ref().is_some_and(|p| {
+                    p.stage.record.active(turnstone::panes::kind::GRAPH)
+                        && p.stage.record.active(turnstone::panes::kind::WORKBENCH)
+                }) {
+                    "Stack Map and Read"
+                } else {
+                    "Read beside Map"
+                },
+                ShellControl {
+                    disabled: !super::stage::active(page),
+                    ..Default::default()
+                },
+                |page| {
+                    let split = !page.forme.as_ref().is_some_and(|p| {
+                        p.stage.record.active(turnstone::panes::kind::GRAPH)
+                            && p.stage.record.active(turnstone::panes::kind::WORKBENCH)
+                    });
+                    super::stage::arrange_read(page, split);
+                },
+            ),
+            super::forme::duplicate_control(page),
+            super::forme::save_notice(page),
+            super::detach::button(page),
+            control("All commands…", ShellControl::default(), |page| {
+                page.instrument.panes_open = false;
+                super::commands::open_keyboard(page);
+            }),
+        ]);
+        Box::new(el("div", shell_popup("Panes", overflow)).attr("class", "workspace-panes"))
+            as Child
     });
     Some(Box::new(cambium::on_key(
         el(
@@ -199,10 +225,15 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
         )
         .attr("class", "workspace-shell-header"),
         |page: &mut TreePage, key: cambium::KeyEvent| {
-            if matches!(key.key,cambium::Key::Named(cambium::NamedKey::Escape))
-                && !(page.instrument.panes_open || page.instrument.navigation.open || page.instrument.location.open)
-                && super::focus_card::dismiss(page) {
-                key.prevent_default(); key.stop_propagation(); return;
+            if matches!(key.key, cambium::Key::Named(cambium::NamedKey::Escape))
+                && !(page.instrument.panes_open
+                    || page.instrument.navigation.open
+                    || page.instrument.location.open)
+                && super::focus_card::dismiss(page)
+            {
+                key.prevent_default();
+                key.stop_propagation();
+                return;
             }
             if matches!(key.key, cambium::Key::Named(cambium::NamedKey::Escape))
                 && (page.instrument.panes_open
@@ -321,9 +352,9 @@ pub(super) fn document_rail(page: &TreePage) -> Option<Child> {
                                     ..Default::default()
                                 };
                                 let activate = move |p: &mut TreePage, _| {
-                                    super::forme::activate_from_rail(p, member);
+                                    super::forme::activate_view(p, member);
                                 };
-                                match graph.get_node_by_id(member) {
+                                match graph.get_node_by_id(layout.document_for_view(member)) {
                                     Some((key, node)) => {
                                         let title = graph.node_display_label(key);
                                         cambium::shell_face_control(

@@ -156,16 +156,33 @@ pub(crate) fn place_reading_workbench(
     geom: Option<&TreeGeometry>,
     area: Rect,
 ) -> WorkbenchTiling {
-    let mut tiling = place_workbench_at(geom, area, app.shell_chrome_config().layout.document_tabs);
     let scale = app.pane_layout_scale(pane);
+    let area = if app.reading.workbench_notice.is_some() {
+        let notice = (32.0 * scale).min(area.h);
+        Rect::new(area.x, area.y + notice, area.w, area.h - notice)
+    } else {
+        area
+    };
+    let constrained = geom.and_then(|tree| {
+        crate::panes::compact_reading(
+            tree,
+            app.reading.active.get(&pane).map(|t| t.id()),
+            (area.w, area.h),
+            scale * app.shell_chrome_config().appearance.zoom(),
+            app.project.pane_minimums(),
+        )
+    });
+    let mut tiling = place_workbench_at(
+        constrained.as_ref().or(geom),
+        area,
+        app.shell_chrome_config().layout.document_tabs,
+    );
     for cell in &mut tiling.cells {
         cell.chrome_scale = scale;
         cell.tab_policy = cambium::TabStripPolicy::Multiple;
-        let ui = cell.active_member().and_then(|member| {
-            app.reading
-                .find
-                .get(&crate::reading_view::ReadTarget { pane, member })
-        });
+        let ui = cell
+            .active_member()
+            .and_then(|member| app.reading.find.get(&app.read_target(pane, member)));
         let width = cell.stack_body().w / scale;
         let header = if width >= 240.0 { 32.0 } else { 64.0 };
         let appearance = if ui.is_some_and(|ui| ui.appearance_open) {

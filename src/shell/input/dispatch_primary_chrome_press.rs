@@ -37,6 +37,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
             crate::panes::PaneKindId::new(crate::panes::kind::RESOURCE_NEIGHBORHOOD),
         ),
         crate::chrome_view::ChromeIntent::ReadMember(member) => Action::ReadGraphMember(member),
+        crate::chrome_view::ChromeIntent::ActivateView(view) => Action::WorkbenchActivate(view),
         crate::chrome_view::ChromeIntent::NavigateRelationship(target) => {
             Action::NavigateRelationship(target)
         },

@@ -27,6 +27,7 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
@@ -45,6 +46,8 @@ incipit = { workspace = true, features = ["application", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+mere-view = { workspace = true, features = ["subgraph"] }
+cartography = { workspace = true, features = ["canvas"] }
 uuid = { version = "1", features = ["js", "serde", "v4"] }
 graphshell-host = { workspace = true, features = ["link-inspection"] }
 
@@ -150,7 +153,6 @@ genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "
 registry = { package = "mere-registry", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["diagnostics", "ux-lint"] }
 cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
 winit = ">=0.31.0-beta.5"
 image = { version = "0.25", default-features = false, features = ["avif", "bmp", "gif", "ico", "jpeg", "png", "webp"] }

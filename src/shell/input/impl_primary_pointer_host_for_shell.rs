@@ -18,6 +18,7 @@ impl PrimaryPointerHost for Shell {
         self.sync_content_placements();
     }
     fn pointer_content_focus(&mut self, appearance: crate::surface::SurfaceId) {
+        self.app.remember_focused_reading();
         self.content_input(
             appearance,
             pelt_core::PeltInput::Session(inker::SessionInput::Focus(true)),

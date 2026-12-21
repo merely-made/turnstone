@@ -182,7 +182,8 @@ impl App {
             .pending
             .is_some()
             .then(|| std::mem::take(&mut self.reading.scope));
-        self.reading = crate::reading_view::ReadingState::load(&sdir);
+        self.reading =
+            crate::reading_view::ReadingState::load_with_limits(&sdir, self.project.forme_limits());
         if let Some(scope) = pending_scope {
             self.reading.scope = scope;
         }
@@ -311,8 +312,32 @@ impl App {
             .map(|(_, n)| n.id)
             .collect();
         let primary_graph_pane = self.default_graph_pane();
-        if let Some(workbench) = self.workbench_for_pane_mut(primary_graph_pane) {
-            *workbench = session::load_workbench(&sdir, &present);
+        match session::load_workbench(&sdir, &present, self.project.forme_limits()) {
+            Ok(layout) => {
+                if let Some(workbench) = self.workbench_for_pane_mut(primary_graph_pane) {
+                    *workbench = layout;
+                }
+                let active: Vec<_> = self.reading.active.values().copied().collect();
+                for target in active {
+                    let valid = if target.detached {
+                        self.pane_content(target.pane) == Some(&PaneContent::Tile(target.member))
+                    } else {
+                        self.workbench_for_pane(target.pane).is_some_and(|w| {
+                            w.has_tile(target.id())
+                                && w.document_for_view(target.id()) == target.member
+                        })
+                    };
+                    if valid {
+                        self.publish_member_context(target.pane, Some(target.member));
+                    } else {
+                        self.reading.active.remove(&target.pane);
+                    }
+                }
+            },
+            Err(reason) => {
+                self.reading.workbench_error = Some(reason.clone());
+                self.refuse_workbench(reason);
+            },
         }
         self.history = backstep::nav::History::new(
             self.graph_runtimes

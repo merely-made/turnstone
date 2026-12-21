@@ -26,7 +26,7 @@ fn closing_a_background_tab_uses_its_own_target_and_never_starts_a_drag() {
     assert!(pane.click(x, y, 800, 600).is_empty());
     let actions = pane.take_read_actions();
     assert!(
-        matches!(actions.as_slice(),[Action::Reading(crate::reading_view::ReadAction::Close(crate::reading_view::ReadTarget {pane,member}))] if *pane==owner && *member==a)
+        matches!(actions.as_slice(),[Action::Reading(crate::reading_view::ReadAction::Close(crate::reading_view::ReadTarget {pane,member, ..}))] if *pane==owner && *member==a)
     );
     for action in actions {
         app.update(action);
@@ -105,10 +105,7 @@ fn native_read_toolbar_routes_controls_outside_its_document_hole() {
     assert!(!cell.body().contains(point.0, point.1));
     let target = cell
         .active_member()
-        .map(|member| crate::reading_view::ReadTarget {
-            pane: pane_id,
-            member,
-        })
+        .map(|member| crate::reading_view::ReadTarget::primary(pane_id, member))
         .unwrap();
     pane.click(point.0, point.1, 1200, 800);
     let actions = pane.take_read_actions();

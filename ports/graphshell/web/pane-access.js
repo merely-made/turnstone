@@ -1,0 +1,94 @@
+const region = '[data-cambium-mirror] [data-node][aria-label="Detached pane"]';
+const attributes = ["role", "aria-label", "aria-description", "aria-selected", "aria-checked",
+  "aria-expanded", "aria-disabled", "aria-pressed", "aria-level", "aria-valuenow",
+  "aria-valuetext", "aria-valuemin", "aria-valuemax", "aria-multiline", "tabindex"];
+
+function project(element) {
+  const attrs = Object.fromEntries(attributes
+    .filter(name => element.hasAttribute(name)).map(name => [name, element.getAttribute(name)]));
+  const text = element.firstChild?.nodeType === 3 ? element.firstChild.textContent : "";
+  return { id: element.dataset.node, attrs, text, children: Array.from(element.children, project) };
+}
+
+export function paneAccess(root) {
+  let current;
+  let last;
+  let version = 0;
+  const observer = new MutationObserver(() => { last = undefined; });
+  return {
+    update(send) {
+      if (!current?.isConnected) {
+        current = root.querySelector(region);
+        observer.disconnect();
+        if (!current) return;
+        observer.observe(current, { attributes: true, attributeFilter: attributes, childList: true,
+          characterData: true, subtree: true });
+        last = undefined;
+      }
+      if (!last) {
+        last = project(current);
+        send("access", { version: ++version, nodes: last.children });
+      }
+    },
+    act(input) {
+      if (!current?.isConnected || version !== input.version || !last || observer.takeRecords().length) {
+        last = undefined;
+        return false;
+      }
+      const element = current.querySelector('[data-node="' + input.node + '"]');
+      if (!element || element.getAttribute("aria-disabled") === "true") return false;
+      if (input.action === "focus") {
+        element.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      } else {
+        element.click();
+      }
+      return true;
+    },
+    stop() { observer.disconnect(); },
+  };
+}
+
+export function paneControls(root, send) {
+  const elements = new Map();
+  let version = 0;
+  function activate(event) {
+    const node = event.target.dataset.node;
+    if (event.isTrusted && elements.has(node)) {
+      send({ type: "access", node, version, action: event.type === "click" ? "click" : "focus" });
+    }
+  }
+  for (const type of ["click", "focusin"]) root.addEventListener(type, activate);
+  return ({ nodes, version: next }) => {
+    if (next <= version) return;
+    version = next;
+    const live = new Set();
+    function sync(parent, items) {
+      let index = 0;
+      for (const { id, attrs, text, children } of items) {
+        live.add(id);
+        let element = elements.get(id);
+        if (!element) {
+          element = document.createElement("div");
+          element.dataset.node = id;
+          element.append(document.createTextNode(""));
+          elements.set(id, element);
+        }
+        for (const name of attributes) {
+          if (Object.hasOwn(attrs, name)) element.setAttribute(name, name === "tabindex" ? "0" : attrs[name]);
+          else element.removeAttribute(name);
+        }
+        if (element.firstChild.data !== text) element.firstChild.data = text;
+        if (parent.children[index] !== element) parent.insertBefore(element, parent.children[index] ?? null);
+        index++;
+        sync(element, children);
+      }
+    }
+    sync(root, nodes);
+    for (const [id, element] of elements) {
+      if (!live.has(id)) {
+        elements.delete(id);
+        element.remove();
+      }
+    }
+  };
+}

@@ -65,4 +65,4 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
 }
 
 mod subgraphs;
-pub(crate) use subgraphs::SubgraphIndex;
+pub(crate) use crate::panes::roster::SubgraphIndex;

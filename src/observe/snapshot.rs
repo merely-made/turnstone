@@ -88,6 +88,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             .cells
             .iter()
             .filter_map(|cell| cell.active_member())
+            .map(|view| app.active_workbench().unwrap().document_for_view(view))
             .collect()
         })
         .unwrap_or_default();

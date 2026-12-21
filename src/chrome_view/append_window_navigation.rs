@@ -160,7 +160,7 @@ pub(super) fn append_window_navigation(
                                 .map(|(member, title, active)| {
                                     selected_button(
                                         title,
-                                        ChromeIntent::ReadMember(*member),
+                                        ChromeIntent::ActivateView(*member),
                                         *active,
                                     )
                                 })

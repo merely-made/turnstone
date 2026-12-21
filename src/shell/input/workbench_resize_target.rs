@@ -11,7 +11,7 @@ pub(super) fn workbench_resize_target(
     crate::workbench_tiling::WbDivider,
     (f32, f32),
 )> {
-    use crate::surface::{SurfaceId, SurfaceKind};
+    use crate::surface::SurfaceKind;
     let hit = hit?;
     plan.iter().rev().find_map(|surface| {
         let SurfaceKind::Pane(pane) = surface.kind else {
@@ -27,11 +27,7 @@ pub(super) fn workbench_resize_target(
         let owned = match hit.kind {
             SurfaceKind::Pane(id) => id == pane,
             SurfaceKind::Content(node) => {
-                hit.id
-                    == SurfaceId::content_appearance(
-                        node,
-                        crate::surface::appearance::workbench_appearance_role(pane, node),
-                    )
+                app.read_target_for_appearance(pane, node, hit.id).is_some()
             },
             _ => false,
         };
@@ -39,10 +35,11 @@ pub(super) fn workbench_resize_target(
             return None;
         }
         let geom = app.workbench_for_pane(pane)?.to_arrangement().1;
-        let tiling = crate::workbench_tiling::place_workbench_at(
+        let tiling = crate::workbench_tiling::place_reading_workbench(
+            app,
+            pane,
             geom.as_ref(),
             Rect::new(0.0, 0.0, surface.rect.w, surface.rect.h),
-            app.shell_chrome_config().layout.document_tabs,
         );
         let divider = tiling
             .divider_at(x - surface.rect.x, y - surface.rect.y)?

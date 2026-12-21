@@ -324,8 +324,7 @@ impl App {
             if self.graph_views.forme_scope(pane) == Some(id) {
                 let members = self
                     .scope_forme_reader(&place)
-                    .and_then(|p| self.workbench_for_pane(p))
-                    .map(|w| w.open_members())
+                    .map(|p| self.workbench_documents(p))
                     .unwrap_or_default();
                 self.graph_views.set_forme_scope(pane, id, members);
             }

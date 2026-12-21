@@ -72,6 +72,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SetChromeLayout(_)
         | TearOutTile { .. }
         | WorkbenchActivate(_)
+        | DuplicateView
         | CloseWorkbenchTile
         | ReopenClosedReading
         | NewTile
@@ -389,6 +390,7 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
             member: member(payload)?,
         },
         "workbench-activate" => Action::WorkbenchActivate(member(payload)?),
+        "duplicate-view" => Action::DuplicateView,
         "close-workbench-tile" => Action::CloseWorkbenchTile,
         "reopen-closed-reading" => Action::ReopenClosedReading,
         "new-tile" => Action::NewTile,

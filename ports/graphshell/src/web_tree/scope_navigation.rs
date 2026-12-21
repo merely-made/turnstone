@@ -110,7 +110,11 @@ pub(super) fn initialize(page: &mut TreePage) {
             }
             let restored_layout = page.forme.as_ref().and_then(|pane| {
                 let key = pane.stage.key.as_ref()?;
-                pane.model().preferences.workspaces.contains_key(key).then(|| pane.stage.record.clone())
+                pane.model()
+                    .preferences
+                    .workspaces
+                    .contains_key(key)
+                    .then(|| pane.stage.record.clone())
             });
             page.instrument.scope.restoring = true;
             apply(page, &visit);
@@ -146,6 +150,16 @@ pub(super) fn record_reading(page: &mut TreePage, member: Uuid) {
     page.instrument.scope.navigation.visit(visit);
     page.instrument.scope.dirty = true;
 }
+pub(super) fn copy_scope(page: &TreePage) -> Navigation {
+    page.instrument.scope.navigation.clone()
+}
+
+pub(super) fn adopt_reading_scope(page: &mut TreePage) {
+    if let Some(pane) = &page.forme {
+        page.instrument.scope.navigation = pane.model().preferences.scope_navigation.clone();
+    }
+}
+
 pub(super) fn capture_origin(page: &mut TreePage) {
     if page.instrument.scope.restoring {
         return;
@@ -184,7 +198,7 @@ pub(super) fn label(page: &TreePage, place: &ScopePlace<Uuid, Uuid>) -> String {
             .and_then(|id| {
                 canvas
                     .graph()
-                    .get_node_by_id(id)
+                    .get_node_by_id(super::forme::document(page, id))
                     .map(|(key, _)| canvas.graph().node_display_label(key))
             })
             .unwrap_or_else(|| "document".into())
@@ -201,8 +215,12 @@ pub(super) fn controls(page: &TreePage) -> Child {
     let nav = &page.instrument.scope.navigation;
     let place = place(page);
     let snapshot = ScopeControls {
-        back: nav.destination(false).map(|v| HistoryTarget::Trail(label(page, &v.place))),
-        forward: nav.destination(true).map(|v| HistoryTarget::Trail(label(page, &v.place))),
+        back: nav
+            .destination(false)
+            .map(|v| HistoryTarget::Trail(label(page, &v.place))),
+        forward: nav
+            .destination(true)
+            .map(|v| HistoryTarget::Trail(label(page, &v.place))),
         up: place.as_ref().and_then(|p| p.up()).map(|p| label(page, &p)),
         down: place
             .as_ref()
@@ -251,11 +269,7 @@ pub(super) fn command(page: &mut TreePage, command: ScopeCommand) {
         return;
     }
     initialize(page);
-    if page
-        .forme
-        .as_ref()
-        .is_none_or(|p| p.saving || p.retry.is_some())
-    {
+    if page.forme.as_ref().is_none_or(|p| !p.available()) {
         if page.instrument.scope.pending.len() < 32 {
             page.instrument.scope.pending.push_back(command);
         }
@@ -327,7 +341,7 @@ fn apply(page: &mut TreePage, visit: &Visit) -> bool {
         .borrow()
         .graph()
         .nodes()
-        .any(|(_, n)| Some(n.id) == p.focus)
+        .any(|(_, n)| Some(n.id) == p.focus.map(|m| super::forme::document(page, m)))
         && p.focus.is_some()
     {
         return false;
@@ -352,7 +366,18 @@ fn apply(page: &mut TreePage, visit: &Visit) -> bool {
         let Some(member) = p.focus else {
             return false;
         };
-        super::forme::read_related(page, member);
+        if page
+            .forme
+            .as_ref()
+            .is_some_and(|p| p.model().members().contains(&member))
+        {
+            super::forme::edit(page, None, true, |w, g| w.open_view(member, g));
+            if let Some(pane) = &mut page.forme {
+                pane.show_reading(true);
+            }
+        } else {
+            super::forme::read_related(page, member);
+        }
         if let Some(anchor) = visit.anchor.clone().or_else(|| {
             page.forme
                 .as_ref()
@@ -366,16 +391,21 @@ fn apply(page: &mut TreePage, visit: &Visit) -> bool {
         }
         let mut canvas = page.shared.canvas.borrow_mut();
         if matches!(p.level, ScopeLevel::Forme(_)) {
-            let members = page.forme.as_ref().unwrap().current().members();
+            let members = super::forme::documents(page.forme.as_ref().unwrap().current());
             canvas.scope_to_exact_members(members);
         } else if p.level == ScopeLevel::Neighborhood {
-            let Some(root) = p.root.or(p.focus) else {
+            let Some(root) = p
+                .root
+                .or(p.focus)
+                .map(|id| super::forme::document(page, id))
+            else {
                 return false;
             };
             if canvas.graph().get_node_by_id(root).is_none() {
                 return false;
             }
-            let Some(members) = incipit::navigation::neighborhood_members(canvas.graph(), root) else {
+            let Some(members) = incipit::navigation::neighborhood_members(canvas.graph(), root)
+            else {
                 return false;
             };
             canvas.scope_to_exact_members(members);
@@ -383,7 +413,7 @@ fn apply(page: &mut TreePage, visit: &Visit) -> bool {
             canvas.clear_scope();
         }
         if let Some(member) = p.focus {
-            canvas.select_member(member);
+            canvas.select_member(super::forme::document(page, member));
         }
         if let Some(camera) = visit.camera {
             canvas.set_camera(cartography::canvas::CameraView {
@@ -409,7 +439,7 @@ pub(super) fn refresh(page: &TreePage) {
             .as_ref()
             .filter(|p| p.current().document.id.as_uuid() == id)
         {
-            let members = pane.current().members();
+            let members = super::forme::documents(pane.current());
             let mut canvas = page.shared.canvas.borrow_mut();
             let exact = members.iter().copied().collect();
             if canvas.scope_members().as_ref() != Some(&exact) {
@@ -437,32 +467,25 @@ pub(super) fn refresh(page: &TreePage) {
 pub(super) fn needs_poll(page: &TreePage) -> bool {
     owner(page).is_some()
         && (page.instrument.scope.owner != owner(page)
-            || page
-                .forme
-                .as_ref()
-                .is_some_and(|p| !p.saving && p.retry.is_none())
+            || page.forme.as_ref().is_some_and(|p| p.available())
                 && (page.instrument.scope.dirty
                     || !page.instrument.scope.pending.is_empty()
                     || !page.instrument.scope.pending_closes.is_empty()))
 }
 pub(super) fn poll(page: &mut TreePage) {
     initialize(page);
-    if page
-        .forme
-        .as_ref()
-        .is_none_or(|p| p.saving || p.retry.is_some())
-    {
+    if page.forme.as_ref().is_none_or(|p| !p.available()) {
         return;
     }
     if let Some(command) = page.instrument.scope.pending.pop_front() {
         self::command(page, command);
     }
-    if page.forme.as_ref().is_some_and(|p| !p.saving)
+    if page.forme.as_ref().is_some_and(|p| p.available())
         && let Some(member) = page.instrument.scope.pending_closes.pop_front()
     {
         super::forme::close_reading(page, member);
     }
-    if page.instrument.scope.dirty && page.forme.as_ref().is_some_and(|p| !p.saving) {
+    if page.instrument.scope.dirty && page.forme.as_ref().is_some_and(|p| p.available()) {
         let nav = page.instrument.scope.navigation.clone();
         let pane = page.forme.as_mut().unwrap();
         let update = pane.session.preferences_update(false, |preferences| {

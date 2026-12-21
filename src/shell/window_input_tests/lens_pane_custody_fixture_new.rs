@@ -10,7 +10,26 @@ impl LensPaneCustodyFixture {
             content.app.update(crate::action::Action::SummonPane(
                 crate::panes::PaneKindId::new(crate::panes::kind::ROSTER),
             ));
+            if extra_lens_pane {
+                let constrained = content.plan();
+                assert_eq!(
+                    constrained
+                        .iter()
+                        .filter(|s| matches!(s.kind, SurfaceKind::Content(_)))
+                        .count(),
+                    1
+                );
+                content.app.viewport = (2560., 1440.);
+                content.sync(true);
+            }
             let plan = content.plan();
+            assert_eq!(
+                plan.iter()
+                    .filter(|s| matches!(s.kind, SurfaceKind::Content(_)))
+                    .count(),
+                content.nodes.len(),
+                "Lens after adding Roster: {plan:?}"
+            );
             content.surfaces = content.nodes.map(|node| {
                 *plan
                     .iter()

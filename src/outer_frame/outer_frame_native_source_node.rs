@@ -179,6 +179,9 @@ impl OuterFrame {
         if x < 0.0 || y < 0.0 || x >= self.size.0 as f32 || y >= self.size.1 as f32 {
             return Some(DropTarget::Outside);
         }
+        if self.compact {
+            return None;
+        }
         let hit = self.layout.borrow_mut().hit_test(
             &mut self.controls.dom.borrow_mut(),
             &self.sheet,

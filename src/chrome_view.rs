@@ -32,6 +32,7 @@ pub enum ChromeIntent {
     ResourceNeighborhood,
     Downloads,
     ReadMember(uuid::Uuid),
+    ActivateView(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),
     RevealRelationship(crate::relationship_navigation::RelationshipTarget),
     EditRelationship(crate::relationship_navigation::RelationshipEdit),

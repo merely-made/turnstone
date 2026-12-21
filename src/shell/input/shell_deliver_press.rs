@@ -392,7 +392,7 @@ impl Shell {
                                         self.wb_divider_drag = Some((div, (rect.x, rect.y)));
                                     } else if let Some(member) = pane.tab_at(lx, ly, rw, rh) {
                                         self.app.focus = crate::surface::FocusTarget::Pane(id);
-                                        self.app.publish_member_context(id, Some(member));
+                                        self.app.remember_reading(self.app.read_target(id, member));
                                         self.wb_tab_drag = Some((id, member));
                                     } else {
                                         let member = pane
@@ -402,7 +402,9 @@ impl Shell {
                                         if !pane.is_close_at(lx, ly) {
                                             self.app.focus = crate::surface::FocusTarget::Pane(id);
                                             self.app.active_pane = Some(id);
-                                            self.app.publish_member_context(id, member);
+                                            if let Some(view) = member {
+                                                self.app.remember_reading(self.app.read_target(id, view));
+                                            }
                                         }
                                         let actions = self.pane_click_actions(
                                             id,

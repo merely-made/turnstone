@@ -3,19 +3,16 @@ use super::*;
 pub fn load_workbench(
     data_root: &Path,
     present: &std::collections::HashSet<uuid::Uuid>,
-) -> platen::Workbench {
+    limits: platen::FormeLimits,
+) -> Result<platen::Workbench, String> {
     let path = data_root.join(WORKBENCH_FILE);
-    let Ok(json) = std::fs::read_to_string(&path) else {
-        return platen::Workbench::new();
+    let json = match std::fs::read_to_string(&path) {
+        Ok(json) => json,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(platen::Workbench::new());
+        },
+        Err(error) => return Err(format!("{}: {error}", path.display())),
     };
-    match platen::Workbench::from_persisted_json(&json, present) {
-        Some(wb) => {
-            tracing::info!(path = ?path, tiles = wb.tile_count(), "workbench tiling restored");
-            wb
-        },
-        None => {
-            tracing::warn!(path = ?path, "failed to parse the workbench sidecar; starting empty");
-            platen::Workbench::new()
-        },
-    }
+    platen::Workbench::from_persisted_json_with_limits(&json, present, limits)
+        .map_err(|reason| format!("Reading layout preserved at {}: {reason}", path.display()))
 }

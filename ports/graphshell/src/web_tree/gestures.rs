@@ -25,6 +25,7 @@ pub(super) fn requested_wheel(root: &Element) -> Result<WheelMode, String> {
 pub(super) struct Gestures {
     right: Option<i32>,
     pub(super) graph: Option<Rect>,
+    pub(super) graph_in_viewport: bool,
     pub(super) overlays: Vec<Rect>,
     touches: Vec<i32>,
     withheld: HashSet<i32>,
@@ -386,6 +387,12 @@ pub(super) fn install(
             let alive = alive.clone();
             let closure = Closure::<dyn FnMut($ty)>::new(move |event: $ty| {
                 if !alive.get() {
+                    return;
+                }
+                let in_viewport = event.target()
+                    .and_then(|target| target.dyn_into::<Element>().ok())
+                    .is_some_and(|node| node.has_attribute("data-turnstone-viewport"));
+                if listeners.shared.gestures.borrow().graph_in_viewport != in_viewport {
                     return;
                 }
                 super::lane::overlay_observation::before_event(&listeners.shared, event.as_ref());

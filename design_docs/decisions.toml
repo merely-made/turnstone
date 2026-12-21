@@ -622,6 +622,62 @@ summary = "Project constrained layouts using declared pane minimums and personal
 draws_on = ["graphshell-synthesis D72"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D77"]
+title = "Resolve repeated opens within the workbench (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Resolve repeated opens within the workbench"
+draws_on = ["graphshell-synthesis D70"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D78"]
+title = "Place a duplicate next to its source (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Place a duplicate next to its source"
+draws_on = ["graphshell-synthesis D70"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D79"]
+title = "The open limit counts showings (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "The open limit counts showings"
+draws_on = ["graphshell-synthesis D73"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D80"]
+title = "Include the drawer in constrained switching (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Include the drawer in constrained switching"
+draws_on = ["graphshell-synthesis D72"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D81"]
+title = "Present a detached pane in its own Cambium viewport (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Present a detached pane in its own Cambium viewport"
+draws_on = ["graphshell-synthesis D71"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D82"]
+title = "Duplicate the current passage and navigation history (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Duplicate the current passage and navigation history"
+draws_on = ["graphshell-synthesis D70"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D83"]
+title = "Keep personal minimums outside the authored project (Mark, 2026-12-21)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Keep personal minimums outside the authored project"
+draws_on = ["graphshell-synthesis D76"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

@@ -30,7 +30,7 @@ fn reader_panes(app: &App, node: Uuid, graph: crate::panes::GraphId) -> Vec<crat
                 && match content {
                     crate::panes::PaneContent::Workbench => app
                         .workbench_for_pane(pane)
-                        .is_some_and(|workbench| workbench.has_tile(node)),
+                        .is_some_and(|workbench| workbench.view_for_document(node).is_some()),
                     crate::panes::PaneContent::Tile(member) => *member == node,
                     _ => false,
                 })

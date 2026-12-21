@@ -73,7 +73,7 @@ impl App {
         self.pane_content(reader) == Some(&PaneContent::Workbench)
             && self.graph_for_pane(reader) == Some(place.graph)
             && self.workbench_for_pane(reader).is_some_and(|w| {
-                place.level != ScopeLevel::Document || place.focus.is_some_and(|m| w.has_tile(m))
+                place.level != ScopeLevel::Document || place.focus.is_some_and(|m| w.view_for_document(m).is_some())
             })
             && place.trail().iter().all(|p| {
                 if let ScopeLevel::Forme(id) = p.level {
@@ -83,6 +83,15 @@ impl App {
                     true
                 }
             })
+    }
+
+    pub(crate) fn workbench_documents(&self, reader: PaneId) -> Vec<Uuid> {
+        let Some(workbench) = self.workbench_for_pane(reader) else { return Vec::new() };
+        let mut seen = std::collections::HashSet::new();
+        workbench.open_members().into_iter()
+            .map(|view| workbench.document_for_view(view))
+            .filter(|&member| seen.insert(member))
+            .collect()
     }
 
     fn forme_preview_tree(&self, reader: PaneId) -> Option<(workbench::TileTree, Vec<Uuid>)> {
@@ -95,7 +104,7 @@ impl App {
         let tree = workbench.to_tile_tree(|member| workbench::Tile {
             id: workbench::TileId(members.iter().position(|m| *m == member).unwrap() as u64),
             title: graph
-                .get_node_by_id(member)
+                .get_node_by_id(workbench.document_for_view(member))
                 .map(|(k, _)| graph.node_display_label(k))
                 .unwrap_or_else(|| "Unavailable access".into()),
             content: workbench::ContentSource::Open {
@@ -119,6 +128,7 @@ impl App {
             members
                 .get(tile.id.0 as usize)
                 .copied()
+                .map(|id| self.read_target(reader, id).member)
                 .filter(|id| graph.get_node_by_id(*id).is_some())
                 .map(|id| cambium::FormeSwatchTile {
                     id,
@@ -248,24 +258,23 @@ impl App {
                 crate::panes::SourceSelector::Graph,
             )
             .and_then(|c| c.member)
-            .filter(|m| members.contains(m));
+            .filter(|m| members.iter().any(|id| self.read_target(reader, *id).member == *m));
         let swatch = cambium::FormeSwatch::from_tree("Reading layout".into(), &tree, |tile| {
-            let member = members.get(tile.id.0 as usize).copied()?;
+            let view = members.get(tile.id.0 as usize).copied()?;
+            let target = self.read_target(reader, view);
+            let member = target.member;
             let (_, node) = graph.get_node_by_id(member)?;
             let passage = self
                 .reading
                 .anchors
-                .get(&crate::reading_view::ReadTarget {
-                    pane: reader,
-                    member,
-                })
+                .get(&target)
                 .filter(|a| a.source == node.url())
                 .map(|a| a.exact.clone());
             Some(cambium::FormeSwatchTile {
                 id: member,
                 title: tile.title.clone(),
                 passage,
-                focused: focused == Some(member),
+                focused: self.active_tile(reader) == Some(view),
             })
         });
         let mut context = ScopePlace {

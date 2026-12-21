@@ -142,6 +142,7 @@ impl Shell {
         let frame = frames
             .entry(slot)
             .or_insert_with(|| crate::outer_frame::OuterFrame::new(self.renderers.dom.clone()));
+        frame.set_minimums(self.app.project.pane_minimums());
         frame.set_main_view_switch(slot == 0);
         frame.set_layout_scale(self.app.shell_chrome_config().layout_scale(slot));
         frame.set_workspace_area(crate::chrome_view::workspace_area_for_window(

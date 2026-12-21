@@ -1,10 +1,17 @@
 use super::*;
 
 pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
-    if state.cells.is_empty() {
+    if state.cells.is_empty() && state.notice.is_none() {
         return crate::panes::empty_read("Open in tile");
     }
     let mut children: Vec<WbView> = Vec::new();
+    if let Some(notice) = &state.notice {
+        children.push(Box::new(placed_with(
+            Placement::new(0., 0.),
+            format!("width:{}px;height:32px;overflow:auto;", state.viewport_w),
+            el::<_, WorkbenchState, ()>("div", notice.clone()).attr("role", "alert"),
+        )));
+    }
     for (i, cell) in state.cells.iter().enumerate() {
         let items: Vec<_> = cell
             .labels
@@ -12,16 +19,7 @@ pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
             .zip(&cell.members)
             .map(|(label, member)| TabItem::new(label).with_key(member.to_string()))
             .collect();
-        let targets: Vec<_> = cell
-            .members
-            .iter()
-            .filter_map(|member| {
-                cell.target.map(|target| crate::reading_view::ReadTarget {
-                    pane: target.pane,
-                    member: *member,
-                })
-            })
-            .collect();
+        let targets = cell.targets.clone();
         let strip = tab_bar_view(
             TabBar::new(&items, cell.strip.selected)
                 .with_label("Reading documents")
@@ -50,9 +48,9 @@ pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
             )
             .attr(
                 "data-native-node",
-                cell.members
+                cell.targets
                     .get(cell.strip.selected)
-                    .map(Uuid::to_string)
+                    .map(|target| target.member.to_string())
                     .unwrap_or_default(),
             )
             .attr("style", format!("height: {body_h}px;"));

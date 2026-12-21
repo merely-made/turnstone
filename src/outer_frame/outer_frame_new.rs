@@ -34,6 +34,8 @@ impl OuterFrame {
             workspace_root,
             workspace_area: None,
             main_view_switch: true,
+            compact: false,
+            minimums: Default::default(),
             scrolls: Vec::new(),
             body_focus: None,
             controls,

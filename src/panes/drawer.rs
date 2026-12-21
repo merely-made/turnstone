@@ -25,6 +25,19 @@ fn style(dom: &mut ScriptedDom, node: NodeId, value: &str) {
     }
 }
 
+pub(super) fn is_drawer(tree: &TileTree, frame: &OuterWorkspace) -> bool {
+    let TileTree::Stack(stack) = tree else {
+        return false;
+    };
+    !stack.tabs.is_empty()
+        && stack.tabs.iter().all(|tile| {
+            frame
+                .panes
+                .get(&tile.id.0)
+                .is_some_and(|(pane, _)| is_utility_drawer_kind(pane.kind_id().as_str()))
+        })
+}
+
 pub fn project(
     dom: &mut ScriptedDom,
     root: NodeId,
@@ -63,17 +76,7 @@ pub fn project(
         if index == 0 || index + 1 != children.len() {
             continue;
         }
-        let TileTree::Stack(stack) = &children[index].tree else {
-            continue;
-        };
-        if stack.tabs.is_empty()
-            || !stack.tabs.iter().all(|tile| {
-                frame
-                    .panes
-                    .get(&tile.id.0)
-                    .is_some_and(|(pane, _)| is_utility_drawer_kind(pane.kind_id().as_str()))
-            })
-        {
+        if !is_drawer(&children[index].tree, frame) {
             continue;
         }
         let Some(branch) = dom.parent(node).and_then(|stack| dom.parent(stack)) else {

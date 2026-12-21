@@ -21,9 +21,7 @@ impl Selection {
                 | PaneRenderer::Overmap
                 | PaneRenderer::Arrange => true,
                 #[cfg(not(target_arch = "wasm32"))]
-                PaneRenderer::Comms
-                | PaneRenderer::Trail
-                | PaneRenderer::Settings => true,
+                PaneRenderer::Comms | PaneRenderer::Trail | PaneRenderer::Settings => true,
                 _ => false,
             };
             supported.then_some(pane.id.as_ref())
@@ -56,7 +54,7 @@ impl Selection {
         })
     }
 
-    fn check(&self, name: &str) -> Result<(Prepared, bool), Refusal> {
+    fn check(&self, name: &str) -> Result<(Prepared, bool, super::workspace::Placement), Refusal> {
         let entry = self.definition.prepare(name, &self.inventory)?;
         let workspace = entry.workspace();
         if !matches!(workspace.root.as_str(), kind::GRAPH | kind::WORKBENCH) {
@@ -74,7 +72,8 @@ impl Selection {
             .get("activity_rail")
             .and_then(|value| value.parse::<bool>().ok())
             .ok_or_else(|| Refusal::Invalid("activity_rail".into()))?;
-        Ok((entry, activity_rail))
+        let placement = super::workspace::Placement::parse(&workspace.settings)?;
+        Ok((entry, activity_rail, placement))
     }
 
     pub fn inspect(&self, selected: &str) -> String {
@@ -120,8 +119,9 @@ impl Selection {
                 workspace.tools.join(", ")
             );
             match self.check(name) {
-                Ok((prepared, rail)) => {
+                Ok((prepared, rail, placement)) => {
                     let _ = writeln!(report, "    ready, activity_rail={rail}");
+                    let _ = writeln!(report, "    {}", placement.describe());
                     for error in prepared.missing_tools() {
                         let _ = writeln!(report, "    optional tool: {error}");
                     }
@@ -138,8 +138,9 @@ impl Selection {
     }
 
     pub fn prepare(self, name: &str) -> Result<Application, Refusal> {
-        let (entry, activity_rail) = self.check(name)?;
+        let (entry, activity_rail, placement) = self.check(name)?;
         Ok(Application {
+            sizing: None,
             activation: Arc::new(Activation {
                 id: self.definition.id,
                 revision: self.definition.revision,
@@ -147,6 +148,7 @@ impl Selection {
                 workspace: self.definition.entries[name].workspace.clone(),
                 inventory: self.inventory,
                 entry,
+                placement,
                 started: AtomicBool::new(false),
             }),
             activity_rail,

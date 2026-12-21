@@ -182,7 +182,12 @@ impl App {
             );
         }
         for runtime in self.forme_runtimes.iter_mut() {
-            runtime.workbench.close_tile(member);
+            let w = &mut runtime.workbench;
+            for view in w.open_members() {
+                if w.document_for_view(view) == member {
+                    w.close_tile(view);
+                }
+            }
         }
         self.content.forget_node(member);
         self.events.push(AppEvent::NodeRemoved(record.url.clone()));

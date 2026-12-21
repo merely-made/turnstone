@@ -362,12 +362,12 @@ fn workbench_persists_and_restores_pruned() {
     wb.ensure_tiled();
     wb.open_tile(a);
     wb.open_tile(b);
-    crate::session::save_workbench(&dir, &wb);
+    crate::session::save_workbench(&dir, &wb, Default::default()).unwrap();
     let present: std::collections::HashSet<_> = [a, b].into_iter().collect();
-    let restored = crate::session::load_workbench(&dir, &present);
+    let restored = crate::session::load_workbench(&dir, &present, Default::default()).unwrap();
     assert_eq!(restored.tile_count(), 2);
     let present: std::collections::HashSet<_> = [a].into_iter().collect();
-    let restored = crate::session::load_workbench(&dir, &present);
+    let restored = crate::session::load_workbench(&dir, &present, Default::default()).unwrap();
     assert_eq!(restored.tile_count(), 1);
     assert!(restored.has_tile(a));
     let _ = std::fs::remove_dir_all(&dir);

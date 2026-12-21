@@ -12,6 +12,7 @@ impl WorkbenchPane {
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = WorkbenchState {
             cells: Vec::new(),
+            notice: None,
             read_actions: Vec::new(),
             viewport_w: 0.0,
             viewport_h: 0.0,
@@ -147,8 +148,10 @@ impl WorkbenchPane {
             .cells
             .iter()
             .map(|c| {
-                let labels: Vec<String> = c.members.iter().map(|&m| label_of(m)).collect();
-                let hint = match c.active_member().map(|m| app.content.get(m)) {
+                let targets = c.members.iter().map(|&id| app.read_target(pane_id, id)).collect::<Vec<_>>();
+                let target = targets.get(c.active).copied();
+                let labels = targets.iter().map(|target| label_of(target.member)).collect();
+                let hint = match target.map(|t| app.content.get(t.member)) {
                     Some(Some(NodeContent::Live)) => String::new(),
                     Some(Some(NodeContent::Requested)) => "content loading".to_string(),
                     Some(Some(NodeContent::AwaitingInput)) => "content needs input".to_string(),
@@ -168,42 +171,15 @@ impl WorkbenchPane {
                 };
                 CellView {
                     toolbar: logical(c.toolbar_rect()),
-                    target: c
-                        .active_member()
-                        .map(|member| crate::reading_view::ReadTarget {
-                            pane: pane_id,
-                            member,
-                        }),
-                    find_enabled: c.active_member().is_some_and(|member| {
-                        app.content
-                            .facts(member)
+                    targets,
+                    target,
+                    find_enabled: target.is_some_and(|target| {
+                        app.content.facts(target.member)
                             .is_some_and(|facts| facts.capabilities.find_in_page.is_available())
                     }),
-                    text_controls: c.active_member().is_some_and(|member| {
-                        app.has_reading_controls(crate::reading_view::ReadTarget {
-                            pane: pane_id,
-                            member,
-                        })
-                    }),
-                    preferences: c
-                        .active_member()
-                        .map(|member| {
-                            app.reading.preferences(crate::reading_view::ReadTarget {
-                                pane: pane_id,
-                                member,
-                            })
-                        })
-                        .unwrap_or_default(),
-                    find: c
-                        .active_member()
-                        .and_then(|member| {
-                            app.reading.find.get(&crate::reading_view::ReadTarget {
-                                pane: pane_id,
-                                member,
-                            })
-                        })
-                        .cloned()
-                        .unwrap_or_default(),
+                    text_controls: target.is_some_and(|t| app.has_reading_controls(t)),
+                    preferences: target.map(|t| app.reading.preferences(t)).unwrap_or_default(),
+                    find: target.and_then(|t| app.reading.find.get(&t)).cloned().unwrap_or_default(),
                     tabs: logical(c.tab_rect()),
                     body: logical(c.body()),
                     vertical: matches!(
@@ -241,6 +217,7 @@ impl WorkbenchPane {
         }
         self.runner.update(|state| {
             state.cells = cells;
+            state.notice = app.reading.workbench_notice.clone();
             state.viewport_w = pane_w / scale;
             state.viewport_h = pane_h / scale;
         });

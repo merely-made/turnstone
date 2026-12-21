@@ -72,7 +72,7 @@ impl App {
                 .any(|p| matches!(p.level, ScopeLevel::Forme(_)))
             {
                 let reader = self.scope_forme_reader(place)?;
-                if !self.workbench_for_pane(reader)?.has_tile(member) {
+                if self.workbench_for_pane(reader)?.view_for_document(member).is_none() {
                     return None;
                 }
             }
@@ -85,40 +85,24 @@ impl App {
                 .or(self.reading.scope.reader)
                 .filter(|reader| self.reader_matches_scope(*reader, place));
             let mut effects = if let Some(reader) = reader {
-                self.read_visit_in_pane(reader, member)
+                let target = visit.anchor.as_ref().and_then(|b| b.view)
+                    .filter(|view| self.workbench_for_pane(reader).is_some_and(|w| w.has_tile(*view) && w.document_for_view(*view) == member))
+                    .map(|view| self.read_target(reader, view))
+                    .unwrap_or_else(|| self.read_target_for_document(reader, member));
+                self.show_reading_view(target, None)?
             } else {
                 self.read_member_in_graph(place.graph, member)
             };
             let reader = self.active_pane?;
             self.reading.scope.reader = Some(reader);
-            if let Some(anchor) = visit
-                .anchor
-                .as_ref()
+            let target = self.read_target_for_document(reader, member);
+            if let Some(anchor) = visit.anchor.as_ref()
+                .filter(|b| b.view.is_none_or(|view| view == target.id()))
                 .and_then(|b| b.reading.clone())
-                .or_else(|| {
-                    self.reading
-                        .anchors
-                        .get(&ReadTarget {
-                            pane: reader,
-                            member,
-                        })
-                        .cloned()
-                })
+                .or_else(|| self.reading.anchors.get(&target).cloned())
             {
-                self.reading.anchors.insert(
-                    ReadTarget {
-                        pane: reader,
-                        member,
-                    },
-                    anchor.clone(),
-                );
-                effects.push(Effect::RestoreReadingAnchor {
-                    target: ReadTarget {
-                        pane: reader,
-                        member,
-                    },
-                    anchor,
-                });
+                self.reading.anchors.insert(target, anchor.clone());
+                effects.push(Effect::RestoreReadingAnchor { target, anchor });
             }
             return Some(effects);
         }
@@ -130,7 +114,7 @@ impl App {
                 .filter(|reader| self.reader_matches_scope(*reader, place))
                 .or_else(|| self.scope_forme_reader(place))?;
             self.reading.scope.reader = Some(reader);
-            let members = self.workbench_for_pane(reader)?.open_members();
+            let members = self.workbench_documents(reader);
             let ScopeLevel::Forme(id) = place.level else {
                 unreachable!()
             };

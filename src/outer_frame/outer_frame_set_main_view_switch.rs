@@ -1,6 +1,13 @@
 use super::*;
 
 impl OuterFrame {
+    pub(crate) fn set_minimums(&mut self, minimums: &crate::panes::PaneMinimums) {
+        if &self.minimums != minimums {
+            self.minimums.clone_from(minimums);
+            self.controls.invalidate();
+        }
+    }
+
     pub(crate) fn set_main_view_switch(&mut self, visible: bool) {
         if self.main_view_switch != visible {
             self.main_view_switch = visible;
@@ -108,17 +115,28 @@ impl OuterFrame {
             self.appearance = appearance.clone();
         }
         let frame = layout.outer_workspace()?;
-        let workspace = crate::panes::presentation(&frame, maximize);
+        let area = self.workspace_area.unwrap_or(Rect::full(size.0, size.1));
+        let projection = crate::panes::StageProjection::measure(
+            &frame,
+            current,
+            maximize,
+            (area.w / scale, area.h / scale),
+            appearance.zoom(),
+            &self.minimums,
+        );
+        let active = projection.active_tiles();
+        let workspace = projection.workspace;
+        self.compact = projection.compact;
         let current = current_tile;
         self.controls.sync(session, workspace.clone(), current);
-        let drawer = crate::chrome_layout::Drawer::in_workspace(
-            self.workspace_area.map_or(size.0 as f32, |a| a.w), scale, appearance.zoom(),
-        );
+        let drawer = projection.drawer;
         let controls_root = self.controls.root();
         super::drawer::project(
             &mut self.controls.dom.borrow_mut(),
             controls_root,
-            &workspace, &frame, drawer,
+            &workspace,
+            &frame,
+            drawer,
         );
         {
             use layout_dom_api::LayoutDomMut;
@@ -164,7 +182,7 @@ impl OuterFrame {
                         )
                     })
                     .unwrap_or(false);
-                let value = if hidden && self.main_view_switch {
+                let value = if hidden && self.main_view_switch && !self.compact {
                     "true"
                 } else {
                     "false"
@@ -191,7 +209,6 @@ impl OuterFrame {
         }
         let dom = self.controls.dom.borrow();
         let mut out = Vec::new();
-        let active = frame.active_tiled_ids();
         for (id, _, node) in body_slots(&dom, self.controls.root()) {
             if !active.contains(&id) || maximize.is_some_and(|pane| pane.0 != id.0) {
                 continue;

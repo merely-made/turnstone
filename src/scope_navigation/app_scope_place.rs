@@ -89,18 +89,16 @@ impl App {
             .active_pane
             .filter(|p| self.pane_content(*p) == Some(&PaneContent::Workbench))
             .or(self.reading.scope.reader);
-        let anchor = reader.zip(place.focus).and_then(|(pane, member)| {
-            self.reading
-                .anchors
-                .get(&ReadTarget { pane, member })
-                .cloned()
-        });
+        let target = reader.zip(place.focus)
+            .map(|(pane, member)| self.read_target_for_document(pane, member));
+        let anchor = target.and_then(|t| self.reading.anchors.get(&t).cloned());
         let map = self.graph_pane_for_navigation(place.graph);
         cambium::scope_navigation::ScopeVisit {
             place,
             camera,
             anchor: Some(ScopeBookmark {
                 reader,
+                view: target.map(|t| t.id()),
                 map,
                 reading: anchor,
             }),
@@ -130,11 +128,8 @@ impl App {
                 focus: Some(member),
                 contexts: None,
             });
-        let anchor = self
-            .reading
-            .anchors
-            .get(&ReadTarget { pane, member })
-            .cloned();
+        let target = self.read_target_for_document(pane, member);
+        let anchor = self.reading.anchors.get(&target).cloned();
         self.reading
             .scope
             .navigation
@@ -143,6 +138,7 @@ impl App {
                 camera: None,
                 anchor: Some(ScopeBookmark {
                     reader: Some(pane),
+                    view: Some(target.id()),
                     map: self
                         .reading
                         .scope
@@ -232,6 +228,7 @@ impl App {
                                 saved.and_then(|v| v.anchor.as_ref()).and_then(|b| b.reader)
                             })
                             .or_else(|| origin.anchor.as_ref().and_then(|b| b.reader)),
+                        view: saved.and_then(|v| v.anchor.as_ref()).and_then(|b| b.view),
                         reading: saved
                             .and_then(|v| v.anchor.as_ref())
                             .and_then(|a| a.reading.clone()),
@@ -327,11 +324,13 @@ impl App {
         };
         let bookmark = visit.anchor.get_or_insert_with(Default::default);
         if bookmark.reader.is_some_and(|p| p != target.pane)
+            || bookmark.view.is_some_and(|view| view != target.id())
             || bookmark.reading.as_ref() == Some(anchor)
         {
             return false;
         }
         bookmark.reader = Some(target.pane);
+        bookmark.view = Some(target.id());
         bookmark.reading = Some(anchor.clone());
         self.reading.scope.navigation.capture(visit);
         true
@@ -401,7 +400,7 @@ impl App {
                 .or(self.reading.scope.reader);
             if let Some(anchor) = reader
                 .zip(visit.place.focus)
-                .and_then(|(pane, member)| self.reading.anchors.get(&ReadTarget { pane, member }))
+                .and_then(|(pane, member)| self.reading.anchors.get(&self.read_target_for_document(pane, member)))
                 .cloned()
             {
                 visit.anchor.get_or_insert_with(Default::default).reading = Some(anchor);

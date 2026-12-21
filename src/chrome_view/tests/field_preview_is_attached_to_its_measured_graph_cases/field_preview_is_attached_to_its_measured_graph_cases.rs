@@ -214,9 +214,9 @@ fn rail_tabs_project_each_tile_and_keep_native_content_outside_the_rail() {
     let (x, y) = toolbar_point(&chrome, &title, 1024, 600);
     assert_eq!(
         chrome.click(0, x, y, 1024, 600),
-        vec![ChromeIntent::ReadMember(first)]
+        vec![ChromeIntent::ActivateView(first)]
     );
-    app.update(Action::ReadGraphMember(first));
+    app.update(Action::WorkbenchActivate(first));
     assert_eq!(
         (
             app.workbench_for_pane(reader)

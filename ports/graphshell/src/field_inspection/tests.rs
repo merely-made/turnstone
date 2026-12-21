@@ -268,7 +268,7 @@ fn force_eligibility_discloses_lifecycle_and_definition_mismatch() {
 #[test]
 fn forme_and_numen_overlap_keep_independent_owners() {
     let (graph, members) = fixture();
-    let mut workspace = FormeWorkspace::new(Uuid::from_u128(999));
+    let mut workspace = crate::forme_workspace::FormeWorkspace::new(Uuid::from_u128(999));
     workspace.open(members[0], &graph).unwrap();
     let id = workspace.document.id.as_uuid();
     let forme = inspect_forme(&workspace, id).unwrap();

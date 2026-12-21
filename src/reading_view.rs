@@ -11,13 +11,38 @@ use uuid::Uuid;
 pub struct ReadTarget {
     pub pane: PaneId,
     pub member: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<Uuid>,
+    #[serde(default)]
+    pub detached: bool,
 }
+#[cfg(test)]
+mod tests;
+mod views;
+
 impl ReadTarget {
+    pub(crate) fn primary(pane: PaneId, member: Uuid) -> Self {
+        Self {
+            pane,
+            member,
+            view: None,
+            detached: false,
+        }
+    }
+
+    pub(crate) fn id(self) -> Uuid {
+        self.view.unwrap_or(self.member)
+    }
+
     pub(crate) fn appearance(self, window: u64) -> crate::surface::SurfaceId {
+        let role = if self.detached {
+            0x1000_0000_0000_0000 | self.pane.0
+        } else {
+            crate::surface::appearance::workbench_appearance_role(self.pane, self.id())
+        };
         crate::surface::SurfaceId::content_appearance(
             self.member,
-            crate::surface::appearance::workbench_appearance_role(self.pane, self.member)
-                ^ window.wrapping_mul(0x9e37_79b9_7f4a_7c15),
+            role ^ window.wrapping_mul(0x9e37_79b9_7f4a_7c15),
         )
     }
 }
@@ -34,10 +59,14 @@ pub struct ReadingState {
     preferences: tabard::ReadingProjections<ReadTarget>,
     pub find: BTreeMap<ReadTarget, FindUi>,
     pub anchors: BTreeMap<ReadTarget, tabard::ReadingAnchor>,
-    pub trails: BTreeMap<PaneId, tabard::ReadingTrail<ReadVisit>>,
+    pub trails: BTreeMap<ReadTarget, tabard::ReadingTrail<ReadVisit>>,
+    pub(crate) active: BTreeMap<PaneId, ReadTarget>,
+    pub(crate) workbench_error: Option<String>,
+    pub(crate) workbench_notice: Option<String>,
     pub excerpts: BTreeMap<Uuid, String>,
     pub scope: crate::scope_navigation::ScopeState,
     pub load_error: Option<String>,
+    pub(crate) limits: platen::FormeLimits,
     pub(crate) closed: std::collections::VecDeque<ClosedReading>,
 }
 
@@ -51,10 +80,13 @@ pub(crate) struct ClosedReading {
 pub struct ReadVisit {
     pub graph: crate::panes::GraphId,
     pub member: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<Uuid>,
 }
 #[derive(Serialize, Deserialize)]
 struct SavedReading {
     choices: Vec<Choice>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     trails: Vec<(PaneId, tabard::ReadingTrail<ReadVisit>)>,
     #[serde(default)]
     scope: crate::scope_navigation::ScopeState,
@@ -63,6 +95,10 @@ struct SavedReading {
 struct Choice {
     target: ReadTarget,
     preferences: tabard::ReadingPreferences,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    trail: Option<tabard::ReadingTrail<ReadVisit>>,
+    #[serde(default)]
+    active: bool,
     #[serde(default)]
     anchor: Option<tabard::ReadingAnchor>,
 }
@@ -81,65 +117,6 @@ fn bare_anchor(saved: &serde_json::Value) -> bool {
     }
     saved.get("scope").is_some_and(visit)
 }
-impl App {
-    pub(crate) fn reopen_closed_reading(&mut self) -> Vec<Effect> {
-        while let Some(closed) = self.reading.closed.pop_back() {
-            let target = closed.target;
-            if self.forme_for_pane(target.pane) != Some(closed.forme)
-                || !self
-                    .graph_runtimes
-                    .canvas(closed.forme.graph)
-                    .is_some_and(|canvas| canvas.graph().get_node_by_id(target.member).is_some())
-            {
-                continue;
-            }
-            let Some(workbench) = self.workbench_for_pane(target.pane) else {
-                continue;
-            };
-            if workbench.has_tile(target.member) {
-                continue;
-            }
-            let sibling = closed
-                .neighbors
-                .iter()
-                .find(|peer| workbench.has_tile(**peer))
-                .copied();
-            self.capture_scope_origin();
-            if let Some(peer) = sibling
-                && let Some(workbench) = self.workbench_for_pane_mut(target.pane)
-            {
-                let index = closed
-                    .neighbors
-                    .iter()
-                    .position(|m| *m == target.member)
-                    .unwrap_or(0);
-                workbench.open_in_slot_of(target.member, peer);
-                workbench.move_to_stack_index_of(target.member, peer, index);
-            }
-            let mut effects = self.read_visit_in_pane(target.pane, target.member);
-            self.record_scope_reading(target.pane, target.member);
-            self.reading
-                .trails
-                .entry(target.pane)
-                .or_default()
-                .visit(ReadVisit {
-                    graph: closed.forme.graph,
-                    member: target.member,
-                });
-            if let Some(anchor) = closed.anchor {
-                self.reading.anchors.insert(target, anchor.clone());
-                effects.push(Effect::RestoreReadingAnchor { target, anchor });
-            }
-            effects.extend([
-                Effect::SaveReadingPreferences,
-                Effect::FocusPaneWindow(target.pane),
-            ]);
-            return effects;
-        }
-        Vec::new()
-    }
-}
-
 impl ReadingState {
     pub fn preferences(&self, target: ReadTarget) -> tabard::ReadingPreferences {
         self.preferences.get(&target)
@@ -154,12 +131,22 @@ impl ReadingState {
             .find_map(|(target, value)| (target.appearance(window) == surface.id).then_some(*value))
             .unwrap_or_default()
     }
+    #[cfg(test)]
     pub fn load(root: &Path) -> Self {
+        Self::load_with_limits(root, Default::default())
+    }
+
+    pub(crate) fn load_with_limits(root: &Path, limits: platen::FormeLimits) -> Self {
         let result = (|| -> Result<Self, String> {
             let path = root.join("reading-projections.json");
             let bytes = match std::fs::read(&path) {
                 Ok(bytes) => bytes,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    return Ok(Self {
+                        limits,
+                        ..Default::default()
+                    });
+                },
                 Err(e) => return Err(e.to_string()),
             };
             if bytes.len() > 2 * 1024 * 1024 {
@@ -179,13 +166,14 @@ impl ReadingState {
                     e.to_string()
                 }
             })?;
-            if choices.len() > 1024 || trails.len() > 128 {
+            if choices.len() > limits.remembered_ids || trails.len() > 128 {
                 return Err("Too many reading projections".into());
             }
             scope
                 .navigation
                 .validate(|place| place.valid(), |bookmark| bookmark.validate())?;
             let mut state = Self {
+                limits,
                 scope,
                 ..Default::default()
             };
@@ -195,15 +183,44 @@ impl ReadingState {
                 if !seen.insert(choice.target) {
                     return Err("Duplicate reading projection".into());
                 }
+                let target = choice.target;
+                if target.view == Some(target.member) {
+                    return Err("Invalid reading identity".into());
+                }
+                if choice.active && state.active.insert(target.pane, target).is_some() {
+                    return Err("Duplicate active reading view".into());
+                }
+                if let Some(trail) = choice.trail {
+                    trail.validate()?;
+                    if trail
+                        .current()
+                        .is_some_and(|v| (v.member, v.view) != (target.member, target.view))
+                    {
+                        return Err("Reading history belongs to a different view".into());
+                    }
+                    state.trails.insert(target, trail);
+                }
                 state.preferences.set(choice.target, choice.preferences);
                 if let Some(anchor) = choice.anchor {
                     anchor.validate()?;
                     state.anchors.insert(choice.target, anchor);
                 }
             }
+            state.preferences.validate()?;
             for (pane, trail) in trails {
                 trail.validate()?;
-                if state.trails.insert(pane, trail).is_some() {
+                let Some(current) = trail.current() else {
+                    continue;
+                };
+                let target = ReadTarget {
+                    pane,
+                    member: current.member,
+                    view: current.view,
+                    detached: false,
+                };
+                if state.active.insert(pane, target).is_some()
+                    || state.trails.insert(target, trail).is_some()
+                {
                     return Err("Duplicate reading trail".into());
                 }
             }
@@ -225,6 +242,8 @@ impl ReadingState {
             .preferences
             .keys()
             .chain(self.anchors.keys())
+            .chain(self.trails.keys())
+            .chain(self.active.values())
             .copied()
             .collect();
         let choices = targets
@@ -232,19 +251,21 @@ impl ReadingState {
             .map(|target| Choice {
                 target,
                 preferences: self.preferences(target),
+                trail: self.trails.get(&target).cloned(),
+                active: self.active.get(&target.pane) == Some(&target),
                 anchor: self.anchors.get(&target).cloned(),
             })
             .collect();
         let saved = SavedReading {
             choices,
-            trails: self
-                .trails
-                .iter()
-                .map(|(pane, trail)| (*pane, trail.clone()))
-                .collect(),
+            trails: Vec::new(),
             scope: self.scope.clone(),
         };
         let bytes = serde_json::to_vec_pretty(&saved).map_err(|e| e.to_string())?;
+        self.preferences.validate()?;
+        if saved.choices.len() > self.limits.remembered_ids || bytes.len() > 2 * 1024 * 1024 {
+            return Err("Reading state exceeds size limit".into());
+        }
         std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
         let temp = root.join(format!("reading-projections.{}.tmp", std::process::id()));
         std::fs::write(&temp, bytes).map_err(|e| e.to_string())?;
@@ -263,10 +284,13 @@ impl App {
     pub(crate) fn focused_read_target(&self) -> Option<ReadTarget> {
         let (node, appearance) = match self.focus {
             crate::surface::FocusTarget::Content { node, appearance } => (node, appearance),
-            crate::surface::FocusTarget::Pane(pane) if self.workbench_for_pane(pane).is_some() => {
+            crate::surface::FocusTarget::Pane(pane) => {
+                if let Some(target) = self.reading.active.get(&pane).filter(|t| t.detached) {
+                    return Some(*target);
+                }
                 return self
-                    .browser_command_target()
-                    .map(|(member, _)| ReadTarget { pane, member });
+                    .active_tile(pane)
+                    .map(|view| self.read_target(pane, view));
             },
             _ => return None,
         };
@@ -278,13 +302,13 @@ impl App {
                     .flatten()
                     .flat_map(|layout| layout.iter_leaves()),
             )
-            .filter(|(_, kind, _)| matches!(kind, crate::panes::PaneContent::Workbench))
-            .find_map(|(pane, _, _)| {
-                let target = ReadTarget { pane, member: node };
-                (0..=self.lenses.len() as u64)
-                    .any(|window| target.appearance(window) == appearance)
-                    .then_some(target)
+            .filter(|(_, kind, _)| {
+                matches!(
+                    kind,
+                    crate::panes::PaneContent::Workbench | crate::panes::PaneContent::Tile(_)
+                )
             })
+            .find_map(|(pane, _, _)| self.read_target_for_appearance(pane, node, appearance))
     }
     pub(crate) fn read_find_changed(
         &mut self,
@@ -334,10 +358,9 @@ impl App {
             },
             ReadAction::Command(target, command) => (target, command),
         };
-        if !self
-            .workbench_for_pane(target.pane)
-            .is_some_and(|w| w.has_tile(target.member))
-        {
+        if !self.workbench_for_pane(target.pane).is_some_and(|w| {
+            w.has_tile(target.id()) && w.document_for_view(target.id()) == target.member
+        }) {
             return Vec::new();
         }
         if command == C::Find && !self.has_reading_controls(target) {
@@ -352,7 +375,7 @@ impl App {
             },
             C::ShowGraph => return self.reveal_reading_on_graph(target),
             C::Back | C::Forward => {
-                let Some(mut trail) = self.reading.trails.get(&target.pane).cloned() else {
+                let Some(mut trail) = self.reading.trails.get(&target).cloned() else {
                     return vec![Effect::Redraw];
                 };
                 let Some(visit) = trail.step(command == C::Forward) else {
@@ -367,20 +390,24 @@ impl App {
                     return vec![Effect::Redraw];
                 }
                 let anchor = trail.current_anchor().cloned();
-                self.reading.trails.insert(target.pane, trail);
-                let mut effects = self.read_visit_in_pane(target.pane, visit.member);
+                let destination = ReadTarget {
+                    pane: target.pane,
+                    member: visit.member,
+                    view: visit.view,
+                    detached: false,
+                };
+                let Some(mut effects) = self.show_reading_view(destination, None) else {
+                    return vec![Effect::Redraw];
+                };
+                self.reading.trails.insert(destination, trail);
                 if let Some(anchor) = anchor {
-                    let destination = ReadTarget {
-                        pane: target.pane,
-                        member: visit.member,
-                    };
                     self.reading.anchors.insert(destination, anchor.clone());
                     effects.push(Effect::RestoreReadingAnchor {
                         target: destination,
                         anchor,
                     });
                 }
-                effects.push(Effect::SaveReadingPreferences);
+                self.capture_scope_origin();
                 return effects;
             },
             C::Smaller => preferences.step_text(false),
@@ -412,160 +439,5 @@ impl App {
         }
         self.reading.preferences.set(target, preferences);
         vec![Effect::SaveReadingPreferences, Effect::Redraw]
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn projections_with_shared_documents_keep_choices_across_cold_load() {
-        let dir = tempfile::tempdir().unwrap();
-        let a = ReadTarget {
-            pane: PaneId(7),
-            member: Uuid::from_u128(1),
-        };
-        let b = ReadTarget {
-            pane: PaneId(8),
-            ..a
-        };
-        let mut state = ReadingState::load(dir.path());
-        let mut value = state.preferences(a);
-        value.step_text(true);
-        value.step_column(false);
-        state.preferences.set(a, value);
-        state.find.entry(a).or_default().open = true;
-        state.save(dir.path()).unwrap();
-        let cold = ReadingState::load(dir.path());
-        assert_eq!(cold.preferences(a), value);
-        assert_eq!(cold.preferences(b), Default::default());
-        assert!(cold.find.is_empty());
-        assert_ne!(a.appearance(0), b.appearance(0));
-    }
-    #[test]
-    fn anchored_trails_roundtrip_per_pane() {
-        let root = tempfile::tempdir().unwrap();
-        let target = ReadTarget {
-            pane: PaneId(7),
-            member: Uuid::from_u128(1),
-        };
-        let mut state = ReadingState::default();
-        let anchor = tabard::ReadingAnchor {
-            source: "https://example.test/a".into(),
-            revision: 42,
-            text: 3,
-            offset: 0,
-            exact: "A retained passage".into(),
-            prefix: String::new(),
-            suffix: String::new(),
-            line_offset: 0.0,
-            fallback_y: 600.0,
-        };
-        state.anchors.insert(target, anchor.clone());
-        let visit = ReadVisit {
-            graph: crate::panes::GraphId::from_uuid(Uuid::from_u128(2)),
-            member: target.member,
-        };
-        let trail = state.trails.entry(target.pane).or_default();
-        trail.visit(visit);
-        trail.anchor_current(anchor.clone());
-        trail.visit(ReadVisit {
-            member: Uuid::from_u128(3),
-            ..visit
-        });
-        state.save(root.path()).unwrap();
-        let mut cold = ReadingState::load(root.path());
-        assert_eq!(cold.anchors.get(&target), Some(&anchor));
-        assert!(!cold.trails.contains_key(&PaneId(8)));
-        let trail = cold.trails.get_mut(&target.pane).unwrap();
-        assert_eq!(trail.step(false), Some(visit));
-        assert_eq!(trail.current_anchor(), Some(&anchor));
-    }
-
-    #[test]
-    fn reading_back_restores_the_visit_in_its_owner_and_refuses_a_stale_owner() {
-        let mut app = App::test_stub();
-        app.update(Action::OpenAddress("https://example.test/a".into()));
-        let a = app.graph_runtimes.focused_member().unwrap();
-        app.update(Action::ReadGraphMember(a));
-        let pane = app.workbench_owner_pane().unwrap();
-        let graph = app.graph_for_pane(pane).unwrap();
-        let anchor = tabard::ReadingAnchor {
-            source: "https://example.test/a".into(),
-            revision: 42,
-            text: 3,
-            offset: 0,
-            exact: "A retained passage".into(),
-            prefix: String::new(),
-            suffix: String::new(),
-            line_offset: 0.0,
-            fallback_y: 600.0,
-        };
-        app.reading
-            .trails
-            .get_mut(&pane)
-            .unwrap()
-            .anchor_current(anchor.clone());
-        app.update(Action::OpenAddress("https://example.test/b".into()));
-        let b = app.graph_runtimes.focused_member().unwrap();
-        app.update(Action::ReadGraphMember(b));
-        let effects = app.read_action(ReadAction::Command(
-            ReadTarget { pane, member: b },
-            cambium::ReadCommand::Back,
-        ));
-        assert_eq!(
-            app.reading.trails[&pane].current(),
-            Some(&ReadVisit { graph, member: a })
-        );
-        assert_eq!(app.reading.trails[&pane].current_anchor(), Some(&anchor));
-        assert!(effects.contains(&Effect::RestoreReadingAnchor {
-            target: ReadTarget { pane, member: a },
-            anchor
-        }));
-        assert_eq!(
-            app.browser_command_target().map(|(member, _)| member),
-            Some(a)
-        );
-        let mut trail = tabard::ReadingTrail::default();
-        trail.visit(ReadVisit {
-            graph: crate::panes::GraphId::nil(),
-            member: b,
-        });
-        trail.visit(ReadVisit { graph, member: a });
-        app.reading.trails.insert(pane, trail.clone());
-        app.read_action(ReadAction::Command(
-            ReadTarget { pane, member: a },
-            cambium::ReadCommand::Back,
-        ));
-        assert_eq!(
-            app.reading.trails[&pane], trail,
-            "a stale graph owner cannot move the cursor"
-        );
-    }
-
-    #[test]
-    fn a_bare_list_of_choices_is_refused_by_name_and_never_rewritten() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("reading-projections.json");
-        std::fs::write(&path, b"[]").unwrap();
-        let state = ReadingState::load(dir.path());
-        let error = state
-            .load_error
-            .clone()
-            .expect("an old reading file is refused");
-        assert!(error.contains(&path.display().to_string()), "{error}");
-        assert!(error.contains("a bare list of choices"), "{error}");
-        assert!(state.save(dir.path()).is_err());
-        assert_eq!(std::fs::read(path).unwrap(), b"[]");
-    }
-
-    #[test]
-    fn invalid_preferences_are_preserved_for_recovery() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("reading-projections.json");
-        std::fs::write(&path, b"not json").unwrap();
-        let state = ReadingState::load(dir.path());
-        assert!(state.save(dir.path()).is_err());
-        assert_eq!(std::fs::read(path).unwrap(), b"not json");
     }
 }

@@ -95,3 +95,35 @@ Recorded results on the Mac (Apple M4, Chrome 156 and Firefox, headed, scale 1; 
 `node ports/graphshell/web/tests/presentation-mount.mjs` checks policy precedence, invalid choices, removal/remount, a fetch completing after removal, and that every policy loads the one WebGL2 artifact with no WebGPU probe. The viewer accepts `data-render-backend` or overriding `?render_backend=` with `auto`, `webgpu` and `webgl2`; selected backend, context generation and compute availability are disclosed on the element. Explicit `?gpu=on` refuses on WebGL2.
 
 Packaging uses `npm ci --ignore-scripts` in `web/scripts` and the pinned Terser CLI (`--terser <path>`). The viewer ships one artifact, `pkg/webgl2/` (built without the WebGPU route, so without Classic Vello), to every browser; `mount.js` loads it under every policy and only an explicit `?render_backend=webgpu` names the opt-in comparison build `pkg/webgpu/`. The artifact's Wasm and glue are held to the unchanged gzip caps; the loaded artifact is disclosed as `data-viewer-artifact`. See the dated presentation receipts for exact measurements and remaining qualification gates.
+
+## Turnstone workbench
+
+Run `node --test tests/pane-channel.mjs tests/pane-recovery.mjs` from the
+web directory. Those tests cover the window handshake, a hidden owner,
+replayed input, writer admission, revision checks and cancelled or failed
+recovery writes. They cannot tell whether Cambium painted the second view.
+
+For the browser check use a fresh profile on the same origin throughout.
+Open `turnstone.html?render_backend=webgl2` in a 1280 × 900 viewport at
+device scale 1. Keep the console open for panics.
+
+1. Open Roster, then **Panes → Detach pane**. The original canvas must
+   remain 1280 × 900. The second canvas, `canvas[data-turnstone-viewport]`,
+   must have the popup's content extent. Check the pane body and the
+   accessible controls, not just the connection status.
+2. Select **Subgraphs** in the popup. Confirm the session row in the
+   rendered body and the accessibility tree. Close the popup. Roster
+   must return on Subgraphs. At 390 logical pixels switch to Map and back,
+   then widen and compare the restored split with the original.
+3. Save an address locally, open its Roster row and choose **Duplicate
+   view**. Check two adjacent tabs, one graph row and the same result
+   after reload. Detach Read. Resize just the popup. Check that the
+   document and both tabs remain there while the original canvas keeps
+   its extent. An address alone does not test passage restoration.
+4. Refuse the popup and repeat the detach. Confirm a float in the page.
+   With popups allowed again, close a clean owner after its first saved
+   checkpoint. Take over in the child and confirm the same profile opens.
+5. Repeat with the writer suspended before a child click, then closed
+   before it can acknowledge. Takeover must not silently drop that input.
+   Cancel the recovery picker where supported. Verify the action remains
+   pending and that a successful export includes the unconfirmed input.

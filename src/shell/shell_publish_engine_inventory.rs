@@ -292,6 +292,9 @@ impl Shell {
         action: Action,
         invocation: Option<cambium::Invocation>,
     ) -> Option<cambium::Outcome> {
+        if matches!(&action, Action::DuplicateView | Action::TearOutTile { .. }) {
+            self.retain_reading_positions();
+        }
         let opens_neighborhood = matches!(&action, Action::SummonPane(kind) | Action::ToggleToolPane(kind)
             if kind.as_str() == crate::panes::kind::RESOURCE_NEIGHBORHOOD);
         let passage = if opens_neighborhood {
@@ -374,8 +377,14 @@ impl Shell {
         self.renderers.evict(pane);
         self.neighborhood_passages.remove(&pane);
         let lens_slots = self.app.lenses.len();
+        let targets: Vec<_> = self.app.reading.trails.keys()
+            .filter(|target| target.pane == pane && target.view.is_some())
+            .copied()
+            .collect();
         self.content_sessions.retain_appearances(|node, id| {
-            !crate::surface::appearance::reader_appearance_belongs_to_pane(
+            !targets.iter().any(|target| {
+                target.member == node && (0..=lens_slots).any(|window| target.appearance(window as u64) == id)
+            }) && !crate::surface::appearance::reader_appearance_belongs_to_pane(
                 id, node, pane, lens_slots,
             )
         });

@@ -420,6 +420,11 @@ fn link_key_is_present(
 }
 
 impl SavedProduct {
+    pub(super) fn committed_epoch(&self) -> Option<u64> {
+        let host = &self.app.as_ref()?.host;
+        (!self.selection_locked() && !host.has_unstored()).then(|| host.projection_epoch().0)
+    }
+
     pub(super) fn actual_session(&self) -> Option<Uuid> {
         self.app.as_ref().map(|app| app.host.graph_session().id().0)
     }

@@ -4,7 +4,7 @@ use super::*;
 fn reopen_closed_reading_returns_to_its_tab_and_passage() {
     let (mut app, a, b, c) = fixture();
     let pane = app.active_pane.unwrap();
-    let target = ReadTarget { pane, member: b };
+    let target = ReadTarget::primary(pane, b);
     let anchor = tabard::ReadingAnchor {
         source: "https://scope.test/b".into(),
         revision: 1,
@@ -22,7 +22,7 @@ fn reopen_closed_reading_returns_to_its_tab_and_passage() {
     wb.open_in_slot_of(c, b);
     let before = wb.open_members();
     app.close_reading_view(target);
-    app.close_reading_view(ReadTarget { pane, member: c });
+    app.close_reading_view(ReadTarget::primary(pane, c));
     app.update(Action::ReopenClosedReading);
     let effects = app.update(Action::ReopenClosedReading);
     assert_eq!(app.active_pane, Some(pane));

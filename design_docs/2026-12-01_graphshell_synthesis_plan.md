@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-21):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D76 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-21):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D83 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -524,6 +524,66 @@ Mark: “Agreed, aaaa” to the four [simulation layer choices](2026-12-20_simul
 
   Links: area panes · draws on graphshell-synthesis D72 · plans graphshell-synthesis P7, graphshell-synthesis P9 · summary Project constrained layouts using declared pane minimums and personal overrides
 
+### Workbench refinements, 2026-12-21
+
+Mark: “Yep, A on all seven. Go ahead and extend Cambium, too.” The selected alternatives below are in answer order.
+
+- **D77. Resolve repeated opens within the workbench (Mark, 2026-12-21).**
+
+  Selected: “Current showing, otherwise layout order”.
+
+  Outcome: refines D70. When the current showing references the requested document, keep it. Otherwise choose the first showing of that document in layout order. A direct tab or rail selection names an exact showing.
+
+  Links: area panes · draws on graphshell-synthesis D70 · plans graphshell-synthesis P7, graphshell-synthesis P8 · summary Resolve repeated opens within the workbench
+
+- **D78. Place a duplicate next to its source (Mark, 2026-12-21).**
+
+  Selected: “Adjacent tab”.
+
+  Outcome: refines D70. Insert immediately after the selected showing in its own stack and focus the new showing. Do not split the stack or add a graph member.
+
+  Links: area panes · draws on graphshell-synthesis D70 · plans graphshell-synthesis P7 · summary Place a duplicate next to its source
+
+- **D79. The open limit counts showings (Mark, 2026-12-21).**
+
+  Selected: “Count showings”.
+
+  Outcome: refines D73. Count each open showing, even if another showing has the same document. Enforce the same limit on edit, save and restore. Keep the existing forme.members key for compatibility.
+
+  Links: area panes · draws on graphshell-synthesis D73 · plans graphshell-synthesis P7, graphshell-synthesis P8 · summary The open limit counts showings
+
+- **D80. Include the drawer in constrained switching (Mark, 2026-12-21).**
+
+  Selected: “Join the switcher”.
+
+  Outcome: refines D72. When the stage does not fit, include the utility drawer tabs in the same focused presentation. Keep the ordinary dock or overlay behavior when the stage fits. Recompute without writing a replacement split.
+
+  Links: area panes · draws on graphshell-synthesis D72 · plans graphshell-synthesis P7, graphshell-synthesis P9 · summary Include the drawer in constrained switching
+
+- **D81. Present a detached pane in its own Cambium viewport (Mark, 2026-12-21).**
+
+  Selected: “Extend Cambium with a second viewport”.
+
+  Outcome: refines D71. Give the child its own presentation extent and input coordinates while retaining one application runner and writer. Do not enlarge the primary canvas and extract a second rectangle. D75 still governs handoff, return and takeover.
+
+  Links: area panes · draws on graphshell-synthesis D71 · plans graphshell-synthesis P7, graphshell-synthesis P9 · summary Present a detached pane in its own Cambium viewport
+
+- **D82. Duplicate the current passage and navigation history (Mark, 2026-12-21).**
+
+  Selected: “Copy passage, appearance and history, then diverge”.
+
+  Outcome: refines D70. Copy the current reading anchor and appearance, the navigation trail on both sides of its cursor and the cursor itself. Rebind the current entry to the new showing without recording a visit. Moving, scrolling and revisiting one showing must not move its peer.
+
+  Links: area panes · draws on graphshell-synthesis D70 · plans graphshell-synthesis P7, graphshell-synthesis P8 · summary Duplicate the current passage and navigation history
+
+- **D83. Keep personal minimums outside the authored project (Mark, 2026-12-21).**
+
+  Selected: “Project defaults plus personal overrides”.
+
+  Outcome: refines D76. Resolve the pane declaration, then the authored minimum, then the saved personal override. Clearing the personal override reveals the current project default. A local preference is not an edit of a named arrangement or the project.
+
+  Links: area panes · draws on graphshell-synthesis D76 · plans graphshell-synthesis P7, graphshell-synthesis P8 · summary Keep personal minimums outside the authored project
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -855,7 +915,7 @@ Use the existing D3 drawer slot. Update the pane label, rail, menus, command des
 
 ### P4. Populate `Roster` and `Arrange` from shared Graphshell modules
 Adopt W4–W5 in the Turnstone catalog. In the shared views, wire `incipit::roster` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`), `field_inspection`, folds/subgraphs (D5), `query_views`, and `promoted_links` into `RosterPane` (`Nodes`, `Links`, `Subgraphs`, `Fields`, `Table`; query across all five), and wire `sceno-backdrops`, `dynamics_inspection`, `projection_compile` / `projection_compare`, and `crystal` / `partition_zoom` / `contexts` into `ArrangePane`.
-- **Built so far:** `Links` and `Fields` tabs populated via `incipit::roster::{build_link_rows, build_field_rows}` and `graphshell_host::field_inspection::field_roster` over one shared grid helper (`9975bec9`, `79ab852b`); tab renamed to `Subgraphs` (`d6218e98`); active-fields summary line added to `ArrangePane`. [Native Subgraphs](../src/roster_view/subgraphs.rs) now lists selection folds and the runtime's `SessionSubgraphs` index separately.
+- **Built so far:** `Links` and `Fields` tabs populated via `incipit::roster::{build_link_rows, build_field_rows}` and `graphshell_host::field_inspection::field_roster` over one shared grid helper (`9975bec9`, `79ab852b`); tab renamed to `Subgraphs` (`d6218e98`); active-fields summary line added to `ArrangePane`. [Shared Subgraphs](../src/panes/roster/subgraphs.rs) lists selection folds and the runtime's `SessionSubgraphs` index separately. [Native loading](../src/roster_view/subgraphs.rs) reads the session file; the browser attaches a live default index to each restored graph.
 - **Still owed:**
   1. **`Subgraphs` (D5, D51, D59):** show [active relationship folds](../ports/graphshell/src/web_tree/grouping.rs) from `FoldViewState` over `HostDatasetV1` beside native folds and explicit session subgraphs in the shared view. Test coincident membership without conflating identities, provenance or actions. Verify linked membership drift and edits across restore.
   2. **Query and sorting (D52):** lift [query operations](../ports/graphshell/src/query_views.rs) alongside `mere_view::query` (save, freeze, projection marks). Connect existing header sorts to the shared reading, include Subgraphs when populated and expose `promoted_links` inspection and drift on link rows.
@@ -1304,14 +1364,22 @@ H5r and T7.
 
 ## Remaining qualification
 
-**Implementation handoff, 2026-12-21.** Keep the single application boundary in D58. Graphshell W1 now supplies `platen::panes::PaneWorkspace`. W7–W8 still own general workflow activation, editing and revision binding. D70–D76 require independent document showings, detached presentation with writer takeover, reversible projection using pane minimums, explicit shared editing and common layout limits. The outer pane record alone does not implement those behaviors. The six native providers use Cambium’s retained runner. A browser opening the stock project does not mean all six providers are present there. The Memory label retains `turnstone.trail`; the outline engine and full lifecycle still need Memory and Overview consumers. Preserve the save and inspection gates in D62 before retiring the old store and cards. D60 still needs the shared event checker. D61, D65–D68 and D69 define behavior, not shipped layers or standalone document clip intake. Use their isolation, round-trip, disclosure and insertion checks above and in the linked design. The distribution of the Knot editor is independent of the clip decision.
+**Implementation handoff, 2026-12-21.** Keep the single application boundary in D58. Graphshell W1 now supplies `platen::panes::PaneWorkspace`. W7–W8 still own general workflow activation, editing and revision binding. D70–D76 require independent document showings, detached presentation with writer takeover, reversible projection using pane minimums, explicit shared editing and common layout limits. The outer pane record alone does not implement those behaviors. See [verification](#progress) and the [cross-window checks](../ports/graphshell/web/tests/README.md#turnstone-workbench). The native opaque webview is still backed by the member. The web Forme editor owns explicit draft UI for reading tiles. The shared sizing editor accepts a host preference record and a fallible write; its automatic save destination is open. The six native providers use Cambium’s retained runner. A browser opening the stock project does not mean all six providers are present there. The Memory label retains `turnstone.trail`; the outline engine and full lifecycle still need Memory and Overview consumers. Preserve the save and inspection gates in D62 before retiring the old store and cards. D60 still needs the shared event checker. D61, D65–D68 and D69 define behavior, not shipped layers or standalone document clip intake. Use their isolation, round-trip, disclosure and insertion checks above and in the linked design. The distribution of the Knot editor is independent of the clip decision.
 
 D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 still needs owner-by-owner checks of lifecycle operations and live search coverage. P11 still needs mobile and desktop field distributions, serving costs, the editable app's own workload budgets and a decision on any replacement for the T7 gates. D58 still needs the shipped project, common runner, in-app authoring and equivalence checks. Existing native or web receipts do not establish these.
 
 ## Findings
 
+- 2026-12-21: [The second Cambium viewport](../ports/graphshell/src/web_tree/detach.rs) leases the running application, with its own document, layout, events and canvas. The owner sends the second surface to its child rather than enlarging the first. In the first Chrome run a retained producer supplied a foreign node to the child accessibility pass. The result was a black pane even though the storage channel said Connected. Cambium `3781ce80` restricts producer labels to nodes belonging to the current window.
+- 2026-12-21: [Sizing](../src/panes/minimums.rs) layers positive logical sizes over the project without changing its authored data. `load_pane_minimums` takes the host's separate saved preferences. `set_pane_minimum` applies only after the host's write succeeds. Unreadable input must be preserved. When a user resets a kind, use the latest authored minimum or the pane declaration. The qualified default is still the authored value.
+- 2026-12-21, questions, not rulings: Should personal minimums apply across a profile's sessions for each project and workspace, across applications, or within one session? Should named arrangements include both pane levels or just one? Should duplicate native live pages receive separate engine sessions or use a live page with frozen peers? Should each reader surface its own Back and Forward commands beside appearance and Find, or should they replace the compass actions while focused?
+
+- 2026-12-21: One page can occupy multiple tiles. A graph lookup, inspector source, offered link or canvas pin needs the document ID. Selection of a tab, its anchor, appearance, history and restored focus need the showing ID. Platen's identity map keeps the original UUID for old, single-view saves. The [native reader](../src/reading_view/views.rs) and [web reader](../ports/graphshell/src/web_tree/forme/views.rs) translate at that boundary.
+- 2026-12-21: The former JSON shape can exceed the parser recursion guard before 32 split levels, because each level nests several containers. Platen retains the shallow encoding and can store deep layouts as checked flat entries. The depth setting measures splits, not JSON containers. Native and WebAssembly supplier checks reopened 32 and 127 levels and rejected 128. This is a format boundary, not evidence that that many simultaneous readers fit in memory.
+- 2026-12-21: [Outer pane fit](../src/panes/fit.rs) and [inner Read fit](../src/panes/reading_fit.rs) use the measured slot, split shares and active pane minimums. An undersized split projects the existing tabs as a single stack. Paths in that stack do not address the saved tree. Activation uses stable IDs. A resize alone must not cause a layout write.
+
 - 2026-12-21: The native and web adapters use [one project inventory](../src/application/selection.rs), [rail](../src/panes/rail.rs), [outer presentation](../src/panes/stage.rs), [drawer geometry](../src/panes/drawer.rs) and [Roster](../src/panes/roster.rs). Graphshell `d9dec04d` owns typed pane placement and transfer in Platen. [Desktop](../src/panes/store.rs) writes the [primary record](../src/panes/record.rs) in workspace v2; [the browser](../ports/graphshell/src/web_tree/stage.rs) stores it by application and workspace in Forme preferences, under the existing session writer. V2 saves without focus or an identity cursor still load. Browser data does not acquire a desktop grant.
-- 2026-12-21: [TreePage](../ports/graphshell/src/web_tree.rs) and the port's product controller still own browser-specific transitions. The inner document tile models are separate. Web lacks the desktop Places, Memory and Settings providers and the session subgraph index. Do not use a disabled route or the presence of a rail label as parity evidence. See [running the hosts](../ports/graphshell/README.md#turnstone-in-a-browser-tab-development).
+- 2026-12-21: [TreePage](../ports/graphshell/src/web_tree.rs) and the port's product controller still own browser-specific transitions. Both adapters project Platen layouts, with different reader surfaces. Web lacks the desktop Places, Memory and Settings providers and does not import desktop subgraph files. Do not use a disabled route or the presence of a rail label as parity evidence. See [running the hosts](../ports/graphshell/README.md#turnstone-in-a-browser-tab-development).
 
 - 2026-12-19: At `75bb1daf`, [boot](../src/app/session_lifecycle/app_boot.rs)
   selects a session and adopts it, [the registry](../src/panes/registry.rs)
@@ -1365,6 +1433,15 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 - 2026-12-02: in a debug build every `mere://` tile reads `could not spawn engine graphshell.internal: session engine not registered`. Seen in both frames of the chord run. Fixed 2026-12-08: the route sent internal addresses to the session registry, which had no engine under that id; the host now answers them itself (Progress, 2026-12-08).
 
 ## Progress
+
+- 2026-12-21: D77–D83. Published Graphshell `2b44eb20` and Cambium `3781ce80` provide binding-aware duplicate, history, deep-layout and projection behavior. Both Turnstone resolutions contain one revision of each supplier. The native library suite passed 1,702 tests, with 17 ignored. All 44 focused port tests and 11 window channel and recovery tests passed. The width test compares the restored presentation with the earlier presentation and the underlying workspace with its own snapshot. The display label Map and stored label Orrery intentionally differ.
+- 2026-12-21: In Chromium 159 WebGL2 against the published revisions, the parent stayed at 1280 × 900 while detached Read resized from 774 × 450 to 542 × 506 and retained two views of one saved address. Roster accepted a real Subgraphs click in the second window. Closing a clean owner allowed takeover. In a separate run, freezing the writer before a popup click then closing it blocked takeover on unconfirmed input. A simulated picker cancellation left it blocked. A test writable stream received the input on retry. The stream was a test double, not an OS file picker.
+
+- 2026-12-21: D34, D72. At 390 logical pixels Chrome initially showed only a fragment of the location. The [compact toolbar](../ports/graphshell/src/web_tree/instrument.rs) now moves Peek, Layout and Related into Panes. The same Chrome run opened the menu, closed it, opened the full-width address editor and typed `mer3ly.net`. The save and external navigation choices were both visible.
+- 2026-12-21, local checks using a Cargo path override for Platen: 1,695 Turnstone library tests passed (the seven reactive trace tests isolated), 17 ignored. The input fixture now checks one projected reader alongside Roster at the smaller width, then two distinct input targets after widening. A rail regression switches from Map to each of two showings without opening a third. Platen passed 110 tests with all features. Bare Turnstone Wasm, native full services and the WebGL2 viewer checked. The popup channel passed seven Node tests. None of these runs verifies a published dependency set.
+- 2026-12-21, local integration only: D70–D76 use the working Platen checkout in preflight runs. Windows opened a Read-first project, duplicated one internal page, opened Roster and Inspect, switched to a single stack at 390 logical pixels, widened and reopened the same profile. Chrome 159 WebGL2 showed two Read tabs and one Roster entry for `mer3ly.net` after reload. An address-only entry exercises placement, not retained text scrolling.
+- 2026-12-21, local integration only: [The browser relay](../ports/graphshell/web/pane-owner.js) uses a second rectangle of the original canvas, a popup and a private message channel. Chrome forwarded a Subgraphs click, returned the same Roster state, switched between Map and Roster at 390 logical pixels and restored the split. A refused popup became a float. After owner closure a clean child took over under the profile lock. Node covered stale sequence, stale checkpoint, profile mismatch and lock refusal. D81 supersedes this test rendering route. This does not establish a second Cambium viewport, unacknowledged input recovery in a real crash, a release build or a deployment.
+- 2026-12-21: The cold reopen check exposed a Platen rebuild that minted different TileIntent IDs for unchanged data. Reconciliation now rebuilds only when a document disappears. The metadata failure harness also lacked a transactional write implementation. It now delegates successful transactions to its in-memory store and refuses writes under the same flag. All 34 targeted Forme and field-inspection tests passed against the local supplier.
 
 - 2026-12-21: Desktop and browser now use Platen’s `PaneWorkspace`, Cambium’s `workspace_view` and a common Turnstone primary layout record. The Roster grid, sorting, projection table and outer tab sizing moved into the portable library. Desktop and web each inspected or launched a separate Read-first application. On Windows, the same profile reopened Read, Roster and Inspect. Chrome 159 (WebGL2) refused an unknown entry before local storage or IndexedDB creation, opened the stock project, saved `mer3ly.net`, split Map and Read and restored Roster with the saved address. It refused the fixture query on the product route. Clicking a Roster row opened Read and the same access in Inspect. An address-only entry explains how to open the live page. At 1,280 px Inspect docked to the right of the whole split; at 810 px it overlaid the content. The browser still needs D72 and D76 to avoid compressing panes. These development runs do not establish general application authoring, full reading parity or a deployment.
 - 2026-12-21: Turnstone library tests passed serially (1,683 passed, 17 ignored), including native/browser record exchange, invalid focus refusal without rewriting the session and a drawer beside the whole split. The composition input trace test missed its event in a parallel run and passed alone and serially. The root Wasm library, native full-services library, web product and independent WebGL2 viewer compiled. Graphshell Platen passed 65 tests without defaults and 93 with all features, and checked separately for Wasm.

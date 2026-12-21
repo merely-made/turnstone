@@ -11,7 +11,9 @@ use super::GraphId;
 
 mod projection;
 mod sort;
+mod subgraphs;
 mod tabs;
+pub use subgraphs::SubgraphIndex;
 
 pub(crate) const TABLE_TAB: usize = 4;
 pub(crate) const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Subgraphs", "Fields", "Table"];
@@ -51,7 +53,7 @@ impl RosterTarget {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SubgraphRow {
+pub struct SubgraphRow {
     pub(crate) name: String,
     pub(crate) source: String,
     pub(crate) count: Option<usize>,
@@ -82,7 +84,7 @@ impl RosterPaneData {
         }
     }
 
-    pub(crate) fn with_subgraphs(mut self, rows: Vec<SubgraphRow>) -> Self {
+    pub fn with_subgraphs(mut self, rows: Vec<SubgraphRow>) -> Self {
         self.subgraphs = Some(rows);
         self
     }

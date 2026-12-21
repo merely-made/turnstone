@@ -222,8 +222,11 @@ impl Shell {
         ) {
             tracing::warn!(%error, "failed to persist the pane layout");
         }
-        if let Some(workbench) = self.app.active_workbench() {
-            session::save_workbench(&sdir, workbench);
+        if self.app.reading.workbench_error.is_none()
+            && let Some(workbench) = self.app.workbench_for_pane(self.app.default_graph_pane())
+            && let Err(reason) = session::save_workbench(&sdir, workbench, self.app.project.forme_limits())
+        {
+            self.app.refuse_workbench(reason);
         }
         session::save_lens_spaces(&sdir, &self.app.lenses);
         if let Err(error) = self.app.gemini_identities.save(&self.app.data_root) {

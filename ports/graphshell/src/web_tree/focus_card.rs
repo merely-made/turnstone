@@ -186,7 +186,9 @@ fn enter_forme(page: &mut TreePage, target: Target) {
     page.instrument.cards.deck.peek = None;
     super::scope_navigation::command(
         page,
-        ScopeCommand::To(incipit::navigation::browser::ScopeDestination::Place(context)),
+        ScopeCommand::To(incipit::navigation::browser::ScopeDestination::Place(
+            context,
+        )),
     );
 }
 
@@ -266,7 +268,11 @@ fn forme_card(page: &TreePage, t: &Target, kept: bool) -> Option<Child> {
     let anchors = super::reading::capture_progress(page).0;
     let swatch = cambium::FormeSwatch::from_tree("Reading layout".into(), &tree, |tile| {
         let member = workspace.member_for_tile(tile.id)?;
-        let address = canvas.graph().get_node_by_id(member)?.1.url();
+        let address = canvas
+            .graph()
+            .get_node_by_id(workspace.document_for_view(member))?
+            .1
+            .url();
         let passage = anchors
             .get(&member)
             .filter(|a| a.source == address && !a.exact.is_empty())

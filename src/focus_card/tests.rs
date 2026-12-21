@@ -17,10 +17,7 @@ fn fixture() -> (App, GraphId, Uuid, Uuid) {
     app.update(Action::ReadGraphMember(source));
     let reader = app.active_pane.unwrap();
     app.reading.anchors.insert(
-        ReadTarget {
-            pane: reader,
-            member: source,
-        },
+        ReadTarget::primary(reader, source),
         tabard::ReadingAnchor {
             source: "https://card.test/source".into(),
             revision: 1,

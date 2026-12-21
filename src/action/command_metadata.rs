@@ -213,6 +213,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::SelectScopeMere(..)
         | Action::Reading(..)
         | Action::WorkbenchActivate(..)
+        | Action::DuplicateView
         | Action::CloseWorkbenchTile
         | Action::ReopenClosedReading
         | Action::NewTile

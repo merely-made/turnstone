@@ -10,8 +10,14 @@ pub(super) struct Stage {
     pub(super) record: WorkspaceRecord,
     pub(super) key: Option<String>,
     pub(super) dirty: bool,
-    owner: GraphId,
+    pub(super) owner: GraphId,
+    pub(super) subgraphs: panes::roster::SubgraphIndex,
+    pub(super) roster: (Option<roster::Props>, panes::roster::RosterState<()>),
+    pub(super) detached: Option<super::detach::Transfer>,
     roster_size: Option<(u32, u32)>,
+    size: Option<(u32, u32)>,
+    read_size: Option<(u32, u32)>,
+    minimums: panes::PaneMinimums,
 }
 
 impl Stage {
@@ -20,7 +26,7 @@ impl Stage {
         project: Option<&Application>,
     ) -> Result<Self, String> {
         let owner = GraphId::from_uuid(workspace.document.graph_id);
-        let key = project.map(|app| format!("{}:{}:{}", app.id().len(), app.id(), app.workspace()));
+        let key = project.map(Application::workspace_key);
         let saved = key
             .as_ref()
             .and_then(|key| workspace.preferences.workspaces.get(key));
@@ -34,7 +40,77 @@ impl Stage {
             key,
             dirty: false,
             roster_size: None,
+            subgraphs: Default::default(),
+            roster: (None, panes::roster::RosterState::new(())),
+            size: None,
+            read_size: None,
+            minimums: project
+                .map(|app| app.pane_minimums().clone())
+                .unwrap_or_default(),
+            detached: None,
         })
+    }
+
+    fn projection(
+        &self,
+        frame: &panes::OuterWorkspace,
+        workspace: workbench::Workspace,
+    ) -> panes::StageProjection {
+        let (width, height) = self.size.unwrap_or((u32::MAX, u32::MAX));
+        panes::StageProjection::for_workspace(
+            frame,
+            workspace,
+            Some(self.record.current),
+            (width as f32, height as f32),
+            1.0,
+            &self.minimums,
+        )
+    }
+
+    pub(super) fn reading_visible(&self) -> bool {
+        if super::detach::reading(self) {
+            return true;
+        }
+        let Some(id) = self.record.layout.pane_for_kind(kind::WORKBENCH) else {
+            return false;
+        };
+        if self.size.is_none() && self.detached.is_none() {
+            return self.record.active(kind::WORKBENCH);
+        }
+        self.record.layout.outer_workspace().is_ok_and(|frame| {
+            let mut workspace = frame.workspace.clone();
+            super::detach::take_slot(self, &mut workspace);
+            self.projection(&frame, workspace)
+                .active_tiles()
+                .contains(&TileId(id.0))
+        })
+    }
+
+    pub(super) fn reading_tree(
+        &self,
+        model: &FormeWorkspace,
+        graph: &kernel::graph::Graph,
+    ) -> Option<workbench::TileTree> {
+        let tree = model.tile_tree(graph)?;
+        if let Some((w, h)) = super::detach::read_size(self).or(self.read_size)
+            && let Some(shape) = &model.geometry
+            && let Some(platen::TreeGeometry::Stack { members, active }) = panes::compact_reading(
+                shape,
+                model.preferences.focused_reading,
+                (w as f32, h as f32),
+                1.,
+                &self.minimums,
+            )
+        {
+            let focus = members.get(active).and_then(|m| model.tile_for_member(*m));
+            let tiles: Vec<_> = tree.tiles().into_iter().cloned().collect();
+            let selected = tiles
+                .iter()
+                .position(|tile| Some(tile.id) == focus)
+                .unwrap_or(0);
+            return Some(workbench::TileTree::stack(tiles, selected));
+        }
+        Some(tree)
     }
 
     pub(super) fn pending(&self) -> bool {
@@ -143,7 +219,10 @@ pub(super) fn arrange_read(page: &mut TreePage, split: bool) {
     page.shared.dirty.set(true);
 }
 
-fn event(page: &mut TreePage, owner: GraphId, event: WorkspaceEvent) {
+fn event(page: &mut TreePage, owner: GraphId, mut event: WorkspaceEvent) {
+    if super::detach::event(page, owner, &mut event) {
+        return;
+    }
     let Some(pane) = &mut page.forme else { return };
     if pane.stage.owner != owner {
         return;
@@ -178,7 +257,66 @@ fn arrange(page: &TreePage) -> Child {
     )
 }
 
-pub(super) fn view(page: &TreePage, graph: Child, reading: Option<Child>) -> Child {
+fn slot(
+    page: &TreePage,
+    content: &PaneContent,
+    size: (u32, u32),
+    graph: impl FnOnce() -> Option<Child>,
+    reading: impl FnOnce() -> Option<Child>,
+) -> Child {
+    let role = content.kind_id();
+    let admitted = page
+        .product
+        .as_ref()
+        .and_then(|p| p.project.as_ref())
+        .is_some_and(|project| project.available(role.as_str()));
+    let child: Option<Child> = if admitted {
+        match content {
+            PaneContent::Orrery => graph(),
+            PaneContent::Workbench => reading(),
+            PaneContent::Overmap(_) => Some(scope_navigation::meres(page)),
+            PaneContent::Inspector => Some(tools_region(page)),
+            PaneContent::Roster => Some(Box::new(
+                el(
+                    "div",
+                    roster::view(page, size),
+                )
+                .attr("class", "turnstone-roster"),
+            )),
+            _ if role.as_str() == kind::ARRANGE => Some(arrange(page)),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    child.unwrap_or_else(|| {
+        Box::new(el(
+            "p",
+            format!(
+                "{} is unavailable in this host. The saved pane is preserved.",
+                content.display_label()
+            ),
+        ))
+    })
+}
+
+pub(super) fn detached_slot(page: &TreePage, tile: TileId, size: (u32, u32)) -> Option<Child> {
+    let pane = page.forme.as_ref()?;
+    let (_, content, _) = pane.stage.record.layout.iter_leaves().find(|(id, _, _)| id.0 == tile.0)?;
+    Some(slot(
+        page,
+        content,
+        size,
+        || Some(super::map_view(page, size.0, true)),
+        || super::forme_workbench(page),
+    ))
+}
+
+pub(super) fn view(
+    page: &TreePage,
+    graph: Child,
+    reading: Option<Child>,
+) -> Child {
     let Some(pane) = &page.forme else {
         return graph;
     };
@@ -191,47 +329,23 @@ pub(super) fn view(page: &TreePage, graph: Child, reading: Option<Child>) -> Chi
     let mut graph = Some(graph);
     let mut reading = reading;
     let mut slots = BTreeMap::new();
-    for tile in frame.active_ids() {
+    let mut workspace = panes::presentation(&frame, None);
+    super::detach::take_slot(stage, &mut workspace);
+    let projection = stage.projection(&frame, workspace);
+    for tile in projection.active_tiles() {
         let Some((content, _)) = frame.panes.get(&tile.0) else {
             continue;
         };
-        let role = content.kind_id();
-        let admitted = page
-            .product
-            .as_ref()
-            .and_then(|p| p.project.as_ref())
-            .is_some_and(|project| project.available(role.as_str()));
-        let child: Option<Child> = if admitted {
-            match content {
-                PaneContent::Orrery => graph.take(),
-                PaneContent::Workbench => reading.take(),
-                PaneContent::Overmap(_) => Some(scope_navigation::meres(page)),
-                PaneContent::Inspector => Some(tools_region(page)),
-                PaneContent::Roster => Some(Box::new(
-                    el(
-                        "div",
-                        roster::view(page, stage.roster_size.unwrap_or(page.size)),
-                    )
-                    .attr("class", "turnstone-roster"),
-                )),
-                _ if role.as_str() == kind::ARRANGE => Some(arrange(page)),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        let child = child.unwrap_or_else(|| {
-            Box::new(el(
-                "p",
-                format!(
-                    "{} is unavailable in this host. The saved pane is preserved.",
-                    content.display_label()
-                ),
-            ))
-        });
+        let child = slot(
+            page,
+            content,
+            stage.roster_size.unwrap_or(page.size),
+            || graph.take(),
+            || reading.take(),
+        );
         slots.insert(tile.0, Rc::new(child));
     }
-    let workspace = panes::presentation(&frame, None);
+    let workspace = projection.workspace;
     let owner = stage.owner;
     let slots = Rc::new(slots);
     let view = cambium::workspace_view(
@@ -240,7 +354,20 @@ pub(super) fn view(page: &TreePage, graph: Child, reading: Option<Child>) -> Chi
             current: Some(TileId(record.current.0)),
             float_layer_visible: true,
         },
-        move |page: &mut TreePage, action| event(page, owner, action),
+        move |page: &mut TreePage, action| {
+            if projection.compact
+                && matches!(
+                    action,
+                    WorkspaceEvent::Tile(workbench::TileEvent::Dragged {
+                        to: workbench::DropTarget::Stack { .. },
+                        ..
+                    })
+                )
+            {
+                return;
+            }
+            event(page, owner, action);
+        },
         move |tile| match slots.get(&tile.id.0) {
             Some(slot) => Slot::View(Box::new(slot.clone())),
             None => Slot::Hole,
@@ -267,44 +394,48 @@ pub(super) fn measure(ctx: &mut AppCtx<TreePage, Logic, Child>) {
     let Some(root) = find("turnstone-workspace") else {
         return;
     };
-    if let Some((_, _, width, height)) =
-        find("turnstone-roster").and_then(|node| ctx.painted_rect(node))
-    {
-        let size = (
+    let measure = |node| {
+        let (_, _, width, height) = ctx.painted_rect(node)?;
+        Some((
             width.max(1.0).round() as u32,
             height.max(1.0).round() as u32,
-        );
-        if ctx
-            .runner
-            .state()
-            .forme
-            .as_ref()
-            .is_some_and(|p| p.stage.roster_size != Some(size))
-        {
-            ctx.runner.update(|page| {
-                if let Some(pane) = &mut page.forme {
-                    pane.stage.roster_size = Some(size);
-                }
-            });
-            return;
-        }
-    }
-    let Some((_, _, width, _)) = ctx.painted_rect(root) else {
-        return;
+        ))
     };
+    let Some(size) = measure(root) else { return };
+    let roster = find("turnstone-roster").and_then(measure);
+    let read = find("forme-workbench").and_then(measure);
     let Some(pane) = ctx.runner.state().forme.as_ref() else {
         return;
     };
+    if pane.stage.size != Some(size)
+        || (read.is_some() && pane.stage.read_size != read)
+        || (roster.is_some() && pane.stage.roster_size != roster)
+    {
+        ctx.runner.update(|page| {
+            if let Some(pane) = &mut page.forme {
+                pane.stage.size = Some(size);
+                if read.is_some() {
+                    pane.stage.read_size = read;
+                }
+                if roster.is_some() {
+                    pane.stage.roster_size = roster;
+                }
+            }
+        });
+        return;
+    }
     let Ok(frame) = pane.stage.record.layout.outer_workspace() else {
         return;
     };
-    let drawer = turnstone::chrome_layout::Drawer::in_workspace(width, 1.0, 1.0);
+    let mut workspace = panes::presentation(&frame, None);
+    super::detach::take_slot(&pane.stage, &mut workspace);
+    let projection = pane.stage.projection(&frame, workspace);
     panes::drawer::project(
         &mut handle.borrow_mut(),
         root,
-        &frame.workspace,
+        &projection.workspace,
         &frame,
-        drawer,
+        projection.drawer,
     );
 }
 

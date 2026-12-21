@@ -107,6 +107,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("New tile", Action::NewTile),
         ("Next tile", Action::NextTile),
         ("Previous tile", Action::PreviousTile),
+        ("Duplicate view", Action::DuplicateView),
         ("Close tile", Action::CloseWorkbenchTile),
         ("Reopen closed tile", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),

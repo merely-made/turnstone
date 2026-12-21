@@ -378,6 +378,7 @@ pub enum Action {
     },
     RecoverSession(crate::panes::SessionId),
     WorkbenchActivate(uuid::Uuid),
+    DuplicateView,
     CloseWorkbenchTile,
     ReopenClosedReading,
     NewTile,

@@ -1,0 +1,10 @@
+[hidden] { display: none !important; }
+#window { height: 100%; display: flex; flex-direction: column; color-scheme: light dark; background: Canvas; color: CanvasText; font: 14px system-ui, sans-serif; }
+#window header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid GrayText; }
+#window button { min-height: 30px; padding: 4px 10px; font: inherit; }
+#window strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#window #status { flex: 1 1 auto; }
+#surface { min-width: 0; min-height: 0; width: 100%; height: 0; flex: 1 1 auto; touch-action: none; }
+#surface:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+#pane-controls { position:absolute; top:0; left:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#recovery-copy { position: fixed; bottom: 8px; right: 8px; z-index: 50; padding: 8px; color: LinkText; background: Canvas; font: 14px system-ui, sans-serif; }

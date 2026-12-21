@@ -6,12 +6,11 @@ impl App {
             return vec![Effect::Redraw];
         };
         let graph_id = self.graph_for_pane(owner).unwrap_or_else(GraphId::nil);
-        if !self
-            .workbench_for_pane_mut(owner)
-            .is_some_and(|workbench| workbench.close_tile(member))
-        {
+        let target = self.read_target(owner, member);
+        if self.edit_workbench(owner, |w| w.close_tile(target.id())) != Some(true) {
             return vec![Effect::Redraw];
         }
+        let member = target.member;
         let pane_id = PaneId(self.next_pane_id);
         self.next_pane_id += 1;
         let mut effects = self.land_leaf_in_lens(
@@ -23,6 +22,9 @@ impl App {
             None,
         );
         self.active_pane = Some(pane_id);
+        self.focus = crate::surface::FocusTarget::Pane(pane_id);
+        self.detach_reading(target, pane_id);
+        effects.push(Effect::SaveReadingPreferences);
         let label = self
             .graph_runtimes
             .canvas(graph_id)
@@ -41,6 +43,29 @@ impl App {
     }
 
     pub(in super::super) fn open_in_workbench(&mut self) -> Vec<Effect> {
+        self.open_workbench_document(false)
+    }
+
+    pub(super) fn reader_pane_for(&self, source: PaneId) -> Option<PaneId> {
+        let key = self.forme_for_pane(source)?;
+        if self.pane_content(source) == Some(&PaneContent::Workbench) {
+            return Some(source);
+        }
+        self.frisket
+            .iter_leaves()
+            .chain(
+                self.lenses
+                    .iter()
+                    .flatten()
+                    .flat_map(|space| space.iter_leaves()),
+            )
+            .find(|(pane, content, _)| {
+                matches!(content, PaneContent::Workbench) && self.forme_for_pane(*pane) == Some(key)
+            })
+            .map(|(pane, _, _)| pane)
+    }
+
+    pub(super) fn open_workbench_document(&mut self, stack: bool) -> Vec<Effect> {
         let graph_pane = self
             .focused_graph_pane()
             .unwrap_or_else(|| self.default_graph_pane());
@@ -61,27 +86,28 @@ impl App {
             return Vec::new();
         };
         let (member, url) = target;
-        self.workbench_for_pane_mut(graph_pane)
-            .expect("graph pane has an identity forme")
-            .ensure_tiled();
-        self.workbench_for_pane_mut(graph_pane)
-            .expect("graph pane has an identity forme")
-            .open_tile(member);
-        self.events.push(AppEvent::WorkbenchTileOpened(url.clone()));
         let mut effects = Vec::new();
-        let workbench_pane = self
-            .frisket
-            .iter_leaves()
-            .chain(
-                self.lenses
-                    .iter()
-                    .flatten()
-                    .flat_map(|space| space.iter_leaves()),
-            )
-            .find(|(_, content, graph)| {
-                matches!(content, PaneContent::Workbench) && *graph == graph_id
-            })
-            .map(|(pane, _, _)| pane);
+        let workbench_pane = self.reader_pane_for(graph_pane);
+        let preferred = workbench_pane.map(|pane| self.read_target_for_document(pane, member).id());
+        let peer = stack
+            .then(|| self.active_tile(workbench_pane.unwrap_or(graph_pane)))
+            .flatten();
+        let Some(Some(view)) = self.edit_workbench(graph_pane, |w| {
+            w.ensure_tiled();
+            let existing = preferred
+                .filter(|&id| w.has_tile(id) && w.document_for_view(id) == member)
+                .or_else(|| w.view_for_document(member));
+            if let Some(view) = existing {
+                w.activate(view);
+                Some(view)
+            } else {
+                w.open_view_in_slot_of(member, member, peer)
+                    .then_some(member)
+            }
+        }) else {
+            return vec![Effect::Redraw];
+        };
+        self.events.push(AppEvent::WorkbenchTileOpened(url.clone()));
         let workbench_pane = match workbench_pane {
             Some(pane) => pane,
             None => {
@@ -124,7 +150,9 @@ impl App {
         };
         self.reveal_pane(workbench_pane);
         self.focus = crate::surface::FocusTarget::Pane(workbench_pane);
-        self.publish_member_context(workbench_pane, Some(member));
+        self.remember_reading(self.read_target(workbench_pane, view));
+        self.record_scope_reading(workbench_pane, member);
+        effects.push(Effect::SaveReadingPreferences);
         if self.content.flip_spawns(member) {
             self.content.note_requested(member);
             self.events.push(AppEvent::ContentState {
@@ -215,8 +243,10 @@ impl App {
         };
         let moved = self
             .workbench_owner_pane()
-            .and_then(|pane| self.workbench_for_pane_mut(pane))
-            .is_some_and(|workbench| workbench.split_beside_axis(dragged, target, axis, after));
+            .and_then(|pane| {
+                self.edit_workbench(pane, |w| w.split_beside_axis(dragged, target, axis, after))
+            })
+            .unwrap_or(false);
         if moved {
             self.events.push(AppEvent::WorkbenchSplit);
             vec![Effect::SaveSession, Effect::Redraw]
@@ -237,8 +267,8 @@ impl App {
         };
         let moved = self
             .workbench_owner_pane()
-            .and_then(|pane| self.workbench_for_pane_mut(pane))
-            .is_some_and(|workbench| workbench.split_out(dragged, axis, after));
+            .and_then(|pane| self.edit_workbench(pane, |w| w.split_out(dragged, axis, after)))
+            .unwrap_or(false);
         if moved {
             self.events.push(AppEvent::WorkbenchSplit);
             vec![Effect::SaveSession, Effect::Redraw]
@@ -254,8 +284,8 @@ impl App {
     ) -> Vec<Effect> {
         let moved = self
             .workbench_owner_pane()
-            .and_then(|pane| self.workbench_for_pane_mut(pane))
-            .is_some_and(|workbench| workbench.move_to_slot_of(dragged, target));
+            .and_then(|pane| self.edit_workbench(pane, |w| w.move_to_slot_of(dragged, target)))
+            .unwrap_or(false);
         if moved {
             self.events.push(AppEvent::WorkbenchStacked);
             vec![Effect::SaveSession, Effect::Redraw]
@@ -271,10 +301,7 @@ impl App {
         let Some(member) = self.active_tile(owner) else {
             return vec![Effect::Redraw];
         };
-        self.close_reading_view(crate::reading_view::ReadTarget {
-            pane: owner,
-            member,
-        })
+        self.close_reading_view(self.read_target(owner, member))
     }
 
     pub(crate) fn close_reading_view(
@@ -284,21 +311,23 @@ impl App {
         let Some(workbench) = self.workbench_for_pane(target.pane) else {
             return vec![Effect::Redraw];
         };
-        if !workbench.has_tile(target.member) {
+        if !workbench.has_tile(target.id())
+            || workbench.document_for_view(target.id()) != target.member
+        {
             return vec![Effect::Redraw];
         }
         let members = workbench.open_members();
         let stack = workbench
             .slot_views()
-            .find(|slot| slot.members.contains(&target.member))
+            .find(|slot| slot.members.contains(&target.id()))
             .map(|slot| slot.members.to_vec())
             .unwrap_or_default();
-        let focused = self.follower_context(target.pane).and_then(|c| c.member);
+        let focused = self.active_tile(target.pane);
         let next = cambium::scope_navigation::reading_after_close_in_stack(
             &members,
             &stack,
             focused.as_ref(),
-            &target.member,
+            &target.id(),
         );
         let forme = self.forme_for_pane(target.pane);
         self.capture_scope_origin();
@@ -309,10 +338,7 @@ impl App {
         } else {
             Vec::new()
         };
-        if self
-            .workbench_for_pane_mut(target.pane)
-            .is_some_and(|w| w.close_tile(target.member))
-        {
+        if self.edit_workbench(target.pane, |w| w.close_tile(target.id())) == Some(true) {
             if let Some(forme) = forme {
                 self.reading
                     .closed
@@ -320,24 +346,32 @@ impl App {
                 if self.reading.closed.len() >= 32 {
                     self.reading.closed.pop_front();
                 }
-                self.reading.closed.push_back(crate::reading_view::ClosedReading {
-                    target,
-                    forme,
-                    neighbors: stack,
-                    anchor: self.reading.anchors.get(&target).cloned(),
-                });
+                self.reading
+                    .closed
+                    .push_back(crate::reading_view::ClosedReading {
+                        target,
+                        forme,
+                        neighbors: stack,
+                        anchor: self.reading.anchors.get(&target).cloned(),
+                    });
             }
-            if focused == Some(target.member)
-                && let Some(member) = next
+            if focused == Some(target.id())
+                && let Some(view) = next
             {
                 self.workbench_for_pane_mut(target.pane)
                     .unwrap()
-                    .activate(member);
-                self.publish_member_context(target.pane, Some(member));
+                    .activate(view);
+                let next = self.read_target(target.pane, view);
+                self.remember_reading(next);
+                let member = next.member;
                 if self.active_pane == Some(target.pane) {
                     self.focus = crate::surface::FocusTarget::Pane(target.pane);
                     self.record_scope_reading(target.pane, member);
                 }
+            }
+            if next.is_none() {
+                self.reading.active.remove(&target.pane);
+                self.publish_member_context(target.pane, None);
             }
             self.events.push(AppEvent::WorkbenchTileClosed);
             effects.extend([

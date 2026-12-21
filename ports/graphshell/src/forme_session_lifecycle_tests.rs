@@ -1528,6 +1528,14 @@ impl Backend for RejectWrites {
     async fn scan(&self, start: &str, end: &str) -> Result<Vec<String>, muniment::StoreError> {
         self.inner.scan(start, end).await
     }
+    async fn transact(&self, work: muniment::TransactFn) -> Result<(), muniment::StoreError> {
+        if self.reject.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(muniment::StoreError::Backend(
+                "lifecycle transaction refused".into(),
+            ));
+        }
+        self.inner.transact(work).await
+    }
     async fn apply(&self, ops: &[muniment::WriteOp]) -> Result<(), muniment::StoreError> {
         if self.reject.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(muniment::StoreError::Backend(
@@ -1915,4 +1923,56 @@ fn owner_lifecycle_same_topology_refresh_refuses_relation_changes_and_key_remaps
         remapped.get_node_key_by_id(member)
     );
     assert!(canvas.forme_region().is_none());
+}
+
+#[test]
+fn personal_duplicate_round_trip_keeps_occurrences_without_duplicating_graph_members() {
+    let (graph, mut session, [a, _, _]) = model_fixture();
+    let initial = session.committed().clone();
+    let owner = initial.document.graph_id;
+    let original_tile = initial.tile_for_member(a).unwrap();
+    let duplicate = Uuid::from_u128(111);
+    let update = session
+        .personal_edit(|w| w.duplicate_view_as(a, duplicate, &graph))
+        .unwrap();
+    assert!(!session.editing());
+    assert_eq!(session.view().members().len(), 2);
+    assert_eq!(session.view().region().cells.len(), 1);
+    assert!(graph.get_node_by_id(duplicate).is_none());
+    assert_eq!(session.view().preferences.focused_reading, Some(duplicate));
+    let attempt = session.prepare_save(update, 15).unwrap();
+    assert!(session.finish_save(attempt, Err("offline".into())).is_err());
+    assert_eq!(
+        serde_json::to_value(session.committed()).unwrap(),
+        serde_json::to_value(&initial).unwrap()
+    );
+    assert!(session.personal_edit(|w| w.open(a, &graph)).is_err());
+    let retry = session.pending_personal().unwrap();
+    let pending = session.prepare_save(retry, 16).unwrap();
+    let bytes = pending.bytes().unwrap();
+    session.finish_save(pending, Ok(())).unwrap();
+    let mut restored = FormeSession::from_bytes(Some(&bytes), owner, &graph).unwrap();
+    assert_eq!(
+        serde_json::to_value(restored.committed()).unwrap(),
+        serde_json::to_value(session.committed()).unwrap()
+    );
+    let extra = restored.view().tile_for_member(duplicate).unwrap();
+    assert_ne!(original_tile, extra);
+    let update = restored
+        .personal_edit(|w| w.event(workbench::TileEvent::Closed(original_tile), &graph))
+        .unwrap();
+    let pending = restored.prepare_save(update, 17).unwrap();
+    restored.finish_save(pending, Ok(())).unwrap();
+    assert_eq!(restored.view().members(), [duplicate]);
+    assert_eq!(restored.view().document_for_view(duplicate), a);
+    assert_eq!(restored.view().tile_for_member(duplicate), Some(extra));
+    restored.unlock().unwrap();
+    restored.edit(None, 18, |w| w.open_view(a, &graph)).unwrap();
+    assert!(restored.draft_undo(false).unwrap());
+    assert_eq!(restored.view().members(), [duplicate]);
+    restored.discard().unwrap();
+    assert_eq!(
+        serde_json::to_value(restored.view()).unwrap(),
+        serde_json::to_value(restored.committed()).unwrap()
+    );
 }

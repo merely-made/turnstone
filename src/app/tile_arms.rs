@@ -38,7 +38,14 @@ impl App {
         crate::ui::web_search::WebLane::resolve(&self.shell_chrome_config().omnibar, from_page)
     }
 
-    pub(super) fn active_tile(&self, owner: crate::panes::PaneId) -> Option<Uuid> {
+    pub(crate) fn active_tile(&self, owner: crate::panes::PaneId) -> Option<Uuid> {
+        let workbench = self.workbench_for_pane(owner)?;
+        if let Some(target) = self.reading.active.get(&owner)
+            && workbench.has_tile(target.id())
+            && workbench.document_for_view(target.id()) == target.member
+        {
+            return Some(target.id());
+        }
         self.pane_context
             .resolve_context(
                 owner,
@@ -48,6 +55,8 @@ impl App {
             .and_then(|context| context.member)
             .or_else(|| self.follower_context(owner).and_then(|context| context.member))
             .or_else(|| self.graph_pane_focused_member(owner))
+            .and_then(|member| workbench.view_for_document(member))
+            .or_else(|| workbench.slot_views().find_map(|slot| slot.members.get(slot.active).copied()))
     }
 
     pub(super) fn cycle_tile(&mut self, back: bool) -> Vec<Effect> {

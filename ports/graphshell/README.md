@@ -174,11 +174,53 @@ To exercise the fallback append `?render_backend=webgl2` to the app URL.
 
 **Using the workbench.** Choose **Map** or **Read** on the activity rail.
 Under **Panes**, choose **Read beside Map** or **Stack Map and Read**.
-**Roster** opens the graph as rows. **Inspect** shows details about your
+**Roster** opens the graph as rows. Its **Subgraphs** tab shows the live
+session and selection folds. **Inspect** shows details about your
 selection; **Arrange** contains the workspace and presentation controls.
 The drawer overlays the content when less than 900 logical pixels remain
 after the rails. Reload at the same origin to restore the pane layout and
 active pane. This saves a workspace, not a cross-device copy of the profile.
+
+When the split no longer fits, use the tabs to switch between its panes,
+including any open drawer. Widen the window to see the original split. This also works for documents
+split inside Read. It does not change the saved split proportions.
+On narrow screens, choose **Address or search** (**Search** at the
+smallest width) to type across the full toolbar. **Peek**, **Layout**
+and **Related** move into **Panes**. Press Escape to leave the editor.
+
+**Two views of a page.** Choose **Panes → Duplicate view** in the
+browser or **Duplicate view** in the desktop command palette. The new tab
+appears beside the original. In a retained reader it starts at the same
+passage with the same appearance and a copy of both directions of reading
+history. Subsequent changes belong to that view. This does not clone a
+running website’s forms or scripts.
+
+Opening the same saved item again keeps the current view if it shows that
+item, otherwise it selects the first matching tab in layout order. Choose
+a particular tab to go straight to it. Closing one leaves the other and
+the graph item intact.
+
+**Moving a pane in the web build.** Select the pane, then choose
+**Panes → Detach pane**. Keep the original tab open while working. It
+handles input and saves. If the popup cannot open, the pane floats in
+the page. **Return pane** or closing the popup puts it back in the
+original window. Each window has its own drawing area. Resizing the popup
+does not resize the original window.
+
+If the original tab closes, use **Take over**. The
+window checks the writer lock, profile, application, session and saved
+revision before reopening. If prompted, use **Save unsent changes** to
+keep a local copy for review. Those actions are not replayed automatically.
+Cancelling a file picker leaves the changes pending. If the browser uses
+a download instead, verify the download before closing the window. The
+replacement window keeps a link to download the copy again.
+
+**Personal layout and saved arrangements.** Tabs, split sizes and floats
+save with the session. In the web arrangement editor, **Unlock** begins an
+explicit edit. Use **Undo** or **Redo** before **Apply**, or **Discard** to
+leave the saved layout unchanged. A refused save is not a successful edit.
+Under **Arrange**, look for the refusal, retry a failed write or discard the
+pending personal change.
 
 **Opening another project.** Start with a copy of the application TOML.
 Set its own `id`, choose `turnstone.graph` or `turnstone.workbench` as the
@@ -192,6 +234,34 @@ Omit both for stock Turnstone. Inspect the mount's `data-unavailable-tools`
 for missing providers. A missing required entry or root prevents launch.
 Browser layouts are keyed by application and workspace within the graph;
 projects using the same local profile can still see the same graph.
+
+In the existing `[workspaces.main.settings]` section, use quoted keys and
+string values. Sizes are `widthxheight` in logical pixels. For example:
+
+```toml
+"minimum.turnstone.graph" = "320x180"
+"minimum.turnstone.workbench" = "300x200"
+"forme.members" = "256"
+"forme.remembered_ids" = "1024"
+"forme.depth" = "32"
+```
+
+The three Forme values above are the defaults. `forme.members` counts
+open views, so two tabs for one page count twice. Limits must be positive,
+remembered IDs must cover the open tiles, and split depth cannot exceed 127.
+Inspect the project before using a smaller limit with an existing session.
+A layout over the limit must be preserved, not truncated.
+
+**Embedding preferences.** Pass an optional saved JSON object to
+`Application::load_pane_minimums` before mounting. Its keys are pane IDs
+such as `turnstone.graph`; its values are strings such as `320x180`.
+`panes::minimums::view` accepts `Application::minimum_controls()` and
+returns changes to the host. Pass each change to `set_pane_minimum` with
+a write callback. The host must report success only when the write has
+succeeded. Failure leaves the previous sizes in effect. Reset removes
+one key so the current application value takes effect. The stock hosts
+currently read application defaults; the automatic scope of a personal
+save is still undecided.
 
 Use one writer tab at a time. The origin owns the profile key in local
 storage and the graph in IndexedDB (`turnstone-local-v1`). A different
