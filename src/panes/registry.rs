@@ -433,9 +433,9 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         Some(|| PaneContent::Registered(PaneKindId::new(kind::FROZEN_PROJECTION)))
     ),
     pane!(
-        crate::personae_surface::PANE_KIND,
-        crate::personae_surface::LABEL,
-        PaneSourceShape::fixed(&[FixedSourceKind::External(crate::personae_surface::SOURCE_SCHEMA)]),
+        kind::personae::PANE_KIND,
+        kind::personae::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::personae::SOURCE_SCHEMA)]),
         PaneMultiplicity::PerSpaceAndSource,
         capabilities(false, false, NONE),
         "turnstone.personae.config",
@@ -445,9 +445,9 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None
     ),
     pane!(
-        crate::shell::structured_source::PANE_KIND,
-        crate::shell::structured_source::LABEL,
-        PaneSourceShape::fixed(&[FixedSourceKind::External(crate::shell::structured_source::SOURCE_SCHEMA)]),
+        kind::structured_source::PANE_KIND,
+        kind::structured_source::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::structured_source::SOURCE_SCHEMA)]),
         PaneMultiplicity::PerSpaceAndSource,
         capabilities(false, false, NONE),
         "turnstone.structured-source.config",
@@ -457,9 +457,9 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None
     ),
     pane!(
-        crate::resident_graph::PANE_KIND,
-        crate::resident_graph::LABEL,
-        PaneSourceShape::fixed(&[FixedSourceKind::External(crate::resident_graph::SOURCE_SCHEMA)]),
+        kind::resident_graph::PANE_KIND,
+        kind::resident_graph::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::resident_graph::SOURCE_SCHEMA)]),
         PaneMultiplicity::PerSpaceAndSource,
         capabilities(false, false, NONE),
         "turnstone.resident-graph.config",
@@ -469,9 +469,9 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None
     ),
     pane!(
-        crate::graph_coop::guest::PANE_KIND,
-        crate::graph_coop::guest::LABEL,
-        PaneSourceShape::fixed(&[FixedSourceKind::External(crate::graph_coop::guest::SOURCE_SCHEMA)]),
+        kind::invited_graph::PANE_KIND,
+        kind::invited_graph::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::invited_graph::SOURCE_SCHEMA)]),
         PaneMultiplicity::PerSpaceAndSource,
         capabilities(false, false, NONE),
         "turnstone.invited-graph.config",

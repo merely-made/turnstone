@@ -110,9 +110,7 @@ mod old_form;
 mod offline;
 pub(crate) mod outer_frame;
 mod overmap;
-mod pane;
 pub mod pane_binding;
-pub mod panes;
 mod peer_edition;
 mod personae_surface;
 pub mod place;
@@ -184,7 +182,6 @@ pub mod shell_services;
 #[cfg(feature = "sky")]
 pub mod sky_surface;
 pub mod source_capture;
-mod surface;
 mod surface_controls;
 mod swatch_pane;
 mod trail_memory;

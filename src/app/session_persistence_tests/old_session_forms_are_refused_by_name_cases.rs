@@ -282,6 +282,20 @@ fn a_version_1_pane_workspace_is_refused() {
 }
 
 #[test]
+fn invalid_pane_identity_keeps_the_saved_workspace_recoverable() {
+    let saved = Saved::new();
+    let app = saved.reopen();
+    session::save_frisket_layout(&saved.dir, &app.frisket);
+    drop(app);
+    let path = saved.dir.join("workspace.json");
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    record["current"] = 999.into();
+    std::fs::write(&path, serde_json::to_vec(&record).unwrap()).unwrap();
+    saved.assert_refused(&path, "The focused pane is not visible");
+}
+
+#[test]
 fn a_flat_view_intent_is_refused() {
     let saved = Saved::new();
     let view = session::view_intent_path(&saved.dir);

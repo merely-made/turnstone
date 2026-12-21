@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use winit::event_loop::EventLoop;
 
+use crate::application::{Application, DEFAULT_ENTRY, STOCK, Selection};
 use crate::graph_coop::{guest, worker};
 
 enum Launch {
@@ -58,22 +59,124 @@ impl Launch {
     }
 }
 
+struct LaunchOptions {
+    source: Option<PathBuf>,
+    entry: String,
+}
+
+impl LaunchOptions {
+    fn read(
+        arguments: &mut std::iter::Peekable<impl Iterator<Item = OsString>>,
+        inspect: bool,
+    ) -> Result<Self, String> {
+        let mut source = None;
+        let mut entry = None;
+        while let Some(flag) = arguments.peek() {
+            if flag == "--application" {
+                arguments.next();
+                if source.is_some() {
+                    return Err("choose one application definition".into());
+                }
+                source = Some(
+                    arguments
+                        .next()
+                        .filter(|arg| !arg.is_empty())
+                        .ok_or("--application needs a TOML file")?
+                        .into(),
+                );
+            } else if flag == "--entry" {
+                arguments.next();
+                if entry.is_some() {
+                    return Err("choose one application entry".into());
+                }
+                entry = Some(
+                    arguments
+                        .next()
+                        .and_then(|arg| arg.into_string().ok())
+                        .filter(|arg| !arg.is_empty())
+                        .ok_or("--entry needs a name")?,
+                );
+            } else if inspect && source.is_none() {
+                source = arguments.next().map(PathBuf::from);
+            } else {
+                break;
+            }
+        }
+        Ok(Self {
+            source,
+            entry: entry.unwrap_or_else(|| DEFAULT_ENTRY.into()),
+        })
+    }
+
+    fn selection(&self) -> Result<Selection, String> {
+        let source = self
+            .source
+            .as_ref()
+            .map(|path| {
+                std::fs::read_to_string(path)
+                    .map_err(|error| format!("{}: {error}", path.display()))
+            })
+            .transpose()?;
+        Selection::host(source.as_deref().unwrap_or(STOCK)).map_err(|error| error.to_string())
+    }
+}
+
+pub fn inspect_application(arguments: impl Iterator<Item = OsString>) -> i32 {
+    let mut arguments = arguments.peekable();
+    let result = LaunchOptions::read(&mut arguments, true).and_then(|selected| {
+        if arguments.next().is_some() {
+            return Err("usage: turnstone --inspect-application [FILE] [--entry NAME]".into());
+        }
+        let selection = selected.selection()?;
+        print!("{}", selection.inspect(&selected.entry));
+        Ok(selection.prepare(&selected.entry).is_ok())
+    });
+    match result {
+        Ok(true) => 0,
+        Ok(false) => 1,
+        Err(error) => {
+            eprintln!("turnstone: {error}");
+            2
+        },
+    }
+}
+
 fn launch_command_line() -> i32 {
-    match Launch::parse(std::env::args_os().skip(1)) {
-        Ok(Launch::Address(address)) => start_app(address, None),
+    let mut arguments = std::env::args_os().skip(1).peekable();
+    if arguments
+        .peek()
+        .is_some_and(|arg| arg == "--inspect-application")
+    {
+        arguments.next();
+        return inspect_application(arguments);
+    }
+    let project = match LaunchOptions::read(&mut arguments, false).and_then(|selected| {
+        selected
+            .selection()?
+            .prepare(&selected.entry)
+            .map_err(|error| error.to_string())
+    }) {
+        Ok(project) => project,
+        Err(error) => {
+            eprintln!("Turnstone could not open its application: {error}");
+            return 1;
+        },
+    };
+    match Launch::parse(arguments) {
+        Ok(Launch::Address(address)) => start_app(project, address, None),
         Ok(Launch::Annotation(path, note)) => {
             let target = turnstone_ontology::selected_profile()
                 .map_err(str::to_owned)
                 .and_then(|profile| turnstone_ontology::open_annotation(profile, &path, &note));
             match target {
-                Ok(address) => start_app(Some(address.into()), None),
+                Ok(address) => start_app(project, Some(address.into()), None),
                 Err(error) => {
                     eprintln!("turnstone: {error}");
                     1
                 },
             }
         },
-        Ok(Launch::Invitation(visit)) => start_app(None, Some(visit)),
+        Ok(Launch::Invitation(visit)) => start_app(project, None, Some(visit)),
         Ok(Launch::Contact(path)) => match worker::export_contact(&path) {
             Ok(()) => 0,
             Err(error) => {
@@ -88,15 +191,10 @@ fn launch_command_line() -> i32 {
     }
 }
 
-fn start_app(address: Option<String>, visit: Option<guest::Visit>) -> i32 {
+fn start_app(project: Application, address: Option<String>, visit: Option<guest::Visit>) -> i32 {
     use tracing_subscriber::prelude::*;
 
-    let address = match crate::application::installed()
-        .map_err(ToString::to_string)
-        .and_then(|app| {
-            app.resolve(address.as_deref().unwrap_or_default())
-                .map_err(|error| error.to_string())
-        }) {
+    let address = match project.launch(address.as_deref().unwrap_or_default()) {
         Ok(crate::application::Destination::Address(url))
             if address
                 .as_deref()
@@ -145,8 +243,13 @@ fn start_app(address: Option<String>, visit: Option<guest::Visit>) -> i32 {
     let pump_cef = crate::shell::weld::prepare_runtime();
     let event_loop = EventLoop::new().expect("failed to create event loop");
     let proxy = event_loop.create_proxy();
-    let mut shell =
-        crate::shell::Shell::new_with_diagnostic_run(proxy, address, diagnostic_run, visit);
+    let mut shell = crate::shell::Shell::new_with_diagnostic_run(
+        proxy,
+        project,
+        address,
+        diagnostic_run,
+        visit,
+    );
     if shell
         .attach_reactive_trace(reactive_receiver, &reactive_boot)
         .is_err()
@@ -177,7 +280,13 @@ pub fn run_command_line() -> i32 {
 }
 
 pub fn run_direct(address: Option<String>) -> i32 {
-    run_direct_with(|| start_app(address, None))
+    run_direct_with(|| match Application::stock() {
+        Ok(project) => start_app(project, address, None),
+        Err(error) => {
+            eprintln!("Turnstone could not open its application: {error}");
+            1
+        },
+    })
 }
 
 fn run_direct_with(start: impl FnOnce() -> i32) -> i32 {
@@ -241,6 +350,46 @@ mod tests {
 
     fn parse(arguments: &[&str]) -> Result<Launch, &'static str> {
         Launch::parse(arguments.iter().map(OsString::from))
+    }
+
+    #[test]
+    fn selecting_a_definition_does_not_consume_the_launch_request() {
+        let mut arguments = [
+            "--application",
+            "my fork.toml",
+            "--entry",
+            "read",
+            "mer3ly.net",
+        ]
+        .into_iter()
+        .map(OsString::from)
+        .peekable();
+        let selected = LaunchOptions::read(&mut arguments, false).unwrap();
+        assert_eq!(selected.entry, "read");
+        assert_eq!(selected.source.unwrap(), PathBuf::from("my fork.toml"));
+        assert!(
+            matches!(Launch::parse(arguments), Ok(Launch::Address(Some(url))) if url == "mer3ly.net")
+        );
+        let mut arguments = ["fork.toml", "--entry", "read"]
+            .into_iter()
+            .map(OsString::from)
+            .peekable();
+        let selected = LaunchOptions::read(&mut arguments, true).unwrap();
+        assert_eq!(selected.entry, "read");
+        assert_eq!(selected.source.unwrap(), PathBuf::from("fork.toml"));
+        assert!(arguments.next().is_none());
+    }
+
+    #[test]
+    fn ambiguous_or_missing_selection_arguments_are_rejected() {
+        for args in [
+            vec!["--application"],
+            vec!["--entry"],
+            vec!["--entry", "first", "--entry", "second"],
+        ] {
+            let mut arguments = args.into_iter().map(OsString::from).peekable();
+            assert!(LaunchOptions::read(&mut arguments, false).is_err());
+        }
     }
 
     #[test]

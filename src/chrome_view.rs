@@ -94,6 +94,7 @@ struct WindowChrome {
 }
 
 struct ChromeState {
+    project: crate::application::Application,
     forme_fields: std::collections::BTreeMap<usize, Vec<FormeFieldControl>>,
     focus_cards: Vec<crate::focus_card::CardView>,
     peek_selected: Option<crate::focus_card::Target>,

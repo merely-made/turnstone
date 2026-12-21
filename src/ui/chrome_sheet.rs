@@ -61,8 +61,9 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
     themed_sheet(
         appearance,
         format!(
-            "{sheet}\n{}\n{}\n{controls}\n{}",
+            "{sheet}\n{}\n{}\n{}\n{controls}\n{}",
             cambium::SHELL_CSS,
+            crate::panes::ACTIVITY_ICONS,
             cambium::GRAPH_CANVAS_SWATCH_CSS,
             include_str!("toolbar.css")
         ),

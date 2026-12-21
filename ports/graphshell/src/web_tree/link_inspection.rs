@@ -331,7 +331,7 @@ pub(super) fn access_links(page: &TreePage, member: Uuid) -> Child {
                                     page.opened_link_error = None;
                                     page.inspected_statement = None;
                                     page.inspected_link_member = None;
-                                    page.tools_open = true;
+                                    page.set_tools(true);
                                 },
                             )
                             .attr("data-inspect-link", access.member.to_string()),

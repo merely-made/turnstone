@@ -20,23 +20,7 @@ impl App {
                 });
             return vec![Effect::Redraw];
         }
-        let id = match &event {
-            WorkspaceEvent::Tile(
-                TileEvent::Activated(id)
-                | TileEvent::Closed(id)
-                | TileEvent::Dragged { tile: id, .. },
-            ) => Some(PaneId(id.0)),
-            WorkspaceEvent::Float(event) => Some(PaneId(match event {
-                workbench::FloatEvent::Float { tile, .. }
-                | workbench::FloatEvent::Dock { tile, .. }
-                | workbench::FloatEvent::SetRect { tile, .. }
-                | workbench::FloatEvent::SetConstraints { tile, .. }
-                | workbench::FloatEvent::SetPinned { tile, .. }
-                | workbench::FloatEvent::SetVisible { tile, .. }
-                | workbench::FloatEvent::Raise(tile) => tile.0,
-            })),
-            _ => None,
-        };
+        let id = crate::panes::event_pane(&event);
         if let Some(id) = id {
             if self.space_of(id) != Some(space) {
                 return vec![Effect::Redraw];

@@ -10,12 +10,14 @@ use cambium_rootstock::{
     AppCtx, CloseDisposition, Frame, HostFont, HostHooks, HostOptions, HostPointer, HostWindow,
     Init, ProducedTexture, ProducerContext, SourceAlpha, SourceEncoding, TextureProducer,
 };
-use graphshell::app::GraphshellApp;
-use graphshell_host::mere_host::{FIXTURE_PERSONA_ADDRESS, FIXTURE_WEB_ADDRESS, SelectedPersonaRef};
-use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use cartography::canvas::Canvas;
 use cartography::canvas::controls::CanvasCommand;
+use graphshell::app::GraphshellApp;
+use graphshell_host::mere_host::{
+    FIXTURE_PERSONA_ADDRESS, FIXTURE_WEB_ADDRESS, SelectedPersonaRef,
+};
 use kernel::graph::Graph;
+use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use mandrake::{CaptureRecord, Lane, Product};
 use muniment::MemoryBackend;
 use netrender::{ColorLoad, NetrenderOptions};
@@ -149,12 +151,14 @@ const SHEET: &str = "\
 fn tree_stylesheet(appearance: &str) -> String {
     #[cfg(feature = "product")]
     let workspace_sheet = format!(
-        "{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
         cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::TITLE_BAR_CSS,
         cambium::INSTRUMENT_CSS,
         cambium::SHELL_CSS,
-        instrument::SHEET
+        instrument::SHEET,
+        cambium::WORKSPACE_CSS,
+        stage::stylesheet()
     );
     #[cfg(not(feature = "product"))]
     let workspace_sheet = cambium::SHELL_CSS;
@@ -358,15 +362,18 @@ impl TextureProducer for CanvasProducer {
         &mut self,
         frame: &cambium_rootstock::ProducerFrameInfo,
         admitted_source: Option<(u64, u64)>,
-    ) -> Result<cambium_rootstock::PortableSceneUpdate, cambium_rootstock::PortableProducerError> {
+    ) -> Result<cambium_rootstock::PortableSceneUpdate, cambium_rootstock::PortableProducerError>
+    {
         use cambium_rootstock::{PortableProducerError, PortableSceneUpdate};
         match self.produce_update(frame)? {
-            PortableSceneUpdate::Retain { source_identity, source_revision }
-                if admitted_source != Some((source_identity, source_revision)) =>
-            {
-                self.scene.clone().map(PortableSceneUpdate::Produced)
-                    .ok_or(PortableProducerError::InvalidSource)
-            },
+            PortableSceneUpdate::Retain {
+                source_identity,
+                source_revision,
+            } if admitted_source != Some((source_identity, source_revision)) => self
+                .scene
+                .clone()
+                .map(PortableSceneUpdate::Produced)
+                .ok_or(PortableProducerError::InvalidSource),
             update => Ok(update),
         }
     }
@@ -528,7 +535,7 @@ pub(crate) struct TreePage {
     mere_view: mere_view::MereViewState,
     #[cfg(feature = "remote")]
     remote_link_seen: bool,
-    tools_open: bool,
+    viewer_tools: bool,
     viewer_controls_open: bool,
     #[cfg(feature = "product")]
     instrument: instrument::State,
@@ -716,7 +723,11 @@ fn view(page: &TreePage) -> Child {
     }
     let (width, height) = page.size;
     let document_active = blocks_active(page);
-    let docked = !document_active && tools_docked(page);
+    #[cfg(feature = "product")]
+    let shared_workspace = stage::active(page);
+    #[cfg(not(feature = "product"))]
+    let shared_workspace = false;
+    let docked = !shared_workspace && !document_active && tools_docked(page);
     let canvas_width = if presenter::docked(page) {
         width.saturating_sub(presenter::WIDTH).max(1)
     } else if docked {
@@ -724,11 +735,17 @@ fn view(page: &TreePage) -> Child {
     } else {
         width.max(1)
     };
+    let canvas = custom_leaf::<TreePage, ()>(CANVAS_KEY, canvas_width, 1);
+    let canvas = if shared_workspace {
+        canvas.attr("style", "display:block;width:100%;min-width:0;height:1px")
+    } else {
+        canvas
+    };
     let graph = cambium::request_focus(
         on_key(
             on_pointer(
                 cambium::on_hover(
-                    custom_leaf::<TreePage, ()>(CANVAS_KEY, canvas_width, 1)
+                    canvas
                         .attr("class", "tree-canvas")
                         .attr("role", "img")
                         .attr("tabindex", "0")
@@ -875,11 +892,11 @@ fn view(page: &TreePage) -> Child {
                                 "Inspect",
                                 "Graph tools",
                                 cambium::ShellControl {
-                                    pressed: Some(page.tools_open),
+                                    pressed: Some(page.tools_open()),
                                     ..Default::default()
                                 },
                                 |page: &mut TreePage, _| {
-                                    page.tools_open = !page.tools_open;
+                                    page.set_tools(!page.tools_open());
                                     page.shared.dirty.set(true);
                                 },
                             ));
@@ -960,28 +977,31 @@ fn view(page: &TreePage) -> Child {
                                 (
                                     scene_header,
                                     {
+                                        let graph = Box::new(graph) as Child;
                                         #[cfg(feature = "product")]
-                                        {
-                                            scope_navigation::overmap(page).or(backdrop_workspace)
-                                        }
+                                        let fallback =
+                                            scope_navigation::overmap(page).or(backdrop_workspace);
                                         #[cfg(not(feature = "product"))]
-                                        {
-                                            backdrop_workspace
-                                        }
-                                    }
-                                    .or(workbench)
-                                    .unwrap_or_else(|| Box::new(graph)),
+                                        let fallback = backdrop_workspace;
+                                        fallback.unwrap_or_else(|| {
+                                            #[cfg(feature = "product")]
+                                            if shared_workspace {
+                                                return stage::view(page, graph, workbench);
+                                            }
+                                            workbench.unwrap_or(graph)
+                                        })
+                                    },
                                     drop_feedback,
                                 ),
                             )
                             .attr("class", "tree-graph"),
                             presenter::panel(page),
-                            if document_active {
+                            if document_active || shared_workspace {
                                 None
                             } else if docked {
                                 Some(tools_region(page))
                             } else {
-                                page.tools_open.then(|| {
+                                page.tools_open().then(|| {
                                     Box::new(
                                         el("div", tools_region(page))
                                             .attr("class", "tools-overlay"),
@@ -1073,8 +1093,32 @@ fn blocks_active(page: &TreePage) -> bool {
     }
 }
 
+impl TreePage {
+    fn tools_open(&self) -> bool {
+        #[cfg(feature = "product")]
+        if stage::active(self) {
+            return self
+                .forme
+                .as_ref()
+                .is_some_and(|pane| pane.stage.record.active(turnstone::panes::kind::INSPECTOR));
+        }
+        self.viewer_tools
+    }
+
+    fn set_tools(&mut self, open: bool) {
+        #[cfg(feature = "product")]
+        if stage::active(self) {
+            if self.tools_open() != open {
+                stage::toggle(self, turnstone::panes::kind::INSPECTOR);
+            }
+            return;
+        }
+        self.viewer_tools = open;
+    }
+}
+
 fn tools_docked(page: &TreePage) -> bool {
-    if !page.tools_open {
+    if !page.tools_open() {
         return false;
     }
     page.presenter.is_none() && page.size.0 >= TOOLS_DOCK_MIN_WIDTH
@@ -1102,41 +1146,26 @@ fn tools_region(page: &TreePage) -> Child {
     }
     #[cfg(feature = "remote")]
     children.extend(reservoir::view(page));
+    #[cfg(not(feature = "product"))]
     if !page.resident_mere_shown() {
         children.push(physics::section(page));
     }
     #[cfg(feature = "product")]
     {
+        if !stage::active(page) {
+            children.extend(stage::arrangement_controls(page));
+        }
         children.push(product::find_section(page));
         children.push(product::goal_section(page));
-        children.push(product::scenes_section(page));
-        children.push(product::projection_section(page));
         children.push(product::history_section(page));
+        children.push(dynamics_inspection::section(page));
+        children.push(link_inspection::section(page));
+        children.push(ordinary_link_paths::section(page));
+        children.push(field_inspection::section(page));
+        children.push(query_view::section(page));
+        children.push(promoted_links::section(page));
+        children.push(comms_pane::section(page));
     }
-    #[cfg(feature = "product")]
-    if page.product.is_some() {
-        children.push(backdrop::control(page));
-    }
-    #[cfg(feature = "product")]
-    children.push(dynamics_inspection::section(page));
-    #[cfg(feature = "product")]
-    children.push(link_inspection::section(page));
-    #[cfg(feature = "product")]
-    children.push(ordinary_link_paths::section(page));
-    #[cfg(feature = "product")]
-    children.push(field_inspection::section(page));
-    #[cfg(feature = "product")]
-    children.push(presentation::section(page));
-    #[cfg(feature = "product")]
-    children.push(query_view::section(page));
-    #[cfg(feature = "product")]
-    children.push(promoted_links::section(page));
-    #[cfg(feature = "product")]
-    children.push(node_presentation::section(page));
-    #[cfg(feature = "product")]
-    children.push(comms_pane::section(page));
-    #[cfg(feature = "product")]
-    children.push(forme::section(page));
     #[cfg(feature = "remote")]
     children.push(remote::section(page));
     Box::new(
@@ -1413,6 +1442,21 @@ pub fn dispose_tree(root: Element) {
 
 #[wasm_bindgen]
 pub fn mount_tree(root: Element) -> Result<(), JsValue> {
+    mount_selected(root, Project::default())
+}
+
+#[cfg(feature = "product")]
+type Project = Option<turnstone::application::Application>;
+#[cfg(not(feature = "product"))]
+type Project = ();
+
+fn mount_selected(root: Element, project: Project) -> Result<(), JsValue> {
+    #[cfg(feature = "product")]
+    if root.has_attribute("data-turnstone") != project.is_some() {
+        return Err(JsValue::from_str(
+            "Turnstone requires a prepared application",
+        ));
+    }
     if !root.is_connected() {
         return Err(JsValue::from_str("the mount root is not connected"));
     }
@@ -1430,7 +1474,7 @@ pub fn mount_tree(root: Element) -> Result<(), JsValue> {
     });
     TREE_PENDING.with(|pending| *pending.borrow_mut() = Some(root.clone()));
     wasm_bindgen_futures::spawn_local(async move {
-        if let Err(error) = boot(root.clone(), epoch).await {
+        if let Err(error) = boot(root.clone(), epoch, project).await {
             remove_epoch_canvas(&failure_root, epoch);
             if TREE_EPOCH.with(|current| current.get() != epoch) {
                 return;
@@ -1458,8 +1502,9 @@ pub fn mount_tree(root: Element) -> Result<(), JsValue> {
 fn boot(
     root: Element,
     epoch: u64,
+    project: Project,
 ) -> std::pin::Pin<Box<impl std::future::Future<Output = Result<(), String>>>> {
-    Box::pin(boot_inner(root, epoch))
+    Box::pin(boot_inner(root, epoch, project))
 }
 
 fn page_fonts() -> Vec<HostFont> {
@@ -1477,7 +1522,9 @@ fn page_fonts() -> Vec<HostFont> {
     fonts
 }
 
-async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
+async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), String> {
+    #[cfg(not(feature = "product"))]
+    let _ = project;
     if !root.is_connected() || TREE_EPOCH.with(|current| current.get() != epoch) {
         return Err("appearance boot cancelled".into());
     }
@@ -1521,7 +1568,7 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
     let mut product = if hosted.is_some() {
         None
     } else {
-        product::open(&root).await?
+        product::open(&root, project).await?
     };
     #[cfg(feature = "product")]
     let blocks = blocks::load(product.as_ref(), root.has_attribute("data-n2-woodshed")).await;
@@ -1703,8 +1750,12 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
         .appearance
         .borrow()
         .apply_canvas(&mut shared.canvas.borrow_mut());
-    *shared.inline_faces.borrow_mut() =
-        std::sync::Arc::new(shared.appearance.borrow().inline_faces(&shared.canvas.borrow()));
+    *shared.inline_faces.borrow_mut() = std::sync::Arc::new(
+        shared
+            .appearance
+            .borrow()
+            .inline_faces(&shared.canvas.borrow()),
+    );
     if shared.reduced_motion() {
         shared.canvas.borrow_mut().set_physics_paused(true);
     }
@@ -1755,7 +1806,8 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
                     let ink = shared.appearance.borrow().chrome_ink();
                     return Some(std::sync::Arc::new(pictograph::symbols::SymbolImage::new(
                         symbol, ink, scale,
-                    )) as std::sync::Arc<dyn cambium_rootstock::VectorImage>);
+                    ))
+                        as std::sync::Arc<dyn cambium_rootstock::VectorImage>);
                 }
                 shared.inline_faces.borrow().resolve_image(url, scale)
             }))
@@ -1851,7 +1903,7 @@ async fn boot_inner(root: Element, epoch: u64) -> Result<(), String> {
                 physics,
                 physics_section: DisclosureState::new("tools-physics", "Arrangement and physics")
                     .expanded(true),
-                tools_open: false,
+                viewer_tools: false,
                 viewer_controls_open: false,
                 #[cfg(feature = "product")]
                 instrument: instrument::State {
@@ -2059,7 +2111,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 if version != ctx.runner.state().moot_resources_seen {
                     ctx.runner.update(|page| {
                         page.moot_resources_seen = version;
-                        page.tools_open = true;
+                        page.set_tools(true);
                     });
                 }
             }
@@ -2231,6 +2283,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 if location::needs_poll(ctx.runner.state()) {
                     ctx.runner.update(location::poll);
                 }
+                stage::measure(ctx);
                 scope_navigation::refresh(ctx.runner.state());
                 reading::prepare(ctx.runner.state());
                 if reading::needs_progress_save(ctx.runner.state()) {
@@ -2541,25 +2594,27 @@ impl NoRepulsionLane for cartography::canvas::Canvas {
     }
 }
 
+#[cfg(feature = "product")]
+mod admission;
 mod appearance;
 #[cfg(feature = "applets")]
 mod applet;
-#[cfg(all(feature = "product", feature = "applets"))]
-mod block_adapters;
 #[cfg(feature = "product")]
 mod backdrop;
+#[cfg(all(feature = "product", feature = "applets"))]
+mod block_adapters;
 #[cfg(feature = "product")]
 mod blocks;
 mod commands;
 #[cfg(feature = "product")]
 mod comms_pane;
-mod controls;
 #[cfg(feature = "content-backdrop")]
 mod content_backdrop;
-#[cfg(any(feature = "product", feature = "content-backdrop"))]
-mod download;
+mod controls;
 #[cfg(feature = "product")]
 mod coupling;
+#[cfg(any(feature = "product", feature = "content-backdrop"))]
+mod download;
 #[cfg(feature = "product")]
 mod dynamics_inspection;
 #[cfg(feature = "product")]
@@ -2612,10 +2667,14 @@ mod remote;
 #[cfg(feature = "remote")]
 mod reservoir;
 #[cfg(feature = "product")]
+mod roster;
+#[cfg(feature = "product")]
 mod scope_navigation;
 #[cfg(feature = "product")]
 mod source_binding;
 mod speed;
+#[cfg(feature = "product")]
+mod stage;
 mod visibility;
 
 #[cfg(feature = "remote")]
@@ -2644,7 +2703,13 @@ fn forme_workbench(page: &TreePage) -> Option<Child> {
 }
 fn forme_sheet() -> String {
     #[cfg(feature = "product")]
-    return format!("{}{}{}{}", cambium::FRISKET_CSS, forme::SHEET, blocks::SHEET, product::GOAL_SHEET);
+    return format!(
+        "{}{}{}{}",
+        cambium::FRISKET_CSS,
+        forme::SHEET,
+        blocks::SHEET,
+        product::GOAL_SHEET
+    );
     #[cfg(not(feature = "product"))]
     String::new()
 }

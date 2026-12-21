@@ -152,8 +152,8 @@ canvas. Its browser dependencies stay out of the `graphshell` package.
 
 The product build links the [Turnstone library](../../src/lib.rs) and reads
 the same [application definition](../../application/turnstone.toml) as the
-desktop. The browser host still supplies its own workspace controls. For
-a local run from the Turnstone repository root, use a `wasm-bindgen` CLI
+desktop. Both use Platen's pane workspace, Cambium's workspace view and
+Turnstone's pane registry, Roster and drawer placement. For a local run from the Turnstone repository root, use a `wasm-bindgen` CLI
 matching the resolved package and the `wasm32-unknown-unknown` Rust target:
 
 ```powershell
@@ -171,6 +171,27 @@ Reload at the same origin, open Search and type the same address to find
 the saved entry. **Open in a browser tab** sends an HTTP(S) destination to
 the enclosing browser. Saving an address does not capture the page body.
 To exercise the fallback append `?render_backend=webgl2` to the app URL.
+
+**Using the workbench.** Choose **Map** or **Read** on the activity rail.
+Under **Panes**, choose **Read beside Map** or **Stack Map and Read**.
+**Roster** opens the graph as rows. **Inspect** shows details about your
+selection; **Arrange** contains the workspace and presentation controls.
+The drawer overlays the content when less than 900 logical pixels remain
+after the rails. Reload at the same origin to restore the pane layout and
+active pane. This saves a workspace, not a cross-device copy of the profile.
+
+**Opening another project.** Start with a copy of the application TOML.
+Set its own `id`, choose `turnstone.graph` or `turnstone.workbench` as the
+workspace root and list the other pane under `tools` if wanted. On desktop,
+run `turnstone --inspect-application FILE --entry start` to check the entry
+without opening a profile, then `turnstone --application FILE --entry start`.
+In a local copy of `turnstone.html`, put the TOML inside a
+`<script type="application/toml" id="turnstone-application">` element
+before the module script and set `data-entry="start"` on the mount.
+Omit both for stock Turnstone. Inspect the mount's `data-unavailable-tools`
+for missing providers. A missing required entry or root prevents launch.
+Browser layouts are keyed by application and workspace within the graph;
+projects using the same local profile can still see the same graph.
 
 Use one writer tab at a time. The origin owns the profile key in local
 storage and the graph in IndexedDB (`turnstone-local-v1`). A different

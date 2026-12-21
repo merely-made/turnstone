@@ -189,8 +189,8 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
                     );
                     page.shared.dirty.set(true);
                 }),
-                disclosure_trigger("Graph tools", page.tools_open, |page: &mut TreePage| {
-                    page.tools_open = !page.tools_open
+                disclosure_trigger("Graph tools", page.tools_open(), |page: &mut TreePage| {
+                    page.set_tools(!page.tools_open())
                 }),
             ),
         )

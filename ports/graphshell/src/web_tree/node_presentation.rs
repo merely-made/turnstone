@@ -207,7 +207,7 @@ pub(super) fn section(page: &TreePage) -> Child {
                 "Inspect selected source attributes",
                 move |page: &mut TreePage, _| {
                     super::source_binding::pin(page, member);
-                    page.tools_open = true;
+                    page.set_tools(true);
                 },
             )));
             children.push(Box::new(button(

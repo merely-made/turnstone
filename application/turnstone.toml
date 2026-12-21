@@ -11,12 +11,14 @@ steps = ["turnstone.resolve"]
 [workspaces.main]
 root = "turnstone.graph"
 tools = [
+    "turnstone.workbench",
     "turnstone.roster",
     "turnstone.overmap",
     "turnstone.comms",
     "turnstone.inspector",
     "turnstone.arrange",
     "turnstone.trail",
+    "turnstone.settings",
 ]
 
 [workspaces.main.settings]
@@ -58,6 +60,16 @@ input = "context"
 output = "pane"
 
 [roles."turnstone.trail"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.workbench"]
+version = 1
+input = "context"
+output = "pane"
+
+[roles."turnstone.settings"]
 version = 1
 input = "context"
 output = "pane"

@@ -286,7 +286,7 @@ pub(super) fn prepare(page: &TreePage) {
         let tree = page
             .forme
             .as_ref()
-            .filter(|p| p.workbench)
+            .filter(|p| p.reading_visible())
             .and_then(|p| p.current().tile_tree(graph));
         let visible = tree.as_ref().map(active_members).unwrap_or_default();
         let projection = retained
@@ -1324,7 +1324,7 @@ pub(super) fn show_graph(page: &mut TreePage, member: Uuid) {
     page.shared.canvas.borrow_mut().select_member(member);
     page.shared.canvas.borrow_mut().center_on_selected();
     if let Some(pane) = &mut page.forme {
-        pane.workbench = false;
+        pane.show_reading(false);
     }
     super::forme::selection_changed(page);
     page.shared.dirty.set(true);

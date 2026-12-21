@@ -16,9 +16,7 @@ use crate::panes::{
 };
 use crate::saved_sources::KeptSource;
 
-pub(crate) const PANE_KIND: &str = "turnstone.structured-source";
-pub(crate) const LABEL: &str = "Source block";
-pub(crate) const SOURCE_SCHEMA: &str = "turnstone.structured-source.v1";
+pub(crate) use crate::application::kind::structured_source::{LABEL, PANE_KIND, SOURCE_SCHEMA};
 
 const CSS: &str = "
 .source-block { box-sizing: border-box; padding: 16px; color: var(--tabard-color-text, #e0e6ee); }

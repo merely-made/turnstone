@@ -314,7 +314,7 @@ pub(in super::super) fn show_fixture(page: &mut TreePage) {
     }
     if page.session != Session::Remote {
         page.show(Session::Remote);
-        page.tools_open = true;
+        page.set_tools(true);
     }
     if LAST_PAGE.replace(false) {
         cards::handle_key(

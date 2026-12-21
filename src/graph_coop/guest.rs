@@ -16,9 +16,7 @@ use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSc
 
 use super::{Child, controls, worker};
 
-pub(crate) const PANE_KIND: &str = "turnstone.invited-graph";
-pub(crate) const SOURCE_SCHEMA: &str = "turnstone.invited-graph.v1";
-pub(crate) const LABEL: &str = "Invited graph";
+pub(crate) use crate::application::kind::invited_graph::{LABEL, PANE_KIND, SOURCE_SCHEMA};
 const GRAPH_LEAF: u64 = 0x636f_6f70;
 const CONTROL_HEIGHT: u32 = 232;
 const DETAIL_HEIGHT: u32 = 104;

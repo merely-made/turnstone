@@ -470,7 +470,7 @@ impl TreeLane {
                 "tools-mode",
                 if tools_docked(page) {
                     "docked"
-                } else if page.tools_open {
+                } else if page.tools_open() {
                     "open"
                 } else {
                     "collapsed"
@@ -945,7 +945,7 @@ impl Product for TreeLane {
         #[cfg(feature = "product")]
         let snapshot = snapshot
             .with_field("shell-panes-open", page.instrument.panes_open.to_string())
-            .with_field("shell-inspector-open", page.tools_open.to_string())
+            .with_field("shell-inspector-open", page.tools_open().to_string())
             .with_field(
                 "shell-graph-controls",
                 page.instrument.graph_controls.to_string(),
@@ -956,7 +956,7 @@ impl Product for TreeLane {
             )
             .with_field(
                 "shell-projection",
-                if page.forme.as_ref().is_some_and(|pane| pane.workbench) {
+                if page.forme.as_ref().is_some_and(|pane| pane.reading_visible()) {
                     "Read"
                 } else {
                     "Map"
@@ -2450,5 +2450,5 @@ fn forme_fields(page: &TreePage, canvas: &Canvas, snapshot: ProbeSnapshot) -> Pr
             "forme-bounds",
             serde_json::to_string(&pane.current().bounds).unwrap_or_default(),
         )
-        .with_field("workbench", pane.workbench.to_string())
+        .with_field("workbench", pane.reading_visible().to_string())
 }

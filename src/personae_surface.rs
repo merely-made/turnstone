@@ -13,9 +13,7 @@ use surface_api::{
 use crate::contributed_surface::{SurfaceAdmissionError, SurfaceProvider};
 use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSchemaId};
 
-pub(crate) const PANE_KIND: &str = "turnstone.personae";
-pub(crate) const LABEL: &str = "Personae";
-pub(crate) const SOURCE_SCHEMA: &str = "turnstone.personae.v1";
+pub(crate) use crate::application::kind::personae::{LABEL, PANE_KIND, SOURCE_SCHEMA};
 
 const CSS: &str = "
 .personae-surface { color: var(--tabard-color-text, #e0e6ee); }

@@ -8,17 +8,17 @@ use scenograph::dataset::{
 use scenograph::{Channel, FieldSpec, ProjectionDraft, SourceBinding};
 use scenomise::projection::{CompileIssue, ItemSizes, ProjectionCompiler, TABLE_REALIZATION_ID};
 
-use super::{RosterGraphSource, RosterGridRow, RosterState, TABLE_TAB};
+use super::{RosterGraphSource, RosterRow, RosterState, TABLE_TAB};
 
 #[derive(Default)]
-pub(super) struct RosterProjection {
+pub(crate) struct RosterProjection {
     source: Option<RosterGraphSource>,
     column_width: u32,
-    pub(super) table: Option<ProjectionTable>,
+    pub(crate) table: Option<ProjectionTable>,
 }
 
-impl RosterState {
-    pub(super) fn sync_projection(&mut self) {
+impl<B> RosterState<B> {
+    pub(crate) fn sync_projection(&mut self) {
         let projection = &mut self.projection;
         if projection.source.map(|source| source.id) != self.source.map(|source| source.id) {
             *projection = RosterProjection::default();
@@ -64,7 +64,7 @@ impl RosterState {
 fn open(
     graph: RosterGraphSource,
     column_width: u32,
-    rows: &[RosterGridRow],
+    rows: &[RosterRow],
 ) -> Result<ProjectionTable, Vec<CompileIssue>> {
     let graph_id = graph.id.as_uuid().to_string();
     let source = SourceBinding {

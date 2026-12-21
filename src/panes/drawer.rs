@@ -1,7 +1,9 @@
-use super::*;
 use crate::chrome_layout::Drawer;
 use crate::panes::{is_utility_drawer_kind, workspace_bridge::OuterWorkspace};
+use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDomMut;
+use layout_dom_api::{LayoutDom, LocalName, Namespace};
+use workbench::{TileTree, Workspace};
 
 fn class(dom: &ScriptedDom, node: NodeId, name: &str) -> bool {
     attr(dom, node, "class").is_some_and(|classes| classes.split_whitespace().any(|c| c == name))
@@ -23,14 +25,22 @@ fn style(dom: &mut ScriptedDom, node: NodeId, value: &str) {
     }
 }
 
-pub(super) fn project(
+pub fn project(
     dom: &mut ScriptedDom,
     root: NodeId,
     workspace: &Workspace,
     frame: &OuterWorkspace,
     drawer: Drawer,
 ) {
-    let nodes = nodes_at(dom, root);
+    let mut nodes = Vec::new();
+    let mut pending = vec![root];
+    while let Some(node) = pending.pop() {
+        if class(dom, node, "frisket-content") || class(dom, node, "workspace-floats") {
+            continue;
+        }
+        nodes.push(node);
+        pending.extend(dom.dom_children(node));
+    }
     let mut active = Vec::new();
     for &node in &nodes {
         if !class(dom, node, "frisket-tabbar") {
@@ -118,4 +128,29 @@ pub(super) fn project(
             style(dom, node, "");
         }
     }
+}
+
+pub(crate) fn attr(dom: &ScriptedDom, node: NodeId, name: &str) -> Option<String> {
+    dom.attribute(node, &Namespace::default(), &LocalName::from(name))
+        .map(str::to_owned)
+}
+
+pub(crate) fn nodes_at(dom: &ScriptedDom, root: NodeId) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut todo = vec![root];
+    while let Some(node) = todo.pop() {
+        out.push(node);
+        todo.extend(dom.dom_children(node));
+    }
+    out
+}
+
+pub(crate) fn tree_at<'a>(mut tree: &'a TileTree, path: &[usize]) -> Option<&'a TileTree> {
+    for i in path {
+        let TileTree::Split { children, .. } = tree else {
+            return None;
+        };
+        tree = &children.get(*i)?.tree;
+    }
+    Some(tree)
 }

@@ -10,6 +10,8 @@ pub type GraphshellPreparedSave = platen::workspace::PreparedSave<GraphshellForm
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GraphshellFormePreferences {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub workspaces: BTreeMap<String, serde_json::Value>,
     #[serde(default)]
     pub inspector_source: crate::pane_source::InspectorSource,
     #[serde(default)]

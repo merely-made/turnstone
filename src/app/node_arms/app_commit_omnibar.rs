@@ -108,7 +108,19 @@ impl App {
                 effects
             },
             Some(Suggestion::Go { url }) => {
-                return self.commit_address(url, reading, page, "opened address");
+                let destination = match self.project.resolve(&url) {
+                    Ok(crate::application::Destination::Address(address)) => address,
+                    Ok(crate::application::Destination::Search(_)) => url,
+                    Ok(crate::application::Destination::Resume) => return vec![Effect::Redraw],
+                    Err(error) => {
+                        self.events.push(AppEvent::InteractionMissed {
+                            what: "resolve-address",
+                            target: error.to_string(),
+                        });
+                        return vec![Effect::Redraw];
+                    },
+                };
+                return self.commit_address(destination, reading, page, "opened address");
             },
             Some(Suggestion::Recall { url, .. }) => {
                 return self.commit_address(url, reading, page, "opened a recalled address");

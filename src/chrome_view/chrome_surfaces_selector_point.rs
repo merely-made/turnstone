@@ -8,9 +8,15 @@ impl ChromeSurfaces {
             .selector_point(&self.dom.borrow(), root, selector)
     }
 
+    #[cfg(test)]
     pub fn new() -> Self {
+        Self::for_project(crate::application::Application::stock().unwrap())
+    }
+
+    pub(crate) fn for_project(project: crate::application::Application) -> Self {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
         let state = ChromeState {
+            project,
             focus_cards: Vec::new(),
             forme_fields: Default::default(),
             peek_selected: None,

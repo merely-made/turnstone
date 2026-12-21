@@ -771,7 +771,6 @@ pub(super) fn section(page: &TreePage) -> Child {
         pane.open,
         |page: &mut TreePage| {
             page.presentation.open = !page.presentation.open;
-            page.tools_open = true;
         },
     ))];
     if !pane.open {

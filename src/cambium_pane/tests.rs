@@ -1,4 +1,6 @@
 use super::*;
+use crate::panes::roster::RosterGraphSource;
+use incipit::roster::RosterRow;
 use layout_dom_api::LayoutDom;
 
 #[test]
@@ -120,11 +122,14 @@ fn inline_roster_uses_shared_fragments_and_preserves_owner_across_windows() {
     );
 }
 
-fn row(title: &str) -> RosterGridRow {
-    RosterGridRow {
+fn row(title: &str) -> RosterRow {
+    RosterRow {
         member: uuid::Uuid::new_v4(),
         title: title.to_string(),
-        kind: "text/html".to_string(),
+        content_type: Some("text/html".into()),
+        tags: Vec::new(),
+        open: false,
+        section_header: None,
         url: format!("https://{title}/"),
         selected: false,
     }
@@ -152,9 +157,13 @@ fn roster_focus_highlight_keeps_layout_current() {
     assert!(grid.layout.has_current_snapshot(&grid.dom.borrow()));
 
     let marker = || cambium::attr_qual("data-roster-focus");
-    grid.dom.borrow_mut().set_attribute(focused_node, marker(), "true");
+    grid.dom
+        .borrow_mut()
+        .set_attribute(focused_node, marker(), "true");
     assert!(!grid.layout.has_current_snapshot(&grid.dom.borrow()));
-    grid.dom.borrow_mut().remove_attribute(focused_node, marker());
+    grid.dom
+        .borrow_mut()
+        .remove_attribute(focused_node, marker());
 
     let baseline = grid.scene(512, 600, 1.0).snapshot_json();
     assert!(grid.layout.has_current_snapshot(&grid.dom.borrow()));
@@ -288,10 +297,13 @@ fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
     const PANE_H: f32 = 600.0;
     let mut g = RosterGrid::new();
     let mut rows = vec![row("Reader page"), row("shared.html")];
-    rows.push(RosterGridRow {
+    rows.push(RosterRow {
         member: uuid::Uuid::new_v4(),
         title: "field.djot".into(),
-        kind: "text/djot".into(),
+        content_type: Some("text/djot".into()),
+        tags: Vec::new(),
+        open: false,
+        section_header: None,
         url: "knot://ff23f774bd2cb1adfe0887e3f8701ab195e925c0e9082573fb3f1d2e60070fb6/field.djot"
             .into(),
         selected: false,
@@ -486,4 +498,62 @@ fn links_tab_renders_rows_and_subgraphs_waits_for_a_source() {
             "{label}: each tab must project its bound graph"
         );
     }
+}
+
+#[test]
+fn portable_roster_click_keeps_member_and_refuses_a_different_owner_or_revision() {
+    use crate::panes::roster::{RosterPaneData, RosterTarget};
+
+    let mut app = App::test_stub();
+    app.update(crate::action::Action::OpenAddress(
+        "https://alpha.example".into(),
+    ));
+    let graph_id = app.graph_for_pane(app.default_graph_pane()).unwrap();
+    let canvas = app.graph_runtimes.canvas(graph_id).unwrap();
+    let graph = canvas.graph();
+    let member = app.graph_runtimes.focused_member().unwrap();
+    let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut state = roster::RosterState::new(());
+    state.set_data(RosterPaneData::for_graph(
+        graph_id,
+        graph,
+        Some(member),
+        |_| false,
+    ));
+    state.sync_viewport(512.0, 512.0);
+    let mut runner = GenetAppRunner::new(
+        dom.clone(),
+        |state| {
+            roster::view(
+                state,
+                Box::new(cambium::el("div", ())),
+                std::convert::identity,
+            )
+        },
+        state,
+    );
+    let cell = taproot::matching_classes(
+        &dom.borrow(),
+        &taproot::Selector::class("roster-cell").containing("alpha.example"),
+    )
+    .into_iter()
+    .next()
+    .expect("an admitted node cell");
+    let mut clicked: Vec<RosterTarget> = runner.dispatch_click(cell, PointerClick::at((8.0, 8.0)));
+    assert_eq!(clicked.len(), 1);
+    let mut target = clicked.pop().unwrap();
+    assert_eq!(target.member, member);
+    assert!(target.matches(graph_id, graph));
+    assert!(!target.matches(crate::panes::GraphId::new(), graph));
+    target.source.as_mut().unwrap().revision += 1;
+    assert!(!target.matches(graph_id, graph));
+
+    runner.update(|state| state.tabs.selected = 2);
+    assert!(
+        !taproot::matching_classes(
+            &dom.borrow(),
+            &taproot::Selector::class("pane-empty").containing("subgraph index"),
+        )
+        .is_empty()
+    );
 }

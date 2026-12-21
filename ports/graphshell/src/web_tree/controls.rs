@@ -183,9 +183,9 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
     {
         buttons.push(Box::new(disclosure_trigger(
             "Graph tools",
-            page.tools_open,
+            page.tools_open(),
             |page: &mut TreePage| {
-                page.tools_open = !page.tools_open;
+                page.set_tools(!page.tools_open());
             },
         )));
     }
@@ -232,6 +232,13 @@ impl TreePage {
             && (self.commands.open.is_some() || self.product_menu_open())
         {
             commands::close(self);
+        }
+        #[cfg(feature = "product")]
+        if event.phase == PointerPhase::Down && event.button == PointerButton::Primary
+            && let Some(pane) = &mut self.forme
+            && pane.stage.record.active(turnstone::panes::kind::GRAPH)
+        {
+            pane.show_reading(false);
         }
         #[cfg(feature = "product")]
         if event.button == PointerButton::Primary && forme::pointer(self, &event) {
@@ -324,7 +331,7 @@ impl TreePage {
                 self.inspected_link_member = None;
             }
             self.inspected_link = Some(target);
-            self.tools_open = true;
+            self.set_tools(true);
         }
         if let Some(request) = context {
             commands::open(

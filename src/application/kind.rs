@@ -16,3 +16,27 @@ pub const FROZEN_PROJECTION: &str = "turnstone.frozen-projection";
 pub const SETTINGS: &str = "turnstone.settings";
 pub const ARRANGE: &str = "turnstone.arrange";
 pub const TRANSCRIPT: &str = "turnstone.transcript";
+
+pub mod personae {
+    pub const PANE_KIND: &str = "turnstone.personae";
+    pub const LABEL: &str = "Personae";
+    pub const SOURCE_SCHEMA: &str = "turnstone.personae.v1";
+}
+
+pub mod structured_source {
+    pub const PANE_KIND: &str = "turnstone.structured-source";
+    pub const LABEL: &str = "Source block";
+    pub const SOURCE_SCHEMA: &str = "turnstone.structured-source.v1";
+}
+
+pub mod resident_graph {
+    pub const PANE_KIND: &str = "turnstone.resident-graph";
+    pub const LABEL: &str = "Resident graph";
+    pub const SOURCE_SCHEMA: &str = "turnstone.resident-mere.v1";
+}
+
+pub mod invited_graph {
+    pub const PANE_KIND: &str = "turnstone.invited-graph";
+    pub const SOURCE_SCHEMA: &str = "turnstone.invited-graph.v1";
+    pub const LABEL: &str = "Invited graph";
+}

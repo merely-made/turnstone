@@ -1,18 +1,26 @@
 use serde::{Deserialize, Serialize};
 
 mod blueprint;
+pub mod drawer;
 mod layout;
 mod legacy_bridge;
 mod projection;
+mod record;
 mod registry;
-mod workspace;
+mod stage;
+pub use record::WorkspaceRecord;
+mod rail;
+pub mod roster;
+pub use rail::*;
+pub use stage::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod workspace_blueprint;
 pub(crate) mod workspace_bridge;
+#[cfg(not(target_arch = "wasm32"))]
 mod workspace_store;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod store;
-
 
 #[cfg(test)]
 mod blueprint_tests;
@@ -22,6 +30,7 @@ mod tests;
 pub use blueprint::*;
 pub(crate) use layout::path_for_pane_id;
 pub use legacy_bridge::blueprint_from_frisket;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use projection::pane_projection_ids;
 pub use projection::{
     project_frisket, project_frisket_with, project_space_blueprint,
@@ -126,10 +135,10 @@ impl PaneContent {
                 if builtin != kind.as_str() {
                     std::borrow::Cow::Borrowed(builtin)
                 } else {
-                    pane_definition(kind.as_str()).map_or(
-                        std::borrow::Cow::Borrowed(builtin),
-                        |definition| std::borrow::Cow::Owned(definition.display_name.to_string()),
-                    )
+                    pane_definition(kind.as_str())
+                        .map_or(std::borrow::Cow::Borrowed(builtin), |definition| {
+                            std::borrow::Cow::Owned(definition.display_name.to_string())
+                        })
                 }
             },
             _ => std::borrow::Cow::Borrowed(self.label()),

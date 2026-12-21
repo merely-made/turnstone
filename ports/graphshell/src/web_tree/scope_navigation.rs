@@ -36,7 +36,7 @@ pub(super) fn place(page: &TreePage) -> Option<ScopePlace<Uuid, Uuid>> {
             root: None,
             focus: None,
         });
-    if pane.workbench {
+    if pane.stage.record.reading_active() {
         let focus = pane.current().preferences.focused_reading;
         if focus.is_none() {
             place = place.project(ScopeLevel::Graph, None, None);
@@ -108,9 +108,17 @@ pub(super) fn initialize(page: &mut TreePage) {
                 }
                 page.instrument.scope.navigation.capture(visit.clone());
             }
+            let restored_layout = page.forme.as_ref().and_then(|pane| {
+                let key = pane.stage.key.as_ref()?;
+                pane.model().preferences.workspaces.contains_key(key).then(|| pane.stage.record.clone())
+            });
             page.instrument.scope.restoring = true;
             apply(page, &visit);
             page.instrument.scope.restoring = false;
+            if let (Some(layout), Some(pane)) = (restored_layout, &mut page.forme) {
+                pane.stage.record = layout;
+                pane.stage.dirty = false;
+            }
         } else if let Some(visit) = capture(page) {
             page.instrument.scope.navigation.capture(visit);
         }
@@ -354,7 +362,7 @@ fn apply(page: &mut TreePage, visit: &Visit) -> bool {
         }
     } else {
         if let Some(pane) = &mut page.forme {
-            pane.workbench = false;
+            pane.show_reading(false);
         }
         let mut canvas = page.shared.canvas.borrow_mut();
         if matches!(p.level, ScopeLevel::Forme(_)) {
@@ -468,8 +476,12 @@ pub(super) fn overmap(page: &TreePage) -> Option<Child> {
     if place(page)?.level != ScopeLevel::Overmap {
         return None;
     }
+    Some(meres(page))
+}
+
+pub(super) fn meres(page: &TreePage) -> Child {
     let count = page.shared.canvas.borrow().graph().nodes().count();
-    Some(Box::new(
+    Box::new(
         el(
             "div",
             (
@@ -485,7 +497,7 @@ pub(super) fn overmap(page: &TreePage) -> Option<Child> {
             ),
         )
         .attr("class", "scope-overmap"),
-    ))
+    )
 }
 pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot {
     snapshot

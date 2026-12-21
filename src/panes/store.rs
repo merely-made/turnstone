@@ -26,12 +26,29 @@ pub fn frame_layout_path(session_dir: &Path) -> PathBuf {
     session_dir.join(FRAME_FILE)
 }
 pub fn save_frisket_layout(session_dir: &Path, layout: &FrisketLayout) -> io::Result<()> {
-    write(&frame_layout_path(session_dir), canonical(layout)?)
+    save_primary(session_dir, layout, None, None)
+}
+pub(crate) fn save_primary(
+    session_dir: &Path,
+    layout: &FrisketLayout,
+    current: Option<super::PaneId>,
+    next: Option<u64>,
+) -> io::Result<()> {
+    let record = super::WorkspaceRecord::capture(layout.clone(), current, next).map_err(invalid)?;
+    super::workspace_store::write_record(&frame_layout_path(session_dir), &record)
+}
+pub(crate) fn load_primary(session_dir: &Path) -> io::Result<Option<super::WorkspaceRecord>> {
+    let text = match std::fs::read_to_string(frame_layout_path(session_dir)) {
+        Ok(text) => text,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let record = super::WorkspaceRecord::decode(serde_json::from_str(&text).map_err(invalid)?)
+        .map_err(invalid)?;
+    Ok(Some(record))
 }
 pub fn load_frisket_layout(session_dir: &Path) -> io::Result<Option<FrisketLayout>> {
-    load(session_dir, FRAME_FILE, |layout: FrisketLayout| {
-        canonical(&layout)
-    })
+    Ok(load_primary(session_dir)?.map(|record| record.layout))
 }
 pub fn save_lens_spaces(session_dir: &Path, lenses: &[Option<FrisketLayout>]) -> io::Result<()> {
     let canonical: Vec<_> = lenses
@@ -105,6 +122,29 @@ mod tests {
             .expect("frame file present");
         assert_eq!(restored, original);
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn native_and_browser_records_exchange_the_layout_focus_and_identity_cursor() {
+        let dir = tempfile::tempdir().unwrap();
+        let graph = GraphId::new();
+        let mut state = crate::panes::WorkspaceRecord::new(crate::panes::kind::GRAPH, graph);
+        state.arrange_read(graph, true).unwrap();
+        let path = frame_layout_path(dir.path());
+        fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
+        let native = load_primary(dir.path()).unwrap().unwrap();
+        assert_eq!(state, native);
+        save_primary(dir.path(), &native.layout, Some(PaneId(0)), Some(14)).unwrap();
+        let value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let result = crate::panes::WorkspaceRecord::restore(value, graph).unwrap();
+        assert_eq!(result.current, PaneId(0));
+        assert_eq!(result.next_identity(), 14);
+        assert_eq!(result.layout, state.layout);
+        let previous = serde_json::json!({"version":2,"layout":state.layout});
+        fs::write(&path, serde_json::to_vec(&previous).unwrap()).unwrap();
+        let old = load_primary(dir.path()).unwrap().unwrap();
+        assert_eq!(old.next_identity(), 2);
+        assert_eq!(old.layout, state.layout);
     }
 
     #[test]

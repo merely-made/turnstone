@@ -79,6 +79,15 @@ impl App {
             }
         }
         self.graph_runtimes.suspend_recording(graph);
+        let primary = match crate::panes::store::load_primary(&sdir) {
+            Ok(record) => record,
+            Err(error) => {
+                let path = crate::panes::store::frame_layout_path(&sdir);
+                let error = format!("Cannot restore {}: {error}", path.display());
+                self.refuse_session_adoption(graph, sdir, error);
+                return vec![Effect::CancelResearchSearch, Effect::Redraw];
+            },
+        };
         session::record_current_session(&self.data_root, id);
         if self.sessions.update(id, |m| m.touch()) {
             if let Err(err) = self.sessions.flush_dirty() {
@@ -195,10 +204,9 @@ impl App {
         if let Some(container) = self.container_id() {
             present.insert(container);
         }
-        if let Err(error) = self
-            .graph_runtimes
-            .edit_facets(|facets| cartography::arrangement_facets::retain_present_nodes(facets, &present))
-        {
+        if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
+            cartography::arrangement_facets::retain_present_nodes(facets, &present)
+        }) {
             tracing::warn!(%error, "orphaned graph facets could not be pruned");
         }
         match crate::content_classes::reconcile(&mut self.graph_runtimes) {
@@ -214,7 +222,9 @@ impl App {
         }
         let container = self.container_id();
         let facets = self.graph_runtimes.facets().clone();
-        let restored = self.graph_runtimes.open_saved_scene(&facets, container, None);
+        let restored = self
+            .graph_runtimes
+            .open_saved_scene(&facets, container, None);
         if let Some(error) = &restored.refused {
             tracing::warn!(%error, "saved scene refused; the session opens on its defaults");
             opened_view.state.refuse_scene();
@@ -248,7 +258,10 @@ impl App {
         self.active_pane = None;
         self.maximized = None;
         self.roster_tab = 0;
-        self.frisket = session::load_frisket_layout(&sdir).unwrap_or_default();
+        let cursor = primary
+            .as_ref()
+            .map(|record| (record.current, record.next_identity()));
+        self.frisket = primary.map(|record| record.layout).unwrap_or_default();
         self.lenses = session::load_lens_spaces(&sdir);
         self.primary_blueprint = None;
         self.lens_blueprints = vec![None; self.lenses.len()];
@@ -282,6 +295,15 @@ impl App {
             .max()
             .unwrap_or(0)
             + 1;
+        if let Some((pane, next)) = cursor {
+            self.next_pane_id = self.next_pane_id.max(next);
+            self.active_pane = Some(pane);
+            self.focus = if matches!(self.pane_content(pane), Some(PaneContent::Orrery)) {
+                FocusTarget::Graph(pane)
+            } else {
+                FocusTarget::Pane(pane)
+            };
+        }
         let present = self
             .graph_runtimes
             .graph()

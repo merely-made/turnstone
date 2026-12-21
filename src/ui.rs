@@ -120,7 +120,7 @@ pub(crate) enum ElementScroll {
     Boundary,
 }
 
-pub const CAMBIUM_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/cambium_host.css"));
+pub use crate::panes::CAMBIUM_SHEET;
 
 pub const SEAM_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.0343,

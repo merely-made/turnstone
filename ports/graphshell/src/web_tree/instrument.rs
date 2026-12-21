@@ -121,11 +121,11 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
                     control(
                             "Inspector",
                             ShellControl {
-                                pressed: Some(page.tools_open),
+                                pressed: Some(page.tools_open()),
                                 ..Default::default()
                             },
                             |page| {
-                                page.tools_open = !page.tools_open;
+                                page.set_tools(!page.tools_open());
                                 page.instrument.panes_open = false;
                             },
                         ),
@@ -162,6 +162,18 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
                             |page| {
                                 super::forme::open_selected(page);
                                 page.instrument.panes_open = false;
+                            },
+                        ),
+                        control(
+                            if page.forme.as_ref().is_some_and(|p| p.stage.record.active(turnstone::panes::kind::GRAPH) && p.reading_visible()) {
+                                "Stack Map and Read"
+                            } else {
+                                "Read beside Map"
+                            },
+                            ShellControl { disabled: !super::stage::active(page), ..Default::default() },
+                            |page| {
+                                let split = !page.forme.as_ref().is_some_and(|p| p.stage.record.active(turnstone::panes::kind::GRAPH) && p.reading_visible());
+                                super::stage::arrange_read(page, split);
                             },
                         ),
                         control("All commands…", ShellControl::default(), |page| {
@@ -256,14 +268,17 @@ pub(super) fn inspector_header(page: &TreePage) -> Option<Child> {
 
 pub(super) fn activity_rail(page: &TreePage) -> Option<Child> {
     if !enabled(page) || super::blocks_active(page) { return None; }
-    let map = !page.forme.as_ref().is_some_and(|pane| pane.workbench);
+    if let Some(project) = page.product.as_ref()?.project.as_ref() {
+        return super::stage::rail(page, project);
+    }
+    let map = !page.forme.as_ref().is_some_and(|pane| pane.reading_visible());
     let ready = page.forme.is_some();
     let mut projections = Vec::new();
     for (mark, label, is_map) in [("▤", "Read", false), ("◇", "Map", true)] {
         projections.push(activity(mark, label, label, ShellControl { pressed: Some(map == is_map), disabled: !ready, ..Default::default() }, move |p| super::forme::show_projection(p, is_map)));
     }
     let tools = vec![
-        activity("ⓘ", "Inspect", "Inspector", ShellControl { pressed: Some(page.tools_open), ..Default::default() }, |p| p.tools_open = !p.tools_open),
+        activity("ⓘ", "Inspect", "Inspector", ShellControl { pressed: Some(page.tools_open()), ..Default::default() }, |p| p.set_tools(!p.tools_open())),
         activity("▥", "Tabs", "Reading tabs", ShellControl { pressed: Some(page.instrument.document_rail), ..Default::default() }, |p| p.instrument.document_rail = !p.instrument.document_rail),
         activity("⌕", "Search", "Search document graph", ShellControl::default(), super::location::edit),
     ];
@@ -274,7 +289,7 @@ pub(super) fn activity_rail(page: &TreePage) -> Option<Child> {
     Some(cambium::shell_activity_rail(projections, tools, utilities))
 }
 
-fn activity(mark: &str, label: &str, name: &str, state: ShellControl, activate: impl Fn(&mut TreePage) + 'static) -> Child {
+pub(super) fn activity(mark: &str, label: &str, name: &str, state: ShellControl, activate: impl Fn(&mut TreePage) + 'static) -> Child {
     cambium::shell_activity_control(mark, label, name, state, move |p: &mut TreePage, _| {
         activate(p);
         p.instrument.panes_open = false;

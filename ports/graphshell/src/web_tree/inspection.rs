@@ -14,7 +14,7 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
     let snapshot = snapshot
         .with_field(
             "inspector-open",
-            (page.tools_open && super::source_binding::member(page).is_some()).to_string(),
+            (page.tools_open() && super::source_binding::member(page).is_some()).to_string(),
         )
         .with_field(
             "inspector-member",
@@ -87,7 +87,7 @@ pub(super) fn open_button(page: &TreePage) -> Child {
         button("Inspect selected access", |page: &mut TreePage, _| {
             if let Some(member) = page.product.as_ref().and_then(|product| product.selected) {
                 super::source_binding::pin(page, member);
-                page.tools_open = true;
+                page.set_tools(true);
             }
         })
         .attr(

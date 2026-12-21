@@ -83,6 +83,7 @@ pub(crate) struct PendingPlaceArtifact {
 }
 
 pub struct App {
+    pub(crate) project: crate::application::Application,
     pub graph_runtimes: GraphRuntimePool,
     pub graph_views: GraphPaneViews,
     pub forme_runtimes: FormeRuntimePool,
@@ -169,7 +170,7 @@ pub struct App {
     pub behavior_cursor: u64,
     pub cascade_budget: u32,
     pub trash: Vec<pandect::GraphSessionManifest>,
-    next_pane_id: u64,
+    pub(crate) next_pane_id: u64,
     section_reveal: Option<(crate::panes::PaneId, &'static str)>,
     events: Vec<AppEvent>,
     knot_documents: Vec<crate::observe::KnotDocumentFacts>,

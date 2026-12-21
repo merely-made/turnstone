@@ -43,7 +43,7 @@ pub(super) fn choose(page: &mut TreePage, target: DynamicsTarget) {
         .ok();
     page.dynamics_inspector.target = Some(target);
     page.dynamics_inspector.report = read(page);
-    page.tools_open = true;
+    page.set_tools(true);
 }
 fn selected(page: &TreePage) -> Option<DynamicsTarget> {
     let ids = page.shared.canvas.borrow().selected_members();

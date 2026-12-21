@@ -27,13 +27,26 @@ path = "src/bin/turnstone_weld_helper.rs"
 required-features = ["weld"]
 
 [dependencies]
+scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+layout-dom-api = { version = ">=0.1.1", git = "https://github.com/merely-made/genet.git", branch = "main" }
+genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+tracing = "0.1"
+cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
+workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["serde"] }
+accesskit = "0.25"
+uxtree = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["frozen"] }
+platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 url = "2.5"
 serde = { version = "1", features = ["derive"] }
-incipit = { workspace = true, features = ["application"] }
+incipit = { workspace = true, features = ["application", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-uuid = { version = "1", features = ["js"] }
+uuid = { version = "1", features = ["js", "serde", "v4"] }
+graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
@@ -50,12 +63,11 @@ cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch =
 cambium-a11y.workspace = true
 cambium-rootstock = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
-kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 incipit-session = { version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["furnace"] }
 mere = { git = "https://github.com/merely-made/mere.git", branch = "main", features = ["data-integrity", "identity"] }
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
-platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["document-layout"] }
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
 fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -81,10 +93,7 @@ proofs = { package = "mere-proofs", git = "https://github.com/merely-made/eideti
 periplus = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 blake3 = "1"
 
-sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenomise = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["coop", "goal-surface", "goal-surface-view", "link-inspection", "live-view", "mere-host", "pinned-shacl"] }
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
@@ -104,9 +113,7 @@ dramatis = { git = "https://github.com/merely-made/dramatis.git", branch = "main
 dramatis-surface.workspace = true
 graphshell-dramatis-pane = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-uxtree = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["frozen"] }
 backstep = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-accesskit = "0.25"
 armillary = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 eidetic-search = { git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -132,28 +139,23 @@ genet-static-dom = { git = "https://github.com/merely-made/genet.git", branch = 
 genet-livery = { version = ">=0.0.3", git = "https://github.com/merely-made/genet.git", branch = "main" }
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-render = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-genet-scripted-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-clipboard = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-layout-dom-api = { version = ">=0.1.1", git = "https://github.com/merely-made/genet.git", branch = "main" }
 paint_list_api = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 paint_list_render = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 uuid = "1"
 netrender = { git = "https://github.com/merely-made/netrender.git", branch = "main" }
 genet-winit = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-cambium = { version = ">=0.6.1", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 registry = { package = "mere-registry", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["diagnostics", "ux-lint"] }
 cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 surface-api = { version = ">=0.3.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
-workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["serde"] }
 weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
 winit = ">=0.31.0-beta.5"
 image = { version = "0.25", default-features = false, features = ["avif", "bmp", "gif", "ico", "jpeg", "png", "webp"] }
 base64 = "0.23"
 wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl"] }
-tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 same-file = "1"
 ed25519-dalek = { version = "3", default-features = false }

@@ -58,7 +58,7 @@ fn choose(page: &mut TreePage, target: FieldTarget) {
     page.field_inspector.coupling = None;
     page.field_inspector.open = true;
     page.field_inspector.reveal = true;
-    page.tools_open = true;
+    page.set_tools(true);
 }
 
 pub(super) fn reveal(ctx: &mut AppCtx<'_, TreePage, Logic, Child>) {
@@ -119,11 +119,12 @@ pub(super) fn pointer(page: &mut TreePage, event: &PointerEvent) -> bool {
             pane.point = Some([x, y]);
         },
         PointerPhase::Up => {
-            if pane.picking && pane.open {
-                page.tools_open = true;
-            }
+            let reveal = pane.picking && pane.open;
             pane.pressed = false;
             pane.picking = false;
+            if reveal {
+                page.set_tools(true);
+            }
         },
         _ => {},
     }
@@ -137,7 +138,7 @@ pub(super) fn cancel_pick(page: &mut TreePage, key: &Key) -> bool {
     {
         page.field_inspector.picking = false;
         if page.field_inspector.open {
-            page.tools_open = true;
+            page.set_tools(true);
         }
         return true;
     }
@@ -147,7 +148,7 @@ pub(super) fn cancel_pick(page: &mut TreePage, key: &Key) -> bool {
 pub(super) fn open_button(_page: &TreePage) -> Child {
     Box::new(button("Inspect fields", |page: &mut TreePage, _| {
         page.field_inspector.open = true;
-        page.tools_open = true;
+        page.set_tools(true);
     }))
 }
 
@@ -253,7 +254,7 @@ fn roster(page: &TreePage, canvas: &Canvas) -> Child {
 fn discovery(page: &TreePage, canvas: &Canvas) -> Child {
     let mut children: Vec<Child> = vec![Box::new(el("h3", "Region discovery"))];
     children.push(Box::new(el("p", "Choose a point, then inspect a candidate. Discovery lists visible rectangular boundaries; it does not determine selector membership or effect priority. Hidden, retired and other extents remain in the roster.")));
-    if page.forme.as_ref().is_some_and(|pane| pane.workbench) {
+    if page.forme.as_ref().is_some_and(|pane| pane.stage.record.reading_active()) {
         children.push(Box::new(el(
             "p",
             "Return to Mere to pick a point on the graph.",
@@ -268,7 +269,7 @@ fn discovery(page: &TreePage, canvas: &Canvas) -> Child {
             |page: &mut TreePage, _| {
                 page.field_inspector.picking = !page.field_inspector.picking;
                 if page.field_inspector.picking && !tools_docked(page) {
-                    page.tools_open = false;
+                    page.set_tools(false);
                 }
             },
         )));

@@ -1,0 +1,17 @@
+[aria-label="Roster"] .shell-icon-part-0 { display:block; left:1px; top:2px; width:16px; height:14px; border:1px solid currentColor; border-radius:2px; }
+[aria-label="Roster"] .shell-icon-part-1 { display:block; left:1px; top:6px; width:16px; height:5px; border-top:1px solid currentColor; border-bottom:1px solid currentColor; }
+[aria-label="Roster"] .shell-icon-part-2 { display:block; left:6px; top:2px; width:1px; height:14px; background:currentColor; }
+[aria-label="Overmap"] .shell-icon-part-0, [aria-label="Overmap"] .shell-icon-part-1 { display:block; width:11px; height:11px; border:1px solid currentColor; border-radius:2px; }
+[aria-label="Overmap"] .shell-icon-part-0 { left:1px; top:1px; }
+[aria-label="Overmap"] .shell-icon-part-1 { right:1px; bottom:1px; }
+[aria-label="Arrange"] .shell-icon-part-0 { display:block; left:1px; top:2px; width:7px; height:14px; border:1px solid currentColor; border-radius:1px; }
+[aria-label="Arrange"] .shell-icon-part-1, [aria-label="Arrange"] .shell-icon-part-2 { display:block; left:10px; width:7px; height:6px; border:1px solid currentColor; border-radius:1px; }
+[aria-label="Arrange"] .shell-icon-part-1 { top:2px; }
+[aria-label="Arrange"] .shell-icon-part-2 { bottom:2px; }
+[aria-label="Places / Co-op"] .shell-icon-part-0, [aria-label="Places / Co-op"] .shell-icon-part-1 { display:block; top:4px; width:10px; height:10px; border:1px solid currentColor; border-radius:5px; }
+[aria-label="Places / Co-op"] .shell-icon-part-0 { left:1px; }
+[aria-label="Places / Co-op"] .shell-icon-part-1 { right:1px; }
+[aria-label="Settings"] .shell-icon-part-0 { display:block; left:1px; top:5px; width:16px; height:8px; border-top:1px solid currentColor; border-bottom:1px solid currentColor; }
+[aria-label="Settings"] .shell-icon-part-1, [aria-label="Settings"] .shell-icon-part-2 { display:block; width:3px; height:5px; background:currentColor; border-radius:1px; }
+[aria-label="Settings"] .shell-icon-part-1 { left:5px; top:3px; }
+[aria-label="Settings"] .shell-icon-part-2 { left:11px; top:10px; }

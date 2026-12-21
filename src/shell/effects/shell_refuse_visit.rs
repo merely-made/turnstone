@@ -217,7 +217,11 @@ impl Shell {
         if swept > 0 {
             tracing::info!(swept, "reclaimed orphaned session image blobs");
         }
-        session::save_frisket_layout(&sdir, &self.app.frisket);
+        if let Err(error) = crate::panes::store::save_primary(
+            &sdir, &self.app.frisket, self.app.active_pane, Some(self.app.next_pane_id),
+        ) {
+            tracing::warn!(%error, "failed to persist the pane layout");
+        }
         if let Some(workbench) = self.app.active_workbench() {
             session::save_workbench(&sdir, workbench);
         }
@@ -264,7 +268,7 @@ fn persist_settings_pane_layout(
     let session_dir = app.session_dir();
     match space {
         crate::action::SpaceRef::Primary => {
-            crate::panes::store::save_frisket_layout(&session_dir, layout)
+            crate::panes::store::save_primary(&session_dir, layout, app.active_pane, Some(app.next_pane_id))
                 .map_err(|error| format!("Could not persist Settings pane frame: {error}"))
         },
         crate::action::SpaceRef::Lens(_) => {

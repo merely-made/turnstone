@@ -5,7 +5,14 @@ use workbench::{
     WorkspaceEvent,
 };
 
-pub type OuterWorkspace = super::workspace::PaneWorkspace<(PaneContent, GraphId)>;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TurnstonePanes;
+
+impl platen::panes::PaneKind for TurnstonePanes {
+    const CONTENT: &'static str = "turnstone.pane";
+}
+
+pub type OuterWorkspace = platen::panes::PaneWorkspace<(PaneContent, GraphId), TurnstonePanes>;
 
 pub(crate) fn validate_descriptors(frame: &OuterWorkspace) -> Result<(), String> {
     for (&id, value) in &frame.descriptors {
@@ -152,12 +159,12 @@ impl FrisketLayout {
         }
         let mut panes = BTreeMap::new();
         let tree = convert(&self.root, &mut panes)?;
-        let frame = OuterWorkspace {
-            workspace: Workspace::new(tree),
+        let frame = OuterWorkspace::from_parts(
+            Workspace::new(tree),
             panes,
-            descriptors: BTreeMap::new(),
-            view_states: BTreeMap::new(),
-        };
+            BTreeMap::new(),
+            BTreeMap::new(),
+        );
         frame.validate()?;
         Ok(std::borrow::Cow::Owned(frame))
     }

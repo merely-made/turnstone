@@ -270,7 +270,7 @@ pub(super) fn run(page: &mut TreePage, id: &str) {
                 .set_attribute("data-wheel-mode", mode.name())
                 .ok();
         },
-        Some(Action::Tools) => page.tools_open = !page.tools_open,
+        Some(Action::Tools) => page.set_tools(!page.tools_open()),
         Some(Action::History) => {
             if let Some(pane) = &mut page.presenter {
                 pane.history_open = !pane.history_open;

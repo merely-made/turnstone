@@ -108,24 +108,7 @@ impl OuterFrame {
             self.appearance = appearance.clone();
         }
         let frame = layout.outer_workspace()?;
-        let mut workspace = frame.workspace.clone();
-        for (id, (content, _)) in &frame.panes {
-            if let Some(tile) = workspace.tile_mut(TileId(*id)) {
-                if tile.title == content.tag()
-                    || matches!(
-                        tile.title.as_str(),
-                        "orrery" | "Orrery" | "inspector" | "Inspector" | "workbench" | "Workbench"
-                    )
-                {
-                    tile.title = content.display_label().into_owned();
-                }
-            }
-        }
-        if let Some(id) = maximize {
-            if let Some(tile) = workspace.find(TileId(id.0)).cloned() {
-                workspace = Workspace::new(TileTree::single(tile));
-            }
-        }
+        let workspace = crate::panes::presentation(&frame, maximize);
         let current = current_tile;
         self.controls.sync(session, workspace.clone(), current);
         let drawer = crate::chrome_layout::Drawer::in_workspace(

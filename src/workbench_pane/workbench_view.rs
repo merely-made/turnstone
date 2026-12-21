@@ -1,6 +1,9 @@
 use super::*;
 
 pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
+    if state.cells.is_empty() {
+        return crate::panes::empty_read("Open in tile");
+    }
     let mut children: Vec<WbView> = Vec::new();
     for (i, cell) in state.cells.iter().enumerate() {
         let items: Vec<_> = cell

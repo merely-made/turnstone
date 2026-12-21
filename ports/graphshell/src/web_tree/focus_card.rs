@@ -208,7 +208,7 @@ pub(super) fn field_controls(page: &TreePage) -> Option<Child> {
         || page.instrument.navigation.open
         || page.commands.open.is_some()
         || page.product.as_ref().is_some_and(|p| p.menu_open())
-        || page.forme.as_ref()?.workbench
+        || page.forme.as_ref()?.stage.record.reading_active()
     {
         return None;
     }

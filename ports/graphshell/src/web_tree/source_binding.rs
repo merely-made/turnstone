@@ -33,7 +33,7 @@ pub(super) fn context(page: &TreePage) -> Option<Context> {
             .preferences
             .focused_reading
             .filter(|id| workspace.members().contains(id)),
-        read_active: pane.workbench,
+        read_active: pane.stage.record.reading_active(),
         rule: workspace.preferences.inspector_source,
     })
 }
@@ -72,7 +72,7 @@ pub(super) fn pin(page: &mut TreePage, member: Uuid) {
         return;
     }
     super::forme::bind_inspector(page, InspectorSource::Pinned(member));
-    page.tools_open = true;
+    page.set_tools(true);
     page.instrument.binding_open = false;
 }
 

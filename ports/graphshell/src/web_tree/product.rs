@@ -94,6 +94,7 @@ pub(super) struct SavedProduct {
     link_family_assertion_fixture: bool,
     link_history_fixture: bool,
     pub(super) turnstone: bool,
+    pub(super) project: Project,
     intake_open: bool,
     intake_address: TextInput,
     intake_title: TextInput,
@@ -141,27 +142,29 @@ pub(super) struct SavedProduct {
 #[inline(never)]
 pub(super) fn open(
     root: &Element,
+    project: Project,
 ) -> std::pin::Pin<Box<impl std::future::Future<Output = Result<Option<SavedProduct>, String>> + '_>>
 {
-    Box::pin(open_inner(root))
+    Box::pin(open_inner(root, project))
 }
 
-async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
+async fn open_inner(root: &Element, project: Project) -> Result<Option<SavedProduct>, String> {
     let search = super::super::window()?
         .location()
         .search()
         .map_err(|_| "cannot read page options")?;
     let params =
         web_sys::UrlSearchParams::new_with_str(&search).map_err(|_| "invalid page options")?;
-    let turnstone = root.has_attribute("data-turnstone");
-    if turnstone {
-        let application = turnstone::application::installed().map_err(ToString::to_string)?;
-        application.resolve("").map_err(|error| error.to_string())?;
+    let turnstone = project.is_some();
+    if turnstone != root.has_attribute("data-turnstone") {
+        return Err("Turnstone requires an admitted application for this mount".into());
+    }
+    if let Some(application) = &project {
         params.delete("render_backend");
         if !params.to_string().as_string().is_some_and(|rest| rest.is_empty()) {
             return Err("Turnstone opens its local profile without test parameters".into());
         }
-        root.set_attribute("data-application", "turnstone").map_err(|_| "invalid application root")?;
+        root.set_attribute("data-application", application.id()).map_err(|_| "invalid application root")?;
         let missing = application.missing_tools().iter().map(ToString::to_string).collect::<Vec<_>>();
         root.set_attribute("data-unavailable-tools", &missing.join("; ")).map_err(|_| "invalid application root")?;
     }
@@ -346,6 +349,7 @@ async fn open_inner(root: &Element) -> Result<Option<SavedProduct>, String> {
             || link_effects_fixture,
         link_history_fixture,
         turnstone,
+        project,
         intake_open: false,
         intake_address: TextInput::new(""),
         intake_title: TextInput::new(""),
@@ -1115,7 +1119,9 @@ impl SavedProduct {
             return;
         };
         let address = self.intake_address.text();
-        let normalized = self.turnstone.then(|| crate::web_tree::location::resolve_address(address)).flatten();
+        let normalized = self.project.as_ref().and_then(|project| {
+            super::location::resolve_address(project, address)
+        });
         match create_address(app, normalized.as_deref().unwrap_or(address), self.intake_title.text()) {
             Ok(member) => self.store_intake(member),
             Err(error) => {
@@ -1909,7 +1915,7 @@ pub(super) fn controls(page: &TreePage) -> Child {
         el("aside", children)
             .attr(
                 "class",
-                if page.forme.as_ref().is_some_and(|pane| pane.workbench) {
+                if page.forme.as_ref().is_some_and(|pane| pane.reading_visible()) {
                     "tree-product tree-product-workbench workspace-controls"
                 } else {
                     "tree-product workspace-controls"

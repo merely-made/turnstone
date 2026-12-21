@@ -32,8 +32,10 @@ pub(super) fn edit(page: &mut TreePage) {
     page.instrument.navigation.open = false;
     page.shared.dirty.set(true);
 }
-pub(super) fn resolve_address(input: &str) -> Option<String> {
-    let app = turnstone::application::installed().ok()?;
+pub(super) fn resolve_address(
+    app: &turnstone::application::Application,
+    input: &str,
+) -> Option<String> {
     match app.resolve(input).ok()? {
         turnstone::application::Destination::Address(url) => Some(url),
         _ => None,
@@ -89,8 +91,9 @@ fn choices(page: &TreePage) -> Vec<Choice> {
     };
     candidates.retain(|c| score(c) < 99);
     candidates.sort_by_key(score);
-    if let Some(product) = page.product.as_ref().filter(|product| product.turnstone)
-        && let Some(address) = resolve_address(page.instrument.location.input.text())
+    if let Some(product) = page.product.as_ref()
+        && let Some(project) = &product.project
+        && let Some(address) = resolve_address(project, page.instrument.location.input.text())
     {
         let existing = canvas
             .graph()
@@ -163,6 +166,38 @@ fn accept(page: &mut TreePage, destination: Destination) {
     }
     page.shared.dirty.set(true);
 }
+pub(super) fn address_only(member: Uuid, address: &str) -> Child {
+    if turnstone::browser::external_address(address).is_none() {
+        return Box::new(el("p", "This entry has no saved document."));
+    }
+    let address = address.to_owned();
+    Box::new(
+        el(
+            "div",
+            (
+                el("p", address.clone()),
+                el(
+                    "p",
+                    "Only the address was saved. Open the page to read it online.",
+                ),
+                cambium::button("Open in a browser tab", move |page: &mut TreePage, _| {
+                    let current = page
+                        .shared
+                        .canvas
+                        .borrow()
+                        .graph()
+                        .get_node_by_id(member)
+                        .is_some_and(|(_, node)| node.url() == address);
+                    if current && !page.shared.remote_is_shown() {
+                        accept(page, Destination::External(address.clone()));
+                    }
+                }),
+            ),
+        )
+        .attr("class", "pane-empty"),
+    )
+}
+
 pub(super) fn read_document(page: &mut TreePage, member: Uuid) {
     accept(page, Destination::Document(member));
 }

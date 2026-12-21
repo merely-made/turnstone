@@ -1,42 +1,14 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use cambium::projection_table::{ProjectionTable, projection_table};
-use cambium::{
-    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, GridColumn, GridSpec, PointerClick,
-    TabStrip, data_grid_with, el, lens, on_click, tab_strip,
-};
+use crate::app::App;
+use crate::panes::roster::{self, ROSTER_TABS, TABLE_TAB, roster_spec};
+use crate::roster_view::roster_data_for_pane;
+use cambium::{AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, PointerClick};
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
 
-use crate::app::App;
-use crate::roster_view::{
-    RosterFieldGridRow, RosterGraphSource, RosterGridRow, RosterLinkGridRow, roster_data_for_pane,
-};
-
-#[path = "cambium_pane/projection.rs"]
-mod projection;
-#[path = "cambium_pane/sort.rs"]
-mod sort;
-#[path = "cambium_pane/tabs.rs"]
-mod tabs;
-
-const TABLE_TAB: usize = 4;
-const ROSTER_TABS: [&str; 5] = ["Nodes", "Links", "Subgraphs", "Fields", "Table"];
-
-struct RosterState {
-    binding: crate::pane_binding::BindingViewState,
-    tabs: TabStrip,
-    rows: Vec<RosterGridRow>,
-    links: Vec<RosterLinkGridRow>,
-    fields: Vec<RosterFieldGridRow>,
-    subgraphs: Vec<crate::roster_view::SubgraphRow>,
-    source: Option<RosterGraphSource>,
-    projection: projection::RosterProjection,
-    sorts: [sort::TabSort; 4],
-    viewport_w: f32,
-    viewport_h: f32,
-}
+type RosterState = roster::RosterState<crate::pane_binding::BindingViewState>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RosterAction {
@@ -50,114 +22,13 @@ type RosterView = Box<dyn AnyView<RosterState, RosterAction, GenetCtx, GenetElem
 type RosterRunner =
     GenetAppRunner<RosterState, fn(&RosterState) -> RosterView, RosterView, RosterAction>;
 
-fn roster_spec(viewport_w: f32) -> GridSpec {
-    let (node_w, address_w) = if viewport_w.is_finite() && viewport_w > 160.0 {
-        let node_w = (viewport_w * 0.40).floor().max(88.0);
-        let address_w = (viewport_w - node_w).max(72.0);
-        (node_w, address_w)
-    } else {
-        (240.0, 360.0)
-    };
-    GridSpec {
-        columns: vec![
-            GridColumn::new("Node", node_w),
-            GridColumn::new("Address", address_w),
-        ],
-        row_height: 26.0,
-        header_height: 28.0,
-        overscan: 4,
-    }
-}
-
 fn roster_pane(state: &RosterState) -> RosterView {
-    let strip = lens(
-        |tabs: &mut TabStrip| tab_strip::<RosterAction>(tabs, &ROSTER_TABS),
-        |state: &mut RosterState| &mut state.tabs,
+    let binding = crate::pane_binding::binding_view(
+        &state.binding,
+        |s: &mut RosterState| &mut s.binding,
+        RosterAction::Binding,
     );
-    let body: RosterView = match state.tabs.selected {
-        0 => roster_grid(state),
-        1 => tabs::links_tab(state),
-        2 => tabs::subgraphs_tab(state),
-        3 => tabs::fields_tab(state),
-        TABLE_TAB => match state.projection.table.as_ref() {
-            Some(_) => Box::new(lens(
-                |table: &mut ProjectionTable| projection_table::<RosterAction>(table),
-                |state: &mut RosterState| state.projection.table.as_mut().unwrap(),
-            )),
-            None => Box::new(
-                el::<_, RosterState, RosterAction>(
-                    "div",
-                    if state.source.is_some() {
-                        "Could not open the graph table."
-                    } else {
-                        "No graph is bound to this Roster."
-                    },
-                )
-                .attr("class", "pane-empty"),
-            ),
-        },
-        _ => roster_grid(state),
-    };
-    Box::new(
-        el::<_, RosterState, RosterAction>(
-            "div",
-            (
-                crate::pane_binding::binding_view(
-                    &state.binding,
-                    |s: &mut RosterState| &mut s.binding,
-                    RosterAction::Binding,
-                ),
-                strip,
-                body,
-            ),
-        )
-        .attr("class", "pane roster-pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
-    )
-}
-
-fn roster_grid(state: &RosterState) -> RosterView {
-    let keys = &state.sorts[0];
-    let order = sort::order(keys, &sort::NODE_FIELDS, state.rows.len(), |row, col| {
-        let r = &state.rows[row];
-        if col == 0 { r.title.clone() } else { r.url.clone() }
-    });
-    let cell_rows: Vec<RosterGridRow> = order.iter().map(|&i| state.rows[i].clone()).collect();
-    let class_rows = cell_rows.clone();
-    data_grid_with(
-        &roster_spec(state.viewport_w),
-        cell_rows.len(),
-        (state.viewport_h - crate::ui::TABLIST_HEIGHT).max(0.0),
-        0.0,
-        move |row, col| {
-            let (text, url) = match cell_rows.get(row) {
-                Some(r) if col == 0 => (r.title.clone(), r.url.clone()),
-                Some(r) => (r.url.clone(), r.url.clone()),
-                None => (String::new(), String::new()),
-            };
-            Box::new(on_click(
-                el::<_, RosterState, RosterAction>("div", text).attr("class", "roster-cell"),
-                move |_state: &mut RosterState, _click: PointerClick| {
-                    RosterAction::Navigate(url.clone())
-                },
-            )) as RosterView
-        },
-        |state: &mut RosterState, col: usize| sort::press(&mut state.sorts[0], &sort::NODE_FIELDS, col),
-        move |row| {
-            class_rows
-                .get(row)
-                .filter(|r| r.selected)
-                .map(|_| "grid-row-selected".to_string())
-        },
-        &sort::options(keys, &sort::NODE_FIELDS),
-        |_: &mut RosterState, _: cambium::KeyEvent| {},
-    )
+    roster::view(state, binding, |target| RosterAction::Navigate(target.url))
 }
 
 pub fn grid_row_center_y(idx: usize) -> f32 {
@@ -190,19 +61,7 @@ impl RosterGrid {
             .as_ref()
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
-        let state = RosterState {
-            binding: Default::default(),
-            tabs: TabStrip::new(0).with_label("Roster"),
-            rows: Vec::new(),
-            links: Vec::new(),
-            fields: Vec::new(),
-            subgraphs: Vec::new(),
-            source: None,
-            projection: Default::default(),
-            sorts: Default::default(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
-        };
+        let state = RosterState::new(Default::default());
         let runner = RosterRunner::new_at(
             dom.clone(),
             mount
@@ -287,14 +146,8 @@ impl RosterGrid {
         let data = roster_data_for_pane(app, pane_id);
         self.runner.update(|state| {
             state.binding.sync(app, pane_id);
-            state.source = data.source;
-            state.rows = data.rows;
-            state.links = data.links;
-            state.fields = data.fields;
-            state.subgraphs = data.subgraphs;
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
-            state.sync_projection();
+            state.set_data(data);
+            state.sync_viewport(pane_w, pane_h);
         });
     }
 

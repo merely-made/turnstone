@@ -4,7 +4,7 @@ use crate::{
     surface::Rect,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
-use layout_dom_api::{LayoutDom, LocalName, Namespace};
+use layout_dom_api::LayoutDom;
 use std::{cell::RefCell, rc::Rc};
 use workbench::{DropTarget, Edge, TileId, TileTree, Workspace};
 
@@ -77,16 +77,7 @@ mod outer_frame_native_source_node;
 mod outer_frame_new;
 #[path = "outer_frame/outer_frame_set_main_view_switch.rs"]
 mod outer_frame_set_main_view_switch;
-#[path = "outer_frame/tree_at.rs"]
-mod tree_at;
-mod drawer;
-use tree_at::tree_at;
-#[path = "outer_frame/attr.rs"]
-mod attr;
-use attr::attr;
-#[path = "outer_frame/nodes_at.rs"]
-mod nodes_at;
-use nodes_at::nodes_at;
+use crate::panes::drawer::{self, attr, nodes_at, tree_at};
 #[path = "outer_frame/body_slots.rs"]
 mod body_slots;
 use body_slots::body_slots;

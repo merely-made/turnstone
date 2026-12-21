@@ -2,6 +2,16 @@ use super::*;
 
 impl App {
     pub fn boot(address: Option<&str>) -> (Self, Vec<Effect>) {
+        let project =
+            crate::application::Application::stock().expect("invalid Turnstone application");
+        Self::boot_selected(project, address, false)
+    }
+
+    pub(crate) fn boot_selected(
+        project: crate::application::Application,
+        address: Option<&str>,
+        fresh: bool,
+    ) -> (Self, Vec<Effect>) {
         let data_root = session::default_turnstone_root();
         let _ = std::fs::create_dir_all(&data_root);
         if let Some(error) = session::app_local_identity_refusal(&data_root) {
@@ -32,6 +42,7 @@ impl App {
             crate::mod_projects::ModProjectHost::open(&data_root),
         ));
         let mut app = Self {
+            project,
             watches: servitor::WatchTable::new(),
             app_watches: servitor::WatchTable::new(),
             events_seen: 0,
@@ -142,10 +153,21 @@ impl App {
             app.events.push(AppEvent::SessionLoadRefused { error });
         }
         let mut effects = app.adopt_session(session_id);
+        let read_first = fresh
+            && minted
+            && !app.session_load_refused()
+            && app.project.root() == crate::application::kind::WORKBENCH;
+        if read_first {
+            app.install_reading_layout();
+        }
         if !app.session_load_refused()
             && let Some(url) = address
         {
             app.apply_launch_address(url, &mut effects);
+            if read_first && let Some((_, node)) = app.graph_runtimes.graph().get_node_by_url(url) {
+                let member = node.id;
+                effects.extend(app.read_member_in_graph(app.graph_runtimes.active_graph(), member));
+            }
         } else if !app.session_load_refused()
             && minted
             && app.graph_runtimes.graph().nodes().count() == 0
@@ -163,6 +185,26 @@ impl App {
             app.recompute_omnibar_suggestions();
         }
         (app, effects)
+    }
+
+    fn install_reading_layout(&mut self) {
+        self.frisket =
+            FrisketLayout::for_root(self.project.root(), self.graph_runtimes.active_graph());
+        self.index_pane_spaces();
+        self.next_pane_id = self
+            .frisket
+            .iter_leaves()
+            .map(|(pane, _, _)| pane.0)
+            .max()
+            .unwrap_or(0)
+            + 1;
+        self.active_pane = self
+            .frisket
+            .iter_leaves()
+            .find_map(|(id, content, _)| matches!(content, PaneContent::Workbench).then_some(id));
+        if let Some(pane) = self.active_pane {
+            self.focus = FocusTarget::Pane(pane);
+        }
     }
 
     pub(in super::super) fn apply_launch_address(&mut self, url: &str, effects: &mut Vec<Effect>) {

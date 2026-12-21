@@ -1,6 +1,6 @@
+use super::record::VERSION;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fs, io, path::Path};
-const VERSION: u32 = 2;
 #[derive(Serialize, Deserialize)]
 struct Saved<T> {
     version: u32,
@@ -10,14 +10,19 @@ pub fn invalid(error: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string())
 }
 pub fn write<T: Serialize>(target: &Path, layout: T) -> io::Result<()> {
+    write_record(
+        target,
+        &Saved {
+            version: VERSION,
+            layout,
+        },
+    )
+}
+pub fn write_record(target: &Path, record: &impl Serialize) -> io::Result<()> {
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    let json = serde_json::to_string_pretty(&Saved {
-        version: VERSION,
-        layout,
-    })
-    .map_err(invalid)?;
+    let json = serde_json::to_string_pretty(record).map_err(invalid)?;
     let tmp = target.with_extension("json.tmp");
     fs::write(&tmp, json)?;
     fs::rename(tmp, target)

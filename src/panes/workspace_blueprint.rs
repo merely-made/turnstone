@@ -1,5 +1,5 @@
 use super::workspace_bridge::OuterWorkspace;
-use super::{LayoutNode, PaneContent, SpaceBlueprint};
+use super::{LayoutNode, SpaceBlueprint};
 use workbench::{FloatingTile, TabStack, TileBranch, TileTree, Workspace};
 
 pub(crate) fn import(

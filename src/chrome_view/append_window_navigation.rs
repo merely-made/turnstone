@@ -111,81 +111,32 @@ pub(super) fn append_window_navigation(
             0.0
         };
         if state.layout.activity_rail {
-            let mut projections = vec![
-                activity_button(
-                    "▤",
-                    "Read",
-                    "Read",
-                    ChromeIntent::WorkspaceMap(false),
-                    Some(!state.map_active),
-                ),
-                activity_button(
-                    "◇",
-                    "Map",
-                    "Map",
-                    ChromeIntent::WorkspaceMap(true),
-                    Some(state.map_active),
-                ),
-            ];
+            use crate::panes::{RailCommand, RailGroup, activity_entries, kind};
+            let mut projections = Vec::new();
             let mut tools = Vec::new();
-            for id in crate::application::installed().into_iter().flat_map(|project| project.tools()) {
-                use crate::panes::kind;
-                let (mark, label) = match id {
-                    kind::ROSTER => ("⊞", "Roster"),
-                    kind::OVERMAP => ("❖", "Overmap"),
-                    kind::COMMS => ("◎", "Places / Co-op"),
-                    kind::INSPECTOR => ("ⓘ", "Inspect"),
-                    kind::ARRANGE => ("⊟", "Arrange"),
-                    kind::TRAIL => ("↶", "Memory"),
-                    _ => continue,
+            let mut utilities = Vec::new();
+            for entry in activity_entries(&state.project) {
+                let (intent, pressed) = match entry.command {
+                    RailCommand::Pane(kind::GRAPH) => (ChromeIntent::WorkspaceMap(true), Some(state.map_active)),
+                    RailCommand::Pane(kind::WORKBENCH) => (ChromeIntent::WorkspaceMap(false), Some(!state.map_active)),
+                    RailCommand::Pane(id) => (ChromeIntent::Tool(id.to_owned()), Some(tool_visible(state, id))),
+                    RailCommand::Search => (ChromeIntent::Address, None),
+                    RailCommand::Fit => (ChromeIntent::FitGraph, None),
+                    RailCommand::Tabs => (
+                        ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
+                            document_rail: !state.layout.document_rail,
+                            ..state.layout
+                        }),
+                        Some(state.layout.document_rail),
+                    ),
                 };
-                let group = if crate::panes::is_utility_drawer_kind(id) {
-                    &mut tools
-                } else {
-                    &mut projections
+                let group = match entry.group {
+                    RailGroup::Stage => &mut projections,
+                    RailGroup::Tools => &mut tools,
+                    RailGroup::Footer => &mut utilities,
                 };
-                group.push(activity_button(
-                    mark,
-                    if id == kind::COMMS { "Places" } else { label },
-                    label,
-                    ChromeIntent::Tool(id.to_string()),
-                    Some(tool_visible(state, id)),
-                ));
+                group.push(activity_button(entry.mark, entry.label, entry.name, intent, pressed));
             }
-            tools.push(activity_button(
-                "⌕",
-                "Search",
-                "Search this map",
-                ChromeIntent::Address,
-                None,
-            ));
-            tools.push(activity_button(
-                "▥",
-                "Tabs",
-                "Tabs",
-                ChromeIntent::Layout(crate::chrome_layout::ChromeLayout {
-                    document_rail: !state.layout.document_rail,
-                    ..state.layout
-                }),
-                Some(state.layout.document_rail),
-            ));
-            let settings_visible = tool_visible(state, crate::panes::kind::SETTINGS);
-            let utilities = vec![
-                activity_button(
-                    "⌖",
-                    "Fit",
-                    "Fit graph",
-                    ChromeIntent::FitGraph,
-                    None,
-                ),
-                activity_button(
-                    "⚙",
-                    "Settings",
-                    "Settings",
-                    ChromeIntent::Tool(crate::panes::kind::SETTINGS.to_string()),
-                    Some(settings_visible),
-                ),
-            ];
             children.push(Box::new(el("div", cambium::shell_activity_rail(projections, tools, utilities))
             .attr("class", "turnstone-activity-rail")
             .attr("style", format!("position:absolute;left:0px;top:{rail_top}px;width:{rail_width}px;height:{rail_height}px;--shell-rail-width:{rail_width}px;--shell-activity-size:{}px;--shell-activity-mark-size:{}px;--shell-activity-caption-size:{}px;", 46.0*zoom,18.0*zoom,10.0*zoom))));

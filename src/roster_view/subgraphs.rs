@@ -3,12 +3,7 @@ use incipit::roster::{SubgraphRowInput, build_subgraph_rows};
 use mere_view::subgraph::{SUBGRAPHS_FILE, SessionSubgraphs};
 use std::{cell::RefCell, path::Path};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct SubgraphRow {
-    pub(crate) name: String,
-    pub(crate) source: String,
-    pub(crate) count: Option<usize>,
-}
+use crate::panes::roster::SubgraphRow;
 
 pub(crate) struct SubgraphIndex(RefCell<Result<Index, String>>);
 

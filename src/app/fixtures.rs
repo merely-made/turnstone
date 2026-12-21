@@ -59,6 +59,7 @@ impl App {
             .get(graph_id)
             .and_then(|runtime| runtime.origin());
         Self {
+            project: crate::application::Application::stock().expect("invalid Turnstone application"),
             watches: servitor::WatchTable::new(),
             app_watches: servitor::WatchTable::new(),
             events_seen: 0,

@@ -4,6 +4,7 @@ impl Shell {
     pub fn new(proxy: EventLoopProxy, address: Option<String>) -> Self {
         Self::new_with_diagnostic_run(
             proxy,
+            crate::application::Application::stock().expect("invalid Turnstone application"),
             address,
             apparatus_core::RunId(uuid::Uuid::new_v4().to_string()),
             None,
@@ -12,6 +13,7 @@ impl Shell {
 
     pub(crate) fn new_with_diagnostic_run(
         proxy: EventLoopProxy,
+        project: crate::application::Application,
         address: Option<String>,
         run: apparatus_core::RunId,
         visit: Option<crate::graph_coop::guest::Visit>,
@@ -24,8 +26,7 @@ impl Shell {
             Ok(mut entries) => entries.next().is_none(),
             Err(error) => error.kind() == std::io::ErrorKind::NotFound,
         };
-        let project = crate::application::installed().expect("invalid Turnstone application");
-        let (mut app, boot_effects) = App::boot(address.as_deref());
+        let (mut app, boot_effects) = App::boot_selected(project.clone(), address.as_deref(), fresh);
         match crate::chrome_layout::ChromeLayout::load_interactive(
             &app.data_root, fresh && !app.session_load_refused(), project.activity_rail,
         ) {
@@ -549,7 +550,7 @@ impl Shell {
             surface_providers,
             redshank_docks,
             hovered_pane: None,
-            chrome: crate::chrome_view::ChromeSurfaces::new(),
+            chrome: crate::chrome_view::ChromeSurfaces::for_project(project),
             wb_tab_drag: None,
             wb_divider_drag: None,
             divider_drag: None,

@@ -629,7 +629,7 @@ pub(super) fn render(snapshot: (Result<QueryProjection, String>, Option<(Uuid, S
                             p.inspected_link_member = None;
                         }
                         p.inspected_link = Some(target);
-                        p.tools_open = true;
+                        p.set_tools(true);
                         p.query_views.editor.notice("Opened source link reading");
                         p.shared.dirty.set(true);
                     },

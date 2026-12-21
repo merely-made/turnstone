@@ -35,9 +35,7 @@ use source::ResidentSource;
 pub(crate) use source::{addressed, source_at};
 
 pub(crate) const ADDRESS_PREFIX: &str = "mere://resident/";
-pub(crate) const PANE_KIND: &str = "turnstone.resident-graph";
-pub(crate) const LABEL: &str = "Resident graph";
-pub(crate) const SOURCE_SCHEMA: &str = "turnstone.resident-mere.v1";
+pub(crate) use crate::application::kind::resident_graph::{LABEL, PANE_KIND, SOURCE_SCHEMA};
 const GRAPH_LEAF: u64 = 0x6d65_7265;
 pub(crate) const CSS: &str = "
 .resident-graph-toolbar { height: 32px; display: flex; flex-shrink: 0; align-items: center; gap: 4px; overflow-x: auto; }

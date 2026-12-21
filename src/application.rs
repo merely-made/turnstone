@@ -1,17 +1,38 @@
 pub mod kind;
+mod selection;
 
-use incipit::application::{
-    Contract, Definition, Inventory, Offer, Outcome, Payload, Prepared, Refusal,
+use incipit::application::{Inventory, Outcome, Payload, Prepared, Refusal};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicU64, Ordering},
 };
-use std::sync::OnceLock;
+
+pub use selection::Selection;
 
 pub const STOCK: &str = include_str!("../application/turnstone.toml");
+pub const DEFAULT_ENTRY: &str = "start";
 const RESOLVE: &str = "turnstone.resolve";
 
+fn next_id() -> Result<u64, Refusal> {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .map_err(|_| Refusal::Invalid("application identity exhausted".into()))
+}
+
+#[derive(Clone)]
 pub struct Application {
+    activation: Arc<Activation>,
+    pub activity_rail: bool,
+}
+
+struct Activation {
+    id: String,
+    revision: u64,
+    entry_name: String,
+    workspace: String,
     inventory: Inventory,
     entry: Prepared,
-    pub activity_rail: bool,
+    started: AtomicBool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,65 +56,74 @@ impl Payload for Value {
     }
 }
 
-fn offer(input: &str, output: &str) -> Offer {
-    Offer {
-        contract: Contract {
-            version: 1,
-            input: input.into(),
-            output: output.into(),
-        },
-        generation: 1,
-    }
-}
-
 impl Application {
+    pub fn stock() -> Result<Self, Refusal> {
+        Selection::host(STOCK)?.prepare(DEFAULT_ENTRY)
+    }
+
     pub fn load<'a>(
         source: &str,
         panes: impl IntoIterator<Item = &'a str>,
     ) -> Result<Self, Refusal> {
-        let definition = Definition::read(source)?;
-        if definition.id != "turnstone" {
-            return Err(Refusal::Invalid(definition.id));
-        }
-        let mut inventory: Inventory = panes
-            .into_iter()
-            .map(|id| (id.to_owned(), offer("context", "pane")))
-            .collect();
-        inventory.insert(RESOLVE.into(), offer("location", "destination"));
-        let entry = definition.prepare("start", &inventory)?;
-        let workspace = entry.workspace();
-        if workspace.root != kind::GRAPH {
-            return Err(Refusal::Incompatible(workspace.root.clone()));
-        }
-        let activity_rail = workspace
-            .settings
-            .get("activity_rail")
-            .and_then(|v| v.parse().ok())
-            .ok_or_else(|| Refusal::Invalid("activity_rail".into()))?;
-        Ok(Self {
-            inventory,
-            entry,
-            activity_rail,
-        })
+        Selection::new(source, panes)?.prepare(DEFAULT_ENTRY)
+    }
+
+    pub fn id(&self) -> &str {
+        &self.activation.id
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.activation.revision
+    }
+
+    pub fn entry_name(&self) -> &str {
+        &self.activation.entry_name
+    }
+
+    pub fn workspace(&self) -> &str {
+        &self.activation.workspace
+    }
+
+    pub fn root(&self) -> &str {
+        &self.activation.entry.workspace().root
+    }
+
+    pub fn available(&self, id: &str) -> bool {
+        self.activation.entry.available(id)
     }
 
     pub fn tools(&self) -> impl Iterator<Item = &str> {
-        self.entry
+        self.activation
+            .entry
             .workspace()
             .tools
             .iter()
-            .filter(|id| self.entry.available(id))
+            .filter(|id| self.available(id))
             .map(String::as_str)
     }
 
     pub fn missing_tools(&self) -> &[Refusal] {
-        self.entry.missing_tools()
+        self.activation.entry.missing_tools()
+    }
+
+    pub fn launch(&self, input: &str) -> Result<Destination, Refusal> {
+        if self.activation.started.swap(true, Ordering::AcqRel) {
+            return Err(Refusal::Finished);
+        }
+        self.resolve(input)
+    }
+
+    fn begin(&self, input: &str) -> Result<incipit::application::Run<Value>, Refusal> {
+        let value = Value::Location(input.trim().to_owned());
+        self.activation
+            .entry
+            .clone()
+            .start(&self.activation.inventory, next_id()?, value)
     }
 
     pub fn resolve(&self, input: &str) -> Result<Destination, Refusal> {
-        let value = Value::Location(input.trim().to_owned());
-        let mut run = self.entry.clone().start(&self.inventory, 0, value)?;
-        while let Some(request) = run.dispatch(&self.inventory)? {
+        let mut run = self.begin(input)?;
+        while let Some(request) = run.dispatch(&self.activation.inventory)? {
             let destination = match (request.ticket.role.as_str(), request.input) {
                 (RESOLVE, Value::Location(text)) if text.is_empty() => Destination::Resume,
                 (RESOLVE, Value::Location(text)) => {
@@ -105,7 +135,7 @@ impl Application {
                 (role, _) => return Err(Refusal::Incompatible(role.into())),
             };
             run.complete(
-                &self.inventory,
+                &self.activation.inventory,
                 request.ticket,
                 Outcome::Completed(Value::Destination(destination)),
             )?;
@@ -117,55 +147,5 @@ impl Application {
     }
 }
 
-pub fn installed() -> Result<&'static Application, &'static Refusal> {
-    static APP: OnceLock<Result<Application, Refusal>> = OnceLock::new();
-    APP.get_or_init(|| {
-        #[cfg(not(target_arch = "wasm32"))]
-        let panes = crate::panes::BUILTIN_PANES
-            .iter()
-            .map(|pane| pane.id.as_ref());
-        #[cfg(target_arch = "wasm32")]
-        let panes = [kind::GRAPH];
-        Application::load(STOCK, panes)
-    })
-    .as_ref()
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn launch_and_location_use_the_same_project() {
-        let app = installed().unwrap();
-        assert!(app.activity_rail);
-        assert_eq!(app.resolve(" ").unwrap(), Destination::Resume);
-        assert_eq!(
-            app.resolve(" mer3ly.net ").unwrap(),
-            Destination::Address("https://mer3ly.net".into())
-        );
-        assert_eq!(
-            app.resolve("a local search").unwrap(),
-            Destination::Search("a local search".into())
-        );
-        assert_eq!(
-            app.resolve("gemini://foo").unwrap(),
-            Destination::Address("gemini://foo".into())
-        );
-    }
-
-    #[test]
-    fn admission_reports_unavailable_tools_and_preserves_order() {
-        let app = Application::load(STOCK, [kind::TRAIL, kind::GRAPH, kind::ARRANGE]).unwrap();
-        assert_eq!(
-            app.tools().collect::<Vec<_>>(),
-            [kind::ARRANGE, kind::TRAIL]
-        );
-        assert_eq!(app.missing_tools().len(), 4);
-        assert!(matches!(
-            Application::load(STOCK, []),
-            Err(Refusal::Missing(_))
-        ));
-        assert!(Application::load(&STOCK.replace("true", "sometimes"), [kind::GRAPH]).is_err());
-    }
-}
+mod tests;
