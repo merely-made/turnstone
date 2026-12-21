@@ -541,6 +541,66 @@ keep the completed prefix visible and stop. Never substitute the live
 URL for the requested version. The author can change the destination or
 the response to failure without rewriting the retrieval implementation.
 
+### Browser workflow results (P7, P12; proposed)
+
+Make the workflow behind a control inspectable alongside the selected
+application revision. The project chooses the connections. Turnstone
+returns typed results through the reducer and the admitted provider.
+The following are proposed port meanings, not new Rust APIs.
+
+| Operation | Evidence needed to complete it | Insufficient evidence |
+| --- | --- | --- |
+| Select kept version | An admitted [saved source target](../src/saved_sources.rs) with its session, graph, node, manifest, text hash and optional selector | A [Recall hit](../src/action.rs) containing a URL, title and time |
+| Open version | Reader confirms that target in a particular live showing. Correlate the request, pane occurrence and binding generation. | [Queuing the spawn](../src/app/saved_source_arms.rs) or a [node-only notification](../src/action/update.rs) |
+| Show evidence | Evidence owner acknowledges binding to the confirmed showing and exact source | Whichever pane currently has focus |
+
+Bind the Memory command to the chain above. Allow authors to change the
+destination through a typed slot. Revalidate the captured target on use;
+a second showing of the same source cannot satisfy the first request.
+If evidence fails after opening, keep the reader and identify the failed
+step. Retry only against the still-valid showing. A lost result after
+dispatch requires reconciliation with the owner.
+
+D69 supplies a second shape. **Keep** and **Insert into note** consume
+the same admitted selection. One must not call the other to obtain it.
+Expose Keep without a Knot destination. When both are requested, show
+their outcomes separately. Retention returns the confirmed retained
+reference; the graph points to it. Knot confirms its own
+[insertion result](../src/knot_authoring/insert_clip.rs). A successful
+Keep survives a stale note. Rebinding and retrying the note must not
+retain or insert the same selection twice.
+
+**Done when:** inspect the program and its actual invocation. Change a
+destination in the definition alone. Open the same version twice, deliver
+responses out of order, rebind a pane and lose permission between steps.
+Show success only for the right showing. Exercise Keep alone, Insert alone
+and both, including partial success. Check actual completions through D60;
+a [deferred save](../src/app/command_invocation.rs) must still report
+pending while its effect is queued.
+
+### One browser project, several delivery targets
+
+Preserve the split in [release hardening D2–D3](2026-12-10_release_hardening_plan.md).
+The branded release can bring the application and compatible providers
+together. That does not give the editable definition the ability to update
+the browser, install engines or change the trusted location display.
+
+| What changes | Responsible owner | Successful result |
+| --- | --- | --- |
+| Authored browser experience | Graphshell W7–W8 with Turnstone's project | A reviewed revision can be installed on compatible hosts without rebuilding either executable. |
+| Native host, engine or provider binary | Existing package and platform owners | Base and optional engines obey their own target and release policies. Missing functionality is explained per entry. |
+| Web application delivery | P9 web host | Definition, Wasm, glue, shell, workers and dependency declarations form one compatible offline set. A cached tab cannot mix two generations. |
+
+**Done when:** deliver the same reviewed project to the branded and
+general hosts, inspect it before boot, and compare provider resolution,
+commands and actual outcomes with equivalent capabilities. Test a host
+missing one optional tool, a missing required reader, a refused binding
+and an interrupted upgrade. Preserve the installed revision and local
+edits on failure. Change a workflow, install the new revision explicitly,
+then restore the previous one without repeating a visit, a Keep or a note
+insertion. Restoration switches definitions; it cannot undo those actions
+or silently reverse a data migration.
+
 ## Native source disposition
 
 A source directory is evidence of existing behavior, not the unit of a
