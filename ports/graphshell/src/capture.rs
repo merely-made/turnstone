@@ -7,8 +7,8 @@ use eidetic::browsing::{
     BrowsingMemory, PageRef, TraceEvent, TraceTransition, bootstrap_browsing_schema,
 };
 use eidetic::import::encounters::{
-    BrowserEncounter, BrowserEncounterLedger, BrowserEncounterRef, BrowserParent,
-    BrowserSourceScope,
+    BrowserEncounter, BrowserEncounterLedger, BrowserEncounterRef, BrowserEncounters,
+    BrowserParent, BrowserSourceScope,
 };
 use eidetic::{NoFetcher, PrivacyClass, load_all_typed_sealed, manifest::delete_manifest};
 use kernel::graph::NavigationTrigger;
@@ -33,7 +33,9 @@ use crate::product::ProductError;
 
 pub const BROWSER_HISTORY_FACET: &str = "graphshell.browser-history/v1";
 pub const BROWSER_HISTORY_HANDLER_PREFIX: &str = "browser.history/";
-const ENCOUNTER_KEY_PREFIX: &str = "graphshell/browser-encounters/v1/";
+
+mod stored_encounters;
+use stored_encounters::StoredEncounters;
 
 fn default_encounter_limit() -> usize {
     100_000
@@ -463,40 +465,13 @@ impl<B: Backend> CaptureHost for MereHost<B> {
     }
 }
 
-fn encounter_key<B: Backend>(host: &MereHost<B>) -> String {
-    format!(
-        "{ENCOUNTER_KEY_PREFIX}{}",
-        host.graph_session().manifest().root_graph_id.as_uuid()
-    )
-}
-
 pub async fn browser_encounters<B: Backend>(
     host: &MereHost<B>,
     store: &B,
 ) -> Result<BrowserEncounterLedger, CaptureError> {
-    read_ledger(host, store).await.map(|(ledger, _)| ledger)
-}
-
-async fn read_ledger<B: Backend>(
-    host: &MereHost<B>,
-    store: &B,
-) -> Result<(BrowserEncounterLedger, Option<Vec<u8>>), CaptureError> {
-    let bytes = store
-        .get(&encounter_key(host))
+    StoredEncounters::load(host, store)
         .await
-        .map_err(|error| CaptureError::Store(error.to_string()))?;
-    let ledger: BrowserEncounterLedger = bytes
-        .as_deref()
-        .map(|bytes| {
-            serde_json::from_slice(bytes)
-                .map_err(|error| CaptureError::InvalidFacet(error.to_string()))
-        })
-        .transpose()?
-        .unwrap_or_default();
-    ledger
-        .validate()
-        .map_err(|error| CaptureError::InvalidFacet(error.into()))?;
-    Ok((ledger, bytes))
+        .map(|stored| stored.live.to_ledger())
 }
 
 fn source_key(source: &str, scope: Option<&BrowserSourceScope>) -> String {
@@ -577,6 +552,7 @@ pub struct BrowserHistoryCapture {
     memory: BrowsingMemory,
     seen_visit_ids: Option<HashSet<(String, String)>>,
     last_accepted: Option<(String, u64)>,
+    encounters: Option<StoredEncounters>,
 }
 
 impl BrowserHistoryCapture {
@@ -598,6 +574,7 @@ impl BrowserHistoryCapture {
             memory,
             seen_visit_ids: None,
             last_accepted: None,
+            encounters: None,
         })
     }
 
@@ -646,9 +623,16 @@ impl BrowserHistoryCapture {
             self.load_seen_visit_ids(store).await?;
         }
         let memory_before = self.memory.clone();
-        let (mut ledger, ledger_read) = read_ledger(host, store).await?;
+        let mut encounters = StoredEncounters::current(self.encounters.take(), host, store).await?;
         let (candidate, projection) = host.edit_candidate(|host| {
-            self.project_visits(host, &mut ledger, visits, persona, device, saved_at_secs)
+            self.project_visits(
+                host,
+                &mut encounters.live,
+                visits,
+                persona,
+                device,
+                saved_at_secs,
+            )
         })?;
         let Projection {
             outcomes,
@@ -656,9 +640,9 @@ impl BrowserHistoryCapture {
             last,
             records,
             traversals,
+            received,
         } = projection;
         let mut batch = CaptureBatch::new(&*store);
-        let key = encounter_key(host);
         let landed = async {
             for record in &records {
                 save_access_record(&mut batch, record, ACCESS_RECORD_TOOLING)
@@ -668,12 +652,7 @@ impl BrowserHistoryCapture {
             for (owner, event) in traversals {
                 self.memory.record_traversal(&owner, event);
             }
-            let ledger_bytes = serde_json::to_vec(&ledger)
-                .map_err(|error| CaptureError::InvalidFacet(error.to_string()))?;
-            batch
-                .put(&key, &ledger_bytes)
-                .await
-                .map_err(|error| CaptureError::Store(error.to_string()))?;
+            let held = encounters.append(&mut batch, &received).await?;
             self.memory
                 .flush(&mut batch, saved_at_secs.saturating_mul(1_000))
                 .await
@@ -682,7 +661,7 @@ impl BrowserHistoryCapture {
                 .apply_quota(&mut batch, self.policy.retention_traces)
                 .await
                 .map_err(|error| CaptureError::Store(error.to_string()))?;
-            let extra = batch.into_extra((key, ledger_read));
+            let extra = batch.into_extra(held);
             host.commit_candidate(candidate, saved_at_secs, extra)
                 .await
                 .map_err(CaptureError::from)
@@ -695,6 +674,7 @@ impl BrowserHistoryCapture {
         if let Some(known) = &mut self.seen_visit_ids {
             known.extend(seen);
         }
+        self.encounters = Some(encounters);
         self.last_accepted = last;
         Ok(outcomes)
     }
@@ -702,7 +682,7 @@ impl BrowserHistoryCapture {
     fn project_visits<B: Backend>(
         &self,
         host: &mut MereHost<B>,
-        ledger: &mut BrowserEncounterLedger,
+        ledger: &mut BrowserEncounters,
         visits: impl IntoIterator<Item = BrowserVisit>,
         persona: &str,
         device: &str,
@@ -714,6 +694,7 @@ impl BrowserHistoryCapture {
             last: self.last_accepted.clone(),
             records: Vec::new(),
             traversals: Vec::new(),
+            received: Vec::new(),
         };
         let mut scoped_outcomes = Vec::new();
         for visit in visits {
@@ -745,7 +726,7 @@ impl BrowserHistoryCapture {
                 };
                 let identity = encounter.identity.clone();
                 let received = ledger
-                    .receive(encounter, self.policy.encounter_limit)
+                    .receive(encounter.clone(), self.policy.encounter_limit)
                     .map_err(|error| CaptureError::InvalidFacet(error.to_string()))?;
                 if !received {
                     projection
@@ -753,6 +734,7 @@ impl BrowserHistoryCapture {
                         .push(CaptureOutcome::Dropped(CaptureDropReason::Duplicate));
                     continue;
                 }
+                projection.received.push(encounter);
                 scoped_outcomes.push((identity.clone(), projection.outcomes.len()));
                 projection
                     .outcomes
@@ -862,14 +844,13 @@ impl BrowserHistoryCapture {
         let canonical =
             canonical_url(url, &forget_policy).map_err(CaptureError::RejectedAddress)?;
         let memory_before = self.memory.clone();
-        let (mut ledger, ledger_read) = read_ledger(host, store).await?;
-        ledger.forget_url(&canonical);
+        let mut encounters = StoredEncounters::current(self.encounters.take(), host, store).await?;
+        encounters.forget_url(&canonical);
         let (candidate, ()) = host.edit_candidate(|host| {
             host.forget_browser_history(&canonical, mode)?;
             host.forget_related_browser_evidence(&canonical)
         })?;
         let mut batch = CaptureBatch::new(&*store);
-        let key = encounter_key(host);
         let landed = async {
             let forgotten = self
                 .memory
@@ -893,15 +874,8 @@ impl BrowserHistoryCapture {
                     .await
                     .map_err(|error| CaptureError::Store(error.to_string()))?;
             }
-            batch
-                .put(
-                    &key,
-                    &serde_json::to_vec(&ledger)
-                        .map_err(|error| CaptureError::InvalidFacet(error.to_string()))?,
-                )
-                .await
-                .map_err(|error| CaptureError::Store(error.to_string()))?;
-            let extra = batch.into_extra((key, ledger_read));
+            let held = encounters.rewrite(&mut batch).await?;
+            let extra = batch.into_extra(held);
             host.commit_candidate(candidate, saved_at_secs, extra)
                 .await?;
             Ok::<_, CaptureError>((forgotten, forgotten_source_events))
@@ -917,6 +891,7 @@ impl BrowserHistoryCapture {
         if let Some(known) = &mut self.seen_visit_ids {
             known.retain(|key| !forgotten_source_events.contains(key));
         }
+        self.encounters = Some(encounters);
         Ok(forgotten)
     }
 
@@ -1321,6 +1296,7 @@ struct Projection {
     last: Option<(String, u64)>,
     records: Vec<AccessRecord>,
     traversals: Vec<(String, TraceEvent)>,
+    received: Vec<BrowserEncounter>,
 }
 
 #[cfg(test)]
@@ -1340,17 +1316,22 @@ pub(crate) mod tests {
         FIXTURE_PERSONA_ADDRESS, FIXTURE_WEB_ADDRESS, SelectedPersonaRef,
     };
 
-    const PERSONA: &str = "personae://persona/capture";
-    const DEVICE: &str = "personae://device/browser";
+    pub(super) const PERSONA: &str = "personae://persona/capture";
+    pub(super) const DEVICE: &str = "personae://device/browser";
 
-    fn selected() -> SelectedPersonaRef {
+    pub(super) fn selected() -> SelectedPersonaRef {
         SelectedPersonaRef {
             persona: FIXTURE_PERSONA_ADDRESS.to_string(),
             profile: "profile:graphshell-capture".to_string(),
         }
     }
 
-    fn visit(id: &str, url: &str, referrer_url: Option<&str>, at_ms: u64) -> BrowserVisit {
+    pub(super) fn visit(
+        id: &str,
+        url: &str,
+        referrer_url: Option<&str>,
+        at_ms: u64,
+    ) -> BrowserVisit {
         BrowserVisit {
             source: "Firefox".to_string(),
             visit_id: Some(id.to_string()),
@@ -1368,7 +1349,11 @@ pub(crate) mod tests {
         }
     }
 
-    fn scoped(mut visit: BrowserVisit, profile: &str, parent: BrowserParent) -> BrowserVisit {
+    pub(super) fn scoped(
+        mut visit: BrowserVisit,
+        profile: &str,
+        parent: BrowserParent,
+    ) -> BrowserVisit {
         visit.source_scope = Some(BrowserSourceScope {
             product: "firefox".into(),
             profile: profile.into(),
@@ -1376,6 +1361,18 @@ pub(crate) mod tests {
         });
         visit.parent = parent;
         visit
+    }
+
+    async fn stored_encounter_text(store: &MemoryBackend) -> String {
+        let mut text = String::new();
+        let mut names = store.list(stored_encounters::PREFIX).await.unwrap();
+        assert!(!names.is_empty());
+        names.sort();
+        for name in names {
+            let bytes = store.get(&name).await.unwrap().unwrap();
+            text.push_str(&format!("{name}: {}\n", String::from_utf8_lossy(&bytes)));
+        }
+        text
     }
 
     #[test]
@@ -1882,8 +1879,7 @@ pub(crate) mod tests {
                     .all(|visit| visit.url != a)
             );
             assert!(host.graph().get_node_by_url(a).is_none());
-            let ledger_bytes = store.get(&encounter_key(&host)).await.unwrap().unwrap();
-            assert!(!String::from_utf8_lossy(&ledger_bytes).contains(a));
+            assert!(!stored_encounter_text(&store).await.contains(a));
         });
     }
 
@@ -1951,8 +1947,8 @@ pub(crate) mod tests {
                     .get_node_by_url("https://private.example/secret")
                     .is_none()
             );
-            let stored = store.get(&encounter_key(&host)).await.unwrap().unwrap();
-            assert!(!String::from_utf8_lossy(&stored).contains("private.example"));
+            let stored = stored_encounter_text(&store).await;
+            assert!(stored.contains("visit_id") && !stored.contains("private.example"));
             let mut conflict = withheld;
             conflict.at_ms += 1;
             assert!(
@@ -1961,10 +1957,7 @@ pub(crate) mod tests {
                     .await
                     .is_err()
             );
-            assert_eq!(
-                store.get(&encounter_key(&host)).await.unwrap().unwrap(),
-                stored
-            );
+            assert_eq!(stored_encounter_text(&store).await, stored);
         });
     }
 
