@@ -1,4 +1,5 @@
 import { finishKeep, prepareKeep, pullKeep } from "./extension-keep.js";
+import { prepareSmolweb } from "./extension-smolweb.js";
 import { finishPages, pageTargets, preparePages, pullPages, refreshPages } from "./extension-pages.js";
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
@@ -317,6 +318,7 @@ async function prepareCapture() {
     });
   }
 
+  await prepareSmolweb();
   const status = await refreshStatus();
   pulledKeepKeys = (await prepareKeep(send)).keys;
   await preparePages(send);

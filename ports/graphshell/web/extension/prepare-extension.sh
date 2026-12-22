@@ -29,7 +29,11 @@ cp "$script_root/resource-chunk.js" "$destination_path/resource-chunk.js"
 cp "$script_root/bridge.html" "$destination_path/bridge.html"
 cp "$script_root/bridge.css" "$destination_path/bridge.css"
 cp "$script_root/bridge.js" "$destination_path/bridge.js"
-cp "$script_root/graph.html" "$destination_path/graph.html"
+if [ "$browser_name" = firefox ]; then
+  sed 's/<graphshell-view /&data-render-backend="webgl2" /' "$script_root/graph.html" > "$destination_path/graph.html"
+else
+  cp "$script_root/graph.html" "$destination_path/graph.html"
+fi
 cp "$script_root/graph.css" "$destination_path/graph.css"
 cp "$web_root/styles.css" "$destination_path/styles.css"
 for font in IBMPlexSans-Regular.ttf IBMPlexMono-Regular.ttf Newsreader-Regular.ttf NotoSansMath-Regular.ttf OFL-IBMPlex.txt OFL-Newsreader.txt OFL-NotoSansMath.txt; do
@@ -42,6 +46,8 @@ cp "$web_root/mount.js" "$destination_path/mount.js"
 cp "$web_root/extension-profile.js" "$destination_path/extension-profile.js"
 cp "$web_root/extension-keep.js" "$destination_path/extension-keep.js"
 cp "$web_root/extension-pages.js" "$destination_path/extension-pages.js"
+cp "$web_root/extension-smolweb.js" "$destination_path/extension-smolweb.js"
+cp "$script_root/smolweb-services.toml" "$destination_path/smolweb-services.toml"
 mkdir -p "$destination_path/pkg"
 cp -R "$web_root/pkg/." "$destination_path/pkg/"
 cp "$script_root/manifest.$browser_name.json" "$destination_path/manifest.json"

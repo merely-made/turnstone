@@ -24,7 +24,7 @@ physics-engine = ["graphshell/physics-engine", "cartography/physics-engine", "gr
 presentation-webgpu = ["cambium-web/webgpu", "cambium-web/portable"]
 presentation-webgl2 = ["cambium-web/webgl"]
 without-table-layout = ["genet-render/without-table-layout"]
-product = ["dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "dep:mere-lanes", "dep:gather"]
+product = ["dep:turnstone", "physics-engine", "content-backdrop", "dep:mere-view", "mere-view/query-editor", "mere-view/workbench-editor", "mere-view/presentation-editor", "dep:platen", "muniment/indexeddb", "dep:pandect", "dep:sha2", "graphshell/document-layout", "graphshell/workspace-editor", "graphshell/retained-content", "graphshell/query-views", "graphshell/editable-blocks", "applets", "graphshell/goal-surface", "graphshell/page-links", "graphshell/smolweb", "dep:page-load", "dep:mere-lanes", "dep:gather"]
 applets = ["graphshell/applets", "muniment/indexeddb"]
 remote = ["graphshell/webrtc-browser", "dep:mere-overmap", "dep:mere-view", "dep:futures-channel", "dep:futures-util"]
 canvas-gpu = ["graphshell/canvas-gpu", "cartography/gpu", "graphshell-host/board-gpu"]
@@ -36,6 +36,7 @@ mere-view = { git = "https://github.com/merely-made/graphshell.git", branch = "m
 platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["workspace-editor"], optional = true }
 mere-overmap = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
 pandect = { git = "https://github.com/merely-made/mere.git", branch = "main", optional = true }
+page-load = { package = "mere-pageload", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["wire"], optional = true }
 mere-lanes = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["retained-clips"], optional = true }
 gather = { package = "mere-gather", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["portable-clip", "page-links"], optional = true }
 eidetic = { default-features = false, features = ["product"], git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -86,6 +87,14 @@ wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl"
 console_error_panic_hook = "0.1"
 web-sys = { version = "0.3", features = [
     "console",
+    "AbortController",
+    "AbortSignal",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
+    "ReferrerPolicy",
+    "RequestCache",
+    "RequestCredentials",
+    "RequestRedirect",
     "AddEventListenerOptions",
     "Blob",
     "BlobPropertyBag",

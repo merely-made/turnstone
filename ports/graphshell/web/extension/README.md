@@ -23,6 +23,8 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-keep-content.py` | Headed Chrome qualification of kept page text on a fixture profile: a local test server, the control and its permission, loaded pages, a goal that only page bodies match, and a cold reopen |
 | `qualify-page-links.mjs`, `browser-harness.mjs` | Headed Chrome and Firefox qualification of kept page links on a fixture profile: a local test server, the toolbar or menu action, repeated links, exclusions, and a cold offline reopen |
 | `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
+| `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini pages on a fixture profile: a local Gemini site read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
+| `smolweb-services.toml` | The gateways and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
 | `install-native-host.ps1`, `install-native-host.sh` | Register the native host for the current user |
@@ -87,6 +89,14 @@ rather than success, and **Open in this browser**, the `browser.attached`
 handler: an accepted HTTP(S) open becomes `tabs.create` in this browser. Graph
 ids, inline data and browser-internal schemes are not copied as links; other
 schemes are not opened.
+
+## Drawing backend
+
+The Firefox package starts on WebGL2, because Firefox 162 left a WebGPU
+workspace black for seconds at a time on the Windows test machine (2026-12-22).
+Chromium chooses for itself. `graph.html?render_backend=webgpu` or
+`?render_backend=webgl2` overrides either one for that view. GPU physics needs
+WebGPU.
 
 ## Identities
 

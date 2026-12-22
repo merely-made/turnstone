@@ -23,7 +23,11 @@ Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.html") -Destination $desti
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.css") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.js") -Destination $destinationPath
 $webRoot = Split-Path -Parent $scriptRoot
-Copy-Item -LiteralPath (Join-Path $scriptRoot "graph.html") -Destination (Join-Path $destinationPath "graph.html")
+$graph = [IO.File]::ReadAllText((Join-Path $scriptRoot "graph.html"))
+if ($Browser -eq "firefox") {
+    $graph = $graph.Replace('<graphshell-view ', '<graphshell-view data-render-backend="webgl2" ')
+}
+[IO.File]::WriteAllText((Join-Path $destinationPath "graph.html"), $graph)
 Copy-Item -LiteralPath (Join-Path $scriptRoot "graph.css") -Destination (Join-Path $destinationPath "graph.css")
 Copy-Item -LiteralPath (Join-Path $webRoot "styles.css") -Destination $destinationPath
 foreach ($font in @("IBMPlexSans-Regular.ttf", "IBMPlexMono-Regular.ttf", "Newsreader-Regular.ttf", "NotoSansMath-Regular.ttf", "OFL-IBMPlex.txt", "OFL-Newsreader.txt", "OFL-NotoSansMath.txt")) {
@@ -39,6 +43,8 @@ Copy-Item -LiteralPath (Join-Path $webRoot "mount.js") -Destination $destination
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-profile.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-keep.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-pages.js") -Destination $destinationPath
+Copy-Item -LiteralPath (Join-Path $webRoot "extension-smolweb.js") -Destination $destinationPath
+Copy-Item -LiteralPath (Join-Path $scriptRoot "smolweb-services.toml") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "pkg") -Destination $destinationPath -Recurse -Force
 Copy-Item `
     -LiteralPath (Join-Path $scriptRoot "manifest.$Browser.json") `

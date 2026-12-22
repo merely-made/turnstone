@@ -18,10 +18,21 @@ const PAGES = {
     <base href="/shed/"></head><body><h1>Garden notes</h1>
     <p>First, the <a href="bins#lid" rel="next">Cafe\u0301 bins</a> near the shed.</p>${FILLER}
     <p>Later, the same <a href="bins#lid">Cafe\u0301 bins</a> in winter.</p>
-    <p>See <a href="worms">red wigglers</a> and <a href="http://localhost:${port}/private">a private page</a>.</p>
+    <p id="changing">See <a href="worms">red wigglers</a>.</p>
+    <p>Not <a href="http://localhost:${port}/private">a private page</a>.</p>
     <p hidden>HIDDENWORD <a href="hidden">hidden link</a></p>
     <form><input value="TYPEDSECRET"><textarea>TYPEDSECRET</textarea></form>
-    <iframe srcdoc="<a href='/framed'>FRAMEWORD</a>"></iframe></body></html>`,
+    <iframe srcdoc="<a href='/framed'>FRAMEWORD</a>"></iframe>
+    <script>
+      let turn = 0;
+      setInterval(() => {
+        turn += 1;
+        const next = document.createElement("p");
+        next.id = "changing";
+        next.innerHTML = "Turn " + turn + ", see <a href='worms' rel='turn" + turn + "'>red wigglers " + turn + "</a>, ends " + turn + ".";
+        document.querySelector("#changing").replaceWith(next);
+      }, 1);
+    </script></body></html>`,
   "/shed/bins": () => "<!doctype html><title>Bins</title><p>Bins</p>",
 };
 const requests = [];
@@ -130,6 +141,8 @@ async function keep(browser, graph) {
     await browser.activate(graph);
   } else {
     await browser.chooseFromMenu(page, "Keep this page's links");
+    await until("the page to be read before its tab closes", async () =>
+      !(await browser.evaluate(graph, panel)).status.startsWith("0 pages kept · 0 waiting") || null, 30_000);
     await browser.activate(graph);
   }
   await browser.close(page);
@@ -174,10 +187,12 @@ async function typeInto(browser, graph, label, text) {
   await browser.type(graph, text);
 }
 
+let shown;
 async function first(browser) {
   receipt.version = await browser.version();
   const origin = await browser.install(resolve(packagePath));
   const graph = await openPage(browser, `${origin}/graph.html`);
+  shown = graph;
   await ready(browser, graph);
   await browser.evaluate(graph, `(() => {
     document.querySelector("#capture-panel").open = true;
@@ -208,6 +223,9 @@ async function first(browser) {
     "two links to one address keep their own context", seen.slice(0, 2));
   check(seen[0].text.includes("First, the [Cafe\u0301 bins] near the shed"), "the context is the page's own text");
   check(seen[1].text.includes("Later, the same [Cafe\u0301 bins] in winter"), "the second context is the second place");
+  const turn = /Turn (\d+), see \[red wigglers (\d+)\]\s*, ends (\d+)\./.exec(seen[2].text);
+  check(turn && Number(turn[1]) > 0 && turn[1] === turn[2] && turn[2] === turn[3],
+    "a link on a page that keeps changing is read as one moment", seen[2]);
   const text = await browser.evaluate(graph, TEXT);
   for (const line of ["3 links to 2 addresses", "1 frame was not read.", "1 hidden part was left out.",
     "2 form fields were left out.", "1 link was withheld"]) {
@@ -227,13 +245,55 @@ async function first(browser) {
   return seen;
 }
 
+const POINTED = `[...document.querySelectorAll('[aria-live="polite"]')].map((node) => node.textContent)
+  .find((text) => /^(Link \\d+ on |Point at a link)/.test(text)) ?? ""`;
+
+async function point(browser, graph, seen) {
+  check((await browser.evaluate(graph, POINTED)).startsWith("Point at a link"), "nothing is pointed at yet");
+  const place = (index) => `(() => {
+    const node = [...document.querySelectorAll('[role="button"][aria-expanded]')]
+      .filter((node) => /\\[[^\\]]+\\]/.test(node.textContent))[${index}];
+    const r = node.getBoundingClientRect();
+    return { x: r.x + Math.min(30, r.width / 2), y: r.y + r.height / 2, view: innerHeight };
+  })()`;
+  const at = await until("the first link in view", async () => {
+    const at = await browser.evaluate(graph, place(0));
+    if (at.y > 160 && at.y + 160 < at.view) return at;
+    await browser.mouse(graph, at.x, at.view / 2, Math.max(-600, Math.min(600, at.y - at.view / 2)));
+    await sleep(300);
+    return null;
+  });
+  const expect = (index) => [`Link ${index + 1} on ${garden}`, seen[index].text, seen[index].target];
+  const shows = async (index) => {
+    const text = await browser.evaluate(graph, POINTED);
+    return expect(index).every((part) => text.includes(part)) ? text : null;
+  };
+  await browser.hover(graph, at.x + 5, at.y);
+  await browser.hover(graph, at.x, at.y);
+  receipt.hover = await until("hover shows where the first link was seen", () => shows(0));
+  const moved = await browser.evaluate(graph, place(0));
+  check(Math.abs(moved.y - at.y) < 1, "showing it does not move the link", { before: at.y, after: moved.y });
+  await shot(browser, graph, "04-hover");
+  await browser.evaluate(graph, `[...document.querySelectorAll('[role="button"][aria-expanded]')]
+    .filter((node) => /\\[[^\\]]+\\]/.test(node.textContent))[0].focus()`);
+  for (let step = 0; step < 6 && !(await shows(1)); step += 1) {
+    await browser.tab(graph);
+    await sleep(400);
+  }
+  receipt.focus = await shows(1);
+  check(receipt.focus, "Tab shows where the second link was seen");
+  check(await browser.evaluate(graph, `!${TREE}.innerText.includes("Text range")`), "neither opens the link's details");
+}
+
 async function second(browser, seen) {
   const origin = await browser.install(resolve(packagePath));
   const graph = await openPage(browser, `${origin}/graph.html`);
+  shown = graph;
   await ready(browser, graph);
   const reopened = await rows(browser, graph);
   check(JSON.stringify(reopened) === JSON.stringify(seen), "the same links and contexts reopen with the site gone", reopened);
   await shot(browser, graph, "04-offline");
+  await point(browser, graph, seen);
 
   const follower = await openPage(browser, `${origin}/graph.html`);
   await until("a second view", async () => {
@@ -280,6 +340,7 @@ try {
   if (receipt.checks.every((entry) => entry.ok)) receipt.result = "pass";
 } catch (error) {
   receipt.failure = String(error.stack);
+  await shot(browser, shown, "failed").catch(() => {});
   console.error(receipt.failure);
 } finally {
   await Promise.race([browser.quit(), sleep(15_000)]);

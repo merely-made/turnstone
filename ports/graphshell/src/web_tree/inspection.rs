@@ -132,6 +132,7 @@ pub(super) fn section(page: &TreePage) -> Child {
                 page,
                 inspected.access.member,
             ));
+            children.push(super::product::smolweb::route_section(page, inspected.access.member));
             children.push(super::product::page_links::access_section(
                 page,
                 inspected.access.member,

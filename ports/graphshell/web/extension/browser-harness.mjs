@@ -112,6 +112,13 @@ async function chromium(profile, binary) {
       await point("mousePressed", { button: "left", buttons: 1, clickCount: 1 });
       return point("mouseReleased", { button: "left", clickCount: 1 });
     },
+    hover: (page, x, y) => wire.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }, { sessionId: page.sessionId }),
+    async tab(page) {
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await wire.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 },
+          { sessionId: page.sessionId });
+      }
+    },
     async type(page, text) {
       for (const key of text) {
         const send = (type, more = {}) => wire.call("Input.dispatchKeyEvent", { type, key, ...more },
@@ -147,6 +154,7 @@ async function firefox(profile, binary) {
     ["extensions.webextensions.uuids", JSON.stringify({ [FIREFOX_ID]: FIREFOX_ORIGIN })],
     ["browser.shell.checkDefaultBrowser", false], ["browser.aboutwelcome.enabled", false],
     ["datareporting.policy.dataSubmissionEnabled", false],
+    ["widget.windows.window_occlusion_tracking.enabled", false], ["widget.windows.window_occlusion_tracking_display_state.enabled", false],
   ].map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`).join(""));
   const server = join(profile, "WebDriverBiDiServer.json");
   rmSync(server, { force: true });
@@ -228,6 +236,10 @@ async function firefox(profile, binary) {
       return wire.call("input.performActions", { context: page.context, actions: [{ type: "wheel", id: "wheel",
         actions: [{ type: "scroll", x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY: Math.round(wheel) }] }] });
     },
+    hover: (page, x, y) => wire.call("input.performActions", { context: page.context, actions: [{ type: "pointer", id: "mouse",
+      actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }] }] }),
+    tab: (page) => wire.call("input.performActions", { context: page.context, actions: [{ type: "key", id: "keys",
+      actions: [{ type: "keyDown", value: "\uE004" }, { type: "keyUp", value: "\uE004" }] }] }),
     type: (page, text) => wire.call("input.performActions", { context: page.context, actions: [{ type: "key", id: "keys",
       actions: [...text].flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }]) }] }),
     async allowPrivate() {

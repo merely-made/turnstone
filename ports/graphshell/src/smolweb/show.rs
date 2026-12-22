@@ -1,0 +1,38 @@
+use inker::{Block, DocumentProvenance, Engine, EngineInput, InlineSpan};
+use url::Url;
+
+pub fn shown_document(address: &str, title: &str, bytes: &[u8]) -> Result<String, String> {
+    let text = std::str::from_utf8(bytes).map_err(|_| "Held text is not UTF-8")?;
+    let input = EngineInput::new(address, text).with_content_type("text/gemini");
+    let mut document = nematic::gemtext::GemtextEngine::new()
+        .render(&input)
+        .map_err(|error| error.to_string())?;
+    document.title.get_or_insert_with(|| title.to_owned());
+    document.provenance =
+        DocumentProvenance::for_engine(pelt_core::native::DOCUMENT_ENGINE_ID, address);
+    let base = Url::parse(address).map_err(|error| error.to_string())?;
+    for block in &mut document.blocks {
+        resolve(block, &base);
+    }
+    serde_json::to_string(&document).map_err(|error| error.to_string())
+}
+
+fn resolve(block: &mut Block, base: &Url) {
+    match block {
+        Block::Paragraph { spans } => {
+            for span in spans {
+                if let InlineSpan::Link { url, .. } = span
+                    && let Ok(whole) = base.join(url)
+                {
+                    *url = whole.into();
+                }
+            }
+        },
+        Block::List { items, .. } => {
+            for block in items.iter_mut().flatten() {
+                resolve(block, base);
+            }
+        },
+        _ => {},
+    }
+}

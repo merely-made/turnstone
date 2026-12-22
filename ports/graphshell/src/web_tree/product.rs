@@ -17,6 +17,7 @@ mod find;
 mod goal;
 mod history;
 pub(super) mod page_links;
+pub(super) mod smolweb;
 mod projection;
 pub(super) mod promoted_links;
 #[cfg(feature = "product")]
@@ -110,6 +111,7 @@ pub(super) struct SavedProduct {
     projection: projection::ProjectionControls,
     history: history::HistoryControls,
     page_links: page_links::PageLinks,
+    smolweb: smolweb::Smolweb,
     commands: commands::Commands,
     operation_completed: Rc<RefCell<Option<OperationCompletion>>>,
     operation_pending: bool,
@@ -377,6 +379,7 @@ async fn open_inner(root: &Element, mut project: Project) -> Result<Option<Saved
         projection: projection::ProjectionControls::default(),
         history,
         page_links: page_links::PageLinks::new(page_store),
+        smolweb: smolweb::Smolweb::default(),
         commands,
         operation_completed: Rc::new(RefCell::new(None)),
         operation_pending: false,
@@ -464,6 +467,7 @@ impl SavedProduct {
             || self.queue_ready()
             || self.goal_ready()
             || self.page_links.ready()
+            || self.smolweb.ready()
             || self.projection.changed()
             || self.projection.needs_frame()
     }
@@ -1326,6 +1330,9 @@ impl SavedProduct {
         if self.finish_live_capture(canvas) || self.finish_refresh(canvas) {
             return true;
         }
+        if self.poll_smolweb() {
+            return true;
+        }
         let answered = self.collect_replies();
         self.start_live_capture();
         self.start_refresh();
@@ -1555,6 +1562,7 @@ impl SavedProduct {
             self.finish_tag(canvas, member, result);
             return true;
         }
+        self.finish_keeping_smolweb(result.as_ref().map(|saved| saved.member));
         match result {
             Ok(saved) => {
                 let refresh = match edit {

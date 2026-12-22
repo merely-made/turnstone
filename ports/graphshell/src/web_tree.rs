@@ -2352,6 +2352,14 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                                     )))
                                 .then_some(node.id)
                             });
+                    #[cfg(feature = "product")]
+                    if target.is_none() && graphshell::smolweb::reads(&address) {
+                        ctx.runner.update(|page| {
+                            let from = forme::document(page, source);
+                            location::read_smolweb(page, &address, Some(from));
+                        });
+                        continue;
+                    }
                     if let Some(target) = target {
                         ctx.runner
                             .update(|page| focus_card::reference(page, source, target));

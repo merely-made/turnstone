@@ -410,7 +410,21 @@ pub(crate) async fn apply_history_request(
         forget_attempted: forget.is_some(),
         ..HistoryControlSummary::default()
     };
-    if let Some(forget) = forget {
+    if let Some(forget) = forget.as_ref().filter(|forget| graphshell::smolweb::reads(&forget.url)) {
+        let result = graphshell::smolweb::forget_read(
+            &mut app.host,
+            store,
+            &forget.url,
+            forget.remove_object,
+            persona,
+            now_secs,
+        )
+        .await;
+        match result {
+            Ok(found) => summary.forgotten = usize::from(found),
+            Err(error) => summary.error = Some(error.to_string()),
+        }
+    } else if let Some(forget) = forget {
         let mode = if forget.remove_object {
             ForgetMode::RemoveCapturedObject
         } else {

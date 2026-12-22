@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use cambium::{button, detail_panel, el};
+use cambium::{
+    FocusEvent, FocusPhase, HoverEvent, HoverPhase, button, detail_panel, el, on_focus, on_hover,
+};
 use graphshell::link_inspection::{LinkTarget, ObservedLinkInspection};
 use graphshell::page_links::{KeptOccurrence, KeptPageLinks, load};
 
@@ -18,6 +20,7 @@ pub(super) struct PageLinks {
     held: BTreeMap<String, Held>,
     completed: Rc<RefCell<Option<Loaded>>>,
     open: Option<(String, usize)>,
+    pointed: Option<(String, usize)>,
 }
 
 impl PageLinks {
@@ -30,6 +33,7 @@ impl PageLinks {
             held: BTreeMap::new(),
             completed: Rc::new(RefCell::new(None)),
             open: None,
+            pointed: None,
         }
     }
 
@@ -75,6 +79,7 @@ impl SavedProduct {
         if pane.wanted != wanted {
             pane.revision += 1;
             pane.open = None;
+            pane.pointed = None;
             pane.held.retain(|address, _| wanted.contains(address));
         }
         pane.wanted.clone_from(&wanted);
@@ -135,25 +140,79 @@ fn passage(occurrence: &KeptOccurrence) -> String {
     }
 }
 
+fn point(page: &mut TreePage, key: &(String, usize)) {
+    if let Some(product) = &mut page.product {
+        product.page_links.pointed = Some(key.clone());
+    }
+}
+
+fn pointed(product: &SavedProduct, record: &KeptPageLinks) -> Child {
+    let found = product
+        .page_links
+        .pointed
+        .as_ref()
+        .filter(|(address, _)| *address == record.url)
+        .and_then(|(_, order)| {
+            record
+                .occurrences
+                .iter()
+                .find(|occurrence| occurrence.order == *order)
+        });
+    let text = match found {
+        Some(occurrence) => format!(
+            "Link {} on {}, seen {} · {} · {}",
+            occurrence.order + 1,
+            record.url,
+            captured_at(record.captured_at_ms),
+            passage(occurrence),
+            destination(occurrence),
+        ),
+        None => "Point at a link, or move to it with Tab, to see where it was seen.".into(),
+    };
+    Box::new(
+        el("p", text)
+            .attr("class", "page-link-pointed")
+            .attr("style", "min-height:6em")
+            .attr("aria-live", "polite"),
+    )
+}
+
+fn destination(occurrence: &KeptOccurrence) -> String {
+    occurrence
+        .target
+        .clone()
+        .unwrap_or_else(|| occurrence.href.clone())
+}
+
 fn row(product: &SavedProduct, record: &KeptPageLinks, occurrence: &KeptOccurrence) -> Child {
     let key = (record.url.clone(), occurrence.order);
     let open = product.page_links.open.as_ref() == Some(&key);
-    let destination = occurrence
-        .target
-        .clone()
-        .unwrap_or_else(|| occurrence.href.clone());
+    let destination = destination(occurrence);
+    let (hovered, focused) = (key.clone(), key.clone());
     let mut children: Vec<Child> = vec![
-        Box::new(
-            button(passage(occurrence), move |page: &mut TreePage, _| {
-                if let Some(product) = &mut page.product {
-                    let pane = &mut product.page_links;
-                    pane.open = (pane.open.as_ref() != Some(&key)).then(|| key.clone());
+        Box::new(on_focus(
+            on_hover(
+                button(passage(occurrence), move |page: &mut TreePage, _| {
+                    if let Some(product) = &mut page.product {
+                        let pane = &mut product.page_links;
+                        pane.open = (pane.open.as_ref() != Some(&key)).then(|| key.clone());
+                    }
+                })
+                .attr("aria-expanded", if open { "true" } else { "false" })
+                .attr("title", destination.clone())
+                .attr("data-page-link", occurrence.order.to_string()),
+                move |page: &mut TreePage, event: HoverEvent| {
+                    if event.phase == HoverPhase::Enter {
+                        point(page, &hovered);
+                    }
+                },
+            ),
+            move |page: &mut TreePage, event: FocusEvent| {
+                if event.phase == FocusPhase::Gained {
+                    point(page, &focused);
                 }
-            })
-            .attr("aria-expanded", if open { "true" } else { "false" })
-            .attr("title", destination.clone())
-            .attr("data-page-link", occurrence.order.to_string()),
-        ),
+            },
+        )),
         Box::new(el("div", destination.clone()).attr("class", "page-link-target")),
     ];
     if open {
@@ -189,11 +248,17 @@ fn list(
         .take(LISTED)
         .map(|occurrence| row(product, record, occurrence))
         .collect();
-    let mut children: Vec<Child> = vec![Box::new(el("ol", rows).attr("aria-label", label))];
+    let mut children: Vec<Child> = vec![
+        pointed(product, record),
+        Box::new(el("ol", rows).attr("aria-label", label)),
+    ];
     if total > LISTED {
         children.push(Box::new(el(
             "p",
-            format!("{} more links are kept but not listed here.", total - LISTED),
+            format!(
+                "{} more links are kept but not listed here.",
+                total - LISTED
+            ),
         )));
     }
     children
@@ -306,6 +371,13 @@ pub(in crate::web_tree) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> P
             pane.held
                 .values()
                 .find_map(|held| held.as_ref().err().cloned())
+                .unwrap_or_default(),
+        )
+        .with_field(
+            "page-links-pointed",
+            pane.pointed
+                .as_ref()
+                .map(|(address, order)| format!("{address} {order}"))
                 .unwrap_or_default(),
         )
         .with_field(

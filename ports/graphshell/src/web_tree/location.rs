@@ -16,7 +16,10 @@ enum Destination {
     Document(Uuid),
     Save(String),
     External(String),
+    Read(String),
+    Answer(String),
 }
+#[derive(Clone)]
 struct Choice {
     title: String,
     address: String,
@@ -121,9 +124,76 @@ fn choices(page: &TreePage) -> Vec<Choice> {
         }
     }
     candidates.truncate(8);
+    smolweb_choices(page, &mut candidates);
     candidates
 }
+
+fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
+    let Some(product) = page.product.as_ref().filter(|product| product.can_read_smolweb()) else {
+        return;
+    };
+    let typed = page.instrument.location.input.text().trim();
+    if typed.is_empty() {
+        return;
+    }
+    if let Some(prompt) = product.smolweb_prompt() {
+        let place = if typed.contains("://") { candidates.len() } else { 0 };
+        candidates.insert(
+            place,
+            Choice {
+                title: "Send this answer".into(),
+                address: prompt.to_owned(),
+                destination: Destination::Answer(typed.to_owned()),
+            },
+        );
+    }
+    if graphshell::smolweb::reads(typed) {
+        let kept = page
+            .shared
+            .canvas
+            .borrow()
+            .graph()
+            .nodes()
+            .any(|(_, node)| node.url() == typed && node.body.is_some());
+        candidates.insert(
+            usize::from(kept).min(candidates.len()),
+            Choice {
+                title: if kept { "Read it again" } else { "Read here" }.into(),
+                address: typed.to_owned(),
+                destination: Destination::Read(typed.to_owned()),
+            },
+        );
+        return;
+    }
+    if typed.contains("://") {
+        return;
+    }
+    candidates.extend(super::product::smolweb::searches().iter().filter_map(|search| {
+        Some(Choice {
+            title: format!("Search Gemini with {}", search.name),
+            address: search.operator.clone(),
+            destination: Destination::Read(search.address_for(typed).ok()?),
+        })
+    }));
+}
+
+pub(super) fn read_smolweb(page: &mut TreePage, address: &str, from: Option<Uuid>) {
+    edit(page);
+    if let Some(product) = &mut page.product {
+        product.read_smolweb(address, from);
+    }
+}
 fn accept(page: &mut TreePage, destination: Destination) {
+    match &destination {
+        Destination::Read(address) => return read_smolweb(page, address, None),
+        Destination::Answer(text) => {
+            if let Some(product) = &mut page.product {
+                product.answer_smolweb(text);
+            }
+            return edit(page);
+        },
+        _ => {},
+    }
     if let Destination::External(address) = &destination {
         if let Some(url) = turnstone::browser::external_address(address)
             && let Some(window) = web_sys::window()
@@ -154,7 +224,7 @@ fn accept(page: &mut TreePage, destination: Destination) {
                 product.save_location(&address);
             }
         },
-        Destination::External(_) => unreachable!(),
+        Destination::External(_) | Destination::Read(_) | Destination::Answer(_) => {},
         Destination::Scope(level) => {
             super::scope_navigation::command(page, ScopeCommand::To(level.into()))
         },
@@ -207,8 +277,13 @@ pub(super) fn needs_poll(page: &TreePage) -> bool {
             .forme
             .as_ref()
             .is_some_and(|p| !p.saving && p.retry.is_none())
+        || page.product.as_ref().is_some_and(|product| product.opened_smolweb())
 }
 pub(super) fn poll(page: &mut TreePage) {
+    if let Some(member) = page.product.as_mut().and_then(|p| p.take_opened_smolweb()) {
+        accept(page, Destination::Document(member));
+        return;
+    }
     if let Some(destination) = page.instrument.location.pending.take() {
         accept(page, destination);
     }
@@ -236,7 +311,12 @@ pub(super) fn view(page: &TreePage) -> Child {
                 event.prevent_default();
                 event.stop_propagation();
                 match event.key {
-                    Key::Named(NamedKey::Escape) => page.instrument.location.open = false,
+                    Key::Named(NamedKey::Escape) => {
+                        page.instrument.location.open = false;
+                        if let Some(product) = &mut page.product {
+                            product.dismiss_smolweb();
+                        }
+                    },
                     Key::Named(NamedKey::Enter) => {
                         let available = choices(page);
                         if let Some(choice) = available.get(
@@ -306,6 +386,7 @@ pub(super) fn popup(page: &TreePage) -> Option<Child> {
             el("p", "No matching document in this Mere").attr("role", "status"),
         ));
     }
+    rows.extend(super::product::smolweb::status(page));
     Some(Box::new(
         el("div", cambium::shell_popup("Documents and scopes", rows))
             .attr("class", "workspace-locations"),

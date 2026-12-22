@@ -1,0 +1,11 @@
+gateways = []
+
+[[searches]]
+name = "Kennedy"
+operator = "Kennedy search, gemi.dev"
+address = "gemini://kennedy.gemi.dev/search"
+
+[[searches]]
+name = "TLGS"
+operator = "TLGS, tlgs.one"
+address = "gemini://tlgs.one/search"

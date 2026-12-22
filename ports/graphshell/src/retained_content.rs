@@ -184,6 +184,11 @@ impl HeldContent {
                     "application/vnd.mere.document+json".to_string(),
                 )
             },
+            #[cfg(feature = "smolweb")]
+            "text/gemini" => (
+                crate::smolweb::shown_document(&self.address, &self.title, &self.bytes)?,
+                "application/vnd.mere.document+json".to_string(),
+            ),
             "text/html"
             | "application/xhtml+xml"
             | "application/vnd.mere.clip+json"
