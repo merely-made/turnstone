@@ -702,13 +702,9 @@ impl TreePage {
 type Child = Box<dyn AnyView<TreePage, (), GenetCtx, GenetElement>>;
 type Logic = fn(&TreePage) -> Child;
 
-fn map_view(page: &TreePage, canvas_width: u32, shared_workspace: bool) -> Child {
-    let canvas = custom_leaf::<TreePage, ()>(CANVAS_KEY, canvas_width, 1);
-    let canvas = if shared_workspace {
-        canvas.attr("style", "display:block;width:100%;min-width:0;height:1px")
-    } else {
-        canvas
-    };
+fn map_view(page: &TreePage) -> Child {
+    let canvas = custom_leaf::<TreePage, ()>(CANVAS_KEY, 1, 1)
+        .attr("style", "display:block;width:100%;min-width:0;height:1px");
     let graph = cambium::request_focus(
         on_key(
             on_pointer(
@@ -796,14 +792,7 @@ fn view(page: &TreePage) -> Child {
     #[cfg(not(feature = "product"))]
     let shared_workspace = false;
     let docked = !shared_workspace && !document_active && tools_docked(page);
-    let canvas_width = if presenter::docked(page) {
-        width.saturating_sub(presenter::WIDTH).max(1)
-    } else if docked {
-        width.saturating_sub(TOOLS_WIDTH).max(1)
-    } else {
-        width.max(1)
-    };
-    let graph = map_view(page, canvas_width, shared_workspace);
+    let graph = map_view(page);
     #[cfg(feature = "product")]
     let workbench = if page.forme.as_ref().and_then(|pane| detach::read_size(&pane.stage)).is_some() {
         None
@@ -2053,6 +2042,20 @@ fn poll_saved_product(ctx: &mut AppCtx<TreePage, Logic, Child>, shared: &Shared)
             }
         });
         shared.dirty.set(true);
+    }
+    let wanted = product::page_links::wanted(ctx.runner.state());
+    if ctx
+        .runner
+        .state()
+        .product
+        .as_ref()
+        .is_some_and(|product| product.page_links_need(&wanted))
+    {
+        ctx.runner.update(|page| {
+            if let Some(product) = &mut page.product {
+                product.read_page_links(wanted.clone());
+            }
+        });
     }
     {
         let page = ctx.runner.state();

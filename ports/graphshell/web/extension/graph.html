@@ -25,6 +25,7 @@
       <button id="handover-dismiss" type="button" hidden>Dismiss</button>
     </div>
 
+    <div class="extension-panels">
     <details id="capture-panel" class="extension-panel" hidden>
       <summary>Browser history</summary>
       <p id="capture-status" role="status">Checking capture permission…</p>
@@ -69,6 +70,27 @@
         <button id="keep-disable" type="button">Stop keeping page text</button>
       </div>
     </details>
+
+    <details id="page-panel" class="extension-panel" hidden>
+      <summary>Page links</summary>
+      <p id="page-status" role="status">Checking kept pages…</p>
+      <p>Choose <strong>Keep this page's links</strong> from a page's context menu, or click the toolbar button on
+        a page and use the button below. That one page is read once, as it is shown. Its text and links are kept in
+        this browser's local profile. Form fields, hidden parts, frames and excluded sites are left out, and private
+        windows are never kept.</p>
+      <label for="page-targets">Most linked addresses drawn per page</label>
+      <select id="page-targets">
+        <option value="16">16</option>
+        <option value="64" selected>64</option>
+        <option value="256">256</option>
+        <option value="512">512</option>
+      </select>
+      <p id="page-last" role="alert" hidden></p>
+      <div class="button-row">
+        <button id="page-capture" type="button" disabled>Keep links from a page</button>
+      </div>
+    </details>
+    </div>
 
     <section id="scenario-host" aria-hidden="true" hidden>
       <pre id="scenario-log"></pre>

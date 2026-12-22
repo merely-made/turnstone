@@ -1,4 +1,5 @@
 import { finishKeep, prepareKeep, pullKeep } from "./extension-keep.js";
+import { finishPages, pageTargets, preparePages, pullPages, refreshPages } from "./extension-pages.js";
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
 const model = globalThis.GraphshellCaptureModel;
@@ -249,13 +250,17 @@ async function pullLive() {
   const pulled = await send({ type: "capture.pull" });
   const visits = pulled.policy.enabled ? pulled.visits : [];
   const kept = await pullKeep();
-  if (visits.length === 0 && !kept) return;
+  const pages = await pullPages();
+  if (visits.length === 0 && !kept && !pages) return;
   liveSequence += 1;
-  liveBatch = { batch: liveSequence, ids: visits.length ? pulled.ids : [], keys: kept?.keys ?? [] };
+  liveBatch = { batch: liveSequence, ids: visits.length ? pulled.ids : [], keys: kept?.keys ?? [],
+    pageKeys: pages?.keys ?? [] };
   document.dispatchEvent(new CustomEvent(LIVE_BATCH_EVENT, {
     detail: JSON.stringify({
       batch: liveSequence, policy: pulled.policy, visits,
       keep: kept ? { policy: kept.policy, pages: kept.pages } : null,
+      pages: pages?.pages ?? [],
+      page_targets: pageTargets(),
     }),
   }));
 }
@@ -263,16 +268,18 @@ async function pullLive() {
 async function finishLive() {
   const counts = graphshellRoot()?.dataset ?? {};
   if (!liveBatch || Number(counts.captureBatch) !== liveBatch.batch) return;
-  const { ids, keys } = liveBatch;
+  const { ids, keys, pageKeys } = liveBatch;
   liveBatch = null;
   if (counts.captureBatchError) {
     livePullAgain = false;
-    setStatus(`Capture not saved · ${counts.captureBatchError} · the visits and page text stay queued`, "failed");
+    setStatus(`Capture not saved · ${counts.captureBatchError} · what was captured stays queued`, "failed");
     return;
   }
   if (ids.length > 0) await send({ type: "capture.ack", ids });
   const kept = await finishKeep(keys, counts, "keepBatch");
   if (kept.failed) livePullAgain = false;
+  await finishPages(pageKeys, counts);
+  if (pageKeys.length > 0 && (await refreshPages()).queued > 0) livePullAgain = true;
   if (ids.length > 0) {
     setStatus(`Graph updated · ${counts.captureBatchAccepted || 0} new visit(s)`
       + ` · ${counts.captureBatchBuffered || 0} awaiting parents · ${counts.captureBatchDropped || 0} filtered`);
@@ -312,6 +319,7 @@ async function prepareCapture() {
 
   const status = await refreshStatus();
   pulledKeepKeys = (await prepareKeep(send)).keys;
+  await preparePages(send);
   const pulled =
     status.permission && status.policy.enabled
       ? await send({ type: "capture.pull" })
@@ -335,7 +343,9 @@ async function prepareCapture() {
       const accepted = Number(counts.captureAccepted || 0);
       const dropped = Number(counts.captureDropped || 0);
       const buffered = Number(counts.captureBuffered || 0);
-      setStatus(`Graph updated · ${accepted} visits · ${buffered} awaiting parents · ${dropped} filtered`);
+      if (status.permission && status.policy.enabled) {
+        setStatus(`Graph updated · ${accepted} visits · ${buffered} awaiting parents · ${dropped} filtered`);
+      }
       if (!fixtureRoute()) startLiveCapture();
     },
     { once: true },
@@ -428,6 +438,7 @@ function follow() {
   if (!bar) throw new Error("Turnstone Companion is open in another view of this browser profile");
   globalThis.graphshellViewRole = "follower";
   bar.hidden = false;
+  preparePages(send).catch((error) => console.error("Graphshell page links", error));
   const channel = new BroadcastChannel(VIEWS_CHANNEL);
   let request;
   let holdUntil = 0;

@@ -101,14 +101,9 @@ const context = vm.createContext({
   importScripts() {},
 });
 context.globalThis = context;
-vm.runInContext(
-  fs.readFileSync(new URL("./capture-model.js", import.meta.url), "utf8"),
-  context,
-);
-vm.runInContext(
-  fs.readFileSync(new URL("./background.js", import.meta.url), "utf8"),
-  context,
-);
+for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
+  vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context);
+}
 
 const PAGE = { id: "graphshell", url: "chrome-extension://graphshell/graph.html" };
 const senders = new Map();
@@ -190,7 +185,7 @@ assert.ok(announced.length > 0 && announced.every((message) => message.type === 
 const restarted = vm.createContext({ chrome, console, URL,
   crypto: { randomUUID() { throw new Error("scope must survive restart"); } }, importScripts() {} });
 restarted.globalThis = restarted;
-for (const file of ["capture-model.js", "background.js"]) {
+for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
   vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), restarted);
 }
 const lastMessage = runtimeMessage.listeners.at(-1);
@@ -303,7 +298,7 @@ const firefox = { ...chrome,
 const firefoxContext = vm.createContext({ browser: firefox, console, URL,
   crypto: { randomUUID: () => "firefox-fixture" }, importScripts() {} });
 firefoxContext.globalThis = firefoxContext;
-for (const file of ["capture-model.js", "background.js"]) {
+for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
   vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), firefoxContext);
 }
 const firefoxListener = firefoxMessages.listeners[0];

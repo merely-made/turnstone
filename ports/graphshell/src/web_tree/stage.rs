@@ -322,7 +322,7 @@ pub(super) fn detached_slot(page: &TreePage, tile: TileId, size: (u32, u32)) -> 
         page,
         content,
         size,
-        || Some(super::map_view(page, size.0, true)),
+        || Some(super::map_view(page)),
         || super::forme_workbench(page),
     ))
 }

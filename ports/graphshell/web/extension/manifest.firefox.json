@@ -4,15 +4,17 @@
   "version": "0.1.0",
   "description": "Keep pages and visits in a local graph. Open device identity when Djinn is available.",
   "permissions": [
+    "activeTab",
+    "contextMenus",
     "nativeMessaging",
+    "scripting",
     "storage",
     "unlimitedStorage"
   ],
   "optional_permissions": [
     "history",
     "tabs",
-    "webNavigation",
-    "scripting"
+    "webNavigation"
   ],
   "optional_host_permissions": [
     "<all_urls>"
@@ -25,6 +27,8 @@
   "background": {
     "scripts": [
       "capture-model.js",
+      "page-capture.js",
+      "page-worker.js",
       "background.js"
     ]
   },

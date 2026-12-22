@@ -1,5 +1,5 @@
 if (!globalThis.GraphshellCaptureModel && typeof importScripts === "function") {
-  importScripts("capture-model.js");
+  importScripts("capture-model.js", "page-capture.js", "page-worker.js");
 }
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;
@@ -13,7 +13,7 @@ const LIVE_FROM_KEY = "graphshell.capture.live-from.v1";
 const KEEP_POLICY_KEY = "graphshell.keep.policy.v1";
 const KEEP_QUEUE_KEY = "graphshell.keep.queue.v1";
 const KEEP_STATE_KEY = "graphshell.keep.state.v1";
-const KEEP_PERMISSIONS = { permissions: ["scripting"], origins: ["<all_urls>"] };
+const KEEP_PERMISSIONS = { origins: ["<all_urls>"] };
 const LOCAL_PROFILE_KEY = "graphshell.local-profile.v1";
 const LOCAL_PROFILE_SCHEMA = "graphshell.local-profile/v1";
 const MAX_MESSAGE_CHARS = 64 * 1024;
@@ -54,7 +54,8 @@ function fromPackagedPage(sender) {
     && typeof sender.url === "string" && sender.url.startsWith(EXTENSION_ORIGIN);
 }
 
-extensionApi.action.onClicked.addListener(() => {
+extensionApi.action.onClicked.addListener((tab) => {
+  pages.rememberSource(tab).catch((error) => console.error("Graphshell page source", error));
   extensionApi.tabs.create({
     url: extensionApi.runtime.getURL("graph.html"),
   });
@@ -86,6 +87,15 @@ function serializedQueueMutation(operation) {
   queueMutation = next.catch(() => {});
   return next;
 }
+
+const pages = globalThis.GraphshellPageWorker.createPageWorker({
+  api: extensionApi,
+  policy: async () => (await storedCaptureState()).policy,
+  mutate: serializedQueueMutation,
+  announce: announceQueued,
+  now: () => Date.now(),
+});
+pages.install();
 
 function withRefused(coverage, refused) {
   return { ...coverage, refused_conflicts: (coverage.refused_conflicts ?? 0) + refused.length };
@@ -241,7 +251,13 @@ function configureCapture(requested) {
       const accepted = model.sanitizeVisit({ ...value, private: false }, { ...policy, enabled: true });
       return accepted ? [[id, { url: accepted.url, at_ms: value.at_ms }]] : [];
     }));
+    await pages.policyChanged(state.policy, policy);
+    const kept = await storedKeepState();
     await extensionApi.storage.local.set({
+      [KEEP_QUEUE_KEY]: kept.queue.flatMap((page) => {
+        const accepted = model.sanitizeKeptPage(page, { ...kept.keep, enabled: true }, policy);
+        return accepted ? [{ ...accepted, truncated: page.truncated }] : [];
+      }),
       [POLICY_KEY]: policy,
       [LIVE_FROM_KEY]: policy.enabled ? (state.policy.enabled ? state.liveFrom ?? Date.now() : Date.now()) : null,
       [QUEUE_KEY]: queue,
@@ -446,6 +462,7 @@ async function handleMessage(message) {
   if (message?.type === "keep.pull") return keepPull();
   if (message?.type === "keep.ack") return keepAck(message);
   if (message?.type === "keep.fail") return keepFail(message);
+  if (typeof message?.type === "string" && message.type.startsWith("page.")) return pages.handle(message);
   throw new Error(`Unknown Graphshell extension message: ${message?.type}`);
 }
 
@@ -503,7 +520,7 @@ function stopKeepingText() {
 }
 
 extensionApi.permissions.onRemoved.addListener((removed) => {
-  if (removed.permissions?.includes("scripting") || removed.origins?.length) stopKeepingText();
+  if (removed.origins?.length) stopKeepingText();
   if (!removed.permissions?.includes("history")) {
     return;
   }

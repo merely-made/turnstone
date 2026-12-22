@@ -4,6 +4,7 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../extension-profile.js", import.meta.url), "utf8")
   .replace(/^import \{[^}]*\} from "\.\/extension-keep\.js";\s*$/m, "const prepareKeep = async () => ({ keys: [] }), pullKeep = async () => null, finishKeep = async () => ({ failed: false });")
+  .replace(/^import \{[^}]*\} from "\.\/extension-pages\.js";\s*$/m, "const preparePages = async () => {}, pullPages = async () => null, finishPages = async () => {}, refreshPages = async () => ({ queued: 0 });")
   .replace(/^export \{[^}]*\};\s*$/m, "globalThis.api = { claimWriter };");
 assert.ok(source.includes("globalThis.api"), "the export line was rewritten");
 

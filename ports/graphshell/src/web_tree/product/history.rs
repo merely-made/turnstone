@@ -2,7 +2,7 @@ use super::*;
 use crate::web_capture::{
     BatchListener, CaptureInbox, CaptureSummary, HistoryControlSummary, HistoryForgetInput,
     LiveCaptureBatch, announce_batch, announce_capture, apply_capture, apply_history_controls,
-    apply_history_request, initial_capture_input, initial_kept_input, listen_for_batches,
+    apply_history_request, apply_pages, initial_capture_input, initial_kept_input, listen_for_batches,
 };
 use cambium::{button, checkbox, el, lens, text_field_typed};
 use graphshell::capture::HistoryCapturePolicy;
@@ -43,10 +43,14 @@ impl HistoryControls {
             .unwrap_or_else(HistoryCapturePolicy::disabled);
         let (persona, device) = attribution;
         let keep = initial_kept_input(&crate::window()?)?;
+        let extension = input.is_some();
         let capture =
             apply_capture(app, &mut store, input, keep, persona, device, now_secs()).await?;
-        announce_capture(capture.clone())?;
-        let summary = apply_history_controls(app, &mut store, policy.clone(), now_secs()).await;
+        if extension {
+            announce_capture(capture.clone())?;
+        }
+        let summary =
+            apply_history_controls(app, &mut store, policy.clone(), persona, now_secs()).await;
         let inbox = CaptureInbox::default();
         let listener = listen_for_batches(inbox.clone())?;
         Ok(Self {
@@ -105,6 +109,8 @@ impl SavedProduct {
             policy,
             visits,
             keep,
+            pages,
+            page_targets,
         } = match next {
             Ok(batch) => batch,
             Err((batch, error)) => {
@@ -121,7 +127,17 @@ impl SavedProduct {
         self.capture_pending = true;
         self.spawn_storage_task(async move {
             let result = async {
-                let summary = apply_capture(
+                let kept_pages = apply_pages(
+                    &mut app,
+                    &store,
+                    &policy,
+                    pages,
+                    page_targets,
+                    &persona,
+                    now_secs(),
+                )
+                .await?;
+                let mut summary = apply_capture(
                     &mut app,
                     &mut store,
                     Some((policy, visits)),
@@ -131,6 +147,7 @@ impl SavedProduct {
                     now_secs(),
                 )
                 .await?;
+                summary.pages = kept_pages;
                 app.host
                     .persist(now_secs())
                     .await
@@ -158,6 +175,7 @@ impl SavedProduct {
         self.forme_reconcile_session = Some(owner);
         self.app = Some(app);
         self.capture_pending = false;
+        self.page_links.changed();
         if owner_changed {
             self.restore_canvas_link_hides(canvas);
         }
@@ -166,6 +184,10 @@ impl SavedProduct {
                 self.history.capture.add(summary);
                 if let Some(error) = &summary.kept.error {
                     self.status = format!("Page text not kept · {error} · it stays queued");
+                }
+                let pages = summary.pages.kept + summary.pages.unchanged;
+                if pages > 0 {
+                    self.status = format!("Kept the links of {pages} page(s) from this browser");
                 }
                 if summary.accepted > 0 {
                     self.status =
@@ -263,14 +285,17 @@ impl SavedProduct {
         let policy = history.policy.clone();
         let summary_slot = history.completed.clone();
         let completed = self.operation_completed.clone();
+        let persona = history.attribution.0.clone();
         let mut app = self.app.take().ok_or("Local graph is busy")?;
         self.operation_reconciles_graph = true;
         self.saving = true;
         self.save_state = "saving";
         self.spawn_storage_task(async move {
             let summary =
-                apply_history_request(&mut app, &mut store, policy, now_secs(), filter, request)
-                    .await;
+                apply_history_request(
+                    &mut app, &mut store, policy, &persona, now_secs(), filter, request,
+                )
+                .await;
             let result = if let Some(error) = &summary.error {
                 Err(error.clone())
             } else {

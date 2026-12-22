@@ -1,5 +1,5 @@
 const extensionApi = globalThis.browser ?? globalThis.chrome;
-const ACCESS = { permissions: ["scripting"], origins: ["<all_urls>"] };
+const ACCESS = { origins: ["<all_urls>"] };
 const SIZES = [32 * 1024, 128 * 1024, 256 * 1024];
 
 const node = (id) => document.querySelector(id);

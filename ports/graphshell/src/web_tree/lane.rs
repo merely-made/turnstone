@@ -981,6 +981,8 @@ impl Product for TreeLane {
         #[cfg(feature = "product")]
         let snapshot = link_inspection::fields(page, snapshot);
         #[cfg(feature = "product")]
+        let snapshot = super::product::page_links::fields(page, snapshot);
+        #[cfg(feature = "product")]
         let snapshot = super::promoted_links::fields(page, snapshot);
         #[cfg(feature = "product")]
         let snapshot = field_inspection::fields(page, &canvas, snapshot);

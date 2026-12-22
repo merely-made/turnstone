@@ -58,14 +58,14 @@ impl StagedWrites {
     }
 }
 
-struct CaptureBatch<'a, B> {
+pub(crate) struct CaptureBatch<'a, B> {
     base: &'a B,
     staged: Mutex<StagedWrites>,
     read: Mutex<HashMap<String, Option<Vec<u8>>>>,
 }
 
 impl<'a, B: Backend> CaptureBatch<'a, B> {
-    fn new(base: &'a B) -> Self {
+    pub(crate) fn new(base: &'a B) -> Self {
         Self {
             base,
             staged: Mutex::new(StagedWrites::default()),
@@ -73,7 +73,7 @@ impl<'a, B: Backend> CaptureBatch<'a, B> {
         }
     }
 
-    fn into_extra(self, held: (String, Option<Vec<u8>>)) -> CommitExtra {
+    pub(crate) fn into_extra(self, held: (String, Option<Vec<u8>>)) -> CommitExtra {
         let staged = self.staged.into_inner().unwrap();
         let read = self.read.into_inner().unwrap();
         let mut expect = vec![held];
@@ -977,7 +977,7 @@ impl BrowserHistoryCapture {
     }
 }
 
-fn canonical_url(
+pub(crate) fn canonical_url(
     address: &str,
     policy: &HistoryCapturePolicy,
 ) -> Result<String, CaptureDropReason> {
@@ -1308,7 +1308,7 @@ struct Projection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use incipit_session::IncipitSessions;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -2109,13 +2109,13 @@ mod tests {
     }
 
     #[derive(Clone)]
-    struct RejectingApplyBackend {
+    pub(crate) struct RejectingApplyBackend {
         inner: MemoryBackend,
-        reject: Arc<AtomicBool>,
+        pub(crate) reject: Arc<AtomicBool>,
     }
 
     impl RejectingApplyBackend {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             Self {
                 inner: MemoryBackend::new(),
                 reject: Arc::new(AtomicBool::new(false)),

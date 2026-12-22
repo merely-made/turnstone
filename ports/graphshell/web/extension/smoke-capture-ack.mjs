@@ -22,9 +22,9 @@ const chrome = {
   permissions: { contains: async () => true, onAdded: { addListener() {} }, onRemoved: { addListener() {} } },
   history: {},
 };
-const context = vm.createContext({ chrome, console, URL, crypto: { randomUUID: () => "ack-scope" } });
+const context = vm.createContext({ chrome, console, URL, TextEncoder, crypto: { randomUUID: () => "ack-scope" } });
 context.globalThis = context;
-for (const file of ["capture-model.js", "background.js"]) {
+for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
   vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context);
 }
 
@@ -33,6 +33,7 @@ const status = { textContent: "", dataset: {} };
 const documentListeners = new Map();
 globalThis.chrome = chrome;
 globalThis.location = { search: "" };
+globalThis.sessionStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const batches = [];
 globalThis.document = {
   dispatchEvent: (event) => {
@@ -106,4 +107,26 @@ await globalThis.document.dispatch("graphshell-capture-batch-complete");
 await settle();
 assert.equal(await queued(), 0, "a committed batch is acknowledged");
 assert.match(status.textContent, /2 new visit/);
+
+const kept = (name, at) => ({ url: `https://example.net/${name}`, base: `https://example.net/${name}`, title: name,
+  html: `<body>${name}</body>`, coverage: { truncated: false }, private: false, at_ms: at });
+const waiting = async () => (await send({ type: "page.status" })).queued;
+stored["graphshell.capture.policy.v1"].enabled = false;
+stored["graphshell.page.queue.v1"] = [kept("a", 1), kept("b", 2)];
+notice();
+await settle();
+assert.deepEqual([batches.length, batches[2].pages.length, batches[2].visits.length], [3, 2, 0],
+  "a kept page is delivered while remembering visits is off");
+Object.assign(root.dataset, { captureBatch: "3", captureBatchError: "store refused" });
+await globalThis.document.dispatch("graphshell-capture-batch-complete");
+await settle();
+assert.equal(await waiting(), 2, "a failed batch keeps its pages");
+notice();
+await settle();
+Object.assign(root.dataset, { captureBatch: "4", captureBatchError: "", pageBatchKept: "2", pageBatchUnchanged: "0",
+  pageBatchRefused: "0" });
+await globalThis.document.dispatch("graphshell-capture-batch-complete");
+await settle();
+assert.equal(await waiting(), 0, "committed pages are acknowledged");
+assert.equal((await send({ type: "page.status" })).state.kept, 2);
 console.log("Graphshell capture acknowledgement smoke passed");

@@ -107,6 +107,7 @@ impl SavedProduct {
                 }
                 self.app = Some(app);
                 self.goal_stale();
+                self.page_links.changed();
             },
             Err(error) => self.status = format!("Could not read the other view's saves · {error}"),
         }

@@ -6,8 +6,8 @@ use graphshell_host::handlers::{
 };
 
 impl SavedProduct {
-    fn copy_link(&mut self) {
-        let link = match prepare_reference(&self.address) {
+    pub(super) fn copy_address(&mut self, address: &str) {
+        let link = match prepare_reference(address) {
             Ok(link) => link,
             Err(refusal) => {
                 self.status = format!("Copy link unavailable · {refusal}");
@@ -69,7 +69,8 @@ impl SavedProduct {
 pub(super) fn controls(product: &SavedProduct) -> Child {
     let mut children: Vec<Child> = vec![Box::new(button("Copy link", |page: &mut TreePage, _| {
         if let Some(product) = &mut page.product {
-            product.copy_link();
+            let address = product.address.clone();
+            product.copy_address(&address);
         }
     }))];
     if product.local_profile.is_some() {

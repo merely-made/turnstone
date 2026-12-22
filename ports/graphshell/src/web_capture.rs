@@ -6,6 +6,9 @@ use graphshell::capture::{
 };
 use eidetic::kept_text::{KeptBatch, KeptSummary, forget_kept_text, record_kept_pages};
 use graphshell::local_profile::LocalProfile;
+use graphshell::page_links::{
+    ObservedPage, PageLinkLimits, PageLinkSummary, forget_page, keep_pages,
+};
 use incipit_session::access::{AccessRecord, AccessRecordFilter, query_access_records};
 use muniment::IndexedDbBackend;
 use serde::Deserialize;
@@ -38,6 +41,7 @@ pub(crate) struct CaptureSummary {
     pub(crate) dropped: usize,
     pub(crate) buffered: usize,
     pub(crate) kept: KeptSummary,
+    pub(crate) pages: PageLinkSummary,
 }
 
 impl CaptureSummary {
@@ -64,6 +68,10 @@ pub(crate) struct LiveCaptureBatch {
     pub(crate) visits: Vec<BrowserVisit>,
     #[serde(default)]
     pub(crate) keep: Option<KeptBatch>,
+    #[serde(default)]
+    pub(crate) pages: Vec<ObservedPage>,
+    #[serde(default)]
+    pub(crate) page_targets: Option<usize>,
 }
 
 pub(crate) type CaptureInbox = Rc<RefCell<VecDeque<Result<LiveCaptureBatch, (u64, String)>>>>;
@@ -135,6 +143,9 @@ pub(crate) fn announce_batch(
             summary.kept.unchanged.to_string(),
         ),
         ("data-keep-batch-refused", summary.kept.refused.to_string()),
+        ("data-page-batch-kept", summary.pages.kept.to_string()),
+        ("data-page-batch-unchanged", summary.pages.unchanged.to_string()),
+        ("data-page-batch-refused", summary.pages.refused.to_string()),
         (
             "data-keep-batch-error",
             summary.kept.error.clone().unwrap_or_default(),
@@ -256,6 +267,21 @@ pub(crate) async fn apply_capture(
     Ok(summary)
 }
 
+pub(crate) async fn apply_pages(
+    app: &mut GraphshellApp<IndexedDbBackend>,
+    store: &IndexedDbBackend,
+    policy: &HistoryCapturePolicy,
+    pages: Vec<ObservedPage>,
+    targets: Option<usize>,
+    persona: &str,
+    now_secs: u64,
+) -> Result<PageLinkSummary, String> {
+    let limits = targets.map_or_else(PageLinkLimits::default, |targets| PageLinkLimits { targets });
+    keep_pages(&mut app.host, store, policy, pages, limits, persona, now_secs)
+        .await
+        .map_err(|error| error.to_string())
+}
+
 async fn apply_visits(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
@@ -295,13 +321,11 @@ async fn apply_visits(
             .filter(|outcome| matches!(outcome, CaptureOutcome::Buffered { .. }))
             .count(),
         kept: KeptSummary::default(),
+        pages: PageLinkSummary::default(),
     })
 }
 
 pub(crate) fn announce_capture(summary: CaptureSummary) -> Result<(), String> {
-    if !summary.active && !summary.kept.active {
-        return Ok(());
-    }
     let root = graphshell_root()?;
     for (name, count) in [
         ("data-capture-accepted", summary.accepted),
@@ -343,6 +367,7 @@ pub(crate) async fn apply_history_controls(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
     policy: HistoryCapturePolicy,
+    persona: &str,
     now_secs: u64,
 ) -> HistoryControlSummary {
     let browser_window = match window() {
@@ -368,13 +393,14 @@ pub(crate) async fn apply_history_controls(
     let Some((filter, forget)) = input else {
         return HistoryControlSummary::default();
     };
-    apply_history_request(app, store, policy, now_secs, filter, forget).await
+    apply_history_request(app, store, policy, persona, now_secs, filter, forget).await
 }
 
 pub(crate) async fn apply_history_request(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
     policy: HistoryCapturePolicy,
+    persona: &str,
     now_secs: u64,
     filter: AccessRecordFilter,
     forget: Option<HistoryForgetInput>,
@@ -391,10 +417,16 @@ pub(crate) async fn apply_history_request(
             ForgetMode::HistoryOnly
         };
         let result = async {
+            let remove = forget.remove_object;
+            let pages = usize::from(
+                forget_page(&mut app.host, store, &policy, &forget.url, remove, persona, now_secs)
+                    .await?,
+            );
             let mut capture = BrowserHistoryCapture::load(store, policy).await?;
             capture
                 .forget_url(&mut app.host, store, &forget.url, mode, now_secs)
                 .await
+                .map(|traces| traces + pages)
         }
         .await;
         if result.is_ok()

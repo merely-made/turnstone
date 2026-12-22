@@ -113,6 +113,8 @@ pub mod local_projection;
 pub mod local_scene;
 #[cfg(feature = "web")]
 pub mod node_presentation;
+#[cfg(feature = "page-links")]
+pub mod page_links;
 #[cfg(feature = "web")]
 pub mod pane_source;
 #[cfg(all(test, feature = "personal-sync", not(target_arch = "wasm32")))]

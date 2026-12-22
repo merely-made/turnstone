@@ -47,7 +47,7 @@ const context = vm.createContext({
   importScripts() {},
 });
 context.globalThis = context;
-for (const file of ["capture-model.js", "background.js"]) {
+for (const file of ["capture-model.js", "page-capture.js", "page-worker.js", "background.js"]) {
   vm.runInContext(fs.readFileSync(new URL(`./${file}`, import.meta.url), "utf8"), context);
 }
 const model = context.GraphshellCaptureModel;
@@ -168,7 +168,7 @@ await send({ type: "keep.configure", policy: { enabled: true } });
 await loaded(100, "https://garden.example/w", "waiting");
 assert.equal((await status()).queued, 1);
 granted = false;
-permissionRemoved.listeners.forEach((listener) => listener({ permissions: ["scripting"], origins: ["<all_urls>"] }));
+permissionRemoved.listeners.forEach((listener) => listener({ origins: ["<all_urls>"] }));
 await new Promise((resolve) => setTimeout(resolve, 20));
 current = await status();
 assert.deepEqual([current.policy.enabled, current.queued, current.permission], [false, 0, false]);

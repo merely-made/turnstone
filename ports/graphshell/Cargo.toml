@@ -45,6 +45,7 @@ sheet-theme = ["dep:sheet-leaf", "sheet-leaf/surface-theme", "dep:vector-sheet",
 editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:serde", "dep:uuid", "uuid/v4"]
 query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
+page-links = ["web", "dep:gather", "dep:genet-static-dom"]
 goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
 goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
@@ -153,6 +154,7 @@ block-adapter = { workspace = true, optional = true }
 sprigging = { workspace = true, optional = true }
 illume = { workspace = true, optional = true }
 genet-presenter = { workspace = true, optional = true }
+genet-static-dom = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 cambium = { workspace = true, optional = true }
 moot = { package = "mere-moot", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["resource-view", "presentation"], optional = true }
 gather = { workspace = true, features = ["portable-clip", "page-links"], optional = true }

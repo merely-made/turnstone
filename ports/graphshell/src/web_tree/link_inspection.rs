@@ -680,6 +680,9 @@ pub(super) fn section(page: &TreePage) -> Child {
             }
         },
     }
+    if let Some(target) = page.inspected_link {
+        children.push(super::product::page_links::pair_section(page, target));
+    }
     if let Some(error) = &page.opened_link_error {
         children.push(Box::new(status_note("", error.clone())));
     }

@@ -16,6 +16,7 @@ mod fields;
 mod find;
 mod goal;
 mod history;
+pub(super) mod page_links;
 mod projection;
 pub(super) mod promoted_links;
 #[cfg(feature = "product")]
@@ -108,6 +109,7 @@ pub(super) struct SavedProduct {
     scenes: scenes::SceneControls,
     projection: projection::ProjectionControls,
     history: history::HistoryControls,
+    page_links: page_links::PageLinks,
     commands: commands::Commands,
     operation_completed: Rc<RefCell<Option<OperationCompletion>>>,
     operation_pending: bool,
@@ -238,6 +240,7 @@ async fn open_inner(root: &Element, mut project: Project) -> Result<Option<Saved
     };
     let capture_store = backend.clone();
     let goal_store = backend.clone();
+    let page_store = backend.clone();
     let persona = SelectedPersonaRef {
         persona: FIXTURE_PERSONA_ADDRESS.into(),
         profile: "profile:graphshell-h3".into(),
@@ -373,6 +376,7 @@ async fn open_inner(root: &Element, mut project: Project) -> Result<Option<Saved
         scenes: scenes::SceneControls::default(),
         projection: projection::ProjectionControls::default(),
         history,
+        page_links: page_links::PageLinks::new(page_store),
         commands,
         operation_completed: Rc::new(RefCell::new(None)),
         operation_pending: false,
@@ -459,6 +463,7 @@ impl SavedProduct {
             || self.refresh_ready()
             || self.queue_ready()
             || self.goal_ready()
+            || self.page_links.ready()
             || self.projection.changed()
             || self.projection.needs_frame()
     }
@@ -1309,6 +1314,9 @@ impl SavedProduct {
 
     pub(super) fn poll(&mut self, canvas: &mut Canvas) -> bool {
         self.history.poll();
+        if self.page_links.collect() {
+            return true;
+        }
         if self.goal_poll() {
             return true;
         }
@@ -1538,6 +1546,7 @@ impl SavedProduct {
         }
         self.saving = false;
         self.goal_stale();
+        self.page_links.changed();
         if matches!(edit, CompletedEdit::Admitted) {
             self.finish_admission(result);
             return true;

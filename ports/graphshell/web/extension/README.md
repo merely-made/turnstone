@@ -14,19 +14,24 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `graph.html`, `graph.css` | The extension workspace: the shared Graphshell component, the browser-history consent panel and the second-view notice |
 | `capture-model.js` | `GraphshellCaptureModel`: default policy, visit sanitization, queue bounds, the ledger's conflict rule |
 | `../extension-keep.js` | The **Page text** panel of `graph.html`: the optional access request and refusal, the size limit, kept/failed/omitted counts and browser storage state; hands queued text to the app and acknowledges it on the app's word |
+| `page-capture.js` | `GraphshellPageCapture`: the bounded snapshot of one document, its coverage counts, page sanitization and queue bounds |
+| `page-worker.js` | `GraphshellPageWorker`: the **Keep this page's links** menu item, the page queue and its delivery, refusals and toolbar feedback |
+| `../extension-pages.js` | The **Page links** panel of `graph.html`: the keep button for the page the toolbar was clicked on, the number of linked addresses to draw, counts and the last outcome |
 | `follower-queue.js` | `GraphshellFollowerQueue`: a following view's edit transport on the views channel (send, acknowledge, resend once to a new writer, give up), and the writer's side (in-flight dedupe, no handover mid-edit); `smoke-writer-handover.mjs` runs it |
 | `action-form.js` | `GraphshellActionForm`: builds an intent payload from an advertised `input_form` |
 | `bridge.html`, `bridge.css`, `bridge.js`, `resource-chunk.js` | The native surface: connects `org.mere.graphshell`, pulls bounded resource chunks, renders identity cards and advertised actions |
 | `qualify-keep-content.py` | Headed Chrome qualification of kept page text on a fixture profile: a local test server, the control and its permission, loaded pages, a goal that only page bodies match, and a cold reopen |
+| `qualify-page-links.mjs`, `browser-harness.mjs` | Headed Chrome and Firefox qualification of kept page links on a fixture profile: a local test server, the toolbar or menu action, repeated links, exclusions, and a cold offline reopen |
+| `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
 | `install-native-host.ps1`, `install-native-host.sh` | Register the native host for the current user |
 | `native-host.chromium.json.in`, `native-host.firefox.json.in` | Native-host manifest templates; `__GRAPHSHELL_NATIVE_HOST__` is replaced with the binary path |
 | `fixtures/capture-conflicts.json` | Visit pairs with the encounter ledger's verdicts, written by `tests/capture_conflict_fixture.rs` |
-| `smoke-action-form.mjs`, `smoke-capture-model.mjs`, `smoke-capture-background.mjs`, `smoke-capture-ack.mjs`, `smoke-native-host.mjs`, `smoke-transfer-accept.mjs`, `smoke-resource-chunk.mjs`, `smoke-keep-text.mjs` | Node smoke tests |
+| `smoke-action-form.mjs`, `smoke-capture-model.mjs`, `smoke-capture-background.mjs`, `smoke-capture-ack.mjs`, `smoke-native-host.mjs`, `smoke-transfer-accept.mjs`, `smoke-resource-chunk.mjs`, `smoke-keep-text.mjs`, `smoke-page-capture.mjs` | Node smoke tests |
 
 `prepare-extension` also copies `graph.html`, `graph.css`, `styles.css`,
-`loader.js`, `mount.js`, `extension-profile.js`, `extension-keep.js`, the fonts and their notices
+`loader.js`, `mount.js`, `extension-profile.js`, `extension-keep.js`, `extension-pages.js`, the fonts and their notices
 (`IBMPlexSans-Regular.ttf`, `IBMPlexMono-Regular.ttf`, `Newsreader-Regular.ttf`,
 `NotoSansMath-Regular.ttf`, `OFL-IBMPlex.txt`, `OFL-Newsreader.txt`, `OFL-NotoSansMath.txt`), the segmenter dictionaries and their
 notice (`dictionaries/`, fetched only when reading text needs them), and
@@ -97,8 +102,10 @@ release ids can replace the defaults through the installer.
 
 ## Permissions
 
-`nativeMessaging`, `storage`, `unlimitedStorage` and (Chromium) `sidePanel` are
-installed permissions. `unlimitedStorage` keeps the local profile's store without
+`nativeMessaging`, `storage`, `unlimitedStorage`, `activeTab`, `scripting`,
+`contextMenus` and (Chromium) `sidePanel` are installed permissions. `activeTab`
+and `scripting` together reach only the tab where the person used the toolbar
+button or the menu item, until that tab leaves the page. `unlimitedStorage` keeps the local profile's store without
 a persistence prompt. In Firefox it also makes `navigator.storage.persisted()`
 true; Chromium still reports false. Elsewhere the mount waits at most 1.5 s for
 `persist()`, because Firefox holds that promise until a person answers its
@@ -264,10 +271,9 @@ Register the built native host for the current user:
 
 An optional control, off by default and separate from remembering visits (the
 **Page text** panel; `keep.*` messages beside `capture.*`). Turning it on asks
-the browser for the optional `scripting` permission and optional access to all
-sites (`optional_host_permissions: <all_urls>`); a refusal leaves it off and
-says so, and removing either permission later turns it off and discards queued
-text. There are no content scripts and no background fetches: when a tab
+the browser for optional access to all sites
+(`optional_host_permissions: <all_urls>`); a refusal leaves it off and says so,
+and removing that access later turns it off and discards queued text. There are no content scripts and no background fetches: when a tab
 finishes loading, `background.js` runs `GraphshellCaptureModel.extractPageText`
 in that page with `scripting.executeScript`. It reads the visible text of
 `main`/`article` (else the body), skips scripts, styles, navigation, forms,
@@ -284,3 +290,47 @@ panel and the pages stay queued. Forgetting an address also forgets its kept
 text. The panel shows kept, unchanged, waiting, failed, omitted, cut-to-size
 and skipped counts, the last problem, and the browser's storage use,
 quota and persistence state.
+
+## Page links
+
+**Keep this page's links** reads one page once, when the person asks for it: from
+the page or toolbar context menu, or with the button in the **Page links** panel
+after a click on the toolbar button. It needs no site access beyond `activeTab`
+and works with remembering visits and page text both off.
+
+`page-worker.js` runs `GraphshellPageCapture.snapshotDocument` in the page. It
+copies the document as it is shown: text, links, headings, ids, languages and
+embedded `ld+json` blocks. It leaves out form fields, editable and hidden parts,
+scripts, styles, frames and the inside of shadow roots, and it withholds the
+address of a link that leads to an excluded origin or carries a sign-in. A
+snapshot holds at most 384 Ki characters, 60,000 nodes and 160 levels. Each
+omission is counted and shown with the capture. The result is an observed
+document, not the response the server sent, and nothing is fetched for it.
+
+A capture is refused for a private window, an excluded address, a document that
+is not HTML, a tab that moved to another page meanwhile, and a full queue
+(8 pages, 4 MiB). Tightening the privacy settings discards captures that are
+still waiting.
+
+The writer view hands the page to the app in the ordinary capture batch.
+`src/page_links.rs` checks the policy and size again, reads every link with
+Genet Fleece's `extract_link_occurrences`, and commits in one step:
+
+- a record per page (`graphshell/page-links/v1/`) with the snapshot, the base
+  address, the coverage and every link with its order, exact address and
+  surrounding text;
+- an Eidetic `ObservedDocument` capture reference;
+- a **links to** relation from the page to each distinct address, asserted by
+  this browser's page capture and by nobody else. The panel sets how many
+  addresses are drawn (64 at first, 512 at most); all links stay in the record.
+
+Keeping the page again replaces the record and withdraws only the relations this
+capture asserted before. Relations and objects made by the person stay.
+Forgetting the address deletes the snapshot and withdraws the relations; with
+**remove object** it also deletes the objects the capture made, if nothing else
+was added to them.
+
+The access inspector lists the links of the selected page in reading order, one
+row per occurrence, and the link inspector shows where a link between two
+objects was seen. Both read the kept record, so they work offline. Embedded
+`ld+json` blocks are kept but not interpreted here.

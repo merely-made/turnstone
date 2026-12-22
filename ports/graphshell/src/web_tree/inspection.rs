@@ -132,6 +132,10 @@ pub(super) fn section(page: &TreePage) -> Child {
                 page,
                 inspected.access.member,
             ));
+            children.push(super::product::page_links::access_section(
+                page,
+                inspected.access.member,
+            ));
             match inspected.resource {
                 Some(source) => {
                     children.push(Box::new(detail_panel(&[DetailSection::new(
