@@ -56,7 +56,6 @@ pub mod diagnostic_observations;
 #[cfg(feature = "inference")]
 pub mod distillery_installed_surface;
 pub mod document_find;
-mod document_pump;
 mod download;
 mod feed;
 mod frame_a11y;

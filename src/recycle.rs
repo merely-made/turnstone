@@ -97,10 +97,6 @@ fn emit_list(store: &mut dyn Store, out: &Emitter<Update>) {
     }
 }
 
-pub fn spawn_bin(wake: Wake, dir: PathBuf) -> (ActorHandle<BinCommand>, Receiver<Update>) {
-    spawn_bin_for_session(wake, Some(dir))
-}
-
 pub(crate) fn spawn_bin_for_session(
     wake: Wake,
     dir: Option<PathBuf>,

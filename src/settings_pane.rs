@@ -136,6 +136,7 @@ impl ChromeSettings {
         self.ui_zoom
     }
 
+    #[cfg(test)]
     pub fn shellbar_edge(&self) -> ShellbarEdge {
         self.shellbar_edge
     }
@@ -187,8 +188,6 @@ type SettingsRunner =
     GenetAppRunner<SettingsState, fn(&SettingsState) -> SettingsView, SettingsView, ()>;
 
 mod composition;
-#[cfg(test)]
-use composition::setting_rows;
 
 mod view;
 use view::settings_view;
@@ -215,10 +214,12 @@ pub struct SettingsPane {
 }
 
 impl SettingsPane {
+    #[cfg(test)]
     pub fn new(data_root: PathBuf) -> Self {
         Self::with_live_settings(data_root, None)
     }
 
+    #[cfg(test)]
     pub fn with_live_settings(
         data_root: PathBuf,
         live_settings: Option<LiveSettingsHandle>,
@@ -437,6 +438,7 @@ impl SettingsPane {
         self.runner.set_focus(None);
     }
 
+    #[cfg(test)]
     pub fn settings(&self) -> &ApplicationSettings {
         self.runner.state().provider.settings()
     }
@@ -454,9 +456,6 @@ mod identity_tests;
 #[path = "settings_pane/commands_tests.rs"]
 mod commands_tests;
 
-#[cfg(test)]
-#[path = "settings_pane/composition_tests.rs"]
-mod composition_tests;
 
 #[cfg(test)]
 #[path = "settings_pane/p3_tests.rs"]

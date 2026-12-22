@@ -269,6 +269,7 @@ impl RetainedLayout {
             .then_some(hit)
     }
 
+    #[cfg(test)]
     pub fn rebuilds(&self) -> u32 {
         self.rebuilds
     }

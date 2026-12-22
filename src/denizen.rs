@@ -134,9 +134,6 @@ pub use load_watches::load_watches;
 #[path = "denizen/certs_path.rs"]
 mod certs_path;
 pub use certs_path::certs_path;
-#[path = "denizen/save_certs.rs"]
-mod save_certs;
-pub use save_certs::save_certs;
 #[path = "denizen/load_certs.rs"]
 mod load_certs;
 pub use load_certs::load_certs;
@@ -149,8 +146,10 @@ use cert_nonce::cert_nonce;
 #[path = "denizen/now_ms.rs"]
 mod now_ms;
 pub use now_ms::now_ms;
+#[cfg(test)]
 #[path = "denizen/issue_install_certificates.rs"]
 mod issue_install_certificates;
+#[cfg(test)]
 pub use issue_install_certificates::issue_install_certificates;
 #[path = "denizen/save_certs_strict.rs"]
 mod save_certs_strict;

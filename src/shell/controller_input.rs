@@ -218,15 +218,6 @@ fn content_navigation(
 #[path = "controller_input/navigation_tests.rs"]
 mod navigation_tests;
 
-pub(super) fn session_pointer_button(button: MouseButton) -> Option<SessionPointerButton> {
-    match button {
-        MouseButton::Left => Some(SessionPointerButton::Primary),
-        MouseButton::Right => Some(SessionPointerButton::Secondary),
-        MouseButton::Middle => Some(SessionPointerButton::Auxiliary),
-        _ => None,
-    }
-}
-
 pub(super) fn session_key(key: &WinitKey) -> Option<SessionKey> {
     Some(match key {
         WinitKey::Character(text) if text.as_str() == " " => SessionKey::Space,
@@ -295,10 +286,6 @@ mod tests {
             Some(SessionKey::PageDown)
         );
         assert_eq!(session_key(&WinitKey::Named(WinitNamedKey::F5)), None);
-        assert_eq!(
-            session_pointer_button(MouseButton::Middle),
-            Some(SessionPointerButton::Auxiliary)
-        );
     }
 }
 

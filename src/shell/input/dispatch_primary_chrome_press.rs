@@ -21,8 +21,6 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::ToggleKeep(index) => Action::OmnibarToggleKeepRow(index),
         crate::chrome_view::ChromeIntent::Scope(command) => Action::Scope(command),
         crate::chrome_view::ChromeIntent::FocusCard(command) => Action::FocusCard(command),
-        crate::chrome_view::ChromeIntent::NavBack => Action::NavBack,
-        crate::chrome_view::ChromeIntent::NavForward => Action::NavForward,
         crate::chrome_view::ChromeIntent::Reload => Action::Reload,
         crate::chrome_view::ChromeIntent::Stop => Action::Stop,
         crate::chrome_view::ChromeIntent::PageMedia(member, command) => Action::PageMedia { member, command },
@@ -39,12 +37,6 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         ),
         crate::chrome_view::ChromeIntent::ReadMember(member) => Action::ReadGraphMember(member),
         crate::chrome_view::ChromeIntent::ActivateView(view) => Action::WorkbenchActivate(view),
-        crate::chrome_view::ChromeIntent::NavigateRelationship(target) => {
-            Action::NavigateRelationship(target)
-        },
-        crate::chrome_view::ChromeIntent::RevealRelationship(target) => {
-            Action::RevealRelationship(target)
-        },
         crate::chrome_view::ChromeIntent::EditRelationship(edit) => Action::EditRelationship(edit),
         crate::chrome_view::ChromeIntent::RevealMember(member) => Action::RevealGraphMember(member),
         crate::chrome_view::ChromeIntent::Layout(layout) => Action::SetChromeLayout(layout),

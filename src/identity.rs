@@ -230,6 +230,7 @@ pub fn bind() -> Option<Arc<RootIdentity>> {
 pub const PENDING: &str =
     "the profile identity is pending: djinn is not running or the vault is locked";
 
+#[cfg(test)]
 pub fn root_subject(provider: &impl IdentityProvider) -> servitor::Subject {
     servitor::Subject::new(provider.master_public_key().to_bytes())
 }

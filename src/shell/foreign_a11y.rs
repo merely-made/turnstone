@@ -52,20 +52,6 @@ impl Shell {
         self.window_foreign_a11y_placements(0)
     }
 
-    pub(super) fn foreign_a11y_placements_in(
-        &self,
-        plan: &[crate::surface::Surface],
-    ) -> Vec<(uuid::Uuid, accesskit::Rect)> {
-        let mut plan = plan.to_vec();
-        for surface in &mut plan {
-            if let SurfaceKind::Content(member) = surface.kind {
-                surface.kind =
-                    SurfaceKind::Content(self.content_sessions.surface_session(member, surface.id));
-            }
-        }
-        foreign_placements(&self.surface_a11y, self.hosted_focus(), &plan)
-    }
-
     fn hosted_focus(&self) -> FocusTarget {
         match self.app.focus {
             FocusTarget::Content { node, appearance } => FocusTarget::Content {
@@ -128,6 +114,7 @@ impl Shell {
     }
 }
 
+#[cfg(test)]
 pub(super) fn foreign_placements(
     forest: &cambium_winit_a11y::guest::ForeignA11y,
     focus: FocusTarget,

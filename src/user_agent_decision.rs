@@ -263,28 +263,6 @@ impl UserAgentDecisionState {
         true
     }
 
-    pub fn clear_node(&mut self, node: Uuid) -> Vec<UserAgentRequestKey> {
-        let active = self.active_request();
-        let removed = self
-            .pending
-            .iter()
-            .filter_map(|pending| {
-                let request = pending.request();
-                (request.node == node).then_some(request)
-            })
-            .collect::<Vec<_>>();
-        self.pending
-            .retain(|pending| pending.request().node != node);
-        if active.is_some_and(|request| request.node == node) {
-            self.authentication = AuthenticationDraft::default();
-            self.error = None;
-        }
-        if self.submitting.is_some_and(|request| request.node == node) {
-            self.submitting = None;
-        }
-        removed
-    }
-
     pub fn focus_authentication(&mut self, field: AuthenticationField) -> bool {
         if !self.accepts_text() {
             return false;
@@ -292,14 +270,6 @@ impl UserAgentDecisionState {
         let changed = self.authentication.field != field;
         self.authentication.field = field;
         changed
-    }
-
-    pub fn toggle_authentication_field(&mut self) -> bool {
-        let field = match self.authentication.field {
-            AuthenticationField::Username => AuthenticationField::Password,
-            AuthenticationField::Password => AuthenticationField::Username,
-        };
-        self.focus_authentication(field)
     }
 
     pub fn insert_authentication(&mut self, text: &str) -> bool {

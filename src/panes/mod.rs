@@ -267,14 +267,4 @@ pub enum InsertSide {
 }
 
 impl InsertSide {
-    pub(crate) fn split_axis(self) -> SplitAxis {
-        match self {
-            Self::Left | Self::Right => SplitAxis::Horizontal,
-            Self::Above | Self::Below => SplitAxis::Vertical,
-        }
-    }
-
-    pub(crate) fn new_is_first(self) -> bool {
-        matches!(self, Self::Left | Self::Above)
-    }
 }

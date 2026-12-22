@@ -131,13 +131,8 @@ pub struct TranscriptPane {
     mount: Option<cambium::RetainedMount>,
 }
 
-impl Default for TranscriptPane {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl TranscriptPane {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

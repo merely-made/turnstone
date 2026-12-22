@@ -105,17 +105,6 @@ pub enum TrailCommand {
             Result<crate::saved_sources::Content, crate::research_storage::SourceReadError>,
         >,
     },
-    InferenceSnapshot {
-        owner: String,
-        reply: std::sync::mpsc::SyncSender<
-            Result<Vec<eidetic::models::recall::RetainedSourceText>, String>,
-        >,
-    },
-    InferenceSource {
-        source: eidetic::models::recall::RecallSourceId,
-        version: String,
-        reply: std::sync::mpsc::SyncSender<Result<String, String>>,
-    },
     Record {
         owner: String,
         url: String,
@@ -138,6 +127,7 @@ pub enum TrailCommand {
         request: crate::source_capture::CaptureRequest,
         directory: PathBuf,
     },
+    #[cfg(test)]
     Flush,
     Recall {
         query: String,
@@ -193,12 +183,6 @@ mod evaluation;
 #[cfg(test)]
 #[path = "trail_memory/tests.rs"]
 mod tests;
-
-pub(crate) struct TrailInferenceOwner(pub std::sync::Arc<ActorHandle<TrailCommand>>);
-
-#[cfg(test)]
-#[path = "trail_memory/inference_owner_tests.rs"]
-mod inference_owner_tests;
 
 #[path = "trail_memory/source_capture_receipts.rs"]
 mod source_capture_receipts;
@@ -264,27 +248,23 @@ mod recall;
 #[path = "trail_memory/recall_index_mint.rs"]
 mod recall_index_mint;
 use recall::recall;
+#[cfg(test)]
 #[path = "trail_memory/spawn_trail.rs"]
 mod spawn_trail;
+#[cfg(test)]
 pub use spawn_trail::spawn_trail;
+#[cfg(test)]
 #[path = "trail_memory/spawn_trail_with_capture_library.rs"]
 mod spawn_trail_with_capture_library;
+#[cfg(test)]
 pub(crate) use spawn_trail_with_capture_library::spawn_trail_with_capture_library;
 #[path = "trail_memory/spawn_trail_for_session.rs"]
 mod spawn_trail_for_session;
 pub(crate) use spawn_trail_for_session::spawn_trail_for_session;
 pub(crate) use spawn_trail_for_session::spawn_trail_for_session_with_limits;
-#[path = "trail_memory/impl_crate_inference_service_retained_source_owner.rs"]
-mod impl_crate_inference_service_retained_source_owner;
 #[path = "trail_memory/inference_owner.rs"]
 mod inference_owner;
 use inference_owner::inference_owner;
-#[path = "trail_memory/inference_snapshot.rs"]
-mod inference_snapshot;
-use inference_snapshot::inference_snapshot;
-#[path = "trail_memory/inference_source.rs"]
-mod inference_source;
-use inference_source::inference_source;
 #[path = "trail_memory/emit_capture_recovery.rs"]
 mod emit_capture_recovery;
 #[path = "trail_memory/emit_sealed_capture_recovery.rs"]

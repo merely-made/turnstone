@@ -466,13 +466,6 @@ pub(crate) fn export_sealed_with_limits(
 }
 
 impl crate::app::App {
-    pub(crate) fn clip_sealer(&self) -> Result<&dyn eidetic::PayloadSealer, String> {
-        self.identity
-            .as_deref()
-            .map(|identity| identity as &dyn eidetic::PayloadSealer)
-            .ok_or_else(|| crate::identity::PENDING.to_string())
-    }
-
     pub(crate) fn clip_export_target(&self) -> Result<ManifestId, String> {
         self.clip_destination()?;
         let (_, url) = self

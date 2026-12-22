@@ -8,6 +8,7 @@ impl InspectorPane {
         self.admission
     }
 
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

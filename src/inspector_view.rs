@@ -1,12 +1,15 @@
 use crate::app::App;
 use crate::content::NodeContent;
 
+mod graph_details;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct InspectorSection {
     pub title: String,
     pub rows: Vec<(String, String)>,
 }
 
+#[cfg(test)]
 pub fn inspector_sections(app: &App) -> Vec<InspectorSection> {
     let pane = app
         .focused_graph_pane()
@@ -136,6 +139,9 @@ fn inspector_sections_for_context(
             rows: content_rows,
         },
     ];
+    if let Some((graph, (key, node))) = graph.zip(focused) {
+        sections.extend(graph_details::sections(graph, key, node.id));
+    }
     if let Some((_, node)) = focused {
         sections.push(InspectorSection {
             title: "Connection report".into(),
@@ -267,6 +273,7 @@ fn journal_author_label(app: &App, author: &mere::model::author::Author) -> Stri
     display.to_string()
 }
 
+#[cfg(test)]
 pub fn inspector_lines(app: &App) -> Vec<String> {
     inspector_sections(app)
         .into_iter()

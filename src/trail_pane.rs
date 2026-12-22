@@ -197,6 +197,7 @@ pub struct TrailPane {
 }
 
 impl TrailPane {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

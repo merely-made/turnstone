@@ -71,7 +71,9 @@ fn hidden_livery_animation_reaches_quiescence_without_redraw() {
     );
     let mut contents = std::collections::HashMap::from([(1u8, content)]);
     clock.store(2000, Ordering::Relaxed);
-    assert!(!crate::document_pump::pump_documents(&mut contents, &[]));
+    let content = contents.get_mut(&1).unwrap();
+    content.set_hidden(true);
+    content.pump();
     assert!(
         contents
             .get_mut(&1)

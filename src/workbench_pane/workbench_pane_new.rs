@@ -1,6 +1,7 @@
 use super::*;
 
 impl WorkbenchPane {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

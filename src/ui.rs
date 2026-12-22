@@ -151,8 +151,10 @@ mod contributed_projection_tests;
 #[path = "ui/projection_work_tests.rs"]
 mod projection_work_tests;
 
+#[cfg(test)]
 #[path = "ui/chrome_row_width.rs"]
 mod chrome_row_width;
+#[cfg(test)]
 pub(crate) use chrome_row_width::chrome_row_width;
 #[path = "ui/chrome_card_row_metrics.rs"]
 mod chrome_card_row_metrics;
@@ -177,8 +179,10 @@ mod impl_std_fmt_debug_for_omnibar;
 mod omnibar_state_selection;
 #[path = "ui/place_prompt_hint.rs"]
 mod place_prompt_hint;
+#[cfg(test)]
 #[path = "ui/recompute_suggestions.rs"]
 mod recompute_suggestions;
+#[cfg(test)]
 pub use recompute_suggestions::recompute_suggestions;
 #[path = "ui/recompute_suggestions_with_limit.rs"]
 mod recompute_suggestions_with_limit;
@@ -195,15 +199,9 @@ pub(crate) use chrome_sheet::chrome_sheet;
 #[path = "ui/cambium_sheet.rs"]
 mod cambium_sheet;
 pub(crate) use cambium_sheet::cambium_sheet;
-#[path = "ui/ime_cursor_area.rs"]
-mod ime_cursor_area;
-pub use ime_cursor_area::ime_cursor_area;
 #[path = "ui/ime_cursor_area_at.rs"]
 mod ime_cursor_area_at;
 pub use ime_cursor_area_at::ime_cursor_area_at;
-#[path = "ui/chrome_has_content.rs"]
-mod chrome_has_content;
-pub use chrome_has_content::chrome_has_content;
 #[path = "ui/pane_scene.rs"]
 mod pane_scene;
 pub use pane_scene::pane_scene;
@@ -277,23 +275,33 @@ use composite::composite;
 #[path = "ui/composite_resources.rs"]
 mod composite_resources;
 use composite_resources::composite_resources;
+#[cfg(test)]
 #[path = "ui/scene_from_dom_scrolled.rs"]
 mod scene_from_dom_scrolled;
+#[cfg(test)]
 pub use scene_from_dom_scrolled::scene_from_dom_scrolled;
+#[cfg(test)]
 #[path = "ui/hit_test_scrolled.rs"]
 mod hit_test_scrolled;
+#[cfg(test)]
 pub use hit_test_scrolled::hit_test_scrolled;
 #[path = "ui/scene_from_dom.rs"]
 mod scene_from_dom;
 pub use scene_from_dom::scene_from_dom;
+#[cfg(test)]
 #[path = "ui/livery_paint_list.rs"]
 mod livery_paint_list;
+#[cfg(test)]
 use livery_paint_list::livery_paint_list;
+#[cfg(test)]
 #[path = "ui/node_rect.rs"]
 mod node_rect;
+#[cfg(test)]
 pub(crate) use node_rect::node_rect;
+#[cfg(test)]
 #[path = "ui/hit_test.rs"]
 mod hit_test;
+#[cfg(test)]
 pub(crate) use hit_test::hit_test;
 #[path = "ui/impl_d_layout_dom_layout.rs"]
 mod impl_d_layout_dom_layout;
@@ -301,17 +309,16 @@ mod impl_d_layout_dom_layout;
 mod impl_default_for_retained_subtree_layout;
 #[path = "ui/retained_subtree_layout_selector_point.rs"]
 mod retained_subtree_layout_selector_point;
+#[cfg(test)]
 #[path = "ui/subtree_node_rect.rs"]
 mod subtree_node_rect;
 #[path = "ui/subtree_view_a_d_new.rs"]
 mod subtree_view_a_d_new;
+#[cfg(test)]
 pub(crate) use subtree_node_rect::subtree_node_rect;
 #[path = "ui/custom_leaf_key.rs"]
 mod custom_leaf_key;
 use custom_leaf_key::custom_leaf_key;
-#[path = "ui/scene_from_dom_with_leaves.rs"]
-mod scene_from_dom_with_leaves;
-pub use scene_from_dom_with_leaves::scene_from_dom_with_leaves;
 #[path = "ui/qual.rs"]
 mod qual;
 use qual::qual;
@@ -327,8 +334,10 @@ pub(crate) use card_w::CARD_W;
 #[path = "ui/card_top.rs"]
 mod card_top;
 pub(crate) use card_top::CARD_TOP;
+#[cfg(test)]
 #[path = "ui/row_text_budget.rs"]
 mod row_text_budget;
+#[cfg(test)]
 pub(crate) use row_text_budget::ROW_TEXT_BUDGET;
 #[path = "ui/card_bottom_margin.rs"]
 mod card_bottom_margin;

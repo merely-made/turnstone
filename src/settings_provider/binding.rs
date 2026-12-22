@@ -260,6 +260,7 @@ impl SettingsBinding {
         self.disposed = true;
     }
 
+    #[cfg(test)]
     pub fn baseline_guard(&self) -> &SettingsRevisionGuard {
         &self.guard
     }
@@ -268,10 +269,12 @@ impl SettingsBinding {
         &self.guard
     }
 
+    #[cfg(test)]
     pub fn setting_id(&self) -> &str {
         &self.setting_id
     }
 
+    #[cfg(test)]
     pub fn reference(&self) -> &SettingsRef {
         &self.reference
     }
@@ -289,10 +292,6 @@ impl SettingsBinding {
         Ok(entry.spec.id != self.baseline_spec.id
             || entry.spec.value != self.baseline_spec.value
             || entry.spec.control != self.baseline_spec.control)
-    }
-
-    pub fn is_disposed(&self) -> bool {
-        self.disposed
     }
 
     fn ensure_live(&self) -> Result<(), SettingsBindingError> {

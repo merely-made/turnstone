@@ -1,7 +1,8 @@
 # Dead code verdicts: what to adopt, keep, replace and delete
 
-**Status:** 2026-12-20: verdicts on the findings of the [dead code audit](2026-12-20_dead_code_audit_brief.md). Report
-only. Nothing was removed, moved or rewired, and no plan text was changed.
+**Status:** 2026-12-22: the removals that waited on nothing are done; see [Carried out](#carried-out-2026-12-22) for
+what went and what remains. The verdicts below are as written on 2026-12-20, on the findings of the
+[dead code audit](2026-12-20_dead_code_audit_brief.md).
 
 **Question (Mark, 2026-12-20).** "what's the utility of that code? determine its value, compare it to the existing
 implementation and our plans, and weigh on a case by case basis what we actually want turnstone to have and replace.
@@ -123,6 +124,43 @@ moved from Pandect to the host by engine split D86 and has had no caller since.
 
 Further verdicts below change a plan or reverse the audit's deferral. They are marked **ruling**. None of them should
 enter a deletion plan before Mark has read them.
+
+## Carried out, 2026-12-22
+
+Every removed name was searched again across the family's repos at that day's `main`, because the code had moved since
+the review.
+
+| Repo | Removed | Changed instead |
+| --- | --- | --- |
+| Cambium | `SceneSlot`, the `Serval*` aliases, `chisel_leaf` (C1, C2) | Sprigging's tests keep the leaf as `SceneLeaf` |
+| Graphshell | G2 (13 channels remain, each with an emitter), G3, G5 minimap half and forme store, G6, G7 card family, G9 and G15 unused dependencies, G13, G14; the two tag functions of G8 | M1: `incipit-session` re-exports Pandect's merge rules, and `incipit-graph` re-exports Mere's |
+| Turnstone | T0 wrappers and superseded predecessors, including `document_pump.rs`, the flat Settings path and `TrailInferenceOwner`; T2; T10 | Helpers that only tests call are under `cfg(test)`. Inspector shows a node's relation counts by family and its attached fields, the details that only G7's cards had |
+
+T1, T3, T7, T8 and the `GraphTree` shell had already gone.
+
+**Corrections to the verdicts.**
+
+- `write_clip_node` stays. D69 came after this review. The synthesis plan's clip intake retires it once retained clip
+  references cover its title, preview and relation. Its `clip` feature did not compile alone; it now names `mere`.
+- `platen` keeps an empty `document-layout` feature so a host that still names it resolves. Turnstone no longer does.
+- The `graphshell-endpoint` dependencies of `guest-sandbox` and `settings-wit` look unused to Cargo. Their build
+  scripts read the endpoint's exported WIT path, so they stay.
+- A selected subgraph's member and drift names have no surface. When Roster rows become selectable, publish them as a
+  `SurfaceRecord`.
+
+**Remaining.**
+
+| Piece | Waits on |
+| --- | --- |
+| `ux-events` rework (D60) | Its own change |
+| Ambient loaders (D61) | Simulation layers |
+| `write_clip_node` (D69) | Clip intake through retained references |
+| Outline as an Overview section; Tabard's mode calculator | A host for the outline; a theme format field for the calculator |
+| `block-host` and `authority-host` into `app-host` (G10) | Its own change |
+| `knot_authoring` files compiled twice; `all_content_plans` | The kept document versions work, which holds those files |
+| Pane shell (T5), Frisket paths (T6) | W1 |
+| Unused imports (T11) | A pass over both feature sets when no lane holds the files |
+| Tracked receipts (M3) | Mark's decision |
 
 ## Verdicts: Graphshell
 

@@ -129,6 +129,7 @@ pub struct FrozenProjectionPane {
 }
 
 impl FrozenProjectionPane {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

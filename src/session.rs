@@ -107,8 +107,10 @@ pub use save_place_binding::save_place_binding;
 #[path = "session/update_place_binding.rs"]
 mod update_place_binding;
 pub use update_place_binding::update_place_binding;
+#[cfg(test)]
 #[path = "session/remove_place_binding.rs"]
 mod remove_place_binding;
+#[cfg(test)]
 pub use remove_place_binding::remove_place_binding;
 #[path = "session/load_place_binding.rs"]
 mod load_place_binding;
@@ -140,14 +142,18 @@ pub use flat_layout_refusal::flat_layout_refusal;
 #[path = "session/app_local_identity_refusal.rs"]
 mod app_local_identity_refusal;
 pub use app_local_identity_refusal::app_local_identity_refusal;
+#[cfg(test)]
 #[path = "session/try_load_session_graph.rs"]
 mod try_load_session_graph;
+#[cfg(test)]
 pub(crate) use try_load_session_graph::try_load_session_graph;
 #[path = "session/try_load_session_graph_locked.rs"]
 mod try_load_session_graph_locked;
 pub(crate) use try_load_session_graph_locked::try_load_session_graph_locked;
+#[cfg(test)]
 #[path = "session/load_session_graph.rs"]
 mod load_session_graph;
+#[cfg(test)]
 pub use load_session_graph::load_session_graph;
 #[path = "session/encode_rgba_png.rs"]
 mod encode_rgba_png;
@@ -172,11 +178,15 @@ pub use load_image_blob::load_image_blob;
 #[path = "session/gc_orphan_image_blobs.rs"]
 mod gc_orphan_image_blobs;
 pub use gc_orphan_image_blobs::gc_orphan_image_blobs;
+#[cfg(test)]
 #[path = "session/load_node_facets.rs"]
 mod load_node_facets;
+#[cfg(test)]
 pub use load_node_facets::load_node_facets;
+#[cfg(test)]
 #[path = "session/save_node_facets.rs"]
 mod save_node_facets;
+#[cfg(test)]
 pub use save_node_facets::save_node_facets;
 #[path = "session/load_frisket_layout.rs"]
 mod load_frisket_layout;

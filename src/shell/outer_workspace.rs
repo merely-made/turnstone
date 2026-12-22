@@ -51,9 +51,6 @@ pub(super) use retire_outer_capture::retire_outer_capture;
 #[path = "outer_workspace/frame_body_geometry.rs"]
 mod frame_body_geometry;
 pub(super) use frame_body_geometry::frame_body_geometry;
-#[path = "outer_workspace/frame_body_rects.rs"]
-mod frame_body_rects;
-pub(super) use frame_body_rects::frame_body_rects;
 #[path = "outer_workspace/pane_selector_family.rs"]
 mod pane_selector_family;
 use pane_selector_family::pane_selector_family;

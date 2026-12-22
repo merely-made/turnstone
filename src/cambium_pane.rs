@@ -31,6 +31,7 @@ fn roster_pane(state: &RosterState) -> RosterView {
     roster::view(state, binding, |target| RosterAction::Navigate(target.url))
 }
 
+#[cfg(test)]
 pub fn grid_row_center_y(idx: usize) -> f32 {
     let spec = roster_spec(0.0);
     crate::ui::TABLIST_HEIGHT
@@ -52,6 +53,7 @@ pub struct RosterGrid {
 }
 
 impl RosterGrid {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

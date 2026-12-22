@@ -272,7 +272,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/arrange_pane/field_label.rs`
 - `src/arrange_pane/field_option.rs`
 - `src/arrange_pane/impl_cambium_action_for_arrange_intent.rs`
-- `src/arrange_pane/impl_default_for_arrange_pane.rs`
 - `src/arrange_pane/physics_refusal_tree.rs`
 - `src/arrange_pane/scene_button.rs`
 - `src/arrange_pane/section.rs`
@@ -410,7 +409,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/denizen/residency_resource.rs`
 - `src/denizen/resident_body.rs`
 - `src/denizen/review_line.rs`
-- `src/denizen/save_certs.rs`
 - `src/denizen/save_certs_strict.rs`
 - `src/denizen/save_nested.rs`
 - `src/denizen/save_watches.rs`
@@ -508,6 +506,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/inspector_pane/tests/synced_sections_reach_the_dom_cases.rs`
 - `src/inspector_pane/viewer_radio_options.rs`
 - `src/inspector_view/tests.rs`
+- `src/inspector_view/graph_details.rs`
 - `src/knot_authoring/address_matches.rs`
 - `src/knot_authoring/authoring_checkpoints.rs`
 - `src/knot_authoring/authoring_view.rs`
@@ -1209,7 +1208,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/shell/nomadnet_receiving_tests.rs`
 - `src/shell/outer_workspace.rs`
 - `src/shell/outer_workspace/frame_body_geometry.rs`
-- `src/shell/outer_workspace/frame_body_rects.rs`
 - `src/shell/outer_workspace/ordinary_pane_selector.rs`
 - `src/shell/outer_workspace/pane_selector_family.rs`
 - `src/shell/outer_workspace/retire_outer_capture.rs`
@@ -1430,12 +1428,8 @@ SPDX-License-Identifier: MPL-2.0
 - `src/trail_memory/emit_sealed_capture_recovery.rs`
 - `src/trail_memory/flush.rs`
 - `src/trail_memory/identity.rs`
-- `src/trail_memory/impl_crate_inference_service_retained_source_owner.rs`
 - `src/trail_memory/impl_crate_inference_service_retained_source_owner_2.rs`
 - `src/trail_memory/inference_owner.rs`
-- `src/trail_memory/inference_owner_tests.rs`
-- `src/trail_memory/inference_snapshot.rs`
-- `src/trail_memory/inference_source.rs`
 - `src/trail_memory/keep_page_text.rs`
 - `src/trail_memory/kept_document_read.rs`
 - `src/trail_memory/kept_validation.rs`
@@ -1511,7 +1505,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/card_top.rs`
 - `src/ui/card_w.rs`
 - `src/ui/chrome_card_row_metrics.rs`
-- `src/ui/chrome_has_content.rs`
 - `src/ui/chrome_review_row_extra_height.rs`
 - `src/ui/chrome_row_width.rs`
 - `src/ui/chrome_sheet.rs`
@@ -1527,7 +1520,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/gemini_trust_prompt.rs`
 - `src/ui/hit_test.rs`
 - `src/ui/hit_test_scrolled.rs`
-- `src/ui/ime_cursor_area.rs`
 - `src/ui/ime_cursor_area_at.rs`
 - `src/ui/impl_d_layout_dom_layout.rs`
 - `src/ui/impl_default_for_pane_scroll.rs`
@@ -1567,7 +1559,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/row_text_budget.rs`
 - `src/ui/scene_from_dom.rs`
 - `src/ui/scene_from_dom_scrolled.rs`
-- `src/ui/scene_from_dom_with_leaves.rs`
 - `src/ui/scroll_tests.rs`
 - `src/ui/smolweb_input_prompt.rs`
 - `src/ui/smolweb_submission_prompt.rs`
@@ -1975,7 +1966,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/diagnostic_observations/reactive/tests.rs`
 - `src/distillery_installed_surface.rs`
 - `src/document_find.rs`
-- `src/document_pump.rs`
 - `src/document_versions.rs`
 - `src/download.rs`
 - `src/feed.rs`
@@ -2057,7 +2047,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/settings_pane/arrangement.rs`
 - `src/settings_pane/commands_tests.rs`
 - `src/settings_pane/composition.rs`
-- `src/settings_pane/composition_tests.rs`
 - `src/settings_pane/identity_tests.rs`
 - `src/settings_pane/live_settings.rs`
 - `src/settings_provider.rs`

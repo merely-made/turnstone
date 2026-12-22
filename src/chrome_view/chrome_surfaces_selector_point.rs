@@ -95,6 +95,7 @@ impl ChromeSurfaces {
         }
     }
 
+    #[cfg(test)]
     pub fn layout_rebuilds(&self, slot: usize) -> u32 {
         self.layouts.get(slot).map_or(0, |layout| layout.rebuilds())
     }

@@ -1,6 +1,7 @@
 use super::*;
 
 impl SwatchPane {
+    #[cfg(test)]
     pub fn new(preset: ProjectionPreset) -> Self {
         Self::new_in(None, preset)
     }

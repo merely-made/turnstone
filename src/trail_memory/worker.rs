@@ -278,51 +278,6 @@ pub(super) fn run(
                     &limits,
                 );
             },
-            TrailCommand::InferenceSnapshot { owner, reply } => {
-                let custody_epoch = custody.as_ref().and_then(SourceCustody::snapshot);
-                let mut result = if custody_epoch.is_some() {
-                    inference_snapshot(state.as_ref().map(|(store, _)| store), &current_dir, &owner)
-                } else {
-                    Err("Unlock the profile to read private retained sources".into())
-                };
-                if custody_epoch.is_some()
-                    && !custody
-                        .as_ref()
-                        .is_some_and(|binding| binding.remains_current(custody_epoch))
-                {
-                    result = Err(
-                        "Profile custody changed while loading private retained sources".into(),
-                    );
-                }
-                let _ = reply.send(result);
-            },
-            TrailCommand::InferenceSource {
-                source,
-                version,
-                reply,
-            } => {
-                let custody_epoch = custody.as_ref().and_then(SourceCustody::snapshot);
-                let mut result = if custody_epoch.is_some() {
-                    inference_source(
-                        state.as_ref().map(|(store, _)| store),
-                        &current_dir,
-                        &source,
-                        &version,
-                    )
-                } else {
-                    Err("Unlock the profile to read a private retained source".into())
-                };
-                if custody_epoch.is_some()
-                    && !custody
-                        .as_ref()
-                        .is_some_and(|binding| binding.remains_current(custody_epoch))
-                {
-                    result = Err(
-                        "Profile custody changed while reading a private retained source".into(),
-                    );
-                }
-                let _ = reply.send(result);
-            },
             TrailCommand::Record {
                 owner,
                 url,
@@ -509,6 +464,7 @@ pub(super) fn run(
                     result,
                 });
             },
+            #[cfg(test)]
             TrailCommand::Flush => {
                 if let Some((store, memory)) = state.as_mut() {
                     flush(store, memory);

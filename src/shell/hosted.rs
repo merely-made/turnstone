@@ -402,18 +402,6 @@ impl super::Shell {
 
 use super::NodeSessions;
 impl super::Shell {
-    pub(super) fn has_live_content(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.contains_key(node)
-    }
-
-    pub(super) fn has_independent_reader_appearance(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.session(node).is_some_and(|session| {
-            session
-                .as_any_ref()
-                .is::<mere_document_lanes::ReaderDocumentSession>()
-        })
-    }
-
     pub(super) fn clear_surface_content(&mut self) {
         self.retire_all_page_drags();
         self.cancel_content_pointer();

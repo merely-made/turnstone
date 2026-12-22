@@ -1,6 +1,7 @@
 use super::*;
 
 impl ArrangePane {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::new_in(None)
     }

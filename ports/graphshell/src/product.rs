@@ -598,6 +598,7 @@ impl<B: Backend> ProductHost for MereHost<B> {
     }
 }
 
+#[cfg(test)]
 fn codicil_graph(snapshot: GraphSnapshot, facets: NodeFacetStore) -> Result<Graph, ProductError> {
     Ok(profiled_codicil_graph(snapshot, facets, None)?)
 }
@@ -933,6 +934,7 @@ fn filtered_facets(
     facets
 }
 
+#[cfg(test)]
 pub(crate) fn decode_codicil(bytes: &[u8]) -> Result<ProductCodicilV3, ProductError> {
     Ok(decode_profiled_codicil(bytes)?.product)
 }

@@ -17,6 +17,7 @@ pub(super) fn deposit_definition(
         .map_err(Into::into)
 }
 
+#[cfg(test)]
 pub(super) fn load_definition(
     store: &mut dyn StructuredStore,
     sealer: &dyn PayloadSealer,

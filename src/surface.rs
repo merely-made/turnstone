@@ -207,6 +207,7 @@ pub struct HitResult {
     pub local: (f32, f32),
 }
 
+#[cfg(test)]
 pub fn focus_for_press(surfaces: &[Surface], focus: FocusTarget, px: f32, py: f32) -> FocusTarget {
     match hit_test(surfaces, focus, px, py) {
         Some(hit) => match hit.kind {

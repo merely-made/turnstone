@@ -20,8 +20,6 @@ pub enum ChromeIntent {
     ToggleKeep(usize),
     Scope(crate::scope_navigation::ScopeCommand),
     FocusCard(crate::focus_card::Command),
-    NavBack,
-    NavForward,
     Reload,
     Stop,
     KeepNode(uuid::Uuid),
@@ -34,8 +32,6 @@ pub enum ChromeIntent {
     Downloads,
     ReadMember(uuid::Uuid),
     ActivateView(uuid::Uuid),
-    NavigateRelationship(crate::relationship_navigation::RelationshipTarget),
-    RevealRelationship(crate::relationship_navigation::RelationshipTarget),
     EditRelationship(crate::relationship_navigation::RelationshipEdit),
     RevealMember(uuid::Uuid),
     Layout(crate::chrome_layout::ChromeLayout),
@@ -210,8 +206,10 @@ use window_chrome_view::window_chrome_view;
 mod window_title_bar;
 mod toolbar;
 use window_title_bar::window_title_bar;
+#[cfg(test)]
 #[path = "chrome_view/titlebar_height.rs"]
 mod titlebar_height;
+#[cfg(test)]
 pub(crate) use titlebar_height::titlebar_height;
 #[path = "chrome_view/browser_button.rs"]
 mod browser_button;

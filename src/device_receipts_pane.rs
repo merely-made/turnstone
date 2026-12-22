@@ -112,6 +112,7 @@ pub struct DeviceReceiptsPane {
 }
 
 impl DeviceReceiptsPane {
+    #[cfg(test)]
     pub fn new(service: Option<Arc<DeviceReceiptsService>>) -> Self {
         Self::new_in(None, service)
     }

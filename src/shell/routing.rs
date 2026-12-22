@@ -6,6 +6,7 @@ pub const ENGINE_GRAPHSHELL_INTERNAL: &str = "graphshell.internal";
 
 pub const ENGINE_LINKED_DATA_INGEST: &str = "linked-data.ingest";
 
+#[cfg(test)]
 pub fn is_graph_contribution_route(engine_id: &str) -> bool {
     engine_id == ENGINE_LINKED_DATA_INGEST
 }

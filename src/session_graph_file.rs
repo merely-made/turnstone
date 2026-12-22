@@ -46,20 +46,6 @@ pub(crate) fn load_profiled_snapshot(path: &Path) -> io::Result<Option<ProfiledG
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
-pub(crate) fn load_snapshot(path: &Path) -> io::Result<Option<GraphSnapshot>> {
-    load_profiled_snapshot(path)?
-        .map(|input| {
-            if input.placement == Some(PlacementProfile::LegacySurfaceV1) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "legacy graph placement requires qualified replay",
-                ));
-            }
-            Ok(input.snapshot)
-        })
-        .transpose()
-}
-
 pub(crate) fn load(path: &Path) -> io::Result<Option<Graph>> {
     load_profiled_snapshot(path)?
         .map(|input| {

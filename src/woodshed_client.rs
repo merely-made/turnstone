@@ -55,16 +55,6 @@ impl LocalWavSelection {
         })
     }
 
-    pub fn pick_local_wav() -> Result<Option<Self>, ClientError> {
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("WAV audio", &["wav"])
-            .pick_file()
-        else {
-            return Ok(None);
-        };
-        Self::from_native_file(path).map(Some)
-    }
-
     pub fn path(&self) -> &Path {
         &self.path
     }
@@ -111,10 +101,6 @@ pub struct WoodshedSession {
 }
 
 impl WoodshedSession {
-    pub fn import_wav(&mut self, import: &ImportWav) -> Result<WoodshedResponse, ClientError> {
-        self.import_recording(import, None)
-    }
-
     pub(crate) fn import_recording(
         &mut self,
         import: &ImportWav,

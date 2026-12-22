@@ -57,6 +57,7 @@ pub fn remove_denizen_binding(store: &mut NodeFacetStore, node: Uuid) -> bool {
         .is_some()
 }
 
+#[cfg(test)]
 pub fn read_denizen_binding(store: &NodeFacetStore, node: Uuid) -> Option<DenizenBinding> {
     let value = store.get(&node, &FacetId::new(DENIZEN_BINDING))?;
     parse_binding(value)
@@ -70,6 +71,7 @@ pub fn read_denizen_bindings(store: &NodeFacetStore) -> Vec<(Uuid, DenizenBindin
         .collect()
 }
 
+#[cfg(test)]
 pub fn is_denizen(store: &NodeFacetStore, node: Uuid) -> bool {
     read_denizen_binding(store, node).is_some()
 }

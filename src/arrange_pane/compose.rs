@@ -47,14 +47,6 @@ pub(super) fn live_choice_with_key(
     choice_row(key, &field.label, options_of(&options), current, intent)
 }
 
-pub(super) fn live_toggle(
-    field: Field,
-    intent: impl Fn(bool) -> ArrangeIntent + 'static,
-) -> ArrangeView {
-    let key = field.id.key();
-    live_toggle_with_key(field, &key, intent)
-}
-
 pub(super) fn live_toggle_with_key(
     field: Field,
     key: &str,

@@ -261,6 +261,7 @@ pub(crate) fn verify_source_document_typed(
     .map_err(Into::into)
 }
 
+#[cfg(test)]
 pub(crate) fn verify_source_document(
     store: &mut dyn Store,
     stored: &StoredSourceDocument,

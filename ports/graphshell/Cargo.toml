@@ -52,11 +52,10 @@ goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal",
 goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
 moot-resources = ["web", "webrtc-join", "dep:cambium", "dep:moot", "dep:gemot", "dep:eidetic", "dep:muniment"]
-default = ["native", "image-decode", "document-layout", "retained-content", "physics-engine"]
+default = ["native", "image-decode", "retained-content", "physics-engine"]
 physics-engine = ["cartography?/physics-engine", "graphshell-host/physics-engine"]
-document-layout = ["dep:platen", "platen/document-layout"]
 workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor"]
-retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:gather", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
+retained-content = ["web", "dep:genet-presenter", "dep:cambium", "dep:gather", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
 image-decode = ["cambium-rootstock?/image-decode", "cartography?/image-decode", "pelt-core?/image-decode"]
 native = [
     "webrtc-join",
@@ -83,7 +82,6 @@ native = [
     "dep:sporran",
     "dep:tokio",
     "dep:tracing",
-    "dep:tracing-subscriber",
     "dep:transport",
     "dep:uuid",
     "dep:webrtc-carrier",
@@ -132,7 +130,7 @@ web = [
 ]
 applets = ["web", "eidetic/pack-signing", "dep:personae"]
 moot-resource-proof = ["moot-resources", "dep:cambium-desktop", "dep:mien", "dep:proofs", "dep:servitor", "dep:tokio", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
-peer-probes = ["native", "dep:murm-sync"]
+peer-probes = ["native", "dep:murm-sync", "dep:tracing-subscriber"]
 personal-sync = [
     "native",
     "web",

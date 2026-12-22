@@ -295,3 +295,47 @@ fn inspector_reads_published_resident_graph_record_card() {
             && s.rows.iter().any(|(k, v)| k == "Address" && v == "https://example.org/notes")
     }));
 }
+
+#[test]
+fn relations_group_by_family_and_attached_fields_name_their_rule() {
+    use kernel::graph::apply::{GraphDelta, add_node, apply_graph_delta, assert_relation};
+    use kernel::graph::{
+        Field, FieldDefinition, FieldExtent, FieldId, Graph, RelationClaim, ScalarField,
+    };
+    use mere::profile::core::ids;
+
+    let mut graph = Graph::new();
+    let member = uuid::Uuid::from_u128(1);
+    let mut node =
+        |id, url: &str| add_node(&mut graph, Some(id), url.to_owned(), Default::default());
+    let from = node(member, "https://from.test/");
+    let to = node(uuid::Uuid::from_u128(2), "https://to.test/");
+    for predicate in [ids::REL_CITES, ids::REL_QUOTES] {
+        assert_relation(&mut graph, from, to, RelationClaim::of(predicate)).unwrap();
+    }
+    apply_graph_delta(
+        &mut graph,
+        GraphDelta::AddField {
+            field: Field::new(
+                FieldId::from_uuid(uuid::Uuid::from_u128(9)),
+                FieldDefinition::Scalar(ScalarField::Const(0.)),
+            )
+            .with_extent(FieldExtent::AttachedToNode(member)),
+        },
+    );
+
+    let sections = graph_details::sections(&graph, from, member);
+    assert_eq!(
+        sections[0].rows,
+        vec![
+            ("Total".to_string(), "2".to_string()),
+            ("Semantic".to_string(), "2: Cites, Quotes".to_string()),
+        ]
+    );
+    assert_eq!(sections[1].title, "Attached fields");
+    assert_eq!(sections[1].rows[0].1, "Scalar, active");
+
+    let target = graph_details::sections(&graph, to, uuid::Uuid::from_u128(2));
+    assert_eq!(target.len(), 1);
+    assert_eq!(target[0].rows[0].1, "2");
+}

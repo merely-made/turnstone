@@ -25,23 +25,6 @@ pub(super) type SettingSources = BTreeMap<String, BTreeMap<String, SettingSpec>>
 type Sources = SettingSources;
 type BindingFingerprint = (ComponentKey, String, String);
 
-pub(super) fn application_sources(
-    specs: &[SettingSpec],
-) -> Result<SettingSources, ArrangementError> {
-    let mut source = BTreeMap::new();
-    for spec in specs {
-        if source.insert(spec.id.clone(), spec.clone()).is_some() {
-            return Err(ArrangementError::InvalidOperation(
-                "duplicate provider setting identity",
-            ));
-        }
-    }
-    Ok(BTreeMap::from([(
-        super::APPLICATION_REFERENCE.to_owned(),
-        source,
-    )]))
-}
-
 pub(super) struct SettingsArrangement {
     transaction: CompositionTransaction,
     sources: Sources,
