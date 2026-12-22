@@ -51,6 +51,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Orbit right", Action::OrbitBy(0.15)),
         ("Toggle live content", Action::ToggleNodeContent),
         ("Import clip package", Action::ChooseClipPackageFile),
+        ("Share newest signed clip", Action::ShareSignedClip),
         shared(Action::SaveSession),
         (
             "Open document",

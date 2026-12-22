@@ -1,0 +1,181 @@
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use gemot_site::clip::{ClipPayloadV1, clip_address, clip_body};
+use gemot_site::clip_file::pack_clip;
+use gemot_site::editions::{
+    EditionId, EditionLimits, EditionWriter, SigningKey, verify_edition_chain,
+};
+use graphshell_host::mere_host::{SelectedPersonaRef, fixture_handlers};
+use muniment::MemoryBackend;
+
+use super::*;
+
+const PERSONA: &str = "graphshell://local-scope/test";
+const PAGE: &str = "https://clips.example/shared/open.html";
+const ESSAY: &str = "https://example.test/essay?part=2#bins";
+
+struct Signed {
+    link: String,
+    file: Vec<u8>,
+}
+
+fn signed(seed: u8, body: &str) -> Signed {
+    let key = SigningKey::from_bytes(&[seed; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let clip = ClipPayloadV1::new(ESSAY, Some("Compost"), Some("p:nth-of-type(2)"), body);
+    let operations = [EditionWriter::new(key)
+        .append(&clip_body(&clip, "turnstone", 7).unwrap())
+        .unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let address = clip_address(public, EditionId(chain.head().id.0));
+    Signed {
+        link: format!("{PAGE}#{address}"),
+        file: pack_clip(&operations, &clip.encode().unwrap()).unwrap(),
+    }
+}
+
+fn hosts() -> Vec<Gateway> {
+    vec![Gateway {
+        name: "Second".into(),
+        operator: "A friend".into(),
+        endpoint: "https://second.example/clips".into(),
+    }]
+}
+
+fn read(text: &str, answers: &[(&str, &[u8])]) -> (Result<ClipRead, String>, Vec<String>) {
+    let link = ClipLink::parse(text).unwrap();
+    let answers: HashMap<_, _> = answers.iter().copied().collect();
+    let asked = RefCell::new(Vec::new());
+    let result = pollster::block_on(read_clip(&link, sources(&link, &hosts()).unwrap(), |url| {
+        let host = Url::parse(&url).unwrap().host_str().unwrap().to_owned();
+        asked.borrow_mut().push(url);
+        let answer = answers
+            .get(host.as_str())
+            .map(|file| file.to_vec())
+            .ok_or_else(|| "the connection failed".to_owned());
+        async move { answer }
+    }));
+    (result, asked.into_inner())
+}
+
+fn host() -> (MereHost<MemoryBackend>, MemoryBackend) {
+    let store = MemoryBackend::new();
+    let persona = SelectedPersonaRef {
+        persona: PERSONA.into(),
+        profile: "profile:clips".into(),
+    };
+    let host = MereHost::fixture(store.clone(), persona, fixture_handlers()).unwrap();
+    (host, store)
+}
+
+#[test]
+fn a_link_asks_its_own_host_first_and_never_sends_the_address() {
+    let clip = signed(1, "Bins.\n");
+    let (read, asked) = read(&clip.link, &[("clips.example", &clip.file)]);
+    let read = read.unwrap();
+    assert_eq!(read.from.name, "clips.example");
+    let pin = clip.link.rsplit_once('@').unwrap().1;
+    assert_eq!(asked, [format!("https://clips.example/shared/{pin}.drop")]);
+}
+
+#[test]
+fn a_lost_or_dishonest_host_is_passed_over() {
+    let (clip, other) = (signed(1, "Bins.\n"), signed(1, "Worms.\n"));
+    for first in [
+        None,
+        Some(other.file.as_slice()),
+        Some(b"<html>".as_slice()),
+    ] {
+        let mut answers = vec![("second.example", clip.file.as_slice())];
+        answers.extend(first.map(|file| ("clips.example", file)));
+        let read = read(&clip.link, &answers).0.unwrap();
+        assert_eq!(read.from.name, "Second");
+        assert_eq!(read.skipped.len(), 1);
+        assert_eq!(read.skipped[0].gateway, "clips.example");
+    }
+    let (nothing, asked) = read(&clip.link, &[]);
+    assert!(
+        nothing
+            .unwrap_err()
+            .contains("clips.example: the connection failed")
+    );
+    assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_bare_address_uses_the_listed_hosts_and_an_unsafe_page_refuses() {
+    let clip = signed(1, "Bins.\n");
+    let bare = clip.link.split_once('#').unwrap().1;
+    let read = read(bare, &[("second.example", &clip.file)]).0.unwrap();
+    assert_eq!(read.from.name, "Second");
+    let unsafe_page = ClipLink::parse(&format!("http://clips.example/open.html#{bare}")).unwrap();
+    assert!(sources(&unsafe_page, &[]).is_err());
+}
+
+#[test]
+fn a_kept_clip_reopens_checked_and_names_its_source() {
+    let (mut host, store) = host();
+    let clip = signed(1, "Mind the **bins**.\n");
+    let read = read(&clip.link, &[("clips.example", &clip.file)])
+        .0
+        .unwrap();
+    let id = pollster::block_on(keep_clip(&mut host, &store, &read, PERSONA, 9_000)).unwrap();
+    let (key, node) = host.graph().get_node_by_id(id).unwrap();
+    assert_eq!(node.url(), address(&clip.link).unwrap());
+    assert_eq!(node.body.as_deref(), Some("Mind the **bins**.\n"));
+    assert_eq!(host.graph().node_display_label(key), "Compost");
+    let origin = clip_origin(host.graph(), id).unwrap();
+    assert_eq!(origin.source_url, ESSAY);
+    assert_eq!(origin.selector.as_deref(), Some("p:nth-of-type(2)"));
+    assert_eq!(
+        shareable(host.graph(), id).as_deref(),
+        Some(clip.link.as_str())
+    );
+    assert!(host.graph().get_node_by_url(ESSAY).is_some());
+
+    let reopened = pollster::block_on(load_clip(&store, &clip.link))
+        .unwrap()
+        .unwrap();
+    assert_eq!(reopened.frame.payload.knot_body, "Mind the **bins**.\n");
+    let shown = crate::smolweb::shown_markdown(node.url(), "Compost", b"Mind the **bins**.\n");
+    assert!(shown.unwrap().contains("bins"));
+}
+
+#[test]
+fn a_publisher_who_signed_two_histories_is_refused_after_the_first() {
+    let (mut host, store) = host();
+    let (one, rival) = (signed(1, "Bins.\n"), signed(1, "Worms.\n"));
+    let first = read(&one.link, &[("clips.example", &one.file)]).0.unwrap();
+    pollster::block_on(keep_clip(&mut host, &store, &first, PERSONA, 1_000)).unwrap();
+    let second = read(&rival.link, &[("clips.example", &rival.file)])
+        .0
+        .unwrap();
+    assert!(pollster::block_on(keep_clip(&mut host, &store, &second, PERSONA, 2_000)).is_err());
+    assert!(
+        host.graph()
+            .get_node_by_url(&address(&rival.link).unwrap())
+            .is_none()
+    );
+}
+
+#[test]
+fn forgetting_removes_the_clip_and_everything_stored_for_it() {
+    let (mut host, store) = host();
+    let clip = signed(1, "Bins.\n");
+    let read = read(&clip.link, &[("clips.example", &clip.file)])
+        .0
+        .unwrap();
+    pollster::block_on(keep_clip(&mut host, &store, &read, PERSONA, 1_000)).unwrap();
+    let forgot = forget_clip(&mut host, &store, &clip.link, true, PERSONA, 2);
+    assert!(pollster::block_on(forgot).unwrap());
+    assert!(
+        host.graph()
+            .get_node_by_url(&address(&clip.link).unwrap())
+            .is_none()
+    );
+    let left = pollster::block_on(store.scan(PREFIX, &format!("{PREFIX}~"))).unwrap();
+    assert!(left.is_empty(), "{left:?}");
+    let again = forget_clip(&mut host, &store, &clip.link, true, PERSONA, 3);
+    assert!(!pollster::block_on(again).unwrap());
+}

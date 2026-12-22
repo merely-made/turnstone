@@ -357,6 +357,9 @@ pub use clip_edition::clip_edition;
 #[path = "knot_authoring/clip_signing.rs"]
 mod clip_signing;
 pub use clip_signing::{ClipKeySource, ClipSigning, SignedClip};
+#[path = "knot_authoring/clip_sharing.rs"]
+mod clip_sharing;
+pub use clip_sharing::share_clip;
 #[path = "knot_authoring/clip_knot_body.rs"]
 mod clip_knot_body;
 #[path = "knot_authoring/knot_clip_handle_same_admission.rs"]

@@ -147,18 +147,26 @@ fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
             },
         );
     }
-    if graphshell::smolweb::reads(typed) {
+    let clip = graphshell::signed_clip::address(typed);
+    if clip.is_some() || graphshell::smolweb::reads(typed) {
+        let held = clip.as_deref().unwrap_or(typed);
         let kept = page
             .shared
             .canvas
             .borrow()
             .graph()
             .nodes()
-            .any(|(_, node)| node.url() == typed && node.body.is_some());
+            .any(|(_, node)| node.url() == held && node.body.is_some());
         candidates.insert(
             usize::from(kept).min(candidates.len()),
             Choice {
-                title: if kept { "Read it again" } else { "Read here" }.into(),
+                title: match (clip.is_some(), kept) {
+                    (true, true) => "Fetch this clip again",
+                    (true, false) => "Open this signed clip",
+                    (false, true) => "Read it again",
+                    (false, false) => "Read here",
+                }
+                .into(),
                 address: typed.to_owned(),
                 destination: Destination::Read(typed.to_owned()),
             },

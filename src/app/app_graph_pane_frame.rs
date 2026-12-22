@@ -284,6 +284,14 @@ impl App {
         });
     }
 
+    #[cfg(feature = "authoring")]
+    pub(crate) fn note_signed_clip_shared(&mut self, link: String, file: &std::path::Path) {
+        self.events.push(AppEvent::ClipPackageExported {
+            clip: link,
+            path: file.display().to_string(),
+        });
+    }
+
     pub fn knot_documents(&self) -> &[crate::observe::KnotDocumentFacts] {
         &self.knot_documents
     }

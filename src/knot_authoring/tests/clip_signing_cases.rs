@@ -46,6 +46,15 @@ impl Custodied {
     }
 }
 
+pub(super) fn two_signed_clips() -> Arc<ClipSigning> {
+    let signing = ClipSigning::new(Arc::new(FreshKeys::default()));
+    for (body, at) in [("Second.\n", 22), ("First.\n", 21)] {
+        let signed = signing.sign("https://example.test/essay", Some("Essay"), None, body, at);
+        signing.record(Ok(signed.unwrap()));
+    }
+    signing
+}
+
 fn clip(signing: &ClipSigning) -> Result<SignedClip, String> {
     signing.sign(
         "https://example.test/essay",

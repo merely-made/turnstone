@@ -192,6 +192,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | RetainProducerSelection { .. }
         | ImportClipPackage(_)
         | ChooseClipExportFile
+        | ShareSignedClip
         | ExportClipPackage { .. }
         | OpenAnswers
         | SummonContributedPane { .. }

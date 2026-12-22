@@ -388,6 +388,7 @@ impl Shell {
                 | Effect::ChooseClipPackageFile
                 | Effect::ImportClipPackage(..)
                 | Effect::ControlRetainedClip(..)
+                | Effect::ShareSignedClip
                 | Effect::ChooseClipExportFile { .. }
                 | Effect::ExportClipPackage { .. }
                 | Effect::OpenPlace { .. }

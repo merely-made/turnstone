@@ -72,12 +72,15 @@
     </details>
 
     <details id="smolweb-panel" class="extension-panel" hidden>
-      <summary>Gemini pages</summary>
+      <summary>Gemini pages and signed clips</summary>
       <p>Browsers cannot open Gemini pages themselves, so a gateway reads them for you. The gateway sees which pages
         you ask for. A search service sees what you search for. Neither is sent your graph or history. Type a
         <code>gemini://</code> address or a few words in the search bar to begin.</p>
+      <p>Signed clips open from the web link someone gave you, or from a <code>knot://</code> address. The link's own
+        site is asked first, then each clip host listed below, and each one asked sees which clip you want. Every clip
+        is checked here before it is shown.</p>
       <p id="smolweb-status" role="status"></p>
-      <label for="smolweb-services">Gateways are tried in this order</label>
+      <label for="smolweb-services">Gateways and clip hosts are tried in this order</label>
       <textarea id="smolweb-services" rows="12" spellcheck="false"></textarea>
       <div class="button-row">
         <button id="smolweb-save" type="button">Save list</button>

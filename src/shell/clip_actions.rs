@@ -151,6 +151,39 @@ impl Shell {
             Err(error) => self.app.note_retained_clip_refusal(error),
         }
     }
+    #[cfg(feature = "authoring")]
+    pub(super) fn share_signed_clip(&mut self) {
+        let signing = self.knot_clip.as_ref().and_then(|handle| handle.signing());
+        let Some(clip) = signing.and_then(|signing| signing.newest()) else {
+            return self
+                .app
+                .note_retained_clip_refusal("Save a clip to your notes first, then share it".into());
+        };
+        let Some(folder) = rfd::FileDialog::new()
+            .set_title("Choose the folder you put online for shared clips")
+            .pick_folder()
+        else {
+            return;
+        };
+        match crate::knot_authoring::share_clip(&clip, &folder) {
+            Ok(shared) => {
+                self.app
+                    .note_signed_clip_shared(shared.link.clone(), &shared.file);
+                self.run_effects(vec![
+                    crate::action::Effect::CopyText(shared.link),
+                    crate::action::Effect::Redraw,
+                ]);
+            },
+            Err(error) => self.app.note_retained_clip_refusal(error),
+        }
+    }
+
+    #[cfg(not(feature = "authoring"))]
+    pub(super) fn share_signed_clip(&mut self) {
+        self.app
+            .note_retained_clip_refusal("This build has no notes to sign clips from".into());
+    }
+
     pub(super) fn drain_clip_actions(&mut self) {
         let ready: Vec<_> = self
             .pending_clip_actions

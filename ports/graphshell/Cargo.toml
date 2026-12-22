@@ -47,6 +47,7 @@ query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
 page-links = ["web", "dep:gather", "dep:genet-static-dom"]
 smolweb = ["retained-content", "dep:page-load", "dep:nematic", "dep:percent-encoding", "dep:toml"]
+signed-clips = ["smolweb", "dep:gemot-site"]
 goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
 goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
@@ -211,6 +212,7 @@ url = { version = "2", optional = true }
 page-load = { package = "mere-pageload", git = "https://github.com/merely-made/inker.git", branch = "main", features = ["wire"], optional = true }
 nematic = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
 percent-encoding = { version = "2.3", optional = true }
+gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main", optional = true }
 toml = { version = "1", optional = true }
 layout_dom_api = { workspace = true, optional = true }
 

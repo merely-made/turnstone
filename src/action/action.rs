@@ -301,6 +301,7 @@ pub enum Action {
     },
     ImportClipPackage(std::path::PathBuf),
     ChooseClipExportFile,
+    ShareSignedClip,
     ExportClipPackage {
         clip: eidetic::ManifestId,
         path: std::path::PathBuf,

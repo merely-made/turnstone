@@ -1,0 +1,17 @@
+[package]
+name = "clip-page"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MPL-2.0"
+publish = false
+description = "Checks a signed clip in the browser and turns it into plain page elements."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main" }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+serde_json = "1"
+wasm-bindgen = "=0.2.129"

@@ -2353,7 +2353,10 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                                 .then_some(node.id)
                             });
                     #[cfg(feature = "product")]
-                    if target.is_none() && graphshell::smolweb::reads(&address) {
+                    if target.is_none()
+                        && (graphshell::smolweb::reads(&address)
+                            || graphshell::signed_clip::reads(&address))
+                    {
                         ctx.runner.update(|page| {
                             let from = forme::document(page, source);
                             location::read_smolweb(page, &address, Some(from));

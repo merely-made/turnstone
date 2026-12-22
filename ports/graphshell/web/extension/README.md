@@ -24,7 +24,8 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-page-links.mjs`, `browser-harness.mjs` | Headed Chrome and Firefox qualification of kept page links on a fixture profile: a local test server, the toolbar or menu action, repeated links, exclusions, and a cold offline reopen |
 | `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
 | `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini pages on a fixture profile: a local Gemini site read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
-| `smolweb-services.toml` | The gateways and searches the extension starts with; people can edit the list in the workspace |
+| `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
+| `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
 | `install-native-host.ps1`, `install-native-host.sh` | Register the native host for the current user |

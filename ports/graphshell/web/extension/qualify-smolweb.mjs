@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as listenPlain } from "node:net";
 import { join, resolve } from "node:path";
 import { createServer } from "node:tls";
-import { STATE, launch, sleep, until } from "./browser-harness.mjs";
+import { TEXT, click, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
 
 const [name, packagePath, outPath, gatewayPath, binary] = process.argv.slice(2);
 if (!["chromium", "firefox"].includes(name) || !packagePath || !outPath || !gatewayPath) {
@@ -76,44 +76,11 @@ operator = "This test"
 address = "${base}/search"
 `;
 
-const TREE = `document.querySelector("graphshell-view, graphshell-tree")`;
-const TEXT = `[document.querySelector("graphshell-view, graphshell-tree")?.innerText,
-  ...[...document.querySelectorAll('[role="group"][aria-label]')].map((node) => node.getAttribute("aria-label"))].join("\\n")`;
-const press = (label) => `(() => {
-  const name = (node) => (node.getAttribute("aria-label") || node.textContent).trim();
-  const node = [...document.querySelectorAll('button, [role="button"], a')].find((node) => [name(node), name(node).split(": ").at(-1)]
-    .some((name) => name.startsWith(${JSON.stringify(label)})));
-  node?.click();
-  return Boolean(node);
-})()`;
-const FIELD = `(() => { const r = document.querySelector('[role="combobox"][aria-label="Address or graph search"]')?.getBoundingClientRect();
-  return r && { x: r.x + 12, y: r.y + r.height / 2 }; })()`;
-const click = (browser, page, label) => until(`button ${label}`, () => browser.evaluate(page, press(label)), 30_000);
-const shows = (browser, page, text) => until(`"${text}"`, async () => (await browser.evaluate(page, TEXT)).includes(text), 45_000);
 const shot = async (browser, page, label) =>
   writeFileSync(join(out, `${label}.png`), Buffer.from(await browser.screenshot(page), "base64"));
 
 let shown;
-async function workspace(browser) {
-  const origin = await browser.install(resolve(packagePath));
-  const graph = await browser.open(`${origin}/graph.html`);
-  await until("the workspace", async () => {
-    const state = await browser.evaluate(graph, STATE).catch(() => null);
-    if (state?.errors.length) throw new Error(JSON.stringify(state.errors));
-    return state?.role === "writer" && state.dataset.ready === "true";
-  }, 90_000);
-  await browser.activate(graph);
-  shown = graph;
-  return graph;
-}
-
-async function enter(browser, graph, text, choice) {
-  if (!(await browser.evaluate(graph, FIELD))) await click(browser, graph, "Search document graph");
-  const field = await until("the address field", () => browser.evaluate(graph, FIELD));
-  await browser.mouse(graph, field.x, field.y);
-  await browser.type(graph, text);
-  await click(browser, graph, choice);
-}
+const workspace = async (browser) => (shown = await openWorkspace(browser, packagePath));
 
 async function save(browser, graph, list) {
   await browser.evaluate(graph, `(() => {

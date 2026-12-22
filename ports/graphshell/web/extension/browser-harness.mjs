@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const BROWSERS = {
   chromium: { win32: "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -319,3 +319,40 @@ export const STATE = `(() => {
   return { role: globalThis.graphshellViewRole ?? null, dataset: root ? { ...root.dataset } : {}, texts,
     errors: [...(globalThis.graphshellGateFailures ?? []), ...(globalThis.graphshellErrors ?? [])] };
 })()`;
+
+export const TEXT = `[document.querySelector("graphshell-view, graphshell-tree")?.innerText,
+  ...[...document.querySelectorAll('[role="group"][aria-label]')].map((node) => node.getAttribute("aria-label"))].join("\\n")`;
+const press = (label) => `(() => {
+  const name = (node) => (node.getAttribute("aria-label") || node.textContent).trim();
+  const node = [...document.querySelectorAll('button, [role="button"], a')].find((node) => [name(node), name(node).split(": ").at(-1)]
+    .some((name) => name.startsWith(${JSON.stringify(label)})));
+  node?.click();
+  return Boolean(node);
+})()`;
+const FIELD = `(() => { const r = document.querySelector('[role="combobox"][aria-label="Address or graph search"]')?.getBoundingClientRect();
+  return r && { x: r.x + 12, y: r.y + r.height / 2 }; })()`;
+
+export const click = (browser, page, label) =>
+  until(`button ${label}`, () => browser.evaluate(page, press(label)), 30_000);
+export const shows = (browser, page, text) =>
+  until(`"${text}"`, async () => (await browser.evaluate(page, TEXT)).includes(text), 45_000);
+
+export async function openWorkspace(browser, packagePath) {
+  const origin = await browser.install(resolve(packagePath));
+  const graph = await browser.open(`${origin}/graph.html`);
+  await until("the workspace", async () => {
+    const state = await browser.evaluate(graph, STATE).catch(() => null);
+    if (state?.errors.length) throw new Error(JSON.stringify(state.errors));
+    return state?.role === "writer" && state.dataset.ready === "true";
+  }, 90_000);
+  await browser.activate(graph);
+  return graph;
+}
+
+export async function enter(browser, graph, text, choice) {
+  if (!(await browser.evaluate(graph, FIELD))) await click(browser, graph, "Search document graph");
+  const field = await until("the address field", () => browser.evaluate(graph, FIELD));
+  await browser.mouse(graph, field.x, field.y);
+  await browser.type(graph, text);
+  await click(browser, graph, choice);
+}

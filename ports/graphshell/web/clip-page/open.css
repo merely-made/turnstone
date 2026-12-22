@@ -1,0 +1,8 @@
+:root { color-scheme: light dark; }
+body { margin: 0; font: 1.05rem/1.6 system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem; overflow-wrap: anywhere; }
+#status[data-state="failed"] { font-weight: 600; }
+pre, table { overflow-x: auto; display: block; }
+blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 3px solid; }
+details { margin-top: 2rem; }
+textarea { width: 100%; box-sizing: border-box; font: 0.9rem/1.4 ui-monospace, monospace; }

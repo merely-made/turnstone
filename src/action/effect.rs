@@ -115,6 +115,7 @@ pub enum Effect {
         selection: crate::producer_retention::ProducerSelection,
     },
     ImportClipPackage(std::path::PathBuf),
+    ShareSignedClip,
     ChooseClipExportFile {
         clip: eidetic::ManifestId,
     },

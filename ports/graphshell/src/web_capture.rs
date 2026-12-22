@@ -424,6 +424,20 @@ pub(crate) async fn apply_history_request(
             Ok(found) => summary.forgotten = usize::from(found),
             Err(error) => summary.error = Some(error.to_string()),
         }
+    } else if let Some(forget) = forget.as_ref().filter(|forget| graphshell::signed_clip::reads(&forget.url)) {
+        let result = graphshell::signed_clip::forget_clip(
+            &mut app.host,
+            store,
+            &forget.url,
+            forget.remove_object,
+            persona,
+            now_secs,
+        )
+        .await;
+        match result {
+            Ok(found) => summary.forgotten = usize::from(found),
+            Err(error) => summary.error = Some(error.to_string()),
+        }
     } else if let Some(forget) = forget {
         let mode = if forget.remove_object {
             ForgetMode::RemoveCapturedObject

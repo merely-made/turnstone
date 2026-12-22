@@ -317,14 +317,12 @@ fn asserter(persona: &str) -> String {
     format!("{persona}/smolweb")
 }
 
-fn untouched<B: Backend>(
+pub(crate) fn created_here_only<B: Backend>(
     host: &MereHost<B>,
     id: Uuid,
+    own_facet: &str,
     asserter: &str,
 ) -> Result<bool, CaptureError> {
-    if !read_facet(host, id).is_some_and(|facet| facet.created) {
-        return Ok(false);
-    }
     for neighbor in linked_accesses(host.graph(), id).map_err(CaptureError::InvalidFacet)? {
         let link = inspect_link(host.graph(), LinkTarget::new(id, neighbor.member))
             .map_err(CaptureError::InvalidFacet)?;
@@ -340,7 +338,7 @@ fn untouched<B: Backend>(
     Ok(!host.graph().facets().facets_of(&id).is_some_and(|facets| {
         facets
             .iter()
-            .any(|(facet, _)| ![SMOLWEB_FACET, CREATION_STAMP].contains(&facet.as_str()))
+            .any(|(facet, _)| ![own_facet, CREATION_STAMP].contains(&facet.as_str()))
     }))
 }
 
@@ -366,7 +364,9 @@ pub async fn forget_read<B: CaptureBackend>(
             else {
                 return Ok(());
             };
-            let remove = remove_object && untouched(host, id, &asserter(persona))?;
+            let remove = remove_object
+                && read_facet(host, id).is_some_and(|facet| facet.created)
+                && created_here_only(host, id, SMOLWEB_FACET, &asserter(persona))?;
             host.mutate_product_graph(|graph| {
                 if remove {
                     apply_graph_delta(graph, GraphDelta::RemoveNode { key: node });

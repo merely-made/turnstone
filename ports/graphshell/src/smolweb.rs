@@ -8,9 +8,11 @@ mod keep;
 pub use keep::{
     KeptRead, ReadRoute, SMOLWEB_FACET, forget_read, keep_read, load_read, read_route, readable,
 };
+#[cfg(feature = "signed-clips")]
+pub(crate) use keep::created_here_only;
 
 mod show;
-pub use show::shown_document;
+pub use show::{shown_document, shown_markdown};
 
 pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
 const MAX_SERVICES: usize = 32;
@@ -36,6 +38,7 @@ pub struct SearchService {
 pub struct Services {
     pub gateways: Vec<Gateway>,
     pub searches: Vec<SearchService>,
+    pub clip_hosts: Vec<Gateway>,
 }
 
 fn loopback(url: &Url) -> bool {
@@ -47,11 +50,19 @@ fn loopback(url: &Url) -> bool {
     }
 }
 
+pub(crate) fn safe_to_ask(url: &Url) -> bool {
+    url.scheme() == "https" || (url.scheme() == "http" && loopback(url))
+}
+
 impl Gateway {
     pub fn read_url(&self) -> Result<String, String> {
+        Ok(format!("{}{READ_PATH}", self.base_url()?.trim_end_matches('/')))
+    }
+
+    pub fn base_url(&self) -> Result<String, String> {
         let url = Url::parse(&self.endpoint)
             .map_err(|error| format!("{}: {error}", self.endpoint))?;
-        if url.scheme() != "https" && !(url.scheme() == "http" && loopback(&url)) {
+        if !safe_to_ask(&url) {
             return Err(format!("{} needs an https address", self.endpoint));
         }
         if !url.username().is_empty()
@@ -61,7 +72,7 @@ impl Gateway {
         {
             return Err(format!("{} holds more than an address", self.endpoint));
         }
-        Ok(format!("{}{READ_PATH}", url.as_str().trim_end_matches('/')))
+        Ok(url.into())
     }
 }
 
@@ -79,11 +90,19 @@ impl SearchService {
 impl Services {
     pub fn parse(text: &str) -> Result<Self, String> {
         let services: Self = toml::from_str(text).map_err(|error| error.message().to_owned())?;
-        if services.gateways.len() > MAX_SERVICES || services.searches.len() > MAX_SERVICES {
+        let kinds = [
+            services.gateways.len(),
+            services.searches.len(),
+            services.clip_hosts.len(),
+        ];
+        if kinds.iter().any(|count| *count > MAX_SERVICES) {
             return Err(format!("at most {MAX_SERVICES} of each kind can be listed"));
         }
         for gateway in &services.gateways {
             gateway.read_url()?;
+        }
+        for host in &services.clip_hosts {
+            host.base_url()?;
         }
         for search in &services.searches {
             search.address_for("")?;

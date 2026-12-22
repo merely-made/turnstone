@@ -2,6 +2,9 @@ use std::collections::VecDeque;
 
 use super::*;
 use cambium::{button, el};
+use graphshell::signed_clip::{
+    ClipLink, ClipRead, MAX_FILE_BYTES, clip_origin, keep_clip, read_clip, sources,
+};
 use graphshell::smolweb::{
     GatewayRead, ReadPlan, Reply, SearchService, Services, Skipped, Step, answered_address,
     keep_read, read_route, readable,
@@ -16,8 +19,19 @@ use wasm_bindgen_futures::JsFuture;
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
 const BUNDLED: &str = include_str!("../../../web/extension/smolweb-services.toml");
 const GATEWAY_WAIT_MS: i32 = 30_000;
+const CLIP_HOST_WAIT_MS: i32 = 10_000;
 
-type Inbox = Rc<RefCell<VecDeque<(FetchRequestId, Reply)>>>;
+enum Arrival {
+    Page(Reply),
+    Clip(Result<ClipRead, String>),
+}
+
+enum Arrived {
+    Page(Box<GatewayRead>, Option<Uuid>),
+    Clip(Box<ClipRead>),
+}
+
+type Inbox = Rc<RefCell<VecDeque<(FetchRequestId, Arrival)>>>;
 
 struct Asking {
     request: FetchRequestId,
@@ -56,7 +70,7 @@ pub(super) struct Smolweb {
     load: PageLoad,
     asking: Option<Asking>,
     inbox: Inbox,
-    waiting_to_keep: Option<(Box<GatewayRead>, Option<Uuid>)>,
+    waiting_to_keep: Option<Arrived>,
     keeping: bool,
     opened: Option<Uuid>,
     notice: Notice,
@@ -88,7 +102,9 @@ pub(in crate::web_tree) fn services() -> Result<Services, String> {
 }
 
 pub(in crate::web_tree) fn searches() -> Vec<SearchService> {
-    services().map(|services| services.searches).unwrap_or_default()
+    services()
+        .map(|services| services.searches)
+        .unwrap_or_default()
 }
 
 #[wasm_bindgen]
@@ -108,26 +124,55 @@ fn gave_no_answer(skipped: &[Skipped]) -> String {
 }
 
 fn js_error(error: wasm_bindgen::JsValue) -> String {
-    error
-        .dyn_ref::<js_sys::Error>()
-        .map_or_else(|| "the connection failed".into(), |error| error.message().into())
+    error.dyn_ref::<js_sys::Error>().map_or_else(
+        || "the connection failed".into(),
+        |error| error.message().into(),
+    )
+}
+
+async fn fetch_clip(url: String, signal: web_sys::AbortSignal) -> Result<Vec<u8>, String> {
+    let read = wasm_bindgen_futures::future_to_promise(async move {
+        match fetch(&url, None, MAX_FILE_BYTES, &signal).await {
+            Ok(Reply::Bytes { status: 200, bytes }) => {
+                Ok(js_sys::Uint8Array::from(bytes.as_slice()).into())
+            },
+            Ok(Reply::Bytes { status: 404, .. }) => Err("it does not have this clip".into()),
+            Ok(Reply::Bytes { status, .. }) => Err(format!("it answered {status}").into()),
+            Ok(Reply::Unreachable(problem)) | Err(problem) => Err(problem.into()),
+        }
+    });
+    let wait = js_sys::Promise::new(&mut |_, reject| {
+        if let Some(window) = web_sys::window() {
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_1(
+                &reject,
+                CLIP_HOST_WAIT_MS,
+                &"it took too long".into(),
+            );
+        }
+    });
+    JsFuture::from(js_sys::Promise::race(&js_sys::Array::of2(&read, &wait)))
+        .await
+        .map(|bytes| js_sys::Uint8Array::new(&bytes).to_vec())
+        .map_err(|error| error.as_string().unwrap_or_else(|| js_error(error)))
 }
 
 async fn fetch(
     url: &str,
-    body: &[u8],
+    body: Option<&[u8]>,
     max_bytes: usize,
     signal: &web_sys::AbortSignal,
 ) -> Result<Reply, String> {
     let options = web_sys::RequestInit::new();
-    options.set_method("POST");
+    options.set_method(if body.is_some() { "POST" } else { "GET" });
     options.set_mode(web_sys::RequestMode::Cors);
     options.set_credentials(web_sys::RequestCredentials::Omit);
     options.set_cache(web_sys::RequestCache::NoStore);
     options.set_redirect(web_sys::RequestRedirect::Error);
     options.set_referrer_policy(web_sys::ReferrerPolicy::NoReferrer);
     options.set_signal(Some(signal));
-    options.set_body(&js_sys::Uint8Array::from(body));
+    if let Some(body) = body {
+        options.set_body(&js_sys::Uint8Array::from(body));
+    }
     let window = web_sys::window().ok_or("no browser window")?;
     let response = JsFuture::from(window.fetch_with_str_and_init(url, &options))
         .await
@@ -172,11 +217,16 @@ impl SavedProduct {
         self.smolweb.quiet();
         if self.following() {
             self.smolweb.notice =
-                Notice::Message("Gemini pages open in the view that edits this workspace.".into());
+                Notice::Message("This opens in the view that edits this workspace.".into());
             return;
         }
-        let plan = services()
-            .and_then(|services| ReadPlan::new(address, &services, self.smolweb.last_gateway.as_deref()));
+        if let Some(link) = ClipLink::parse(address) {
+            self.read_clip(link);
+            return;
+        }
+        let plan = services().and_then(|services| {
+            ReadPlan::new(address, &services, self.smolweb.last_gateway.as_deref())
+        });
         match plan {
             Ok(mut plan) => {
                 let step = plan.start();
@@ -184,6 +234,40 @@ impl SavedProduct {
             },
             Err(error) => self.smolweb.notice = Notice::Message(error),
         }
+    }
+
+    fn read_clip(&mut self, link: ClipLink) {
+        let started = services()
+            .and_then(|services| sources(&link, &services.clip_hosts))
+            .and_then(|sources| {
+                let abort = web_sys::AbortController::new()
+                    .map_err(|_| "This browser cannot stop a read")?;
+                Ok((sources, abort))
+            });
+        let (sources, abort) = match started {
+            Ok(started) => started,
+            Err(error) => {
+                self.smolweb.notice = Notice::Message(error);
+                return;
+            },
+        };
+        let request = next_fetch_request_id();
+        self.smolweb.load.begin(request);
+        self.smolweb.asking = Some(Asking {
+            request,
+            plan: None,
+            address: "a signed clip".into(),
+            gateway: (sources.first()).map_or_else(|| "no host".into(), |from| from.name.clone()),
+            from: None,
+            abort: abort.clone(),
+            timer: None,
+        });
+        let inbox = self.smolweb.inbox.clone();
+        self.spawn_storage_task(async move {
+            let signal = abort.signal();
+            let read = read_clip(&link, sources, |url| fetch_clip(url, signal.clone())).await;
+            inbox.borrow_mut().push_back((request, Arrival::Clip(read)));
+        });
     }
 
     pub(in crate::web_tree) fn answer_smolweb(&mut self, text: &str) {
@@ -246,10 +330,12 @@ impl SavedProduct {
                 let (body, limit, signal) = (plan.body(), plan.max_answer_bytes(), abort.signal());
                 let inbox = self.smolweb.inbox.clone();
                 self.spawn_storage_task(async move {
-                    let reply = fetch(&url, &body, limit, &signal)
+                    let reply = fetch(&url, Some(&body), limit, &signal)
                         .await
                         .unwrap_or_else(Reply::Unreachable);
-                    inbox.borrow_mut().push_back((request, reply));
+                    inbox
+                        .borrow_mut()
+                        .push_back((request, Arrival::Page(reply)));
                 });
                 let stop = abort.clone();
                 let expire = Closure::<dyn FnMut()>::new(move || stop.abort());
@@ -289,7 +375,7 @@ impl SavedProduct {
         self.smolweb.notice = match &read.answer.head.outcome {
             Outcome::Document { .. } => match readable(&read) {
                 Ok(()) => {
-                    self.smolweb.waiting_to_keep = Some((read, from));
+                    self.smolweb.waiting_to_keep = Some(Arrived::Page(read, from));
                     Notice::None
                 },
                 Err(error) => Notice::Message(error),
@@ -310,9 +396,10 @@ impl SavedProduct {
             Outcome::CertificateChanged { target, .. } => Notice::Message(format!(
                 "{gateway} saw a different certificate for {target} than before, so it did not read the page."
             )),
-            Outcome::OriginFailed { message, status } => {
-                Notice::Message(format!("The site could not answer{}: {message}", site(status)))
-            },
+            Outcome::OriginFailed { message, status } => Notice::Message(format!(
+                "The site could not answer{}: {message}",
+                site(status)
+            )),
             Outcome::GatewayRefused { message, .. } => {
                 Notice::Message(format!("{gateway} would not read this: {message}"))
             },
@@ -325,7 +412,7 @@ impl SavedProduct {
     pub(super) fn poll_smolweb(&mut self) -> bool {
         let mut changed = false;
         loop {
-            let Some((request, reply)) = self.smolweb.inbox.borrow_mut().pop_front() else {
+            let Some((request, arrival)) = self.smolweb.inbox.borrow_mut().pop_front() else {
                 break;
             };
             if !self.smolweb.load.finish(request) {
@@ -337,6 +424,19 @@ impl SavedProduct {
                 .take_if(|asking| asking.request == request)
             else {
                 continue;
+            };
+            let reply = match arrival {
+                Arrival::Page(reply) => reply,
+                Arrival::Clip(read) => {
+                    match read {
+                        Ok(read) => {
+                            self.smolweb.waiting_to_keep = Some(Arrived::Clip(Box::new(read)));
+                        },
+                        Err(problem) => self.smolweb.notice = Notice::Message(problem),
+                    }
+                    changed = true;
+                    continue;
+                },
             };
             let Some(mut plan) = asking.plan.take() else {
                 continue;
@@ -354,8 +454,7 @@ impl SavedProduct {
         if self.smolweb.waiting_to_keep.is_none() || self.selection_locked() || self.app.is_none() {
             return false;
         }
-        let (Some((read, from)), Some(mut app)) =
-            (self.smolweb.waiting_to_keep.take(), self.app.take())
+        let (Some(arrived), Some(mut app)) = (self.smolweb.waiting_to_keep.take(), self.app.take())
         else {
             return false;
         };
@@ -368,16 +467,16 @@ impl SavedProduct {
             let result = async {
                 let store = app.host.store();
                 let persona = app.host.selected_persona().persona.clone();
-                let member = keep_read(
-                    &mut app.host,
-                    &store,
-                    &read,
-                    from,
-                    &persona,
-                    js_sys::Date::now() as u64,
-                )
-                .await
-                .map_err(|error| error.to_string())?;
+                let now = js_sys::Date::now() as u64;
+                let kept = match &arrived {
+                    Arrived::Page(read, from) => {
+                        keep_read(&mut app.host, &store, read, *from, &persona, now).await
+                    },
+                    Arrived::Clip(read) => {
+                        keep_clip(&mut app.host, &store, read, &persona, now).await
+                    },
+                };
+                let member = kept.map_err(|error| error.to_string())?;
                 clip_member.set(Some(member));
                 persist_intake(&mut app, member, now_secs()).await
             }
@@ -439,24 +538,22 @@ pub(in crate::web_tree) fn status(page: &TreePage) -> Option<Child> {
 }
 
 pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child {
-    let route = page
-        .product
-        .as_ref()
-        .and_then(|product| read_route(product.source_graph().ok()?, member));
-    let Some(route) = route else {
+    let found = page.product.as_ref().and_then(|product| {
+        let graph = product.source_graph().ok()?;
+        read_route(graph, member)
+            .map(|route| ("How this page was read", route.lines()))
+            .or_else(|| Some(("Signed clip", clip_origin(graph, member)?.lines())))
+    });
+    let Some((heading, lines)) = found else {
         return Box::new(el("div", ()));
     };
-    let lines: Vec<_> = route
-        .lines()
-        .into_iter()
-        .map(|line| el("li", line))
-        .collect();
+    let lines: Vec<_> = lines.into_iter().map(|line| el("li", line)).collect();
     Box::new(
         el(
             "div",
             (
-                el("h3", "How this page was read"),
-                el("ul", lines).attr("aria-label", "How this page was read"),
+                el("h3", heading),
+                el("ul", lines).attr("aria-label", heading),
             ),
         )
         .attr("class", "smolweb-route"),

@@ -76,6 +76,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RetainProducerSelection { .. }
         | Action::ImportClipPackage(..)
         | Action::ChooseClipExportFile
+        | Action::ShareSignedClip
         | Action::ExportClipPackage { .. }
         | Action::InstallDenizen { .. }
         | Action::ConfirmInstallDenizen

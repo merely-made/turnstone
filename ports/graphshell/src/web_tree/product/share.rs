@@ -70,7 +70,11 @@ pub(super) fn controls(product: &SavedProduct) -> Child {
     let mut children: Vec<Child> = vec![Box::new(button("Copy link", |page: &mut TreePage, _| {
         if let Some(product) = &mut page.product {
             let address = product.address.clone();
-            product.copy_address(&address);
+            let shared = product.source_graph().ok().and_then(|graph| {
+                let (_, node) = graph.get_node_by_url(&address)?;
+                graphshell::signed_clip::shareable(graph, node.id)
+            });
+            product.copy_address(shared.as_deref().unwrap_or(&address));
         }
     }))];
     if product.local_profile.is_some() {

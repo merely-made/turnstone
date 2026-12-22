@@ -115,6 +115,8 @@ pub mod local_scene;
 pub mod node_presentation;
 #[cfg(feature = "page-links")]
 pub mod page_links;
+#[cfg(feature = "signed-clips")]
+pub mod signed_clip;
 #[cfg(feature = "smolweb")]
 pub mod smolweb;
 #[cfg(feature = "web")]
