@@ -128,6 +128,10 @@ impl App {
     }
 
     pub fn available_actions(&self) -> Vec<(String, Action)> {
+        tell_rows_apart::tell_rows_apart(self.offered_rows())
+    }
+
+    fn offered_rows(&self) -> Vec<(String, Action)> {
         if self.session_load_refused() {
             let mut rows = vec![
                 (
@@ -326,9 +330,10 @@ impl App {
                 continue;
             }
             if let Action::RunPackCommand { id } = &action {
-                let Some(command) = self.pack_command(id) else {
+                let Some(mut command) = self.pack_command(id) else {
                     continue;
                 };
+                command.label = label.clone();
                 if set.get(&command.id).is_none() {
                     ids.insert(label, command.id.clone());
                     actions.insert(command.id.clone(), action);

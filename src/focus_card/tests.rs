@@ -356,3 +356,44 @@ fn kept_cards_survive_other_peeks_but_cannot_act_after_runtime_replacement() {
     app.update(Action::FocusCard(Command::Read(kept)));
     assert_eq!(app.scope_place(), before);
 }
+
+#[test]
+fn a_card_for_one_reader_never_shows_another_readers_passage() {
+    let (mut app, graph, source, _) = fixture();
+    let first = app.active_pane.unwrap();
+    let second = crate::panes::PaneId(900);
+    app.frisket.root = crate::panes::PaneNode::Split {
+        axis: crate::panes::SplitAxis::Horizontal,
+        ratio: 0.5,
+        first: Box::new(crate::panes::PaneNode::Leaf {
+            pane_id: second,
+            content: crate::panes::PaneContent::Workbench,
+            graph_id: graph,
+        }),
+        second: Box::new(app.frisket.root.clone()),
+    };
+    app.index_pane_spaces();
+    let mut passage = app.reading.anchors[&ReadTarget::primary(first, source)].clone();
+    passage.exact = "the other passage".into();
+    app.reading
+        .anchors
+        .insert(ReadTarget::primary(second, source), passage);
+    let history = serde_json::to_value(&app.reading.scope.navigation).unwrap();
+    let excerpt = |app: &mut App, reader| {
+        let mut target = app.focus_card_target(graph, source, Origin::Node).unwrap();
+        target.reader = reader;
+        app.update(Action::FocusCard(Command::Peek(target)));
+        app.focus_card_views()[0].info.excerpt.clone()
+    };
+    assert_eq!(excerpt(&mut app, Some(first)).as_deref(), Some("keep this passage"));
+    assert_eq!(excerpt(&mut app, Some(second)).as_deref(), Some("the other passage"));
+    assert_eq!(excerpt(&mut app, None), None, "two passages and no reader named");
+    app.reading.anchors.remove(&ReadTarget::primary(second, source));
+    assert_eq!(excerpt(&mut app, Some(second)), None);
+    assert_eq!(excerpt(&mut app, Some(first)).as_deref(), Some("keep this passage"));
+    assert_eq!(excerpt(&mut app, None).as_deref(), Some("keep this passage"));
+    assert_eq!(
+        serde_json::to_value(&app.reading.scope.navigation).unwrap(),
+        history
+    );
+}

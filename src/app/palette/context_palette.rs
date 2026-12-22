@@ -118,20 +118,15 @@ impl App {
             .graph_pane_for_navigation(graph)
             .and_then(|pane| {
                 self.with_graph_pane(pane, |canvas| {
-                    if let Some((_, node)) = canvas.graph().get_node_by_url(&url) {
-                        return Some(node.id);
+                    if let Some(existing) =
+                        canvas.graph().get_node_by_url(&url).map(|(_, node)| node.id)
+                    {
+                        canvas.ingest_graph(|graph| link_existing(graph, source, existing));
+                        return Some(existing);
                     }
-                    let selected = canvas
-                        .focused_key()
-                        .and_then(|key| canvas.graph().get_node(key))
-                        .map(|node| node.id);
+                    let selected = canvas.selected_members();
                     let minted = canvas.follow_link(source, &url, true);
-                    match selected {
-                        Some(member) => {
-                            canvas.select_member(member);
-                        },
-                        None => canvas.clear_selection(),
-                    }
+                    canvas.set_selected_members(&selected);
                     minted
                 })
             })
@@ -143,6 +138,49 @@ impl App {
         effects.extend(self.graph_snapshot_save_effect(graph));
         effects
     }
+}
+
+fn link_existing(graph: &mut kernel::graph::Graph, source: Uuid, member: Uuid) -> bool {
+    use kernel::graph::{NavigationTrigger, RelationClaim, apply};
+    use mere::profile::core;
+    let (Some(from), Some(to)) = (
+        graph.get_node_key_by_id(source),
+        graph.get_node_key_by_id(member),
+    ) else {
+        return false;
+    };
+    if from == to {
+        return false;
+    }
+    let hyperlink =
+        mere::model::RelationSelector::predicate(core::iri(core::ids::REL_HYPERLINK));
+    let linked = graph
+        .projected_relations_between(from, to)
+        .any(|(_, relation)| relation.has_relation(&hyperlink));
+    let traversed = graph
+        .find_edge_key(from, to)
+        .and_then(|edge| graph.get_edge(edge))
+        .is_some_and(|edge| !edge.traversals().is_empty());
+    if !linked {
+        let _ = apply::assert_relation(
+            graph,
+            from,
+            to,
+            RelationClaim::of(core::ids::REL_HYPERLINK),
+        );
+    }
+    if !traversed {
+        apply::apply_graph_delta(
+            graph,
+            apply::GraphDelta::AppendTraversal {
+                from,
+                to,
+                trigger: NavigationTrigger::LinkClick,
+                timestamp_ms: None,
+            },
+        );
+    }
+    !(linked && traversed)
 }
 
 fn map_rank(action: &Action, node: bool) -> Option<usize> {
@@ -307,5 +345,83 @@ mod tests {
         open(&mut app);
         app.update(Action::OmnibarCommitRow(2));
         assert_eq!(app.graph_runtimes.graph().node_count(), count + 1);
+    }
+
+    #[test]
+    fn keeping_a_link_links_its_page_and_leaves_any_selection_alone() {
+        for existing in [false, true] {
+            for selected in 0..3 {
+                let mut app = App::test_stub();
+                let (source, focus) = page(&mut app, "https://first.test/");
+                let pane = app.default_graph_pane();
+                let link = "https://first.test/next".to_string();
+                let members = app
+                    .with_graph_pane(pane, |canvas| {
+                        let others = ["a", "b"].map(|name| {
+                            canvas.open_member_as_new_node(None, &format!("https://{name}.test/"))
+                        });
+                        if existing {
+                            canvas.open_member_as_new_node(None, &link);
+                        }
+                        canvas.set_selected_members(&others[..selected]);
+                        others
+                    })
+                    .unwrap();
+                let selection = |app: &mut App| {
+                    let mut held = app
+                        .with_graph_pane(pane, |canvas| canvas.selected_members())
+                        .unwrap();
+                    held.sort();
+                    held
+                };
+                let mut expected = members[..selected].to_vec();
+                expected.sort();
+                app.focus = focus;
+                let history = |app: &App, id: Uuid| {
+                    let graph = app.graph_runtimes.graph();
+                    let key = graph.get_node_key_by_id(id).unwrap();
+                    graph.node_history_projection(key).entries.len()
+                };
+                let visits = app
+                    .graph_runtimes
+                    .graph()
+                    .get_node_by_url(&link)
+                    .map(|(_, node)| node.id)
+                    .map(|id| history(&app, id));
+                for _ in 0..2 {
+                    let effects = app.update(Action::KeepLink {
+                        source,
+                        url: link.clone(),
+                    });
+                    assert!(!effects.iter().any(|effect| matches!(
+                        effect,
+                        Effect::FetchPage { .. } | Effect::SpawnContent { .. }
+                    )));
+                    assert_eq!(selection(&mut app), expected, "{existing} {selected}");
+                    assert_eq!(app.focus, focus);
+                }
+                let graph = app.graph_runtimes.graph();
+                let kept = graph.get_node_by_url(&link).unwrap().1.id;
+                let (from, to) = (
+                    graph.get_node_key_by_id(source).unwrap(),
+                    graph.get_node_key_by_id(kept).unwrap(),
+                );
+                let hyperlink = mere::model::RelationSelector::predicate(
+                    mere::profile::core::iri(mere::profile::core::ids::REL_HYPERLINK),
+                );
+                assert!(
+                    graph
+                        .projected_relations_between(from, to)
+                        .any(|(_, relation)| relation.has_relation(&hyperlink)),
+                    "{existing} {selected}"
+                );
+                let edge = graph.find_edge_key(from, to).unwrap();
+                assert_eq!(graph.get_edge(edge).unwrap().traversals().len(), 1);
+                assert!(app.node_is_kept(kept));
+                if let Some(visits) = visits {
+                    assert_eq!(history(&app, kept), visits, "keeping is not a visit");
+                }
+            }
+        }
     }
 }

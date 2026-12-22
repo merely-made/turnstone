@@ -151,6 +151,10 @@ impl ChromeSurfaces {
             self.dismiss_menu();
             intents.push(ChromeIntent::MenuChanged);
         }
+        if slot == 0 {
+            self.note_menu_opener(had_menu);
+            self.settle_menu();
+        }
         intents
     }
 
@@ -254,18 +258,6 @@ impl ChromeSurfaces {
             .map_or(0, Vec::len)
     }
 
-    pub(crate) fn dismiss_menu(&mut self) -> bool {
-        if self.runner.state().menu.is_none() {
-            return false;
-        }
-        self.runner.update(|state| state.menu = None);
-        true
-    }
-
-    pub(crate) fn has_menu(&self) -> bool {
-        self.runner.state().menu.is_some()
-    }
-
     pub(crate) fn focus_cards_visible(&self) -> bool {
         context_cards_visible(self.runner.state())
     }
@@ -315,59 +307,4 @@ impl ChromeSurfaces {
         }
         self.runner.dispatch_key(id, event)
     }
-
-    pub(crate) fn menu_key(&mut self, key: &str) -> Option<Vec<ChromeIntent>> {
-        self.runner.state().menu?;
-        if key == "escape" {
-            self.dismiss_menu();
-            return Some(Vec::new());
-        }
-        if !matches!(key, "up" | "down" | "left" | "right" | "enter") {
-            return None;
-        }
-        let targets = {
-            let dom = self.dom.borrow();
-            let root = self.runner.window_root(self.projections[0])?;
-            let menu = dom.all_with_class(root, "chrome-menu").into_iter().next()?;
-            dom.all_with_class(menu, "shell-control")
-                .into_iter()
-                .filter(|node| {
-                    dom.attribute(
-                        *node,
-                        &layout_dom_api::Namespace::from(""),
-                        &layout_dom_api::LocalName::from("aria-disabled"),
-                    ) != Some("true")
-                })
-                .collect::<Vec<_>>()
-        };
-        if targets.is_empty() {
-            return Some(Vec::new());
-        }
-        let selected = self.runner.state().menu_selected.min(targets.len() - 1);
-        if key == "enter" {
-            let intents = self.runner.dispatch_click(
-                self.projections[0],
-                targets[selected],
-                PointerClick::at((0.0, 0.0)),
-            );
-            if intents.iter().any(closes_navigation_menu) {
-                self.runner.update(|state| state.menu = None);
-            }
-            return Some(intents);
-        }
-        let next = if matches!(key, "up" | "left") {
-            (selected + targets.len() - 1) % targets.len()
-        } else {
-            (selected + 1) % targets.len()
-        };
-        self.runner.update(|state| state.menu_selected = next);
-        Some(Vec::new())
-    }
-}
-
-fn closes_navigation_menu(intent: &ChromeIntent) -> bool {
-    !matches!(
-        intent,
-        ChromeIntent::MenuChanged | ChromeIntent::EditRelationship(_)
-    )
 }

@@ -79,6 +79,7 @@ impl ChromeSurfaces {
             appearance: crate::shell_services::AppearanceConfig::default(),
             card_leaves: sprigging::LeafRegistry::new(),
             card_paint: sprigging::RenderedLeaves::default(),
+            menu_opener: None,
         }
     }
 

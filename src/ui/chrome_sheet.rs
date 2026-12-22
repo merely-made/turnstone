@@ -50,7 +50,7 @@ pub(crate) fn chrome_sheet(appearance: &crate::shell_services::AppearanceConfig)
         .chrome-menu-dismiss {{ --app-region:no-drag; background:transparent; }}
         .chrome-menu {{ --app-region:no-drag; display:flex; flex-direction:column; box-sizing:border-box; padding:8px; gap:0; background-color:var(--tabard-color-surface); color:var(--tabard-color-text); border:1px solid var(--tabard-color-text-dim); border-radius:6px; }}
         .chrome-menu-entry {{ width:100%; }}
-        .chrome-menu-entry[data-menu-focus=true] {{ outline:1px solid currentColor; outline-offset:-1px; }}
+        .chrome-menu-entry[data-menu-focus=true], .chrome-menu-entry[data-menu-focus=true] .shell-control[aria-pressed=true] {{ box-shadow:inset 0 0 0 1px var(--tabard-color-text); }}
         .chrome-menu .shell-control, .chrome-menu .shell-paged-range {{ text-align:left; width:100%; height:{menu_row:.2}px; overflow:hidden; white-space:nowrap; flex-shrink:0; }}
         .chrome-relations-menu .shell-navigation-item {{ height:auto; min-height:{relation_row:.2}px; }}
         .chrome-relations-menu .chrome-relation-choice .shell-control {{ height:auto; min-height:{relation_row:.2}px; white-space:pre-line; }}

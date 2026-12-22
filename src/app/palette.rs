@@ -51,6 +51,8 @@ mod command_keep_states_of;
 #[path = "palette/context_palette.rs"]
 mod context_palette;
 use collection_id_suffix::collection_id_suffix;
+#[path = "palette/tell_rows_apart.rs"]
+mod tell_rows_apart;
 #[path = "palette/collection_id_hex.rs"]
 mod collection_id_hex;
 use collection_id_hex::collection_id_hex;

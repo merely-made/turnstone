@@ -213,6 +213,28 @@ impl App {
         }
         vec![Effect::Redraw]
     }
+    fn card_passage(&self, target: &Target, member: Uuid) -> Option<&str> {
+        if let Some(reader) = target.reader {
+            return self
+                .reading
+                .anchors
+                .get(&self.read_target_for_document(reader, member))
+                .filter(|anchor| anchor.source == target.address)
+                .map(|anchor| anchor.exact.as_str());
+        }
+        let mut passages = self
+            .reading
+            .anchors
+            .iter()
+            .filter(|(key, anchor)| {
+                anchor.source == target.address
+                    && key.member == member
+                    && self.graph_for_pane(key.pane) == Some(target.graph)
+            })
+            .map(|(_, anchor)| anchor.exact.as_str());
+        let passage = passages.next()?;
+        passages.all(|other| other == passage).then_some(passage)
+    }
     pub(crate) fn focus_card_views(&self) -> Vec<CardView> {
         self.reading
             .cards
@@ -298,15 +320,8 @@ impl App {
                 let rows =
                     crate::relationship_navigation::relationships(target.graph, graph, member);
                 let excerpt = self
-                    .reading
-                    .anchors
-                    .iter()
-                    .find(|(key, anchor)| {
-                        anchor.source == target.address
-                            && key.member == member
-                            && self.graph_for_pane(key.pane) == Some(target.graph)
-                    })
-                    .map(|(_, anchor)| anchor.exact.chars().take(420).collect());
+                    .card_passage(&target, member)
+                    .map(|passage| passage.chars().take(420).collect());
                 let context = match &target.origin {
                     Origin::Node => "Selected object · Document".into(),
                     Origin::Forme { .. } => unreachable!(),

@@ -105,6 +105,7 @@ impl ChromeSurfaces {
                 Some(Vec::new())
             },
             accesskit::Action::Click | accesskit::Action::Expand | accesskit::Action::Collapse => {
+                let had_menu = self.has_menu();
                 let intents =
                     self.runner
                         .dispatch_click(projection, node, PointerClick::at((0.0, 0.0)));
@@ -116,6 +117,8 @@ impl ChromeSurfaces {
                 }) {
                     self.dismiss_menu();
                 }
+                self.note_menu_opener(had_menu);
+                self.settle_menu();
                 Some(intents)
             },
             _ => None,

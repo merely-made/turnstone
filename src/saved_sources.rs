@@ -258,6 +258,12 @@ fn display_parts(mut text: &str) -> Vec<&str> {
     parts
 }
 
+fn version_label(manifest: &str) -> &str {
+    let id = manifest.strip_prefix("sealed-v1:").unwrap_or(manifest);
+    let id = id.strip_prefix("blake3:").unwrap_or(id);
+    id.char_indices().nth(12).map_or(id, |(end, _)| &id[..end])
+}
+
 pub fn document(content: &Content, target: &Target) -> Result<inker::EngineDocument, String> {
     let selected = validate_selector(content, target)?;
     let internal_address = address(target)?;
@@ -271,14 +277,7 @@ pub fn document(content: &Content, target: &Target) -> Result<inker::EngineDocum
         format!("Captured {}", crate::place::utc_ms(content.captured_at_ms)),
         format!(
             "Saved version: {}",
-            target
-                .key
-                .annotation_manifest
-                .strip_prefix("blake3:")
-                .unwrap_or(&target.key.annotation_manifest)
-                .chars()
-                .take(12)
-                .collect::<String>()
+            version_label(&target.key.annotation_manifest)
         ),
     ] {
         blocks.push(inker::Block::Paragraph {

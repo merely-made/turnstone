@@ -6,6 +6,9 @@ use crate::action::{Action, Update};
 #[path = "tests/connection_report.rs"]
 mod connection_report;
 
+#[path = "tests/compact_menu_cases.rs"]
+mod compact_menu_cases;
+
 #[path = "tests/research_wheel_cases.rs"]
 mod research_wheel_cases;
 

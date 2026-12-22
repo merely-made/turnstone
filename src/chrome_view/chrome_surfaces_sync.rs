@@ -5,6 +5,7 @@ impl ChromeSurfaces {
         for &(slot, _, _) in sizes {
             self.ensure_slot(slot);
         }
+        let menu_offset = self.menu_offset();
         let omnibar: &OmnibarState = &app.omnibar;
         let mut omnibar_input = TextInput::new(omnibar.presented_text());
         omnibar_input.set_caret_byte(omnibar.presented_cursor(), false);
@@ -427,6 +428,8 @@ impl ChromeSurfaces {
             }
         }
         self.appearance = chrome.appearance.clone();
+        self.settle_menu();
+        self.hold_menu(menu_offset, false);
         self.absorb_dom_mutations();
     }
 

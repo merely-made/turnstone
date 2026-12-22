@@ -163,3 +163,41 @@ fn long_reader_body_and_quote_are_bounded_without_truncating_canonical_unicode()
     assert!(parts.iter().all(|part| part.len() <= DISPLAY_BLOCK_BYTES));
     assert_eq!(parts.concat(), unbroken);
 }
+
+#[test]
+fn sealed_and_plain_captures_of_one_address_read_as_different_versions() {
+    let node = uuid::Uuid::new_v4();
+    let labels: Vec<String> = [b"first".as_slice(), b"second"]
+        .into_iter()
+        .flat_map(|bytes| {
+            let hash = eidetic::Hash::of(bytes);
+            [hash.to_string(), format!("sealed-v1:{hash}")].map(|manifest| {
+                let entry = entry(key(node, &manifest), 0, "one page", "Page");
+                let content = entry.content.unwrap();
+                let target = Target {
+                    key: entry.admission.key,
+                    text_hash: content.text_hash.clone(),
+                    selector: None,
+                };
+                let shown = document(&content, &target)
+                    .unwrap()
+                    .blocks
+                    .into_iter()
+                    .find_map(|block| match block {
+                        inker::Block::Paragraph { spans } => match spans.first() {
+                            Some(inker::InlineSpan::Text(text)) => {
+                                text.strip_prefix("Saved version: ").map(str::to_owned)
+                            },
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                    .unwrap();
+                assert_eq!(shown, hash.to_hex()[..12]);
+                shown
+            })
+        })
+        .collect();
+    assert_eq!(labels[0], labels[1]);
+    assert_ne!(labels[1], labels[3]);
+}

@@ -390,3 +390,40 @@ fn runtime_pane_rows_join_the_pack_rows_outside_the_contextual_count() {
     }
     assert_eq!(app.command_catalog().actions.len(), before.0);
 }
+
+#[test]
+fn host_rows_that_share_a_label_offer_one_action() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("https://first.test/".into()));
+    let mut first = std::collections::HashMap::new();
+    for (label, action) in app.available_actions() {
+        let known = first.entry(label.clone()).or_insert_with(|| action.clone());
+        assert_eq!(*known, action, "{label}");
+    }
+}
+
+#[test]
+fn runtime_panes_with_one_label_are_both_offered() {
+    use crate::panes::{PaneDefinition, PaneKindId, PaneSourceShape, define_runtime_pane};
+    let app = App::test_stub();
+    for id in ["mod:notes-a", "mod:notes-b"] {
+        define_runtime_pane(PaneDefinition::runtime_contributed(
+            id.into(),
+            "Notes".into(),
+            "Open Notes pane".into(),
+            PaneSourceShape::fixed(&[]),
+            "turnstone.test.config",
+            "turnstone.test.view",
+            crate::mod_viewer::source(id),
+        ));
+    }
+    let catalog = app.command_catalog();
+    for id in ["mod:notes-a", "mod:notes-b"] {
+        let command = catalog.id_of(&format!("Open Notes pane \u{00b7} {id}")).unwrap();
+        assert_eq!(
+            catalog.action(command),
+            Some(&Action::SummonPane(PaneKindId::new(id)))
+        );
+        crate::panes::remove_runtime_pane(id);
+    }
+}

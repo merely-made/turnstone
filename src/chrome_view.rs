@@ -176,6 +176,7 @@ pub struct ChromeSurfaces {
     appearance: crate::shell_services::AppearanceConfig,
     card_leaves: sprigging::LeafRegistry<u64>,
     card_paint: sprigging::RenderedLeaves,
+    menu_opener: Option<genet_scripted_dom::NodeId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,6 +261,9 @@ pub(crate) use is_install_review::is_install_review;
 mod append_window_navigation;
 #[path = "chrome_view/chrome_surfaces_click.rs"]
 mod chrome_surfaces_click;
+#[path = "chrome_view/menu_focus.rs"]
+mod menu_focus;
+use menu_focus::closes_navigation_menu;
 #[path = "chrome_view/chrome_surfaces_selector_point.rs"]
 mod chrome_surfaces_selector_point;
 #[path = "chrome_view/chrome_surfaces_sync.rs"]

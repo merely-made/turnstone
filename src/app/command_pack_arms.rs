@@ -174,6 +174,59 @@ mod tests {
     }
 
     #[test]
+    fn a_pack_command_labelled_like_a_host_command_keeps_its_own_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = copy_fixture(dir.path());
+        let manifest = root.join("mod.toml");
+        let text = std::fs::read_to_string(&manifest).unwrap();
+        std::fs::write(
+            &manifest,
+            text.replace("Demo: fit the view", "Fit to view")
+                .replace("Demo: reload the page", "Reseed layout"),
+        )
+        .unwrap();
+        let mut app = App::test_stub();
+        let host = crate::command_packs::open(dir.path());
+        host.install(&root, Level::Conformant).unwrap();
+        app.packs = Some(std::sync::Arc::new(host));
+
+        let catalog = app.command_catalog();
+        for (label, host, pack) in [
+            ("Fit to view", cambium::catalogue::ids::VIEW_FIT, "demo-pack:fit"),
+            ("Reseed layout", "Reseed layout", "demo-pack:reload"),
+        ] {
+            assert_eq!(catalog.id_of(label), Some(host));
+            assert_eq!(catalog.set.get(host).unwrap().label, label);
+            let qualified = format!("{label} \u{00b7} {pack}");
+            assert_eq!(catalog.id_of(&qualified), Some(pack));
+            assert_eq!(catalog.set.get(pack).unwrap().label, qualified);
+            assert_eq!(
+                catalog.action(pack),
+                Some(&Action::RunPackCommand { id: pack.into() })
+            );
+        }
+
+        app.update(Action::OmnibarOpen { command: true });
+        app.update(Action::OmnibarInsert("fit to view".into()));
+        let row = app
+            .omnibar
+            .suggestions
+            .iter()
+            .position(|row| {
+                matches!(row, crate::ui::Suggestion::Act { action, .. }
+                    if *action == Action::RunPackCommand { id: "demo-pack:fit".into() })
+            })
+            .expect("the pack command is found by its label");
+        app.update(Action::OmnibarToggleKeepRow(row));
+        assert_eq!(app.command_choices.added, ["demo-pack:fit"]);
+        assert!(app.command_choices.removed.is_empty());
+        app.update(Action::OmnibarCommitRow(row));
+        assert!(app.events.iter().any(
+            |event| matches!(event, AppEvent::PackRan { id, .. } if id == "demo-pack:fit")
+        ));
+    }
+
+    #[test]
     fn a_granted_run_dispatches_and_a_refused_one_shows_its_reason() {
         let (mut app, _dir) = app_with_pack();
         app.update(Action::RunPackCommand {

@@ -533,11 +533,6 @@ pub(super) fn append_navigation_menu(
         } else {
             (height + 4.0, menu_space)
         };
-        let selected_row = if menu == ChromeMenu::ConnectionReport {
-            rows.len() - 1
-        } else {
-            state.menu_selected
-        };
         let rows = rows
             .into_iter()
             .enumerate()
@@ -547,7 +542,7 @@ pub(super) fn append_navigation_menu(
                         .attr("class", "chrome-menu-entry")
                         .attr(
                             "data-menu-focus",
-                            if index == selected_row {
+                            if index == state.menu_selected {
                                 "true"
                             } else {
                                 "false"

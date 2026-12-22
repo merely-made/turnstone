@@ -297,6 +297,69 @@ impl RetainedSubtreeLayout {
         composite(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
+    fn edge(&self, node: DomNodeId, property: &str) -> f32 {
+        self.snapshot
+            .as_ref()
+            .and_then(|snapshot| snapshot.styles.computed_style(node, property))
+            .and_then(|value| value.strip_suffix("px").and_then(|v| v.parse().ok()))
+            .unwrap_or_default()
+    }
+
+    fn scroll_limit(&self, dom: &ScriptedDom, owner: DomNodeId) -> Option<f32> {
+        let snapshot = self.snapshot.as_ref()?;
+        let fragment = snapshot.fragments.get(owner)?;
+        let content = dom
+            .dom_children(owner)
+            .map(|child| {
+                let scoped = cambium_rootstock::WindowDom::new(dom, child);
+                content_extent(&scoped, &snapshot.fragments).1
+            })
+            .fold(0.0, f32::max);
+        let inset = self.edge(owner, "padding-bottom") + self.edge(owner, "border-bottom-width");
+        Some((content + inset - fragment.y - fragment.height).max(0.0))
+    }
+
+    pub(crate) fn element_offset(&self, owner: DomNodeId) -> f32 {
+        self.element_scroll.get(&owner).map_or(0.0, |offset| offset.1)
+    }
+
+    pub(crate) fn hold_element(
+        &mut self,
+        dom: &ScriptedDom,
+        root: DomNodeId,
+        sheet: &str,
+        owner: DomNodeId,
+        offset: f32,
+        reveal: Option<DomNodeId>,
+    ) {
+        if self.snapshot.is_none() {
+            return;
+        }
+        let (w, h) = self.size;
+        self.ensure(dom, root, sheet, w, h);
+        let Some(limit) = self.scroll_limit(dom, owner) else {
+            return;
+        };
+        let held = offset.clamp(0.0, limit);
+        self.element_scroll.entry(owner).or_default().1 = held;
+        let Some((target, snapshot)) = reveal.zip(self.snapshot.as_ref()) else {
+            return;
+        };
+        let view = SubtreeView::new(dom, root);
+        let rect = |node| snapshot_node_rect(&view, snapshot, node, &self.element_scroll, (0., 0.));
+        let (Some(frame), Some(row)) = (rect(owner), rect(target)) else {
+            return;
+        };
+        let above = row.1 - frame.1 - self.edge(owner, "border-top-width");
+        let below = row.1 + row.3 - (frame.1 + frame.3 - self.edge(owner, "border-bottom-width"));
+        let shift = if above < 0.0 {
+            above
+        } else {
+            below.max(0.0).min(above)
+        };
+        self.element_scroll.entry(owner).or_default().1 = (held + shift).clamp(0.0, limit);
+    }
+
     pub(crate) fn scroll_element(
         &mut self,
         dom: &ScriptedDom,
@@ -326,12 +389,9 @@ impl RetainedSubtreeLayout {
         if x < ox || x >= ox + ow || y < oy || y >= oy + oh {
             return ElementScroll::Outside;
         }
-        let Some(owner_fragment) = snapshot.fragments.get(owner) else {
+        let Some(max) = self.scroll_limit(dom, owner) else {
             return ElementScroll::Outside;
         };
-        let scoped = cambium_rootstock::WindowDom::new(dom, owner);
-        let extent = content_extent(&scoped, &snapshot.fragments);
-        let max = (extent.1 - owner_fragment.y - owner_fragment.height).max(0.0);
         let offset = self.element_scroll.entry(owner).or_default();
         let next = if dy.is_finite() {
             (offset.1 - dy / self.scale).clamp(0.0, max)
