@@ -265,7 +265,12 @@ impl Shell {
                     .clip_handle()
                     .map(|handle| match app.identity.clone() {
                         Some(root) => {
-                            handle.with_signing(crate::knot_authoring::ClipSigning::from_env(root))
+                            handle.with_signing(
+                                crate::knot_authoring::ClipSigning::from_env_kept_in(
+                                    root,
+                                    app.data_root.join("signed-clips"),
+                                ),
+                            )
                         },
                         None => handle,
                     });

@@ -8,12 +8,30 @@ use crate::identity::RootIdentity;
 
 struct Custodied(UnassociatedKeypair);
 
+#[derive(Default)]
+struct FreshKeys(Mutex<Vec<UnassociatedKeypair>>);
+
+impl ClipKeySource for FreshKeys {
+    fn clip_public(&self, _: KeyTier) -> Result<[u8; 32], String> {
+        let key = UnassociatedKeypair::generate();
+        let public = key.public_key().to_bytes();
+        self.0.lock().unwrap().push(key);
+        Ok(public)
+    }
+
+    fn clip_sign(&self, _: KeyTier, public: &[u8; 32], bytes: &[u8]) -> Result<[u8; 64], String> {
+        let keys = self.0.lock().unwrap();
+        let key = keys.iter().find(|key| key.public_key().to_bytes() == *public);
+        Ok(key.ok_or("unknown key")?.sign(bytes).to_bytes())
+    }
+}
+
 impl ClipKeySource for Custodied {
     fn clip_public(&self, tier: KeyTier) -> Result<[u8; 32], String> {
         self.at(tier).map(|key| key.public_key().to_bytes())
     }
 
-    fn clip_sign(&self, tier: KeyTier, bytes: &[u8]) -> Result<[u8; 64], String> {
+    fn clip_sign(&self, tier: KeyTier, _: &[u8; 32], bytes: &[u8]) -> Result<[u8; 64], String> {
         self.at(tier).map(|key| key.sign(bytes).to_bytes())
     }
 }
@@ -105,4 +123,44 @@ fn the_associated_tier_signs_with_the_persona_clip_key_and_never_by_default() {
     by_default.record(Err(error));
     assert!(by_default.issued().is_empty());
     assert!(by_default.last_error().is_some());
+}
+
+#[test]
+fn each_unassociated_clip_has_its_own_key_and_survives_a_restart() {
+    let directory = tempfile::tempdir().unwrap();
+    let open = || {
+        ClipSigning::kept_in(
+            Arc::new(FreshKeys::default()),
+            KeyTier::Unassociated,
+            directory.path().to_path_buf(),
+        )
+    };
+    let signing = open();
+    for _ in 0..2 {
+        signing.record(Ok(clip(&signing).unwrap()));
+    }
+    let mut before: Vec<_> = signing.issued().into_iter().map(|c| c.address).collect();
+    before.sort();
+    before.dedup();
+    assert_eq!(before.len(), 2);
+    let publishers: std::collections::BTreeSet<_> =
+        signing.issued().iter().map(|c| c.publisher).collect();
+    assert_eq!(publishers.len(), 2);
+
+    let again = open();
+    let mut after: Vec<_> = again.issued().into_iter().map(|c| c.address).collect();
+    after.sort();
+    assert_eq!(after, before);
+    assert_eq!(again.last_error(), None);
+
+    let kept = directory.path().join("unassociated");
+    let payload = std::fs::read_dir(kept)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|e| e == "payload"))
+        .unwrap();
+    std::fs::write(payload, b"changed").unwrap();
+    let damaged = open();
+    assert_eq!(damaged.issued().len(), 1);
+    assert!(damaged.last_error().unwrap().contains("refused"));
 }

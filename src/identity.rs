@@ -40,6 +40,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::DeviceCarrierKey,
                 CustodyOperation::Documents,
                 CustodyOperation::PublishDeviceEntries,
+                CustodyOperation::UnassociatedKey,
+                CustodyOperation::UnassociatedSign,
             ]
             .into(),
             device_labels: vec![
@@ -311,27 +313,42 @@ mod tests {
 #[cfg(feature = "authoring")]
 impl crate::knot_authoring::ClipKeySource for RootIdentity {
     fn clip_public(&self, tier: identity::KeyTier) -> Result<[u8; 32], String> {
-        clip_tier(tier)?;
-        (self.derived_public_key(CLIP_EDITION_SALT_TEXT.as_bytes()))
-            .map(|key| key.to_bytes())
-            .map_err(|e| e.to_string())
+        match tier {
+            identity::KeyTier::Associated => self
+                .derived_public_key(CLIP_EDITION_SALT_TEXT.as_bytes())
+                .map(|key| key.to_bytes()),
+            identity::KeyTier::Unassociated => match self {
+                Self::Custody(custody) => custody.unassociated_key(),
+                #[cfg(test)]
+                Self::Local(_) => return Err(NO_UNASSOCIATED_FIXTURE.into()),
+            },
+            identity::KeyTier::Device => return Err(NO_DEVICE_CLIPS.into()),
+        }
+        .map_err(|e| e.to_string())
     }
 
-    fn clip_sign(&self, tier: identity::KeyTier, bytes: &[u8]) -> Result<[u8; 64], String> {
-        clip_tier(tier)?;
-        (self.sign_derived(CLIP_EDITION_SALT_TEXT.as_bytes(), bytes))
-            .map(|(_, signature)| signature)
-            .map_err(|e| e.to_string())
+    fn clip_sign(
+        &self,
+        tier: identity::KeyTier,
+        public: &[u8; 32],
+        bytes: &[u8],
+    ) -> Result<[u8; 64], String> {
+        match tier {
+            identity::KeyTier::Associated => self
+                .sign_derived(CLIP_EDITION_SALT_TEXT.as_bytes(), bytes)
+                .map(|(_, signature)| signature),
+            identity::KeyTier::Unassociated => match self {
+                Self::Custody(custody) => custody.unassociated_sign(*public, bytes),
+                #[cfg(test)]
+                Self::Local(_) => return Err(NO_UNASSOCIATED_FIXTURE.into()),
+            },
+            identity::KeyTier::Device => return Err(NO_DEVICE_CLIPS.into()),
+        }
+        .map_err(|e| e.to_string())
     }
 }
 
 #[cfg(feature = "authoring")]
-fn clip_tier(tier: identity::KeyTier) -> Result<(), String> {
-    match tier {
-        identity::KeyTier::Associated => Ok(()),
-        identity::KeyTier::Unassociated => {
-            Err("the custodian's unassociated key route is not open to apps yet".into())
-        },
-        identity::KeyTier::Device => Err("a clip is signed at the associated or unassociated tier".into()),
-    }
-}
+const NO_DEVICE_CLIPS: &str = "a clip is signed at the associated or unassociated tier";
+#[cfg(all(test, feature = "authoring"))]
+const NO_UNASSOCIATED_FIXTURE: &str = "the local identity fixture holds no unassociated keys";
