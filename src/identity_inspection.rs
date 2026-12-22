@@ -203,7 +203,6 @@ pub(crate) struct Inputs {
     pub request: SourceRequest,
     pub graph: String,
     pub pairs: Vec<Pair>,
-    pub quads: Vec<oxrdf::Quad>,
     pub cached_documents: BTreeMap<String, IdentityDocumentEvidence>,
 }
 

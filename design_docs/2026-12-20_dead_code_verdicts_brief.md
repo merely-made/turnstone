@@ -136,6 +136,10 @@ the review.
 | Graphshell | G2 (13 channels remain, each with an emitter), G3, G5 minimap half and forme store, G6, G7 card family, G9 and G15 unused dependencies, G13, G14; the two tag functions of G8 | M1: `incipit-session` re-exports Pandect's merge rules, and `incipit-graph` re-exports Mere's |
 | Turnstone | T0 wrappers and superseded predecessors, including `document_pump.rs`, the flat Settings path and `TrailInferenceOwner`; T2; T10 | Helpers that only tests call are under `cfg(test)`. Inspector shows a node's relation counts by family and its attached fields, the details that only G7's cards had |
 
+A second pass the same day took what neither feature set used: `all_content_plans`, two shell helpers, and the
+`quads` copy that identity inspection never read. The held address functions, which the `authoring` build compiled
+twice, now compile once in `src/authoring_address/`; `knot_authoring` re-exports them.
+
 T1, T3, T7, T8 and the `GraphTree` shell had already gone.
 
 **Corrections to the verdicts.**
@@ -157,7 +161,6 @@ T1, T3, T7, T8 and the `GraphTree` shell had already gone.
 | `write_clip_node` (D69) | Clip intake through retained references |
 | Outline as an Overview section; Tabard's mode calculator | A host for the outline; a theme format field for the calculator |
 | `block-host` and `authority-host` into `app-host` (G10) | Its own change |
-| `knot_authoring` files compiled twice; `all_content_plans` | The kept document versions work, which holds those files |
 | Pane shell (T5), Frisket paths (T6) | W1 |
 | Unused imports (T11) | A pass over both feature sets when no lane holds the files |
 | Tracked receipts (M3) | Mark's decision |

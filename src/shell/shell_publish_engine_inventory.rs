@@ -439,16 +439,6 @@ impl Shell {
         }
     }
 
-    pub(super) fn all_content_plans(&self) -> Vec<crate::surface::Surface> {
-        let mut plan = self.surface_plan();
-        let mut lenses: Vec<_> = self.lens_windows.values().collect();
-        lenses.sort_by_key(|lens| lens.ordinal);
-        for lens in lenses {
-            plan.extend(self.lens_plan(lens.ordinal, lens.width, lens.height));
-        }
-        plan
-    }
-
     pub(super) fn sync_content_placements(&mut self) {
         use content_pool::HostPlacement;
         self.retain_reading_positions();

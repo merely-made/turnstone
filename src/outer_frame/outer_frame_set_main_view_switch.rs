@@ -358,6 +358,7 @@ impl OuterFrame {
         &self.sheet
     }
 
+    #[cfg(test)]
     pub(crate) fn stamp(&self) -> FrameStamp {
         self.controls.stamp()
     }

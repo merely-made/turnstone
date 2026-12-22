@@ -145,8 +145,10 @@ mod impl_node_sessions_for_node_documents;
 mod impl_node_surfaces_for_node_documents;
 #[path = "impl_pelt_core_pelt_clock_for.rs"]
 mod impl_pelt_core_pelt_clock_for;
+#[cfg(test)]
 #[path = "standard_content_engines.rs"]
 mod standard_content_engines;
+#[cfg(test)]
 pub(crate) use standard_content_engines::standard_content_engines;
 #[path = "content_engines_with_client_limits.rs"]
 mod content_engines_with_client_limits;

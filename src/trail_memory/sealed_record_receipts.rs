@@ -386,13 +386,8 @@ impl RecoveryItem {
             Self::Result(r) => r.request.nonce,
         }
     }
-    pub(crate) fn orphan(&self) -> bool {
-        match self {
-            Self::Property(r) => !r.saved && r.statement_id.is_none(),
-            Self::Result(r) => !r.saved && r.statement_id.is_none(),
-        }
-    }
 }
+#[cfg(test)]
 pub(super) fn inventory(
     store: &mut dyn StructuredStore,
     sealer: &dyn PayloadSealer,

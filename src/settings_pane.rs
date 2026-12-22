@@ -178,6 +178,7 @@ impl ChromeSettings {
 mod live_settings;
 pub use live_settings::LiveSettingsHandle;
 mod commands;
+#[cfg(test)]
 use commands::apply_value;
 
 mod state;

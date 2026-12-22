@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(test)]
 pub(super) fn apply_value(state: &mut SettingsState, setting_id: &str, value: SettingValue) {
     let default = composition::component_key(setting_id);
     let key = state

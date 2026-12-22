@@ -1,3 +1,4 @@
+pub(crate) use crate::authoring_address::*;
 use std::any::Any;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -392,9 +393,6 @@ use reject_nested_evidence_root::reject_nested_evidence_root;
 #[path = "knot_authoring/normalized_absolute.rs"]
 mod normalized_absolute;
 use normalized_absolute::normalized_absolute;
-#[path = "knot_authoring/env_path.rs"]
-mod env_path;
-pub(crate) use env_path::env_path;
 #[path = "knot_authoring/env_integer.rs"]
 mod env_integer;
 use env_integer::env_integer;
@@ -410,21 +408,6 @@ pub(crate) use visit_holder::visit_holder;
 #[path = "knot_authoring/hub_probe_open.rs"]
 #[cfg(test)]
 mod hub_probe_open;
-#[path = "knot_authoring/is_knot_address.rs"]
-mod is_knot_address;
-pub use is_knot_address::is_knot_address;
-#[path = "knot_authoring/place_held_address.rs"]
-mod place_held_address;
-pub use place_held_address::place_held_address;
-#[path = "knot_authoring/parse_place_held_address.rs"]
-mod parse_place_held_address;
-pub use parse_place_held_address::parse_place_held_address;
-#[path = "knot_authoring/place_held_rewrite.rs"]
-mod place_held_rewrite;
-pub use place_held_rewrite::place_held_rewrite;
-#[path = "knot_authoring/vault_relative.rs"]
-mod vault_relative;
-use vault_relative::vault_relative;
 #[path = "knot_authoring/address_matches.rs"]
 mod address_matches;
 use address_matches::address_matches;

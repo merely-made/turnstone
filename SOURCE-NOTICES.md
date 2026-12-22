@@ -278,6 +278,12 @@ SPDX-License-Identifier: MPL-2.0
 - `src/arrange_pane/spec.rs`
 - `src/arrange_pane/tests.rs`
 - `src/authoring_address.rs`
+- `src/authoring_address/env_path.rs`
+- `src/authoring_address/is_knot_address.rs`
+- `src/authoring_address/parse_place_held_address.rs`
+- `src/authoring_address/place_held_address.rs`
+- `src/authoring_address/place_held_rewrite.rs`
+- `src/authoring_address/vault_relative.rs`
 - `src/behaviors/ancestry_scopes.rs`
 - `src/behaviors/app_entries.rs`
 - `src/behaviors/app_event_scope.rs`
@@ -529,7 +535,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/knot_authoring/engine_id.rs`
 - `src/knot_authoring/ensure_binding.rs`
 - `src/knot_authoring/env_integer.rs`
-- `src/knot_authoring/env_path.rs`
 - `src/knot_authoring/format_cache_age.rs`
 - `src/knot_authoring/group_requests.rs`
 - `src/knot_authoring/group_versions.rs`
@@ -541,7 +546,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/knot_authoring/impl_session_engine_scene_for.rs`
 - `src/knot_authoring/insert_clip.rs`
 - `src/knot_authoring/invoke_effect.rs`
-- `src/knot_authoring/is_knot_address.rs`
 - `src/knot_authoring/json_path.rs`
 - `src/knot_authoring/knot_authoring_engine_from_env.rs`
 - `src/knot_authoring/knot_clip_handle_same_admission.rs`
@@ -561,9 +565,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/knot_authoring/liveness_watch_start.rs`
 - `src/knot_authoring/lost.rs`
 - `src/knot_authoring/normalized_absolute.rs`
-- `src/knot_authoring/parse_place_held_address.rs`
-- `src/knot_authoring/place_held_address.rs`
-- `src/knot_authoring/place_held_rewrite.rs`
 - `src/knot_authoring/poll_interval.rs`
 - `src/knot_authoring/projection_intent_receipt_result_word.rs`
 - `src/knot_authoring/refresh_subscribers.rs`
@@ -584,7 +585,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/knot_authoring/tests/research_note_revision_grant_and_citation_control_refuse_cases.rs`
 - `src/knot_authoring/tests/saved_selection_from_embedded_pool_pointer_gesture_cases.rs`
 - `src/knot_authoring/tests/sharing_rewrites_a_locally_held_document_to_its_cases.rs`
-- `src/knot_authoring/vault_relative.rs`
 - `src/knot_authoring/visit_holder.rs`
 - `src/knot_authoring/visit_liveness_budget.rs`
 - `src/knot_authoring/visit_liveness_limit.rs`

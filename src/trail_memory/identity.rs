@@ -85,7 +85,6 @@ pub(super) fn read_inputs(
         .collect::<Vec<_>>();
     pairs.sort_by(|a, b| (&a.webid, &a.did).cmp(&(&b.webid, &b.did)));
     pairs.dedup();
-    let quads = dataset.quads(mere::dataset::View::Live).collect();
     let mut cached_documents = std::collections::BTreeMap::new();
     if let Some(store) = store {
         let backend =
@@ -123,7 +122,6 @@ pub(super) fn read_inputs(
         request,
         graph: graph.to_string(),
         pairs,
-        quads,
         cached_documents,
     })
 }

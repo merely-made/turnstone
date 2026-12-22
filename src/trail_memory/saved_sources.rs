@@ -2,6 +2,7 @@ use crate::saved_sources::{Admission, Content, Entry, Target};
 use eidetic::ManifestId;
 use muniment::FjallStore;
 
+#[cfg(test)]
 pub(super) fn load(store: &mut dyn eidetic::Store, admissions: &[Admission]) -> Vec<Entry> {
     admissions
         .iter()
@@ -121,6 +122,7 @@ pub(super) fn resolve_with_budget(
     )
 }
 
+#[cfg(test)]
 pub(super) fn resolve(
     store: &mut dyn eidetic::Store,
     admission: &Admission,

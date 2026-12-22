@@ -302,8 +302,4 @@ impl Shell {
         }
         true
     }
-
-    pub(in super::super) fn on_key(&mut self, key: &WinitKey) {
-        self.on_key_in_window(0, (self.width, self.height), key);
-    }
 }

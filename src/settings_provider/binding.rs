@@ -38,12 +38,6 @@ pub struct SettingsWriteTicket {
     request_id: String,
 }
 
-impl SettingsWriteTicket {
-    pub fn request_id(&self) -> &str {
-        &self.request_id
-    }
-}
-
 struct PendingWrite {
     token: uuid::Uuid,
     expected: SettingsRevisionGuard,
@@ -267,16 +261,6 @@ impl SettingsBinding {
 
     pub fn guard(&self) -> &SettingsRevisionGuard {
         &self.guard
-    }
-
-    #[cfg(test)]
-    pub fn setting_id(&self) -> &str {
-        &self.setting_id
-    }
-
-    #[cfg(test)]
-    pub fn reference(&self) -> &SettingsRef {
-        &self.reference
     }
 
     pub fn needs_snapshot_adoption(

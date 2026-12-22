@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
-use cambium::composition::{ComponentDescriptor, ComponentKey};
+use cambium::composition::ComponentDescriptor;
+#[cfg(test)]
+use cambium::composition::ComponentKey;
 use cambium::composition_scheduler::{
     CompositionCauseRef, CompositionInputError, CompositionInputSnapshot, CompositionInputs,
     DependencyStamp, InputVector, LocalInputStamp,
@@ -11,6 +13,7 @@ use surface_api::settings::SettingSpec;
 
 use super::{SettingsState, SettingsView};
 
+#[cfg(test)]
 pub(super) fn component_key(setting_id: &str) -> ComponentKey {
     ComponentKey(format!("turnstone.setting:{setting_id}"))
 }

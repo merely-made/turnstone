@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(test)]
 pub(crate) fn spawn_trail_for_session(
     wake: Wake,
     dir: Option<PathBuf>,

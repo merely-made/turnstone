@@ -54,6 +54,7 @@ impl OuterFrame {
         (candidates.len() == 1).then(|| candidates[0])
     }
 
+    #[cfg(test)]
     pub(crate) fn dom_ref(&self) -> std::cell::Ref<'_, ScriptedDom> {
         self.controls.dom.borrow()
     }

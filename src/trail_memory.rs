@@ -237,7 +237,9 @@ mod capture_core;
 mod capture_golden_tests;
 #[cfg(test)]
 pub(crate) use capture_core::verify_source_document;
-pub(crate) use capture_core::{capture_source_document_in, verify_source_document_typed};
+#[cfg(test)]
+pub(crate) use capture_core::capture_source_document_in;
+pub(crate) use capture_core::verify_source_document_typed;
 #[path = "trail_memory/stored_page_texts.rs"]
 mod stored_page_texts;
 use stored_page_texts::stored_page_texts;
@@ -260,6 +262,7 @@ mod spawn_trail_with_capture_library;
 pub(crate) use spawn_trail_with_capture_library::spawn_trail_with_capture_library;
 #[path = "trail_memory/spawn_trail_for_session.rs"]
 mod spawn_trail_for_session;
+#[cfg(test)]
 pub(crate) use spawn_trail_for_session::spawn_trail_for_session;
 pub(crate) use spawn_trail_for_session::spawn_trail_for_session_with_limits;
 #[path = "trail_memory/inference_owner.rs"]

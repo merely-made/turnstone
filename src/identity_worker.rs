@@ -160,7 +160,6 @@ fn inputs_for_failure(inputs: &Inputs) -> Inputs {
         request: inputs.request.clone(),
         graph: inputs.graph.clone(),
         pairs: Vec::new(),
-        quads: Vec::new(),
         cached_documents: Default::default(),
     }
 }

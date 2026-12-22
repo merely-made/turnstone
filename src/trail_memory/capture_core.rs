@@ -236,6 +236,7 @@ impl From<core::DepositReceipt> for DepositReceipt {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn capture_source_document_in(
     store: &mut dyn Store,
     document: &crate::content::FetchedDocument,

@@ -446,6 +446,7 @@ impl SwatchPane {
         drained
     }
 
+    #[cfg(test)]
     pub fn resolve(&self, sel: &taproot::Selector, rect: [f32; 4]) -> Option<(f32, f32)> {
         if !sel.matches_surface(self.preset.id) {
             return None;

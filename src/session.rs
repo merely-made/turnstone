@@ -188,11 +188,15 @@ pub use load_node_facets::load_node_facets;
 mod save_node_facets;
 #[cfg(test)]
 pub use save_node_facets::save_node_facets;
+#[cfg(test)]
 #[path = "session/load_frisket_layout.rs"]
 mod load_frisket_layout;
+#[cfg(test)]
 pub use load_frisket_layout::load_frisket_layout;
+#[cfg(test)]
 #[path = "session/save_frisket_layout.rs"]
 mod save_frisket_layout;
+#[cfg(test)]
 pub use save_frisket_layout::save_frisket_layout;
 #[path = "session/save_lens_spaces.rs"]
 mod save_lens_spaces;

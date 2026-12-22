@@ -86,12 +86,6 @@ impl Shell {
         self.app.pane_content(id).cloned()
     }
 
-    pub(super) fn pane_label(&self, id: crate::panes::PaneId) -> String {
-        self.pane_content(id)
-            .map(|content| pane_display_label(&content))
-            .unwrap_or_default()
-    }
-
     pub(super) fn pane_click_actions(
         &mut self,
         pane_id: crate::panes::PaneId,

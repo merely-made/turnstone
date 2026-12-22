@@ -110,6 +110,7 @@ impl RetainedSubtreeLayout {
         self.scale = clean_scale(scale);
     }
 
+    #[cfg(test)]
     pub fn rebuilds(&self) -> u32 {
         self.rebuilds
     }
@@ -208,28 +209,6 @@ impl RetainedSubtreeLayout {
             true
         });
         Some((update.nodes, map, self.mutation_cursor))
-    }
-
-    pub fn scene(
-        &mut self,
-        dom: &ScriptedDom,
-        root: DomNodeId,
-        sheet: &str,
-        w: u32,
-        h: u32,
-    ) -> netrender::Scene {
-        self.ensure(dom, root, sheet, w, h);
-        let (lw, lh) = logical_size(self.size, self.scale);
-        let view = SubtreeView::new(dom, root);
-        let plist = paint_snapshot(
-            &view,
-            self.snapshot.as_mut().expect("ensure leaves a snapshot"),
-            lw,
-            lh,
-            &self.element_scroll,
-            (0.0, 0.0),
-        );
-        composite(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
     pub fn scene_with_leaves(

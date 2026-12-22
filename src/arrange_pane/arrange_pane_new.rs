@@ -101,6 +101,7 @@ impl ArrangePane {
         }
     }
 
+    #[cfg(test)]
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
         self.sync_choice(Choice::of(app), pane_w, pane_h);
     }

@@ -114,58 +114,6 @@ impl Setup {
             rx,
         ))
     }
-
-    pub fn start(
-        root: Arc<crate::identity::RootIdentity>,
-        host: Arc<AtomicU64>,
-        wake: Arc<dyn Fn() + Send + Sync>,
-    ) -> std::io::Result<(Self, mpsc::Receiver<SetupEvent>)> {
-        let (tx, rx) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let cancelled = stop.clone();
-        let thread = std::thread::Builder::new()
-            .name("turnstone-custody-bind".into())
-            .spawn(move || {
-                let authority: Arc<dyn BindingAuthority> = root.clone();
-                let event = loop {
-                    if cancelled.load(Ordering::SeqCst) {
-                        return;
-                    }
-                    if host.load(Ordering::SeqCst) == 0 {
-                        break SetupEvent::Refused;
-                    }
-                    match BoundSealer::bind(authority.clone(), host.clone()) {
-                        Ok(bound) => {
-                            break match Watcher::start(bound.clone(), wake.clone()) {
-                                Ok((watcher, events)) => SetupEvent::Ready {
-                                    root,
-                                    bound,
-                                    watcher,
-                                    events,
-                                },
-                                Err(_) => {
-                                    bound.retire();
-                                    SetupEvent::Refused
-                                },
-                            };
-                        },
-                        Err(_) => std::thread::sleep(Duration::from_millis(250)),
-                    }
-                };
-                if cancelled.load(Ordering::SeqCst) {
-                    return;
-                }
-                let _ = tx.send(event);
-                wake();
-            })?;
-        Ok((
-            Self {
-                stop,
-                thread: Some(thread),
-            },
-            rx,
-        ))
-    }
 }
 impl Drop for Setup {
     fn drop(&mut self) {

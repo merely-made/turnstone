@@ -176,11 +176,6 @@ impl Panel {
             .is_some_and(|(_, actions)| !actions.is_empty())
     }
 
-    pub(super) fn close(&mut self) {
-        self.open = false;
-        self.form = ActionForm::default();
-    }
-
     pub(super) fn finish(&mut self, notice: String) {
         self.form.close();
         self.form.status = notice;
