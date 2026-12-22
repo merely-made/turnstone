@@ -2,12 +2,16 @@ use super::*;
 use knot_document::DocumentCheckpointHooks;
 use knot_document::{KnotDocumentCheckpointBaselineV1, KnotDocumentCheckpointSourceV1};
 
+#[path = "checkpoint_history.rs"]
+mod checkpoint_history;
+
 pub(super) struct AuthoringCheckpoints {
     path: PathBuf,
     pub(super) hooks: Arc<crate::document_versions::Bridge>,
     pending: Option<(String, Option<Vec<u8>>)>,
     facet_acks: std::collections::VecDeque<(String, Option<Vec<u8>>)>,
     enrolled: bool,
+    relation: Option<crate::document_versions::relations::Choice>,
     history_generation: Option<u64>,
     #[cfg(feature = "peers")]
     pub(super) group: group_requests::GroupRequests,
@@ -15,6 +19,8 @@ pub(super) struct AuthoringCheckpoints {
 
 impl AuthoringCheckpoints {
     pub(super) fn initialize(&self, editor: &mut KnotEditor) -> Result<(), String> {
+        self.hooks
+            .vault_opened(&self.path, editor.saved_source().as_bytes())?;
         editor.initialize_saved_facets(self.hooks.initial_draft_facets(&self.path)?)
     }
 
@@ -27,13 +33,15 @@ impl AuthoringCheckpoints {
             return None;
         }
         let hooks = hub.checkpoint_hooks.lock().ok()?.clone()?;
-        let path = url::Url::parse(address).ok()?.to_file_path().ok()?;
+        let path = crate::document_versions::vault::place(address)
+            .or_else(|| url::Url::parse(address).ok()?.to_file_path().ok())?;
         Some(Self {
             path,
             hooks,
             pending: None,
             facet_acks: Default::default(),
             enrolled: false,
+            relation: None,
             history_generation: None,
             #[cfg(feature = "peers")]
             group: Default::default(),
@@ -85,6 +93,8 @@ impl KnotDocumentSession {
                 state.opened_version = None;
                 state.review = Default::default();
                 state.kept_versions = None;
+                state.earlier_histories.clear();
+                state.offered.clear();
                 state.checkpoint_status = Some("Version history is unavailable".into());
             });
             return true;
@@ -213,6 +223,7 @@ impl KnotDocumentSession {
     }
 
     pub(super) fn list_checkpoints(&mut self) {
+        let source = self.checkpoint_source();
         let Some(checkpoint) = &mut self.checkpoint else {
             return;
         };
@@ -223,7 +234,20 @@ impl KnotDocumentSession {
             return;
         }
         let generation = checkpoint.hooks.history_generation();
-        match checkpoint.hooks.versions(&checkpoint.path) {
+        let offered = source
+            .and_then(|source| checkpoint.hooks.offered_evidence(&checkpoint.path, source))
+            .unwrap_or_default();
+        let earlier = checkpoint
+            .hooks
+            .earlier_histories(&checkpoint.path)
+            .unwrap_or_default();
+        let lineage = checkpoint.hooks.lineage(&checkpoint.path).unwrap_or_default();
+        let exchanged = checkpoint.hooks.exchanged();
+        let versions = match checkpoint.hooks.versions(&checkpoint.path) {
+            Err(_) if !earlier.is_empty() => Ok(Vec::new()),
+            versions => versions,
+        };
+        match versions {
             Ok(versions)
                 if checkpoint.hooks.history_available()
                     && checkpoint.hooks.history_generation() == generation =>
@@ -233,6 +257,10 @@ impl KnotDocumentSession {
                     state.opened_version = None;
                     state.review = Default::default();
                     state.kept_versions = Some(versions);
+                    state.earlier_histories = earlier;
+                    state.lineage = lineage;
+                    state.exchanged = exchanged;
+                    state.offered = offered;
                 });
             },
             Ok(_) => self.runner.update(|state| {
@@ -241,6 +269,14 @@ impl KnotDocumentSession {
             Err(error) => self
                 .runner
                 .update(|state| state.checkpoint_status = Some(error)),
+        }
+    }
+
+    pub(crate) fn show_as(&mut self, node: uuid::Uuid) {
+        if let Some(checkpoint) = &mut self.checkpoint
+            && let Some(bridge) = checkpoint.hooks.at_showing(node)
+        {
+            checkpoint.hooks = Arc::new(bridge);
         }
     }
 
@@ -276,8 +312,16 @@ impl KnotDocumentSession {
         {
             return;
         }
-        let (comparison, guard) = self
-            .checkpoint_source()
+        let source = self.checkpoint_source();
+        let relations = source
+            .clone()
+            .and_then(|source| {
+                checkpoint
+                    .hooks
+                    .relation_differences(id, &checkpoint.path, source)
+            })
+            .unwrap_or_default();
+        let (comparison, guard) = source
             .and_then(|source| {
                 checkpoint
                     .hooks
@@ -288,6 +332,7 @@ impl KnotDocumentSession {
             self.runner.update(|state| {
                 state.review.kept_comparison = Some(comparison);
                 state.review.restore_guard = guard;
+                state.review.relations = relations;
                 state.review.export_review = None;
             });
         }

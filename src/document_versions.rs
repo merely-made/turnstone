@@ -8,7 +8,7 @@ use knot_document::{
 };
 use mere::{
     checkpoint::{Scope, Selection, Syntax},
-    dataset::IndexedDataset,
+    dataset::{IndexedDataset, View},
 };
 use muniment::DirectoryBackend;
 use pandect::document::{
@@ -29,14 +29,25 @@ mod comparison;
 mod disclosure;
 mod draft;
 mod effects;
+mod exchange;
+pub(crate) mod vault;
 #[cfg(feature = "peers")]
 pub(crate) mod group_route;
 mod journal;
+mod projection;
+pub(crate) mod relations;
+#[cfg(feature = "authoring")]
+pub(crate) mod signatures;
 #[cfg(feature = "authoring")]
 pub(crate) mod paired;
 #[cfg(test)]
 pub(crate) mod recovery_tests;
+#[cfg(test)]
+mod outcome_tests;
 use journal::Keys;
+use projection::Projection;
+pub(crate) use effects::Offered;
+pub(crate) use journal::continuity::Candidate;
 
 const LOCKED: &str = "Personal custody is locked";
 const PARTIAL: &str = "Saved, version not kept";
@@ -52,23 +63,18 @@ struct Inner {
     status: BTreeMap<PathBuf, String>,
     triggers: Triggers,
     accepted_facets: BTreeSet<Uuid>,
+    extra: BTreeMap<PathBuf, BTreeSet<String>>,
     reproject: bool,
+    nudge: Option<std::sync::mpsc::Sender<()>>,
+    exchange: Option<exchange::Exchange>,
     #[cfg(feature = "peers")]
     route: group_route::Route,
-}
-
-struct Projection {
-    session: Uuid,
-    revision: String,
-    index: IndexedDataset,
-    profiles: BTreeMap<Uuid, serde_json::Value>,
-    inherited: BTreeMap<Uuid, Option<serde_json::Value>>,
-    showings: BTreeMap<String, Vec<(Uuid, Option<String>)>>,
 }
 
 #[derive(Clone, Default)]
 pub(crate) struct Bridge(
     Arc<Mutex<Inner>>,
+    Option<Uuid>,
     #[cfg(feature = "authoring")] Arc<Mutex<Option<PathBuf>>>,
 );
 fn err(e: impl std::fmt::Display) -> String {
@@ -81,6 +87,13 @@ fn now() -> u64 {
         .as_millis() as u64
 }
 impl Bridge {
+    pub(crate) fn at_showing(&self, node: Uuid) -> Option<Self> {
+        (self.1 != Some(node)).then(|| {
+            let mut bridge = self.clone();
+            bridge.1 = Some(node);
+            bridge
+        })
+    }
     pub(crate) fn configure(&self, triggers: Triggers) {
         if let Ok(mut state) = self.0.lock() {
             state.triggers = triggers;
@@ -88,7 +101,7 @@ impl Bridge {
     }
     #[cfg(feature = "authoring")]
     pub(crate) fn set_evidence_root(&self, path: Option<PathBuf>) {
-        if let Ok(mut root) = self.1.lock() {
+        if let Ok(mut root) = self.2.lock() {
             *root = path
         }
     }
@@ -117,7 +130,11 @@ impl Bridge {
             ..Default::default()
         };
         drop(state);
-        self.schedule(keys, None, outstanding);
+        self.schedule(keys.clone(), None, outstanding);
+        // Tests drive exchanges directly and never reach the person's own resident.
+        if !cfg!(test) {
+            self.follow_devices(keys);
+        }
         Ok(())
     }
 
@@ -165,8 +182,9 @@ impl Bridge {
             inherited,
             showings,
             session,
-            revision: format!("{session}/{}", Uuid::new_v4()),
+            revision: Default::default(),
             index: IndexedDataset::for_graph(graph),
+            author: graph.write_author().asserter_iri(),
         });
     }
 
@@ -179,7 +197,7 @@ impl Bridge {
                 let jobs = if let Some(job) = request {
                     vec![job]
                 } else {
-                    match keys.recover(outstanding) {
+                    match keys.recover(outstanding, None) {
                         Ok(jobs) => jobs,
                         Err(e) => {
                             tracing::warn!(%e,"could not resume document history");
@@ -209,6 +227,7 @@ impl Bridge {
                         state.status.insert(path, label);
                     }
                 }
+                bridge.nudge();
             });
         if let Err(e) = result
             && let Some((_, path)) = on_failure
@@ -232,21 +251,19 @@ impl Bridge {
         let mut journal = keys.journal()?;
         let existing = journal.lookup(path)?;
         let document = existing.unwrap_or_else(Uuid::new_v4);
-        let (generation, parents) = journal.next(document)?;
-        #[cfg(feature = "authoring")]
-        let address = source.address.clone();
-        let mut source = source;
-        let effects = std::mem::take(&mut source.effects);
-        let (mut capture, expected, result) = graph.observe(&keys, document, generation, source)?;
-        effects::attach(&mut capture, &keys.settings.evidence, effects)?;
-        #[cfg(feature = "authoring")]
-        let capture = {
-            let mut capture = capture;
-            if let Some(root) = self.1.lock().map_err(err)?.as_deref() {
-                citations::attach(root, &address, &mut capture, &keys.settings.evidence)?;
-            }
-            capture
-        };
+        let (generation, mut parents) = journal.next(document)?;
+        if generation == 1
+            && let Some(origin) = journal.origin(path)?
+        {
+            parents = origin.heads;
+        }
+        let extra = (reason == Trigger::Manual)
+            .then(|| state.extra.get(path).cloned())
+            .flatten()
+            .unwrap_or_default();
+        let ((mut capture, expected, result), outputs) =
+            self.observe(graph, &journal, document, generation, source, Some(&extra))?;
+        effects::attach(&mut capture, &keys.settings.evidence, outputs, &extra)?;
         let id = Uuid::new_v4();
         let req = Request {
             id,
@@ -266,6 +283,9 @@ impl Bridge {
         {
             state.reservation_errors.insert(id, message);
         }
+        if reason == Trigger::Manual {
+            state.extra.remove(path);
+        }
         state.pending.insert(id, (path.to_owned(), reason));
         state
             .last_capture
@@ -274,101 +294,6 @@ impl Bridge {
         state.status.remove(path);
         drop(journal);
         Ok((id, keys))
-    }
-}
-
-impl Projection {
-    fn observe(
-        &self,
-        keys: &Keys,
-        document: Uuid,
-        generation: u64,
-        source: Snapshot,
-    ) -> Result<(pandect::document::Capture, Option<Hash>, Hash), String> {
-        let graph = self;
-        let address = source.address.clone();
-        let (showing, resource)=match graph.showings.get(&address).map(Vec::as_slice){
-            None|Some([])=>(document,address.clone()),
-            Some([(node,resource)])=>(*node,resource.clone().unwrap_or_else(||address.clone())),
-            _=>return Err("Several showings share this address. Select the document showing before keeping context.".into()),
-        };
-        let mut owned_facets = BTreeMap::new();
-        let profile = if source.draft_facets_dirty && source.draft_facets.is_none() {
-            graph
-                .inherited
-                .get(&document)
-                .map_or_else(|| graph.profiles.get(&showing), Option::as_ref)
-        } else {
-            graph.profiles.get(&showing)
-        };
-        if let Some(profile) = profile {
-            owned_facets.insert(
-                crate::content_classes::NOTE_DOCUMENT_FACET.to_string(),
-                pandect::document::Part {
-                    schema: schema("turnstone.note/v1"),
-                    bytes: serde_json::to_vec(profile).map_err(err)?,
-                },
-            );
-        }
-        if let Some(bytes) = source.draft_facets.as_deref() {
-            owned_facets = draft::decode(bytes, document)?;
-        }
-        let showing = format!("urn:uuid:{showing}");
-        let endpoints = [&address, &resource, &showing]
-            .into_iter()
-            .map(|name| {
-                oxrdf::NamedNode::new(name.clone())
-                    .map(Into::into)
-                    .map_err(err)
-            })
-            .collect::<Result<HashSet<_>, _>>()?;
-        let selection = Selection {
-            endpoints,
-            identity_predicates: HashSet::from([
-                oxrdf::NamedNode::new_unchecked(mere::SCHEMA_NAME),
-                oxrdf::NamedNode::new_unchecked(mere::RDFS_LABEL),
-            ]),
-        };
-        let domain = "turnstone.personal".to_string();
-        let scope = Scope {
-            domain: domain.clone(),
-            revision: graph.revision.clone(),
-            selection: address.clone(),
-            history: false,
-            vocabularies: BTreeSet::new(),
-        };
-        let context = selection.capture(&graph.index, scope, |_| keys.live())?;
-        let format = source.format.media_type();
-        let schema = schema(format);
-        let result = Hash::of(&source.working);
-        let (expected, baseline) = match source.baseline {
-            Base::NeverSaved => (None, Baseline::NeverSaved),
-            Base::SameAsWorking => (Some(result), Baseline::SameAsWorking),
-            Base::Distinct(base) => (
-                Some(Hash::of(&base)),
-                Baseline::Distinct(Source::single(schema, base)),
-            ),
-        };
-        let binding = Binding {
-            document,
-            domain,
-            generation,
-            format: format.into(),
-            showing,
-            resource,
-        };
-        let revision = Revision {
-            showing: Showing {
-                binding: binding.clone(),
-                instance: graph.session.to_string(),
-            },
-            baseline,
-            working: Source::single(schema, source.working),
-            owned_facets,
-            assets: BTreeMap::new(),
-        };
-        let capture = revision.with_context(context, keys.settings.evidence.revision.clone())?;
-        Ok((capture, expected, result))
     }
 }
 
@@ -499,7 +424,9 @@ impl DocumentCheckpointHooks for Bridge {
     }
     fn release_version(&self, id: &str) -> Result<(), String> {
         let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
-        keys.journal()?.release(Uuid::parse_str(id).map_err(err)?)
+        keys.journal()?.release(Uuid::parse_str(id).map_err(err)?)?;
+        self.nudge();
+        Ok(())
     }
     fn version_status(&self, path: &Path) -> Option<String> {
         self.0.lock().ok()?.status.get(path).cloned()
@@ -515,6 +442,32 @@ impl DocumentCheckpointHooks for Bridge {
 }
 
 impl Bridge {
+    pub(crate) fn earlier_histories(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<(Candidate, Vec<(String, String)>)>, String> {
+        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
+        let journal = keys.journal()?;
+        journal
+            .continuity(path)?
+            .into_iter()
+            .map(|c| {
+                let versions = journal.versions_of(c.document)?;
+                Ok((c, versions))
+            })
+            .collect()
+    }
+
+    pub(crate) fn settle_history(
+        &self,
+        path: &Path,
+        choice: Option<&Candidate>,
+    ) -> Result<(), String> {
+        let keys = self.0.lock().map_err(err)?.keys.clone().ok_or(LOCKED)?;
+        keys.journal()?.settle(path, choice)?;
+        Ok(())
+    }
+
     fn finish_history(&self, ticket: &str, written: bool) -> Result<String, String> {
         if ticket == "disabled" || ticket == "locked" {
             return Ok(if !written {
@@ -523,6 +476,13 @@ impl Bridge {
                 format!("{PARTIAL}: {LOCKED}")
             } else {
                 "Saved".into()
+            });
+        }
+        if let Some(reason) = ticket.strip_prefix("failed:") {
+            return Ok(if written {
+                format!("{PARTIAL}: {reason}")
+            } else {
+                "Save failed".into()
             });
         }
         let id = Uuid::parse_str(ticket).map_err(err)?;

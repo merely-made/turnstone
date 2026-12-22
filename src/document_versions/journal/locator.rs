@@ -1,31 +1,35 @@
 use super::*;
 
-const TABLE: &str = "bindings/files";
-const REVIEW: &str = "File identity changed. Review the binding before linking histories.";
-type Table = BTreeMap<PathBuf, Locator>;
+pub(super) const TABLE: &str = "bindings/files";
+pub(super) const DETACHED: &str = "bindings/detached";
+pub(super) const REVIEW: &str =
+    "Another program replaced this file. Open Version history to continue or separate its history.";
+pub(super) type Table = BTreeMap<PathBuf, Locator>;
 
-#[derive(Serialize, Deserialize)]
-struct Locator {
-    document: Uuid,
-    proof: Option<Proof>,
-    parent: Option<Origin>,
+#[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Locator {
+    pub document: Uuid,
+    pub proof: Option<Proof>,
+    pub parent: Option<Origin>,
+    #[serde(default)]
+    pub seen: Option<Hash>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
-struct Origin {
-    document: Uuid,
-    heads: BTreeSet<String>,
-    working: Hash,
+pub(in crate::document_versions) struct Origin {
+    pub document: Uuid,
+    pub heads: BTreeSet<String>,
+    pub working: Hash,
 }
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone)]
-struct Proof {
-    volume: u64,
-    index: u64,
-    birth: u128,
+pub(super) struct Proof {
+    pub volume: u64,
+    pub index: u64,
+    pub birth: u128,
 }
 
-fn proof(handle: &same_file::Handle) -> Result<Option<Proof>, String> {
+pub(super) fn proof(handle: &same_file::Handle) -> Result<Option<Proof>, String> {
     #[cfg(windows)]
     {
         let info = winapi_util::file::information(handle.as_file()).map_err(err)?;
@@ -94,6 +98,10 @@ fn resolve(
     Ok(found)
 }
 
+pub(super) fn seen(path: &Path) -> Result<Hash, String> {
+    Hash::from_reader(std::fs::File::open(path).map_err(err)?).map_err(err)
+}
+
 impl Journal<'_> {
     pub(in crate::document_versions) fn saved_copy(
         &mut self,
@@ -103,7 +111,9 @@ impl Journal<'_> {
     ) -> Result<(), String> {
         let copy = same_file::Handle::from_path(destination).map_err(err)?;
         let digest = Hash::of(&source.working);
-        if same_file::is_same_file(original, destination).map_err(err)?
+        let same = vault::identity(original).is_none()
+            && same_file::is_same_file(original, destination).map_err(err)?;
+        if same
             || Hash::from_reader(std::fs::File::open(destination).map_err(err)?).map_err(err)?
                 != digest
             || self.lookup(destination)?.is_some()
@@ -127,6 +137,7 @@ impl Journal<'_> {
                     heads,
                     working: digest,
                 }),
+                seen: Some(digest),
             },
         );
         self.write(TABLE, &table)?;
@@ -134,6 +145,9 @@ impl Journal<'_> {
         Ok(())
     }
     pub(in crate::document_versions) fn lookup(&self, path: &Path) -> Result<Option<Uuid>, String> {
+        if let Some(document) = vault::identity(path) {
+            return Ok(Some(document));
+        }
         let table: Table = self.read(TABLE)?.unwrap_or_default();
         if !path.try_exists().map_err(err)? {
             return Ok(table.get(path).map(|entry| entry.document));
@@ -147,8 +161,16 @@ impl Journal<'_> {
         document: Uuid,
         owner_save: bool,
     ) -> Result<(), String> {
+        if let Some(named) = vault::identity(path) {
+            return if named == document { Ok(()) } else { Err(REVIEW.into()) };
+        }
         let mut table: Table = self.read(TABLE)?.unwrap_or_default();
         let handle = same_file::Handle::from_path(path).map_err(err)?;
+        let known = table.values().find(|l| l.document == document);
+        let parent = match known {
+            Some(locator) => locator.parent.clone(),
+            None => self.origin(path)?,
+        };
         if owner_save {
             if table.get(path).is_none_or(|l| l.document != document) {
                 return Err(REVIEW.into());
@@ -161,14 +183,13 @@ impl Journal<'_> {
         let locator = Locator {
             document,
             proof: proof(&handle)?,
-            parent: table
-                .values()
-                .find(|l| l.document == document)
-                .and_then(|l| l.parent.clone()),
+            parent,
+            seen: Some(seen(path)?),
         };
         table.retain(|_, l| l.document != document);
         table.insert(path.to_owned(), locator);
         self.write(TABLE, &table)?;
+        self.enrolled(path)?;
         self.storage.handles.retain(|p, _| table.contains_key(p));
         self.storage.handles.insert(path.to_owned(), handle);
         Ok(())
@@ -192,6 +213,7 @@ mod tests {
                 document,
                 proof: proof(&handle).unwrap(),
                 parent: None,
+                seen: None,
             },
         )]);
         std::fs::rename(&file, &moved).unwrap();

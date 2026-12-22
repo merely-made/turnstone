@@ -1,26 +1,17 @@
+use super::effects::Outputs;
 use super::*;
-use pandect::document::{Capture, Evidence, Kind, Part, Profile};
+use pandect::document::{Capture, Evidence, Kind, Part};
 use std::io::Read;
 
-pub(super) fn attach(
-    root: &Path,
-    address: &str,
-    c: &mut Capture,
-    profile: &Profile,
-) -> Result<(), String> {
-    let selected =
-        profile.include.contains(&Kind::Resolution) || profile.selected.contains(&Kind::Resolution);
-    if !selected || profile.exclude.contains(&Kind::Resolution) {
-        return Ok(());
-    }
+pub(super) fn gather(root: &Path, address: &str, c: &Capture) -> Result<Outputs, String> {
+    let mut records = Outputs::new();
     let source = &c.working.parts[&c.working.entry].bytes;
     let Ok(text) = std::str::from_utf8(source) else {
-        return Ok(());
+        return Ok(records);
     };
     let index = knot::KnotClipCitationIndex::new(root);
     let citations = index.citations(address, text)?;
     let digest = c.working.digest()?;
-    let mut records = BTreeMap::new();
     let mut remaining = eidetic::bundle::BundleLimits::default().max_bytes;
     for (i, resolution) in citations.into_iter().enumerate() {
         let mut inputs = BTreeMap::new();
@@ -61,7 +52,5 @@ pub(super) fn attach(
         };
         records.insert(format!("citation/{i}"), (Kind::Resolution, Some(result)));
     }
-    c.evidence
-        .extend(profile.select(records, &BTreeSet::new())?);
-    Ok(())
+    Ok(records)
 }

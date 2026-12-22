@@ -16,8 +16,8 @@ impl Bridge {
         let document = journal.lookup(path)?.ok_or("Missing document binding")?;
         let (generation, _) = journal.next(document)?;
         let facets = source.draft_facets.clone();
-        let (live, base, working) = graph.observe(keys, document, generation, source)?;
-        let disk = draft::disk_digest(path)?;
+        let (live, base, working) = graph.observe(keys, self.1, document, generation, source)?;
+        let disk = vault::saved(path, base)?;
         let diff = version.compare(&live, disk)?;
         let ticket = draft::ticket(keys, id, &diff.expected, facets.as_deref())?;
         let kept = version.capture();

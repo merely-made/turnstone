@@ -34,6 +34,7 @@ pub enum RelationshipEdit {
     Add {
         source: RelationshipSource,
         member: Uuid,
+        incoming: bool,
         predicate: TermId,
     },
     Change {
@@ -221,7 +222,12 @@ impl App {
                 return false;
             };
             let (assertion, predicate) = match edit {
-                RelationshipEdit::Add { predicate, .. } => {
+                RelationshipEdit::Add {
+                    predicate,
+                    incoming,
+                    ..
+                } => {
+                    let (from, to) = if incoming { (to, from) } else { (from, to) };
                     return EDITABLE_RELATIONS.contains(&predicate)
                         && kernel::graph::apply::assert_relation(
                             graph,
@@ -367,6 +373,7 @@ mod tests {
                 !app.update(Action::EditRelationship(RelationshipEdit::Add {
                     source,
                     member,
+                    incoming: false,
                     predicate
                 }))
                 .contains(&Effect::SaveSession)
@@ -377,6 +384,7 @@ mod tests {
                 app.update(Action::EditRelationship(RelationshipEdit::Add {
                     source,
                     member,
+                    incoming: false,
                     predicate
                 }))
                 .contains(&Effect::SaveSession)

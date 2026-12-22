@@ -66,6 +66,8 @@ impl Shell {
             node,
             pelt_core::PeltContent::from_controller(controller, route),
         );
+        #[cfg(feature = "authoring")]
+        self.bind_document_showing(node);
         for url in subresources.into_iter().flatten() {
             if self.pending_fetches.note_subresource(&url, node) {
                 self.fetch_handle

@@ -3,6 +3,8 @@ use super::*;
 #[path = "citation_view.rs"]
 mod citation_view;
 pub(super) use citation_view::CitationSelection;
+#[path = "history_view.rs"]
+mod history_view;
 
 pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
     if let Some((id, label, source, context)) = &state.opened_version {
@@ -19,6 +21,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
         };
         let confirm_target = id.clone();
         let comparison_target = id.clone();
+        let branch_target = id.clone();
         return Box::new(
             el(
                 "section",
@@ -60,6 +63,15 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                                     });
                                 },
                             ),
+                            button(
+                                "Edit from here",
+                                move |state: &mut AuthoringState, _: PointerClick| {
+                                    state.requests.push(AuthoringRequest::EditFrom {
+                                        id: branch_target.clone(),
+                                    });
+                                },
+                            )
+                            .attr("class", "knot-edit-from"),
                             state.review.restore_guard.as_ref().map(|_| {
                                 button(
                                     "Restore to draft",
@@ -126,6 +138,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
                             .attr("aria-label", "Comparison with live document")
                             .attr("aria-live", "polite")
                     }),
+                    history_view::relations(state),
                     el("div", "Kept source").attr("class", "knot-heading"),
                     el("pre", String::from_utf8_lossy(source).into_owned())
                         .attr("aria-label", "Kept document source"),
@@ -341,34 +354,7 @@ pub(super) fn authoring_view(state: &AuthoringState) -> AuthoringView {
             .attr("data-intent-result", receipt.result_word())
     });
     let citations = citation_view::view(state);
-    let versions = state.kept_versions.as_ref().map(|entries| {
-        let rows: Vec<AuthoringView> = entries
-            .iter()
-            .map(|(id, label)| {
-                let request = AuthoringRequest::OpenVersion {
-                    id: id.clone(),
-                    label: label.clone(),
-                };
-                Box::new(button(
-                    format!("Open kept version: {label}"),
-                    move |state: &mut AuthoringState, _: PointerClick| {
-                        state.requests.push(request.clone());
-                    },
-                )) as AuthoringView
-            })
-            .collect();
-        el(
-            "div",
-            (
-                entries.is_empty().then(|| el("div", "No kept versions")),
-                rows,
-                button(
-                    "Close version history",
-                    |state: &mut AuthoringState, _: PointerClick| state.kept_versions = None,
-                ),
-            ),
-        )
-    });
+    let versions = history_view::view(state);
     let editor = el::<_, AuthoringState, ()>("div", field)
         .attr("class", "knot-editor-wrap")
         .attr("data-knot-source", "");

@@ -98,6 +98,7 @@ mod kept_signature;
 mod document_versions;
 #[cfg(feature = "authoring")]
 mod document_review;
+mod resident_route;
 pub mod knot_document_surface;
 #[cfg(feature = "authoring")]
 mod knot_saved_citations;

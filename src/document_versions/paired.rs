@@ -59,6 +59,7 @@ pub(crate) fn petition(
 fn observed(
     keys: &Keys,
     graph: &Projection,
+    tile: Option<Uuid>,
     log: &journal::Journal<'_>,
     path: &Path,
     live: Snapshot,
@@ -68,8 +69,8 @@ fn observed(
         .ok_or("this file has no retained document identity")?;
     let (generation, _) = log.next(document)?;
     let saved_facets = live.saved_facets.as_deref().map(Hash::of);
-    let (capture, saved, working) = graph.observe(keys, document, generation, live)?;
-    let disk = draft::disk_digest(path)?;
+    let (capture, saved, working) = graph.observe(keys, tile, document, generation, live)?;
+    let disk = vault::saved(path, saved)?;
     let basis = eidetic::pack::to_canonical(&(
         "turnstone.paired-draft/v1",
         &capture.binding,
@@ -99,7 +100,7 @@ pub(crate) fn grant(
     let graph = state.graph.as_ref().ok_or("Document graph unavailable")?;
     let mut log = keys.journal()?;
     log.bind_edit(path)?;
-    let (capture, revision, _) = observed(keys, graph, &log, path, live)?;
+    let (capture, revision, _) = observed(keys, graph, bridge.1, &log, path, live)?;
     let offer = GrantOffer {
         id: Uuid::new_v4(),
         audience: audience.0,
@@ -202,7 +203,7 @@ pub(crate) fn compare(
     let graph = state.graph.as_ref().ok_or("Document graph unavailable")?;
     let prior_facets = live.draft_facets.clone();
     let source = String::from_utf8(live.working.clone()).map_err(err)?;
-    let (capture, revision, _) = observed(keys, graph, &log, path, live)?;
+    let (capture, revision, _) = observed(keys, graph, bridge.1, &log, path, live)?;
     check_grant(&log, proposal, revision, audience, local)?;
     let (_, changed_facets) =
         prepare_draft(&proposal.draft_edit()?, &capture, prior_facets.clone())?;
@@ -276,7 +277,7 @@ pub(crate) fn apply(
     let (decision, _) = selected_decision(review, local)?;
     let graph = state.graph.as_ref().ok_or("Document graph unavailable")?;
     let override_bytes = live.draft_facets.clone();
-    let (current, revision, disk) = observed(keys, graph, &log, path, live)?;
+    let (current, revision, disk) = observed(keys, graph, bridge.1, &log, path, live)?;
     check_grant(&log, proposal, revision, audience, local)?;
     let draft = prepare_draft(&edit, &current, override_bytes)?;
     let mut application = if let Some(mut prior) = prior {
@@ -310,7 +311,7 @@ pub(crate) fn apply(
     if !keys.live() {
         return Err(LOCKED.into());
     }
-    if draft::disk_digest(path)? != disk {
+    if vault::saved(path, disk)? != disk {
         return Err("the file changed while preparing the proposed edit".into());
     }
     let (text, facets) = application.draft.clone();

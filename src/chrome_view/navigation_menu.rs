@@ -78,6 +78,7 @@ fn relationship_editor_rows(state: &ChromeState, page_size: usize) -> Vec<Chrome
                                 RelationshipEdit::Add {
                                     source,
                                     member,
+                                    incoming: false,
                                     predicate,
                                 },
                                 state,

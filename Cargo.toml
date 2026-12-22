@@ -159,6 +159,7 @@ image = { version = "0.25", default-features = false, features = ["avif", "bmp",
 base64 = "0.23"
 wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+percent-encoding = "2"
 same-file = "1"
 ed25519-dalek = { version = "3", default-features = false }
 incipit = { workspace = true, features = ["view", "graph"] }

@@ -1,6 +1,9 @@
 use super::*;
+mod branch;
+pub(crate) mod continuity;
 mod facets;
 mod locator;
+mod received;
 mod release;
 use identity::IdentityProvider;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -21,8 +24,8 @@ struct Storage {
 }
 
 #[derive(Serialize, Deserialize)]
-struct Signed {
-    event: Retained,
+pub(in crate::document_versions) struct Signed {
+    pub event: Retained,
     signature: Vec<u8>,
 }
 #[derive(Serialize, Deserialize)]
@@ -147,7 +150,12 @@ impl Keys {
         let mut db = &log.storage.db;
         block_on(self.owner(&mut db).requests())
     }
-    pub fn recover(&self, outstanding: Vec<Uuid>) -> Result<Vec<(Uuid, PathBuf)>, String> {
+    /// `answered` limits the pass to one vault document whose saved state is now known.
+    pub fn recover(
+        &self,
+        outstanding: Vec<Uuid>,
+        answered: Option<(&Path, Hash)>,
+    ) -> Result<Vec<(Uuid, PathBuf)>, String> {
         let log = self.journal()?;
         let mut db = &log.storage.db;
         let mut owner = self.owner(&mut db);
@@ -156,6 +164,9 @@ impl Keys {
             let Some(intent) = log.read::<Pending>(&format!("paths/{id}"))? else {
                 continue;
             };
+            if answered.is_some_and(|(place, _)| place != intent.path) {
+                continue;
+            }
             let mut state = block_on(owner.status(id))?;
             if state == State::Cancelled {
                 block_on(owner.written(id, false))?;
@@ -174,9 +185,12 @@ impl Keys {
                     tracing::warn!(%id,"document lineage needs review before save recovery");
                     continue;
                 }
-                let observed = match std::fs::File::open(&intent.path) {
-                    Ok(file) => Some(Hash::from_reader(file).map_err(err)?),
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                let observed = match draft::disk_digest(&intent.path) {
+                    _ if vault::identity(&intent.path).is_some() => match answered {
+                        Some((_, saved)) => Some(saved),
+                        None => continue,
+                    },
+                    Ok(observed) => observed,
                     Err(e) => {
                         tracing::warn!(%e,"cannot reconcile document");
                         continue;
@@ -242,6 +256,7 @@ impl Keys {
                 "knot.evaluation-result/v1",
                 "knot.include-result/v1",
                 "knot.clip-resolution/v1",
+                "turnstone.signature-check/v1",
             ]
             .iter()
             .any(|name| schema(name) == output.schema)
@@ -256,7 +271,10 @@ impl Keys {
 }
 
 impl Journal<'_> {
-    pub(super) fn read<T: DeserializeOwned>(&self, k: &str) -> Result<Option<T>, String> {
+    pub fn keys(&self) -> &Keys {
+        self.keys
+    }
+    pub(in crate::document_versions) fn read<T: DeserializeOwned>(&self, k: &str) -> Result<Option<T>, String> {
         let db =
             sporran::WalletSealedBackend::with_sealer(&self.storage.db, self.keys.bound.clone());
         block_on(db.get(k))
@@ -264,7 +282,7 @@ impl Journal<'_> {
             .map(|bytes| serde_json::from_slice(&bytes).map_err(err))
             .transpose()
     }
-    pub(super) fn write(&self, k: &str, value: &impl Serialize) -> Result<(), String> {
+    pub(in crate::document_versions) fn write(&self, k: &str, value: &impl Serialize) -> Result<(), String> {
         if !self.keys.live() {
             return Err(LOCKED.into());
         }
@@ -322,7 +340,7 @@ impl Journal<'_> {
         self.write(&format!("generations/{document}"), &generation)?;
         self.associate(path, document, false)
     }
-    fn verified(&self, id: Uuid) -> Result<Option<Signed>, String> {
+    pub(in crate::document_versions) fn verified(&self, id: Uuid) -> Result<Option<Signed>, String> {
         let Some(s) = self.read::<Signed>(&format!("events/{id}"))? else {
             return Ok(None);
         };
@@ -345,9 +363,12 @@ impl Journal<'_> {
         Ok(Some(s))
     }
     pub fn versions(&self, path: &Path) -> Result<Vec<(String, String)>, String> {
-        let Some(document) = self.lookup(path)? else {
-            return Ok(vec![]);
-        };
+        match self.lookup(path)? {
+            Some(document) => self.versions_of(document),
+            None => Ok(vec![]),
+        }
+    }
+    pub fn versions_of(&self, document: Uuid) -> Result<Vec<(String, String)>, String> {
         let mut entries = Vec::new();
         let mut db = &self.storage.db;
         let owner = self.keys.owner(&mut db);
@@ -409,7 +430,9 @@ impl Admission for Gate<'_, '_> {
         }
         let key = format!("heads/{}", event.binding.document);
         let mut heads = j.read::<BTreeSet<String>>(&key)?.unwrap_or_default();
-        for parent in &event.request.parents {
+        // A first version's parents belong to the document it was branched or copied from.
+        let own = event.binding.generation > 1;
+        for parent in event.request.parents.iter().filter(|_| own) {
             j.write(&format!("superseded/{parent}"), &true)?;
             heads.remove(parent);
         }

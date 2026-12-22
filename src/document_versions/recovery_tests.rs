@@ -20,7 +20,6 @@ impl BindingAuthority for Epoch {
         true
     }
 }
-#[cfg(feature = "authoring")]
 pub(crate) fn connected_bridge(dir: &Path) -> Bridge {
     connect(dir).0
 }
@@ -43,6 +42,19 @@ pub(super) fn connect_as(dir: &Path, seed: [u8; 32]) -> (Bridge, Keys) {
     bridge.0.lock().unwrap().keys = Some(keys.clone());
     bridge.project(Uuid::new_v4(), &kernel::graph::Graph::new());
     (bridge, keys)
+}
+
+pub(super) fn plain(path: &Path, working: &[u8]) -> Snapshot {
+    Snapshot {
+        draft_facets: None,
+        saved_facets: None,
+        draft_facets_dirty: false,
+        address: url::Url::from_file_path(path).unwrap().to_string(),
+        format: knot_document::DocumentFormat::Markdown,
+        working: working.to_vec(),
+        baseline: Base::SameAsWorking,
+        effects: Default::default(),
+    }
 }
 
 #[test]

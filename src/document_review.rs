@@ -1,11 +1,6 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD as PACKET};
-use chirograph::{
-    CarrierRequestBody, CarrierResponseBody, IntentInvocation, IntentResult, PortableCardV1,
-    ProjectionRequest,
-};
+use crate::resident_route::ResidentRoute;
 use eidetic::Hash;
-use graphshell_door::projection::AppBrokerClient;
-use ostiary::app_admission::{AppId, AppRouteId};
 use pandect::document::review::{
     Applied, Proposal,
     paired::{self, Command, GrantOffer, LIST_SCHEMA, Listing, ROUTE, SESSION},
@@ -21,102 +16,32 @@ const REFRESH: Duration = Duration::from_secs(3);
 pub(crate) const GRANT_PACKET: &str = "review-grant-v1";
 pub(crate) const PROPOSAL_PACKET: &str = "review-proposal-v1";
 
-pub(crate) struct Client {
-    client: AppBrokerClient,
-    projection: ProjectionRequest,
-    observed: Option<(scenotime::SceneEpoch, scenotime::Revision)>,
-}
+pub(crate) struct Client(ResidentRoute);
 
 impl Client {
     pub(crate) async fn connect() -> Result<Self, String> {
-        let mut client = AppBrokerClient::open_declared_route(
-            AppId::new(crate::identity::CUSTODY_APP),
-            AppRouteId::new(ROUTE).map_err(err)?,
-            crate::identity::app_declaration(),
-        )
-        .await
-        .map_err(err)?;
-        let opened = client.open_session().await.map_err(err)?;
-        let projection = opened
-            .descriptor
-            .projections
-            .into_iter()
-            .find(|p| p.request.session.0 == SESSION)
-            .ok_or("the resident did not offer private document review")?
-            .request;
-        Ok(Self {
-            client,
-            projection,
-            observed: None,
-        })
+        ResidentRoute::connect(ROUTE, SESSION).await.map(Self)
     }
 
     pub(crate) async fn read(&mut self) -> Result<Listing, String> {
-        let snapshot = self
-            .client
-            .snapshot(self.projection.clone())
-            .await
-            .map_err(err)?;
-        let offer = snapshot
-            .presentation
-            .offers
-            .values()
-            .flatten()
-            .next()
-            .ok_or("review list unavailable")?;
-        let card = self
-            .client
-            .resource(snapshot.session.clone(), offer.resource)
-            .await
-            .map_err(err)?;
-        let card: PortableCardV1 = serde_json::from_slice(&card).map_err(err)?;
-        let mut media = card.media.into_iter();
-        let header = media.next().ok_or("review list did not name its owner")?;
-        let bytes = self
-            .client
-            .resource(snapshot.session.clone(), header)
-            .await
-            .map_err(err)?;
-        let (schema, audience, local): (String, [u8; 32], _) = paired::unpack(&bytes)?;
+        let mut records = self.0.records().await?.into_iter();
+        let header = records.next().ok_or("review list did not name its owner")?;
+        let (schema, audience, local): (String, [u8; 32], _) = paired::unpack(&header)?;
         if schema != LIST_SCHEMA {
             return Err("unsupported review list".into());
         }
-        let mut reviews = Vec::new();
-        for resource in media {
-            let bytes = self
-                .client
-                .resource(snapshot.session.clone(), resource)
-                .await
-                .map_err(err)?;
-            reviews.push(paired::unpack(&bytes)?);
-        }
-        self.observed = Some((snapshot.scene.epoch, snapshot.scene.revision));
         Ok(Listing {
             audience,
             local,
-            reviews,
+            reviews: records
+                .map(|bytes| paired::unpack(&bytes))
+                .collect::<Result<_, _>>()?,
         })
     }
 
     pub(crate) async fn command(&mut self, command: Command) -> Result<(), String> {
-        let (epoch, revision) = self.observed.ok_or("open the review list first")?;
-        let reply = self
-            .client
-            .request_body(CarrierRequestBody::Intent(IntentInvocation {
-                session: self.projection.session.clone(),
-                target: sceno::InstanceId(0),
-                observed_epoch: epoch,
-                observed_revision: revision,
-                intent: paired::COMMAND.into(),
-                payload: paired::pack(&(paired::COMMAND, command))?,
-            }))
-            .await
-            .map_err(err)?;
-        match reply {
-            CarrierResponseBody::Intent(IntentResult::Accepted) => Ok(()),
-            CarrierResponseBody::Intent(IntentResult::Rejected { reason }) => Err(reason),
-            _ => Err("the resident did not confirm the review action".into()),
-        }
+        let payload = paired::pack(&(paired::COMMAND, command))?;
+        self.0.act(paired::COMMAND, payload).await
     }
 }
 

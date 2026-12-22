@@ -81,12 +81,58 @@ impl Shell {
     }
 
     #[cfg(feature = "authoring")]
+    pub(super) fn bind_document_showing(&mut self, node: uuid::Uuid) {
+        if let Some(session) = self.document_session(node) {
+            session.show_as(node);
+        }
+    }
+
+    #[cfg(feature = "authoring")]
+    fn document_session(
+        &mut self,
+        node: uuid::Uuid,
+    ) -> Option<&mut crate::knot_authoring::KnotDocumentSession> {
+        self.content_sessions
+            .session_mut(&node)?
+            .as_any()
+            .downcast_mut()
+    }
+
+    /// Carries out one relationship choice confirmed in a document's version history.
+    #[cfg(feature = "authoring")]
+    fn apply_document_relation(&mut self, node: uuid::Uuid) {
+        let Some(choice) = self
+            .document_session(node)
+            .and_then(|session| session.take_relation())
+        else {
+            return;
+        };
+        let source = self
+            .app
+            .pane_or_unique_member_graph(node)
+            .and_then(|graph| self.app.focused_relationship_source(graph, node));
+        let changed = source.is_some_and(|source| {
+            let before = self.app.editable_relationship_assertions(source);
+            self.act(crate::action::Action::EditRelationship(choice.edit(source)));
+            self.app
+                .document_versions
+                .project(*self.app.session_id.as_uuid(), self.app.graph_runtimes.graph());
+            before != self.app.editable_relationship_assertions(source)
+        });
+        if let Some(session) = self.document_session(node) {
+            session.relation_changed(changed);
+        }
+    }
+
+    #[cfg(feature = "authoring")]
     fn poll_local_document_versions(&mut self) {
         use crate::knot_authoring::KnotDocumentSession;
 
         let nodes: Vec<_> = self.content_sessions.iter().map(|(node, _)| *node).collect();
         let mut changed = false;
         for node in nodes {
+            self.bind_document_showing(node);
+            self.apply_document_relation(node);
             let redraw = self
                 .content_sessions
                 .session_mut(&node)

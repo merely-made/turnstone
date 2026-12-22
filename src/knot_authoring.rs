@@ -219,6 +219,20 @@ enum AuthoringRequest {
     Save,
     KeepVersion,
     ListVersions,
+    SettleHistory {
+        earlier: Option<usize>,
+    },
+    ChooseEvidence {
+        id: String,
+        keep: bool,
+    },
+    ChangeRelation {
+        version: String,
+        index: usize,
+    },
+    EditFrom {
+        id: String,
+    },
     OpenVersion {
         id: String,
         label: String,
@@ -251,6 +265,7 @@ enum AuthoringRequest {
 struct HistoryReview {
     kept_comparison: Option<String>,
     restore_guard: Option<String>,
+    relations: Vec<crate::document_versions::relations::Difference>,
     export_review: Option<(&'static str, String, String)>,
 }
 
@@ -269,6 +284,13 @@ struct AuthoringState {
     checkpoint_can_release: bool,
     checkpoint_status: Option<String>,
     kept_versions: Option<Vec<(String, String)>>,
+    earlier_histories: Vec<(
+        crate::document_versions::Candidate,
+        Vec<(String, String)>,
+    )>,
+    lineage: Vec<String>,
+    exchanged: Option<String>,
+    offered: Vec<crate::document_versions::Offered>,
     opened_version: Option<(String, String, Vec<u8>, String)>,
     review: HistoryReview,
     petitions: crate::document_review::Panel,

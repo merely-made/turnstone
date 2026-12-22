@@ -1,16 +1,7 @@
 use super::*;
 use eidetic::custody::holds;
 use pandect::document::policy::{Claim, Thinning};
-
-#[derive(Serialize, Deserialize)]
-pub(super) struct Released {
-    request: Uuid,
-    retained: Hash,
-    signature: Vec<u8>,
-}
-fn message(claim: Hash) -> Result<Vec<u8>, String> {
-    eidetic::pack::to_canonical(&("mere.release/v1", claim)).map_err(err)
-}
+pub(super) use pandect::document::history::Released;
 
 impl Journal<'_> {
     pub(in crate::document_versions) fn release(&self, id: Uuid) -> Result<(), String> {
@@ -24,7 +15,7 @@ impl Journal<'_> {
             let (_, sig) = self
                 .keys
                 .root
-                .sign_derived(SALT, &message(retained)?)
+                .sign_derived(SALT, &Released::message(retained)?)
                 .map_err(err)?;
             self.write(
                 &format!("release/{id}"),
@@ -44,7 +35,7 @@ impl Journal<'_> {
             self.keys.scope(),
             event.request.claimant,
             retained,
-            Hash::of(&message(retained)?),
+            Hash::of(&Released::message(retained)?),
         ))
         .map_err(err)?;
         block_on(holds::collect_released(
@@ -74,7 +65,7 @@ impl Journal<'_> {
             .to_bytes();
         let key = ed25519_dalek::VerifyingKey::from_bytes(&key).map_err(err)?;
         let sig = ed25519_dalek::Signature::from_slice(&release.signature).map_err(err)?;
-        let bytes = message(release.retained)?;
+        let bytes = Released::message(release.retained)?;
         key.verify_strict(&bytes, &sig).map_err(err)?;
         Ok(true)
     }

@@ -64,6 +64,8 @@ pub(crate) struct Report {
     pub issuer: Option<String>,
     pub evidence: String,
     pub remembered: bool,
+    #[cfg(feature = "authoring")]
+    pub receipt: Option<crate::document_versions::signatures::Receipt>,
 }
 
 pub(crate) enum Failure {
@@ -188,6 +190,23 @@ impl Request {
                 "Profile custody changed during the signature check.".into(),
             ));
         }
+        #[cfg(feature = "authoring")]
+        {
+            report.receipt = Some(crate::document_versions::signatures::Receipt {
+                page: eidetic::Hash::of(document.body.as_bytes()),
+                address: address.to_string(),
+                block: self.target.order,
+                controller: report.controller.clone(),
+                controller_document: controller.json.clone(),
+                method: report.method.clone(),
+                issuer: report.issuer.clone(),
+                contexts: serde_json::to_value(contexts).map_err(|e| e.to_string())?,
+                checked_at_ms: std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64,
+            });
+        }
         let context_revision = cache.revision().to_hex();
         let selected = SelectedInputs {
             controller,
@@ -265,6 +284,8 @@ fn check(
         issuer,
         evidence: String::new(),
         remembered: false,
+        #[cfg(feature = "authoring")]
+        receipt: None,
     })
 }
 

@@ -140,6 +140,14 @@ impl Shell {
     }
 
     pub(in crate::shell) fn accept_kept_signature(&mut self, mut reply: Reply) {
+        #[cfg(feature = "authoring")]
+        if self.app.source_capture_generation == reply.generation
+            && let Ok(report) = &reply.result
+            && let Some(receipt) = &report.receipt
+            && let Err(error) = self.app.document_versions.signature_checked(receipt)
+        {
+            tracing::warn!(%error, "signature check not kept for citing documents");
+        }
         if self.app.source_capture_generation != reply.generation
             || !self
                 .app

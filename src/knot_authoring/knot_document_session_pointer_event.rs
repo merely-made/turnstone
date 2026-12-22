@@ -106,6 +106,16 @@ impl KnotDocumentSession {
                 AuthoringRequest::GroupVersion(action) => self.request_group_version(action),
                 AuthoringRequest::KeepVersion => self.keep_checkpoint("manual"),
                 AuthoringRequest::ListVersions => self.list_checkpoints(),
+                AuthoringRequest::SettleHistory { earlier } => self.settle_history(earlier),
+                AuthoringRequest::ChooseEvidence { id, keep } => self.choose_evidence(&id, keep),
+                AuthoringRequest::ChangeRelation { version, index } => {
+                    self.change_relation(&version, index);
+                },
+                AuthoringRequest::EditFrom { id } => {
+                    if let Some(address) = self.edit_from_checkpoint(&id) {
+                        navigation = Some(address);
+                    }
+                },
                 AuthoringRequest::OpenVersion { id, label } => self.open_checkpoint(&id, label),
                 AuthoringRequest::CompareVersion { id } => self.compare_checkpoint(&id),
                 AuthoringRequest::RestoreVersion { id } => self.restore_checkpoint(&id),
@@ -173,6 +183,10 @@ impl KnotDocumentSession {
                 .is_some_and(|checkpoint| checkpoint.can_release()),
             checkpoint_status,
             kept_versions: None,
+            earlier_histories: Vec::new(),
+            lineage: Vec::new(),
+            exchanged: None,
+            offered: Vec::new(),
             opened_version: None,
             review: Default::default(),
             petitions: Default::default(),

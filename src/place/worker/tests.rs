@@ -60,13 +60,13 @@ mod founder_for;
 use founder_for::founder_for;
 #[path = "tests/place_rules.rs"]
 mod place_rules;
-pub(crate) use place_rules::place_rules;
+pub(crate) use self::place_rules::place_rules;
 #[path = "tests/founder_signing_key.rs"]
 mod founder_signing_key;
-pub(crate) use founder_signing_key::founder_signing_key;
+pub(crate) use self::founder_signing_key::founder_signing_key;
 #[path = "tests/place_delegation.rs"]
 mod place_delegation;
-pub(crate) use place_delegation::place_delegation;
+pub(crate) use self::place_delegation::place_delegation;
 #[path = "tests/revoke_place_delegation.rs"]
 mod revoke_place_delegation;
 use revoke_place_delegation::revoke_place_delegation;
@@ -87,7 +87,7 @@ mod real_invitation;
 use real_invitation::real_invitation;
 #[path = "tests/inline_artifact.rs"]
 mod inline_artifact;
-use inline_artifact::inline_artifact;
+use self::inline_artifact::inline_artifact;
 #[path = "tests/matched_case.rs"]
 mod matched_case;
 use matched_case::matched_case;

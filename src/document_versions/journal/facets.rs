@@ -85,7 +85,7 @@ impl Journal<'_> {
         }
         if table.heads.get(&edit.document).map(|h| h.edit.id) != edit.parent
             || edit.author != self.keys.author()
-            || draft::disk_digest(&edit.path)? != Some(edit.result)
+            || vault::saved(&edit.path, Some(edit.result))? != Some(edit.result)
         {
             self.write(TABLE, &table)?;
             return Err(STALE.into());
@@ -112,12 +112,30 @@ impl Keys {
         let mut log = self.journal()?;
         let table = log.ledger()?;
         for (id, edit) in table.prepared {
+            if vault::identity(&edit.path).is_some() {
+                continue;
+            }
             let committed = edit.before != Some(edit.result)
                 && log
                     .lookup(&edit.path)
                     .is_ok_and(|doc| doc == Some(edit.document))
                 && draft::disk_digest(&edit.path)? == Some(edit.result);
             log.finish_owned(id, committed)?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::document_versions) fn settle_owned(
+        &self,
+        place: &Path,
+        saved: Hash,
+    ) -> Result<(), String> {
+        let mut log = self.journal()?;
+        for (id, edit) in log.ledger()?.prepared {
+            if edit.path == place {
+                let committed = edit.before != Some(edit.result) && saved == edit.result;
+                log.finish_owned(id, committed)?;
+            }
         }
         Ok(())
     }
@@ -156,11 +174,9 @@ impl Bridge {
             return Err(STALE.into());
         }
         let graph = state.graph.as_ref().ok_or("Document graph unavailable")?;
-        let showing = match graph.showings.get(&source.address).map(Vec::as_slice) {
-            None | Some([]) => document,
-            Some([(node, _)]) => *node,
-            _ => return Err("Ambiguous document showing".into()),
-        };
+        let showing = graph
+            .showing(&source.address, self.1)?
+            .map_or(document, |(node, _)| *node);
         let inherited = match previous {
             None => graph.profiles.get(&showing).cloned(),
             Some(edit) => edit.inherited.clone(),
@@ -209,7 +225,8 @@ impl Bridge {
             match self.stage_owned(path, &source) {
                 Ok(pair) => Some(pair),
                 Err(_) if !self.history_available() => return Ok("locked-facets".into()),
-                Err(e) => return Err(e),
+                Err(e) if e == STALE => return Err(e),
+                Err(e) => return Ok(format!("unstaged:{e}")),
             }
         } else {
             None
@@ -227,12 +244,7 @@ impl Bridge {
                     }
                     .into());
                 },
-                Err(e) => {
-                    if let Some((keys, id)) = staged {
-                        keys.journal()?.finish_owned(id, false)?;
-                    }
-                    return Err(e);
-                },
+                Err(e) => format!("failed:{e}"),
             }
         };
         Ok(match staged {
@@ -252,6 +264,16 @@ impl Bridge {
             } else {
                 "Save failed".into()
             });
+        }
+        if let Some(reason) = ticket.strip_prefix("unstaged:") {
+            return Ok(if written {
+                format!("{PARTIAL}: {reason} Document facets still unsaved")
+            } else {
+                "Save failed".into()
+            });
+        }
+        if ticket.starts_with("failed:") {
+            return self.finish_history(ticket, written);
         }
         let Some((owner, history)) = ticket.split_once('@') else {
             return self.finish_history(ticket, written);

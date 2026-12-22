@@ -90,6 +90,7 @@ pub(super) fn disk_digest(path: &Path) -> Result<Option<Hash>, String> {
 struct DraftGate<'a> {
     keys: &'a Keys,
     path: &'a Path,
+    base: Option<Hash>,
     current: &'a Capture,
     existing: Option<Vec<u8>>,
     result: Option<Draft>,
@@ -97,7 +98,7 @@ struct DraftGate<'a> {
 
 impl RestoreGate for DraftGate<'_> {
     fn commit(&mut self, change: Restore<'_>) -> Result<Hash, String> {
-        let disk = disk_digest(self.path)?;
+        let disk = vault::saved(self.path, self.base)?;
         change.expected.recheck(self.current, disk)?;
         let facets = if *change.owned_facets == self.current.owned_facets {
             self.existing.take()
@@ -132,9 +133,9 @@ impl Bridge {
         let document = journal.lookup(path)?.ok_or("Missing document binding")?;
         let (generation, _) = journal.next(document)?;
         let existing = source.draft_facets.clone();
-        let (current, _, _) = graph.observe(keys, document, generation, source)?;
+        let (current, base, _) = graph.observe(keys, self.1, document, generation, source)?;
         supported(version.capture(), &current)?;
-        let disk = disk_digest(path)?;
+        let disk = vault::saved(path, base)?;
         let review = version.compare(&current, disk)?;
         if ticket(keys, id, &review.expected, existing.as_deref())? != token {
             return Err(STALE.into());
@@ -142,6 +143,7 @@ impl Bridge {
         let mut gate = DraftGate {
             keys,
             path,
+            base,
             current: &current,
             existing,
             result: None,
