@@ -19,7 +19,7 @@ pub(super) fn interaction(p: &ProjectionControls) -> Child {
                 interaction.zoom = !interaction.zoom;
                 p.editor.break_run();
                 p.editor.reduce(
-                    EditorAction::SetInteraction(interaction),
+                    DraftEdit::SetInteraction(interaction),
                     js_sys::Date::now() as u64,
                 );
                 p.editor.break_run();

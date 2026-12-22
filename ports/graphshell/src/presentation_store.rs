@@ -1,8 +1,9 @@
 use muniment::Backend;
 use pandect::slot_guard::{self, Outcome};
-use scenograph::presentation::editor::{
-    OperationId, PreparedOperation, RuleWorkspace, SaveKind, SavedState, parse,
+use projection_editor::rules::{
+    OperationId, PreparedOperation, RuleWorkspace, SaveKind, SavedState,
 };
+use scenograph::presentation::draft::parse;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 

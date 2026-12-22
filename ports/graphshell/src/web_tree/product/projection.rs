@@ -18,7 +18,7 @@ use graphshell::projection_dynamics_compare::{
 use graphshell::projection_save::{PendingSave, SaveAck};
 use sceno::InstanceId;
 use scenograph::Channel;
-use scenomise::authoring::{EditorAction, ProjectionEditor, ProjectionPanel};
+use projection_editor::{DraftEdit, ProjectionEditor, ProjectionPanel};
 use scenomise::projection::{CompiledProjection, ProjectionDataset, ProjectionSnapshot};
 mod comparison;
 mod contexts;
@@ -659,10 +659,7 @@ impl SavedProduct {
                 p.replace_editor(ProjectionEditor::new(draft_from_definition(
                     &default_definition(&dataset),
                 )));
-                p.editor.reduce(
-                    EditorAction::SelectPanel(ProjectionPanel::Preview),
-                    js_sys::Date::now() as u64,
-                );
+                p.editor.select_panel(ProjectionPanel::Preview);
                 p.relationships.clear();
                 p.dataset = Some(dataset);
                 p.compiled = None;
@@ -702,7 +699,7 @@ impl SavedProduct {
                     graphshell::projection_compile::practice_compiler().registry(),
                 );
                 p.editor.reduce(
-                    EditorAction::SetArrangement(arrangement),
+                    DraftEdit::SetArrangement(arrangement),
                     js_sys::Date::now() as u64,
                 );
                 p.editor.break_run();
@@ -930,10 +927,7 @@ pub(in crate::web_tree) fn editor(page: &TreePage) -> Option<Child> {
             }),
         move |page: &mut TreePage, index: usize| {
             if let (Some(product), Some(panel)) = (&mut page.product, panels.get(index)) {
-                product.projection.editor.reduce(
-                    EditorAction::SelectPanel(*panel),
-                    js_sys::Date::now() as u64,
-                );
+                product.projection.editor.select_panel(*panel);
             }
         },
         None,

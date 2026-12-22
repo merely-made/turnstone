@@ -11,9 +11,8 @@ use mere_view::presentation_editor::{
     self as controls, Effect as ControlEffect, PresentationEditor, Snapshot,
 };
 use muniment::IndexedDbBackend;
-use scenograph::presentation::editor::{
-    OperationId, RuleDraft, RuleSetDraft, RuleWorkspace, SaveKind, parse,
-};
+use projection_editor::rules::{OperationId, RuleWorkspace, SaveKind};
+use scenograph::presentation::draft::{RuleDraft, RuleSetDraft, parse};
 use scenograph::presentation::{Context, PrimitiveKind, Property, Resolution, RuleSet};
 use std::collections::VecDeque;
 

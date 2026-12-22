@@ -1,6 +1,6 @@
 use graphshell::local_projection::ProjectionSession;
 use scenograph::{Channel, FieldSpec};
-use scenomise::authoring::EditorAction;
+use projection_editor::DraftEdit;
 
 const SOURCE: &str = include_str!("../web/fixtures/woodshed-stage.json");
 
@@ -18,7 +18,7 @@ fn projection_selection_and_fields_survive_edit_and_reopen() {
     let solves = session.solves();
     let mut appearance = session.editor().draft().appearance.clone();
     appearance.title = "My practice session".into();
-    session.edit(EditorAction::SetAppearance(appearance), 1);
+    session.edit(DraftEdit::SetAppearance(appearance), 1);
     assert_eq!(session.solves(), solves, "a title edit reuses placement");
     assert!(session.placement_reuses() > 0);
     assert_eq!(session.selected(), Some("card:2"));
@@ -44,7 +44,7 @@ fn invalid_encoding_refuses_save_and_undo_restores_executable_selection() {
     session.select("card:2").unwrap();
     let mut encoding = session.editor().draft().encoding.clone();
     encoding.x = Channel::Field("missing".into());
-    session.edit(EditorAction::SetEncoding(encoding), 1);
+    session.edit(DraftEdit::SetEncoding(encoding), 1);
     assert!(session.compiled().is_none());
     assert!(session.snapshot().is_err());
     assert!(session.error().contains("encoding.x"));

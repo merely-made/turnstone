@@ -290,7 +290,7 @@ pub(super) fn author(p: &ProjectionControls) -> Child {
                     Ok(scenes) if context_issues(&scenes).is_empty() => {
                         p.editor.break_run();
                         p.editor.reduce(
-                            EditorAction::SetContexts(scenes),
+                            DraftEdit::SetContexts(scenes),
                             js_sys::Date::now() as u64,
                         );
                         p.editor.break_run();

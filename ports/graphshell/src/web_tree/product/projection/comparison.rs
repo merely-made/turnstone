@@ -130,14 +130,14 @@ pub(super) fn view(p: &ProjectionControls, width: f32) -> Option<Child> {
                         };
                         let p = &mut product.projection;
                         let action = if let Some(choice) = &choice {
-                            EditorAction::ApplySwatch(choice.clone())
+                            DraftEdit::ApplySwatch(choice.clone())
                         } else {
                             let arrangement = with_kind(
                                 &p.editor.draft().arrangement,
                                 &family,
                                 practice_compiler().registry(),
                             );
-                            EditorAction::ApplyComparison {
+                            DraftEdit::ApplyComparison {
                                 arrangement,
                                 dynamics: dynamics.clone(),
                             }

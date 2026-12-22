@@ -1,8 +1,8 @@
 use crate::projection_compile::{default_definition, practice_compiler};
+use projection_editor::{DraftEdit, ProjectionEditor};
 use scenograph::{ProjectionDefinition, ProjectionDraft, ValidationIssue};
-use scenomise::{
-    authoring::{EditorAction, ProjectionEditor},
-    projection::{CompileIssue, CompiledProjection, ProjectionDataset, ProjectionSnapshot},
+use scenomise::projection::{
+    CompileIssue, CompiledProjection, ProjectionDataset, ProjectionSnapshot,
 };
 
 pub fn draft_from_definition(definition: &ProjectionDefinition) -> ProjectionDraft {
@@ -136,7 +136,7 @@ impl ProjectionSession {
         self.placement_reuses
     }
 
-    pub fn edit(&mut self, action: EditorAction, now_ms: u64) {
+    pub fn edit(&mut self, action: DraftEdit, now_ms: u64) {
         self.editor.reduce(action, now_ms);
         self.refresh();
     }
@@ -255,10 +255,10 @@ mod tests {
         let frame = scenograph::Frame::Unbounded { origin };
         session
             .editor
-            .reduce(EditorAction::SetFrame(Some(frame.clone())), 0);
+            .reduce(DraftEdit::SetFrame(Some(frame.clone())), 0);
         session.refresh();
         let saved = session.snapshot().unwrap();
-        session.editor.reduce(EditorAction::SetFrame(None), 1);
+        session.editor.reduce(DraftEdit::SetFrame(None), 1);
         session.refresh();
         session.reopen(&saved).unwrap();
         assert_eq!(session.editor().draft().frame, Some(frame.clone()));

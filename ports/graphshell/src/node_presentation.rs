@@ -1,7 +1,7 @@
 use crate::presentation_binding::{BoundContext, Occurrence};
 pub use sceno::Representation;
 #[cfg(any(test, feature = "workspace-editor"))]
-use scenograph::presentation::editor::RuleSetDraft;
+use scenograph::presentation::draft::RuleSetDraft;
 use scenograph::presentation::{Effect, PrimitiveKind, Property, Resolution, RuleSet, ViewState};
 use serde::Serialize;
 #[cfg(any(test, feature = "workspace-editor"))]

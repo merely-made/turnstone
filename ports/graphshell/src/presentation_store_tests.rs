@@ -1,6 +1,6 @@
 use super::*;
 use muniment::MemoryBackend;
-use scenograph::presentation::editor::SavedState;
+use projection_editor::rules::SavedState;
 use scenograph::presentation::{Context, PrimitiveKind};
 use serde_json::Value;
 

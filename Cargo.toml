@@ -398,6 +398,7 @@ pandect = { version = "0.2.0", git = "https://github.com/merely-made/mere.git", 
 parley = { package = "genet-parley", version = ">=0.10.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 personae = { version = ">=0.3.1", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 pictograph = { version = "0.2.0", git = "https://github.com/merely-made/emblem.git", branch = "main", default-features = false }
+projection-editor = { version = ">=0.1.0", git = "https://github.com/merely-made/cambium.git", branch = "main" }
 proofs = { package = "mere-proofs", version = "0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
 sceno = { version = ">=0.0.7", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 sceno-backdrops = { version = ">=0.0.1", git = "https://github.com/merely-made/scenograph.git", branch = "main" }

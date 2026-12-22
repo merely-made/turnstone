@@ -296,7 +296,7 @@ mod tests {
     use crate::local_projection::draft_from_definition;
     use crate::projection_compile::default_definition;
     use cartography::canvas::dynamics_recipe::preset_slot;
-    use scenomise::authoring::{EditorAction, ProjectionEditor};
+    use projection_editor::{DraftEdit, ProjectionEditor};
 
     fn fixture() -> (ProjectionDraft, ProjectionDataset) {
         let data: ProjectionDataset =
@@ -350,7 +350,7 @@ mod tests {
         let mut editor = ProjectionEditor::new(draft.clone());
         let arrangement = with_kind(&draft.arrangement, "spiral", practice_compiler().registry());
         editor.reduce(
-            EditorAction::ApplyComparison {
+            DraftEdit::ApplyComparison {
                 arrangement,
                 dynamics: Some(preset_slot("orbit.gravity").unwrap()),
             },

@@ -85,7 +85,7 @@ impl ProjectionControls {
             }
             row.previous = value.clone();
             self.editor.reduce(
-                EditorAction::SetArrangement(with_option(
+                DraftEdit::SetArrangement(with_option(
                     &self.editor.draft().arrangement,
                     &row.spec.key,
                     &value,

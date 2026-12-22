@@ -53,7 +53,7 @@ moot-resources = ["web", "webrtc-join", "dep:cambium", "dep:moot", "dep:gemot", 
 default = ["native", "image-decode", "document-layout", "retained-content", "physics-engine"]
 physics-engine = ["cartography?/physics-engine", "graphshell-host/physics-engine"]
 document-layout = ["dep:platen", "platen/document-layout"]
-workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor", "scenograph/editor"]
+workspace-editor = ["web", "dep:platen", "dep:comms", "platen/workspace-editor"]
 retained-content = ["web", "document-layout", "dep:genet-presenter", "dep:cambium", "dep:gather", "dep:wgpu", "dep:pelt-core", "pelt-core/cue", "dep:wgpu-cue", "dep:cue-netrender", "dep:genet-cue", "dep:inker", "dep:netrender", "dep:mere-lanes", "dep:layout_dom_api", "dep:url"]
 image-decode = ["cambium-rootstock?/image-decode", "cartography?/image-decode", "pelt-core?/image-decode"]
 native = [
@@ -197,11 +197,12 @@ platen = { git = "https://github.com/merely-made/graphshell.git", branch = "main
 scenograph.workspace = true
 sceno.workspace = true
 sceno-backdrops.workspace = true
-scenomise = { workspace = true, features = ["authoring"] }
+scenomise.workspace = true
 scenotime.workspace = true
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json.workspace = true
 workbench.workspace = true
+projection-editor.workspace = true
 tabard = { workspace = true }
 sha2 = { workspace = true, optional = true }
 uuid = { workspace = true, features = ["v5"], optional = true }
@@ -282,7 +283,6 @@ required-features = ["native"]
 
 [dev-dependencies]
 chacha20poly1305 = "0.11"
-scenograph = { workspace = true, features = ["editor"] }
 script-didge = { workspace = true }
 transport = { workspace = true, features = ["test-identity"] }
 graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-signer", "test-support"] }

@@ -232,7 +232,7 @@ fn tile() -> NodeMark {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use scenomise::authoring::{EditorAction, ProjectionEditor};
+    use projection_editor::{DraftEdit, ProjectionEditor};
     use scenomise::host_dataset::parse_host_dataset;
 
     #[test]
@@ -285,7 +285,7 @@ mod tests {
                 .find(|cell| cell.swatch_id == offered)
                 .unwrap();
             let mut editor = ProjectionEditor::new(draft.clone());
-            editor.reduce(EditorAction::ApplySwatch(cell.choice.clone().unwrap()), 0);
+            editor.reduce(DraftEdit::ApplySwatch(cell.choice.clone().unwrap()), 0);
             let result = host
                 .compile(
                     practice_compiler(),
