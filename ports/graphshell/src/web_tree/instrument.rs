@@ -40,6 +40,7 @@ pub(super) const SHEET: &str = r#"
 .tree-instrument { --shell-background:var(--workspace-surface, #17232b); --shell-foreground:var(--workspace-ink, #dce3e8); --shell-rule:var(--workspace-rule, #637581); --shell-selection:var(--workspace-rule, #263640); }
 .tree-instrument .workspace-app-context { margin:2px 0 0; font-size:12px; color:var(--workspace-muted); }
 .tree-instrument .workspace-app-identity { display:flex; flex:1 1 0; min-width:0; flex-direction:row; align-items:center; gap:4px; }
+.tree-instrument .workspace-app-identity > .cambium-scope-trail { flex:1 1 0; }
 .tree-instrument .workspace-brand { font-size:14px; font-weight:500; color:var(--tabard-color-accent, var(--workspace-accent)); }
 .tree-instrument .tree-status { color:var(--workspace-muted); font-size:12px; }
 .tree-instrument .tree-controls { padding:6px 12px; border-bottom:1px solid var(--workspace-rule); }

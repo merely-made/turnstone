@@ -4,7 +4,6 @@ use graphshell::host_presenter::{HostPresenter, navigation_url};
 use scenomise::host_dataset::HostDatasetV1;
 use std::collections::BTreeMap;
 
-pub(super) const WIDTH: u32 = 304;
 pub(super) const SHEET: &str = "\
 .tree-browsing .tree-command-menu [role=option], .tree-browsing .command-actions button, .tree-browsing .tree-presenter-panel button { min-height:44px; } \
 .tree-browse-menu button { min-height:44px; min-width:44px; padding:8px 12px; } \
