@@ -262,12 +262,16 @@ opening the extension. On Windows,
 performs the reversible standard-agent cutover; it requires the expected live
 fingerprint and preserves the previous Personae task.
 
-Generate the Wasm bundle from the default build of `ports/graphshell/web`,
-then prepare an unpacked extension directory.
+Generate the Wasm bundle from the default build of `ports/graphshell/web`, and
+the physics Worker from its `graphshell-physics-worker` member, then prepare an
+unpacked extension directory. The Companion runs its graph physics in that
+Worker, so drawing does not wait for it.
 
 ```text
 wasm-bindgen /path/to/graphshell_web.wasm --target web \
   --out-dir ../pkg --out-name graphshell_web
+wasm-bindgen /path/to/graphshell_physics.wasm --target web \
+  --out-dir ../pkg/physics --out-name graphshell_physics
 ./prepare-extension.ps1 -Browser chromium -Destination ./dist/chromium
 ./prepare-extension.ps1 -Browser firefox -Destination ./dist/firefox
 ```

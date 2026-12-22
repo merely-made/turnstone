@@ -18,6 +18,10 @@ esac
 
 script_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 web_root=$(CDPATH= cd -- "$script_root/.." && pwd)
+if [ ! -f "$web_root/pkg/physics/graphshell_physics_bg.wasm" ]; then
+  echo "build the physics Worker into $web_root/pkg/physics first; see README.md" >&2
+  exit 1
+fi
 mkdir -p "$destination_path"
 cp "$script_root/background.js" "$destination_path/background.js"
 cp "$script_root/capture-model.js" "$destination_path/capture-model.js"
@@ -50,5 +54,6 @@ cp "$web_root/extension-smolweb.js" "$destination_path/extension-smolweb.js"
 cp "$script_root/smolweb-services.toml" "$destination_path/smolweb-services.toml"
 mkdir -p "$destination_path/pkg"
 cp -R "$web_root/pkg/." "$destination_path/pkg/"
+cp "$web_root/physics/worker.js" "$destination_path/pkg/physics/worker.js"
 cp "$script_root/manifest.$browser_name.json" "$destination_path/manifest.json"
 printf '%s\n' "$destination_path"

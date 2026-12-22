@@ -56,7 +56,7 @@ function visit() {
   const from = pair % LOAD.resources;
   const to = (from + 1 + 7 * Math.floor(pair / LOAD.resources)) % LOAD.resources;
   const at = begun + made * 60_000;
-  const id = `pacing-${made}`;
+  const id = `pacing-${begun}-${made}`;
   const parent = lastVisit.get(from);
   lastVisit.set(to, id);
   made += 1;
@@ -96,6 +96,7 @@ try {
   const feeder = await browser.open(`${origin}/bridge.html`);
   await until("the feeding page", () => browser.evaluate(feeder, `document.readyState === "complete"`).catch(() => false));
   await browser.evaluate(feeder, send({ type: "capture.configure", policy: { enabled: true, dedupe_window_ms: 0 } }));
+  if (reused) await browser.evaluate(feeder, `${API}.storage.local.set({ "graphshell.capture.queue.v1": [] }).then(() => true)`);
   let graph = await browser.open(`${origin}/graph.html`);
   await ready(browser, graph);
   await browser.activate(graph);

@@ -10,7 +10,7 @@ use eidetic::import::encounters::{
     BrowserEncounter, BrowserEncounterLedger, BrowserEncounterRef, BrowserParent,
     BrowserSourceScope,
 };
-use eidetic::{NoFetcher, PrivacyClass, list_typed, load_typed, manifest::delete_manifest};
+use eidetic::{NoFetcher, PrivacyClass, load_all_typed_sealed, manifest::delete_manifest};
 use kernel::graph::NavigationTrigger;
 use kernel::graph::apply::{GraphDelta, apply_graph_delta};
 use kernel::workspace::{family_selector, ids as workspace_ids};
@@ -133,6 +133,19 @@ impl<'a, B: CaptureBackend> Backend for CaptureBatch<'a, B> {
             .entry(key.to_string())
             .or_insert_with(|| value.clone());
         Ok(value)
+    }
+
+    async fn get_many(&self, keys: &[String]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
+        let mut values: Vec<_> = keys.iter().map(|key| self.overlay(key)).collect();
+        let missing: Vec<_> = (0..keys.len()).filter(|n| values[*n].is_none()).collect();
+        let names: Vec<_> = missing.iter().map(|n| keys[*n].clone()).collect();
+        let stored = self.base.get_many(&names).await?;
+        let mut read = self.read.lock().unwrap();
+        for ((slot, name), value) in missing.into_iter().zip(names).zip(stored) {
+            read.entry(name).or_insert_with(|| value.clone());
+            values[slot] = Some(value);
+        }
+        Ok(values.into_iter().map(Option::flatten).collect())
     }
 
     async fn put(&self, key: &str, bytes: &[u8]) -> Result<(), StoreError> {
@@ -592,21 +605,15 @@ impl BrowserHistoryCapture {
         if self.seen_visit_ids.is_some() {
             return Ok(());
         }
-        let mut seen_visit_ids = HashSet::new();
-        let mut fetcher = NoFetcher;
-        for manifest in list_typed::<AccessRecord>(store)
+        let records = load_all_typed_sealed::<AccessRecord>(store, &mut NoFetcher, None)
             .await
-            .map_err(|error| CaptureError::Store(error.to_string()))?
-        {
-            if let Some(record) = load_typed::<AccessRecord>(store, &mut fetcher, manifest.id)
-                .await
-                .map_err(|error| CaptureError::Store(error.to_string()))?
-                && let Some(source_event_id) = record.source_event_id
-            {
-                seen_visit_ids.insert((record.capture_source, source_event_id));
-            }
-        }
-        self.seen_visit_ids = Some(seen_visit_ids);
+            .map_err(|error| CaptureError::Store(error.to_string()))?;
+        self.seen_visit_ids = Some(
+            records
+                .into_iter()
+                .filter_map(|(_, record)| Some((record.capture_source, record.source_event_id?)))
+                .collect(),
+        );
         Ok(())
     }
 
@@ -870,18 +877,10 @@ impl BrowserHistoryCapture {
                 .await
                 .map_err(|error| CaptureError::Store(error.to_string()))?;
             let mut forgotten_source_events = HashSet::new();
-            let mut fetcher = NoFetcher;
-            for manifest in list_typed::<AccessRecord>(&mut batch)
+            let records = load_all_typed_sealed::<AccessRecord>(&mut batch, &mut NoFetcher, None)
                 .await
-                .map_err(|error| CaptureError::Store(error.to_string()))?
-            {
-                let Some(record) =
-                    load_typed::<AccessRecord>(&mut batch, &mut fetcher, manifest.id)
-                        .await
-                        .map_err(|error| CaptureError::Store(error.to_string()))?
-                else {
-                    continue;
-                };
+                .map_err(|error| CaptureError::Store(error.to_string()))?;
+            for (manifest, record) in records {
                 if record.address != canonical
                     && record.referring_address.as_deref() != Some(canonical.as_str())
                 {
@@ -1326,6 +1325,7 @@ struct Projection {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use eidetic::{list_typed, load_typed};
     use incipit_session::IncipitSessions;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};

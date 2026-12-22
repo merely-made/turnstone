@@ -9,6 +9,10 @@ param(
 
 $ErrorActionPreference = "Stop"
 $scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$webRoot = Split-Path -Parent $scriptRoot
+if (-not (Test-Path -LiteralPath (Join-Path $webRoot "pkg/physics/graphshell_physics_bg.wasm"))) {
+    throw "Build the physics Worker into $webRoot/pkg/physics first; see README.md"
+}
 $destinationPath = [System.IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Path $destinationPath -Force | Out-Null
 
@@ -22,7 +26,6 @@ Copy-Item -LiteralPath (Join-Path $scriptRoot "resource-chunk.js") -Destination 
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.html") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.css") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.js") -Destination $destinationPath
-$webRoot = Split-Path -Parent $scriptRoot
 $graph = [IO.File]::ReadAllText((Join-Path $scriptRoot "graph.html"))
 if ($Browser -eq "firefox") {
     $graph = $graph.Replace('<graphshell-view ', '<graphshell-view data-render-backend="webgl2" ')
@@ -46,6 +49,7 @@ Copy-Item -LiteralPath (Join-Path $webRoot "extension-pages.js") -Destination $d
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-smolweb.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "smolweb-services.toml") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "pkg") -Destination $destinationPath -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $webRoot "physics/worker.js") -Destination (Join-Path $destinationPath "pkg/physics")
 Copy-Item `
     -LiteralPath (Join-Path $scriptRoot "manifest.$Browser.json") `
     -Destination (Join-Path $destinationPath "manifest.json")

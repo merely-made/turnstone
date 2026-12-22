@@ -1322,7 +1322,11 @@ impl Product for TreeLane {
         #[cfg(feature = "product")]
         let snapshot = ordinary_link_paths::fields(page, snapshot);
         #[cfg(feature = "product")]
-        let snapshot = link_attachment::fields(page, snapshot);
+        let snapshot = if self.shared.timing.borrow().active() {
+            snapshot
+        } else {
+            link_attachment::fields(page, snapshot)
+        };
         let snapshot = [
             "appearance-owner",
             "appearance-theme",
