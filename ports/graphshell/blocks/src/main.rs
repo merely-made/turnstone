@@ -10,7 +10,7 @@ use graphshell::block_editing::DefaultEditors;
 use graphshell::block_pane::{
     self, BackendStorage, Pane, PaneHost, PanePorts, Storage, SwatchStyle, Task, Child,
 };
-use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount, SignedPack};
+use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount};
 use block_adapter::GuestEngine;
 use graphshell_blocks::attach_reviewed;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
@@ -160,15 +160,14 @@ fn read_candidate_as(
 ) -> Result<Candidate, String> {
     let pack = std::fs::read(pack_path).map_err(|e| format!("{pack_path}: {e}"))?;
     let component = std::fs::read(component_path).map_err(|e| format!("{component_path}: {e}"))?;
-    let signed: SignedPack = serde_json::from_slice(&pack).map_err(|e| format!("{pack_path}: {e}"))?;
     let disclosure = disclosure(&pack);
     let by = format!("{} · {} · {}", disclosure.moot, disclosure.collection, disclosure.revision);
     let address = disclosed_hash.map_or_else(|| hash(&pack), str::to_owned);
-    let mount = CapsuleMount::review(&pack, &address, &component, disclosure)?;
+    let mount = CapsuleMount::review(&pack, &address, &component, disclosure).map_err(|e| format!("{pack_path}: {e}"))?;
     Ok(Candidate {
-        name: signed.manifest.name.clone(),
-        author: signed.manifest.author.clone(),
-        asks: signed.manifest.requested_scopes.clone(),
+        name: mount.pack.label().to_owned(),
+        author: mount.pack.signer_hex(),
+        asks: mount.pack.header.scopes.clone(),
         component_hash: mount.component_hash.clone(),
         size: component.len(),
         disclosed_by: by,
@@ -207,7 +206,7 @@ fn adapters(app: &App) -> Child<App> {
     if app.candidates.is_empty() {
         children.push(Box::new(el(
             "p",
-            "No block adapter packs were given. Start with --adapter PACK.json COMPONENT.wasm.",
+            "No block adapter packs were given. Start with --adapter PACK.cbor COMPONENT.wasm.",
         )));
     }
     for (index, c) in app.candidates.iter().enumerate() {
@@ -409,30 +408,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
-    use eidetic::{ManifestId, TrustEnvelope};
+    use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
     use personae::{IdentityProvider, InMemoryProvider};
 
     fn fixture_files(dir: &std::path::Path) -> (String, String) {
         let component = block_host::test_support::fixture_guest_wasm()
             .unwrap_or_else(|err| panic!("{err}"));
         let author = InMemoryProvider::from_seed([5; 32]);
-        let manifest = PackManifest {
-            name: "fixture-adapter".into(),
-            version: "1".into(),
-            author: author.master_public_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect(),
-            requested_scopes: vec![BLOCK_ADAPTER.into()],
-            parts: vec![PackPart {
-                name: "g".into(),
-                role: PackPartRole::WasmComponent,
-                blob: ManifestId::of_blob(&component),
-                bytes: component.len() as u64,
-            }],
-        };
-        let mut trust = TrustEnvelope::self_asserted();
-        trust.signatures.push(sign_pack(&manifest, author.master_keypair()));
-        let pack = serde_json::to_vec(&SignedPack { manifest, trust }).unwrap();
-        let (p, c) = (dir.join("pack.json"), dir.join("guest.wasm"));
+        let mut header = PackHeader::participant("https://example.test/packs/fixture-adapter", "1.0.0", "MIT", "fixture-adapter");
+        header.scopes = vec![BLOCK_ADAPTER.into()];
+        header.parts = vec![Part::of("g", WASM_COMPONENT, "application/wasm", &component)];
+        let pack = SignedPack::seal(&header, author.master_keypair()).unwrap();
+        let (p, c) = (dir.join("pack.cbor"), dir.join("guest.wasm"));
         std::fs::write(&p, pack).unwrap();
         std::fs::write(&c, component).unwrap();
         (p.display().to_string(), c.display().to_string())
@@ -468,7 +455,7 @@ mod tests {
                 &file,
                 serde_json::json!({
                     "moot": "81", "collection": "82", "revision": "rev-1",
-                    "entries": [{ "pack_hash": address, "pack_file": "pack.json", "component_file": "guest.wasm" }],
+                    "entries": [{ "pack_hash": address, "pack_file": "pack.cbor", "component_file": "guest.wasm" }],
                 })
                 .to_string(),
             )

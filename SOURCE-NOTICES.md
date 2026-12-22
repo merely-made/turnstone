@@ -1861,6 +1861,7 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/graphshell/web/applets/block_worker.mjs`
 - `ports/graphshell/web/applets/build_block_adapters.mjs`
 - `ports/graphshell/web/applets/host.mjs`
+- `ports/graphshell/web/applets/pack.mjs`
 - `ports/graphshell/web/applets/runtime.mjs`
 - `ports/graphshell/web/applets/verify.mjs`
 - `ports/graphshell/web/applets/wasi.mjs`

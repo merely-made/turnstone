@@ -69,7 +69,7 @@ export async function mountBlockAdapters(root, gs, supplied) {
     ]);
     const receipt = JSON.parse(gs.block_adapter_review(packBytes, entry.pack_hash, component, JSON.stringify(entry.disclosure)));
     transport.reviews++;
-    reviewed = { entry, pack: JSON.parse(new TextDecoder().decode(packBytes)), component_hash: receipt.component_hash, receipt };
+    reviewed = { entry, pack: packBytes, component_hash: receipt.component_hash, receipt };
     detail.replaceChildren(
       el('p', { textContent: `${receipt.name} ${receipt.version}`, className: 'block-adapter-name' }),
       el('p', { textContent: `Author key: ${receipt.author}`, className: 'block-adapter-author' }),

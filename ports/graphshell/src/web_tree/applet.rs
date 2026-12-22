@@ -454,7 +454,7 @@ pub(super) fn view(page: &TreePage) -> Child {
             "p",
             format!(
                 "{} · shared collection · {} disclosed capsules",
-                mount.pack.manifest.name,
+                mount.pack.label(),
                 mount.disclosure.capsules.len()
             ),
         )),
@@ -468,7 +468,7 @@ pub(super) fn view(page: &TreePage) -> Child {
                 "section",
                 (
                     el("h2", "Review this applet"),
-                    el("p", format!("Signed by {}", mount.pack.manifest.author)),
+                    el("p", format!("Signed by {}", mount.pack.signer_hex())),
                     el("p", "Catalogue permission lets the applet browse and search this disclosed collection."),
                     el("p", "Reader permission lets it propose opening these capsule addresses."),
                     button("Run catalogue and reader", |page: &mut TreePage, _| {

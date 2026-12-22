@@ -3,8 +3,8 @@ pub mod readings;
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use eidetic::pack::{PackManifest, PackPartRole, PackVerdict, verify_pack};
-use eidetic::{ManifestId, TrustEnvelope};
+use eidetic::ManifestId;
+use eidetic::pack::{ASSET, SignedPack, WASM_COMPONENT};
 use serde::{Deserialize, Serialize};
 
 pub const VIEW: &str = "power:capsule-view";
@@ -16,46 +16,25 @@ pub const MAX_ENTRIES: usize = 1024;
 pub const MAX_CAPSULE_BYTES: u64 = 16 * 1024 * 1024;
 static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct SignedPack {
-    pub manifest: PackManifest,
-    pub trust: TrustEnvelope,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eidetic::pack::{PackPart, sign_pack};
+    use eidetic::pack::{PackHeader, Part};
     use personae::{IdentityProvider, InMemoryProvider};
 
     const COMPONENT: &[u8] = b"fixture component bytes";
     const BODY: &[u8] = b"# Garden\n";
 
-    fn pack(owner: u8, name: &str, bytes: &[u8], role: PackPartRole, asks: Vec<String>) -> Vec<u8> {
-        let author = InMemoryProvider::from_seed([owner; 32]);
-        let manifest = PackManifest {
-            name: name.into(),
-            version: "1".into(),
-            author: author
-                .master_public_key()
-                .to_bytes()
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect(),
-            requested_scopes: asks,
-            parts: vec![PackPart {
-                name: "part".into(),
-                role,
-                blob: ManifestId::of_blob(bytes),
-                bytes: bytes.len() as u64,
-            }],
-        };
-        let mut trust = TrustEnvelope::self_asserted();
-        trust
-            .signatures
-            .push(sign_pack(&manifest, author.master_keypair()));
-        serde_json::to_vec(&SignedPack { manifest, trust }).unwrap()
+    fn seal(owner: u8, header: &PackHeader) -> Vec<u8> {
+        SignedPack::seal(header, InMemoryProvider::from_seed([owner; 32]).master_keypair()).unwrap()
+    }
+
+    fn pack(owner: u8, name: &str, bytes: &[u8], role: &str, asks: Vec<String>) -> Vec<u8> {
+        let id = format!("https://example.test/packs/{name}");
+        let mut header = PackHeader::participant(&id, "1.0.0", "MIT", name);
+        header.scopes = asks;
+        header.parts = vec![Part::of("part", role, "application/octet-stream", bytes)];
+        seal(owner, &header)
     }
 
     fn fixture() -> (Vec<u8>, CapsuleDisclosure) {
@@ -63,15 +42,15 @@ mod tests {
             1,
             "Library",
             COMPONENT,
-            PackPartRole::WasmComponent,
+            WASM_COMPONENT,
             vec![VIEW.into(), NAVIGATE.into()],
         );
-        let pack_bytes = pack(2, "Garden", BODY, PackPartRole::Asset, vec![]);
-        let capsule: SignedPack = serde_json::from_slice(&pack_bytes).unwrap();
+        let pack_bytes = pack(2, "Garden", BODY, ASSET, vec![]);
+        let capsule = SignedPack::open(&pack_bytes).unwrap();
         let revision = hash(&pack_bytes);
         let entry = CapsuleEntry {
             title: "Garden".into(),
-            author: capsule.manifest.author,
+            author: capsule.signer_hex(),
             revision: revision.clone(),
             url: format!("mere://capsule/{revision}"),
             bytes: BODY.len() as u64,
@@ -106,7 +85,7 @@ mod tests {
     }
 
     fn adapter_fixture(asks: Vec<String>) -> (Vec<u8>, CapsuleDisclosure) {
-        let app = pack(3, "Adapter", COMPONENT, PackPartRole::WasmComponent, asks);
+        let app = pack(3, "Adapter", COMPONENT, WASM_COMPONENT, asks);
         (
             app,
             CapsuleDisclosure {
@@ -158,12 +137,9 @@ mod tests {
     #[test]
     fn altered_asks_component_and_contributor_are_rejected() {
         let (app, disclosure) = fixture();
-        let mut changed: SignedPack = serde_json::from_slice(&app).unwrap();
-        changed
-            .manifest
-            .requested_scopes
-            .push("power:write-moot".into());
-        let bytes = serde_json::to_vec(&changed).unwrap();
+        let at = app.windows(NAVIGATE.len()).position(|w| w == NAVIGATE.as_bytes()).unwrap();
+        let mut bytes = app.clone();
+        bytes[at..at + NAVIGATE.len()].copy_from_slice(b"power:write-mt");
         assert!(
             CapsuleMount::review(&bytes, &hash(&bytes), COMPONENT, disclosure.clone()).is_err()
         );
@@ -333,11 +309,7 @@ fn signed(bytes: &[u8], expected: &str) -> Result<SignedPack, String> {
     if bytes.len() > MAX_DISCLOSURE_BYTES || hash(bytes) != expected {
         return Err("Pack address or size mismatch".into());
     }
-    let pack: SignedPack = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
-    if verify_pack(&pack.manifest, &pack.trust) != PackVerdict::Trusted {
-        return Err("Pack signature failed".into());
-    }
-    Ok(pack)
+    SignedPack::open(bytes).map_err(|e| e.to_string())
 }
 
 impl CapsuleMount {
@@ -349,10 +321,9 @@ impl CapsuleMount {
     ) -> Result<Self, String> {
         let pack = signed(pack_bytes, pack_hash)?;
         if component.len() > MAX_COMPONENT_BYTES
-            || pack.manifest.parts.len() != 1
-            || pack.manifest.parts[0].role != PackPartRole::WasmComponent
-            || pack.manifest.parts[0].bytes != component.len() as u64
-            || pack.manifest.parts[0].blob != ManifestId::of_blob(component)
+            || pack.header.parts.len() != 1
+            || pack.header.parts[0].role != WASM_COMPONENT
+            || !pack.header.parts[0].holds(component)
         {
             return Err("Component inventory, address or size mismatch".into());
         }
@@ -367,7 +338,7 @@ impl CapsuleMount {
         {
             return Err("Disclosure identity or size is invalid".into());
         }
-        let asks = &pack.manifest.requested_scopes;
+        let asks = &pack.header.scopes;
         if asks.iter().any(|a| a == BLOCK_ADAPTER) && asks.len() != 1 {
             return Err("A block adapter asks for no other power".into());
         }
@@ -375,14 +346,14 @@ impl CapsuleMount {
         for capsule in &disclosure.capsules {
             let entry = &capsule.entry;
             let selected = signed(&capsule.pack_bytes, &entry.revision)?;
-            let manifest = selected.manifest;
+            let parts = &selected.header.parts;
             if !seen.insert(&entry.revision)
                 || entry.url != format!("mere://capsule/{}", entry.revision)
-                || manifest.author != entry.author
-                || manifest.name != entry.title
-                || manifest.parts.len() != 1
-                || manifest.parts[0].role != PackPartRole::Asset
-                || manifest.parts[0].bytes != entry.bytes
+                || selected.signer_hex() != entry.author
+                || selected.label() != entry.title
+                || parts.len() != 1
+                || parts[0].role != ASSET
+                || parts[0].bytes != entry.bytes
                 || entry.bytes > MAX_CAPSULE_BYTES
             {
                 return Err("Disclosed metadata does not match its signed capsule".into());
@@ -407,7 +378,7 @@ impl CapsuleMount {
         }
         if grants.iter().any(|g| {
             !matches!(g.as_str(), VIEW | NAVIGATE | BLOCK_ADAPTER)
-                || !self.pack.manifest.requested_scopes.contains(g)
+                || !self.pack.header.scopes.contains(g)
         }) {
             return Err("Grant exceeds this host's dialect or the reviewed ask".into());
         }
@@ -422,7 +393,7 @@ impl CapsuleMount {
     }
 
     pub fn is_block_adapter(&self) -> bool {
-        self.pack.manifest.requested_scopes == [BLOCK_ADAPTER]
+        self.pack.header.scopes == [BLOCK_ADAPTER]
     }
 
     pub fn granted(&self) -> Vec<String> {
@@ -566,8 +537,7 @@ impl CapsuleMount {
             .find(|c| c.entry.url == url)
             .ok_or("Address outside disclosed catalogue")?;
         let pack = signed(&capsule.pack_bytes, &capsule.entry.revision)?;
-        let part = &pack.manifest.parts[0];
-        if part.bytes != body.len() as u64 || part.blob != ManifestId::of_blob(body) {
+        if !pack.header.parts[0].holds(body) {
             return Err("Capsule body hash or size mismatch".into());
         }
         Ok(OpenedCapsule {

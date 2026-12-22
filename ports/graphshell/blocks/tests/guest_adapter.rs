@@ -1,10 +1,10 @@
-use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
-use eidetic::{ManifestId, TrustEnvelope};
+use eidetic::ManifestId;
+use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
 use block_adapter::{
     AdapterError, BlockAdapter, BlockInput, CommandKind, RunResult, ViewAsk,
 };
 use graphshell::block_editing::adapter::Registry;
-use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount, SignedPack};
+use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount};
 use block_adapter::GuestEngine;
 use graphshell_blocks::attach_reviewed;
 use personae::{IdentityProvider, InMemoryProvider};
@@ -16,26 +16,10 @@ fn component() -> Vec<u8> {
 
 fn pack(component: &[u8], asks: Vec<String>) -> Vec<u8> {
     let author = InMemoryProvider::from_seed([7; 32]);
-    let manifest = PackManifest {
-        name: "fixture-adapter".into(),
-        version: "1".into(),
-        author: author
-            .master_public_key()
-            .to_bytes()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect(),
-        requested_scopes: asks,
-        parts: vec![PackPart {
-            name: "part".into(),
-            role: PackPartRole::WasmComponent,
-            blob: ManifestId::of_blob(component),
-            bytes: component.len() as u64,
-        }],
-    };
-    let mut trust = TrustEnvelope::self_asserted();
-    trust.signatures.push(sign_pack(&manifest, author.master_keypair()));
-    serde_json::to_vec(&SignedPack { manifest, trust }).unwrap()
+    let mut header = PackHeader::participant("https://example.test/packs/fixture-adapter", "1.0.0", "MIT", "fixture-adapter");
+    header.scopes = asks;
+    header.parts = vec![Part::of("part", WASM_COMPONENT, "application/wasm", component)];
+    SignedPack::seal(&header, author.master_keypair()).unwrap()
 }
 
 fn hash(bytes: &[u8]) -> String {

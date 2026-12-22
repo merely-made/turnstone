@@ -65,10 +65,10 @@ pub fn block_adapter_review(
         ));
     }
     let receipt = json!({
-        "name": mount.pack.manifest.name,
-        "version": mount.pack.manifest.version,
-        "author": mount.pack.manifest.author,
-        "asks": mount.pack.manifest.requested_scopes,
+        "name": mount.pack.label(),
+        "version": mount.pack.header.version,
+        "author": mount.pack.signer_hex(),
+        "asks": mount.pack.header.scopes,
         "component_hash": mount.component_hash,
         "component_bytes": component.len(),
         "pack_hash": mount.pack_hash,

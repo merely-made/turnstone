@@ -11,20 +11,21 @@ if (!args.moot && !(args.pack && args.component)) throw new Error('Pass --pack a
 const tools = resolve(args.tools);
 const out = resolve(args.out);
 const { blake3 } = await import(pathToFileURL(join(tools, 'node_modules/@noble/hashes/blake3.js')));
+const { openPack, partHolds } = await import('./pack.mjs');
 const digest = bytes => Buffer.from(blake3(bytes)).toString('hex');
 
 async function build(packBytes, component, dir, disclosure) {
-  const pack = JSON.parse(packBytes.toString('utf8'));
-  const part = pack.manifest.parts[0];
-  if (pack.manifest.parts.length !== 1 || part.role !== 'wasm-component' || part.blob !== `blake3:${digest(component)}` || part.bytes !== component.length) {
+  const pack = await openPack(new Uint8Array(packBytes));
+  const part = pack.parts[0];
+  if (pack.parts.length !== 1 || part.role !== 'wasm-component' || !partHolds(part, component, blake3)) {
     throw new Error('Build refuses a component that is not the pack’s signed part');
   }
-  if (pack.manifest.requested_scopes.length !== 1 || pack.manifest.requested_scopes[0] !== 'power:block-adapter') {
+  if (pack.scopes.length !== 1 || pack.scopes[0] !== 'power:block-adapter') {
     throw new Error('A block adapter pack asks for power:block-adapter and nothing else');
   }
   const at = join(out, dir);
   await mkdir(join(at, 'generated'), { recursive: true });
-  await writeFile(join(at, 'pack.json'), packBytes);
+  await writeFile(join(at, 'pack.cbor'), packBytes);
   await writeFile(join(at, 'guest.wasm'), component);
   const jcoPackage = JSON.parse(await readFile(join(tools, 'node_modules/@bytecodealliance/jco/package.json'), 'utf8'));
   const bin = typeof jcoPackage.bin === 'string' ? jcoPackage.bin : jcoPackage.bin.jco;
@@ -39,7 +40,7 @@ async function build(packBytes, component, dir, disclosure) {
     }
   }
   const host_sources = {};
-  for (const name of ['verify.mjs', 'wasi.mjs', 'runtime.mjs', 'block_worker.mjs', 'block_adapters.mjs']) {
+  for (const name of ['pack.mjs', 'verify.mjs', 'wasi.mjs', 'runtime.mjs', 'block_worker.mjs', 'block_adapters.mjs']) {
     host_sources[name] = digest(await readFile(join(here, name)));
   }
   const bindings = JSON.stringify({ jco: jcoPackage.version, component_hash: digest(component), files, host_sources }, null, 2);
@@ -47,8 +48,8 @@ async function build(packBytes, component, dir, disclosure) {
   const packHash = digest(packBytes);
   const prefix = dir ? `${dir}/` : '';
   return {
-    name: pack.manifest.name,
-    pack_file: `${prefix}pack.json`, pack_hash: packHash,
+    name: pack.name,
+    pack_file: `${prefix}pack.cbor`, pack_hash: packHash,
     component_file: `${prefix}guest.wasm`, generated_dir: `${prefix}generated`,
     bindings_file: `${prefix}bindings.json`, bindings_hash: digest(new TextEncoder().encode(bindings)),
     disclosure: disclosure(packHash),
@@ -57,7 +58,7 @@ async function build(packBytes, component, dir, disclosure) {
 
 await mkdir(out, { recursive: true });
 await cp(join(tools, 'node_modules/@noble/hashes'), join(out, 'noble'), { recursive: true, dereference: true });
-for (const name of ['verify.mjs', 'wasi.mjs', 'runtime.mjs', 'block_worker.mjs', 'block_adapters.mjs']) await cp(join(here, name), join(out, name));
+for (const name of ['pack.mjs', 'verify.mjs', 'wasi.mjs', 'runtime.mjs', 'block_worker.mjs', 'block_adapters.mjs']) await cp(join(here, name), join(out, name));
 const adapters = [];
 if (args.moot) {
   const mootDir = resolve(args.moot);

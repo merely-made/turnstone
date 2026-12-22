@@ -66,7 +66,7 @@ try {
     const fixture = await (await fetch('./fixture.json')).json();
     const runtime = new Runtime();
     try {
-      await runtime.call('init', { pack: fixture.app, component_hash: fixture.component_hash,
+      await runtime.call('init', { pack: Uint8Array.from(fixture.app), component_hash: fixture.component_hash,
         entries: fixture.catalogue.entries, grants: ['power:capsule-view'],
         bindings_hash: '0'.repeat(64) }, 15000);
     } finally { runtime.close(); }

@@ -13,7 +13,7 @@ const digest = bytes => Buffer.from(blake3(bytes)).toString('hex');
 const fixture = JSON.parse(await readFile(join(site, 'fixture.json'), 'utf8'));
 const capsules = [];
 for (const entry of fixture.catalogue.entries) {
-  const pack_bytes = await readFile(join(site, 'capsules', entry.revision + '.json'));
+  const pack_bytes = await readFile(join(site, 'capsules', entry.revision + '.cbor'));
   if (digest(pack_bytes) !== entry.revision) throw new Error('Selected pack address mismatch');
   capsules.push({ entry, pack_bytes: [...pack_bytes] });
 }
@@ -23,7 +23,7 @@ const disclosure = {
   revision: digest(new TextEncoder().encode(JSON.stringify(fixture.collection))),
   capsules,
 };
-const config = { baseURL: './', packURL: 'app-pack.json', packHash: fixture.app_pack_hash,
+const config = { baseURL: './', packURL: 'app-pack.cbor', packHash: fixture.app_pack_hash,
   bindingsHash: digest(await readFile(join(site, 'bindings.json'))), disclosure };
 await writeFile(join(site, 'graphshell-config.json'), JSON.stringify(config, null, 2));
 await mkdir(join(site, 'graphshell'), { recursive: true });

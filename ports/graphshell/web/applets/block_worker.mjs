@@ -1,4 +1,4 @@
-import { digest, verifyPack, verifyPart, fetchBytes } from './verify.mjs';
+import { digest, openPack, verifyPart, fetchBytes } from './verify.mjs';
 import { wasi } from './wasi.mjs';
 
 let guest;
@@ -19,11 +19,11 @@ async function init(data) {
   const base = new URL(data.base_url || self.location);
   const grants = new Set(data.grants);
   if (grants.size !== 1 || !grants.has('power:block-adapter')) throw new Error('A block adapter holds exactly power:block-adapter');
-  if (data.pack.manifest.requested_scopes.length !== 1 || data.pack.manifest.requested_scopes[0] !== 'power:block-adapter') throw new Error('Grant exceeds reviewed ask');
-  await verifyPack(data.pack);
+  const pack = await openPack(data.pack);
+  if (pack.scopes.length !== 1 || pack.scopes[0] !== 'power:block-adapter') throw new Error('Grant exceeds reviewed ask');
   const component = await fetchBytes(new URL(data.component_file, base));
-  const part = data.pack.manifest.parts[0];
-  if (data.pack.manifest.parts.length !== 1 || part.role !== 'wasm-component') throw new Error('Not a component');
+  const part = pack.parts[0];
+  if (pack.parts.length !== 1 || part.role !== 'wasm-component') throw new Error('Not a component');
   verifyPart(part, component);
   if (digest(component) !== data.component_hash) throw new Error('Component identity mismatch');
   const bindingBytes = await fetchBytes(new URL(data.bindings_file, base));

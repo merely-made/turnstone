@@ -1,8 +1,8 @@
-use eidetic::pack::{PackManifest, PackPart, PackPartRole, sign_pack};
-use eidetic::{ManifestId, TrustEnvelope};
+use eidetic::ManifestId;
+use eidetic::pack::{PackHeader, Part, SignedPack, WASM_COMPONENT};
 use block_adapter::{BlockAdapter, BlockInput, CommandKind, RunResult, ViewAsk};
 use sheet_leaf::{ColorF, SheetLeaf, SheetTheme};
-use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount, SignedPack};
+use graphshell::capsule_applet::{BLOCK_ADAPTER, CapsuleDisclosure, CapsuleMount};
 use block_adapter::GuestEngine;
 use graphshell_blocks::attach_reviewed;
 use netrender::vello_backends::{CpuSession, SparseResourceLimits};
@@ -20,21 +20,10 @@ fn main() {
     let out = std::path::PathBuf::from(&args[2]);
     std::fs::create_dir_all(&out).unwrap();
     let author = InMemoryProvider::from_seed([9; 32]);
-    let manifest = PackManifest {
-        name: "render-view".into(),
-        version: "0".into(),
-        author: author.master_public_key().to_bytes().iter().map(|b| format!("{b:02x}")).collect(),
-        requested_scopes: vec![BLOCK_ADAPTER.into()],
-        parts: vec![PackPart {
-            name: "guest.wasm".into(),
-            role: PackPartRole::WasmComponent,
-            blob: ManifestId::of_blob(&bytes),
-            bytes: bytes.len() as u64,
-        }],
-    };
-    let mut trust = TrustEnvelope::self_asserted();
-    trust.signatures.push(sign_pack(&manifest, author.master_keypair()));
-    let pack = serde_json::to_vec(&SignedPack { manifest, trust }).unwrap();
+    let mut header = PackHeader::participant("https://example.test/packs/render-view", "1.0.0", "MIT", "render-view");
+    header.scopes = vec![BLOCK_ADAPTER.into()];
+    header.parts = vec![Part::of("guest.wasm", WASM_COMPONENT, "application/wasm", &bytes)];
+    let pack = SignedPack::seal(&header, author.master_keypair()).unwrap();
     let mut mount = CapsuleMount::review(
         &pack,
         &ManifestId::of_blob(&pack).0.to_hex(),

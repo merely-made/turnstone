@@ -43,7 +43,7 @@ export async function mountCapsuleApplet(root, gs, supplied) {
     runtime?.close();
     runtime = undefined;
     source = {
-      base, pack: JSON.parse(new TextDecoder().decode(packBytes)),
+      base, pack: packBytes,
       component_hash: JSON.parse(gs.applet_receipt()).component_hash,
       entries: config.disclosure.capsules.map(c => c.entry),
       bindings_hash: config.bindingsHash,

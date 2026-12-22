@@ -1,4 +1,4 @@
-import { digest, verifyPack, verifyPart, fetchBytes } from './verify.mjs';
+import { digest, openPack, verifyPart, fetchBytes } from './verify.mjs';
 import { wasi } from './wasi.mjs';
 let guest;
 let scope;
@@ -33,10 +33,10 @@ async function init(data) {
   scope = data;
   const base = data.base_url || self.location;
   grants = new Set(data.grants);
-  if ([...grants].some(cap => !scope.pack.manifest.requested_scopes.includes(cap))) throw new Error('Grant exceeds reviewed ask');
-  await verifyPack(scope.pack);
+  const pack = await openPack(scope.pack);
+  if ([...grants].some(cap => !pack.scopes.includes(cap))) throw new Error('Grant exceeds reviewed ask');
   const component = await fetchBytes(new URL('library.wasm', base));
-  const part = scope.pack.manifest.parts[0];
+  const part = pack.parts[0];
   if (part.role !== 'wasm-component') throw new Error('Not a component');
   verifyPart(part, component);
   if (digest(component) !== scope.component_hash) throw new Error('Component identity mismatch');
