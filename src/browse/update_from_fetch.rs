@@ -10,6 +10,9 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 );
                 return None;
             };
+            if clip_file_url(&pending_page.owner_url).is_some() {
+                return None;
+            }
             (pending_page.kind == PendingPageKind::Page).then(|| Update::PageStreamed {
                 request: progress.request,
                 node: pending_page.node,
@@ -25,6 +28,20 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 return None;
             };
             match outcome.result {
+                Ok(fetched)
+                    if pending_page.kind == PendingPageKind::Page
+                        && clip_file_url(&pending_page.owner_url).is_some() =>
+                {
+                    Some(Update::PageFetched {
+                        request: outcome.request,
+                        node: pending_page.node,
+                        result: Ok(pending
+                            .clips
+                            .open(&pending_page.owner_url, &fetched.bytes)
+                            .unwrap_or_else(|why| clip_refusal(&why))),
+                        url: pending_page.owner_url,
+                    })
+                },
                 Ok(fetched) => {
                     let fetched = FetchedPage {
                         content_type: fetched.content_type,

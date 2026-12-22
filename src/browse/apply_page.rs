@@ -20,6 +20,9 @@ pub fn apply_page(
                 .map(|m| m.trim().to_ascii_lowercase());
             tracing::info!(%url, content_type = ?media, bytes = fetched.body.len(), "page fetched");
             canvas.set_node_mime_hint_for(node, media.clone());
+            if let Some(title) = clip_title(&url, &fetched.body) {
+                canvas.set_node_title_for(node, title);
+            }
             if media.as_deref() == Some("text/html") {
                 let doc = genet_static_dom::StaticDocument::parse(&fetched.body);
                 if let Some(title) = gather::extract(&doc).title {

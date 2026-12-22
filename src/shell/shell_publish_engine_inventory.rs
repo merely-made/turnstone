@@ -21,7 +21,7 @@ impl Shell {
     pub(super) fn rebind_smolweb_session(&mut self) {
         let directory = (!self.app.session_load_refused()).then(|| self.app.session_dir());
         self.smolweb_pack.bind_session(directory.as_deref());
-        self.pending_fetches = browse::PendingFetches::default();
+        self.pending_fetches.forget_requests();
         self.fetch_handle = fetch_port::FetchPort::Closed;
         let offline = || {
             fetch_port::FetchPort::offline(self.fetch_wake.clone(), self.offline_attempts.clone())

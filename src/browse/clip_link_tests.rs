@@ -1,0 +1,87 @@
+use gemot_site::clip::{ClipPayloadV1, clip_address, clip_body};
+use gemot_site::clip_file::{ClipLink, pack_clip};
+use gemot_site::editions::{EditionLimits, EditionWriter, SigningKey, verify_edition_chain};
+
+use super::*;
+
+fn signed(title: &str, body: &str) -> (String, Vec<u8>) {
+    let key = SigningKey::from_bytes(&[7; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let clip = ClipPayloadV1::new("https://garden.example/compost", Some(title), None, body);
+    let edition = clip_body(&clip, "test", 1).unwrap();
+    let operations = [EditionWriter::new(key).append(&edition).unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let link = ClipLink {
+        address: clip_address(public, chain.head().id),
+        page: Some("https://clips.example/shared/open.html?from=mail".into()),
+    };
+    let file = pack_clip(&operations, &clip.encode().unwrap()).unwrap();
+    (link.to_string(), file)
+}
+
+fn answer(pending: &mut PendingFetches, link: &str, bytes: &[u8]) -> Result<FetchedPage, String> {
+    let request = fetch::next_fetch_request_id();
+    let fetch = Effect::FetchPage {
+        request,
+        supersedes: None,
+        node: Uuid::new_v4(),
+        url: link.into(),
+        owner_url: link.into(),
+        identity: None,
+    };
+    let [FetchCommand::Page { url, .. }] = &fetch_commands_for(&fetch, pending)[..] else {
+        panic!("a clip link asks for one file");
+    };
+    let pin = link.split('@').next_back().unwrap();
+    assert_eq!(url, &format!("https://clips.example/shared/{pin}.drop"));
+    let file = pending.clips.open(link, bytes);
+    pending.cancel_page(request);
+    file
+}
+
+#[test]
+fn a_clip_link_opens_as_checked_markdown_and_changes_are_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || PendingFetches::remembering_clips(SeenClips::kept_in(folder.path().into()));
+    let (link, file) = signed("Compost *now*", "Mind the **bins**.\n");
+
+    let mut damaged = file.clone();
+    let end = damaged.len() - 3;
+    damaged[end] ^= 1;
+    assert!(answer(&mut open(), &link, &damaged).is_err());
+    assert!(answer(&mut open(), &link, b"<html>Not found</html>").is_err());
+
+    let page = answer(&mut open(), &link, &file).unwrap();
+    assert_eq!(page.content_type.as_deref(), Some("text/markdown"));
+    assert!(page.body.contains("Mind the **bins**."));
+    assert_eq!(
+        clip_title(&link, &page.body).as_deref(),
+        Some("Compost *now*")
+    );
+
+    let refused = clip_refusal("It was changed");
+    assert!(refused.body.contains("It was changed."));
+    assert_eq!(clip_title(&link, &refused.body), None);
+
+    let (rival, rival_file) = signed("Rival", "A second history.\n");
+    assert!(answer(&mut open(), &rival, &rival_file).is_err());
+    assert!(answer(&mut open(), &link, &file).is_ok());
+}
+
+#[test]
+fn only_a_safe_web_link_to_a_pinned_clip_is_treated_as_one() {
+    let (link, _) = signed("Compost", "Mind the bins.\n");
+    let address = link.split_once('#').unwrap().1;
+    for other in [
+        address.to_string(),
+        format!("http://clips.example/open.html#{address}"),
+        format!("https://user:word@clips.example/open.html#{address}"),
+        format!(
+            "https://clips.example/open.html#{}",
+            address.split('@').next().unwrap()
+        ),
+        "https://clips.example/open.html#section".into(),
+    ] {
+        assert_eq!(clip_file_url(&other), None, "{other}");
+    }
+}

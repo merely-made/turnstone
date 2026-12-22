@@ -58,7 +58,7 @@ fn page_in(folder: &Path) -> Result<Option<String>, String> {
         return Ok(None);
     }
     let url = url::Url::parse(page).map_err(|error| format!("{FOLDER_SETTINGS}: {error}"))?;
-    if url.scheme() != "https" || url.fragment().is_some() || !url.username().is_empty() {
+    if !crate::browse::safe_to_ask(&url) || url.fragment().is_some() {
         return Err(format!(
             "{FOLDER_SETTINGS}: page needs a plain https address"
         ));

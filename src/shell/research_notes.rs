@@ -104,6 +104,38 @@ impl Shell {
         self.request_redraw();
     }
 
+    #[cfg(feature = "authoring")]
+    pub(super) fn follow_clip_identity(&mut self) {
+        self.clip_signing = self.app.identity.clone().map(|root| {
+            crate::knot_authoring::ClipSigning::from_env_kept_in(
+                root,
+                self.app.data_root.join("signed-clips"),
+            )
+        });
+    }
+
+    #[cfg(not(feature = "authoring"))]
+    pub(super) fn follow_clip_identity(&mut self) {}
+
+    #[cfg(feature = "authoring")]
+    fn signing_clips(
+        &self,
+        handle: crate::knot_authoring::KnotClipHandle,
+    ) -> crate::knot_authoring::KnotClipHandle {
+        match self.clip_signing.clone() {
+            Some(signing) => handle.with_signing(signing),
+            None => handle,
+        }
+    }
+
+    #[cfg(not(feature = "authoring"))]
+    fn signing_clips(
+        &self,
+        handle: crate::knot_authoring::KnotClipHandle,
+    ) -> crate::knot_authoring::KnotClipHandle {
+        handle
+    }
+
     fn proposed_clip_offer(&self, pane: PaneId, dom: uuid::Uuid) -> Result<ClipOffer, String> {
         let context = self
             .app
@@ -266,7 +298,7 @@ impl Shell {
             );
             return;
         }
-        if let Err(reason) = offered.target.insert(offered.clip) {
+        if let Err(reason) = self.signing_clips(offered.target).insert(offered.clip) {
             self.research_note_refusal(reason);
         }
     }

@@ -19,6 +19,7 @@ pub struct PendingFetches {
     favicons: HashMap<fetch::FetchRequestId, PendingFavicon>,
     subresources: HashMap<String, Vec<Uuid>>,
     submissions: HashMap<u64, Option<Uuid>>,
+    clips: SeenClips,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +47,17 @@ enum PendingPageKind {
 #[path = "browse/tests.rs"]
 mod tests;
 
+#[cfg(all(test, feature = "authoring"))]
+#[path = "browse/clip_link_tests.rs"]
+mod clip_link_tests;
+
+#[cfg_attr(feature = "authoring", path = "browse/clip_link.rs")]
+#[cfg_attr(not(feature = "authoring"), path = "browse/clip_link_disabled.rs")]
+mod clip_link;
+pub use clip_link::SeenClips;
+pub(crate) use clip_link::{clip_file_url, clip_refusal, clip_title};
+#[cfg(feature = "authoring")]
+pub(crate) use clip_link::safe_to_ask;
 #[path = "browse/is_fetchable.rs"]
 mod is_fetchable;
 pub(crate) use is_fetchable::{is_fetchable, is_http_address};

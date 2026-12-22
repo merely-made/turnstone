@@ -271,6 +271,7 @@ impl Shell {
         let document_owner = principal.1;
         self.custody_expected_principal = Some(principal);
         let effects = self.app.adopt_profile_root(root.clone());
+        self.follow_clip_identity();
         let _ = self
             .place_handle
             .command(crate::place::worker::PlaceWorkerCommand::AdoptIdentity(
@@ -348,6 +349,7 @@ impl Shell {
             .command(crate::trail_memory::TrailCommand::SetCustody(None));
         drop(self.alembic_workshop.take());
         let effects = self.app.retire_private_custody();
+        self.follow_clip_identity();
         self.clear_structured_source();
         self.neighborhood_passages.clear();
         self.renderers

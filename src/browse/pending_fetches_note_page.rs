@@ -1,6 +1,17 @@
 use super::*;
 
 impl PendingFetches {
+    pub fn remembering_clips(clips: SeenClips) -> Self {
+        Self {
+            clips,
+            ..Self::default()
+        }
+    }
+
+    pub fn forget_requests(&mut self) {
+        *self = Self::remembering_clips(std::mem::take(&mut self.clips));
+    }
+
     pub(crate) fn peer_page_owner(
         &self,
         request: fetch::FetchRequestId,

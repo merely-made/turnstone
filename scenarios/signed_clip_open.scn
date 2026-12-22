@@ -1,0 +1,11 @@
+settle 10
+key escape
+resize 1400 1000
+open ${CLIP_LINK}
+settle 60
+act Toggle live content
+settle 60
+assert content-live
+capture opened
+assert a11y window: Compost | Turnstone
+assert snap capture-errors == 0

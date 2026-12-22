@@ -222,6 +222,10 @@ impl Shell {
                         .map(|_| crate::retained_clip::ENGINE_ID.to_string())
                         .or_else(|| self.app.page_or_origin_viewer(node, &url))
                         .or_else(|| {
+                            crate::browse::clip_file_url(&url)
+                                .map(|_| inker::routing::ENGINE_NEMATIC_MARKDOWN.to_string())
+                        })
+                        .or_else(|| {
                             crate::nomadnet::is_micron_address(&url)
                                 .then(|| crate::nomadnet::ENGINE_ID.to_string())
                         })

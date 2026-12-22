@@ -261,19 +261,7 @@ impl Shell {
         ) {
             Ok(Some(mut engine)) => {
                 engine.set_checkpoint_hooks(Arc::new(app.document_versions.clone()));
-                knot_clip = engine
-                    .clip_handle()
-                    .map(|handle| match app.identity.clone() {
-                        Some(root) => {
-                            handle.with_signing(
-                                crate::knot_authoring::ClipSigning::from_env_kept_in(
-                                    root,
-                                    app.data_root.join("signed-clips"),
-                                ),
-                            )
-                        },
-                        None => handle,
-                    });
+                knot_clip = engine.clip_handle();
                 knot_notes_root = engine.notes_root();
                 knot_evidence_root = engine.evidence_root();
                 app.document_versions.set_evidence_root(knot_evidence_root.clone());
@@ -370,6 +358,7 @@ impl Shell {
         let native_frame_wake: armillary::Wake = Arc::new(move || {
             let _ = native_proxy.send_event(crate::shell::ShellEvent::NativeFrameReady);
         });
+        let seen_clips = app.data_root.join("seen-clips");
         let mut shell = Self {
             app,
             live_settings,
@@ -519,6 +508,8 @@ impl Shell {
             next_visit_request: 1,
             knot_visit_refusals: Vec::new(),
             knot_clip,
+            #[cfg(feature = "authoring")]
+            clip_signing: None,
             knot_notes_root,
             knot_evidence_root,
             clip_offers: HashMap::new(),
@@ -528,7 +519,9 @@ impl Shell {
             route_policy,
             web_policy,
             epoch: std::time::Instant::now(),
-            pending_fetches: browse::PendingFetches::default(),
+            pending_fetches: browse::PendingFetches::remembering_clips(
+                browse::SeenClips::kept_in(seen_clips),
+            ),
             pointer_capture: None,
             contributed_pointer: None,
             surface_pointer_buttons: inker::PointerButtons::NONE,

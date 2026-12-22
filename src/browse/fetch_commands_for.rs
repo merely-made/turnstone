@@ -18,7 +18,7 @@ pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<
             pending.note_page(*request, url, *node, owner_url, identity.is_some());
             commands.push(FetchCommand::Page {
                 request: *request,
-                url: url.clone(),
+                url: clip_file_url(owner_url).unwrap_or_else(|| url.clone()),
                 identity: identity.clone(),
             });
             commands

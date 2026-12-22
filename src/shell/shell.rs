@@ -154,6 +154,8 @@ pub struct Shell {
     pub(super) next_visit_request: u64,
     pub(super) knot_visit_refusals: Vec<crate::observe::KnotDocumentFacts>,
     pub(super) knot_clip: Option<crate::knot_authoring::KnotClipHandle>,
+    #[cfg(feature = "authoring")]
+    pub(super) clip_signing: Option<Arc<crate::knot_authoring::ClipSigning>>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,
