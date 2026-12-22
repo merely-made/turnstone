@@ -236,6 +236,24 @@ async function disableCapture() {
   await refreshStatus();
 }
 
+const ACK_CHARS = 32 * 1024;
+
+async function acknowledge(ids) {
+  let batch = [];
+  let size = 0;
+  for (const id of ids) {
+    const length = JSON.stringify(id).length + 1;
+    if (batch.length > 0 && size + length > ACK_CHARS) {
+      await send({ type: "capture.ack", ids: batch });
+      batch = [];
+      size = 0;
+    }
+    batch.push(id);
+    size += length;
+  }
+  if (batch.length > 0) await send({ type: "capture.ack", ids: batch });
+}
+
 const graphshellRoot = () => document.querySelector("graphshell-view, graphshell-tree");
 const LIVE_BATCH_EVENT = "graphshell-capture-batch";
 const LIVE_BATCH_COMPLETE_EVENT = "graphshell-capture-batch-complete";
@@ -276,7 +294,7 @@ async function finishLive() {
     setStatus(`Capture not saved · ${counts.captureBatchError} · what was captured stays queued`, "failed");
     return;
   }
-  if (ids.length > 0) await send({ type: "capture.ack", ids });
+  await acknowledge(ids);
   const kept = await finishKeep(keys, counts, "keepBatch");
   if (kept.failed) livePullAgain = false;
   await finishPages(pageKeys, counts);
@@ -336,7 +354,7 @@ async function prepareCapture() {
     "graphshell-capture-complete",
     async () => {
       if (pulledIds.length > 0) {
-        await send({ type: "capture.ack", ids: pulledIds });
+        await acknowledge(pulledIds);
         pulledIds = [];
       }
       const counts = graphshellRoot()?.dataset ?? {};

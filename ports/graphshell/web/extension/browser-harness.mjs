@@ -35,10 +35,10 @@ function protocol(send) {
       if (reply.error) pending.reject(new Error(`${pending.method}: ${JSON.stringify(reply)}`));
       else pending.resolve(reply.result ?? {});
     },
-    call(method, params = {}, fields = {}) {
+    call(method, params = {}, fields = {}, wait = 40_000) {
       const id = ++sequence;
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`no reply: ${method}`)), 40_000);
+        const timer = setTimeout(() => reject(new Error(`no reply: ${method}`)), wait);
         const settle = (finish) => (value) => { clearTimeout(timer); finish(value); };
         waiting.set(id, { method, resolve: settle(resolve), reject: settle(reject) });
         send(JSON.stringify({ id, method, params, ...fields }));
@@ -102,6 +102,12 @@ async function chromium(profile, binary) {
         { expression, returnByValue: true, awaitPromise: true, userGesture: true }, { sessionId: page.sessionId });
       if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
       return result.result.value;
+    },
+    async profile(page) {
+      const target = { sessionId: page.sessionId };
+      await wire.call("Profiler.enable", {}, target);
+      await wire.call("Profiler.start", {}, target);
+      return async () => (await wire.call("Profiler.stop", {}, target, 300_000)).profile;
     },
     screenshot: async (page) => (await wire.call("Page.captureScreenshot", {}, { sessionId: page.sessionId })).data,
     async mouse(page, x, y, wheel) {

@@ -1583,7 +1583,10 @@ impl Product for TreeLane {
                     let mut timing = self.shared.timing.borrow_mut();
                     match what {
                         "start" => timing.start(label.trim(), gpu),
-                        "stop" => timing.stop(gpu),
+                        "stop" => timing.stop(
+                            gpu,
+                            self.shared.frame_budget.borrow().display_period_ms(),
+                        ),
                         _ => Err(format!("timing wants start <label> or stop, got '{rest}'")),
                     }
                 })

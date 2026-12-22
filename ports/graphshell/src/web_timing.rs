@@ -1,15 +1,17 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use graphshell::frame_pacing::{InputDelays, Refreshes, Summary};
 use serde_json::{Value, json};
 use wasm_bindgen::{JsCast, closure::Closure};
 
 thread_local! {
     static HIDDEN_EPOCH: Cell<u64> = const { Cell::new(0) };
     static VISIBILITY_INSTALLED: Cell<bool> = const { Cell::new(false) };
+    static INPUTS: RefCell<Option<InputDelays>> = const { RefCell::new(None) };
 }
 
 fn hidden_epoch() -> u64 {
@@ -33,6 +35,25 @@ fn observe_visibility() -> Result<(), String> {
         .add_event_listener_with_callback("visibilitychange", listener.as_ref().unchecked_ref())
         .map_err(|_| "could not observe timing visibility")?;
     listener.forget();
+    let inputs = Closure::<dyn FnMut(web_sys::Event)>::new(|event: web_sys::Event| {
+        INPUTS.with_borrow_mut(|inputs| {
+            if let Some(inputs) = inputs {
+                inputs.input(event.time_stamp());
+            }
+        });
+    });
+    for kind in [
+        "pointermove",
+        "pointerdown",
+        "pointerup",
+        "wheel",
+        "keydown",
+    ] {
+        document
+            .add_event_listener_with_callback_and_bool(kind, inputs.as_ref().unchecked_ref(), true)
+            .map_err(|_| "could not observe timing input")?;
+    }
+    inputs.forget();
     VISIBILITY_INSTALLED.with(|installed| installed.set(true));
     Ok(())
 }
@@ -76,6 +97,9 @@ struct Window {
     hidden_epoch: u64,
     gpu_frames: u32,
     gpu_open: bool,
+    refreshes: Option<Refreshes>,
+    refreshes_60hz: Option<Refreshes>,
+    inputs: InputDelays,
 }
 
 struct Closing {
@@ -87,6 +111,10 @@ struct Report {
     label: String,
     frames: usize,
     interval_ms: Summary,
+    refreshes: Option<Refreshes>,
+    refreshes_60hz: Option<Refreshes>,
+    input_to_visible_ms: Option<Summary>,
+    inputs_unshown: usize,
     cpu_ms: Summary,
     gpu_ms: Option<Summary>,
     producer_render_us: Option<Summary>,
@@ -96,38 +124,25 @@ struct Report {
     hidden: bool,
 }
 
-#[derive(Clone, Copy)]
-struct Summary {
-    p50: f64,
-    p95: f64,
-    max: f64,
+fn summary_json(summary: &Summary) -> Value {
+    json!({ "p50": round(summary.p50), "p95": round(summary.p95), "p99": round(summary.p99),
+        "max": round(summary.max) })
 }
 
-impl Summary {
-    fn of(values: &[f64]) -> Option<Self> {
-        if values.is_empty() {
-            return None;
-        }
-        let mut sorted = values.to_vec();
-        sorted.sort_by(f64::total_cmp);
-        let at = |q: f64| sorted[((sorted.len() - 1) as f64 * q).round() as usize];
-        Some(Self {
-            p50: at(0.5),
-            p95: at(0.95),
-            max: sorted[sorted.len() - 1],
-        })
-    }
+fn refreshes_json(refreshes: Refreshes) -> Value {
+    json!({
+        "period_ms": round(refreshes.period_ms),
+        "offered": refreshes.offered,
+        "missed": refreshes.missed,
+        "missed_share": refreshes.missed_share(),
+    })
+}
 
-    fn json(&self) -> Value {
-        json!({ "p50": round(self.p50), "p95": round(self.p95), "max": round(self.max) })
-    }
-
-    fn line(&self, name: &str) -> String {
-        format!(
-            "{name} p50={:.3} p95={:.3} max={:.3}",
-            self.p50, self.p95, self.max
-        )
-    }
+fn summary_line(summary: &Summary, name: &str) -> String {
+    format!(
+        "{name} p50={:.3} p95={:.3} p99={:.3} max={:.3}",
+        summary.p50, summary.p95, summary.p99, summary.max
+    )
 }
 
 fn round(value: f64) -> f64 {
@@ -245,7 +260,11 @@ impl FrameTiming {
             hidden_epoch: hidden_epoch(),
             gpu_frames: 0,
             gpu_open: false,
+            refreshes: None,
+            refreshes_60hz: None,
+            inputs: InputDelays::default(),
         });
+        INPUTS.set(Some(InputDelays::default()));
         Ok(())
     }
 
@@ -258,6 +277,11 @@ impl FrameTiming {
             window.intervals_ms.push(now - last);
         }
         window.last_start = Some(now);
+        INPUTS.with_borrow_mut(|inputs| {
+            if let Some(inputs) = inputs {
+                inputs.frame(now);
+            }
+        });
         window.frame_start = Some(now);
         window.hidden |= page_hidden() || window.hidden_epoch != hidden_epoch();
         if let (Some(marks), Some((device, queue))) = (&self.marks, gpu)
@@ -313,12 +337,15 @@ impl FrameTiming {
         }
     }
 
-    pub(crate) fn stop(&mut self, gpu: Gpu<'_>) -> Result<(), String> {
+    pub(crate) fn stop(&mut self, gpu: Gpu<'_>, period_ms: f64) -> Result<(), String> {
         let mut window = self
             .window
             .take()
             .ok_or_else(|| "timing stop: no window is open".to_string())?;
         window.hidden |= page_hidden() || window.hidden_epoch != hidden_epoch();
+        window.refreshes = Refreshes::of(&window.intervals_ms, period_ms);
+        window.refreshes_60hz = Refreshes::of(&window.intervals_ms, period_ms.max(1000.0 / 60.0));
+        window.inputs = INPUTS.take().unwrap_or_default();
         let readback = match (&self.marks, gpu) {
             (Some(marks), Some((device, queue))) => {
                 Some(marks.read(device, queue, window.gpu_frames))
@@ -366,13 +393,19 @@ impl FrameTiming {
             interval_ms: Summary::of(&window.intervals_ms).unwrap_or(Summary {
                 p50: 0.0,
                 p95: 0.0,
+                p99: 0.0,
                 max: 0.0,
             }),
             cpu_ms: Summary::of(&window.cpu_ms).unwrap_or(Summary {
                 p50: 0.0,
                 p95: 0.0,
+                p99: 0.0,
                 max: 0.0,
             }),
+            refreshes: window.refreshes,
+            refreshes_60hz: window.refreshes_60hz,
+            input_to_visible_ms: Summary::of(window.inputs.shown_ms()),
+            inputs_unshown: window.inputs.unshown(),
             gpu_ms,
             producer_render_us: Summary::of(&window.producer_render_us),
             producer_stage_us: Summary::of(&window.producer_stage_us),
@@ -401,21 +434,30 @@ impl FrameTiming {
             .map(|report| {
                 let mut parts = vec![
                     format!("timing {} frames={}", report.label, report.frames),
-                    report.interval_ms.line("interval_ms"),
-                    report.cpu_ms.line("cpu_ms"),
+                    summary_line(&report.interval_ms, "interval_ms"),
+                    summary_line(&report.cpu_ms, "cpu_ms"),
                 ];
+                if let Some(refreshes) = report.refreshes {
+                    parts.push(format!(
+                        "refresh_ms={:.3} missed={}/{}",
+                        refreshes.period_ms, refreshes.missed, refreshes.offered
+                    ));
+                }
+                if let Some(delay) = report.input_to_visible_ms {
+                    parts.push(summary_line(&delay, "input_to_visible_ms"));
+                }
                 match report.gpu_ms {
-                    Some(gpu) => parts.push(gpu.line("gpu_ms")),
+                    Some(gpu) => parts.push(summary_line(&gpu, "gpu_ms")),
                     None => parts.push("gpu_ms none".to_string()),
                 }
                 if let Some(render) = report.producer_render_us {
-                    parts.push(render.line("producer_render_us"));
+                    parts.push(summary_line(&render, "producer_render_us"));
                 }
                 if let Some(stage) = report.producer_stage_us {
-                    parts.push(stage.line("producer_stage_us"));
+                    parts.push(summary_line(&stage, "producer_stage_us"));
                 }
                 for (name, summary) in &report.stages_ms {
-                    parts.push(summary.line(name));
+                    parts.push(summary_line(summary, name));
                 }
                 if report.hidden {
                     parts.push("HIDDEN".to_string());
@@ -433,12 +475,16 @@ impl FrameTiming {
                     json!({
                         "label": report.label,
                         "frames": report.frames,
-                        "interval_ms": report.interval_ms.json(),
-                        "cpu_ms": report.cpu_ms.json(),
-                        "gpu_ms": report.gpu_ms.map(|gpu| gpu.json()),
-                        "producer_render_us": report.producer_render_us.map(|s| s.json()),
-                        "producer_stage_us": report.producer_stage_us.map(|s| s.json()),
-                        "stages_ms": report.stages_ms.iter().map(|(name, s)| (*name, s.json())).collect::<BTreeMap<_, _>>(),
+                        "interval_ms": summary_json(&report.interval_ms),
+                        "refreshes": report.refreshes.map(refreshes_json),
+                        "refreshes_60hz": report.refreshes_60hz.map(refreshes_json),
+                        "input_to_visible_ms": report.input_to_visible_ms.map(|s| summary_json(&s)),
+                        "inputs_unshown": report.inputs_unshown,
+                        "cpu_ms": summary_json(&report.cpu_ms),
+                        "gpu_ms": report.gpu_ms.map(|gpu| summary_json(&gpu)),
+                        "producer_render_us": report.producer_render_us.map(|s| summary_json(&s)),
+                        "producer_stage_us": report.producer_stage_us.map(|s| summary_json(&s)),
+                        "stages_ms": report.stages_ms.iter().map(|(name, s)| (*name, summary_json(s))).collect::<BTreeMap<_, _>>(),
                         "counts": report.counts.iter().map(|(name, [min,max])| (*name, json!({"min":min,"max":max}))).collect::<BTreeMap<_, _>>(),
                         "hidden": report.hidden,
                     })

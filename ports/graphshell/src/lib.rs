@@ -91,6 +91,7 @@ pub mod follower_edit;
 pub mod forme_workspace;
 #[cfg(feature = "web")]
 pub mod frame_budget;
+pub mod frame_pacing;
 #[cfg(feature = "web")]
 pub mod host_dataset_view;
 #[cfg(feature = "web")]

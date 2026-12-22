@@ -9,6 +9,7 @@ mod web_follower_edit;
 mod web_command_catalog;
 mod web_dataset;
 mod web_graphs;
+mod web_memory;
 mod web_period_worker;
 mod web_physics_worker;
 #[cfg(feature = "product")]
@@ -31,6 +32,9 @@ use wasm_bindgen::prelude::*;
 #[cfg(feature = "product")]
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{Document, Window};
+
+#[global_allocator]
+static MEMORY: web_memory::SteppedMemory = web_memory::SteppedMemory::new();
 
 #[cfg(feature = "product")]
 const PERSIST_ANSWER_MS: i32 = 1_500;

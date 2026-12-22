@@ -94,6 +94,8 @@ fn distance(a: (f32, f32), b: (f32, f32)) -> f32 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
+const BODY_READBACKS: usize = 64;
+
 pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot {
     let canvas = page.shared.canvas.borrow();
     let report = canvas.link_path_response_report();
@@ -120,6 +122,9 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
             continue;
         };
         visible_body_count += 1;
+        if visible_body_count > BODY_READBACKS {
+            continue;
+        }
         let Some((min_x, min_y, max_x, max_y)) = canvas.node_body_rect(key) else {
             body_readback_missing += 1;
             body_readback_error.get_or_insert_with(|| {
@@ -247,6 +252,10 @@ pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot 
         .with_field(
             "link-attachment-visible-body-count",
             visible_body_count.to_string(),
+        )
+        .with_field(
+            "link-attachment-bodies-read",
+            visible_body_count.min(BODY_READBACKS).to_string(),
         )
         .with_field(
             "link-attachment-body-readback-missing",

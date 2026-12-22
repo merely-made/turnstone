@@ -562,7 +562,7 @@ impl From<ProductError> for CaptureError {
 pub struct BrowserHistoryCapture {
     policy: HistoryCapturePolicy,
     memory: BrowsingMemory,
-    seen_visit_ids: HashSet<(String, String)>,
+    seen_visit_ids: Option<HashSet<(String, String)>>,
     last_accepted: Option<(String, u64)>,
 }
 
@@ -580,6 +580,18 @@ impl BrowserHistoryCapture {
         let memory = BrowsingMemory::load(store, policy.segment_size)
             .await
             .map_err(|error| CaptureError::Store(error.to_string()))?;
+        Ok(Self {
+            policy,
+            memory,
+            seen_visit_ids: None,
+            last_accepted: None,
+        })
+    }
+
+    async fn load_seen_visit_ids<B: Backend>(&mut self, store: &mut B) -> Result<(), CaptureError> {
+        if self.seen_visit_ids.is_some() {
+            return Ok(());
+        }
         let mut seen_visit_ids = HashSet::new();
         let mut fetcher = NoFetcher;
         for manifest in list_typed::<AccessRecord>(store)
@@ -594,12 +606,8 @@ impl BrowserHistoryCapture {
                 seen_visit_ids.insert((record.capture_source, source_event_id));
             }
         }
-        Ok(Self {
-            policy,
-            memory,
-            seen_visit_ids,
-            last_accepted: None,
-        })
+        self.seen_visit_ids = Some(seen_visit_ids);
+        Ok(())
     }
 
     pub fn policy(&self) -> &HistoryCapturePolicy {
@@ -623,6 +631,13 @@ impl BrowserHistoryCapture {
         device: &str,
         saved_at_secs: u64,
     ) -> Result<Vec<CaptureOutcome>, CaptureError> {
+        let visits: Vec<_> = visits.into_iter().collect();
+        if visits
+            .iter()
+            .any(|visit| visit.source_scope.is_none() && visit.visit_id.is_some())
+        {
+            self.load_seen_visit_ids(store).await?;
+        }
         let memory_before = self.memory.clone();
         let (mut ledger, ledger_read) = read_ledger(host, store).await?;
         let (candidate, projection) = host.edit_candidate(|host| {
@@ -670,7 +685,9 @@ impl BrowserHistoryCapture {
             self.memory = memory_before;
             return Err(error);
         }
-        self.seen_visit_ids.extend(seen);
+        if let Some(known) = &mut self.seen_visit_ids {
+            known.extend(seen);
+        }
         self.last_accepted = last;
         Ok(outcomes)
     }
@@ -898,8 +915,9 @@ impl BrowserHistoryCapture {
                 return Err(error);
             },
         };
-        self.seen_visit_ids
-            .retain(|key| !forgotten_source_events.contains(key));
+        if let Some(known) = &mut self.seen_visit_ids {
+            known.retain(|key| !forgotten_source_events.contains(key));
+        }
         Ok(forgotten)
     }
 
@@ -936,10 +954,9 @@ impl BrowserHistoryCapture {
         let capture_source = source_key(&source, visit.source_scope.as_ref());
         if visit.visit_id.as_ref().is_some_and(|visit_id| {
             visit.source_scope.is_none()
-                && (self
-                    .seen_visit_ids
-                    .contains(&(capture_source.clone(), visit_id.clone()))
-                    || pending_seen.contains(&(capture_source.clone(), visit_id.clone())))
+                && (self.seen_visit_ids.as_ref().is_some_and(|known| {
+                    known.contains(&(capture_source.clone(), visit_id.clone()))
+                }) || pending_seen.contains(&(capture_source.clone(), visit_id.clone())))
         }) {
             return Err(CaptureDropReason::Duplicate);
         }

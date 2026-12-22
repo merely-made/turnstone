@@ -1,10 +1,10 @@
 use crate::window;
+use eidetic::kept_text::{KeptBatch, KeptSummary, forget_kept_text, record_kept_pages};
 use graphshell::app::GraphshellApp;
 use graphshell::capture::{
     BROWSER_HISTORY_HANDLER_PREFIX, BrowserHistoryCapture, BrowserVisit, CaptureOutcome,
     ForgetMode, HistoryCapturePolicy,
 };
-use eidetic::kept_text::{KeptBatch, KeptSummary, forget_kept_text, record_kept_pages};
 use graphshell::local_profile::LocalProfile;
 use graphshell::page_links::{
     ObservedPage, PageLinkLimits, PageLinkSummary, forget_page, keep_pages,
@@ -144,7 +144,10 @@ pub(crate) fn announce_batch(
         ),
         ("data-keep-batch-refused", summary.kept.refused.to_string()),
         ("data-page-batch-kept", summary.pages.kept.to_string()),
-        ("data-page-batch-unchanged", summary.pages.unchanged.to_string()),
+        (
+            "data-page-batch-unchanged",
+            summary.pages.unchanged.to_string(),
+        ),
         ("data-page-batch-refused", summary.pages.refused.to_string()),
         (
             "data-keep-batch-error",
@@ -248,6 +251,7 @@ pub(crate) fn initial_kept_input(window: &Window) -> Result<Option<KeptBatch>, S
 pub(crate) async fn apply_capture(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
+    held: &mut Option<BrowserHistoryCapture>,
     input: Option<(HistoryCapturePolicy, Vec<BrowserVisit>)>,
     keep: Option<KeptBatch>,
     persona: &str,
@@ -262,7 +266,7 @@ pub(crate) async fn apply_capture(
         },
         None => KeptSummary::default(),
     };
-    let mut summary = apply_visits(app, store, input, persona, device, now_secs).await?;
+    let mut summary = apply_visits(app, store, held, input, persona, device, now_secs).await?;
     summary.kept = kept;
     Ok(summary)
 }
@@ -276,15 +280,26 @@ pub(crate) async fn apply_pages(
     persona: &str,
     now_secs: u64,
 ) -> Result<PageLinkSummary, String> {
-    let limits = targets.map_or_else(PageLinkLimits::default, |targets| PageLinkLimits { targets });
-    keep_pages(&mut app.host, store, policy, pages, limits, persona, now_secs)
-        .await
-        .map_err(|error| error.to_string())
+    let limits = targets.map_or_else(PageLinkLimits::default, |targets| PageLinkLimits {
+        targets,
+    });
+    keep_pages(
+        &mut app.host,
+        store,
+        policy,
+        pages,
+        limits,
+        persona,
+        now_secs,
+    )
+    .await
+    .map_err(|error| error.to_string())
 }
 
 async fn apply_visits(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
+    held: &mut Option<BrowserHistoryCapture>,
     input: Option<(HistoryCapturePolicy, Vec<BrowserVisit>)>,
     persona: &str,
     device: &str,
@@ -293,12 +308,20 @@ async fn apply_visits(
     let Some((policy, visits)) = input else {
         return Ok(CaptureSummary::default());
     };
-    let mut capture = BrowserHistoryCapture::load(store, policy)
-        .await
-        .map_err(|error| error.to_string())?;
+    let mut capture = match held.take() {
+        Some(mut capture) if capture.policy().segment_size == policy.segment_size => {
+            capture.set_policy(policy);
+            capture
+        },
+        _ => BrowserHistoryCapture::load(store, policy)
+            .await
+            .map_err(|error| error.to_string())?,
+    };
     if visits.is_empty() {
+        let active = capture.policy().enabled;
+        *held = Some(capture);
         return Ok(CaptureSummary {
-            active: capture.policy().enabled,
+            active,
             ..CaptureSummary::default()
         });
     }
@@ -306,8 +329,10 @@ async fn apply_visits(
         .ingest_batch(&mut app.host, store, visits, persona, device, now_secs)
         .await
         .map_err(|error| error.to_string())?;
+    let active = capture.policy().enabled;
+    *held = Some(capture);
     Ok(CaptureSummary {
-        active: capture.policy().enabled,
+        active,
         accepted: outcomes
             .iter()
             .filter(|outcome| matches!(outcome, CaptureOutcome::Accepted { .. }))
@@ -410,7 +435,10 @@ pub(crate) async fn apply_history_request(
         forget_attempted: forget.is_some(),
         ..HistoryControlSummary::default()
     };
-    if let Some(forget) = forget.as_ref().filter(|forget| graphshell::smolweb::reads(&forget.url)) {
+    if let Some(forget) = forget
+        .as_ref()
+        .filter(|forget| graphshell::smolweb::reads(&forget.url))
+    {
         let result = graphshell::smolweb::forget_read(
             &mut app.host,
             store,
@@ -424,7 +452,10 @@ pub(crate) async fn apply_history_request(
             Ok(found) => summary.forgotten = usize::from(found),
             Err(error) => summary.error = Some(error.to_string()),
         }
-    } else if let Some(forget) = forget.as_ref().filter(|forget| graphshell::signed_clip::reads(&forget.url)) {
+    } else if let Some(forget) = forget
+        .as_ref()
+        .filter(|forget| graphshell::signed_clip::reads(&forget.url))
+    {
         let result = graphshell::signed_clip::forget_clip(
             &mut app.host,
             store,
@@ -447,8 +478,16 @@ pub(crate) async fn apply_history_request(
         let result = async {
             let remove = forget.remove_object;
             let pages = usize::from(
-                forget_page(&mut app.host, store, &policy, &forget.url, remove, persona, now_secs)
-                    .await?,
+                forget_page(
+                    &mut app.host,
+                    store,
+                    &policy,
+                    &forget.url,
+                    remove,
+                    persona,
+                    now_secs,
+                )
+                .await?,
             );
             let mut capture = BrowserHistoryCapture::load(store, policy).await?;
             capture

@@ -2,10 +2,11 @@ use super::*;
 use crate::web_capture::{
     BatchListener, CaptureInbox, CaptureSummary, HistoryControlSummary, HistoryForgetInput,
     LiveCaptureBatch, announce_batch, announce_capture, apply_capture, apply_history_controls,
-    apply_history_request, apply_pages, initial_capture_input, initial_kept_input, listen_for_batches,
+    apply_history_request, apply_pages, initial_capture_input, initial_kept_input,
+    listen_for_batches,
 };
 use cambium::{button, checkbox, el, lens, text_field_typed};
-use graphshell::capture::HistoryCapturePolicy;
+use graphshell::capture::{BrowserHistoryCapture, HistoryCapturePolicy};
 use incipit_session::access::AccessRecordFilter;
 
 pub(super) const LABELS: [&str; 5] = [
@@ -23,13 +24,19 @@ pub(super) struct HistoryControls {
     policy: HistoryCapturePolicy,
     summary: HistoryControlSummary,
     capture: CaptureSummary,
+    held: Option<BrowserHistoryCapture>,
     completed: Rc<RefCell<Option<HistoryControlSummary>>>,
     attribution: (String, String),
     pub(super) inbox: CaptureInbox,
     _listener: Option<BatchListener>,
 }
 
-pub(super) type BatchCompletion = (App, u64, Result<CaptureSummary, String>);
+pub(super) type BatchCompletion = (
+    App,
+    Option<BrowserHistoryCapture>,
+    u64,
+    Result<CaptureSummary, String>,
+);
 impl HistoryControls {
     pub(super) async fn load(
         app: &mut App,
@@ -44,13 +51,24 @@ impl HistoryControls {
         let (persona, device) = attribution;
         let keep = initial_kept_input(&crate::window()?)?;
         let extension = input.is_some();
-        let capture =
-            apply_capture(app, &mut store, input, keep, persona, device, now_secs()).await?;
+        let mut held = None;
+        let capture = apply_capture(
+            app,
+            &mut store,
+            &mut held,
+            input,
+            keep,
+            persona,
+            device,
+            now_secs(),
+        )
+        .await?;
         if extension {
             announce_capture(capture.clone())?;
         }
         let summary =
             apply_history_controls(app, &mut store, policy.clone(), persona, now_secs()).await;
+        let forgot = summary.forget_attempted;
         let inbox = CaptureInbox::default();
         let listener = listen_for_batches(inbox.clone())?;
         Ok(Self {
@@ -61,6 +79,7 @@ impl HistoryControls {
             policy,
             summary,
             capture,
+            held: held.filter(|_| !forgot),
             completed: Rc::new(RefCell::new(None)),
             attribution: (persona.to_owned(), device.to_owned()),
             inbox,
@@ -77,6 +96,7 @@ impl HistoryControls {
             policy: HistoryCapturePolicy::disabled(),
             summary: HistoryControlSummary::default(),
             capture: CaptureSummary::default(),
+            held: None,
             completed: Rc::new(RefCell::new(None)),
             attribution: (attribution.0.to_owned(), attribution.1.to_owned()),
             inbox: CaptureInbox::default(),
@@ -123,6 +143,7 @@ impl SavedProduct {
         let mut app = self.app.take().expect("checked above");
         let mut store = self.history.store.clone();
         let (persona, device) = self.history.attribution.clone();
+        let mut held = self.history.held.take();
         let completed = self.capture_completed.clone();
         self.capture_pending = true;
         self.spawn_storage_task(async move {
@@ -140,6 +161,7 @@ impl SavedProduct {
                 let mut summary = apply_capture(
                     &mut app,
                     &mut store,
+                    &mut held,
                     Some((policy, visits)),
                     keep,
                     &persona,
@@ -155,12 +177,12 @@ impl SavedProduct {
                 Ok(summary)
             }
             .await;
-            *completed.borrow_mut() = Some((app, batch, result));
+            *completed.borrow_mut() = Some((app, held, batch, result));
         });
     }
 
     pub(super) fn finish_live_capture(&mut self, canvas: &mut Canvas) -> bool {
-        let Some((app, batch, result)) = self.capture_completed.borrow_mut().take() else {
+        let Some((app, held, batch, result)) = self.capture_completed.borrow_mut().take() else {
             return false;
         };
         let owner = app.host.graph_session().id().0;
@@ -175,6 +197,7 @@ impl SavedProduct {
         self.forme_reconcile_session = Some(owner);
         self.app = Some(app);
         self.capture_pending = false;
+        self.history.held = held;
         self.page_links.changed();
         if owner_changed {
             self.restore_canvas_link_hides(canvas);
@@ -288,14 +311,22 @@ impl SavedProduct {
         let persona = history.attribution.0.clone();
         let mut app = self.app.take().ok_or("Local graph is busy")?;
         self.operation_reconciles_graph = true;
+        if forget {
+            self.history.held = None;
+        }
         self.saving = true;
         self.save_state = "saving";
         self.spawn_storage_task(async move {
-            let summary =
-                apply_history_request(
-                    &mut app, &mut store, policy, &persona, now_secs(), filter, request,
-                )
-                .await;
+            let summary = apply_history_request(
+                &mut app,
+                &mut store,
+                policy,
+                &persona,
+                now_secs(),
+                filter,
+                request,
+            )
+            .await;
             let result = if let Some(error) = &summary.error {
                 Err(error.clone())
             } else {
