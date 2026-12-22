@@ -62,6 +62,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | TogglePaneSection { .. }
         | MovePaneSection { .. }
         | OpenInWorkbench
+        | FocusMap
         | SetWorkspaceMap(_)
         | ReadGraphMember(_)
         | NavigateRelationship(_) | RevealRelationship(_)

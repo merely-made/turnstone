@@ -199,6 +199,15 @@ Use the compass for **Back** and **Forward**. A single arrow moves through
 the focused reader’s history. A double arrow follows the wider trail, for
 example back to Map. Hover or focus the button to see where it leads.
 
+**Find the page you’re reading.** The diamond in Map and **Roster → Nodes**
+marks the last active reading tab in that graph. A highlighted row is a
+graph selection and can be a different page. Switching tabs or using the
+reader’s Back and Forward moves the diamond without moving the camera.
+For a page offscreen, follow the chevron at the edge of Map. A filter or
+fold that hides the node also hides the indicator. Switch to **Map** on
+the activity rail to keep your selection and camera. Use **Show in Map**
+(**Show page in Map** on desktop) to select the page and bring it into view.
+
 On desktop a duplicate live page loads separately when visible. The two
 views can use the same site sign-in where the engine supports it. Following
 a link in one view leaves the other on its original document.

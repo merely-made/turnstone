@@ -5,6 +5,7 @@ use incipit::roster::{
     build_link_rows, build_node_rows,
 };
 use kernel::graph::Graph;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 use super::GraphId;
@@ -61,6 +62,7 @@ pub struct SubgraphRow {
 
 #[derive(Default)]
 pub struct RosterPaneData {
+    current_page: Option<Uuid>,
     source: Option<RosterGraphSource>,
     rows: Vec<RosterRow>,
     links: Vec<LinkRow>,
@@ -72,16 +74,23 @@ impl RosterPaneData {
     pub fn for_graph(
         id: GraphId,
         graph: &Graph,
-        focused: Option<Uuid>,
+        selection: impl IntoIterator<Item = Uuid>,
         is_open: impl Fn(Uuid) -> bool,
     ) -> Self {
+        let selection = selection.into_iter().collect();
         Self {
             source: Some(RosterGraphSource::new(id, graph)),
-            rows: node_rows(graph, focused, is_open),
-            links: link_rows(graph, focused),
+            current_page: None,
+            rows: node_rows(graph, &selection, is_open),
+            links: link_rows(graph, &selection),
             fields: field_rows(graph),
             subgraphs: None,
         }
+    }
+
+    pub fn with_current_page(mut self, member: Option<Uuid>) -> Self {
+        self.current_page = member;
+        self
     }
 
     pub fn with_subgraphs(mut self, rows: Vec<SubgraphRow>) -> Self {
@@ -92,7 +101,7 @@ impl RosterPaneData {
 
 pub(crate) fn node_rows(
     graph: &Graph,
-    focused: Option<Uuid>,
+    selection: &HashSet<Uuid>,
     is_open: impl Fn(Uuid) -> bool,
 ) -> Vec<RosterRow> {
     build_node_rows(
@@ -108,14 +117,14 @@ pub(crate) fn node_rows(
                     .unwrap_or_default()
                     .into_iter()
                     .collect(),
-                selected: focused == Some(node.id),
+                selected: selection.contains(&node.id),
                 open: is_open(node.id),
             })
             .collect(),
     )
 }
 
-fn link_rows(graph: &Graph, focused: Option<Uuid>) -> Vec<LinkRow> {
+fn link_rows(graph: &Graph, selection: &HashSet<Uuid>) -> Vec<LinkRow> {
     let mut inputs = Vec::new();
     for (from_key, from_node) in graph.nodes() {
         let source_title = graph.node_display_label(from_key);
@@ -124,7 +133,7 @@ fn link_rows(graph: &Graph, focused: Option<Uuid>) -> Vec<LinkRow> {
                 continue;
             };
             let target_title = graph.node_display_label(to_key);
-            let selected = focused == Some(from_node.id) || focused == Some(to_node.id);
+            let selected = selection.contains(&from_node.id) || selection.contains(&to_node.id);
             for statement in relation.payload().held_assertions() {
                 inputs.push(LinkRowInput {
                     from: from_node.id,
@@ -163,6 +172,7 @@ fn field_rows(graph: &Graph) -> Vec<FieldRow> {
 }
 
 pub struct RosterState<B> {
+    current_page: Option<Uuid>,
     pub(crate) binding: B,
     pub(crate) tabs: TabStrip,
     pub(crate) rows: Vec<RosterRow>,
@@ -179,6 +189,7 @@ pub struct RosterState<B> {
 impl<B> RosterState<B> {
     pub fn new(binding: B) -> Self {
         Self {
+            current_page: None,
             binding,
             tabs: TabStrip::new(0).with_label("Roster"),
             rows: Vec::new(),
@@ -194,11 +205,16 @@ impl<B> RosterState<B> {
     }
 
     pub fn set_data(&mut self, data: RosterPaneData) {
+        self.current_page = data.current_page;
         self.source = data.source;
         self.rows = data.rows;
         self.links = data.links;
         self.fields = data.fields;
         self.subgraphs = data.subgraphs;
+    }
+
+    pub fn set_current_page(&mut self, member: Option<Uuid>) {
+        self.current_page = member;
     }
 
     pub fn sync_viewport(&mut self, w: f32, h: f32) {

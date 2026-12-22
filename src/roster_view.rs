@@ -17,9 +17,9 @@ pub struct RosterViewRow {
 
 pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
     let graph = app.graph_runtimes.graph();
-    let focused = app.graph_runtimes.focused_member();
+    let selection = app.graph_runtimes.selected_members().into_iter().collect();
 
-    let rows = node_rows(graph, focused, |member| {
+    let rows = node_rows(graph, &selection, |member| {
         matches!(app.content.get(member), Some(NodeContent::Live))
     });
 
@@ -48,19 +48,29 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
             .then(|| app.graph_for_pane(pane))
             .flatten()
     });
-    let focused = context.and_then(|context| context.member).or_else(|| {
-        (!app.has_pane_binding(pane))
-            .then(|| app.graph_pane_focused_member(pane))
-            .flatten()
-    });
     let Some((id, runtime)) =
         graph_id.and_then(|id| app.graph_runtimes.get(id).map(|runtime| (id, runtime)))
     else {
         return RosterPaneData::default();
     };
-    RosterPaneData::for_graph(id, runtime.canvas.graph(), focused, |member| {
+    let map = match app.pane_binding_spec(pane).map(|spec| spec.context) {
+        Some(crate::panes::ContextBinding::Follow(source))
+            if matches!(
+                app.pane_content(source),
+                Some(crate::panes::PaneContent::Orrery)
+            ) =>
+        {
+            Some(source)
+        },
+        _ => app.graph_pane_for_navigation(id),
+    };
+    let selection = map
+        .and_then(|map| app.graph_views.selected_members(map))
+        .map_or_else(|| runtime.canvas.selected_members(), <[_]>::to_vec);
+    RosterPaneData::for_graph(id, runtime.canvas.graph(), selection, |member| {
         matches!(app.content.get(member), Some(NodeContent::Live))
     })
+    .with_current_page(app.current_page(id))
     .with_subgraphs(runtime.subgraphs.rows(&runtime.canvas))
 }
 

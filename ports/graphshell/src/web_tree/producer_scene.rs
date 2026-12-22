@@ -305,6 +305,24 @@ impl CanvasProducer {
         visibility::after(shared, &canvas, visibility_before, frame.timestamp);
         shared.dirty.set(false);
         shared.physical_size.set(frame.physical_size);
+        #[cfg(feature = "product")]
+        let scene = {
+            let mut scene = scene;
+            if let Some(document) = shared.reading.borrow().current_page {
+                turnstone::current_page::paint(
+                    &canvas,
+                    document,
+                    size,
+                    |x, y, angle, w, h, color| {
+                        let transform = netrender::Transform::rotate_2d(angle)
+                            .then(&netrender::Transform::translate_2d(x, y));
+                        let id = scene.push_transform(transform);
+                        scene.push_rect_transformed(-w, -h, w, h, color, id);
+                    },
+                );
+            }
+            scene
+        };
         drop(canvas);
         self.remember_scene(scene)
             .map(PortableSceneUpdate::Produced)

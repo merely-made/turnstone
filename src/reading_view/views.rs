@@ -86,10 +86,47 @@ impl App {
         });
     }
 
+    pub(crate) fn current_page(&self, graph: crate::panes::GraphId) -> Option<Uuid> {
+        let readers = &self.reading;
+        let pane = readers.last_reader.get(&graph).copied().or_else(|| {
+            readers
+                .scope
+                .reader
+                .into_iter()
+                .chain(readers.active.keys().copied())
+                .find(|pane| {
+                    readers.active.contains_key(pane) && self.graph_for_pane(*pane) == Some(graph)
+                })
+        })?;
+        let target = *readers.active.get(&pane)?;
+        if self.graph_for_pane(pane) != Some(graph) {
+            return None;
+        }
+        match self.pane_content(pane)? {
+            PaneContent::Workbench if !target.detached => {
+                let layout = self.workbench_for_pane(pane)?;
+                if !layout.has_tile(target.id())
+                    || layout.document_for_view(target.id()) != target.member
+                {
+                    return None;
+                }
+            },
+            PaneContent::Tile(member) if target.detached && *member == target.member => {},
+            _ => return None,
+        }
+        let member = self.live_document(target);
+        self.graph_runtimes
+            .canvas(graph)?
+            .graph()
+            .get_node_key_by_id(member)?;
+        Some(member)
+    }
+
     pub(crate) fn remember_reading(&mut self, target: ReadTarget) {
         let Some(graph) = self.graph_for_pane(target.pane) else {
             return;
         };
+        self.reading.last_reader.insert(graph, target.pane);
         let previous = self.reading.active.insert(target.pane, target);
         if !self.reading.trails.contains_key(&target) {
             let mut trail = previous

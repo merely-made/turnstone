@@ -176,15 +176,13 @@ pub(super) fn rail(page: &TreePage, project: &Application) -> Option<Child> {
 fn command(page: &mut TreePage, command: RailCommand) {
     match command {
         RailCommand::Search => location::edit(page),
-        RailCommand::Fit => {
-            forme::show_projection(page, true);
-            page.shared.fit_pending.set(true);
-        },
         RailCommand::Tabs => page.instrument.document_rail = !page.instrument.document_rail,
-        RailCommand::Pane(kind::GRAPH) => {
-            forme::show_projection(page, true);
+        RailCommand::Pane(kind::GRAPH) | RailCommand::Fit => {
             if let Some(pane) = &mut page.forme {
                 pane.show_reading(false);
+            }
+            if command == RailCommand::Fit {
+                page.shared.fit_pending.set(true);
             }
         },
         RailCommand::Pane(kind::WORKBENCH) => {

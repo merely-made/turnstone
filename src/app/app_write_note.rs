@@ -431,6 +431,7 @@ impl App {
             Action::OpenShellEntryTarget(id) => self.open_shell_entry_target(id),
             Action::SummonPane(kind) => self.summon_pane(kind),
             Action::ShowDownloads => self.show_overview_section("downloads"),
+            Action::FocusMap => self.focus_workspace_map(),
             Action::SetWorkspaceMap(map) => self.set_workspace_map(map),
             Action::ReadGraphMember(member) => self.read_graph_member(member),
             Action::NavigateRelationship(target) => self.navigate_relationship(target),

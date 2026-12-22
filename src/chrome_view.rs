@@ -27,6 +27,7 @@ pub enum ChromeIntent {
     KeepNode(uuid::Uuid),
     PageMedia(uuid::Uuid, crate::action::PageMediaCommand),
     Address,
+    FocusMap,
     WorkspaceMap(bool),
     Tool(String),
     ResourceNeighborhood,

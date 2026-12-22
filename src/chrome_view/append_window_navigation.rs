@@ -117,7 +117,7 @@ pub(super) fn append_window_navigation(
             let mut utilities = Vec::new();
             for entry in activity_entries(&state.project) {
                 let (intent, pressed) = match entry.command {
-                    RailCommand::Pane(kind::GRAPH) => (ChromeIntent::WorkspaceMap(true), Some(state.map_active)),
+                    RailCommand::Pane(kind::GRAPH) => (ChromeIntent::FocusMap, Some(state.map_active)),
                     RailCommand::Pane(kind::WORKBENCH) => (ChromeIntent::WorkspaceMap(false), Some(!state.map_active)),
                     RailCommand::Pane(id) => (ChromeIntent::Tool(id.to_owned()), Some(tool_visible(state, id))),
                     RailCommand::Search => (ChromeIntent::Address, None),

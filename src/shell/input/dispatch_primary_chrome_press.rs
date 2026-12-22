@@ -28,6 +28,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::PageMedia(member, command) => Action::PageMedia { member, command },
         crate::chrome_view::ChromeIntent::KeepNode(member) => Action::KeepNode { member },
         crate::chrome_view::ChromeIntent::Address => Action::OmnibarOpen { command: false },
+        crate::chrome_view::ChromeIntent::FocusMap => Action::FocusMap,
         crate::chrome_view::ChromeIntent::WorkspaceMap(map) => Action::SetWorkspaceMap(map),
         crate::chrome_view::ChromeIntent::Tool(kind) => {
             Action::ToggleToolPane(crate::panes::PaneKindId::new(kind))
@@ -48,7 +49,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::RevealMember(member) => Action::RevealGraphMember(member),
         crate::chrome_view::ChromeIntent::Layout(layout) => Action::SetChromeLayout(layout),
         crate::chrome_view::ChromeIntent::FitGraph => {
-            dispatch_primary_action_press(host, Action::SetWorkspaceMap(true));
+            dispatch_primary_action_press(host, Action::FocusMap);
             dispatch_primary_action_press(host, Action::FitView);
             return true;
         },

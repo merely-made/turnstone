@@ -193,6 +193,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::TogglePaneSection { .. }
         | Action::MovePaneSection { .. }
         | Action::OpenInWorkbench
+        | Action::FocusMap
         | Action::SetWorkspaceMap(..)
         | Action::ReadGraphMember(..)
         | Action::NavigateRelationship(..)

@@ -62,6 +62,7 @@ impl Drop for MediaPlayer {
     }
 }
 pub(super) struct Reading {
+    pub(super) current_page: Option<Uuid>,
     host: ContentHost,
     mentions: std::sync::Arc<std::sync::RwLock<graphshell::retained_content::mentions::Mentions>>,
     lifecycle: mere_document_lanes::reading_lifecycle::ReadingLifecycle<
@@ -214,6 +215,7 @@ impl Default for Reading {
             clips: Default::default(),
             scope: String::new(),
             persona: String::new(),
+            current_page: None,
             current_owner: None,
             exports: Default::default(),
             download_urls: Default::default(),
@@ -325,6 +327,11 @@ pub(super) fn prepare(page: &TreePage) {
         .as_ref()
         .map(|(_, persona)| persona.clone())
         .unwrap_or_else(|| reading.persona.clone());
+    let current = page.current_page();
+    if reading.current_page != current {
+        reading.current_page = current;
+        page.shared.dirty.set(true);
+    }
     reading.current_owner = owner;
     let owner_key = mere_document_lanes::reading_lifecycle::ReadingOwner {
         session: scope.clone(),
@@ -825,13 +832,6 @@ impl Reading {
     }
     pub(super) fn len(&self) -> usize {
         self.host.len()
-    }
-    pub(super) fn session(&self, member: Uuid) -> Option<u64> {
-        self.host
-            .get(member)?
-            .borrow()
-            .session_identity()
-            .map(|i| i.instance_id)
     }
 }
 

@@ -147,6 +147,34 @@ fn grid_with_rows() -> RosterGrid {
 }
 
 #[test]
+fn current_page_marker_moves_independently_of_the_selected_roster_row() {
+    let mut grid = grid_with_rows();
+    for (current, title) in [(Some(1), "beta"), (Some(0), "alpha"), (None, "")] {
+        grid.runner.update(|state| {
+            state.rows[0].selected = true;
+            state.set_current_page(current.map(|index: usize| state.rows[index].member));
+        });
+        let _ = grid.scene(512, 600, 1.0);
+        let dom = grid.dom.borrow();
+        assert_eq!(
+            dom.all_with_class(dom.document(), "grid-row-selected")
+                .len(),
+            1
+        );
+        let markers = dom.all_with_class(dom.document(), "current-page");
+        assert_eq!(markers.len(), usize::from(current.is_some()));
+        if let Some(index) = current {
+            let name = taproot::Selector::class("current-page").containing(title);
+            assert_eq!(taproot::matching_classes(&dom, &name).len(), 1);
+            assert_eq!(
+                grid.runner.state().rows[index].url,
+                format!("https://{title}/")
+            );
+        }
+    }
+}
+
+#[test]
 fn roster_focus_highlight_keeps_layout_current() {
     use layout_dom_api::LayoutDomMut;
 

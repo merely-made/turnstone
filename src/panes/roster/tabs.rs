@@ -124,8 +124,28 @@ pub(super) fn grid<B: 'static, A: cambium::Action + 'static>(
         0.0,
         |row, col| {
             let value = state.cell(tab, order[row], col);
-            let cell = el::<_, RosterState<B>, A>("div", value.text.into_owned())
-                .attr("class", "roster-cell");
+            let current = matches!(tab, RosterTab::Nodes)
+                && col == 0
+                && value
+                    .opens
+                    .is_some_and(|(member, _)| state.current_page == Some(member));
+            let marker = current.then(|| {
+                el("span", "").attr("aria-hidden", "true").attr(
+                    "style",
+                    "position:absolute;left:2px;top:5px;width:8px;height:8px;transform:rotate(45deg);background:#40f2e0;border:1px solid #08212b;pointer-events:none",
+                )
+            });
+            let label = current.then(|| format!("Current page: {}", value.text));
+            let cell = el::<_, RosterState<B>, A>("div", (marker, value.text.into_owned()));
+            let cell = if let Some(label) = label {
+                cell.attr("class", "roster-cell current-page")
+                    .attr("style", "position:relative;padding-left:16px")
+                    .attr("aria-current", "page")
+                    .attr("aria-label", label)
+                    .attr("title", "Current page")
+            } else {
+                cell.attr("class", "roster-cell")
+            };
             if let Some((member, url)) = value.opens {
                 let url = url.to_owned();
                 Box::new(on_click(

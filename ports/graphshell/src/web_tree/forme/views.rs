@@ -1,6 +1,35 @@
 use super::*;
 use crate::web_tree::{reading, scope_navigation};
 
+impl TreePage {
+    pub(in crate::web_tree) fn reading_graph(&self) -> Option<turnstone::panes::GraphId> {
+        let session = self.forme.as_ref()?.model().document.graph_id;
+        let product = self.product.as_ref()?;
+        if self.shared.remote_is_shown()
+            || product.session.parse::<Uuid>().ok()? != session
+            || product.actual_session().is_some_and(|id| id != session)
+        {
+            return None;
+        }
+        Some(turnstone::panes::GraphId::from_uuid(session))
+    }
+
+    pub(in crate::web_tree) fn current_page(&self) -> Option<Uuid> {
+        self.reading_graph()?;
+        let pane = self.forme.as_ref()?;
+        pane.stage
+            .record
+            .layout
+            .pane_for_kind(turnstone::panes::kind::WORKBENCH)?;
+        let layout = pane.current();
+        let view = layout.preferences.focused_reading?;
+        layout
+            .members()
+            .contains(&view)
+            .then(|| layout.document_for_view(view))
+    }
+}
+
 pub(in crate::web_tree) fn document(page: &TreePage, view: Uuid) -> Uuid {
     page.forme
         .as_ref()

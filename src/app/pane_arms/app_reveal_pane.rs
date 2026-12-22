@@ -49,6 +49,16 @@ impl App {
             .or_else(|| candidates.first().copied())
     }
 
+    pub(in super::super) fn focus_workspace_map(&mut self) -> Vec<Effect> {
+        let Some(pane) = self.primary_graph_for_navigation(None) else {
+            return vec![Effect::Redraw];
+        };
+        self.reveal_pane(pane);
+        self.focus = crate::surface::FocusTarget::Graph(pane);
+        self.publish_graph_context(pane);
+        vec![Effect::SaveSession, Effect::Redraw]
+    }
+
     pub(in super::super) fn set_workspace_map(&mut self, map: bool) -> Vec<Effect> {
         let member = if let Some(pane) = self.focused_graph_pane() {
             self.graph_pane_focused_member(pane)
@@ -59,11 +69,14 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.reveal_pane(pane);
-        if let Some(member) = member {
-            self.graph_pane_select_member(pane, member);
-        }
         self.focus = crate::surface::FocusTarget::Graph(pane);
         if map {
+            let current = self
+                .graph_for_pane(pane)
+                .and_then(|graph| self.current_page(graph));
+            if let Some(document) = current.or(member) {
+                self.graph_pane_select_member(pane, document);
+            }
             self.with_graph_pane(pane, |canvas| {
                 let view = canvas.viewport();
                 if canvas.focused_screen_position().is_some_and(|(x, y)| {
@@ -76,8 +89,8 @@ impl App {
                 }
             });
             vec![Effect::SaveSession, Effect::Redraw]
-        } else if member.is_some() {
-            self.read_graph_member(member.unwrap())
+        } else if let Some(member) = member {
+            self.read_graph_member(member)
         } else {
             vec![Effect::Redraw]
         }

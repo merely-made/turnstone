@@ -297,7 +297,6 @@ arboard = { git = "https://github.com/mark-ik/arboard", branch = "mark-ik/x11rb-
 bindgen = { git = "https://github.com/mark-ik/rust-bindgen", branch = "mark-ik/itertools-0.15" }
 rust-ipns = { git = "https://github.com/dariusc93/rust-ipfs", branch = "libp2p-next" }
 # house patches --from https://github.com/merely-made/mere.git
-# Written by `house patches` (eidetic, crates/house) from the upstream's [patch.crates-io]; `house patches --check` fails when they drift.
 oxjsonld = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdf = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }
 oxrdfio = { git = "https://github.com/mark-ik/oxigraph", branch = "mark-ik/0.5" }

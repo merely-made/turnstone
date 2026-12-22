@@ -91,6 +91,80 @@ fn one_live_view_can_follow_a_link_and_return_without_mutating_its_peer() {
 }
 
 #[test]
+fn current_page_follows_the_duplicate_without_selecting_it_or_moving_the_camera() {
+    let (mut app, source, second) = fixture();
+    let graph = app.graph_for_pane(source.pane).unwrap();
+    let map = app.default_graph_pane();
+    assert_eq!(app.current_page(graph), Some(source.member));
+    assert_eq!(app.current_page(crate::panes::GraphId::nil()), None);
+    commit(&mut app, second.id(), "b");
+    let page = app.live_document(second);
+    let before = app.graph_runtimes.canvas(graph).unwrap();
+    let selected = before.selected_members();
+    let camera = before.camera();
+    assert_eq!(app.current_page(graph), Some(page));
+    app.update(Action::FocusMap);
+    assert_eq!(app.focused_graph_pane(), Some(map));
+    assert_eq!(app.current_page(graph), Some(page));
+    let after = app.graph_runtimes.canvas(graph).unwrap();
+    assert_eq!(after.selected_members(), selected);
+    assert_eq!(after.camera().offset, camera.offset);
+    assert_eq!(after.camera().zoom, camera.zoom);
+    app.update(Action::WorkbenchActivate(second.id()));
+    app.update(Action::NavBack);
+    commit(&mut app, second.id(), "a");
+    assert_eq!(app.current_page(graph), Some(source.member));
+    app.update(Action::NavForward);
+    commit(&mut app, second.id(), "b");
+    assert_eq!(app.current_page(graph), Some(page));
+    app.update(Action::CloseWorkbenchTile);
+    assert_eq!(app.current_page(graph), Some(source.member));
+    app.update(Action::CloseWorkbenchTile);
+    assert_eq!(app.current_page(graph), None);
+}
+
+#[test]
+fn current_page_and_map_selection_are_distinct_in_the_bound_roster() {
+    use crate::panes::{PaneKindId, kind, roster::RosterState};
+
+    let (mut app, source, second) = fixture();
+    let graph = app.graph_for_pane(source.pane).unwrap();
+    let map = app.default_graph_pane();
+    commit(&mut app, second.id(), "b");
+    let page = app.live_document(second);
+    app.graph_pane_select_member(map, source.member);
+    app.publish_member_context(second.pane, Some(page));
+    app.update(Action::SummonPane(PaneKindId::new(kind::ROSTER)));
+    let roster = app.frisket.pane_for_kind(kind::ROSTER).unwrap();
+    let selected = |app: &App| {
+        let mut state = RosterState::new(());
+        state.set_data(crate::roster_view::roster_data_for_pane(app, roster));
+        state
+            .rows
+            .iter()
+            .filter(|row| row.selected)
+            .map(|row| row.member)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(app.current_page(graph), Some(page));
+    assert_eq!(selected(&app), [source.member]);
+    app.update(Action::FocusMap);
+    assert_eq!(selected(&app), [source.member]);
+    app.with_graph_pane(map, |canvas| {
+        canvas.set_selected_members(&[source.member, page])
+    });
+    let both = selected(&app);
+    assert_eq!(both.len(), 2);
+    assert!(both.contains(&page) && both.contains(&source.member));
+    app.with_graph_pane(map, |canvas| canvas.set_selected_members(&[]));
+    assert!(selected(&app).is_empty());
+    assert_eq!(app.current_page(graph), Some(page));
+    app.update(Action::SetWorkspaceMap(true));
+    assert_eq!(selected(&app), [page]);
+    assert_eq!(app.graph_pane_focused_member(map), Some(page));
+}
+
+#[test]
 fn live_view_restores_its_own_cursor_and_reload_address() {
     let (mut app, source, second) = fixture();
     commit(&mut app, second.id(), "b");

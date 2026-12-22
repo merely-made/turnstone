@@ -21,6 +21,7 @@ impl App {
         );
         let theme = self.map_theme();
         let graph = self.graph_for_pane(pane)?;
+        let page = self.current_page(graph);
         let mut transition = self.graph_runtimes.get_mut(graph)?.scene_transition.take();
         let restored =
             std::mem::take(&mut self.graph_runtimes.get_mut(graph)?.scene_restore_pending);
@@ -57,7 +58,7 @@ impl App {
             if fit {
                 canvas.fit_visible_on_next_frame();
             }
-            let (scene, redraw) = if tracing::enabled!(
+            let (mut scene, redraw) = if tracing::enabled!(
                 target: "turnstone::shell::render",
                 tracing::Level::DEBUG
             ) {
@@ -86,6 +87,19 @@ impl App {
             } else {
                 canvas.frame(width, height)
             };
+            if let Some(document) = page {
+                crate::current_page::paint(
+                    canvas,
+                    document,
+                    (width, height),
+                    |x, y, angle, w, h, color| {
+                        let transform = netrender::Transform::rotate_2d(angle)
+                            .then(&netrender::Transform::translate_2d(x, y));
+                        let id = scene.push_transform(transform);
+                        scene.push_rect_transformed(-w, -h, w, h, color, id);
+                    },
+                );
+            }
             (
                 scene,
                 redraw || transition.is_some() || canvas.has_stop_return(),

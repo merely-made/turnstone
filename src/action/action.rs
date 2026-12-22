@@ -332,6 +332,7 @@ pub enum Action {
         delta: i32,
     },
     OpenInWorkbench,
+    FocusMap,
     SetWorkspaceMap(bool),
     ReadGraphMember(uuid::Uuid),
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),

@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-21):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-22):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -659,6 +659,48 @@ Mark: “aaab (the compass eats the back and forward role, no need to duplicate)
   Outcome: refines D86. A new showing does not imply a new cookie jar. Host routing still distinguishes each live surface even when the two engines use the same profile directory.
 
   Links: area panes · draws on graphshell-synthesis D86 · plans graphshell-synthesis P8 · summary Share site storage where available and isolate view routing
+
+- **D93. Mark the current page without selecting it (Mark, 2026-12-22).**
+
+  Mark: “ok” to a separate current-page marker in Map and Roster, preserving selection and camera.
+
+  Outcome: refines D89. The marker follows the document at the reader’s cursor. It is independent of the selected nodes and does not affect ordering, actions or camera position.
+
+  Links: area panes · draws on graphshell-synthesis D89 · plans graphshell-synthesis P7 · summary Distinguish the current page from graph selection
+
+- **D94. Keep the last active reader per graph (Mark, 2026-12-22).**
+
+  Mark: “Keep marking the last active reader in that graph until it closes or another reader takes over.”
+
+  Outcome: refines D93. Moving focus into Map, Roster or chrome leaves the marker on the open reader. Never substitute a selected node for a closed reader.
+
+  Links: area panes · draws on graphshell-synthesis D93 · plans graphshell-synthesis P7 · summary Keep the active reader across focus changes
+
+- **D95. Indicate a page beyond the edge of Map (Mark, 2026-12-22).**
+
+  Mark: “Show an edge indicator toward an offscreen page. Hide it for filtered or folded nodes.”
+
+  Outcome: refines D93. Use the node’s projected position in this Map. An out-of-scope or folded node has no indicator. Roster marks the current page when its own row is present.
+
+  Links: area panes · draws on graphshell-synthesis D93 · plans graphshell-synthesis P7 · summary Point to offscreen pages within the current Map scope
+
+- **D96. Switch to Map without revealing a page (Mark, 2026-12-22).**
+
+  Mark: “Yes. Preserve selection and camera on the rail. Keep ‘Show page in Map’ as the explicit reveal.”
+
+  Outcome: refines D93. The Map rail activates the pane without selecting a member, changing scope or fitting the graph. Fit changes the camera at the user’s request. Show page in Map can select the document and bring it into view.
+
+  Links: area panes · draws on graphshell-synthesis D93 · plans graphshell-synthesis P7 · summary Separate switching to Map from revealing a document
+
+- **D97. Highlight the bound Map selection in Roster (Mark, 2026-12-22).**
+
+  Mark: “Highlight the Map selection in the bound graph. Use the diamond alone for the current page.”
+
+  Outcome: refines D93. The binding chooses the graph. A followed Map supplies its own selection. Otherwise use the Map for that graph. Highlight all selected rows, including none when cleared. Reading a page supplies the diamond only.
+
+  Links: area panes · draws on graphshell-synthesis D93 · plans graphshell-synthesis P7 · summary Keep the Roster highlight on the bound Map selection
+
+Done when desktop and web agree on the document after duplicate, Back, Forward and close, moving focus does not clear it, and the indicator follows the viewport without changing the selection, camera or row order. Check offscreen, filtered and folded nodes separately. Switch to Map from the rail with a different page selected, then explicitly reveal the reader. Check empty and multiple selections in Roster.
 
 Done when sizing survives a session change without crossing workspace boundaries, a named edit round-trips both levels without private state and survives a refused save, duplicate sessions do not retire or steer their peer, and the compass follows the focused history on each host. Check failure and restart paths as well as ordinary use.
 
@@ -1448,6 +1490,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Findings
 
+- 2026-12-22: D96–D97. Windows used one action for the rail and the reveal command. On the web, switching from Read to Map went through scope navigation, which could restore a camera or fit the graph. In the Windows replay, Roster used the followed reader’s published member as the highlight even when the Map selection differed.
+- 2026-12-22: D93–D95. The [desktop reader](../src/content/live_views.rs) distinguishes the original member from the live document. The [web workbench](../ports/graphshell/src/web_tree/forme/views.rs) distinguishes a showing from its document. Both Map and Roster need that document, not the showing ID or selected member. Cartography exposes the folded and filtered scope separately from the projected node bounds.
 - 2026-12-21: [The second Cambium viewport](../ports/graphshell/src/web_tree/detach.rs) leases the running application, with its own document, layout, events and canvas. The owner sends the second surface to its child rather than enlarging the first. In the first Chrome run a retained producer supplied a foreign node to the child accessibility pass. The result was a black pane even though the storage channel said Connected. Cambium `3781ce80` restricts producer labels to nodes belonging to the current window.
 - 2026-12-21: [Sizing](../src/panes/minimums.rs) layers positive logical sizes over the project without changing its authored data. `load_pane_minimums` takes the host's separate saved preferences. `set_pane_minimum` applies only after the host's write succeeds. Unreadable input must be preserved. When a user resets a kind, use the latest authored minimum or the pane declaration. Both stock hosts look up overrides in the local profile by project and workspace.
 - 2026-12-21: D84–D92. The [pane record](../src/panes/record.rs) includes descriptors and view states, and Platen retains identities after closing a tile. A named capture excludes both private pane records and closed tile bindings. The ordinary personal loader prunes absent members, so the named loader checks the graph and tool inventory before invoking it. The [scope controls](../src/scope_navigation/presentation.rs) distinguish navigation inside a reader from crossing the wider trail.
@@ -1512,6 +1556,8 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-22: D96–D97. The Map rail switches panes without running a reveal command. In the browser replay the edge marker held its position across that switch while Roster kept a different page highlighted. On Windows, Back moved the diamond to the first page while the second stayed selected through the switch to Map. The explicit reveal uses the marked page even if focus has already returned to Map.
+- 2026-12-22: D93–D95. Map and Roster share the current document, independently of the selected member. In Chromium the diamond followed the reader through Back, Forward, tab switches and closing the active tab. Panning the page out of sight changed the Map diamond to a chevron and panning back restored it. Windows showed the indicator on the same page in Map and Roster after changing readers. The Roster diamond is a drawn shape because the web font did not contain the glyph.
 - 2026-12-21: D84–D92. Both hosts use the same [pane minimums](../src/panes/minimums.rs) and [named layout editor](../src/panes/named.rs). In Chromium, Map minimums survived reload and Reset returned to the project default. A refused storage write and a malformed record left the old values in place. With three reader tabs, including two for one address, Back and Forward followed the duplicate. The doubled Back arrow named Local Mere at the boundary. A forced IndexedDB failure left the named draft open. Retry, capture, undo, discard, reopen, a narrow window and reload preserved the saved Roster and all three tabs. The browser exercised saved addresses, not embedded live webviews. See the [workbench guide](../ports/graphshell/README.md).
 - 2026-12-21: On Windows, Scry opened a second WebView2 session with the original site's cookie and local storage. Following a link in that view and traversing Back and Forward left the first view and its input intact. Closing the second view returned the producer count to one. A scripted redirect exposed a case where the engine lacked a Back entry. Turnstone now loads the recorded [view destination](../src/content/live_views.rs) when that happens. The redirect run passed in both directions. These runs do not establish storage sharing in other engines.
 - 2026-12-21: The native library suite, focused Graphshell workspace tests and browser pane channel and recovery tests passed. Bare Wasm, the WebGL2 viewer without defaults, native full services and the combined Scry, Weld and Servo build checked. The combined check needed the host x64 LLVM installation for bindgen. The ESP libclang selected by the shell reported a four-byte pointer for the eight-byte target.

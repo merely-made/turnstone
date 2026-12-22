@@ -62,6 +62,7 @@ pub struct ReadingState {
     pub anchors: BTreeMap<ReadTarget, tabard::ReadingAnchor>,
     pub trails: BTreeMap<ReadTarget, tabard::ReadingTrail<ReadVisit>>,
     pub(crate) active: BTreeMap<PaneId, ReadTarget>,
+    last_reader: std::collections::HashMap<crate::panes::GraphId, PaneId>,
     pub(crate) workbench_error: Option<String>,
     pub(crate) named: crate::panes::named::native::Personal,
     pub(crate) workbench_notice: Option<String>,

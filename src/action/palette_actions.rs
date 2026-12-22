@@ -103,6 +103,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Fork from node", Action::ForkFocusedNode),
         ("Open in tile", Action::OpenInWorkbench),
         ("Read page", Action::SetWorkspaceMap(false)),
+        ("Switch to Map", Action::FocusMap),
         ("Show page in Map", Action::SetWorkspaceMap(true)),
         ("New tile", Action::NewTile),
         ("Next tile", Action::NextTile),

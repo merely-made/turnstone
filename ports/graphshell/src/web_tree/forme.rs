@@ -691,11 +691,6 @@ fn tile_event(page: &mut TreePage, event: TileEvent) {
         if let Some(pane) = &mut page.forme {
             pane.show_reading(true);
         }
-        page.shared
-            .canvas
-            .borrow_mut()
-            .select_member(document(page, member));
-        selection_changed(page);
         super::scope_navigation::record_reading(page, member);
     }
 }
@@ -748,16 +743,10 @@ pub(super) fn close_reading(page: &mut TreePage, member: Uuid) {
         workspace.event(TileEvent::Closed(tile), graph)
     });
     if current == Some(member)
+        && reading
         && let Some(next) = next
     {
-        page.shared
-            .canvas
-            .borrow_mut()
-            .select_member(document(page, next));
-        selection_changed(page);
-        if reading {
-            super::scope_navigation::record_reading(page, next);
-        }
+        super::scope_navigation::record_reading(page, next);
     }
     page.shared.dirty.set(true);
 }

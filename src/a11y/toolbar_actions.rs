@@ -12,6 +12,11 @@ pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::
             Action::SetWorkspaceMap(false),
         ),
         (
+            "turnstone/chrome/focus-map".into(),
+            "Switch to Map".into(),
+            Action::FocusMap,
+        ),
+        (
             "turnstone/chrome/map".into(),
             "Reveal document in map".into(),
             Action::SetWorkspaceMap(true),
