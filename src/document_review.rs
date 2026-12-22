@@ -20,7 +20,7 @@ pub(crate) struct Client(ResidentRoute);
 
 impl Client {
     pub(crate) async fn connect() -> Result<Self, String> {
-        ResidentRoute::connect(ROUTE, SESSION).await.map(Self)
+        ResidentRoute::connect(&crate::resident_route::app(), ROUTE, SESSION).await.map(Self)
     }
 
     pub(crate) async fn read(&mut self) -> Result<Listing, String> {

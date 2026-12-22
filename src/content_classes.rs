@@ -9,7 +9,7 @@ pub(crate) const WEB_PAGE_CLASS: &str = "turnstone.web-page";
 pub(crate) const NOTE_CLASS: &str = "turnstone.note";
 pub(crate) const DOWNLOAD_CLASS: &str = "turnstone.download";
 pub(crate) const WEB_PAGE_FACET: &str = "web.page";
-pub(crate) const NOTE_DOCUMENT_FACET: &str = "note.document";
+pub(crate) use knot_versions::note::FACET as NOTE_DOCUMENT_FACET;
 pub(crate) const DOWNLOAD_FACET: &str = "download.response";
 pub(crate) const REDSHANK_PROGRESS_FACET: &str = "redshank.progress";
 pub(crate) const REDSHANK_NOTE_FACET: &str = "redshank.note";
@@ -31,14 +31,7 @@ impl BuiltinContentClasses {
                 .field("host", MereNativeFieldSpec::String, false)
                 .build(),
         );
-        validator.register(
-            FacetId::new(NOTE_DOCUMENT_FACET),
-            MereNativeSchemaBuilder::new("turnstone.note/v1")
-                .description("Authored note profile")
-                .field("version", MereNativeFieldSpec::U64, true)
-                .field("format", MereNativeFieldSpec::String, true)
-                .build(),
-        );
+        knot_versions::note::register(&mut validator);
         validator.register(
             FacetId::new(DOWNLOAD_FACET),
             MereNativeSchemaBuilder::new("turnstone.download/v1")
@@ -101,7 +94,7 @@ impl BuiltinContentClasses {
                 NOTE_CLASS,
                 [(
                     FacetId::new(NOTE_DOCUMENT_FACET),
-                    "turnstone.note/v1".to_string(),
+                    knot_versions::note::SCHEMA.to_string(),
                 )],
             )
             .with_label("Note"),

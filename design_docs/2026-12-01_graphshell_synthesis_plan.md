@@ -1556,6 +1556,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-22, P5 document actions: version keeping now lives in Knot's `knot-versions` crate, shared with standalone Knot (document-checkpoints D36). [Turnstone's part](../src/document_versions.rs) supplies the open graph, the selected Place, note profiles and relationship edits. Before the move, on current main, 73 selected tests passed with `peers,authoring` and 7 were ignored. They cover vault documents, two tiles sharing one identity, Edit from here, relationship choices, chosen results, signature checks and the device exchange. Still unchecked: an unlocked profile in a real window, and the exchange between two real machines.
 - 2026-12-22: D96–D97. The Map rail switches panes without running a reveal command. In the browser replay the edge marker held its position across that switch while Roster kept a different page highlighted. On Windows, Back moved the diamond to the first page while the second stayed selected through the switch to Map. The explicit reveal uses the marked page even if focus has already returned to Map.
 - 2026-12-22: D93–D95. Map and Roster share the current document, independently of the selected member. In Chromium the diamond followed the reader through Back, Forward, tab switches and closing the active tab. Panning the page out of sight changed the Map diamond to a chevron and panning back restored it. Windows showed the indicator on the same page in Map and Roster after changing readers. The Roster diamond is a drawn shape because the web font did not contain the glyph.
 - 2026-12-21: D84–D92. Both hosts use the same [pane minimums](../src/panes/minimums.rs) and [named layout editor](../src/panes/named.rs). In Chromium, Map minimums survived reload and Reset returned to the project default. A refused storage write and a malformed record left the old values in place. With three reader tabs, including two for one address, Back and Forward followed the duplicate. The doubled Back arrow named Local Mere at the boundary. A forced IndexedDB failure left the named draft open. Retry, capture, undo, discard, reopen, a narrow window and reload preserved the saved Roster and all three tabs. The browser exercised saved addresses, not embedded live webviews. See the [workbench guide](../ports/graphshell/README.md).
@@ -1651,6 +1652,31 @@ a new name, not an existing file or directory. A complete bundle has a
 access to your live document.
 **Release version** gives up your claim to that version, not the source file.
 
+**Edit from here** writes the version you have open to a new file and starts
+a history that names the version as its parent. The original file is left alone.
+The comparison lists relationships that differ. **Put back** adds one that the
+version had and the graph has lost; **Remove** takes away one added since. Each
+is a separate graph edit, after which the comparison runs again.
+
+**Add to the next version** includes a result you chose, such as an evaluated
+block, a resolved include or a cited passage. **Leave out of the next version**
+undoes that. A result marked **Usually kept** is included by your settings.
+
+If a file was replaced, moved or arrived from another device, Version history
+may offer **Continue this history** or **Start a separate history**. Nothing
+is joined until you choose. Documents in your Knot vault have the same history.
+
+Paired devices exchange kept versions through the resident while it is running
+and the profile is unlocked. Releasing a version on one device releases it on
+the others. Version history says when versions are not here yet. A version that
+needs another stored bundle stays on the device that kept it. A document
+someone else sent you is the version you were sent. You can copy it, but it
+does not come with their history.
+
+Standalone Knot offers Keep version, history, comparison, restore, export and
+release. Its histories are stored apart from Turnstone's and meet them through
+the same exchange.
+
 In an embedded file pane, **Save As** creates a new same-format file and
 records its parent when personal custody is available. **Export file** in
 history copies the exact source to a fresh destination without enrolling
@@ -1704,6 +1730,8 @@ evidence before sharing. Withdrawal cannot recall exported plaintext.
 ### Checking the authoring tiles
 
 For kept versions, run `cargo test --lib --features authoring -- document_versions:: knot_authoring::tests::kept_version_cases::`.
+Capture, history, comparison, restore and exchange are tested in Knot, with
+`cargo test -p knot-versions --lib --features citations,fixture`.
 The tile case uses a disposable epoch sealer and checks the actual buttons
 and keyboard history, then saves both unlocked and locked. Set
 `TURNSTONE_REVIEW_CAPTURE_DIR` to an existing evidence directory to read

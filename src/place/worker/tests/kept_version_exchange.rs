@@ -48,7 +48,7 @@ fn kept_version_exchange_uses_current_signed_moot_and_holds_only_scoped_epochs()
             (&mut survivor_open, survivor.as_ref()),
         ],
     );
-    let bridge = crate::document_versions::recovery_tests::connected_bridge(&home);
+    let bridge = crate::document_versions::connected_bridge(&home);
     let file = home.join("private-field-notes.djot");
     std::fs::write(&file, b"accepted base").unwrap();
     let mut source = KnotDocumentCheckpointSourceV1 {

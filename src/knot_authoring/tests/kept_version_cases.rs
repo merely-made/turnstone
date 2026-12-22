@@ -1,6 +1,6 @@
 use super::*;
 use crate::content_classes::{BuiltinContentClasses, NOTE_DOCUMENT_FACET};
-use crate::document_versions::recovery_tests::connected_bridge;
+use crate::document_versions::connected_bridge;
 use kernel::graph::{Graph, apply::add_node};
 use uuid::Uuid;
 

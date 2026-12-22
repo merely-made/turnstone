@@ -101,6 +101,7 @@ graphshell-host = { git = "https://github.com/merely-made/graphshell.git", branc
 graphshell-rdf-trail = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 notochord = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 knot = { package = "knot-editor", git = "https://github.com/merely-made/knot-editor.git", branch = "main", default-features = false, optional = true }
+knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-composition = { git = "https://github.com/merely-made/knot-editor.git", branch = "main" }
 knot-document = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["engine", "highlight"] }
 distillery = { git = "https://github.com/merely-made/distillery.git", branch = "main", default-features = false, optional = true, features = ["inference-wire"] }
@@ -196,6 +197,7 @@ livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
 accesskit_consumer = ">=0.39.1"
+knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["fixture"] }
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
 graphshell-mcp = { path = "crates/graphshell/graphshell-mcp" }
 mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
@@ -208,7 +210,7 @@ libc = ">=0.2.189"
 scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-bole/wasm", "genet-vano/wasm", "genet-presenter/native-webgl"]
 default = []
 canvas-gpu = ["cartography/gpu"]
-authoring = ["dep:knot", "knot/peers", "dep:gemot-site", "dep:stickleback"]
+authoring = ["dep:knot", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]
 peer-tests = ["peers", "transport/test-identity"]

@@ -43,6 +43,10 @@ One named recipient, one chosen document, individually chosen saved-source attac
 
 ### O2. L-P5 and deliberate attachment sharing
 
+Delivered 2026-12-22: a kept version retains the clips it cites and completed
+signature checks as evidence.
+Live-root counting (O3) and attachment sharing below remain open.
+
 **Document checkpoints (2026-12-13, in progress):** apply
 `mere/design_docs/mere_docs/implementation_strategy/2026-12-12_document_checkpoints_plan.md` P2–P4.
 A private checkpoint is not a shared attachment. Bind clip provenance and

@@ -9,7 +9,6 @@ use insigne::delegation::{DelegationCertificate, SignedDelegationCertificate};
 pub const CUSTODY_APP: &str = "turnstone";
 
 const CLIP_EDITION_SALT_TEXT: &str = "turnstone.clip-edition.v1";
-pub(crate) const DOCUMENT_SALT: &str = "turnstone.document-retention.v1";
 
 const INFERENCE_ASK_ROUTE: &str = "inference.ask";
 
@@ -69,7 +68,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 scope("mere.knot"),
                 scope("mere.graphshell"),
                 SaltUse::persona(SaltPattern::Exact(CLIP_EDITION_SALT_TEXT.into())),
-                SaltUse::persona(SaltPattern::Exact(DOCUMENT_SALT.into())),
+                SaltUse::persona(SaltPattern::Exact(knot_versions::SIGNING_SALT.into())),
                 #[cfg(feature = "authoring")]
                 prefix(pandect::document::review::signed::CUSTODY_SALT_PREFIX),
                 prefix("turnstone/projection-endpoint/"),
@@ -162,33 +161,6 @@ impl RootIdentity {
             )),
             #[cfg(test)]
             Self::Local(_) => None,
-        }
-    }
-
-    pub fn custody_binding_current(&self) -> bool {
-        use identity::IdentityProvider as _;
-        match self {
-            Self::Custody(custody) => {
-                let Some(before) = custody.custody_epoch() else {
-                    return false;
-                };
-                let Ok(status) = custody.status_timeout(std::time::Duration::from_secs(2)) else {
-                    return false;
-                };
-                status.lock == dramatis::view::VaultLockView::Unlocked
-                    && custody
-                        .connected_status()
-                        .custody_epoch
-                        .as_ref()
-                        .is_some_and(|epoch| epoch.valid())
-                    && status.custody_epoch == custody.connected_status().custody_epoch
-                    && custody.profile().is_some()
-                    && status.profile.as_ref() == custody.profile()
-                    && status.persona_public_key == Some(custody.master_public_key().to_bytes())
-                    && custody.custody_epoch() == Some(before)
-            },
-            #[cfg(test)]
-            Self::Local(_) => true,
         }
     }
 }

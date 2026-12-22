@@ -17,7 +17,7 @@ pub(crate) struct Opening {
     epoch: u64,
 }
 #[derive(Default)]
-pub(super) struct Route {
+pub(crate) struct Route {
     opening: Option<Opening>,
     commands: Vec<PlaceWorkerCommand>,
 }
@@ -42,19 +42,22 @@ impl Bridge {
         place: &PlaceState,
         port: &crate::place_service::PlacePort,
     ) {
-        let Ok(mut inner) = self.0.lock() else { return };
+        let epoch = self.history_epoch();
+        let Ok(mut route) = self.route.lock() else {
+            return;
+        };
         let current = (|| {
             Some(Opening {
                 session,
                 generation: place.generation()?,
                 moot: place.binding()?.moot,
-                epoch: inner.keys.as_ref()?.bound.epoch()?,
+                epoch: epoch?,
             })
         })();
-        let queued = std::mem::take(&mut inner.route.commands);
-        let same = current.is_some() && inner.route.opening == current;
-        inner.route.opening = current;
-        drop(inner);
+        let queued = std::mem::take(&mut route.commands);
+        let same = current.is_some() && route.opening == current;
+        route.opening = current;
+        drop(route);
         if same {
             for cmd in queued {
                 port.command(cmd);
@@ -63,9 +66,13 @@ impl Bridge {
     }
 
     pub(crate) fn group_opening(&self) -> Option<Opening> {
-        let state = self.0.lock().ok()?;
-        let active = state.route.opening?;
-        (state.keys.as_ref()?.bound.epoch()? == active.epoch).then_some(active)
+        let active = self.route.lock().ok()?.opening?;
+        (self.history_epoch()? == active.epoch).then_some(active)
+    }
+
+    /// The unlocked custody generation, absent while locked.
+    fn history_epoch(&self) -> Option<u64> {
+        Some(self.history_generation()).filter(|epoch| *epoch != 0)
     }
 
     pub(crate) fn group_submit(
@@ -75,15 +82,14 @@ impl Bridge {
         action: KeptVersionAction,
         wake: Arc<dyn Fn() + Send + Sync>,
     ) -> Result<Pending, String> {
-        let mut state = self.0.lock().map_err(err)?;
-        if opening.moot != moot
-            || state.route.opening != Some(opening)
-            || state.keys.as_ref().and_then(|k| k.bound.epoch()) != Some(opening.epoch)
+        let epoch = self.history_epoch();
+        let mut route = self.route.lock().map_err(|error| error.to_string())?;
+        if opening.moot != moot || route.opening != Some(opening) || epoch != Some(opening.epoch)
         {
             return Err("Open the selected Place under the same unlocked identity first".into());
         }
         let (reply, receiver) = mpsc::channel();
-        state.route.commands.push(PlaceWorkerCommand::KeptVersion {
+        route.commands.push(PlaceWorkerCommand::KeptVersion {
             session: opening.session,
             generation: opening.generation,
             moot,
@@ -91,7 +97,7 @@ impl Bridge {
             reply,
             wake: wake.clone(),
         });
-        drop(state);
+        drop(route);
         wake();
         Ok(Pending(receiver))
     }

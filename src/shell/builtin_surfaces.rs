@@ -9,7 +9,7 @@ pub(super) fn register(
     registry
         .register_provider(
             crate::knot_document_surface::KnotDocumentProvider::default()
-                .with_checkpoint_hooks(std::sync::Arc::new(documents.clone())),
+                .with_checkpoint_hooks(documents.hooks()),
         )
         .expect("the built-in Knot document provider is unique");
     registry

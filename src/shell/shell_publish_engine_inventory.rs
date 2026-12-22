@@ -113,7 +113,7 @@ impl Shell {
             .and_then(|graph| self.app.focused_relationship_source(graph, node));
         let changed = source.is_some_and(|source| {
             let before = self.app.editable_relationship_assertions(source);
-            self.act(crate::action::Action::EditRelationship(choice.edit(source)));
+            self.act(crate::action::Action::EditRelationship(crate::document_versions::relationship_edit(choice, source)));
             self.app
                 .document_versions
                 .project(*self.app.session_id.as_uuid(), self.app.graph_runtimes.graph());

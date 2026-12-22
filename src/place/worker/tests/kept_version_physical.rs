@@ -140,7 +140,7 @@ fn publisher(boxes: &Mailbox<'_>) {
         identity: publisher.as_ref(),
         now_ms: clock,
     };
-    let bridge = crate::document_versions::recovery_tests::connected_bridge(&home);
+    let bridge = crate::document_versions::connected_bridge(&home);
     let selected = retain_fixture(&bridge, &home);
     let copies = [survivor, removed].map(|person| {
         let destination = review_destination(binding.moot, person);
