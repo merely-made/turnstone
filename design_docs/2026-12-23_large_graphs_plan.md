@@ -102,10 +102,50 @@ the graph from every page.
 ### The map
 
 `App::graph_pane_frame` draws through `mere-cartography`. What changed there is
-in the Graphshell plan. Turnstone takes the GPU drawing path only in a build
-with `canvas-gpu-nodes`, and `TURNSTONE_GPU_NODES=off` turns it off in such a
-build. That feature adds drawing alone, with no library a normal build does not
-already have. `canvas-gpu` adds the GPU physics engine on top (Finding 6).
+in the Graphshell plan.
+
+The map is drawn on the GPU path by default. `canvas-gpu-nodes` is a default
+feature: it adds drawing alone, with no library the build did not already have.
+`canvas-gpu` adds the GPU physics engine on top (Finding 6). The other path draws
+the map in these cases:
+
+- **Settings → Draw the map on the graphics card** is off (`appearance.gpu_map`).
+  The app keeps the device and asks the setting in every frame, so the switch
+  shows at once.
+- The device lacks what the drawing needs. `GpuNodeDevice::lacking` names it, and
+  `Shell::bind_node_device` then binds nothing.
+- `TURNSTONE_GPU_NODES=off`, for one run.
+- The map is in a lens window, which only ever used the other path.
+
+### A frame that outgrew its buffers
+
+Vello finds out how much room a frame needed after drawing it. When a buffer was
+too small, the shaders stop, the target keeps its old picture and Vello makes the
+buffer larger for the next frame. The window used to drop such a frame and ask for
+nothing, so the old map stayed until something else moved (Finding 11). Now
+`NativeFrameQueue::may_draw_again` asks for the frame again, up to 8 times in a
+row for one window, and a frame that shows clears the count. A picture that was
+to be saved from that frame waits for the next one.
+
+### Saving
+
+A save has a part that must read the live graph and a part that only writes. The
+first part looks at the pages that changed since the last save:
+
+- `Settled` (`src/app/runtime_pool/settled.rs`) holds a copy of the graph and of
+  the browser states as they were when their facts were last written. A graph
+  shares its pages between copies, so `pages_since` finds an edited page by
+  comparing addresses, also after edits that move no input key.
+- `write_web_states_since` writes the scroll position, zoom, form drafts and
+  viewer of the pages whose state or stored facts differ from that copy.
+- `content_classes::reconcile_since` works out the class facts of those pages and
+  writes the ones that differ.
+- `graph_facets::edit_canvas_facets` hands the graph only the pages an edit
+  touched. It makes a trial copy of the graph only when an edit changes linked data
+  properties, the one kind the graph can refuse.
+
+At 10,000 pages this part takes 2.7 ms where it took about 120, and at 100,000 it
+takes 38 where it took about 1,700.
 
 ### Companion's checkpoints
 
@@ -132,10 +172,11 @@ cannot hold up the rest.
 | `TURNSTONE_SCALE_CEILING_MS` | 20000 | A step stops repeating past this. |
 | `TURNSTONE_SCALE_ONLY` | all | Steps to run, by name. |
 | `TURNSTONE_SCALE_RASTER` | off | `1` also draws the frame on the GPU and times it. |
-| `TURNSTONE_SCALE_GPU` | on in a `canvas-gpu-nodes` build | `0` measures the default path in such a build. |
+| `TURNSTONE_SCALE_GPU` | on | `0` measures the other drawing path. |
 | `TURNSTONE_CAPTURE_DIR` | none | Where to write a picture of the frame. |
 
-"physics step" is one step of the map's forces, run in place. The steps after it
+A drawing that outgrew its buffers is repeated until it fits before it is timed,
+and is never counted. "physics step" is one step of the map's forces, run in place. The steps after it
 hand physics to its own thread, as the app does, so "frame after opening" is what
 the interface waits for.
 
@@ -172,12 +213,12 @@ into a table with one row for each action. It needs the log of a run with
    while Servo's storage crates need 0.38, and only one bundled SQLite can be
    linked. GPU drawing had been behind the same feature, so it was split out as
    `canvas-gpu-nodes`.
-7. **2026-12-23.** One step of the map's forces takes about 0.06 seconds at 10,000
-   pages and about 4 at 100,000. Nearly all of it is Seiche's `NodeExclusion`,
-   which compares every page with every other on one thread. A map settles in up
-   to 360 steps, so a large one moves in slow motion and keeps a core busy. The
-   harness used to run that step inside "frame after opening" and read it as a
-   slow frame.
+7. **2026-12-23.** One step of the map's forces took about 0.06 seconds at 10,000
+   pages and about 4 at 100,000. Nearly all of it was Seiche's `NodeExclusion`,
+   which compared every page with every other on one thread. A map settles in up
+   to 360 steps, so a large one moved in slow motion and kept a core busy. Seiche
+   `e63d3ed` compares each page with those near it only. The harness used to run
+   that step inside "frame after opening" and read it as a slow frame.
 8. **2026-12-23.** Most of the time spent drawing the default path went into one
    compute shader of the Vello fork. Every thread that flattened a curve
    reserved its output lines through a retry loop on one shared counter. With one
@@ -200,23 +241,29 @@ into a table with one row for each action. It needs the log of a run with
     page's facts out as JSON and hashed the result. Written ahead in pieces, the
     longest frame went from between 107 and 469 ms to between 41 and 59 on a busy
     machine.
+11. **2026-12-23.** The drawings that "failed" in the first table outgrew Vello's
+    buffers, and the harness read a zoomed-in map of 10,000 pages as drawn when its
+    picture was still the whole map. In the app the same thing shows as an old map
+    that stays after a jump, a few frames long, the first time a view needs more
+    room. Found by reading the code and in the harness; it was not seen in the
+    running app.
 
 ## Open
 
-- **Saving** (done-condition 3): one worker writes the graph file in order, the
-  browser-state and content-class passes read only the pages that changed, and
-  an edit to page facets costs only the pages it touches.
-- **For Mark:** whether the GPU drawing path becomes the default in a normal
-  build. The numbers for both paths are in the receipts.
+- **Saving** (done-condition 3): the part that only writes still runs on the
+  interface thread, 0.4 seconds at 10,000 pages and 9 at 100,000. One worker will
+  do it, in order.
 - **For Mark:** the graph file could be compact JSON, another format, or be
   written less often.
-- **For Mark:** Seiche's forces with a limited reach (Finding 7) can compare each
-  page only with those inside it. Tried in a copy of Seiche, a whole step at
-  10,000 pages takes 6.3 ms instead of 44.5, and at 100,000 pages 0.18 seconds
-  instead of 6.1. Pages end in exactly the same places. Seiche is its own
-  repository and is unchanged.
-- Laying out only what changed is Cambium's and Genet's work, in
+- **For Mark:** drawing the map on the GPU path by default, and Seiche's faster
+  forces on its main, went ahead on the project coordinator's word while Mark was
+  away. Mark has not ruled on either. Each goes back with one change: the default of
+  `gpu_map` in Mere's `ApplicationSettings`, and a revert of Seiche `e63d3ed`.
+- Laying out only what changed is on Cambium's and Genet's main, in
   `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md`.
+  Turnstone still rebuilds a whole document after any change
+  (`RetainedLayout::ensure` in `src/ui/retained_layout_visible_rect.rs`), and does
+  so 4 or 5 times when a pane opens.
 - The first toolbar sync, the first address bar key and the first Roster links at
   100,000 pages take 0.1 to 0.6 seconds each.
 - Scrolling the Roster takes 9 to 12 ms a step at every size. The cause has not
@@ -241,3 +288,8 @@ into a table with one row for each action. It needs the log of a run with
   (1,787 passed, 15 ignored).
 - 2026-12-23: Companion writes its checkpoints ahead of time, in pieces. The
   layout costs of every pane and the calm table are in the receipts.
+- 2026-12-23: The map is drawn on the graphics card by default, with a switch in
+  Settings. A frame that outgrew its buffers is drawn again. A save looks only at
+  the pages that changed since the last one. The library tests pass on macOS
+  (1,801, with 15 ignored) with Mere `1668ed9b`, Graphshell `65d541eb` and Seiche
+  `e63d3ed`.

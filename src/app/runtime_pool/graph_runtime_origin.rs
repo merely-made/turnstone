@@ -17,6 +17,7 @@ impl GraphRuntime {
             scene_save_pending: false,
             scene_restore_pending: false,
             view: Default::default(),
+            settled: None,
             subgraphs: Default::default(),
             origin: None,
             persistence: crate::session_persistence::SessionPersistence::Unbound,

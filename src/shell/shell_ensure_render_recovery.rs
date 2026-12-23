@@ -348,6 +348,10 @@ impl Shell {
         failure: genet_render_host::RasterizeFailure,
     ) {
         self.cancel_native_window(window, "raster frame refused");
+        if self.native_frames.may_draw_again(window, &failure) {
+            self.request_redraw();
+            return;
+        }
         let failure = if matches!(
             &failure,
             genet_render_host::RasterizeFailure::ProviderError(_)

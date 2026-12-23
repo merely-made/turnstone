@@ -22,11 +22,11 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 36);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 36);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 39);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 37);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 37);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 40);
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
-    assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 11);
+    assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 12);
     let choices: usize = pane.runner.state().rows.values().map(|row| {
         match row.session.snapshot().observed_spec.control {
             surface_api::settings::SettingControl::Choice { options } => options.len(),
@@ -57,6 +57,24 @@ fn page_and_reader_choices_apply_independently_and_reopen() {
     assert!(!reopened.settings().page_colors);
     assert_eq!(reopened.settings().reader_colors, pandect::ReaderColors::Warm);
     assert_eq!(reopened.settings().theme.as_ref().unwrap().theme_id, "theme:merely");
+}
+
+#[test]
+fn the_map_drawing_switch_reaches_a_running_app_and_is_kept() {
+    let root = tempfile::tempdir().unwrap();
+    let provider = ApplicationSettingsProvider::load(root.path()).unwrap();
+    let live = LiveSettingsHandle::from_provider(provider);
+    let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
+    let mut app = crate::app::App::test_stub();
+    app.apply_chrome_settings_snapshot(&live.snapshot());
+    assert!(app.shell_chrome_config().appearance.gpu_map);
+    for on in [false, true] {
+        pane.runner.update(|s| apply_value(s, "appearance.gpu_map", SettingValue::Boolean(on)));
+        assert!(app.apply_chrome_settings_snapshot(&live.snapshot()));
+        assert_eq!(app.shell_chrome_config().appearance.gpu_map, on);
+        let kept = ApplicationSettingsProvider::load(root.path()).unwrap();
+        assert_eq!(kept.settings().gpu_map, on);
+    }
 }
 
 #[test]

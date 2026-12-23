@@ -1,5 +1,41 @@
 use super::*;
 
+fn shortfall(line_binding_exceeded: bool) -> RasterizeFailure {
+    RasterizeFailure::ProviderError(Arc::new(netrender::VelloError::AllocationShortfall {
+        needed: Default::default(),
+        max_binding_bytes: 128 << 20,
+        line_binding_exceeded,
+    }))
+}
+
+#[test]
+fn a_frame_that_outgrew_its_buffers_is_drawn_again_until_it_fits() {
+    let mut queue = NativeFrameQueue::default();
+    for _ in 0..MOST_OUTGROWN_FRAMES {
+        assert!(queue.may_draw_again(0, &shortfall(false)));
+    }
+    assert!(!queue.may_draw_again(0, &shortfall(false)));
+    assert!(
+        queue.may_draw_again(1, &shortfall(false)),
+        "each window counts its own frames"
+    );
+    queue.drew(0);
+    assert!(queue.may_draw_again(0, &shortfall(false)));
+}
+
+#[test]
+fn a_frame_too_big_for_the_card_and_other_failures_are_not_drawn_again() {
+    let mut queue = NativeFrameQueue::default();
+    let readback = Arc::new(netrender::VelloError::CurveQualityReadbackFailed);
+    for failure in [
+        shortfall(true),
+        RasterizeFailure::SourceError("unsupported border".into()),
+        RasterizeFailure::ProviderError(readback),
+    ] {
+        assert!(!queue.may_draw_again(0, &failure));
+    }
+}
+
 #[test]
 fn waiting_lens_gets_its_turn_before_primary_restarts() {
     let primary = WindowId::from_raw(1);

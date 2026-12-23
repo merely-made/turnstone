@@ -24,6 +24,7 @@ pub struct ChromeSettings {
     theme_mode: Option<String>,
     page_colors: bool,
     reader_colors: pandect::ReaderColors,
+    gpu_map: bool,
     document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
     presentation: Option<tabard::ThemePresentation>,
     light_presentation: Option<tabard::ThemePresentation>,
@@ -94,6 +95,7 @@ impl ChromeSettings {
                 .unwrap_or_default(),
             page_colors: settings.page_colors,
             reader_colors: settings.reader_colors,
+            gpu_map: settings.gpu_map,
             document_palettes: match &resolved {
                 Some(choice) => std::sync::Arc::new(
                     crate::shell_services::DocumentPalettes::resolve(Some(choice))),
@@ -159,6 +161,7 @@ impl ChromeSettings {
         chrome.appearance.ui_zoom = self.ui_zoom();
         chrome.appearance.page_colors = self.page_colors;
         chrome.appearance.reader_colors = self.reader_colors;
+        chrome.appearance.gpu_map = self.gpu_map;
         chrome.appearance.document_palettes = self.document_palettes.clone();
         chrome.appearance.theme_presentation = match &self.light_presentation {
             Some(light) if !chrome.appearance.system_dark => Some(light.clone()),

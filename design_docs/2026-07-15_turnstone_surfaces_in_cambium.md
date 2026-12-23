@@ -136,7 +136,7 @@ The order follows pull and dependency, not pane-by-pane:
 3. **Gloss** — minimap half DONE 2026-07-17: `graph_canvas_swatch` on the new
    leaf pipeline (`scene_from_dom_with_leaves` — sizes each `<custom-leaf>` from
    its laid-out box, repaints dirty leaves through the pane's `LeafRegistry`,
-   splices at the box). Data via `Canvas::minimap_geometry`; node colour from
+   splices at the box). Data via `Canvas::outline`; node colour from
    mere's palette (NODE_SHEET carries into the minimap); a node click drains a
    Navigate intent -> `OpenAddress`. NOTE the swatch's interaction contract is
    **mirror-then-drain, not action bubbling**: its handlers are `Fn(&mut State,

@@ -35,7 +35,7 @@ impl App {
             .placement_for(&directory)?;
         self.refresh_browser_states();
         self.refresh_facets();
-        crate::content_classes::reconcile(&mut self.graph_runtimes)
+        self.settle_content_classes()
             .map_err(std::io::Error::other)?;
         self.feeds.save(&directory)?;
         self.persist_owned_graph()
@@ -102,37 +102,17 @@ impl App {
 
     pub fn refresh_browser_states(&mut self) {
         use crate::content::NodeContent;
-        let present: std::collections::HashSet<uuid::Uuid> = self
-            .graph_runtimes
-            .graph()
-            .nodes()
-            .map(|(_, n)| n.id)
-            .collect();
-        let stale: Vec<uuid::Uuid> = self
-            .browser
+        let graph = self.graph_runtimes.graph();
+        let on = |content: &NodeContent| !matches!(content, NodeContent::Failed(_));
+        self.browser
             .nodes
-            .keys()
-            .copied()
-            .filter(|id| !present.contains(id))
-            .collect();
-        for id in stale {
-            self.browser.remove(id);
+            .retain(|id, _| graph.get_node_key_by_id(*id).is_some());
+        for (id, state) in &mut self.browser.nodes {
+            state.content_on = self.content.get(*id).is_some_and(on);
         }
-        for id in present {
-            let on = matches!(
-                self.content.get(id),
-                Some(
-                    NodeContent::Live
-                        | NodeContent::Requested
-                        | NodeContent::AwaitingInput
-                        | NodeContent::AwaitingCustody
-                        | NodeContent::AwaitingIdentity
-                        | NodeContent::AwaitingTrust
-                        | NodeContent::NoView
-                )
-            );
-            if on || self.browser.get(id).is_some() {
-                self.browser.entry(id).content_on = on;
+        for (id, content) in self.content.states() {
+            if on(content) && graph.get_node_key_by_id(id).is_some() {
+                self.browser.entry(id).content_on = true;
             }
         }
     }

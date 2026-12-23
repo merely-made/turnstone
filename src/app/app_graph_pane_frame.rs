@@ -34,6 +34,7 @@ impl App {
             * 1000.0;
         #[cfg(feature = "canvas-gpu-nodes")]
         let node_tier = self.graph_runtimes.node_device().is_some()
+            && self.shell_chrome_config().appearance.gpu_map
             && self.space_of(pane) == Some(SpaceRef::Primary);
         let result = self.with_graph_pane(pane, |canvas| {
             canvas.set_gpu_node_target(node_texture_key(pane), scale);

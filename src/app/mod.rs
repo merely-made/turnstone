@@ -69,6 +69,7 @@ mod source_capture_arms;
 mod source_capture_persistence_tests;
 mod user_agent_decision_arms;
 
+pub(crate) use runtime_pool::{Settled, pages_since};
 pub use runtime_pool::{
     FormeRuntime, FormeRuntimeKey, FormeRuntimePool, GraphPaneViews, GraphRuntime, GraphRuntimePool,
 };

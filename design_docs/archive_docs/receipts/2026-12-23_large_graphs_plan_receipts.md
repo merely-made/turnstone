@@ -41,9 +41,7 @@ At 100,000 pages the first toolbar sync took 152 ms and the first address bar ke
 132 ms.
 
 "Failed" means Vello's `render_to_texture` returned an error and the harness
-panicked. The cause is not known. The app draws through another call that
-reports the error as `Failure::Raster`; whether the app survives it was not
-checked.
+panicked. The frame had outgrown Vello's buffers (the plan's Finding 11).
 
 ## After, 2026-12-23
 
@@ -64,7 +62,7 @@ checked.
 | Drawing it | 14.1 | 2.3 | 17.2 | 1.5 | 82.1 | 1.6 |
 | Zoomed in, at rest | 0.26 | 0.15 | 0.42 | 0.19 | 3.8 | 1.2 |
 | Zoomed in, panning | 2.1 | 2.0 | 2.3 | 2.0 | 6.3 | 3.5 |
-| Zoomed in, drawing | 6.4 | 1.6 | 8.2 | 1.9 | not counted | 1.7 |
+| Zoomed in, drawing | 6.4 | 1.6 | not counted | 1.9 | not counted | 1.7 |
 | Hit test | 0.017 | 0.019 | 0.20 | 0.21 | 2.2 | 2.1 |
 | Toolbar sync, first | 11.4 | 1.1 | 4.8 | 4.5 | 266 | 47.1 |
 | Toolbar sync | 0.23 | 0.24 | 2.3 | 2.5 | 45.8 | 34.3 |
@@ -86,11 +84,19 @@ checked.
 | Open an address | 0.37 | 0.23 | 2.2 | 2.4 | 27.0 | 21.2 |
 | Frame after opening | 4.4 | 4.5 | 60.2 | 62.9 | 3,991 | 3,966 |
 
-"Not counted": the zoomed-in drawing at 100,000 pages on the default path read
-3 ms and may be of a frame that was refused.
+"Not counted": the zoomed-in drawings at 10,000 and 100,000 pages on the default
+path read 8.2 and 3 ms, but those frames were refused (the plan's Finding 11). The
+picture at 10,000 was still of the whole map. Drawn until it fits, with a load of 9
+to 15, that drawing takes 4.7 ms at 1,000 pages, 5.7 at 3,000 and 5.9 at 10,000.
 
-In an earlier run the whole-map pictures from the two paths looked alike at 1,000
-and 10,000 pages, and so did the zoomed-in ones at 1,000.
+The whole-map pictures from the two paths look alike at 1,000 and 10,000 pages, and
+so do the zoomed-in ones at 1,000.
+
+The switch in the running app: on a Fedora desktop with a Radeon Vega, with 300
+pages beside the Settings pane, it was turned off, on and off again, and the map
+was dragged after each of the first two. Every change showed at once. No pixel of
+the map differed by more than 24 of 255 between the two ways, and the last state
+was in the settings file.
 
 ## The Vello line counter, 2026-12-23
 
@@ -108,6 +114,35 @@ Default path, the same source built with each version of the shaders, load about
 In the same runs a map frame took 0.6 ms at 1,000 pages, 4.5 to 5.4 at 10,000 and
 48 to 57 at 100,000. The pictures of the whole map at 1,000 and 10,000 pages and of
 the zoomed-in map at 1,000 are identical, pixel for pixel, with both versions.
+
+## The parts of a save, 2026-12-23
+
+The same M4 iMac, release build, three links per page, in milliseconds, the
+fastest of 5 (of 2 at 100,000 pages). "Before" is `590125f6` at a load of 9 to 15
+with pages that had no places yet, "after" the change that looks only at edited
+pages, at a load of 7 to 21 with every page placed.
+
+| Part | 1,000 before | after | 10,000 before | after | 100,000 before | after |
+|---|---|---|---|---|---|---|
+| On the live graph, one page edited | 6.5 | 0.20 | 119 | 2.7 | 1,701 | 38 |
+| of it web states and the scene | 0.70 | 0.22 | 8.7 | 2.4 | 185 | 33 |
+| of it page classes | 5.7 | 0.02 | 110 | 0.24 | 1,504 | 4.9 |
+| Whole save | 66 | 51 | 624 | 425 | 15,300 | 8,887 |
+
+A save took the same time on the live graph before, whatever was edited. The rest
+of a whole save only writes. Its parts after the change:
+
+| Part | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|
+| Read the old graph file | 3.3 | 38 | 406 |
+| Build the old graph from it | 9.6 | 126 | 2,281 |
+| Read and lay over the old facts | 2.8 | 54 | 718 |
+| Compare the operations both hold | 3.2 | 73 | 1,662 |
+| Write the facts | 5.6 | 28 | 138 |
+| Write the graph | 17 | 98 | 1,039 |
+
+The graph file is 2.3, 23 and 234 MB as indented JSON, and 1.7, 17 and 173 without
+the indentation.
 
 ## Laying out the interface, 2026-12-23
 

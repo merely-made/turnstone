@@ -20,6 +20,7 @@ const RASTER: &str = "TURNSTONE_SCALE_RASTER";
 const GPU: &str = "TURNSTONE_SCALE_GPU";
 const SPACING: f32 = 64.0;
 const VIEW: (u32, u32) = (1280, 800);
+const DRAWS_TO_FIT: usize = 8;
 
 fn setting(name: &str, default: usize) -> usize {
     std::env::var(name)
@@ -155,10 +156,31 @@ impl Raster {
                 1.0,
             )
             .map_err(|error| format!("{error:?}"))?;
-        Ok(self
+        let pixels = self
             .renderer
             .wgpu_device
-            .read_rgba8_texture(&self.target, VIEW.0, VIEW.1))
+            .read_rgba8_texture(&self.target, VIEW.0, VIEW.1);
+        match self.renderer.poll_vello_curve_quality() {
+            Ok(_) => Ok(pixels),
+            Err(error) => Err(format!("{error:?}")),
+        }
+    }
+
+    fn draw_until_it_fits(
+        &self,
+        app: &App,
+        pane: crate::panes::PaneId,
+        scene: &netrender::Scene,
+    ) -> Result<Vec<u8>, String> {
+        let mut drawn = self.draw(app, pane, scene);
+        for refused in 1..=DRAWS_TO_FIT {
+            if drawn.is_ok() {
+                break;
+            }
+            println!("scale\trefused drawing\t{refused}");
+            drawn = self.draw(app, pane, scene);
+        }
+        drawn
     }
 }
 
@@ -206,7 +228,7 @@ fn measure_map(bench: &mut Bench, app: &mut App, raster: Option<&Raster>) {
         });
         if let Some(raster) = raster {
             let scene = frame(app);
-            let mut last = raster.draw(app, pane, &scene);
+            let mut last = raster.draw_until_it_fits(app, pane, &scene);
             bench.median(drawn, 5, || {
                 last = raster.draw(app, pane, &scene);
             });

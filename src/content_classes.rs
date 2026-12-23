@@ -1,9 +1,14 @@
+use std::cell::LazyCell;
+
+use cartography::canvas::Canvas;
 use eidetic::schema_facets::SchemaFacetValidator;
 use eidetic::{MereNativeFieldSpec, MereNativeSchemaBuilder, SchemaDefinition, SchemaFormat};
+use kernel::graph::{Graph, Node};
 use periplus::{
     CLASS_FACET, ClassError, ClassMembership, ClassRegistry, ContentClass, FacetError, FacetId,
+    NodeFacets,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 pub(crate) const WEB_PAGE_CLASS: &str = "turnstone.web-page";
 pub(crate) const NOTE_CLASS: &str = "turnstone.note";
@@ -116,13 +121,20 @@ impl BuiltinContentClasses {
     }
 }
 
+const CLASS_FACETS: [&str; 4] = [
+    CLASS_FACET,
+    WEB_PAGE_FACET,
+    NOTE_DOCUMENT_FACET,
+    DOWNLOAD_FACET,
+];
+
 enum BuiltinClass {
     WebPage,
     Note,
     Download,
 }
 
-fn classify(node: &kernel::graph::Node, is_download: bool) -> Option<BuiltinClass> {
+fn classify(node: &Node, is_download: bool) -> Option<BuiltinClass> {
     let url = node.url();
     if is_download {
         Some(BuiltinClass::Download)
@@ -135,115 +147,93 @@ fn classify(node: &kernel::graph::Node, is_download: bool) -> Option<BuiltinClas
     }
 }
 
-pub(crate) fn reconcile(canvas: &mut cartography::canvas::Canvas) -> Result<usize, FacetError> {
-    let builtins = BuiltinContentClasses::new();
-    let class_facet = FacetId::new(CLASS_FACET);
-    let web_facet = FacetId::new(WEB_PAGE_FACET);
-    let note_facet = FacetId::new(NOTE_DOCUMENT_FACET);
-    let download_facet = FacetId::new(DOWNLOAD_FACET);
-    let mut changed = 0;
+fn class_values(
+    node: &Node,
+    held: Option<&NodeFacets>,
+    ids: &[FacetId; 4],
+) -> Option<[Option<Value>; 4]> {
+    let download = held.and_then(|facets| facets.get(&ids[3]));
+    Some(match classify(node, download.is_some())? {
+        BuiltinClass::WebPage => {
+            let host = url::Url::parse(node.url())
+                .ok()
+                .and_then(|parsed| parsed.host_str().map(str::to_owned))
+                .unwrap_or_default();
+            let page = json!({"version": 1, "address": node.url(), "host": host});
+            [Some(json!(WEB_PAGE_CLASS)), Some(page), None, None]
+        },
+        BuiltinClass::Note => {
+            let format = node.media_type.as_deref().unwrap_or("text/djot");
+            let note = json!({"version": 1, "format": format});
+            [Some(json!(NOTE_CLASS)), None, Some(note), None]
+        },
+        BuiltinClass::Download => [Some(json!(DOWNLOAD_CLASS)), None, None, download.cloned()],
+    })
+}
 
-    let assignments = canvas
-        .graph()
-        .nodes()
-        .filter_map(|(_, node)| {
-            let is_download = canvas.facets().get(&node.id, &download_facet).is_some();
-            classify(node, is_download).map(|class| {
-                (
-                    node.id,
-                    class,
-                    node.url().to_string(),
-                    node.media_type.clone(),
-                )
-            })
-        })
-        .collect::<Vec<_>>();
+pub(crate) fn reconcile(canvas: &mut Canvas) -> Result<usize, FacetError> {
+    reconcile_since(canvas, None)
+}
+
+pub(crate) fn reconcile_since(
+    canvas: &mut Canvas,
+    checked: Option<&Graph>,
+) -> Result<usize, FacetError> {
+    let ids = CLASS_FACETS.map(FacetId::new);
+    let builtins = LazyCell::new(BuiltinContentClasses::new);
+    let mut due = Vec::new();
+    for node in crate::app::pages_since(canvas.graph(), checked) {
+        let held = canvas.facets().facets_of(&node.id);
+        let Some(values) = class_values(node, held, &ids) else {
+            continue;
+        };
+        let stored = |id| held.and_then(|facets| facets.get(id));
+        if ids.iter().zip(&values).any(|(id, value)| stored(id) != value.as_ref()) {
+            due.push((node.id, values));
+        } else if let (Some(facets), Some(_)) = (held, &values[3]) {
+            admit(&builtins, facets)?;
+        }
+    }
+    if due.is_empty() {
+        return Ok(0);
+    }
+    let changed = due.len();
     let edited = crate::graph_facets::try_edit_canvas_facets(canvas, |facets| {
-        for (node_id, class, address, media_type) in assignments {
-            let before = facets.facets_of(&node_id).cloned();
-            match class {
-                BuiltinClass::WebPage => {
-                    facets.remove(&node_id, &note_facet);
-                    facets.remove(&node_id, &download_facet);
-                    let host = url::Url::parse(&address)
-                        .ok()
-                        .and_then(|parsed| parsed.host_str().map(str::to_owned))
-                        .unwrap_or_default();
-                    facets.set(
-                        node_id,
-                        web_facet.clone(),
-                        json!({"version": 1, "address": address, "host": host}),
-                        &builtins.validator,
-                    )?;
-                    facets.set(
-                        node_id,
-                        class_facet.clone(),
-                        json!(WEB_PAGE_CLASS),
-                        &builtins.validator,
-                    )?;
-                },
-                BuiltinClass::Note => {
-                    facets.remove(&node_id, &web_facet);
-                    facets.remove(&node_id, &download_facet);
-                    facets.set(
-                        node_id,
-                        note_facet.clone(),
-                        json!({
-                            "version": 1,
-                            "format": media_type.as_deref().unwrap_or("text/djot")
-                        }),
-                        &builtins.validator,
-                    )?;
-                    facets.set(
-                        node_id,
-                        class_facet.clone(),
-                        json!(NOTE_CLASS),
-                        &builtins.validator,
-                    )?;
-                },
-                BuiltinClass::Download => {
-                    facets.remove(&node_id, &web_facet);
-                    facets.remove(&node_id, &note_facet);
-                    facets.set(
-                        node_id,
-                        class_facet.clone(),
-                        json!(DOWNLOAD_CLASS),
-                        &builtins.validator,
-                    )?;
-                },
+        for (node, values) in due {
+            for (id, value) in ids.iter().zip(values) {
+                match value {
+                    Some(value) => facets.set(node, id.clone(), value, &builtins.validator)?,
+                    None => drop(facets.remove(&node, id)),
+                }
             }
-            let node_facets = facets
-                .facets_of(&node_id)
-                .expect("class reconciliation just wrote node facets");
-            let ClassMembership::Known(class) = builtins.registry.membership(node_facets) else {
-                return Err(FacetError {
-                    facet: class_facet.clone(),
-                    reason: "reconciled content class is not registered".into(),
-                });
-            };
-            class
-                .admits(node_facets, &builtins.validator)
-                .map_err(|error| match error {
-                    ClassError::MissingFacet(facet) => FacetError {
-                        facet,
-                        reason: "required content-class facet is absent".into(),
-                    },
-                    ClassError::InvalidFacet(error) => error,
-                })?;
-            if facets.facets_of(&node_id) != before.as_ref() {
-                changed += 1;
-            }
+            admit(&builtins, facets.facets_of(&node).expect("a page just given its class"))?;
         }
         Ok(changed)
     });
-    match edited {
-        Ok(Ok(changed)) => Ok(changed),
-        Ok(Err(error)) => Err(error),
-        Err(error) => Err(FacetError {
-            facet: class_facet,
-            reason: error,
-        }),
-    }
+    edited.unwrap_or_else(|reason| {
+        Err(FacetError {
+            facet: FacetId::new(CLASS_FACET),
+            reason,
+        })
+    })
+}
+
+fn admit(builtins: &BuiltinContentClasses, facets: &NodeFacets) -> Result<(), FacetError> {
+    let ClassMembership::Known(class) = builtins.registry.membership(facets) else {
+        return Err(FacetError {
+            facet: FacetId::new(CLASS_FACET),
+            reason: "reconciled content class is not registered".into(),
+        });
+    };
+    class
+        .admits(facets, &builtins.validator)
+        .map_err(|error| match error {
+            ClassError::MissingFacet(facet) => FacetError {
+                facet,
+                reason: "required content-class facet is absent".into(),
+            },
+            ClassError::InvalidFacet(error) => error,
+        })
 }
 
 pub(crate) struct DownloadFacetRecord<'a> {
@@ -347,6 +337,45 @@ mod tests {
         canvas.visit("https://example.com/");
         assert_eq!(reconcile(&mut canvas).unwrap(), 1);
         assert_eq!(reconcile(&mut canvas).unwrap(), 0);
+    }
+
+    #[test]
+    fn a_later_check_looks_at_the_pages_that_moved_and_still_finds_every_change() {
+        let mut canvas = cartography::canvas::Canvas::new();
+        let keys: Vec<_> = (0..3)
+            .map(|n| canvas.visit(&format!("https://example.com/{n}")))
+            .collect();
+        assert_eq!(reconcile(&mut canvas).unwrap(), 3);
+        let checked = canvas.graph().clone();
+        assert_eq!(reconcile_since(&mut canvas, Some(&checked)).unwrap(), 0);
+
+        let id = |canvas: &Canvas, n: usize| canvas.graph().get_node(keys[n]).unwrap().id;
+        let (first, second) = (id(&canvas, 0), id(&canvas, 1));
+        let class = FacetId::new(CLASS_FACET);
+        crate::graph_facets::edit_canvas_facets(&mut canvas, |facets| facets.remove(&first, &class))
+            .unwrap();
+        assert!(canvas.set_node_body_for(second, Some("A note".into())));
+        canvas.visit("https://example.com/new");
+        assert_eq!(reconcile_since(&mut canvas, Some(&checked)).unwrap(), 3);
+        assert_eq!(canvas.facets().get(&first, &class), Some(&json!(WEB_PAGE_CLASS)));
+        assert_eq!(canvas.facets().get(&second, &class), Some(&json!(NOTE_CLASS)));
+        let page = FacetId::new(WEB_PAGE_FACET);
+        assert!(canvas.facets().get(&second, &page).is_none());
+        assert_eq!(reconcile(&mut canvas).unwrap(), 0, "nothing was missed");
+    }
+
+    #[test]
+    fn a_download_record_that_breaks_its_schema_is_still_refused() {
+        let mut canvas = cartography::canvas::Canvas::new();
+        let key = canvas.visit("https://example.com/archive.bin");
+        let node = canvas.graph().get_node(key).unwrap().id;
+        crate::graph_facets::edit_canvas_facets(&mut canvas, |facets| {
+            let facet = FacetId::new(DOWNLOAD_FACET);
+            facets.set(node, facet, json!({"version": 1}), &periplus::AcceptAll)
+        })
+        .unwrap()
+        .unwrap();
+        assert!(reconcile(&mut canvas).is_err());
     }
 
     #[test]

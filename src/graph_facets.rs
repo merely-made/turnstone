@@ -1,128 +1,123 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use periplus::FacetId;
 use cartography::canvas::Canvas;
-use kernel::graph::Graph;
 use kernel::graph::apply::{GraphDelta, GraphDeltaResult, apply_graph_delta};
+use kernel::graph::node_facets::SEMANTIC_PROPERTIES;
+use kernel::graph::{Graph, NodeFacetStore};
+use periplus::FacetId;
 
 pub(crate) fn edit_canvas_facets<R>(
     canvas: &mut Canvas,
-    edit: impl FnOnce(&mut kernel::graph::NodeFacetStore) -> R,
+    edit: impl FnOnce(&mut NodeFacetStore) -> R,
 ) -> Result<R, String> {
     let mut result = None;
     canvas.ingest_graph(|graph| {
-        result = Some(edit_graph_facets(graph, edit));
-        result.as_ref().is_some_and(Result::is_ok)
+        let edited = edit_facets(graph, edit);
+        let changed = matches!(edited, Ok((_, true)));
+        result = Some(edited.map(|(answer, _)| answer));
+        changed
     });
     result.unwrap_or_else(|| Err("canvas facet edit did not run".into()))
 }
 
 pub(crate) fn try_edit_canvas_facets<R, E>(
     canvas: &mut Canvas,
-    edit: impl FnOnce(&mut kernel::graph::NodeFacetStore) -> Result<R, E>,
+    edit: impl FnOnce(&mut NodeFacetStore) -> Result<R, E>,
 ) -> Result<Result<R, E>, String> {
-    let mut result = None;
-    canvas.ingest_graph(|graph| {
-        let mut candidate = graph.facets().clone();
-        let edited = edit(&mut candidate);
-        if edited.is_err() {
-            result = Some(Ok(edited));
-            return false;
-        }
-        let applied = edit_graph_facets(graph, |facets| *facets = candidate);
-        result = Some(applied.map(|()| edited));
-        result.as_ref().is_some_and(Result::is_ok)
-    });
-    result.unwrap_or_else(|| Err("canvas facet edit did not run".into()))
+    let mut after = canvas.graph().facets().clone();
+    match edit(&mut after) {
+        Ok(answer) => edit_canvas_facets(canvas, |facets| *facets = after).map(|()| Ok(answer)),
+        Err(error) => Ok(Err(error)),
+    }
 }
 
 pub(crate) fn edit_graph_facets<R>(
     graph: &mut Graph,
-    edit: impl FnOnce(&mut kernel::graph::NodeFacetStore) -> R,
+    edit: impl FnOnce(&mut NodeFacetStore) -> R,
 ) -> Result<R, String> {
-    let before = graph.facets().clone();
-    let mut after = before.clone();
-    let result = edit(&mut after);
-    if before == after {
-        return Ok(result);
-    }
-    let deltas = facet_deltas(graph, &before, &after);
-    if deltas.is_empty() {
-        graph
-            .install_facets(after)
-            .map_err(|error| format!("owner graph refused facet store: {error}"))?;
-        return Ok(result);
-    }
-
-    let mut candidate = graph.clone();
-    candidate.set_recorder(None);
-    for delta in &deltas {
-        if let GraphDeltaResult::Refused(reason) = apply_graph_delta(&mut candidate, delta.clone())
-        {
-            return Err(format!("graph refused facet edit: {reason:?}"));
-        }
-    }
-    candidate
-        .install_facets(after.clone())
-        .map_err(|error| format!("candidate graph refused facet store: {error}"))?;
-    for delta in deltas {
-        if let GraphDeltaResult::Refused(reason) = apply_graph_delta(graph, delta) {
-            return Err(format!(
-                "owner graph refused validated facet edit: {reason:?}"
-            ));
-        }
-    }
-    graph
-        .install_facets(after)
-        .map_err(|error| format!("owner graph refused facet store: {error}"))?;
-    Ok(result)
+    edit_facets(graph, edit).map(|(answer, _)| answer)
 }
 
-fn facet_deltas(
-    graph: &Graph,
-    before: &kernel::graph::NodeFacetStore,
-    after: &kernel::graph::NodeFacetStore,
-) -> Vec<GraphDelta> {
-    let mut node_ids = BTreeSet::new();
-    node_ids.extend(before.iter().map(|(node, _)| *node));
-    node_ids.extend(after.iter().map(|(node, _)| *node));
-    let mut deltas = Vec::new();
-    for node_id in node_ids {
-        if graph.get_node_by_id(node_id).is_none() {
-            continue;
+fn edit_facets<R>(
+    graph: &mut Graph,
+    edit: impl FnOnce(&mut NodeFacetStore) -> R,
+) -> Result<(R, bool), String> {
+    let mut after = graph.facets().clone();
+    let answer = edit(&mut after);
+    let edits = Edits::between(graph, &after);
+    if !edits.changed {
+        return Ok((answer, false));
+    }
+    if edits.restates_properties {
+        let mut trial = graph.clone();
+        trial.set_recorder(None);
+        edits.clone().apply(&mut trial, after.clone())?;
+    }
+    edits.apply(graph, after)?;
+    Ok((answer, true))
+}
+
+#[derive(Clone, Default)]
+struct Edits {
+    deltas: Vec<GraphDelta>,
+    changed: bool,
+    beyond_pages: bool,
+    restates_properties: bool,
+}
+
+impl Edits {
+    fn between(graph: &Graph, after: &NodeFacetStore) -> Self {
+        let before = graph.facets();
+        let properties = FacetId::new(SEMANTIC_PROPERTIES);
+        let mut edits = Self::default();
+        for id in after.unshared_nodes(before) {
+            let (old, new) = (before.facets_of(id), after.facets_of(id));
+            if old == new {
+                continue;
+            }
+            edits.changed = true;
+            let differs = |name: &FacetId| {
+                old.and_then(|facets| facets.get(name)) != new.and_then(|facets| facets.get(name))
+            };
+            edits.restates_properties |= differs(&properties);
+            if graph.get_node_by_id(*id).is_none() {
+                edits.beyond_pages = true;
+                continue;
+            }
+            let names: BTreeSet<&FacetId> = [old, new]
+                .into_iter()
+                .flatten()
+                .flat_map(|facets| facets.iter().map(|(name, _)| name))
+                .filter(|name| differs(name))
+                .collect();
+            edits.deltas.extend(names.into_iter().map(|name| {
+                let (node_id, facet) = (*id, name.as_str().to_owned());
+                match new.and_then(|facets| facets.get(name)) {
+                    Some(value) => GraphDelta::ReplaySetNodeFacetById {
+                        node_id,
+                        facet,
+                        value: value.clone(),
+                    },
+                    None => GraphDelta::ReplayRemoveNodeFacetById { node_id, facet },
+                }
+            }));
         }
-        let old: BTreeMap<FacetId, serde_json::Value> = before
-            .facets_of(&node_id)
-            .into_iter()
-            .flat_map(|facets| facets.iter())
-            .map(|(facet, value)| (facet.clone(), value.clone()))
-            .collect();
-        let new: BTreeMap<FacetId, serde_json::Value> = after
-            .facets_of(&node_id)
-            .into_iter()
-            .flat_map(|facets| facets.iter())
-            .map(|(facet, value)| (facet.clone(), value.clone()))
-            .collect();
-        let mut facets = BTreeSet::new();
-        facets.extend(old.keys().cloned());
-        facets.extend(new.keys().cloned());
-        for facet in facets {
-            match (old.get(&facet), new.get(&facet)) {
-                (Some(old), Some(new)) if old == new => {},
-                (_, Some(value)) => deltas.push(GraphDelta::ReplaySetNodeFacetById {
-                    node_id,
-                    facet: facet.as_str().into(),
-                    value: value.clone(),
-                }),
-                (Some(_), None) => deltas.push(GraphDelta::ReplayRemoveNodeFacetById {
-                    node_id,
-                    facet: facet.as_str().into(),
-                }),
-                (None, None) => unreachable!("facet key came from the old or new store"),
+        edits
+    }
+
+    fn apply(self, graph: &mut Graph, after: NodeFacetStore) -> Result<(), String> {
+        for delta in self.deltas {
+            if let GraphDeltaResult::Refused(reason) = apply_graph_delta(graph, delta) {
+                return Err(format!("graph refused facet edit: {reason:?}"));
             }
         }
+        if self.beyond_pages || self.restates_properties {
+            graph
+                .install_facets(after)
+                .map_err(|error| format!("graph refused facet store: {error}"))?;
+        }
+        Ok(())
     }
-    deltas
 }
 
 #[cfg(test)]

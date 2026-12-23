@@ -1,4 +1,4 @@
-use cartography::canvas::gpu_node_device_for;
+use cartography::canvas::{GpuNodeDevice, gpu_node_device_for};
 
 use super::Shell;
 
@@ -29,7 +29,12 @@ impl Shell {
         let Some(host) = self.host.as_ref() else {
             return;
         };
-        let device = gpu_node_device_for(&host.renderer().wgpu_device.core);
+        let handles = &host.renderer().wgpu_device.core;
+        if let Some(reason) = GpuNodeDevice::lacking(handles) {
+            tracing::info!(reason, "the map is not drawn on this graphics card");
+            return;
+        }
+        let device = gpu_node_device_for(handles);
         tracing::debug!(target: "turnstone::shell::render", "graph node tier device bound");
         self.app.graph_runtimes.set_node_device(Some(device));
     }

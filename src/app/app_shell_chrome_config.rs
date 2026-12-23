@@ -89,18 +89,31 @@ impl App {
     }
 
     pub fn refresh_facets(&mut self) {
-        let browser = self.browser.clone();
-        if let Err(error) = self
-            .graph_runtimes
-            .edit_facets(|facets| crate::session::web_facets::write_web_states(facets, &browser))
-        {
-            tracing::warn!(%error, "could not project browser state facets");
-        }
         let graph = self.graph_runtimes.active_graph();
         let container = self.container_id().unwrap_or(*graph.as_uuid());
-        if let Some(runtime) = self.graph_runtimes.get_mut(graph) {
-            crate::scene_state::stage_scene(&mut runtime.canvas, container, &runtime.view);
+        let Some(runtime) = self.graph_runtimes.get_mut(graph) else {
+            return;
+        };
+        let written = runtime.settled.as_ref().map(super::Settled::web_states);
+        if let Err(error) = crate::graph_facets::edit_canvas_facets(&mut runtime.canvas, |facets| {
+            crate::session::web_facets::write_web_states_since(facets, &self.browser, written)
+        }) {
+            tracing::warn!(%error, "could not project browser state facets");
         }
+        crate::scene_state::stage_scene(&mut runtime.canvas, container, &runtime.view);
+    }
+
+    pub(crate) fn settle_content_classes(&mut self) -> Result<usize, periplus::FacetError> {
+        let graph = self.graph_runtimes.active_graph();
+        let runtime = self
+            .graph_runtimes
+            .get_mut(graph)
+            .expect("active graph runtime");
+        let checked = runtime.settled.as_ref().map(super::Settled::graph);
+        let changed = crate::content_classes::reconcile_since(&mut runtime.canvas, checked)?;
+        let graph = runtime.canvas.graph().clone();
+        runtime.settled = Some(super::Settled::new(graph, self.browser.clone()));
+        Ok(changed)
     }
 
     pub fn pane_content(&self, pane: PaneId) -> Option<&PaneContent> {
