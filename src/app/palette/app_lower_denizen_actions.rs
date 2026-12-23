@@ -301,8 +301,8 @@ impl App {
             ));
         }
         if self
-            .focused_address()
-            .is_some_and(|address| crate::nomadnet::is_micron_address(&address))
+            .browser_command_target()
+            .is_some_and(|(_, address)| crate::nomadnet::is_micron_address(&address))
         {
             rows.push((
                 "Fill Micron form".to_string(),

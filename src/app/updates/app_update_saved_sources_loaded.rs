@@ -226,10 +226,7 @@ impl App {
             } => {
                 let micron_source = self.micron_submission_sources.remove(&request);
                 let source_is_current = micron_source.is_none_or(|(source, url, body)| {
-                    self.graph_runtimes
-                        .graph()
-                        .get_node_by_id(source)
-                        .is_some_and(|(_, node)| node.url() == url)
+                    self.member_address(source) == Some(url.as_str())
                         && self
                             .content
                             .fetched(source, &url)

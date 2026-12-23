@@ -404,3 +404,60 @@ fn a_same_node_micron_target_resolves_against_a_source_in_an_inactive_graph() {
         Some("7fc8950ec4e50695be76eddc8e539ee8:/page/submit.mu")
     );
 }
+
+#[test]
+fn a_micron_form_opens_sends_and_answers_for_a_page_in_an_inactive_graph() {
+    let address = "7fc8950ec4e50695be76eddc8e539ee8:/page/index.mu";
+    let source = "`[Submit`:/page/capture.mu`fixed=ready]\n";
+    let (mut app, member) = member_in_an_inactive_graph(address);
+    app.content.note_fetched(
+        member,
+        address.into(),
+        crate::content::FetchedDocument {
+            bytes: source.as_bytes().to_vec(),
+            content_type: None,
+            body: source.into(),
+            effective_url: Some(address.into()),
+            http_response: None,
+            acquired_at_ms: 1,
+        },
+        source.len(),
+    );
+    app.focus = crate::surface::FocusTarget::Content {
+        node: member,
+        appearance: crate::surface::SurfaceId::content(member),
+    };
+    assert!(
+        app.available_actions()
+            .iter()
+            .any(|(_, action)| *action == Action::ComposeFocusedMicronForm)
+    );
+
+    app.update(Action::ComposeFocusedMicronForm);
+    app.update(Action::OmnibarInsert("send".into()));
+    let (request, target) = app
+        .update(Action::OmnibarCommit)
+        .into_iter()
+        .find_map(|effect| match effect {
+            Effect::SubmitMicron {
+                request,
+                source,
+                submission,
+            } if source == Some(member) => Some((request, submission.target)),
+            _ => None,
+        })
+        .expect("the form is sent");
+    assert_eq!(target, "7fc8950ec4e50695be76eddc8e539ee8:/page/capture.mu");
+
+    app.apply_update(crate::action::Update::SmolwebSubmitted {
+        request,
+        source: Some(member),
+        target,
+        result: Err("the node refused it".into()),
+    });
+    assert!(matches!(
+        &app.omnibar.mode,
+        crate::ui::OmnibarMode::SmolwebSubmissionResult(result)
+            if result.message == "failed: the node refused it"
+    ));
+}
