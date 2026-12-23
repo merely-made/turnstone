@@ -169,6 +169,7 @@ impl Stored {
                     claims: PageClaims {
                         blocks: vec![PageClaimBlock {
                             order: 0,
+                            syntax: Default::default(),
                             quads: rows.quads(View::Live).collect(),
                         }],
                         diagnostics: vec![],
