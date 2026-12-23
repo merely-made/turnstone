@@ -83,6 +83,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::InstallDenizen { .. }
         | Action::ConfirmInstallDenizen
         | Action::UninstallDenizen { .. }
+        | Action::GoBackDenizen { .. }
         | Action::RunDenizen { .. } => EffectClass::ExternalEffect,
         Action::OpenThemeWorkshop
         | Action::OpenAlembicWorkshop
@@ -164,6 +165,10 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ReloadCommandPack { .. }
         | Action::UnloadCommandPack { .. }
         | Action::ForgetCommandPack { .. }
+        | Action::UpdateCommandPack { .. }
+        | Action::GoBackCommandPack { .. }
+        | Action::CheckCommandPackUpdates
+        | Action::SetUpdatePolicy(_)
         | Action::SetCommandPackLevel { .. }
         | Action::SetPlaceCollection(..)
         | Action::SearchCapturedPages

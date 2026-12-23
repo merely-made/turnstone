@@ -65,6 +65,9 @@ fn long_install_review_app() -> (App, String) {
         rings: crate::denizen::default_rings(),
         watch_url: Some(watch_url.clone()),
         deadband: None,
+        release: None,
+        signature_problem: None,
+        update_of: None,
     });
     app.update(Action::OmnibarOpen { command: true });
     (app, watch_url)

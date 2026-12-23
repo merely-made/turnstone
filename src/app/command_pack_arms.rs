@@ -151,6 +151,14 @@ impl App {
         self.pack_outcome(Ok(()))
     }
 
+    pub(super) fn change_pack(
+        &mut self,
+        change: impl FnOnce(&crate::command_packs::PackHost) -> Result<(), String>,
+    ) -> Vec<Effect> {
+        let result = self.packs.as_deref().map_or(Ok(()), change);
+        self.pack_outcome(result)
+    }
+
     fn pack_outcome(&mut self, result: Result<(), String>) -> Vec<Effect> {
         if let Err(reason) = result {
             self.events.push(AppEvent::PackRefused(reason));

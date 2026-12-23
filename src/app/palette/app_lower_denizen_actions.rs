@@ -103,6 +103,17 @@ impl App {
                 format!("Uninstall {}", resident.label),
                 Action::UninstallDenizen { member: *member },
             ));
+            let record = self.denizens.admissions.get(*member);
+            if let Some(previous) = record.and_then(|record| record.previous.as_ref()) {
+                let version = previous.release.as_ref().map_or_else(
+                    || "the earlier version".to_string(),
+                    |release| format!("version {}", release.version),
+                );
+                rows.push((
+                    format!("Take {} back to {version}", resident.label),
+                    Action::GoBackDenizen { member: *member },
+                ));
+            }
         }
         rows
     }

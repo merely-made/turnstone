@@ -35,6 +35,10 @@ pub struct PendingInstall {
     pub rings: Vec<crate::ring::Ring>,
     pub watch_url: Option<String>,
     pub deadband: Option<servitor::Deadband>,
+    /// Who signed it and as which version.
+    pub release: Option<command_packs::Release>,
+    pub signature_problem: Option<String>,
+    pub update_of: Option<UpdateOf>,
 }
 
 pub struct Resident {
@@ -58,6 +62,9 @@ pub const PENDING_IDENTITY: &str = crate::identity::PENDING;
 #[cfg(test)]
 #[path = "denizen/tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "denizen/update_tests.rs"]
+mod update_tests;
 
 #[path = "denizen/read_cap.rs"]
 mod read_cap;
@@ -83,6 +90,10 @@ mod denizens_new;
 #[path = "denizen/stage_install.rs"]
 mod stage_install;
 pub use stage_install::stage_install;
+use stage_install::stage_body;
+#[path = "denizen/updates.rs"]
+mod updates;
+pub use updates::{Previous, UpdateOf, asks, go_back, update_of};
 #[path = "denizen/component_path.rs"]
 mod component_path;
 pub use component_path::component_path;

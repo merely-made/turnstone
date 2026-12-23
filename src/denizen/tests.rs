@@ -71,6 +71,9 @@ fn a_deadband_is_strictly_parsed_and_named_in_review() {
         rings: default_rings(),
         watch_url: None,
         deadband: Some(band),
+        release: None,
+        signature_problem: None,
+        update_of: None,
     };
     let review = review_line(&pending);
     assert!(review.contains("change >= 5"), "{review}");

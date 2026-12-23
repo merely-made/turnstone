@@ -63,9 +63,17 @@ pub fn rebuild(
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_else(|| log_id[..8.min(log_id.len())].to_string());
         let body = resident_body(app_facets, member, session_dir);
-        let matched = body
-            .as_deref()
-            .and_then(|body| crate::resident_admission::revision_of(subject, body));
+        // An updated body no longer hashes to the subject; the record names it.
+        let recorded = denizens
+            .admissions
+            .get(member)
+            .filter(|record| record.binding.subject == subject)
+            .map(|record| record.binding.revision);
+        let matched = body.as_deref().and_then(|body| {
+            recorded
+                .filter(|revision| revision.matches(body))
+                .or_else(|| crate::resident_admission::revision_of(subject, body))
+        });
         let body_matches_subject = matched.is_some();
         let revision = matched.or_else(|| body.as_deref().map(BodyRevision::of));
         let binding = match (
@@ -103,7 +111,7 @@ pub fn rebuild(
             },
         };
         if !body_matches_subject {
-            tracing::warn!(member = %member, "participant body does not match its content-derived subject; refused");
+            tracing::warn!(member = %member, "participant body matches neither its record nor its subject; refused");
         }
         denizens.residents.insert(
             member,

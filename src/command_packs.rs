@@ -1,6 +1,6 @@
 use std::path::Path;
 
-pub use command_packs::{HeldPack, Level, PACKS_DIR, PackHost, PackListing, PackRow, RunRecord};
+pub use command_packs::{HeldPack, Level, PACKS_DIR, PackHost, PackListing, PackRow, RunRecord, UpdatePolicy};
 
 pub const APP_TARGET: &str = "app";
 pub const PACK_CATEGORY: &str = "pack";
