@@ -221,10 +221,13 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         issued_at,
         generation,
     );
+    let resource = residency_resource(&hex);
     let mut probe = DelegationTable::new(root.master_public_key().to_bytes());
     probe.set_now(issued_at);
     for cert in certs.iter().cloned() {
-        probe.adopt(cert);
+        probe
+            .adopt(cert, &resource)
+            .map_err(|err| format!("new participant certificate refused: {err:?}"))?;
     }
     if caps
         .iter()
@@ -266,7 +269,10 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     }
     app.denizens.authority.set_now(issued_at);
     for cert in certs {
-        app.denizens.authority.adopt(cert);
+        app.denizens
+            .authority
+            .adopt(cert, &resource)
+            .map_err(|err| format!("new participant certificate refused: {err:?}"))?;
     }
     app.denizens.residents.insert(
         member,

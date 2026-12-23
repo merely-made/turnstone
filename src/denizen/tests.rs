@@ -174,6 +174,51 @@ fn an_install_from_before_sha256_keeps_its_identity_and_grants() {
 }
 
 #[test]
+fn a_stored_certificate_for_another_resource_grants_nothing() {
+    use servitor::AuthorityProvider;
+
+    let mut app = App::test_stub();
+    app.data_root = std::env::temp_dir().join(format!("turnstone-resource-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&app.data_root);
+    std::fs::create_dir_all(app.session_dir()).unwrap();
+    let path = app.data_root.join("keeper.lua");
+    std::fs::write(&path, "mere.open('mere://kept/note')").unwrap();
+    let pending = stage_install(&path).unwrap();
+    let subject = pending.subject;
+    let member = install(&mut app, pending).unwrap();
+    let root = app.identity.clone().unwrap();
+    let key = root.master_public_key().to_bytes();
+    let cap = default_rings().into_iter().find_map(|ring| ring.cap()).unwrap();
+    let reopen = |app: &App| {
+        rebuild(
+            app.graph_runtimes.facets(),
+            app.graph_runtimes.graph(),
+            &app.session_dir(),
+            Some(key),
+        )
+    };
+    assert!(reopen(&app).authority.covers(subject, &cap, Mode::Write));
+
+    let certificate = root_certificate(
+        key,
+        subject,
+        &cap,
+        Mode::Write,
+        b"projection:elsewhere".to_vec(),
+        1_000,
+        None,
+        0,
+        [1; 32],
+    );
+    let signed = root.issue_certificate(certificate).unwrap();
+    save_certs_strict(&app.session_dir(), &subject.to_hex(), &[signed]).unwrap();
+    let rebuilt = reopen(&app);
+    assert!(!rebuilt.authority.covers(subject, &cap, Mode::Write));
+    assert!(rebuilt.residents.contains_key(&member), "still listed, without its grants");
+    let _ = std::fs::remove_dir_all(&app.data_root);
+}
+
+#[test]
 fn a_new_install_is_named_by_the_published_checksum() {
     let dir = std::env::temp_dir().join(format!("turnstone-sha256-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

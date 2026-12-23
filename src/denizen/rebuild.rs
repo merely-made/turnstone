@@ -47,16 +47,20 @@ pub fn rebuild(
         };
         let nested = load_nested(session_dir, &log_id)
             .unwrap_or_else(|| GraphLog::with_id(LogId::new(log_id.clone())));
+        let resource = residency_resource(&subject.to_hex());
         let stored = load_certs(session_dir, &subject.to_hex());
         let verifies = root.is_some_and(|root| {
             let mut probe = servitor::delegation::DelegationTable::new(root);
             for cert in &stored {
-                probe.adopt(cert.clone());
+                if let Err(err) = probe.adopt(cert.clone(), &resource) {
+                    tracing::warn!(?err, member = %member, "stored participant certificate refused");
+                }
             }
-            stored.iter().any(|cert| probe.verify_chain(cert).is_ok())
+            probe.certificates().any(|cert| probe.verify_chain(cert).is_ok())
         });
         for cert in stored.into_iter().filter(|_| verifies) {
-            denizens.authority.adopt(cert);
+            // The probe above already reported any refusal.
+            let _ = denizens.authority.adopt(cert, &resource);
         }
         let label = app_facets
             .get(&member, &periplus::FacetId::new("scenario.label"))
