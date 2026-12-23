@@ -1,8 +1,8 @@
 # How two pages connect, and seeing a change before applying it
 
-**Status (2026-12-22):** agreed in outline (D1, D2), not started. Nothing here
-blocks on another plan. Source state: Turnstone `2420507e`, Graphshell
-`17b8bb24`. Type sketches are illustrative, not compile-ready.
+**Status (2026-12-22):** agreed (D1 to D3), not started. No decision is open,
+and nothing here blocks on another plan. Source state: Turnstone `2420507e`,
+Graphshell `17b8bb24`. Type sketches are illustrative, not compile-ready.
 
 The Map shows that two pages belong to the same research. It does not say how
 one leads to the other. This plan adds that answer, in sentences, with the
@@ -33,6 +33,14 @@ Mark answered a ranked list drawn from the Critique design studies on
   Outcome: new. A change that alters what other views show states its result and its reach first. Nothing is written until the person applies it. Cancelling leaves the stored bytes as they were.
 
   Links: area panes · draws on graphshell-synthesis D66, graphshell-synthesis D67 · plans connections-and-preview P4 · summary Preview the result and reach of a shared change and write nothing until it is applied
+
+- **D3. A visit counts as a connection, ranked last and labelled (Mark, 2026-12-22).**
+
+  Mark, on whether going from page A to page B, with nothing else joining them, counts as a connection, given a draft that says yes, ranks visits last, labels them as visits and has a switch to hide them: “yes for that one too”.
+
+  Outcome: new. Routes include visits by default. A route that needs a visit ranks after every route that does not, even a longer one. Its step is worded as a visit, so it never reads as one page citing or linking to the other. The answer view has a switch that leaves visits out.
+
+  Links: area panes · plans connections-and-preview P1, connections-and-preview P3 · summary Count visits as connections, ranked last and labelled, with a switch to hide them
 
 “That plan” could mean this one or the
 [simulation layers design](2026-12-20_simulation_layers_design.md). The rule
@@ -72,12 +80,16 @@ RouteEnd    = Complete | NotConnected | SearchLimit | MissingPage(Uuid) | SamePa
 - **Neighbours.** Build adjacency once per query from `projected_relations`,
   the source `relationships` reads. Walk links either way. `against` is true
   when the step runs from a link's target to its source.
-- **Order.** Shortest first. Among equal lengths, prefer stated relationships
-  over plain hyperlinks, and hyperlinks over visits. Break remaining ties by
-  page title, then member UUID, so an unchanged graph gives the same answer.
+- **Order.** Routes that need no visit come first, then routes that do (D3).
+  Within each group, shortest first, then stated relationships over plain
+  hyperlinks. Break remaining ties by page title, then member UUID, so an
+  unchanged graph gives the same answer.
+- **Visits.** `visits` defaults to true (D3). When false, visits are left out
+  of the adjacency, so a pair joined only by visits is `NotConnected`.
 - **Alternatives.** Simple paths only: no page twice. Yen's algorithm over the
-  adjacency gives the next shortest. Two pages joined by several links make one
-  step with several `relations`, never several routes.
+  adjacency gives the next shortest, first without visits and then with them.
+  Two pages joined by several links make one step with several `relations`,
+  never several routes.
 - **Limits.** All three are settings with the defaults shown. Reaching
   `visited` returns the routes found so far with `SearchLimit`. That is
   reported as an unfinished search, never as “not connected”.
@@ -117,7 +129,8 @@ Each route is one sentence, built by a single function in incipit:
 - With exactly two pages selected on the Map: “Show how these connect”, offered
   in the palette and the Map's context menu, first selected as `from`.
 - The answer opens beside the thing it was asked from. It shows both ends, a
-  **Swap ends** button, up to three routes with one expanded, and **Done**.
+  **Swap ends** button, a **Visits** switch (on by default), up to three routes
+  with one expanded, and **Done**.
 - Keyboard: routes are a radio group, arrow keys move between them, Enter
   peeks at the focused page, Escape is Done. Focus returns to where the
   question was asked.
@@ -172,12 +185,13 @@ because `Catalog::bindings` is shared by all of its views.
 ## Phases
 
 **P1. Routes and sentences (Graphshell).** The route module, labels and
-sentence builder. *Done when* tests cover: a direct link; a chain read with and
-against its links; two pages joined by several relations; three alternatives in
-a stable order; a cycle; a missing page; the same page twice; no connection; a
-search stopped by each limit. A withdrawn or unadmitted link never appears in a
-route or a count. Every step a route names is also a `relationships` row for
-both of its pages.
+sentence builder. *Done when* tests cover: a direct link; a chain read with
+and against its links; two pages joined by several relations; three
+alternatives in a stable order; a cycle; a missing page; the same page twice;
+no connection; a search stopped by each limit; a route through a visit ranked
+after a longer route without one, worded as a visit, and absent when `visits`
+is false. A withdrawn or unadmitted link never appears in a route or a count.
+Every step a route names is also a `relationships` row for both of its pages.
 
 **P2. Route emphasis (Graphshell).** `set_route` on both node paths. *Done
 when* setting and clearing it leaves selection, pins, positions and the saved
@@ -191,7 +205,8 @@ scenario asks from Inspect, switches to the second route, peeks at an
 intermediate page and closes, with the reader's page and scroll position
 unchanged; the same path passes by keyboard alone; the Companion answers the
 same question with the same sentences from the shared function; and a graph
-edit made while the answer is open updates or withdraws it.
+edit made while the answer is open updates or withdraws it. Turning **Visits**
+off removes routes that need one and says so when none are left.
 
 **P4. Preview before apply (Turnstone).** Propose and apply for linked-query
 revisions. *Done when* tests show the catalog bytes unchanged after a proposal
@@ -200,14 +215,6 @@ against an older catalog is refused; and a second saved view affected by the
 change is named before it is applied.
 
 P1 comes before P2's capture and P3. P4 is independent.
-
-## Open question
-
-**Do visits count as a connection?** Going from A to B is recorded as a
-relationship, so “you went from A to B” could join two pages that never
-mention each other. The draft default includes visits, ranks them last, words
-them as visits, and gives the answer view a switch to leave them out. The
-alternative is to leave them out until asked.
 
 ## Findings
 
@@ -220,3 +227,4 @@ alternative is to leave them out until asked.
 
 - 2026-12-22: plan written. Inspect's named linked pages and the Map's pin mark
   landed separately, and are the surfaces P2 and P3 build on.
+- 2026-12-22: D3 settles whether visits count. No open question remains.
