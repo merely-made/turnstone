@@ -994,3 +994,10 @@ source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
 area = "user agent"
 summary = "page and Trail cues in both directions"
 amends = ["user-agent-taxonomy D19"]
+
+[decisions."user-agent-taxonomy D27"]
+title = "Keep a page cache on disk (Mark, 2026-12-23)"
+source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
+area = "user agent"
+summary = "an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies"
+draws_on = ["user-agent-taxonomy D18", "user-agent-taxonomy D20"]
