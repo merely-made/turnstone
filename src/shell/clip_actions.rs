@@ -35,6 +35,22 @@ pub(super) struct PendingExportCommit {
     response: Pending<Result<(), String>>,
 }
 
+#[cfg(feature = "authoring")]
+fn scenario_clip_folder() -> Option<std::path::PathBuf> {
+    std::env::var_os("TURNSTONE_SCENARIO")?;
+    std::env::var_os("TURNSTONE_SCENARIO_CLIP_FOLDER").map(Into::into)
+}
+
+#[cfg(feature = "authoring")]
+fn pick(title: &str) -> Option<std::path::PathBuf> {
+    rfd::FileDialog::new().set_title(title).pick_folder()
+}
+
+#[cfg(feature = "authoring")]
+fn online_folder() -> Option<std::path::PathBuf> {
+    scenario_clip_folder().or_else(|| pick("Choose the folder you put online for shared links"))
+}
+
 fn cancel_clip_play(
     actions: &mut HashMap<uuid::Uuid, PendingClipAction>,
     clip: eidetic::ManifestId,
@@ -165,41 +181,119 @@ impl Shell {
                 |reason| format!("Your last clip was not signed: {reason}"),
             ));
         };
-        let scenario = std::env::var_os("TURNSTONE_SCENARIO")
-            .and_then(|_| std::env::var_os("TURNSTONE_SCENARIO_CLIP_FOLDER"))
-            .map(std::path::PathBuf::from);
-        let Some(folder) = scenario.clone().or_else(|| {
-            rfd::FileDialog::new()
-                .set_title("Choose the folder you put online for shared clips")
-                .pick_folder()
-        }) else {
+        let Some(online) = online_folder() else {
             return;
         };
-        match crate::knot_authoring::share_clip(&clip, &folder) {
-            Ok(shared) => {
-                self.app
-                    .note_signed_clip_shared(shared.link.clone(), &shared.file);
-                let handed_over = match scenario {
-                    Some(folder) => {
-                        if let Err(error) = std::fs::write(folder.join("link.txt"), &shared.link) {
-                            self.app.note_retained_clip_refusal(error.to_string());
-                        }
-                        None
-                    },
-                    None => Some(crate::action::Effect::CopyText(shared.link)),
-                };
-                self.run_effects(
-                    handed_over.into_iter().chain([crate::action::Effect::Redraw]).collect(),
-                );
-            },
-            Err(error) => self.app.note_retained_clip_refusal(error),
+        self.check_shared(crate::knot_authoring::share_clip(&clip, &online));
+    }
+
+    #[cfg(feature = "authoring")]
+    pub(super) fn share_signed_folder(&mut self) {
+        let Some(signing) = self.clip_signing.clone() else {
+            return self
+                .app
+                .note_retained_clip_refusal("Unlock your profile to share a signed folder".into());
+        };
+        let scenario = scenario_clip_folder()
+            .and_then(|_| std::env::var_os("TURNSTONE_SCENARIO_SHARE_FOLDER"))
+            .map(std::path::PathBuf::from);
+        let Some(source) = scenario.or_else(|| pick("Choose the folder to share")) else {
+            return;
+        };
+        let Some(online) = online_folder() else {
+            return;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |elapsed| elapsed.as_millis() as u64);
+        let shared = crate::knot_authoring::share_folder(&signing, &source, &online, now);
+        self.check_shared(shared);
+    }
+
+    /// Asks the shared file's web address for it before handing over the link.
+    #[cfg(feature = "authoring")]
+    fn check_shared(&mut self, shared: Result<crate::knot_authoring::SharedClip, String>) {
+        let shared = match shared {
+            Ok(shared) => shared,
+            Err(error) => return self.app.note_retained_clip_refusal(error),
+        };
+        self.app
+            .note_signed_clip_shared(shared.link.clone(), &shared.file);
+        let Some(url) = crate::browse::clip_file_url(&shared.link) else {
+            return self.hand_over_clip_link(shared.link);
+        };
+        let request = fetch::next_fetch_request_id();
+        self.shared_clips.insert(request, shared);
+        let asked = self.fetch_handle.command(fetch::FetchCommand::Page {
+            request,
+            url,
+            identity: None,
+        });
+        if !asked {
+            self.take_shared_clip_answer(request, None);
         }
+    }
+
+    /// Returns whether `request` was the check of a shared clip.
+    #[cfg(feature = "authoring")]
+    pub(super) fn take_shared_clip_answer(
+        &mut self,
+        request: fetch::FetchRequestId,
+        answer: Option<&[u8]>,
+    ) -> bool {
+        let Some(shared) = self.shared_clips.remove(&request) else {
+            return false;
+        };
+        let online = crate::knot_authoring::ClipOnline::check(&shared.file, answer);
+        self.app.note(crate::observe::AppEvent::SharedClipChecked {
+            link: shared.link.clone(),
+            state: online.name(),
+        });
+        let url = crate::browse::clip_file_url(&shared.link).unwrap_or_default();
+        let wanted = match online.advice(&url, &shared.file) {
+            Some(advice) if scenario_clip_folder().is_none() => {
+                rfd::MessageDialog::new()
+                    .set_title("Share signed link")
+                    .set_description(advice)
+                    .set_buttons(rfd::MessageButtons::YesNo)
+                    .show()
+                    == rfd::MessageDialogResult::Yes
+            },
+            _ => true,
+        };
+        if wanted {
+            self.hand_over_clip_link(shared.link);
+        }
+        true
+    }
+
+    #[cfg(feature = "authoring")]
+    fn hand_over_clip_link(&mut self, link: String) {
+        let effects = match scenario_clip_folder() {
+            Some(folder) => {
+                if let Err(error) = std::fs::write(folder.join("link.txt"), &link) {
+                    self.app.note_retained_clip_refusal(error.to_string());
+                }
+                vec![crate::action::Effect::Redraw]
+            },
+            None => vec![
+                crate::action::Effect::CopyText(link),
+                crate::action::Effect::Redraw,
+            ],
+        };
+        self.run_effects(effects);
     }
 
     #[cfg(not(feature = "authoring"))]
     pub(super) fn share_signed_clip(&mut self) {
         self.app
             .note_retained_clip_refusal("This build has no notes to sign clips from".into());
+    }
+
+    #[cfg(not(feature = "authoring"))]
+    pub(super) fn share_signed_folder(&mut self) {
+        self.app
+            .note_retained_clip_refusal("This build cannot sign a folder".into());
     }
 
     pub(super) fn drain_clip_actions(&mut self) {

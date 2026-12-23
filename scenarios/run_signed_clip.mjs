@@ -17,6 +17,11 @@ cpSync(pagePath, site, { recursive: true });
 writeFileSync(join(site, "source.html"),
   "<!doctype html><title>Compost</title><h1>Compost</h1><p>Mind the bins. Turn them weekly.</p>");
 
+const garden = join(outPath, "Garden");
+mkdirSync(garden);
+writeFileSync(join(garden, "index.md"), "Mind the **bins**.\n");
+writeFileSync(join(garden, ".env"), "secret");
+
 const asked = [];
 const server = createServer((request, response) => {
   const file = new URL(request.url, "http://localhost").pathname.slice(1);
@@ -111,9 +116,10 @@ async function run(name, scenario, env) {
   const kept = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TURNSTONE_")));
   const child = spawn(binary, [], { cwd: folder, stdio: ["ignore", "pipe", "pipe"], env: {
     ...kept, LOCALAPPDATA: data, PERSONAE_PROFILE: "clipper",
-    GRAPHSHELL_APP_ENDPOINT: endpoint(name === "share" ? "app" : `none-${name}`),
+    GRAPHSHELL_APP_ENDPOINT: endpoint(name.startsWith("share") ? "app" : `none-${name}`),
     TURNSTONE_ROOT: root, TURNSTONE_CAPTURE_DIR: capture, TURNSTONE_KNOT_ROOT: notes, TURNSTONE_KNOT_EVIDENCE_ROOT: evidence,
-    TURNSTONE_SCENARIO: join(here, scenario), TURNSTONE_SCENARIO_CLIP_FOLDER: site, CLIP_SITE: base, ...env } });
+    TURNSTONE_SCENARIO: join(here, scenario), TURNSTONE_SCENARIO_CLIP_FOLDER: site,
+    TURNSTONE_SCENARIO_SHARE_FOLDER: garden, CLIP_SITE: base, ...env } });
   let log = "";
   for (const stream of [child.stdout, child.stderr]) stream.on("data", (text) => { log += text; });
   const late = setTimeout(() => child.kill(), 240_000);
@@ -139,6 +145,10 @@ try {
   bytes[bytes.length - 3] ^= 1;
   writeFileSync(join(site, file), bytes);
   await run("refused", "signed_clip_refused.scn", { CLIP_LINK: link });
+  await run("share-folder", "signed_folder_share.scn", {});
+  const folderLink = readFileSync(join(site, "link.txt"), "utf8");
+  if (!folderLink.includes("/folder@")) throw new Error(`not a folder link: ${folderLink}`);
+  await run("open-folder", "signed_folder_open.scn", { CLIP_LINK: folderLink });
   console.log("signed clip: pass");
 } catch (error) {
   console.error(error.message);

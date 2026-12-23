@@ -156,6 +156,9 @@ pub struct Shell {
     pub(super) knot_clip: Option<crate::knot_authoring::KnotClipHandle>,
     #[cfg(feature = "authoring")]
     pub(super) clip_signing: Option<Arc<crate::knot_authoring::ClipSigning>>,
+    #[cfg(feature = "authoring")]
+    pub(super) shared_clips:
+        HashMap<fetch::FetchRequestId, crate::knot_authoring::SharedClip>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,

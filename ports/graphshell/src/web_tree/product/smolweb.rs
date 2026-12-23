@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use super::*;
 use cambium::{button, el};
 use graphshell::signed_clip::{
-    ClipLink, ClipRead, MAX_FILE_BYTES, clip_origin, keep_clip, read_clip, sources,
+    ClipLink, ClipRead, clip_origin, keep_clip, max_file_bytes, noun, read_clip, sources,
 };
 use graphshell::smolweb::{
     GatewayRead, ReadPlan, Reply, SearchService, Services, Skipped, Step, answered_address,
@@ -19,7 +19,8 @@ use wasm_bindgen_futures::JsFuture;
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
 const BUNDLED: &str = include_str!("../../../web/extension/smolweb-services.toml");
 const GATEWAY_WAIT_MS: i32 = 30_000;
-const CLIP_HOST_WAIT_MS: i32 = 10_000;
+const CLIP_WAIT_MS: i32 = 10_000;
+const FOLDER_WAIT_MS: i32 = 60_000;
 
 enum Arrival {
     Page(Reply),
@@ -130,13 +131,18 @@ fn js_error(error: wasm_bindgen::JsValue) -> String {
     )
 }
 
-async fn fetch_clip(url: String, signal: web_sys::AbortSignal) -> Result<Vec<u8>, String> {
+async fn fetch_clip(
+    url: String,
+    limit: usize,
+    wait_ms: i32,
+    signal: web_sys::AbortSignal,
+) -> Result<Vec<u8>, String> {
     let read = wasm_bindgen_futures::future_to_promise(async move {
-        match fetch(&url, None, MAX_FILE_BYTES, &signal).await {
+        match fetch(&url, None, limit, &signal).await {
             Ok(Reply::Bytes { status: 200, bytes }) => {
                 Ok(js_sys::Uint8Array::from(bytes.as_slice()).into())
             },
-            Ok(Reply::Bytes { status: 404, .. }) => Err("it does not have this clip".into()),
+            Ok(Reply::Bytes { status: 404, .. }) => Err("it does not have this file".into()),
             Ok(Reply::Bytes { status, .. }) => Err(format!("it answered {status}").into()),
             Ok(Reply::Unreachable(problem)) | Err(problem) => Err(problem.into()),
         }
@@ -145,7 +151,7 @@ async fn fetch_clip(url: String, signal: web_sys::AbortSignal) -> Result<Vec<u8>
         if let Some(window) = web_sys::window() {
             let _ = window.set_timeout_with_callback_and_timeout_and_arguments_1(
                 &reject,
-                CLIP_HOST_WAIT_MS,
+                wait_ms,
                 &"it took too long".into(),
             );
         }
@@ -256,7 +262,7 @@ impl SavedProduct {
         self.smolweb.asking = Some(Asking {
             request,
             plan: None,
-            address: "a signed clip".into(),
+            address: format!("a signed {}", noun(&link)),
             gateway: (sources.first()).map_or_else(|| "no host".into(), |from| from.name.clone()),
             from: None,
             abort: abort.clone(),
@@ -265,7 +271,15 @@ impl SavedProduct {
         let inbox = self.smolweb.inbox.clone();
         self.spawn_storage_task(async move {
             let signal = abort.signal();
-            let read = read_clip(&link, sources, |url| fetch_clip(url, signal.clone())).await;
+            let limit = max_file_bytes(&link);
+            let wait_ms = match noun(&link) {
+                "folder" => FOLDER_WAIT_MS,
+                _ => CLIP_WAIT_MS,
+            };
+            let read = read_clip(&link, sources, |url| {
+                fetch_clip(url, limit, wait_ms, signal.clone())
+            })
+            .await;
             inbox.borrow_mut().push_back((request, Arrival::Clip(read)));
         });
     }
@@ -542,7 +556,15 @@ pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child
         let graph = product.source_graph().ok()?;
         read_route(graph, member)
             .map(|route| ("How this page was read", route.lines()))
-            .or_else(|| Some(("Signed clip", clip_origin(graph, member)?.lines())))
+            .or_else(|| {
+                let origin = clip_origin(graph, member)?;
+                let heading = if origin.folder {
+                    "Signed folder"
+                } else {
+                    "Signed clip"
+                };
+                Some((heading, origin.lines()))
+            })
     });
     let Some((heading, lines)) = found else {
         return Box::new(el("div", ()));

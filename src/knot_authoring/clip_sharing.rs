@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use gemot_site::address::KnotAddress;
-use gemot_site::clip_file::{ClipLink, open_clip_file, pack_clip};
+use gemot_site::clip_file::{ClipLink, pack_clip};
+use gemot_site::shared_link::open_shared;
 use serde::Deserialize;
 
 use super::{ClipSigning, SignedClip};
@@ -23,6 +24,44 @@ struct FolderSettings {
 pub struct SharedClip {
     pub file: PathBuf,
     pub link: String,
+}
+
+/// Whether the shared file's web address gives the file yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipOnline {
+    Online,
+    NoAnswer,
+    SomethingElse,
+}
+
+impl ClipOnline {
+    pub fn check(file: &Path, answer: Option<&[u8]>) -> Self {
+        match (answer, std::fs::read(file)) {
+            (None, _) => Self::NoAnswer,
+            (Some(answer), Ok(kept)) if answer == kept => Self::Online,
+            _ => Self::SomethingElse,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Online => "online",
+            Self::NoAnswer => "no-answer",
+            Self::SomethingElse => "something-else",
+        }
+    }
+
+    pub fn advice(self, url: &str, file: &Path) -> Option<String> {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        let problem = match self {
+            Self::Online => return None,
+            Self::NoAnswer => "isn't online yet",
+            Self::SomethingElse => "isn't what its web address gives",
+        };
+        Some(format!(
+            "The signed file {problem}. Upload {name} so it opens at\n{url}\n\nCopy the link anyway?"
+        ))
+    }
 }
 
 impl ClipSigning {
@@ -70,12 +109,20 @@ pub fn share_clip(clip: &SignedClip, folder: &Path) -> Result<SharedClip, String
     let address = KnotAddress::parse(&clip.address).map_err(|error| error.to_string())?;
     let bytes = pack_clip(std::slice::from_ref(&clip.operation), &clip.payload)
         .map_err(|error| error.to_string())?;
-    open_clip_file(&address, &bytes, None).map_err(|error| error.to_string())?;
+    write_shared(address, bytes, folder)
+}
+
+pub(super) fn write_shared(
+    address: KnotAddress,
+    bytes: Vec<u8>,
+    folder: &Path,
+) -> Result<SharedClip, String> {
+    open_shared(&address, &bytes, None).map_err(|error| error.to_string())?;
     let link = ClipLink {
         address,
         page: page_in(folder)?,
     };
-    let file = folder.join(link.file_name().ok_or("the clip names no edition")?);
+    let file = folder.join(link.file_name().ok_or("the link names no edition")?);
     std::fs::write(&file, bytes).map_err(|error| error.to_string())?;
     Ok(SharedClip {
         file,

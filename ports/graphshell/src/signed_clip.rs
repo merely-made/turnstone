@@ -2,7 +2,7 @@ use std::future::Future;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use gemot_site::clip_file::{MAX_CLIP_FILE_BYTES, open_clip_file};
+use gemot_site::shared_link::{SharedKind, open_shared};
 use graphshell_host::mere_host::MereHost;
 use kernel::graph::RelationClaim;
 use kernel::graph::apply::{GraphDelta, apply_graph_delta};
@@ -17,12 +17,29 @@ use crate::capture::{CaptureBackend, CaptureBatch, CaptureError};
 use crate::product::ProductHost;
 use crate::smolweb::{Gateway, Skipped, created_here_only};
 
-pub use gemot_site::clip_file::{ClipLink, OpenedClip};
+pub use gemot_site::clip_file::ClipLink;
+pub use gemot_site::shared_link::Shared;
 
 const SCHEMA: &str = "graphshell.signed-clip/v1";
 const PREFIX: &str = "graphshell/signed-clip/v1/";
 pub const CLIP_FACET: &str = "graphshell.signed-clip/v1";
-pub const MAX_FILE_BYTES: usize = MAX_CLIP_FILE_BYTES;
+
+/// The largest file kept in the browser's own storage.
+const MAX_KEPT_BYTES: usize = 16 * 1024 * 1024;
+
+pub fn max_file_bytes(link: &ClipLink) -> usize {
+    SharedKind::of(&link.address)
+        .max_file_bytes()
+        .min(MAX_KEPT_BYTES)
+}
+
+pub fn noun(link: &ClipLink) -> &'static str {
+    SharedKind::of(&link.address).noun()
+}
+
+pub fn noun_for(text: &str) -> &'static str {
+    ClipLink::parse(text).map_or("clip", |link| noun(&link))
+}
 
 pub fn reads(text: &str) -> bool {
     ClipLink::parse(text).is_some()
@@ -83,14 +100,15 @@ where
     Answer: Future<Output = Result<Vec<u8>, String>>,
 {
     if sources.is_empty() {
-        return Err(
-            "This address does not say where the clip is kept, and no clip host is listed.".into(),
-        );
+        return Err(format!(
+            "This address does not say where the {} is kept, and no clip host is listed.",
+            noun(link)
+        ));
     }
     let mut skipped = Vec::new();
     for from in sources {
         let answer = fetch(from.url.clone()).await.and_then(|file| {
-            open_clip_file(&link.address, &file, None)
+            open_shared(&link.address, &file, None)
                 .map(|_| file)
                 .map_err(|error| error.to_string())
         });
@@ -114,7 +132,8 @@ where
         .map(|skipped| format!("{}: {}", skipped.gateway, skipped.problem))
         .collect();
     Err(format!(
-        "The clip could not be opened. {}",
+        "The {} could not be opened. {}",
+        noun(link),
         reasons.join(". ")
     ))
 }
@@ -123,7 +142,7 @@ where
 pub struct ClipOrigin {
     pub publisher: String,
     pub edition: String,
-    pub source_url: String,
+    pub source_url: Option<String>,
     pub selector: Option<String>,
     pub made_with: String,
     pub signed_at_ms: u64,
@@ -132,17 +151,18 @@ pub struct ClipOrigin {
     pub host: String,
     pub skipped: Vec<Skipped>,
     pub opened_at_ms: u64,
+    #[serde(default)]
+    pub folder: bool,
 }
 
 impl ClipOrigin {
-    fn new(read: &ClipRead, opened: &OpenedClip, opened_at_ms: u64) -> Self {
-        let edition = &opened.frame.edition;
-        let payload = &opened.frame.payload;
+    fn new(read: &ClipRead, opened: &Shared, opened_at_ms: u64) -> Self {
+        let edition = &opened.edition;
         Self {
-            publisher: hex(&opened.frame.key),
+            publisher: hex(&opened.key),
             edition: hex(&edition.id.0),
-            source_url: payload.source_url.clone(),
-            selector: payload.selector.clone(),
+            source_url: opened.source_url.clone(),
+            selector: opened.selector.clone(),
             made_with: edition.body.provenance.source.clone(),
             signed_at_ms: edition.body.provenance.created_ms,
             newer_edition: opened.newer.map(|id| hex(&id.0)),
@@ -150,18 +170,26 @@ impl ClipOrigin {
             host: read.from.name.clone(),
             skipped: read.skipped.clone(),
             opened_at_ms,
+            folder: opened.kind == SharedKind::Folder,
         }
     }
 
     pub fn lines(&self) -> Vec<String> {
+        let noun = if self.folder { "folder" } else { "clip" };
+        let (vouched, made) = match &self.source_url {
+            Some(source) => (
+                "date and source are",
+                format!("Clipped from {source} with {}.", self.made_with),
+            ),
+            None => ("date is", format!("Shared with {}.", self.made_with)),
+        };
         let mut lines = vec![
             format!(
-                "Checked here: this clip is unchanged since key {} signed it.",
+                "Checked here: this {noun} is unchanged since key {} signed it.",
                 self.publisher
             ),
-            "The key does not say who the person is. The date and source are the signer's own word."
-                .into(),
-            format!("Clipped from {} with {}.", self.source_url, self.made_with),
+            format!("The key does not say who the person is. The {vouched} the signer's own word."),
+            made,
             format!("Fetched from {} and kept here.", self.host),
         ];
         lines.extend(
@@ -244,10 +272,7 @@ pub fn shareable(graph: &kernel::graph::Graph, id: Uuid) -> Option<String> {
     )
 }
 
-pub async fn load_clip<B: Backend>(
-    store: &B,
-    text: &str,
-) -> Result<Option<OpenedClip>, CaptureError> {
+pub async fn load_clip<B: Backend>(store: &B, text: &str) -> Result<Option<Shared>, CaptureError> {
     let link = ClipLink::parse(text).ok_or_else(|| invalid("that is not a clip address"))?;
     let Some(bytes) = store.get(&record_key(&link)?).await.map_err(store_error)? else {
         return Ok(None);
@@ -261,7 +286,7 @@ pub async fn load_clip<B: Backend>(
         .get(&evidence_key(&link)?)
         .await
         .map_err(store_error)?;
-    open_clip_file(&link.address, &file, evidence.as_deref())
+    open_shared(&link.address, &file, evidence.as_deref())
         .map(Some)
         .map_err(invalid)
 }
@@ -281,7 +306,7 @@ pub async fn keep_clip<B: CaptureBackend>(
     let batch = CaptureBatch::new(store);
     let remembered = batch.get(&evidence_key).await.map_err(store_error)?;
     let opened =
-        open_clip_file(&read.link.address, &read.file, remembered.as_deref()).map_err(invalid)?;
+        open_shared(&read.link.address, &read.file, remembered.as_deref()).map_err(invalid)?;
     let origin = ClipOrigin::new(read, &opened, opened_at_ms);
     let address = read.link.address.to_string();
     let record = KeptClip {
@@ -319,16 +344,17 @@ fn facet<B: Backend>(host: &MereHost<B>, id: Uuid) -> Option<ClipFacet> {
 fn project<B: Backend>(
     host: &mut MereHost<B>,
     address: &str,
-    opened: &OpenedClip,
+    opened: &Shared,
     origin: ClipOrigin,
     asserter: &str,
 ) -> Result<Uuid, CaptureError> {
-    let payload = &opened.frame.payload;
     let is_new = host.graph().get_node_by_url(address).is_none();
     let member = host.create_address(address, "")?;
     let created = is_new || facet(host, member).is_some_and(|facet| facet.created);
-    let web_source = Url::parse(&payload.source_url)
-        .ok()
+    let web_source = opened
+        .source_url
+        .as_deref()
+        .and_then(|source| Url::parse(source).ok())
         .filter(|url| matches!(url.scheme(), "http" | "https" | "gemini"));
     let source = match web_source {
         Some(url) => {
@@ -341,8 +367,8 @@ fn project<B: Backend>(
         .graph()
         .get_node_key_by_id(member)
         .ok_or_else(|| invalid("the clip's object is missing"))?;
-    let title = payload.title.clone().filter(|_| created);
-    let body = payload.knot_body.clone();
+    let title = opened.title.clone().filter(|_| created);
+    let body = opened.markdown.clone();
     host.mutate_product_graph(|graph| {
         if let Some(title) = title {
             apply_graph_delta(graph, GraphDelta::SetNodeTitle { key, title });

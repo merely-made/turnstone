@@ -129,7 +129,11 @@ fn choices(page: &TreePage) -> Vec<Choice> {
 }
 
 fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
-    let Some(product) = page.product.as_ref().filter(|product| product.can_read_smolweb()) else {
+    let Some(product) = page
+        .product
+        .as_ref()
+        .filter(|product| product.can_read_smolweb())
+    else {
         return;
     };
     let typed = page.instrument.location.input.text().trim();
@@ -137,7 +141,11 @@ fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
         return;
     }
     if let Some(prompt) = product.smolweb_prompt() {
-        let place = if typed.contains("://") { candidates.len() } else { 0 };
+        let place = if typed.contains("://") {
+            candidates.len()
+        } else {
+            0
+        };
         candidates.insert(
             place,
             Choice {
@@ -150,6 +158,7 @@ fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
     let clip = graphshell::signed_clip::address(typed);
     if clip.is_some() || graphshell::smolweb::reads(typed) {
         let held = clip.as_deref().unwrap_or(typed);
+        let noun = graphshell::signed_clip::noun_for(typed);
         let kept = page
             .shared
             .canvas
@@ -161,12 +170,11 @@ fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
             usize::from(kept).min(candidates.len()),
             Choice {
                 title: match (clip.is_some(), kept) {
-                    (true, true) => "Fetch this clip again",
-                    (true, false) => "Open this signed clip",
-                    (false, true) => "Read it again",
-                    (false, false) => "Read here",
-                }
-                .into(),
+                    (true, true) => format!("Fetch this {noun} again"),
+                    (true, false) => format!("Open this signed {noun}"),
+                    (false, true) => "Read it again".into(),
+                    (false, false) => "Read here".into(),
+                },
                 address: typed.to_owned(),
                 destination: Destination::Read(typed.to_owned()),
             },
@@ -176,13 +184,17 @@ fn smolweb_choices(page: &TreePage, candidates: &mut Vec<Choice>) {
     if typed.contains("://") {
         return;
     }
-    candidates.extend(super::product::smolweb::searches().iter().filter_map(|search| {
-        Some(Choice {
-            title: format!("Search Gemini with {}", search.name),
-            address: search.operator.clone(),
-            destination: Destination::Read(search.address_for(typed).ok()?),
-        })
-    }));
+    candidates.extend(
+        super::product::smolweb::searches()
+            .iter()
+            .filter_map(|search| {
+                Some(Choice {
+                    title: format!("Search Gemini with {}", search.name),
+                    address: search.operator.clone(),
+                    destination: Destination::Read(search.address_for(typed).ok()?),
+                })
+            }),
+    );
 }
 
 pub(super) fn read_smolweb(page: &mut TreePage, address: &str, from: Option<Uuid>) {
@@ -285,7 +297,10 @@ pub(super) fn needs_poll(page: &TreePage) -> bool {
             .forme
             .as_ref()
             .is_some_and(|p| !p.saving && p.retry.is_none())
-        || page.product.as_ref().is_some_and(|product| product.opened_smolweb())
+        || page
+            .product
+            .as_ref()
+            .is_some_and(|product| product.opened_smolweb())
 }
 pub(super) fn poll(page: &mut TreePage) {
     if let Some(member) = page.product.as_mut().and_then(|p| p.take_opened_smolweb()) {

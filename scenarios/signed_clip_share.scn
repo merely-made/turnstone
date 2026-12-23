@@ -27,5 +27,6 @@ assert a11y Passage: clip saved
 act Share newest signed clip
 settle 20
 assert event clip-package-exported ${CLIP_SITE}/open.html#knot://
+assert event shared-clip-checked online ${CLIP_SITE}/open.html#knot://
 capture shared
 assert snap capture-errors == 0

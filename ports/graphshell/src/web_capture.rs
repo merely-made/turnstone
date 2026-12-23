@@ -1,3 +1,4 @@
+use crate::web_timing::now_ms;
 use crate::window;
 use eidetic::kept_text::{KeptBatch, KeptSummary, forget_kept_text, record_kept_pages};
 use graphshell::app::GraphshellApp;
@@ -12,12 +13,13 @@ use graphshell::page_links::{
 use incipit_session::access::{AccessRecord, AccessRecordFilter, query_access_records};
 use muniment::IndexedDbBackend;
 use serde::Deserialize;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
+use wasm_bindgen_futures::JsFuture;
 use web_sys::Window;
 
 const CAPTURE_POLICY_GLOBAL: &str = "graphshellCapturePolicyJson";
@@ -296,6 +298,36 @@ pub(crate) async fn apply_pages(
     .map_err(|error| error.to_string())
 }
 
+const WORK_BEFORE_A_BREATH_MS: f64 = 4.0;
+
+struct Breath(Cell<f64>);
+
+impl Default for Breath {
+    fn default() -> Self {
+        Self(Cell::new(now_ms()))
+    }
+}
+
+impl Breath {
+    async fn taken(&self) {
+        if now_ms() - self.0.get() < WORK_BEFORE_A_BREATH_MS {
+            return;
+        }
+        let turn = js_sys::Promise::new(&mut |resolve, _| {
+            let Ok(channel) = web_sys::MessageChannel::new() else {
+                let _ = resolve.call0(&JsValue::NULL);
+                return;
+            };
+            channel.port1().set_onmessage(Some(&resolve));
+            if channel.port2().post_message(&JsValue::NULL).is_err() {
+                let _ = resolve.call0(&JsValue::NULL);
+            }
+        });
+        let _ = JsFuture::from(turn).await;
+        self.0.set(now_ms());
+    }
+}
+
 async fn apply_visits(
     app: &mut GraphshellApp<IndexedDbBackend>,
     store: &mut IndexedDbBackend,
@@ -325,8 +357,17 @@ async fn apply_visits(
             ..CaptureSummary::default()
         });
     }
+    let breath = Breath::default();
     let outcomes = capture
-        .ingest_batch(&mut app.host, store, visits, persona, device, now_secs)
+        .ingest_batch_in_steps(
+            &mut app.host,
+            store,
+            visits,
+            persona,
+            device,
+            now_secs,
+            async || breath.taken().await,
+        )
         .await
         .map_err(|error| error.to_string())?;
     let active = capture.policy().enabled;

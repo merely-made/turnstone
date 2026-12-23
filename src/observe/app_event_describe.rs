@@ -255,6 +255,9 @@ impl AppEvent {
             AppEvent::ClipPackageExported { clip, path } => {
                 format!("clip-package-exported {clip} {path}")
             },
+            AppEvent::SharedClipChecked { link, state } => {
+                format!("shared-clip-checked {state} {link}")
+            },
         }
     }
 }

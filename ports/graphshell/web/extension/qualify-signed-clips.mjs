@@ -46,14 +46,15 @@ const serve = async (which) => {
 };
 const [one, two] = [await serve("first"), await serve("second")];
 
-const signed = (seed, title, body) => {
-  const made = spawnSync(resolve(signerPath), [String(seed), title, "https://garden.example/compost?part=2#bins", body, folder]);
+const signed = (seed, title, body, source = "https://garden.example/compost?part=2#bins") => {
+  const made = spawnSync(resolve(signerPath), [String(seed), title, source, body, folder]);
   if (made.status !== 0) throw new Error(String(made.stderr));
   const address = String(made.stdout).trim();
   return { address, file: join(folder, `${address.split("@").at(-1)}.drop`) };
 };
 const compost = signed(1, "Compost", "Mind the **bins**.\n\n<script>document.title = 'RAN'</script>\n\n[More](https://garden.example/more)\n");
 const rival = signed(1, "Rival", "A second history.\n");
+const beds = signed(3, "Beds", "Dig the **beds**.\n", "folder");
 const damaged = signed(2, "Damaged", "This was changed.\n");
 const bytes = readFileSync(damaged.file);
 bytes[bytes.length - 3] ^= 1;
@@ -86,7 +87,20 @@ async function first(browser) {
     (await browser.evaluate(bad, status).catch(() => "")).startsWith("Not shown") && browser.evaluate(bad, status), 30_000);
   check(!(await browser.evaluate(bad, `document.body.innerText`)).includes("This was changed"), "a damaged clip is not shown", refusal);
 
+  const shared = await browser.open(`${one.base}open.html#${beds.address}`);
+  const listed = await until("the folder in an ordinary page", async () => {
+    const seen = await browser.evaluate(shared, `({ status: ${status}, body: document.body.innerText })`).catch(() => null);
+    return seen?.status.startsWith("Check") && !seen.status.startsWith("Checking") && seen;
+  }, 30_000);
+  check(listed.status.startsWith("Checked: this folder is unchanged"), "an ordinary page checks a folder", listed);
+  check(["notes/more.md", "Dig the beds."].every((text) => listed.body.includes(text)), "the page lists and shows its files");
+  await shot(browser, shared, "01-folder");
+
   const graph = shown = await openWorkspace(browser, packagePath);
+  await enter(browser, graph, `${one.base}open.html#${beds.address}`, "Open this signed folder");
+  await shows(browser, graph, "Dig the");
+  check(true, "the extension opens a folder");
+  await shot(browser, graph, "02-folder");
   const before = files("first").length;
   await enter(browser, graph, `${one.base}open.html#${damaged.address}`, "Open this signed clip");
   await shows(browser, graph, "The clip could not be opened.");

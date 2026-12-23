@@ -1,4 +1,5 @@
-use gemot_site::clip_file::{ClipLink, open_clip_file};
+use gemot_site::clip_file::ClipLink;
+use gemot_site::shared_link::{SharedKind, open_shared};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -34,23 +35,35 @@ pub fn plain_html(markdown: &str) -> String {
 }
 
 pub fn checked(link: &str, file: &[u8]) -> Result<serde_json::Value, String> {
-    let link = ClipLink::parse(link).ok_or("This link does not name a signed clip.")?;
-    let opened = open_clip_file(&link.address, file, None).map_err(|error| error.to_string())?;
-    let payload = &opened.frame.payload;
+    let link = ClipLink::parse(link).ok_or("This link does not name a signed clip or folder.")?;
+    let opened = open_shared(&link.address, file, None).map_err(|error| error.to_string())?;
     Ok(serde_json::json!({
         "address": link.address.to_string(),
-        "title": payload.title,
-        "source": payload.source_url,
-        "source_opens": plain_link(&payload.source_url),
-        "signed_at_ms": opened.frame.edition.body.provenance.created_ms,
+        "title": opened.title,
+        "source": opened.source_url,
+        "source_opens": opened.source_url.as_deref().is_some_and(plain_link),
+        "signed_at_ms": opened.edition.body.provenance.created_ms,
         "newer": opened.newer.is_some(),
-        "html": plain_html(&payload.knot_body),
+        "html": plain_html(&opened.markdown),
     }))
 }
 
 #[wasm_bindgen]
 pub fn file_name(link: &str) -> Option<String> {
     ClipLink::parse(link)?.file_name()
+}
+
+#[wasm_bindgen]
+pub fn kind(link: &str) -> Option<String> {
+    let link = ClipLink::parse(link)?;
+    Some(SharedKind::of(&link.address).noun().into())
+}
+
+#[wasm_bindgen]
+pub fn max_bytes(link: &str) -> u32 {
+    ClipLink::parse(link).map_or(0, |link| {
+        SharedKind::of(&link.address).max_file_bytes() as u32
+    })
 }
 
 #[wasm_bindgen]

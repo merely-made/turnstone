@@ -240,4 +240,8 @@ pub enum AppEvent {
         clip: String,
         path: String,
     },
+    SharedClipChecked {
+        link: String,
+        state: &'static str,
+    },
 }

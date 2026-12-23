@@ -1,6 +1,7 @@
 use gemot_site::clip::{ClipPayloadV1, clip_address, clip_body};
 use gemot_site::clip_file::{ClipLink, pack_clip};
 use gemot_site::editions::{EditionLimits, EditionWriter, SigningKey, verify_edition_chain};
+use gemot_site::folder::{Folder, folder_address, folder_body, pack_folder};
 
 use super::*;
 
@@ -84,4 +85,29 @@ fn only_a_safe_web_link_to_a_pinned_clip_is_treated_as_one() {
     ] {
         assert_eq!(clip_file_url(&other), None, "{other}");
     }
+}
+
+#[test]
+fn a_folder_link_opens_as_one_checked_page() {
+    let key = SigningKey::from_bytes(&[9; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let files = [(
+        "index.md".into(),
+        "text/markdown".into(),
+        b"Mind the **bins**.\n".to_vec(),
+    )];
+    let folder = Folder::new("Garden", files).unwrap();
+    let body = folder_body(&folder, "test", 1).unwrap();
+    let operations = [EditionWriter::new(key).append(&body).unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let link = ClipLink {
+        address: folder_address(public, chain.head().id),
+        page: Some("https://clips.example/shared/open.html".into()),
+    }
+    .to_string();
+    let file = pack_folder(&operations, &folder).unwrap();
+    let page = answer(&mut PendingFetches::default(), &link, &file).unwrap();
+    assert!(page.body.contains("This folder is unchanged since key"));
+    assert!(page.body.contains("Mind the **bins**.") && !page.body.contains("Clipped from"));
+    assert_eq!(clip_title(&link, &page.body).as_deref(), Some("Garden"));
 }

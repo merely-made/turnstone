@@ -360,7 +360,10 @@ mod clip_signing;
 pub use clip_signing::{ClipKeySource, ClipSigning, SignedClip};
 #[path = "knot_authoring/clip_sharing.rs"]
 mod clip_sharing;
-pub use clip_sharing::share_clip;
+pub use clip_sharing::{ClipOnline, SharedClip, share_clip};
+#[path = "knot_authoring/folder_sharing.rs"]
+mod folder_sharing;
+pub use folder_sharing::share_folder;
 #[path = "knot_authoring/clip_knot_body.rs"]
 mod clip_knot_body;
 #[path = "knot_authoring/knot_clip_handle_same_admission.rs"]

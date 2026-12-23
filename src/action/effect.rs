@@ -116,6 +116,7 @@ pub enum Effect {
     },
     ImportClipPackage(std::path::PathBuf),
     ShareSignedClip,
+    ShareSignedFolder,
     ChooseClipExportFile {
         clip: eidetic::ManifestId,
     },

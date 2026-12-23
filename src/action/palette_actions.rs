@@ -52,6 +52,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Toggle live content", Action::ToggleNodeContent),
         ("Import clip package", Action::ChooseClipPackageFile),
         ("Share newest signed clip", Action::ShareSignedClip),
+        ("Share a signed folder", Action::ShareSignedFolder),
         shared(Action::SaveSession),
         (
             "Open document",

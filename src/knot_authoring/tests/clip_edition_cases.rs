@@ -11,15 +11,15 @@ fn public(key: &SigningKey) -> [u8; 32] {
 #[test]
 fn a_clip_becomes_an_edition_that_opens_by_address_and_republishes_as_a_fork() {
     let author = SigningKey::from_bytes(&[4; 32]);
-    let (operation, payload) = clip_edition(
+    let (body, payload) = clip_edition(
         "https://example.test/essay",
         Some("Essay"),
         Some("p:nth-of-type(2)"),
         "A clipped passage.\n",
-        &mut EditionWriter::new(author.clone()),
         11,
     )
     .unwrap();
+    let operation = EditionWriter::new(author.clone()).append(&body).unwrap();
     let chain = editions::verify_edition_chain(
         &public(&author),
         std::slice::from_ref(&operation),

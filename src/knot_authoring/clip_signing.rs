@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use gemot_site::clip::{clip_address, open_clip};
-use gemot_site::editions::{self, EditionLimits, EditionOperation, EditionWriter};
+use gemot_site::editions::{
+    self, EditionBody, EditionId, EditionLimits, EditionOperation, EditionWriter,
+};
 use identity::KeyTier;
 
 use super::clip_edition;
@@ -10,7 +12,8 @@ use super::clip_edition;
 pub trait ClipKeySource: Send + Sync {
     fn clip_public(&self, tier: KeyTier) -> Result<[u8; 32], String>;
 
-    fn clip_sign(&self, tier: KeyTier, public: &[u8; 32], bytes: &[u8]) -> Result<[u8; 64], String>;
+    fn clip_sign(&self, tier: KeyTier, public: &[u8; 32], bytes: &[u8])
+    -> Result<[u8; 64], String>;
 }
 
 struct ClipKey {
@@ -25,7 +28,8 @@ impl stickleback::WriterKey for ClipKey {
     }
 
     fn sign(&self, bytes: &[u8]) -> Result<[u8; 64], stickleback::SigningRefusal> {
-        (self.keys.clip_sign(self.tier, &self.public, bytes)).map_err(stickleback::SigningRefusal::Refused)
+        (self.keys.clip_sign(self.tier, &self.public, bytes))
+            .map_err(stickleback::SigningRefusal::Refused)
     }
 }
 
@@ -105,27 +109,9 @@ impl ClipSigning {
         knot_body: &str,
         created_ms: u64,
     ) -> Result<SignedClip, String> {
-        let publisher = self.keys.clip_public(self.tier)?;
-        let key = ClipKey {
-            keys: Arc::clone(&self.keys),
-            tier: self.tier,
-            public: publisher,
-        };
-        let (operation, payload) = clip_edition(
-            source_url,
-            title,
-            selector,
-            knot_body,
-            &mut EditionWriter::elsewhere(Box::new(key)),
-            created_ms,
-        )?;
-        let chain = editions::verify_edition_chain(
-            &publisher,
-            std::slice::from_ref(&operation),
-            EditionLimits::default(),
-        )
-        .map_err(|e| e.to_string())?;
-        let address = clip_address(publisher, chain.head().id).to_string();
+        let (body, payload) = clip_edition(source_url, title, selector, knot_body, created_ms)?;
+        let (publisher, edition, operation) = self.sign_edition(&body)?;
+        let address = clip_address(publisher, edition).to_string();
         Ok(SignedClip {
             tier: self.tier,
             publisher,
@@ -133,6 +119,29 @@ impl ClipSigning {
             operation,
             payload,
         })
+    }
+
+    /// Signs one edition with this tier's key and checks it reads back.
+    pub(super) fn sign_edition(
+        &self,
+        body: &EditionBody,
+    ) -> Result<([u8; 32], EditionId, EditionOperation), String> {
+        let publisher = self.keys.clip_public(self.tier)?;
+        let key = ClipKey {
+            keys: Arc::clone(&self.keys),
+            tier: self.tier,
+            public: publisher,
+        };
+        let operation = EditionWriter::elsewhere(Box::new(key))
+            .append(body)
+            .map_err(|e| e.to_string())?;
+        let chain = editions::verify_edition_chain(
+            &publisher,
+            std::slice::from_ref(&operation),
+            EditionLimits::default(),
+        )
+        .map_err(|e| e.to_string())?;
+        Ok((publisher, chain.head().id, operation))
     }
 
     pub(super) fn record(&self, signed: Result<SignedClip, String>) {
@@ -204,16 +213,12 @@ mod kept {
         let limits = EditionLimits::default();
         let evidence = read(path)?;
         let payload = read(&path.with_extension(PAYLOAD))?;
-        let operations =
-            editions::decode_evidence(&evidence, limits).map_err(|e| e.to_string())?;
+        let operations = editions::decode_evidence(&evidence, limits).map_err(|e| e.to_string())?;
         let [operation] = <[_; 1]>::try_from(operations).map_err(|_| "not one edition")?;
         let publisher = *operation.header.verifying_key.as_bytes();
-        let chain = editions::verify_edition_chain(
-            &publisher,
-            std::slice::from_ref(&operation),
-            limits,
-        )
-        .map_err(|e| e.to_string())?;
+        let chain =
+            editions::verify_edition_chain(&publisher, std::slice::from_ref(&operation), limits)
+                .map_err(|e| e.to_string())?;
         let address = clip_address(publisher, chain.head().id);
         open_clip(&address, std::slice::from_ref(&operation), &payload)
             .map_err(|e| e.to_string())?;

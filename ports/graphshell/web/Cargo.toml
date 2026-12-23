@@ -119,7 +119,9 @@ web-sys = { version = "0.3", features = [
     "KeyboardEvent",
     "KeyboardEventInit",
     "MediaQueryList",
+    "MessageChannel",
     "MessageEvent",
+    "MessagePort",
     "Location",
     "MouseEvent",
     "Navigator",
@@ -149,7 +151,7 @@ web-sys = { version = "0.3", features = [
 ] }
 
 [profile.release]
-opt-level = "s"
+opt-level = 3
 lto = "thin"
 strip = "symbols"
 codegen-units = 1

@@ -6,6 +6,7 @@ use gemot_site::clip_file::pack_clip;
 use gemot_site::editions::{
     EditionId, EditionLimits, EditionWriter, SigningKey, verify_edition_chain,
 };
+use gemot_site::folder::{Folder, folder_address, folder_body, pack_folder};
 use graphshell_host::mere_host::{SelectedPersonaRef, fixture_handlers};
 use muniment::MemoryBackend;
 
@@ -126,7 +127,7 @@ fn a_kept_clip_reopens_checked_and_names_its_source() {
     assert_eq!(node.body.as_deref(), Some("Mind the **bins**.\n"));
     assert_eq!(host.graph().node_display_label(key), "Compost");
     let origin = clip_origin(host.graph(), id).unwrap();
-    assert_eq!(origin.source_url, ESSAY);
+    assert_eq!(origin.source_url.as_deref(), Some(ESSAY));
     assert_eq!(origin.selector.as_deref(), Some("p:nth-of-type(2)"));
     assert_eq!(
         shareable(host.graph(), id).as_deref(),
@@ -137,7 +138,7 @@ fn a_kept_clip_reopens_checked_and_names_its_source() {
     let reopened = pollster::block_on(load_clip(&store, &clip.link))
         .unwrap()
         .unwrap();
-    assert_eq!(reopened.frame.payload.knot_body, "Mind the **bins**.\n");
+    assert_eq!(reopened.markdown, "Mind the **bins**.\n");
     let shown = crate::smolweb::shown_markdown(node.url(), "Compost", b"Mind the **bins**.\n");
     assert!(shown.unwrap().contains("bins"));
 }
@@ -178,4 +179,41 @@ fn forgetting_removes_the_clip_and_everything_stored_for_it() {
     assert!(left.is_empty(), "{left:?}");
     let again = forget_clip(&mut host, &store, &clip.link, true, PERSONA, 3);
     assert!(!pollster::block_on(again).unwrap());
+}
+
+#[test]
+fn a_shared_folder_is_kept_as_one_page_and_can_be_forgotten() {
+    let (mut host, store) = host();
+    let key = SigningKey::from_bytes(&[4; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let files = [(
+        "index.md".into(),
+        "text/markdown".into(),
+        b"Mind the bins.\n".to_vec(),
+    )];
+    let folder = Folder::new("Garden", files).unwrap();
+    let operations = [EditionWriter::new(key)
+        .append(&folder_body(&folder, "turnstone", 7).unwrap())
+        .unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let link = format!("{PAGE}#{}", folder_address(public, chain.head().id));
+    let file = pack_folder(&operations, &folder).unwrap();
+    assert_eq!(noun_for(&link), "folder");
+
+    let read = read(&link, &[("clips.example", &file)]).0.unwrap();
+    let id = pollster::block_on(keep_clip(&mut host, &store, &read, PERSONA, 9_000)).unwrap();
+    let (key, node) = host.graph().get_node_by_id(id).unwrap();
+    assert_eq!(host.graph().node_display_label(key), "Garden");
+    assert!(node.body.as_deref().unwrap().contains("Mind the bins."));
+    let origin = clip_origin(host.graph(), id).unwrap();
+    assert!(origin.folder && origin.source_url.is_none());
+    assert!(origin.lines()[0].starts_with("Checked here: this folder is unchanged"));
+    let kept = pollster::block_on(load_clip(&store, &link))
+        .unwrap()
+        .unwrap();
+    assert_eq!(Some(kept.markdown.as_str()), node.body.as_deref());
+
+    let forgot = forget_clip(&mut host, &store, &link, true, PERSONA, 10);
+    assert!(pollster::block_on(forgot).unwrap());
+    assert!(host.graph().get_node_by_id(id).is_none());
 }

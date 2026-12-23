@@ -510,6 +510,8 @@ impl Shell {
             knot_clip,
             #[cfg(feature = "authoring")]
             clip_signing: None,
+            #[cfg(feature = "authoring")]
+            shared_clips: HashMap::new(),
             knot_notes_root,
             knot_evidence_root,
             clip_offers: HashMap::new(),

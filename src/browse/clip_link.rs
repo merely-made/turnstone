@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use gemot_site::clip_file::{ClipFileError, ClipLink, open_clip_file};
+use gemot_site::clip_file::ClipLink;
+use gemot_site::shared_link::open_shared;
 use url::{Host, Url};
 
 use crate::action::FetchedPage;
@@ -93,18 +94,16 @@ impl SeenClips {
         let link = ClipLink::parse(address).ok_or("This is not a clip link")?;
         let publisher = *link.address.log_key().ok_or("This is not a clip link")?;
         let remembered = self.remembered(&publisher)?;
-        let opened = open_clip_file(&link.address, file, remembered.as_deref()).map_err(
-            |error| match error {
-                ClipFileError::File(_) => {
-                    "The site did not give a clip file, or it was changed".into()
-                },
-                error => error.to_string(),
-            },
-        )?;
+        let opened = open_shared(&link.address, file, remembered.as_deref()).map_err(|error| {
+            if error.not_the_file() {
+                "The site did not give the signed file, or it was changed".into()
+            } else {
+                error.to_string()
+            }
+        })?;
         self.remember(publisher, opened.evidence);
-        let clip = opened.frame.payload;
         let mut body = String::new();
-        if let Some(title) = clip
+        if let Some(title) = opened
             .title
             .as_deref()
             .filter(|title| !title.trim().is_empty())
@@ -116,11 +115,14 @@ impl SeenClips {
         } else {
             ""
         };
+        if let Some(source) = &opened.source_url {
+            body.push_str(&format!("Clipped from {}\n\n", plain(source)));
+        }
         body.push_str(&format!(
-            "Clipped from {}\n\nThis clip is unchanged since key {} signed it.{newer}\n\n---\n\n{}",
-            plain(&clip.source_url),
+            "This {} is unchanged since key {} signed it.{newer}\n\n---\n\n{}",
+            opened.kind.noun(),
             blake3::Hash::from_bytes(publisher).to_hex(),
-            clip.knot_body
+            opened.markdown
         ));
         Ok(FetchedPage::text(Some("text/markdown".into()), body))
     }
@@ -130,7 +132,7 @@ pub(crate) fn clip_refusal(why: &str) -> FetchedPage {
     FetchedPage::text(
         Some("text/markdown".into()),
         format!(
-            "**This clip can't be opened.**\n\n{}.\n",
+            "**This link can't be opened.**\n\n{}.\n",
             plain(why.trim_end_matches('.'))
         ),
     )

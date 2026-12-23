@@ -100,6 +100,7 @@ impl App {
             Action::ChooseClipPackageFile => vec![Effect::ChooseClipPackageFile],
             Action::ImportClipPackage(path) => vec![Effect::ImportClipPackage(path)],
             Action::ShareSignedClip => vec![Effect::ShareSignedClip],
+            Action::ShareSignedFolder => vec![Effect::ShareSignedFolder],
             Action::ChooseClipExportFile => self.choose_retained_clip_export(),
             Action::ExportClipPackage {
                 clip,

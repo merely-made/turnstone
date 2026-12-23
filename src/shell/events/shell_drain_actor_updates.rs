@@ -57,6 +57,19 @@ impl Shell {
                     }
                     continue;
                 },
+                #[cfg(feature = "authoring")]
+                FetchUpdate::Page(outcome) if self.shared_clips.contains_key(&outcome.request) => {
+                    let answer = outcome.result.as_ref().ok();
+                    let bytes = answer.map(|page| page.bytes.as_slice());
+                    self.take_shared_clip_answer(outcome.request, bytes);
+                    continue;
+                },
+                #[cfg(feature = "authoring")]
+                FetchUpdate::PageProgress(progress)
+                    if self.shared_clips.contains_key(&progress.request) =>
+                {
+                    continue;
+                },
                 other => other,
             };
             if let Some(update) = browse::update_from_fetch(raw, &mut self.pending_fetches) {

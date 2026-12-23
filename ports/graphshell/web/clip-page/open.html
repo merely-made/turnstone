@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-    <title>Signed clip</title>
+    <title>Signed link</title>
     <link rel="stylesheet" href="open.css">
   </head>
   <body>
     <main>
-      <p id="status" role="status">Checking this clip…</p>
+      <p id="status" role="status">Checking this link…</p>
       <article id="clip" hidden>
         <h1 id="title"></h1>
-        <p>Clipped from <a id="source" rel="noreferrer noopener"></a></p>
+        <p id="from">Clipped from <a id="source" rel="noreferrer noopener"></a></p>
         <div id="body"></div>
       </article>
       <details id="about" hidden>
@@ -21,7 +21,7 @@
         <p>This page fetched one file from the site you are on and checked its signature in your browser. The part of
           the link after # was not sent to the site. The page itself also comes from that site, so for a check that
           does not rely on it, open the address below in Turnstone.</p>
-        <p>The signature shows the clip is unchanged since its key signed it. It does not say who holds the key.</p>
+        <p>The signature shows this is unchanged since its key signed it. It does not say who holds the key.</p>
         <label for="address">Address</label>
         <textarea id="address" readonly rows="4"></textarea>
       </details>

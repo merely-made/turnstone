@@ -615,6 +615,30 @@ impl BrowserHistoryCapture {
         device: &str,
         saved_at_secs: u64,
     ) -> Result<Vec<CaptureOutcome>, CaptureError> {
+        self.ingest_batch_in_steps(
+            host,
+            store,
+            visits,
+            persona,
+            device,
+            saved_at_secs,
+            async || {},
+        )
+        .await
+    }
+
+    /// `rest` runs between visits, so a page can draw while a batch is read.
+    #[expect(clippy::too_many_arguments, reason = "one batch and its owners")]
+    pub async fn ingest_batch_in_steps<B: CaptureBackend>(
+        &mut self,
+        host: &mut MereHost<B>,
+        store: &mut B,
+        visits: impl IntoIterator<Item = BrowserVisit>,
+        persona: &str,
+        device: &str,
+        saved_at_secs: u64,
+        rest: impl AsyncFn(),
+    ) -> Result<Vec<CaptureOutcome>, CaptureError> {
         let visits: Vec<_> = visits.into_iter().collect();
         if visits
             .iter()
@@ -624,16 +648,24 @@ impl BrowserHistoryCapture {
         }
         let memory_before = self.memory.clone();
         let mut encounters = StoredEncounters::current(self.encounters.take(), host, store).await?;
-        let (candidate, projection) = host.edit_candidate(|host| {
-            self.project_visits(
-                host,
+        rest().await;
+        let mut candidate = host.candidate();
+        let projection = self
+            .project_visits(
                 &mut encounters.live,
                 visits,
                 persona,
                 device,
                 saved_at_secs,
+                async |visit, persona, device, relation| {
+                    rest().await;
+                    host.within_candidate(&mut candidate, |host| {
+                        host.project_browser_visit(visit, persona, device, relation)
+                    })
+                },
             )
-        })?;
+            .await?;
+        rest().await;
         let Projection {
             outcomes,
             seen,
@@ -679,14 +711,19 @@ impl BrowserHistoryCapture {
         Ok(outcomes)
     }
 
-    fn project_visits<B: Backend>(
+    async fn project_visits(
         &self,
-        host: &mut MereHost<B>,
         ledger: &mut BrowserEncounters,
         visits: impl IntoIterator<Item = BrowserVisit>,
         persona: &str,
         device: &str,
         saved_at_secs: u64,
+        mut project: impl AsyncFnMut(
+            &NormalizedVisit,
+            &str,
+            &str,
+            Option<&BrowserDocumentRelation>,
+        ) -> Result<ProjectedVisit, CaptureError>,
     ) -> Result<Projection, CaptureError> {
         let mut projection = Projection {
             outcomes: Vec::new(),
@@ -741,7 +778,7 @@ impl BrowserHistoryCapture {
                     .push(CaptureOutcome::Buffered { identity });
                 continue;
             }
-            let projected = host.project_browser_visit(&normalized, persona, device, None)?;
+            let projected = project(&normalized, persona, device, None).await?;
             projection.records.push(projected.record);
             projection.traversals.push((
                 persona.to_string(),
@@ -795,12 +832,13 @@ impl BrowserHistoryCapture {
                 raw_transition: encounter.raw_transition.clone(),
                 at_ms: encounter.at_ms,
             });
-            let projected = host.project_browser_visit(
+            let projected = project(
                 &normalized,
                 &encounter.persona,
                 &encounter.acquisition_device,
                 relation.as_ref(),
-            )?;
+            )
+            .await?;
             if let Some((_, index)) = scoped_outcomes
                 .iter()
                 .find(|(id, _)| *id == encounter.identity)
@@ -1680,6 +1718,41 @@ pub(crate) mod tests {
         assert_eq!(visit.original_unix_micros, Some(1_234_567));
         assert_eq!(visit.at_ms, 1234);
         assert_eq!(visit.source_scope.unwrap().profile, "p");
+    }
+
+    #[test]
+    fn a_batch_rests_before_each_visit_and_keeps_them_all() {
+        pollster::block_on(async {
+            let mut store = MemoryBackend::new();
+            let mut host = MereHost::fixture(
+                store.clone(),
+                selected(),
+                graphshell_host::mere_host::fixture_handlers(),
+            )
+            .unwrap();
+            let policy = HistoryCapturePolicy::consented();
+            let mut capture = BrowserHistoryCapture::load(&mut store, policy)
+                .await
+                .unwrap();
+            let url = |n: u32| format!("https://steps.example/{n}");
+            let visits = (1..=3).map(|n| visit(&n.to_string(), &url(n), None, 1000));
+            let rests = std::cell::Cell::new(0);
+            let outcomes = capture
+                .ingest_batch_in_steps(
+                    &mut host,
+                    &mut store,
+                    visits,
+                    PERSONA,
+                    DEVICE,
+                    1,
+                    async || rests.set(rests.get() + 1),
+                )
+                .await
+                .unwrap();
+            assert_eq!(outcomes.len(), 3);
+            assert!(rests.get() >= 3);
+            assert!((1..=3).all(|n| host.graph().get_node_by_url(&url(n)).is_some()));
+        });
     }
 
     #[test]
