@@ -427,6 +427,10 @@ pub(super) fn append_navigation_menu(
                     "Explore resource neighborhood",
                     Some(ChromeIntent::ResourceNeighborhood),
                 ));
+                rows.push(browser_button(
+                    crate::connection_answer::ASK,
+                    state.relationship_source.map(super::connection_card::question),
+                ));
                 rows.extend(relationship_editor_rows(state, picker_page_size));
                 rows.extend(cambium::shell_paged_list(
                     incipit::navigation::RELATIONSHIPS_NOUN,

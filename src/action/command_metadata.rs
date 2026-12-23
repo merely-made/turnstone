@@ -213,6 +213,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RenameSession { .. }
         | Action::CancelInstallDenizen
         | Action::FocusCard(..)
+        | Action::ShowConnection(..)
         | Action::Scope(..)
         | Action::SelectScopeMere(..)
         | Action::Reading(..)

@@ -112,6 +112,7 @@ pub struct RetainedSubtreeLayout {
     rebuilds: u32,
     mutation_cursor: u64,
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
+    focus_ring: Option<DomNodeId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -176,6 +177,8 @@ pub(crate) use visible_row_limit_with_extra_height::visible_row_limit_with_extra
 mod impl_std_fmt_debug_for_micron;
 #[path = "ui/impl_std_fmt_debug_for_omnibar.rs"]
 mod impl_std_fmt_debug_for_omnibar;
+#[path = "ui/focus_ring.rs"]
+mod focus_ring;
 #[path = "ui/omnibar_state_selection.rs"]
 mod omnibar_state_selection;
 #[path = "ui/field_holds_lines.rs"]

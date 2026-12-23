@@ -1191,6 +1191,11 @@ impl TreePage {
             return false;
         }
         #[cfg(feature = "product")]
+        if command == connection::SHOW_SELECTED {
+            connection::show_selected(self);
+            return true;
+        }
+        #[cfg(feature = "product")]
         if matches!(command, "forme:peek" | "forme:enter") {
             if !self.shared.selection_locked() && !self.shared.remote_is_shown() {
                 focus_card::field_command(
@@ -2311,6 +2316,9 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 if reading::needs_progress_save(ctx.runner.state()) {
                     ctx.runner.update(reading::persist_progress);
                 }
+                if connection::is_stale(ctx.runner.state()) {
+                    ctx.runner.update(connection::refresh);
+                }
                 focus_card::register(ctx);
                 backdrop::register(ctx);
                 blocks::register(ctx);
@@ -2649,6 +2657,8 @@ mod comms_pane;
 #[cfg(feature = "content-backdrop")]
 mod content_backdrop;
 mod controls;
+#[cfg(feature = "product")]
+mod connection;
 #[cfg(feature = "product")]
 mod coupling;
 #[cfg(any(feature = "product", feature = "content-backdrop"))]

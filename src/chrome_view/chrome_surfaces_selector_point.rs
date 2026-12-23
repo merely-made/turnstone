@@ -18,6 +18,7 @@ impl ChromeSurfaces {
         let state = ChromeState {
             project,
             focus_cards: Vec::new(),
+            connection: Default::default(),
             forme_fields: Default::default(),
             peek_selected: None,
             peek_below: None,
@@ -82,6 +83,8 @@ impl ChromeSurfaces {
             card_paint: sprigging::RenderedLeaves::default(),
             menu_opener: None,
             page_list: Default::default(),
+            connection_keys: false,
+            connection_ring: false,
         }
     }
 

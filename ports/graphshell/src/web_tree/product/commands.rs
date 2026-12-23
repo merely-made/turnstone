@@ -26,6 +26,7 @@ impl Commands {
             "canvas",
             EffectClass::Curation,
         ));
+        set.register(super::super::connection::selected_command());
         Self {
             set,
             choices: app
@@ -89,7 +90,9 @@ impl SavedProduct {
             return;
         }
         if let Some(member) = request.node {
-            canvas.select_member(member);
+            if !canvas.selected_members().contains(&member) {
+                canvas.select_member(member);
+            }
             self.select(Some(member));
         }
         self.commands.menu = Some((MenuSession::open(request.node.map(|_| "node")), request.at));
@@ -233,11 +236,11 @@ pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
     let (session, at) = c.menu.as_ref()?;
     let mut session = session.clone();
     session.set_query(c.query.text());
-    let has_forme = super::super::focus_card::has_forme(page);
+    let offers = Offers::of(page);
     let rows = session
         .rows(&c.set, &c.choices)
         .into_iter()
-        .filter(|row| !is_forme_command(&row.id) || has_forme)
+        .filter(|row| offers.command(&row.id))
         .collect::<Vec<_>>();
     let kept = c.set.kept(&c.choices);
     let mut children: Vec<Child> = vec![Box::new(lens(
@@ -302,13 +305,13 @@ pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
     Some(Box::new(on_key(el("section",children).attr("aria-label","Graph commands").attr("class","tree-command-menu")
         .attr("style",format!("position:absolute;left:{x}px;top:{y}px;width:320px;max-height:350px;overflow:auto;z-index:12;background:#1e303d;padding:10px;")),
         |page: &mut TreePage,event: cambium::KeyEvent| {
-            let has_forme = super::super::focus_card::has_forme(page);
+            let offers = Offers::of(page);
             let Some(product) = &mut page.product else { return; };
             let c = &mut product.commands;
             let Some((session, _)) = &mut c.menu else { return; };
             session.set_query(c.query.text());
             let rows = session.rows(&c.set, &c.choices).into_iter()
-                .filter(|row| !is_forme_command(&row.id) || has_forme).collect::<Vec<_>>();
+                .filter(|row| offers.command(&row.id)).collect::<Vec<_>>();
             let command = match event.key {
                 Key::Named(NamedKey::Escape) => { super::super::commands::close(page); None },
                 Key::Named(NamedKey::ArrowDown | NamedKey::ArrowUp) => {
@@ -322,6 +325,28 @@ pub(in crate::web_tree) fn menu(page: &TreePage) -> Option<Child> {
             event.prevent_default();
             event.stop_propagation();
         })))
+}
+
+/// What the page has for commands that need more than a selected page.
+struct Offers {
+    forme: bool,
+    pair: bool,
+}
+
+impl Offers {
+    fn of(page: &TreePage) -> Self {
+        Self {
+            forme: super::super::focus_card::has_forme(page),
+            pair: super::super::connection::has_pair(page),
+        }
+    }
+
+    fn command(&self, id: &str) -> bool {
+        match id {
+            super::super::connection::SHOW_SELECTED => self.pair,
+            id => !is_forme_command(id) || self.forme,
+        }
+    }
 }
 
 fn is_forme_command(id: &str) -> bool {

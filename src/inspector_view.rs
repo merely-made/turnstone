@@ -38,6 +38,17 @@ pub struct LinkedPage {
     pub(crate) card: Option<crate::focus_card::Target>,
 }
 
+/// "How is this connected to…", asked about the inspected page.
+pub(crate) fn connection_question(
+    app: &App,
+    pane: crate::panes::PaneId,
+) -> Option<crate::connection_answer::Command> {
+    Some(crate::connection_answer::Command::Choose {
+        graph: inspector_graph(app, pane)?,
+        from: inspector_member(app, pane)?,
+    })
+}
+
 pub fn linked_pages(app: &App, pane: crate::panes::PaneId) -> Option<Vec<LinkedPage>> {
     if app.followed_record(pane).is_some() {
         return None;

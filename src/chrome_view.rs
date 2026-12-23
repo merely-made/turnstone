@@ -20,6 +20,7 @@ pub enum ChromeIntent {
     ToggleKeep(usize),
     Scope(crate::scope_navigation::ScopeCommand),
     FocusCard(crate::focus_card::Command),
+    Connection(crate::connection_answer::Command),
     Reload,
     Stop,
     KeepNode(uuid::Uuid),
@@ -95,6 +96,7 @@ struct ChromeState {
     project: crate::application::Application,
     forme_fields: std::collections::BTreeMap<usize, Vec<FormeFieldControl>>,
     focus_cards: Vec<crate::focus_card::CardView>,
+    connection: connection_card::Shown,
     peek_selected: Option<crate::focus_card::Target>,
     peek_below: Option<crate::focus_card::Target>,
     peek_forme: Option<crate::focus_card::Target>,
@@ -175,6 +177,10 @@ pub struct ChromeSurfaces {
     card_paint: sprigging::RenderedLeaves,
     menu_opener: Option<genet_scripted_dom::NodeId>,
     page_list: page_list::PageList,
+    /// The open connection answer takes the keys until a press lands elsewhere.
+    connection_keys: bool,
+    /// Shown from the first key, or when the card takes the focus by itself.
+    connection_ring: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -195,6 +201,8 @@ mod impl_std_fmt_debug_for_decision;
 #[path = "chrome_view/scope_chrome_intent.rs"]
 mod scope_chrome_intent;
 use scope_chrome_intent::scope_chrome_intent;
+#[path = "chrome_view/connection_card.rs"]
+mod connection_card;
 #[path = "chrome_view/context_cards_visible.rs"]
 mod context_cards_visible;
 use context_cards_visible::context_cards_visible;

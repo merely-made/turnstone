@@ -136,6 +136,7 @@ impl Shell {
             .with_field("inline-component-count", self.surface_plan().iter().filter(|surface|
                 self.app.blueprint_space(crate::action::SpaceRef::Primary).is_none() &&
                 matches!(surface.kind, crate::surface::SurfaceKind::Pane(pane) if self.renderers.inline_mount(pane).is_some())).count().to_string())
+            .with_field("connection-keys", self.chrome.connection_has_keys().to_string())
             .with_field("panes", snap.panes.join(","))
             .with_field("surfaces", snap.surfaces.join(","))
             .with_field("floats", snap.floating_panes.join(","))
@@ -334,6 +335,9 @@ impl Shell {
                     "decision-process-memory",
                     decision.remember_for_process.to_string(),
                 );
+        }
+        for (name, value) in self.app.connection_fields() {
+            out = out.with_field(name, value);
         }
         out.focused = snap.focused.map(|n| format!("{}  {}", n.caption, n.url));
         let downloads = periplus::FacetId::new(crate::content_classes::DOWNLOAD_FACET);

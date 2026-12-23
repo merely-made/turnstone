@@ -62,6 +62,7 @@ pub struct ReadingState {
     pub(crate) pages: crate::content::live_views::Lineages,
     pub(crate) sources: BTreeSet<Uuid>,
     pub cards: cambium::FocusCardDeck<crate::focus_card::Target>,
+    pub(crate) connection: crate::connection_answer::State,
     preferences: tabard::ReadingProjections<ReadTarget>,
     pub find: BTreeMap<ReadTarget, FindUi>,
     pub anchors: BTreeMap<ReadTarget, tabard::ReadingAnchor>,

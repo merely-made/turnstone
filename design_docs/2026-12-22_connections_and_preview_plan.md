@@ -1,8 +1,8 @@
 # How two pages connect, and seeing a change before applying it
 
-**Status (2026-12-22):** agreed (D1 to D3), not started. No decision is open,
-and nothing here blocks on another plan. Source state: Turnstone `2420507e`,
-Graphshell `17b8bb24`. Type sketches are illustrative, not compile-ready.
+**Status (2026-12-23):** P1 to P4 are built (D1 to D3). No decision is open.
+The type sketches below were written before the code; where they differ, the
+code is right.
 
 The Map shows that two pages belong to the same research. It does not say how
 one leads to the other. This plan adds that answer, in sentences, with the
@@ -121,11 +121,12 @@ Each route is one sentence, built by a single function in incipit:
 
 ## Asking the question
 
-`Action::ShowConnection { from, to }`, declared through Hest with effect class
-`Curation`, since it changes what is shown and not the graph.
+`Action::ShowConnection(Command)`, declared through Hest with effect class
+`Curation`, since it changes what is shown and not the graph. The command
+chooses a second page, asks about two pages, or carries a press on the card.
 
 - In Related and in Inspect's **Linked pages**: “How is this connected to…”,
-  followed by the existing page picker. `from` is the page the menu is about.
+  which opens a page picker in the card. `from` is the page the menu is about.
 - With exactly two pages selected on the Map: “Show how these connect”, offered
   in the palette and the Map's context menu, first selected as `from`.
 - The answer opens beside the thing it was asked from. It shows both ends, a
@@ -142,12 +143,11 @@ Canvas gains one emphasis input that hosts set and clear:
 
 ```text
 Canvas::set_route(Option<RouteEmphasis>)
-RouteEmphasis { members: [Uuid], links: [(Uuid, Uuid)] }   // in reading order
+RouteEmphasis { members: [Uuid] }   // in reading order; links join neighbours
 ```
 
-- Members on the route join `GrammarFrame::loud` and are labelled. Links on
-  the route take full tone and extra width; `link_tone` dims the rest as it
-  does today for a selection.
+- Members on the route carry their own mark and are labelled. The route is
+  drawn as a layer of its own over the links, wider and at full tone.
 - Emphasis is not selection. `selected_members`, foreground pins, retained
   attention, positions and the saved scene stay unchanged, and clearing it
   restores the previous frame.
@@ -223,8 +223,39 @@ P1 comes before P2's capture and P3. P4 is independent.
 - 2026-12-22: `Operation::Bind` already evaluates before it writes. P4 is a
   split of one operation, not a new evaluator.
 
+- 2026-12-23: `GrammarFrame::loud` also changes which labels and links other
+  pages show, so the route has its own mark (`marks::ROUTE`) and its own layer.
+  Clearing it then restores the frame without recomputing anything else.
+- 2026-12-23: the card, the page picker and their wording live in
+  `graphshell-host` (`connection_answer`), shared by the desktop and Companion.
+  Each host carries out Peek, Fit route and Done, and handles Escape: it closes
+  a peek first, then the answer.
+- 2026-12-23: arrangement relations, such as containment, rank after stated
+  relationships and hyperlinks and before visits.
+- 2026-12-23: right-clicking one of several selected pages used to drop the
+  others, so the Map's menu could never act on a pair. It keeps them now.
+- 2026-12-23: Create writes at once only when it changes no saved query.
+  Otherwise it asks first, by the same rule as new revisions.
+
+- 2026-12-23: a route's line runs under page labels, so each label it crosses
+  gets a backing in the Map's own background colour.
+- 2026-12-23: Genet paints neither `outline` nor `text-decoration`. The desktop
+  draws its own ring round the focused control of the answer
+  (`src/ui/focus_ring.rs`), the Companion shows a border on focus, and page
+  names are underlined with a border.
+- 2026-12-23: the Companion's renderer refuses a rounded shadow, and refuses the
+  whole frame with it. Cambium puts one inside a selected radio button, so any
+  selected radio button would freeze the page. The Companion's sheet turns that
+  shadow off. The cause is still there, in Cambium's sheet and Netrender's
+  `paint_list_render`.
+
 ## Progress
 
 - 2026-12-22: plan written. Inspect's named linked pages and the Map's pin mark
   landed separately, and are the surfaces P2 and P3 build on.
 - 2026-12-22: D3 settles whether visits count. No open question remains.
+- 2026-12-23: P1 and P2 landed in Graphshell as `15a5ff07`, with label backings
+  and underlined page names in a follow-up.
+- 2026-12-23: P3 and P4 built in Turnstone. `scenarios/connection_answer.scn`,
+  `connection_routes.scn` and `connection_routes_light.scn` drive the desktop,
+  and `ports/graphshell/web/scenarios/connection_answer.scn` the Companion.

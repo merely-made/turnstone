@@ -1,0 +1,50 @@
+resize 1280 752
+settle 30
+key escape
+act id:pane:settings
+settle 20
+click surface:settings .radio High contrast light
+settle 5
+click surface:settings .setting-apply @data-setting=theme.mode
+settle 20
+assert snap appearance-mode == hc_light
+act New session
+settle 8
+open mere://tide-tables
+settle 10
+open mere://drift-survey
+settle 10
+open mere://field-notes
+settle 10
+open mere://harbour-log
+settle 90
+click surface:chrome role:button Page connections
+settle 10
+click surface:chrome role:button Add relation
+settle 10
+click surface:chrome role:button Cites
+settle 10
+key down
+key down
+key down
+key enter
+settle 20
+key escape
+settle 60
+act id:view:fit
+settle 20
+act Open Inspector pane
+settle 30
+click surface:inspector role:button How is this connected to…
+settle 20
+click surface:chrome role:button drift-survey
+settle 20
+assert snap connection-state == answered
+assert snap connection-routes ~ By way of field-notes
+assert snap connection-routes ~ By way of tide-tables
+capture 01_light_first_route
+key down
+settle 20
+capture 02_light_second_route
+captures-differ 01_light_first_route 02_light_second_route
+log connection routes captured

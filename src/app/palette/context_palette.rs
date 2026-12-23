@@ -188,6 +188,7 @@ fn map_rank(action: &Action, node: bool) -> Option<usize> {
         Action::KeepNode { .. } if node => 1,
         Action::FoldSelection if node => 2,
         Action::DeleteFocusedNode if node => 3,
+        Action::ShowConnection(_) => 4,
         Action::FitView => 10,
         Action::ToggleIsometric => 11,
         Action::OrbitBy(delta) if *delta < 0.0 => 12,

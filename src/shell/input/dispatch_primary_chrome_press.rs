@@ -21,6 +21,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::ToggleKeep(index) => Action::OmnibarToggleKeepRow(index),
         crate::chrome_view::ChromeIntent::Scope(command) => Action::Scope(command),
         crate::chrome_view::ChromeIntent::FocusCard(command) => Action::FocusCard(command),
+        crate::chrome_view::ChromeIntent::Connection(command) => Action::ShowConnection(command),
         crate::chrome_view::ChromeIntent::Reload => Action::Reload,
         crate::chrome_view::ChromeIntent::Stop => Action::Stop,
         crate::chrome_view::ChromeIntent::PageMedia(member, command) => Action::PageMedia { member, command },

@@ -91,6 +91,7 @@ impl App {
             | Update::PlaceOpened { .. } => self.update_place_invited(update),
         };
         self.sync_research_context();
+        self.refresh_connection();
         validity_effects.extend(self.invalidate_research_search());
         validity_effects.extend(self.invalidate_research_clip_readers());
         validity_effects.append(&mut effects);

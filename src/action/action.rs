@@ -95,6 +95,7 @@ pub enum Action {
     },
     Scope(crate::scope_navigation::ScopeCommand),
     FocusCard(crate::focus_card::Command),
+    ShowConnection(crate::connection_answer::Command),
     SelectScopeMere(crate::panes::SessionId),
     NavBack,
     NavForward,

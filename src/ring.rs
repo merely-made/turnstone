@@ -131,6 +131,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SearchCapturedPages
         | Catalogue(SiteAction::BrowseSites {..})
         | FocusCard(_)
+        | ShowConnection(_)
         | Scope(_)
         | SelectScopeMere(_)
         | Reading(_)

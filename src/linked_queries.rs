@@ -3,11 +3,12 @@ use crate::{
     saved_sources::{Admission, Key},
 };
 use std::{
+    collections::BTreeSet,
     fs::File,
     io::{Read, Write},
     path::Path,
 };
-use turnstone_ontology::{SavedView, SourceResult, ViewQuery};
+use turnstone_ontology::{RecordLink, SavedView, SourceResult, ViewQuery};
 use uuid::Uuid;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,9 @@ pub enum Command {
     Create,
     Run,
     Rebind,
+    Apply,
+    CancelProposal,
+    ReadProposed(String),
     Import,
     Export,
     PreviewShare,
@@ -71,7 +75,15 @@ pub enum Operation {
         source: String,
         revision: String,
     },
-    Bind(Vec<Key>),
+    /// Saves a new query. It writes at once only when no saved query would
+    /// change; otherwise it answers with a proposal, as `ProposeBind` does.
+    Create(Vec<Key>),
+    ProposeBind(Vec<Key>),
+    ApplyBind {
+        keys: Vec<Key>,
+        /// `Proposal::catalog`: a newer catalog refuses the change.
+        expected: String,
+    },
     Preview(String),
     Share {
         domain: String,
@@ -108,7 +120,75 @@ pub struct Outcome {
     pub rows: Vec<SourceResult>,
     pub issues: Vec<String>,
     pub message: String,
+    /// Set while `rows` are only what a change would give.
+    pub proposal: Option<Box<Proposal>>,
     pub destination: Option<Destination>,
+}
+
+/// Rows matched by source and statement, before a change and after it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Change {
+    pub kept: Vec<(String, RecordLink)>,
+    pub added: Vec<(String, RecordLink)>,
+    pub removed: Vec<(String, RecordLink)>,
+}
+
+impl Change {
+    pub fn between(before: &[SourceResult], after: &[SourceResult]) -> Self {
+        let rows = |results: &[SourceResult]| -> BTreeSet<(String, RecordLink)> {
+            results
+                .iter()
+                .flat_map(|result| {
+                    let source = &result.source;
+                    result
+                        .statements
+                        .iter()
+                        .map(move |row| (source.clone(), row.clone()))
+                })
+                .collect()
+        };
+        let (before, after) = (rows(before), rows(after));
+        Self {
+            kept: before.intersection(&after).cloned().collect(),
+            added: after.difference(&before).cloned().collect(),
+            removed: before.difference(&after).cloned().collect(),
+        }
+    }
+
+    pub fn before(&self) -> usize {
+        self.kept.len() + self.removed.len()
+    }
+
+    pub fn after(&self) -> usize {
+        self.kept.len() + self.added.len()
+    }
+}
+
+/// Another saved query that reads a changed source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reach {
+    pub view: String,
+    /// `None` when its result could not be worked out.
+    pub change: Option<Change>,
+}
+
+/// A change worked out and not yet written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proposal {
+    pub view: SavedView,
+    pub keys: Vec<Key>,
+    pub catalog: String,
+    pub change: Change,
+    pub reach: Vec<Reach>,
+    pub editions: Vec<Edition>,
+}
+
+/// The proposed edition of one source, for reading before use.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Edition {
+    pub source: String,
+    pub title: String,
+    pub target: crate::saved_sources::Target,
 }
 
 #[derive(Clone, Debug)]
