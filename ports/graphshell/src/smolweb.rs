@@ -37,6 +37,8 @@ pub struct SearchService {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Services {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub share_page: Option<String>,
     pub gateways: Vec<Gateway>,
     pub searches: Vec<SearchService>,
     pub clip_hosts: Vec<Gateway>,
@@ -49,6 +51,21 @@ fn loopback(url: &Url) -> bool {
         Some(url::Host::Ipv6(address)) => address.is_loopback(),
         None => false,
     }
+}
+
+fn plain_address(text: &str) -> Result<String, String> {
+    let url = Url::parse(text).map_err(|error| format!("{text}: {error}"))?;
+    if !safe_to_ask(&url) {
+        return Err(format!("{text} needs an https address"));
+    }
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(format!("{text} holds more than an address"));
+    }
+    Ok(url.into())
 }
 
 pub(crate) fn safe_to_ask(url: &Url) -> bool {
@@ -65,19 +82,7 @@ impl Gateway {
     }
 
     pub fn base_url(&self) -> Result<String, String> {
-        let url = Url::parse(&self.endpoint)
-            .map_err(|error| format!("{}: {error}", self.endpoint))?;
-        if !safe_to_ask(&url) {
-            return Err(format!("{} needs an https address", self.endpoint));
-        }
-        if !url.username().is_empty()
-            || url.password().is_some()
-            || url.query().is_some()
-            || url.fragment().is_some()
-        {
-            return Err(format!("{} holds more than an address", self.endpoint));
-        }
-        Ok(url.into())
+        plain_address(&self.endpoint)
     }
 }
 
@@ -102,6 +107,9 @@ impl Services {
         ];
         if kinds.iter().any(|count| *count > MAX_SERVICES) {
             return Err(format!("at most {MAX_SERVICES} of each kind can be listed"));
+        }
+        if let Some(page) = &services.share_page {
+            plain_address(page)?;
         }
         for gateway in &services.gateways {
             if !gateway.is_this_device() {

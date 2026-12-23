@@ -13,6 +13,10 @@ impl SeenClips {
     pub(crate) fn open(&mut self, _: &str, _: &[u8]) -> Result<FetchedPage, String> {
         Err("This build cannot open signed clips".into())
     }
+
+    pub(crate) fn reopen(&mut self, _: &str, _: &str) -> Option<Result<FetchedPage, String>> {
+        None
+    }
 }
 
 pub(crate) fn clip_file_url(_: &str) -> Option<String> {

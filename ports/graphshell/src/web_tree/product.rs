@@ -1330,7 +1330,7 @@ impl SavedProduct {
         if self.finish_live_capture(canvas) || self.finish_refresh(canvas) {
             return true;
         }
-        if self.poll_smolweb() {
+        if self.take_words() || self.poll_smolweb() {
             return true;
         }
         let answered = self.collect_replies();

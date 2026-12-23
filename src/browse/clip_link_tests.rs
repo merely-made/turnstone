@@ -111,3 +111,40 @@ fn a_folder_link_opens_as_one_checked_page() {
     assert!(page.body.contains("Mind the **bins**.") && !page.body.contains("Clipped from"));
     assert_eq!(clip_title(&link, &page.body).as_deref(), Some("Garden"));
 }
+
+#[test]
+fn an_opened_clip_still_opens_when_its_site_is_gone() {
+    let folder = tempfile::tempdir().unwrap();
+    let open = || PendingFetches::remembering_clips(SeenClips::kept_in(folder.path().into()));
+    let (link, file) = signed("Compost", "Mind the **bins**.\n");
+    let gone = |mut pending: PendingFetches| {
+        pending.note_page(5, &link, Uuid::new_v4(), &link, false);
+        let outcome = fetch::FetchOutcome {
+            request: 5,
+            url: link.clone(),
+            result: Err(fetch::FetchFailure::Failed("offline".into())),
+        };
+        let update = update_from_fetch(FetchUpdate::Page(outcome), &mut pending);
+        let Some(Update::PageFetched { result, .. }) = update else {
+            panic!("a failed page load answers its page");
+        };
+        result
+    };
+    assert_eq!(gone(open()).err().as_deref(), Some("offline"));
+
+    answer(&mut open(), &link, &file).unwrap();
+    let kept = gone(open()).unwrap();
+    assert!(kept.body.contains("Mind the **bins**."));
+    assert!(
+        kept.body
+            .contains("Its site did not answer, so this is the copy kept")
+    );
+    let kept = answer(&mut open(), &link, b"<html>Not found</html>").unwrap();
+    assert!(
+        kept.body
+            .contains("Its site gave something else, so this is the copy kept")
+    );
+
+    super::clip_link::drop_oldest(folder.path(), 0).unwrap();
+    assert!(gone(open()).is_err());
+}

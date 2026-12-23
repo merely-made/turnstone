@@ -22,6 +22,9 @@ pub use gemot_site::clip_file::ClipLink;
 pub use gemot_site::named::ContentKey;
 pub use gemot_site::shared_link::Shared;
 
+mod words;
+pub use words::{Words, kept_file, signed_here};
+
 const SCHEMA: &str = "graphshell.signed-clip/v1";
 const PREFIX: &str = "graphshell/signed-clip/v1/";
 pub const CLIP_FACET: &str = "graphshell.signed-clip/v1";
@@ -226,6 +229,7 @@ impl ClipOrigin {
             ),
             None => ("date is", format!("Shared with {}.", self.made_with)),
         };
+        let here = self.host == crate::smolweb::THIS_DEVICE;
         let mut lines = vec![
             format!(
                 "Checked here: this {noun} is unchanged since key {} signed it.",
@@ -233,7 +237,11 @@ impl ClipOrigin {
             ),
             format!("The key does not say who the person is. The {vouched} the signer's own word."),
             made,
-            format!("Fetched from {} and kept here.", self.host),
+            if here {
+                "Signed by this computer with a new key, tied to none of your profiles.".into()
+            } else {
+                format!("Fetched from {} and kept here.", self.host)
+            },
         ];
         if self.restricted {
             lines.push(
@@ -247,6 +255,10 @@ impl ClipOrigin {
         );
         lines.push(match &self.newer_edition {
             Some(newer) => format!("The same key has signed a newer edition, {newer}."),
+            None if here => {
+                "To share it, put its file on your site and send the link to the file's folder."
+                    .into()
+            },
             None => "A newer edition may exist. This link names only this one.".into(),
         });
         lines

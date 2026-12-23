@@ -3,6 +3,7 @@ use crate::web_follower_edit as wire;
 use graphshell::follower_edit::{
     Admissions, Edit, Reply, Request, Status, Verdict, answer, apply, base_of, normalized,
 };
+use graphshell::signed_clip::Words;
 
 const MAX_SENT: usize = 8;
 
@@ -17,19 +18,21 @@ pub(super) struct Queue {
     requests: Option<wire::Inbox<Request>>,
     admissions: Admissions,
     admitting: Option<Request>,
-    _listener: wire::Listener,
+    words: Option<wire::Inbox<Words>>,
+    _listeners: (wire::Listener, Option<wire::Listener>),
     wake: wire::Wake,
 }
 
 impl Queue {
     pub(super) fn new(following: bool) -> Result<Self, String> {
         let wake = wire::Wake::default();
-        let (replies, requests, listener) = if following {
+        let (replies, requests, words, listeners) = if following {
             let (inbox, listener) = wire::listen_for_replies(wake.clone())?;
-            (Some(inbox), None, listener)
+            (Some(inbox), None, None, (listener, None))
         } else {
             let (inbox, listener) = wire::listen_for_requests(wake.clone())?;
-            (None, Some(inbox), listener)
+            let (words, heard) = wire::listen_for_words(wake.clone())?;
+            (None, Some(inbox), Some(words), (listener, Some(heard)))
         };
         Ok(Self {
             sent: Vec::new(),
@@ -37,7 +40,8 @@ impl Queue {
             requests,
             admissions: Admissions::new(),
             admitting: None,
-            _listener: listener,
+            words,
+            _listeners: listeners,
             wake,
         })
     }
@@ -54,6 +58,18 @@ fn refused(id: String, reason: String) -> Reply {
 }
 
 impl SavedProduct {
+    pub(super) fn take_words(&mut self) -> bool {
+        let words = self.queue.as_ref().and_then(|queue| {
+            let mut words = queue.words.as_ref()?.borrow_mut();
+            words.pop_front()
+        });
+        let Some(words) = words else {
+            return false;
+        };
+        self.sign_words(words.map_err(|(_, error)| error));
+        true
+    }
+
     pub(in crate::web_tree) fn bind_queue_wake(&mut self, wake: &cambium_rootstock::HostWake) {
         if let Some(queue) = &self.queue {
             *queue.wake.borrow_mut() = Some(wake.clone());
@@ -177,7 +193,12 @@ impl SavedProduct {
             .requests
             .as_ref()
             .is_some_and(|inbox| !inbox.borrow().is_empty());
+        let words = queue
+            .words
+            .as_ref()
+            .is_some_and(|inbox| !inbox.borrow().is_empty());
         answers
+            || words
             || (edits
                 && queue.admitting.is_none()
                 && !self.following()

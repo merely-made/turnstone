@@ -149,8 +149,12 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                     PendingPageKind::Page => Update::PageFetched {
                         request: outcome.request,
                         node: pending_page.node,
+                        result: pending
+                            .clips
+                            .reopen(&pending_page.owner_url, "Its site did not answer")
+                            .map(|kept| kept.unwrap_or_else(|why| clip_refusal(&why)))
+                            .ok_or(error),
                         url: pending_page.owner_url,
-                        result: Err(error),
                     },
                     PendingPageKind::Feed => Update::FeedFetched {
                         node: pending_page.node,

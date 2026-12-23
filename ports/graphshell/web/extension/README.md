@@ -17,7 +17,7 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `page-capture.js` | `GraphshellPageCapture`: the bounded snapshot of one document, its coverage counts, page sanitization and queue bounds |
 | `page-worker.js` | `GraphshellPageWorker`: the **Keep this page's links** menu item, the page queue and its delivery, refusals and toolbar feedback |
 | `../extension-pages.js` | The **Page links** panel of `graph.html`: the keep button for the page the toolbar was clicked on, the number of linked addresses to draw, counts and the last outcome |
-| `../extension-smolweb.js`, `../extension-device.js` | Gemini and Gopher pages: the list of gateways, and reading through this computer's Djinn instead of a gateway. Also asks Djinn to unlock a link made for this person |
+| `../extension-smolweb.js`, `../extension-device.js` | Gemini and Gopher pages: the list of gateways, and reading through this computer's Djinn instead of a gateway. Also asks Djinn to unlock a link made for this person, and to sign a clip |
 | `follower-queue.js` | `GraphshellFollowerQueue`: a following view's edit transport on the views channel (send, acknowledge, resend once to a new writer, give up), and the writer's side (in-flight dedupe, no handover mid-edit); `smoke-writer-handover.mjs` runs it |
 | `action-form.js` | `GraphshellActionForm`: builds an intent payload from an advertised `input_form` |
 | `bridge.html`, `bridge.css`, `bridge.js`, `resource-chunk.js` | The native surface: connects `org.mere.graphshell`, pulls bounded resource chunks, renders identity cards and advertised actions |
@@ -26,7 +26,7 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
 | `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini and Gopher pages on a fixture profile: local sites read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
 | `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
-| `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, and Djinn stopping. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
+| `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, words signed here and opened in Turnstone, and Djinn stopping. The words are put in place by the script, because it cannot press the page menu. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
 | `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
@@ -113,6 +113,24 @@ holds no reader's key. When someone opens such a link, it sends Djinn the file's
 lock, which holds none of the content, and gets back the key to that one file.
 The file and its key are kept in the workspace, so the link reopens offline.
 Where Djinn is not running, or the link names someone else, the page says so.
+
+## Signing words from a page
+
+**Sign these words as a clip**, in the menu for selected words, holds the words
+with the page's address and title in `storage.session`. The Companion shows them
+with **Sign and keep** and **Discard**, and nothing is signed before that. The
+address follows the query-string and excluded-site settings, and private windows
+are refused. A clip holds up to 100,000 characters.
+
+Djinn signs with a new unassociated key, so the signature names no profile, and
+the key stays in its custody. The Companion checks that the signed clip holds
+exactly what it sent before keeping it. Marks in the words are escaped, so they
+cannot add links or pictures. If Djinn is stopped, its vault is locked, or it does
+not answer in 30 seconds, the words stay with the reason beside them.
+
+**Save its file** in the clip's details downloads the file its link opens. A
+`share_page` line at the top of the gateway list names the folder or page the
+file goes beside, and copied links then point there.
 
 ## Drawing backend
 
@@ -260,7 +278,8 @@ Opening **Identity** starts a distinct exchange with local Djinn. It sends
 challenge replies and projection requests. Invoking an advertised action
 also sends the selected identifiers and bounded form values. The capture
 queues do not feed that exchange. **Read through this computer** opens another
-exchange, which sends the address of each page it reads. Firefox counts information sent through
+exchange, which sends the address of each page it reads. **Sign and keep** sends the
+words picked on a page with its address and title. Firefox counts information sent through
 native messaging in its data consent policy, so the declaration and opt-in
 need to describe the actual native actions. The shared loader also carries
 WebRTC, guest adapter and receipt routes. Review which of those routes the

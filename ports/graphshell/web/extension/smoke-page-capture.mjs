@@ -9,6 +9,7 @@ const session = {};
 const area = (held) => ({
   async get(keys) { return Object.fromEntries(keys.filter((key) => key in held).map((key) => [key, held[key]])); },
   async set(values) { Object.assign(held, structuredClone(values)); },
+  async remove(keys) { for (const key of keys) delete held[key]; },
 });
 const created = [];
 const injections = [];
@@ -89,6 +90,38 @@ assert.match(status.state.last.message, /refused to read/);
 failure = null;
 assert.equal(status.queued, 0);
 assert.equal(badges.at(-1).text, "!");
+
+assert.deepEqual([...created[1].contexts], ["selection"]);
+async function pick(tab, value, info = {}) {
+  result = value;
+  menus.listeners[0]({ menuItemId: created[1].id, ...info },
+    { id: 1, windowId: 1, incognito: false, url, title: "Garden", ...tab });
+  await settle();
+  return send({ type: "page.status" });
+}
+const refused = status.state.refused;
+status = await pick({ url: `${url}#top` }, "Mind the bins.\n\nTurn them.");
+assert.equal(status.words.text, "Mind the bins.\n\nTurn them.");
+assert.equal(status.words.url, url);
+assert.deepEqual([...injections.at(-1).target.frameIds], [0]);
+await send({ type: "page.words.drop", id: "another" });
+assert.ok((await send({ type: "page.status" })).words, "only the words that were signed are dropped");
+await send({ type: "page.words.drop", id: status.words.id });
+assert.equal((await send({ type: "page.status" })).words, null);
+for (const [tab, value, expected] of [
+  [{ incognito: true }, "Private", /Private/], [{}, "  ", /No words/], [{}, "a".repeat(100_001), /too much text/],
+]) {
+  status = await pick(tab, value);
+  assert.match(status.state.last.message, expected);
+  assert.equal(status.words, null);
+}
+assert.equal(status.state.refused, refused, "words are not counted as pages");
+failure = "Cannot access contents of the frame.";
+status = await pick({}, null, { frameId: 3, frameUrl: "https://inner.example/a", selectionText: "Inner words" });
+failure = null;
+assert.equal(status.words.url, "https://inner.example/a");
+assert.equal(status.words.text, "Inner words");
+await send({ type: "page.words.drop", id: status.words.id });
 
 clicked.listeners[0]({ id: 5, url, title: "Garden", incognito: false });
 await settle();

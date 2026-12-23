@@ -3,6 +3,8 @@ const TARGETS_KEY = "graphshell.page.targets.v1";
 const extensionApi = globalThis.browser ?? globalThis.chrome;
 let send = null;
 let offered = null;
+let words = null;
+let signing = null;
 
 export const pageTargets = () => Number(globalThis.localStorage?.getItem(TARGETS_KEY) || node("#page-targets")?.value || 64);
 
@@ -14,6 +16,7 @@ export async function refreshPages() {
   const status = await send({ type: "page.status" });
   const line = node("#page-status");
   if (!line) return status;
+  showWords(status.words);
   const { state } = status;
   const counts = [plural(state.kept, "page kept", "pages kept"), `${status.queued} waiting`];
   if (state.unchanged) counts.push(`${state.unchanged} unchanged`);
@@ -30,6 +33,41 @@ export async function refreshPages() {
     ? `Keep links from ${status.source.title || status.source.url}` : "Keep links from a page";
   showSites(status);
   return status;
+}
+
+function showWords(picked) {
+  words = picked;
+  if (signing?.id !== words?.id) signing = null;
+  const bar = node("#words-bar");
+  if (!bar) return;
+  bar.hidden = !words;
+  if (!words) return;
+  node("#words-from").textContent = words.title || words.url;
+  node("#words-text").textContent = words.text;
+  const editing = globalThis.graphshellViewRole !== "follower";
+  const asking = signing !== null && !signing.problem;
+  node("#words-sign").disabled = !editing || asking;
+  node("#words-drop").disabled = asking;
+  node("#words-note").textContent = wordsNote(editing, asking);
+}
+
+function wordsNote(editing, asking) {
+  if (!editing) return "Open the Companion view that edits your graph to sign these words.";
+  if (asking) return "Asking this computer to sign them…";
+  if (signing) return signing.problem;
+  return "This computer signs them with a new key that is tied to none of your profiles. The signed clip is kept in your graph. Nobody else gets it unless you share it.";
+}
+
+function signWords() {
+  if (!words) return;
+  signing = { id: words.id };
+  showWords(words);
+  document.dispatchEvent(new CustomEvent("graphshell-sign-words", { detail: JSON.stringify(words) }));
+}
+
+async function dropWords(id) {
+  await send({ type: "page.words.drop", id });
+  await refreshPages();
 }
 
 function showSites({ sites, source }) {
@@ -100,6 +138,19 @@ export async function preparePages(sendMessage) {
     });
     node("#page-follow").addEventListener("click", () => {
       if (offered) follow(offered).catch(failed);
+    });
+    node("#words-sign").addEventListener("click", signWords);
+    node("#words-drop").addEventListener("click", () => {
+      if (words) dropWords(words.id).catch(failed);
+    });
+    document.addEventListener("graphshell-words-kept", (event) => {
+      dropWords(event.detail).catch(failed);
+    });
+    document.addEventListener("graphshell-words-unsigned", (event) => {
+      const { id, problem } = JSON.parse(event.detail);
+      if (!words || (id && id !== words.id)) return;
+      signing = { id: words.id, problem };
+      showWords(words);
     });
     extensionApi.storage?.onChanged?.addListener(() => {
       refreshPages().catch((error) => console.error("page status", error));

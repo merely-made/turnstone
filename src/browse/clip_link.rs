@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gemot_site::address::KnotAddress;
@@ -11,6 +11,8 @@ use url::{Host, Url};
 use crate::action::FetchedPage;
 use crate::graph_coop::live_link::LiveLink;
 use crate::knot_authoring::ReaderKeys;
+
+const MOST_KEPT_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Default)]
 pub struct SeenClips {
@@ -59,6 +61,37 @@ fn refused(error: &SharedError) -> String {
     } else {
         error.to_string()
     }
+}
+
+fn write_whole(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let part = file.with_extension("part");
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(&part, bytes)?;
+    std::fs::rename(&part, file)
+}
+
+/// Removes the clip files opened longest ago until the rest fit in `most` bytes.
+pub(super) fn drop_oldest(folder: &Path, most: u64) -> std::io::Result<()> {
+    let mut kept = Vec::new();
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|ending| ending == "drop") {
+            let about = path.metadata()?;
+            kept.push((about.modified()?, about.len(), path));
+        }
+    }
+    kept.sort();
+    let mut total: u64 = kept.iter().map(|(_, bytes, _)| bytes).sum();
+    for (_, bytes, path) in kept {
+        if total <= most {
+            break;
+        }
+        std::fs::remove_file(path)?;
+        total -= bytes;
+    }
+    Ok(())
 }
 
 fn plain(text: &str) -> String {
@@ -133,19 +166,58 @@ impl SeenClips {
     }
 
     fn remember(&mut self, publisher: [u8; 32], evidence: Vec<u8>) {
-        if let (Some(folder), Some(file)) = (&self.folder, self.file(&publisher)) {
-            let part = file.with_extension("part");
-            let kept = std::fs::create_dir_all(folder)
-                .and_then(|()| std::fs::write(&part, &evidence))
-                .and_then(|()| std::fs::rename(&part, &file));
-            if let Err(error) = kept {
-                tracing::warn!(%error, "a clip publisher's history was not kept");
-            }
+        if let Some(file) = self.file(&publisher)
+            && let Err(error) = write_whole(&file, &evidence)
+        {
+            tracing::warn!(%error, "a clip publisher's history was not kept");
         }
         self.evidence.insert(publisher, evidence);
     }
 
+    fn kept_file(&self, address: &str) -> Option<PathBuf> {
+        let name = ClipLink::parse(address)?.file_name()?;
+        Some(self.folder.as_ref()?.join(name))
+    }
+
+    fn keep(&self, address: &str, bytes: &[u8]) {
+        let (Some(folder), Some(file)) = (&self.folder, self.kept_file(address)) else {
+            return;
+        };
+        let kept = write_whole(&file, bytes).and_then(|()| drop_oldest(folder, MOST_KEPT_BYTES));
+        if let Err(error) = kept {
+            tracing::warn!(%error, "an opened clip was not kept");
+        }
+    }
+
+    /// Opens what the link's site gave, or the copy kept from last time.
     pub(crate) fn open(&mut self, address: &str, file: &[u8]) -> Result<FetchedPage, String> {
+        match self.read(address, file, "") {
+            Ok(page) => {
+                if !self.live.contains_key(address) {
+                    self.keep(address, file);
+                }
+                Ok(page)
+            },
+            Err(why) => self
+                .reopen(address, "Its site gave something else")
+                .and_then(Result::ok)
+                .ok_or(why),
+        }
+    }
+
+    /// Opens the copy kept from last time, saying `why` the site's is not shown.
+    pub(crate) fn reopen(
+        &mut self,
+        address: &str,
+        why: &str,
+    ) -> Option<Result<FetchedPage, String>> {
+        clip_file_url(address)?;
+        let file = std::fs::read(self.kept_file(address)?).ok()?;
+        let note = format!(" {why}, so this is the copy kept on this computer.");
+        Some(self.read(address, &file, &note))
+    }
+
+    fn read(&mut self, address: &str, file: &[u8], note: &str) -> Result<FetchedPage, String> {
         let link = ClipLink::parse(address).ok_or("This is not a clip link")?;
         let publisher = *link.address.log_key().ok_or("This is not a clip link")?;
         let remembered = self.remembered(&publisher)?;
@@ -174,7 +246,7 @@ impl SeenClips {
             body.push_str(&format!("Clipped from {}\n\n", plain(source)));
         }
         body.push_str(&format!(
-            "This {} is unchanged since key {} signed it.{newer}\n\n---\n\n{}",
+            "This {} is unchanged since key {} signed it.{newer}{note}\n\n---\n\n{}",
             live.as_ref().map_or(opened.kind.noun(), |_| "invitation"),
             blake3::Hash::from_bytes(publisher).to_hex(),
             live.as_ref().map_or(opened.markdown, LiveLink::page)

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { people } from "../../../../scenarios/people_harness.mjs";
@@ -37,6 +38,22 @@ async function add(expected) {
   await until(`"${expected}"`, async () => (await status()).startsWith(expected), 30_000)
     .catch(async (error) => { throw new Error(`${error.message}; it said: ${await status()}`); });
   return status();
+}
+
+/** Holds words as the page menu would, then signs them. Answers the clip's link and its file. */
+async function sign(words) {
+  const picked = { id: randomUUID(), url: "https://garden.example/compost", title: "Compost", text: words };
+  await browser.evaluate(graph, `(async () => {
+    const services = "graphshell.smolweb.services.v1";
+    const page = ${JSON.stringify(`share_page = "${test.base}/open.html"\n`)};
+    if (!localStorage.getItem(services).startsWith("share_page")) {
+      localStorage.setItem(services, page + localStorage.getItem(services));
+    }
+    HTMLAnchorElement.prototype.click = function () { globalThis.savedFile = [this.download, this.href]; };
+    await (globalThis.browser ?? chrome).storage.session.set({ "graphshell.page.words.v1": ${JSON.stringify(picked)} });
+  })()`);
+  await until("the words to be shown", () => browser.evaluate(graph,
+    `!document.querySelector("#words-bar").hidden && document.querySelector("#words-text").textContent === ${JSON.stringify(words)}`));
 }
 
 /** A friend shares one folder with the person at this browser and another with only themselves. */
@@ -93,11 +110,41 @@ try {
   check(true, "a link for this person opens through this computer");
   await shot("05-unlocked");
 
+  await sign("Mind the bins, *weekly*.\nTurn the heap.");
+  await shot("06-words");
+  await browser.evaluate(graph, `document.querySelector("#words-sign").click()`);
+  await shows(browser, graph, "Turn the heap.");
+  await until("the words to be put away", () => browser.evaluate(graph, `document.querySelector("#words-bar").hidden`));
+  if (!(await browser.evaluate(graph, TEXT)).includes("Signed by this computer")) await click(browser, graph, "Inspector");
+  await shows(browser, graph, "Signed by this computer");
+  await click(browser, graph, "Save its file");
+  const [file, bytes] = await until("the clip's file", () => browser.evaluate(graph, `(async () => {
+    if (!globalThis.savedFile) return null;
+    const [name, url] = globalThis.savedFile;
+    return [name, [...new Uint8Array(await (await fetch(url)).arrayBuffer())]];
+  })()`));
+  await shot("07-signed");
+  writeFileSync(join(test.site, file), Buffer.from(bytes));
+  const signed = (await browser.evaluate(graph, TEXT)).match(/knot:\/\/[^\s]+/)?.[0];
+  check(signed, "words from a page are signed by this computer and kept", signed);
+  await test.run("open-signed", "signed_clip_open.scn", { CLIP_LINK: `${test.base}/open.html#${signed}` });
+  check(true, "Turnstone opens the signed words from their link");
+
   identity.stop();
+  await sign("Nobody signs this.");
+  await browser.evaluate(graph, `document.querySelector("#words-sign").click()`);
+  const said = await until("the reason beside the words", () => browser.evaluate(graph, `(() => {
+    const note = document.querySelector("#words-note").textContent;
+    return note.startsWith("Not signed: ") && !document.querySelector("#words-bar").hidden
+      && !document.querySelector("#words-sign").disabled && note;
+  })()`));
+  check(said.includes("is not running"), "with the service stopped the words stay, with the reason beside them", said);
+  await shot("08-unsigned");
+  await browser.evaluate(graph, `document.querySelector("#words-drop").click()`);
   await enter(browser, graph, `${address}?again`, "Read here");
   await shows(browser, graph, "this computer");
   receipt.stopped = await browser.evaluate(graph, TEXT);
-  await shot("06-stopped");
+  await shot("09-stopped");
   receipt.result = receipt.checks.every((entry) => entry.ok) ? "pass" : "fail";
 } catch (error) {
   receipt.failure = String(error.stack);

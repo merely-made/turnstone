@@ -20,6 +20,16 @@
       </div>
     </section>
 
+    <section id="words-bar" class="extension-bar" role="region" aria-labelledby="words-title" hidden>
+      <p><strong id="words-title">Sign these words?</strong> From <span id="words-from"></span></p>
+      <blockquote id="words-text" tabindex="0"></blockquote>
+      <p id="words-note" role="status"></p>
+      <div class="button-row">
+        <button id="words-sign" type="button">Sign and keep</button>
+        <button id="words-drop" type="button">Discard</button>
+      </div>
+    </section>
+
     <div class="extension-bar handover">
       <p id="handover-results" role="status" hidden></p>
       <button id="handover-dismiss" type="button" hidden>Dismiss</button>
@@ -80,6 +90,10 @@
       <p>Signed clips open from the web link someone gave you, or from a <code>knot://</code> address. The link's own
         site is asked first, then each clip host listed below, and each one asked sees which clip you want. Every clip
         is checked here before it is shown.</p>
+      <p>To sign a clip of your own, select words on a web page and choose <strong>Sign these words as a clip</strong>
+        from the menu there. To share it, save its file from the clip's details and put that file on your site. Add
+        <code>share_page = "https://your.site/clips/"</code> as the first line of the list below, with your own
+        folder, and links you copy will point there.</p>
       <p id="smolweb-status" role="status"></p>
       <label for="smolweb-services">Gateways and clip hosts are tried in this order</label>
       <textarea id="smolweb-services" rows="12" spellcheck="false"></textarea>

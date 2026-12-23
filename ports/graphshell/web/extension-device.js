@@ -1,5 +1,6 @@
 const HOST = "org.mere.graphshell";
 const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
+const SIGN_WAIT_MS = 30_000;
 const MISSING = "this computer's Mere service is not running or is not set up for this browser";
 
 function encode(bytes) {
@@ -40,7 +41,12 @@ export function unlockThroughDevice(lock, maxBytes, signal, api = browserApi()) 
   return converse({ type: "unlock_link", id: 1, lock: encode(lock) }, maxBytes, signal, api);
 }
 
-function converse(question, maxBytes, signal, api) {
+/** Asks this computer to sign one clip. The answer is JSON bytes: the clip's address and its file. */
+export function signThroughDevice(clip, maxBytes, signal, api = browserApi(), waitMs = SIGN_WAIT_MS) {
+  return converse({ type: "sign_clip", id: 1, clip: JSON.parse(clip) }, maxBytes, signal, api, waitMs);
+}
+
+function converse(question, maxBytes, signal, api, waitMs = 0) {
   return new Promise((resolve, reject) => {
     if (!api?.runtime?.connectNative) {
       reject(new Error("this page cannot reach the computer it runs on"));
@@ -55,9 +61,11 @@ function converse(question, maxBytes, signal, api) {
     let size = 0;
     let connected = false;
     let ended = false;
+    let timer = null;
     const end = (settle, value) => {
       if (ended) return;
       ended = true;
+      clearTimeout(timer);
       signal?.removeEventListener("abort", stop);
       port.disconnect();
       settle(value);
@@ -65,6 +73,7 @@ function converse(question, maxBytes, signal, api) {
     const fail = (problem) => end(reject, new Error(problem));
     const stop = () => fail("the read was stopped");
     signal?.addEventListener("abort", stop);
+    if (waitMs) timer = setTimeout(() => fail("this computer took too long to answer"), waitMs);
     port.onDisconnect.addListener(() => {
       void api.runtime.lastError;
       fail(connected ? "the connection to this computer closed" : MISSING);
@@ -105,8 +114,16 @@ function converse(question, maxBytes, signal, api) {
           else end(resolve, key);
           break;
         }
+        case "signed_clip": {
+          const { address, file } = message;
+          const answer = new TextEncoder().encode(JSON.stringify({ address, file }));
+          if (answer.length > maxBytes) fail("the answer is over the size limit");
+          else end(resolve, answer);
+          break;
+        }
         case "page_unread":
         case "link_locked":
+        case "clip_unsigned":
           fail(message.problem);
           break;
         default:
@@ -119,4 +136,5 @@ function converse(question, maxBytes, signal, api) {
 globalThis.graphshellDevice = {
   read: (request, maxBytes, signal) => readThroughDevice(JSON.parse(request), maxBytes, signal),
   unlock: (lock, maxBytes, signal) => unlockThroughDevice(lock, maxBytes, signal),
+  sign: (clip, maxBytes, signal) => signThroughDevice(clip, maxBytes, signal),
 };

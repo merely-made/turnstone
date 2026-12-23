@@ -9,7 +9,7 @@ settle 60
 act Toggle live content
 settle 60
 assert content-live
-drag 807 262 1012 262
+drag 1137 262 1326 262
 act Open Inspector pane
 settle 10
 scroll 2400 1200 4000

@@ -126,6 +126,14 @@ pub(super) async fn read_through_device(
     Ok(Reply::Bytes { status: 200, bytes })
 }
 
+pub(super) async fn sign_through_device(
+    clip: &str,
+    max_bytes: usize,
+    signal: &web_sys::AbortSignal,
+) -> Result<Vec<u8>, String> {
+    ask_device("sign", [&clip.into(), &(max_bytes as f64).into(), signal]).await
+}
+
 pub(super) async fn unlock_through_device(
     lock: Vec<u8>,
     signal: web_sys::AbortSignal,

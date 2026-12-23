@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { reachDevice, readThroughDevice, unlockThroughDevice } from "../extension-device.js";
+import { reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice } from "../extension-device.js";
 import { withDevice } from "../extension-smolweb.js";
 
 function listeners() {
@@ -96,6 +96,32 @@ for (const [answer, expected] of [
 ]) {
   const { api, port } = computer(admitted((_, port) => port.onMessage.send(answer)));
   await assert.rejects(unlockThroughDevice(new Uint8Array(1), 32, undefined, api), expected);
+  assert.equal(port.closed, 1);
+}
+
+{
+  const clip = { version: 1, source_url: "https://garden.example/", knot_body: "Mind the bins.\n" };
+  const signed = { address: "knot://key/clip", file: base64("file") };
+  const { api, port, sent } = computer(admitted((message) => {
+    port.onMessage.send({ type: "signed_clip", id: message.id, ...signed });
+  }));
+  const answer = await signThroughDevice(JSON.stringify(clip), 1000, undefined, api);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(answer)), signed);
+  assert.deepEqual(sent[1], { type: "sign_clip", id: 1, clip });
+  assert.equal(port.closed, 1);
+  await assert.rejects(signThroughDevice(JSON.stringify(clip), 10, undefined, api), /over the size limit/);
+}
+
+{
+  const { api } = computer(admitted((_, port) => {
+    port.onMessage.send({ type: "clip_unsigned", id: 1, problem: "your vault is locked" });
+  }));
+  await assert.rejects(signThroughDevice("{}", 1000, undefined, api), /^Error: your vault is locked$/);
+}
+
+{
+  const { api, port } = computer(admitted(() => {}));
+  await assert.rejects(signThroughDevice("{}", 1000, undefined, api, 20), /took too long/);
   assert.equal(port.closed, 1);
 }
 

@@ -291,3 +291,66 @@ fn a_shared_folder_is_kept_as_one_page_and_can_be_forgotten() {
     assert!(pollster::block_on(forgot).unwrap());
     assert!(host.graph().get_node_by_id(id).is_none());
 }
+
+fn picked(text: &str) -> Words {
+    Words {
+        id: "1".into(),
+        url: ESSAY.into(),
+        title: "Compost".into(),
+        text: text.into(),
+    }
+}
+
+fn answered(clip: &ClipPayloadV1) -> Vec<u8> {
+    let key = SigningKey::from_bytes(&[3; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let body = clip_body(clip, "turnstone companion", 7).unwrap();
+    let operations = [EditionWriter::new(key).append(&body).unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let file = pack_clip(&operations, &clip.encode().unwrap()).unwrap();
+    serde_json::to_vec(&serde_json::json!({
+        "address": clip_address(public, chain.head().id).to_string(),
+        "file": base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(file),
+    }))
+    .unwrap()
+}
+
+#[test]
+fn picked_words_keep_their_marks_as_words() {
+    let clip = picked("  # Bins\n\n![x](https://track.example) *now*\n2. Turn_it\n")
+        .clip()
+        .unwrap();
+    assert_eq!(
+        clip.knot_body,
+        format!(
+            "\\# Bins\n\n\\!\\[x\\](https://track.example) \\*now\\*\n\n2\\. Turn\\_it\n\n\
+             [Source](<{ESSAY}>)\n"
+        )
+    );
+    assert!(picked(" \n ").clip().is_err());
+    assert!(picked(&"a".repeat(200 * 1024)).clip().is_err());
+    let mut local = picked("Bins.");
+    local.url = "file:///c:/notes.html".into();
+    assert!(local.clip().is_err());
+}
+
+#[test]
+fn a_clip_signed_here_is_kept_with_its_file_and_a_swapped_one_is_refused() {
+    let (mut host, store) = host();
+    let clip = picked("Mind the bins.").clip().unwrap();
+    let read = signed_here(&clip, &answered(&clip), Some(PAGE.into())).unwrap();
+    let id = pollster::block_on(keep_clip(&mut host, &store, &read, PERSONA, 9_000)).unwrap();
+    let link = shareable(host.graph(), id).unwrap();
+    assert!(link.starts_with(&format!("{PAGE}#knot://")));
+    let lines = clip_origin(host.graph(), id).unwrap().lines();
+    assert!(lines.iter().any(|line| line.starts_with("Signed by this computer")));
+    let (name, file) = pollster::block_on(kept_file(&store, &link)).unwrap();
+    assert_eq!(ClipLink::parse(&link).unwrap().file_name().unwrap(), name);
+    assert_eq!(file, read.file);
+
+    let other = picked("Forget the bins.").clip().unwrap();
+    assert_eq!(
+        signed_here(&clip, &answered(&other), None).unwrap_err(),
+        "this computer signed something else"
+    );
+}

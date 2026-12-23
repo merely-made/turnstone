@@ -152,5 +152,5 @@ export async function people({ binary, djinn, custodian, pagePath, outPath }) {
     for (const { child } of started.reverse()) child.kill();
     server.close();
   };
-  return { site, asked, endpoint, startIdentity, run, until, stop };
+  return { base, site, asked, endpoint, startIdentity, run, until, stop };
 }

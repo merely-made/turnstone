@@ -4,6 +4,9 @@
   const QUEUE_KEY = "graphshell.page.queue.v1";
   const STATE_KEY = "graphshell.page.state.v1";
   const SOURCE_KEY = "graphshell.page.source.v1";
+  const SIGN_ID = "graphshell.words.sign";
+  const WORDS_KEY = "graphshell.page.words.v1";
+  const WORDS_CHARS = 100_000;
   const SITES_KEY = "graphshell.page.sites.v1";
   const MOST_SITES = 200;
   const WATCH = { quiet_ms: 2_000, least_ms: 30_000 };
@@ -14,6 +17,8 @@
     changed: "The page changed while it was being read. Try again.",
     full: "Too many pages are waiting. Open Turnstone Companion so they can be saved.",
     empty: "The page had nothing to keep.",
+    no_words: "No words were picked.",
+    long_words: "That is too much text for one clip. Pick fewer words.",
   };
 
   function createPageWorker({ api, policy, mutate, announce, now }) {
@@ -38,11 +43,11 @@
       }
     }
 
-    async function outcome(tabId, ok, message) {
+    async function outcome(tabId, ok, message, refused = ok ? 0 : 1) {
       await mutate(async () => {
         const { state } = await stored();
         await api.storage.local.set({
-          [STATE_KEY]: { ...state, refused: state.refused + (ok ? 0 : 1),
+          [STATE_KEY]: { ...state, refused: state.refused + refused,
             last: { ok, message, at_ms: now() } },
         });
       });
@@ -148,6 +153,28 @@
       return (await api.storage.session.get([SOURCE_KEY]))[SOURCE_KEY] ?? null;
     }
 
+    /** Holds the words picked on a page until the person signs or discards them. */
+    async function pickWords(info, tab) {
+      const { keep } = await keepAddress();
+      const url = tab.incognito ? null : keep((info.frameId && info.frameUrl) || tab.url);
+      if (!url) return outcome(tab.id, false, tab.incognito ? REFUSED.private : REFUSED.address, 0);
+      const read = await api.scripting.executeScript({
+        target: { tabId: tab.id, frameIds: [info.frameId ?? 0] }, func: () => String(getSelection()),
+      }).catch(() => null);
+      const text = (String(read?.[0]?.result ?? "").trim() || String(info.selectionText ?? "")).trim();
+      if (!text) return outcome(tab.id, false, REFUSED.no_words, 0);
+      if (text.length > WORDS_CHARS) return outcome(tab.id, false, REFUSED.long_words, 0);
+      await api.storage.session.set({
+        [WORDS_KEY]: { id: crypto.randomUUID(), url, title: String(tab.title ?? "").slice(0, 200), text },
+      });
+      return { ok: true };
+    }
+
+    async function pickedWords() {
+      if (!api.storage.session) return null;
+      return (await api.storage.session.get([WORDS_KEY]))[WORDS_KEY] ?? null;
+    }
+
     async function policyChanged(before, after) {
       if (!capture.stricter(before, after)) return;
       const { queue, state } = await stored();
@@ -163,7 +190,7 @@
         const { queue, state } = await stored();
         const from = await source();
         const site = capture.siteOf(from?.url);
-        return { queued: queue.length, state, sites: await sites(),
+        return { queued: queue.length, state, sites: await sites(), words: await pickedWords(),
           source: from ? { title: from.title, url: from.url, site, access: site && capture.siteAccess(site) } : null };
       }
       if (message.type === "page.follow") {
@@ -176,6 +203,10 @@
         const access = capture.siteOf(message.site) && capture.siteAccess(message.site);
         const shared = held.some((site) => capture.siteAccess(site).origins[0] === access?.origins[0]);
         return { sites: held, unused: shared ? null : access };
+      }
+      if (message.type === "page.words.drop") {
+        if ((await pickedWords())?.id === message.id) await api.storage.session.remove([WORDS_KEY]);
+        return { dropped: true };
       }
       if (message.type === "page.capture") {
         const from = await source();
@@ -225,10 +256,19 @@
           id: MENU_ID, title: "Keep this page's links", contexts: ["page", "action"],
           documentUrlPatterns: ["http://*/*", "https://*/*"],
         }, () => void api.runtime.lastError);
+        if (!api.storage.session) return;
+        api.contextMenus?.create({
+          id: SIGN_ID, title: "Sign these words as a clip", contexts: ["selection"],
+          documentUrlPatterns: ["http://*/*", "https://*/*"],
+        }, () => void api.runtime.lastError);
       });
       api.contextMenus?.onClicked.addListener((info, tab) => {
-        if (info.menuItemId !== MENU_ID || !tab) return;
+        if (![MENU_ID, SIGN_ID].includes(info.menuItemId) || !tab) return;
         if (!tab.incognito) openPanel(tab);
+        if (info.menuItemId === SIGN_ID) {
+          pickWords(info, tab).catch((error) => console.error("Graphshell picked words", error));
+          return;
+        }
         rememberSource(tab).catch((error) => console.error("Graphshell page source", error));
         captureTab(tab).catch((error) => console.error("Graphshell page links", error));
       });

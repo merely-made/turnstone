@@ -3,6 +3,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use graphshell::follower_edit::{Reply, Request};
+use graphshell::signed_clip::Words;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
@@ -11,6 +12,9 @@ const SUBMIT_EVENT: &str = "graphshell-edit-submit";
 const REPLY_EVENT: &str = "graphshell-edit-reply";
 const ADMIT_EVENT: &str = "graphshell-edit-admit";
 const ADMITTED_EVENT: &str = "graphshell-edit-admitted";
+const WORDS_EVENT: &str = "graphshell-sign-words";
+const WORDS_KEPT_EVENT: &str = "graphshell-words-kept";
+const WORDS_UNSIGNED_EVENT: &str = "graphshell-words-unsigned";
 pub(crate) const MAX_WAITING: usize = 16;
 
 pub(crate) type Wake = Rc<RefCell<Option<cambium_rootstock::HostWake>>>;
@@ -84,6 +88,21 @@ pub(crate) fn listen_for_replies(wake: Wake) -> Result<(Inbox<Reply>, Listener),
 
 pub(crate) fn listen_for_requests(wake: Wake) -> Result<(Inbox<Request>, Listener), String> {
     listen(ADMIT_EVENT, wake, Request::parse)
+}
+
+pub(crate) fn listen_for_words(wake: Wake) -> Result<(Inbox<Words>, Listener), String> {
+    listen(WORDS_EVENT, wake, |json| {
+        serde_json::from_str(json).map_err(|error| error.to_string())
+    })
+}
+
+pub(crate) fn announce_words_kept(id: &str) -> Result<(), String> {
+    announce(WORDS_KEPT_EVENT, id)
+}
+
+pub(crate) fn announce_words_unsigned(id: &str, problem: &str) -> Result<(), String> {
+    let told = serde_json::json!({ "id": id, "problem": problem });
+    announce(WORDS_UNSIGNED_EVENT, &told.to_string())
 }
 
 fn announce(name: &str, json: &str) -> Result<(), String> {

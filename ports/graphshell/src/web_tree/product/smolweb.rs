@@ -16,7 +16,10 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 mod asking;
-use asking::{fetch, fetch_clip, read_through_device, unlock_through_device};
+mod signing;
+use asking::{
+    fetch, fetch_clip, read_through_device, sign_through_device, unlock_through_device,
+};
 
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
 const BUNDLED: &str = include_str!("../../../web/extension/smolweb-services.toml");
@@ -40,7 +43,7 @@ struct Asking {
     request: FetchRequestId,
     plan: Option<ReadPlan>,
     address: String,
-    gateway: String,
+    doing: String,
     from: Option<Uuid>,
     abort: web_sys::AbortController,
     timer: Option<(i32, Closure<dyn FnMut()>)>,
@@ -78,6 +81,7 @@ pub(super) struct Smolweb {
     opened: Option<Uuid>,
     notice: Notice,
     last_gateway: Option<String>,
+    signing: signing::Signing,
 }
 
 impl Smolweb {
@@ -90,6 +94,8 @@ impl Smolweb {
         self.asking = None;
         self.waiting_to_keep = None;
         self.notice = Notice::None;
+        self.signing
+            .failed("something else was asked for before this was done");
     }
 }
 
@@ -171,11 +177,12 @@ impl SavedProduct {
         };
         let request = next_fetch_request_id();
         self.smolweb.load.begin(request);
+        let host = (sources.first()).map_or("no host", |from| from.name.as_str());
         self.smolweb.asking = Some(Asking {
             request,
             plan: None,
-            address: format!("a signed {}", noun(&link)),
-            gateway: (sources.first()).map_or_else(|| "no host".into(), |from| from.name.clone()),
+            address: link.address.to_string(),
+            doing: format!("Reading a signed {} through {host}…", noun(&link)),
             from: None,
             abort: abort.clone(),
             timer: None,
@@ -206,6 +213,7 @@ impl SavedProduct {
     }
 
     pub(in crate::web_tree) fn stop_smolweb(&mut self) {
+        self.smolweb.signing.failed("you stopped it");
         self.smolweb.quiet();
         self.smolweb.notice = Notice::Message("Stopped.".into());
     }
@@ -282,8 +290,8 @@ impl SavedProduct {
                 self.smolweb.asking = Some(Asking {
                     request,
                     plan: Some(plan),
+                    doing: format!("Reading {address} through {}…", gateway.name),
                     address,
-                    gateway: gateway.name,
                     from,
                     abort,
                     timer: timer.map(|timer| (timer, expire)),
@@ -376,7 +384,11 @@ impl SavedProduct {
                         Ok(read) => {
                             self.smolweb.waiting_to_keep = Some(Arrived::Clip(Box::new(read)));
                         },
-                        Err(problem) => self.smolweb.notice = Notice::Message(problem),
+                        Err(problem) => {
+                            if !self.smolweb.signing.failed(&problem) {
+                                self.smolweb.notice = Notice::Message(problem);
+                            }
+                        },
                     }
                     changed = true;
                     continue;
@@ -404,6 +416,7 @@ impl SavedProduct {
         };
         self.saving = true;
         self.smolweb.keeping = true;
+        self.smolweb.signing.keep();
         self.save_state = "saving";
         self.status = "Saving the page…".into();
         let (completed, clip_member) = (self.completed.clone(), self.clip_member.clone());
@@ -434,6 +447,7 @@ impl SavedProduct {
         if !std::mem::take(&mut self.smolweb.keeping) {
             return;
         }
+        self.smolweb.signing.kept(result.err());
         match result {
             Ok(member) => self.smolweb.opened = Some(member),
             Err(error) => {
@@ -450,11 +464,7 @@ pub(in crate::web_tree) fn status(page: &TreePage) -> Option<Child> {
             el(
                 "div",
                 (
-                    el(
-                        "p",
-                        format!("Reading {} through {}…", asking.address, asking.gateway),
-                    )
-                    .attr("role", "status"),
+                    el("p", asking.doing.clone()).attr("role", "status"),
                     button("Stop", |page: &mut TreePage, _| {
                         if let Some(product) = &mut page.product {
                             product.stop_smolweb();
@@ -482,12 +492,14 @@ pub(in crate::web_tree) fn status(page: &TreePage) -> Option<Child> {
 }
 
 pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child {
+    let mut clip = None;
     let found = page.product.as_ref().and_then(|product| {
         let graph = product.source_graph().ok()?;
         read_route(graph, member)
             .map(|route| ("How this page was read", route.lines()))
             .or_else(|| {
                 let origin = clip_origin(graph, member)?;
+                clip = Some(graph.get_node_by_id(member)?.1.url().to_owned());
                 let heading = if origin.folder {
                     "Signed folder"
                 } else {
@@ -506,6 +518,13 @@ pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child
             (
                 el("h3", heading),
                 el("ul", lines).attr("aria-label", heading),
+                clip.map(|address| {
+                    button("Save its file", move |page: &mut TreePage, _| {
+                        if let Some(product) = &mut page.product {
+                            product.save_clip_file(address.clone());
+                        }
+                    })
+                }),
             ),
         )
         .attr("class", "smolweb-route"),

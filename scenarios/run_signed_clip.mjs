@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { people } from "./people_harness.mjs";
 
@@ -19,12 +19,19 @@ const shareGarden = { TURNSTONE_SCENARIO_SHARE_FOLDER: garden };
 try {
   await startIdentity();
   await run("share", "signed_clip_share.scn", {}, "");
+  const [note] = readdirSync(join(outPath, "share", "notes"));
+  const clipped = readFileSync(join(outPath, "share", "notes", note), "utf8");
+  if (!clipped.includes("Mind the bins") || clipped.includes("weekly")) throw new Error(`the clip holds ${clipped}`);
   const link = readFileSync(join(site, "link.txt"), "utf8");
   const [file] = readdirSync(site).filter((name) => name.endsWith(".drop"));
   asked.length = 0;
-  await run("open", "signed_clip_open.scn", { CLIP_LINK: link });
+  const reader = join(outPath, "reader");
+  mkdirSync(reader);
+  await run("open", "signed_clip_open.scn", { CLIP_LINK: link, TURNSTONE_ROOT: reader });
   if (asked.some((name) => name !== file)) throw new Error(`opening asked for ${asked}`);
   const bytes = readFileSync(join(site, file));
+  rmSync(join(site, file));
+  await run("open-gone", "signed_clip_open.scn", { CLIP_LINK: link, TURNSTONE_ROOT: reader });
   bytes[bytes.length - 3] ^= 1;
   writeFileSync(join(site, file), bytes);
   await run("refused", "signed_clip_refused.scn", { CLIP_LINK: link });

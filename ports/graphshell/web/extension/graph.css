@@ -46,6 +46,18 @@
 }
 
 .extension-bar p { margin: 0; }
+#words-bar { max-width: min(640px, calc(100vw - 48px)); }
+#words-bar button { white-space: nowrap; width: max-content; }
+#words-text {
+  border-left: 3px solid var(--gs-app-edge, var(--tabard-color-border-strong, #41616b));
+  flex-basis: 100%;
+  margin: 0;
+  max-height: 25vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding-left: 10px;
+  white-space: pre-line;
+}
 .extension-bar[hidden], .handover:has(#handover-results[hidden]) { display: none; }
 #handover-results {
   max-height: 35vh;
