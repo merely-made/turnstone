@@ -11,6 +11,8 @@ pub enum Origin {
     Scope(crate::scope_navigation::ScopePlace<GraphId, Uuid>),
     Relationship(crate::relationship_navigation::RelationshipTarget),
     Inline(Uuid),
+    /// A page named by the open connection answer.
+    Route,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
@@ -103,7 +105,7 @@ impl App {
             && match &target.origin {
                 Origin::Relationship(relation) => self.valid_relationship(relation.clone()),
                 Origin::Inline(source) => runtime.canvas.graph().get_node_by_id(*source).is_some(),
-                Origin::Node => true,
+                Origin::Node | Origin::Route => true,
                 Origin::Scope(_) | Origin::Forme { .. } => unreachable!(),
             }
     }
@@ -324,6 +326,7 @@ impl App {
                     .map(|passage| passage.chars().take(420).collect());
                 let context = match &target.origin {
                     Origin::Node => "Selected object · Document".into(),
+                    Origin::Route => "On this route · Document".into(),
                     Origin::Forme { .. } => unreachable!(),
                     Origin::Scope(place) => format!("Scope below · {}", place.level.label()),
                     Origin::Inline(source) => format!(

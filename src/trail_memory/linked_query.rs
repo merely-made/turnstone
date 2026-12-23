@@ -11,12 +11,13 @@ use std::{collections::BTreeMap, path::Path};
 use turnstone_ontology::{AdmittedSource, RecordIndex, selected_profile};
 use uuid::Uuid;
 
+mod bind;
 mod resident;
 #[cfg(test)]
 mod tests;
 
 const CATALOG: &str = "linked-queries.json";
-#[derive(serde::Serialize, serde::Deserialize, Default)]
+#[derive(Clone, serde::Serialize, serde::Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Catalog {
     bindings: BTreeMap<String, Key>,
@@ -80,8 +81,8 @@ fn execute(
         v.check_scope(&scope, profile)?;
     }
     let stored = pollster::block_on(vault.get(CATALOG)).map_err(|e| e.to_string())?;
-    let mut catalog: Catalog = match stored {
-        Some(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
+    let catalog: Catalog = match &stored {
+        Some(bytes) => serde_json::from_slice(bytes).map_err(|e| e.to_string())?,
         None => Catalog::default(),
     };
     if matches!(request.operation, Operation::Catalog) {
@@ -99,40 +100,52 @@ fn execute(
         _ => request.view.clone().ok_or("Choose a saved query first.")?,
     };
     view.check_scope(&scope, profile)?;
-    let bindings = &mut catalog.bindings;
     let admissions = &request.stamp.context.admissions;
-    if let Operation::Bind(keys) = &request.operation {
-        let mut chosen = std::collections::BTreeSet::new();
-        for key in keys {
-            let admission = admissions
-                .iter()
-                .find(|a| a.key == *key && a.error.is_none() && a.key.is_sealed())
-                .ok_or("A selected capture is unavailable.")?;
-            let id = linked_queries::source_id(admission);
-            if !view.sources.contains(&id) || !chosen.insert(id.clone()) {
-                return Err(
-                    "Choose one current revision for each selected source in this query.".into(),
-                );
-            }
-            bindings.insert(id, key.clone());
+    if let Operation::Create(keys)
+    | Operation::ProposeBind(keys)
+    | Operation::ApplyBind { keys, .. } = &request.operation
+    {
+        let revision = bind::revision(stored.as_deref());
+        let proposed = bind::Bind {
+            scope: &scope,
+            profile,
+            admissions,
+            view: &view,
+            keys,
+        };
+        let read = |admission: &Admission| index(admission, store, custody);
+        let (mut outcome, next) = proposed.propose(&catalog, revision.clone(), read, &current)?;
+        current()?;
+        let apply = match &request.operation {
+            Operation::ApplyBind { expected, .. } => {
+                if *expected != revision {
+                    outcome.message = "The saved queries changed after this preview, so nothing was applied. This is the new result.".into();
+                }
+                *expected == revision
+            },
+            Operation::Create(_) => {
+                let new = !catalog.views.contains_key(&view.name);
+                new && outcome
+                    .proposal
+                    .as_ref()
+                    .is_some_and(|p| p.reach.is_empty())
+            },
+            _ => false,
+        };
+        if apply {
+            let bytes = serde_json::to_vec(&next).map_err(|e| e.to_string())?;
+            pollster::block_on(vault.put(CATALOG, &bytes)).map_err(|e| e.to_string())?;
+            outcome.proposal = None;
+            outcome.active = Some(view.clone());
         }
-        if chosen.is_empty() {
-            return Err("Choose a retained revision first.".into());
-        }
+        return Ok(outcome);
     }
     let mut sources = BTreeMap::new();
     let mut targets = BTreeMap::new();
     let mut issues = Vec::new();
     for id in &view.sources {
         current()?;
-        let Some(admission) = bindings.get(id).and_then(|key| {
-            admissions.iter().find(|a| {
-                a.error.is_none()
-                    && a.key == *key
-                    && a.key.is_sealed()
-                    && linked_queries::source_id(a) == *id
-            })
-        }) else {
+        let Some(admission) = admitted(admissions, &catalog.bindings, id) else {
             continue;
         };
         match index(admission, store, custody) {
@@ -149,24 +162,6 @@ fn execute(
             .map(|(revision, index)| AdmittedSource { revision, index })
     })?;
     current()?;
-    if let Operation::Bind(keys) = &request.operation {
-        if keys
-            .iter()
-            .any(|key| !sources.keys().any(|id| bindings.get(id) == Some(key)))
-        {
-            return Err(issues
-                .pop()
-                .unwrap_or_else(|| "Cannot bind an unavailable revision.".into()));
-        }
-        if let Some(existing) = catalog.views.get(&view.name)
-            && existing != &view
-        {
-            return Err("A different query already uses this name. Choose another name.".into());
-        }
-        catalog.views.insert(view.name.clone(), view.clone());
-        let bytes = serde_json::to_vec(&catalog).map_err(|e| e.to_string())?;
-        pollster::block_on(vault.put(CATALOG, &bytes)).map_err(|e| e.to_string())?;
-    }
     let mut outcome = Outcome {
         rows,
         issues,
@@ -194,6 +189,20 @@ fn execute(
         resident::prepare(&mut outcome, request, &view, &sources, bridge)?;
     }
     Ok(outcome)
+}
+
+fn admitted<'a>(
+    admissions: &'a [Admission],
+    bindings: &BTreeMap<String, Key>,
+    id: &str,
+) -> Option<&'a Admission> {
+    let key = bindings.get(id)?;
+    admissions.iter().find(|a| {
+        a.error.is_none()
+            && a.key == *key
+            && a.key.is_sealed()
+            && linked_queries::source_id(a) == id
+    })
 }
 
 fn index(

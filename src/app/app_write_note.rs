@@ -67,6 +67,7 @@ impl App {
             effects.extend(crate::behaviors::drain(self));
         }
         effects.extend(self.invalidate_saved_readers());
+        self.refresh_connection();
         self.sync_research_context();
         effects.extend(self.invalidate_research_search());
         effects.extend(self.invalidate_research_clip_readers());
@@ -183,6 +184,7 @@ impl App {
             Action::CancelAuthentication { request } => self.cancel_authentication(request),
             Action::Scope(command) => self.scope_command(command),
             Action::FocusCard(command) => self.focus_card_command(command),
+            Action::ShowConnection(command) => self.connection_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),

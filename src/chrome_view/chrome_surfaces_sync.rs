@@ -263,6 +263,7 @@ impl ChromeSurfaces {
                 },
             }
         });
+        let asked = self.runner.state().connection.panel.is_some();
         self.runner.update(|state| {
             if open
                 || decision.is_some()
@@ -273,6 +274,7 @@ impl ChromeSurfaces {
                 state.documents_start = 0;
             }
             state.focus_cards = app.focus_card_views();
+            state.connection.sync(app.connection_panel());
             for fields in state.forme_fields.values_mut() {
                 fields.retain(|entry| {
                     app.pane_content(entry.pane) == Some(&crate::panes::PaneContent::Orrery)
@@ -401,7 +403,10 @@ impl ChromeSurfaces {
             if state.inline_address && state.windows.first().is_some_and(|win| toolbar::Row::new(state, win).collapsed) {
                 state.inline_address = false;
             }
+            let visible = context_cards_visible(state);
+            state.connection.settle_focus(visible);
         });
+        self.settle_connection(asked);
         self.card_leaves = sprigging::LeafRegistry::new();
         for card in &self.runner.state().focus_cards {
             if let Some(swatch) = &card.swatch {
@@ -481,11 +486,13 @@ impl ChromeSurfaces {
         };
         let sheet = crate::ui::chrome_sheet(&self.appearance);
         let scale = self.window_scale(slot);
+        let ring = self.connection_ring().filter(|_| slot == 0);
         let dom = self.dom.borrow();
         let Some(layout) = self.layouts.get_mut(slot) else {
             return netrender::Scene::new(w, h);
         };
         layout.set_scale(scale);
+        layout.set_focus_ring(ring);
         layout.scene_with_leaves(
             &dom,
             root,

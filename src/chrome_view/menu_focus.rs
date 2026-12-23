@@ -59,6 +59,12 @@ impl ChromeSurfaces {
             .into_iter()
             .find(|(row, _)| reveal && *row == selected)
             .map(|(_, control)| control);
+        self.hold_element(menu, offset, control);
+    }
+
+    /// Keeps a scrolling part of the chrome where it was, or moves it just far
+    /// enough to show `control`.
+    pub(super) fn hold_element(&mut self, owner: NodeId, offset: f32, control: Option<NodeId>) {
         self.absorb_dom_mutations();
         let Some(root) = self.runner.window_root(self.projections[0]) else {
             return;
@@ -68,7 +74,7 @@ impl ChromeSurfaces {
         let dom = self.dom.borrow();
         let layout = &mut self.layouts[0];
         layout.set_scale(scale);
-        layout.hold_element(&dom, root, &sheet, menu, offset, control);
+        layout.hold_element(&dom, root, &sheet, owner, offset, control);
     }
 
     pub(super) fn note_menu_opener(&mut self, had_menu: bool) {

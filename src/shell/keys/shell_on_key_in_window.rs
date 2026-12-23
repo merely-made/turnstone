@@ -1,6 +1,45 @@
 use super::*;
 
 impl Shell {
+    /// Keys for the open connection answer. Escape closes a peek over it first.
+    fn deliver_connection_key(&mut self, key: &WinitKey, peeking: bool) -> bool {
+        use WinitNamedKey as Named;
+        if self.ctrl || self.alt {
+            return false;
+        }
+        match key {
+            WinitKey::Named(Named::Escape) if peeking => return false,
+            WinitKey::Named(Named::Escape) => {
+                self.act(Action::ShowConnection(
+                    crate::connection_answer::Command::Card(
+                        graphshell_host::connection_answer::ConnectionCommand::Done,
+                    ),
+                ));
+                return true;
+            },
+            WinitKey::Named(
+                Named::Tab
+                | Named::Enter
+                | Named::ArrowUp
+                | Named::ArrowDown
+                | Named::ArrowLeft
+                | Named::ArrowRight
+                | Named::Home
+                | Named::End,
+            ) => {},
+            WinitKey::Character(text) if text.as_str() == " " => {},
+            _ => return false,
+        }
+        let Some(event) = self.cambium_key(key) else {
+            return false;
+        };
+        for intent in self.chrome.connection_key(event) {
+            super::super::input::dispatch_primary_chrome_press(self, Some(intent));
+        }
+        self.request_redraw();
+        true
+    }
+
     pub(in super::super) fn on_key_in_window(
         &mut self,
         slot: usize,
@@ -19,6 +58,12 @@ impl Shell {
                 .peek
                 .as_ref()
                 .is_some_and(|t| self.app.valid_focus_card(t));
+        if slot == 0
+            && self.chrome.connection_has_keys()
+            && self.deliver_connection_key(key, peek_keys)
+        {
+            return;
+        }
         if peek_keys && matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
             self.act(Action::FocusCard(crate::focus_card::Command::DismissPeek));
             return;

@@ -42,6 +42,7 @@ pub enum InspectorIntent {
         viewer: Option<String>,
     },
     PeekLinkedPage(crate::focus_card::Target),
+    ShowConnection(crate::connection_answer::Command),
 }
 
 struct InspectorState {
@@ -59,6 +60,7 @@ struct InspectorState {
     sections: Vec<InspectorSection>,
     linked_pages: Option<Vec<LinkedPage>>,
     linked_pages_start: usize,
+    connection_question: Option<crate::connection_answer::Command>,
     member: Option<uuid::Uuid>,
     radio: RadioGroup,
     viewer_options: Vec<crate::inspector_controls::ViewerOption>,

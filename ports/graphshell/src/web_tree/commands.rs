@@ -62,6 +62,10 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
             .map(|pane| pane.history_open),
     });
     #[cfg(feature = "product")]
+    if super::connection::has_pair(page) {
+        set.register(super::connection::selected_command());
+    }
+    #[cfg(feature = "product")]
     if super::instrument::enabled(page) && super::focus_card::has_forme(page) {
         set.register(Command::new(
             "forme:peek",
@@ -241,6 +245,12 @@ pub(super) fn run(page: &mut TreePage, id: &str) {
     };
     if let Some(reason) = &command.disabled_reason {
         page.commands.last = reason.clone();
+        return;
+    }
+    #[cfg(feature = "product")]
+    if id == super::connection::SHOW_SELECTED {
+        close(page);
+        super::connection::show_selected(page);
         return;
     }
     #[cfg(feature = "product")]

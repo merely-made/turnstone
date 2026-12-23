@@ -189,9 +189,12 @@ pub(super) fn append_window_navigation(
         );
 
         if context_cards_visible(state) {
+            let width = (360.0 * zoom).min((win.w - 24.0).max(0.0));
             let cards = state
-                .focus_cards
-                .iter()
+                .connection
+                .view(width)
+                .into_iter()
+                .chain(state.focus_cards.iter()
                 .map(|card| {
                     let related = card
                         .related
@@ -268,9 +271,8 @@ pub(super) fn append_window_navigation(
                             })
                         },
                     )
-                })
+                }))
                 .collect::<Vec<_>>();
-            let width = (360.0 * zoom).min((win.w - 24.0).max(0.0));
             children.push(Box::new(on_click(el::<_,ChromeState,ChromeIntent>("div",cards)
                 .attr("class","focus-card-deck chrome-focus-cards")
                 .attr("style",format!("position:absolute;transform:translate({}px,{}px);width:{width}px;max-height:{}px;overflow-y:auto;",(win.w-width-12.0).max(0.0),title_height+12.0,(win.h-title_height-status_height-24.0).max(0.0))), |_: &mut ChromeState,_|ChromeIntent::MenuChanged)));

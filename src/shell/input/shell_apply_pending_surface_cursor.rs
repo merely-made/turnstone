@@ -103,7 +103,11 @@ impl Shell {
                 self.request_redraw();
             }
             if let Some(request) = self.app.graph_pane_take_context_request(pane) {
-                if let Some(member) = request.node {
+                let selected = self.app.graph_views.selected_members(pane);
+                if let Some(member) = request
+                    .node
+                    .filter(|member| !selected.is_some_and(|held| held.contains(member)))
+                {
                     self.app.graph_pane_select_member(pane, member);
                 }
                 self.act(Action::OmnibarOpenAt {

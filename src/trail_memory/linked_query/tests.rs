@@ -62,6 +62,21 @@ fn capture(
     )
 }
 
+fn catalog_file(dir: &Path) -> PathBuf {
+    let mut waiting = vec![dir.join("linked-queries")];
+    while let Some(next) = waiting.pop() {
+        for entry in fs::read_dir(next).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                waiting.push(path);
+            } else {
+                return path;
+            }
+        }
+    }
+    panic!("no catalog was written");
+}
+
 #[test]
 fn linked_query_reopens_and_rebinds_only_disclosed_revision() {
     let root = tempfile::tempdir().unwrap();
@@ -134,7 +149,7 @@ fn linked_query_reopens_and_rebinds_only_disclosed_revision() {
         profile,
     )
     .unwrap();
-    let bind = Operation::Bind(vec![a.key.clone(), b.key.clone()]);
+    let bind = Operation::Create(vec![a.key.clone(), b.key.clone()]);
     let execute = |view: &turnstone_ontology::SavedView, op, store: &FjallStore| {
         let job = Request {
             token: Uuid::new_v4(),
@@ -248,7 +263,61 @@ fn linked_query_reopens_and_rebinds_only_disclosed_revision() {
         )
         .unwrap();
     }
-    let changed = execute(&reopened, Operation::Bind(vec![newer.key.clone()]), &store).unwrap();
+    let held = || fs::read(catalog_file(&dir)).unwrap();
+    let propose = Operation::ProposeBind(vec![newer.key.clone()]);
+    let apply = |proposal: &linked_queries::Proposal| Operation::ApplyBind {
+        keys: proposal.keys.clone(),
+        expected: proposal.catalog.clone(),
+    };
+    let before = held();
+    let first_look = execute(&reopened, propose.clone(), &store).unwrap();
+    assert_eq!(held(), before, "a proposal writes nothing");
+    let old = first_look.proposal.as_deref().unwrap();
+    assert_eq!((old.change.before(), old.change.after()), (2, 2));
+    assert_eq!(old.change.kept[0].1.subject, "urn:edition:second");
+    assert_eq!(old.change.removed[0].1.subject, "urn:edition:first");
+    assert_eq!(old.change.added[0].1.subject, "urn:edition:new");
+    assert_eq!(old.reach, []);
+    assert_eq!(old.editions[0].target.key, newer.key);
+    assert!(first_look.active.is_none());
+
+    let sibling = turnstone_ontology::SavedView::new(
+        "What the first page cites".into(),
+        view.scope.clone(),
+        vec![ids[0].clone()],
+        turnstone_ontology::ViewQuery::Incoming {
+            record: TARGET.into(),
+        },
+        profile,
+    )
+    .unwrap();
+    let made = execute(&sibling, Operation::Create(vec![a.key.clone()]), &store).unwrap();
+    assert!(made.proposal.is_none() && made.active.is_some());
+    let with_sibling = held();
+    assert_ne!(with_sibling, before);
+    let refused = execute(&reopened, apply(old), &store).unwrap();
+    assert_eq!(held(), with_sibling, "an older catalog is refused");
+    assert!(refused.message.contains("nothing was applied"));
+    let proposal = refused.proposal.as_deref().unwrap();
+    assert_eq!(proposal.reach[0].view, sibling.name);
+    let reach = proposal.reach[0].change.as_ref().unwrap();
+    assert_eq!((reach.added.len(), reach.removed.len()), (1, 1));
+
+    let mut third = sibling.clone();
+    third.name = "Another reader of the first page".into();
+    let shared = Operation::Create(vec![newer.key.clone()]);
+    let asks = execute(&third, shared, &store).unwrap();
+    assert_eq!(asks.proposal.unwrap().reach.len(), 2);
+    assert_eq!(
+        held(),
+        with_sibling,
+        "a new query that changes others asks first"
+    );
+
+    let changed = execute(&reopened, apply(proposal), &store).unwrap();
+    assert_ne!(held(), with_sibling);
+    assert_eq!(changed.rows, refused.rows, "applied as previewed");
+    assert!(changed.proposal.is_none());
     assert_eq!(changed.rows[0].statements[0].subject, "urn:edition:new");
     assert_ne!(changed.rows[0].revision.as_deref(), Some(revision.as_str()));
     assert!(execute(&reopened, open, &store).is_err());

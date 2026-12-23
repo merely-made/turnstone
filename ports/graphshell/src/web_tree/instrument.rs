@@ -8,6 +8,7 @@ use cambium::{
 pub(super) struct State {
     pub brand: Option<String>,
     pub cards: super::focus_card::State,
+    pub connection: super::connection::State,
     pub panes_open: bool,
     pub graph_controls: bool,
     pub document_controls: bool,
@@ -19,6 +20,12 @@ pub(super) struct State {
 }
 
 pub(super) const SHEET: &str = r#"
+/* The browser renderer refuses a rounded shadow, and the whole frame with it. */
+.radio.selected .radio-indicator { box-shadow:none; }
+/* Genet paints neither outline nor :focus-visible here. */
+.connection-answer .radio, .connection-answer .shell-control, .connection-page, .connection-more { border:2px solid transparent; }
+.connection-page, .connection-more { margin:0 -2px; }
+.connection-answer .radio:focus, .connection-answer .shell-control:focus, .connection-page:focus, .connection-more:focus { border-color:currentColor; }
 .tree-instrument .workspace-app-identity { flex-wrap:wrap; }
 .tree-instrument .scope-overmap { padding:24px; background:var(--workspace-surface); height:100%; }
 .tree-instrument .scope-overmap h2 { font-size:16px; font-weight:500; margin:0 0 16px; }
@@ -230,7 +237,7 @@ pub(super) fn app_header(page: &TreePage) -> Option<Child> {
                 && !(page.instrument.panes_open
                     || page.instrument.navigation.open
                     || page.instrument.location.open)
-                && super::focus_card::dismiss(page)
+                && (super::focus_card::dismiss(page) || super::connection::dismiss(page))
             {
                 key.prevent_default();
                 key.stop_propagation();

@@ -1,0 +1,41 @@
+resize 1280 752
+settle 30
+key escape
+act New session
+settle 8
+open mere://tide-tables
+settle 10
+open mere://drift-survey
+settle 10
+open mere://harbour-log
+settle 10
+open mere://field-notes
+settle 90
+act id:view:fit
+settle 20
+assert snap connection-state == closed
+act Open Inspector pane
+settle 30
+click surface:inspector role:button How is this connected to…
+settle 20
+assert snap connection-state == choosing
+assert snap connection-keys == true
+capture 01_choosing
+click surface:chrome role:button tide-tables
+settle 20
+assert snap connection-state == answered
+capture 02_answer
+key down
+settle 10
+capture 03_second_route
+key tab
+key enter
+settle 20
+capture 04_peek
+key escape
+settle 5
+key escape
+settle 10
+assert snap connection-state == closed
+capture 05_closed
+log connection answer captured

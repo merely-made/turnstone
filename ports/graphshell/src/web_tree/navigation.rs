@@ -49,6 +49,7 @@ pub(super) fn popup(page: &TreePage) -> Option<Child> {
         el("p", "Document connections").attr("class", "workspace-related-heading"),
     )];
     if same {
+        children.push(super::connection::control(page));
         children.extend(shell_paged_list(
             RELATIONSHIPS_NOUN,
             NO_RELATIONSHIPS,
@@ -87,7 +88,7 @@ pub(super) fn popup(page: &TreePage) -> Option<Child> {
 }
 
 pub(super) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> ProbeSnapshot {
-    super::focus_card::fields(page,snapshot)
+    super::connection::fields(page, super::focus_card::fields(page, snapshot))
         .with_field("relationship-count", rows(page).len().to_string())
         .with_field(
             "relationship-open",
