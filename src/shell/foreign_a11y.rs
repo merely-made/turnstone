@@ -25,7 +25,7 @@ impl Shell {
 
     pub(super) fn resync_surface_accessibility(&mut self, node: uuid::Uuid) {
         self.retire_surface_semantics(node);
-        self.push_a11y_tree();
+        self.refresh_a11y_tree();
         self.activate_surface_accessibility(node, true);
     }
 

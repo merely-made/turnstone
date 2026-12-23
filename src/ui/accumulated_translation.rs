@@ -2,37 +2,24 @@ use super::*;
 
 pub(super) fn accumulated_translation<D>(
     dom: &D,
-    snapshot: &LiverySnapshot<D::NodeId>,
-    target: D::NodeId,
+    snapshot: &LiverySnapshot,
+    node: DomNodeId,
 ) -> (f32, f32)
 where
-    D: LayoutDom,
-    D::NodeId: Copy + Eq + Hash,
+    D: LayoutDom<NodeId = DomNodeId>,
 {
-    fn find<D>(
-        dom: &D,
-        snapshot: &LiverySnapshot<D::NodeId>,
-        node: D::NodeId,
-        target: D::NodeId,
-        inherited: (f32, f32),
-    ) -> Option<(f32, f32)>
+    fn from_root<D>(dom: &D, snapshot: &LiverySnapshot, node: DomNodeId) -> Option<(f32, f32)>
     where
-        D: LayoutDom,
-        D::NodeId: Copy + Eq + Hash,
+        D: LayoutDom<NodeId = DomNodeId>,
     {
         #[cfg(test)]
         super::projection_work_tests::geometry_visit();
         let own = node_transform_translation(snapshot, node);
-        let translated = (inherited.0 + own.0, inherited.1 + own.1);
-        if node == target {
-            return Some(translated);
+        if node == dom.document() {
+            return Some(own);
         }
-        for child in dom.dom_children(node) {
-            if let Some(found) = find(dom, snapshot, child, target, translated) {
-                return Some(found);
-            }
-        }
-        None
+        let inherited = from_root(dom, snapshot, dom.parent(node)?)?;
+        Some((inherited.0 + own.0, inherited.1 + own.1))
     }
-    find(dom, snapshot, dom.document(), target, (0.0, 0.0)).unwrap_or_default()
+    from_root(dom, snapshot, node).unwrap_or_default()
 }

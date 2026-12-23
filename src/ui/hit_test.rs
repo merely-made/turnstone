@@ -8,6 +8,7 @@ pub(crate) fn hit_test(
     x: f32,
     y: f32,
 ) -> Option<DomNodeId> {
-    let snapshot = build_livery_snapshot(dom, sheet, w, h, TextSystem::new());
+    let dom = &cambium_rootstock::WindowDom::document(dom);
+    let snapshot = LiverySnapshot::new(dom, sheet, (w, h));
     snapshot_hit_test(dom, &snapshot, x, y, &HashMap::new(), (0.0, 0.0), (w, h))
 }

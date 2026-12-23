@@ -12,28 +12,25 @@ pub(crate) fn count_paint_calls<R>(work: impl FnOnce() -> R) -> (R, usize) {
     (result, PAINT_CALLS.with(std::cell::Cell::get))
 }
 
-pub(super) fn paint_snapshot<D>(
-    dom: &D,
-    snapshot: &mut LiverySnapshot<D::NodeId>,
+pub(super) fn paint_snapshot(
+    dom: &cambium_rootstock::WindowDom<'_>,
+    snapshot: &mut LiverySnapshot,
     w: u32,
     h: u32,
-    element_scroll: &HashMap<D::NodeId, (f32, f32)>,
+    element_scroll: &HashMap<DomNodeId, (f32, f32)>,
     viewport_scroll: (f32, f32),
-) -> LiveryPaintList
-where
-    D: LayoutDom,
-    D::NodeId: Copy + Eq + Hash,
-{
+) -> LiveryPaintList {
     #[cfg(test)]
     PAINT_CALLS.with(|count| count.set(count.get() + 1));
     let started = std::time::Instant::now();
+    let planes = snapshot.paint_planes();
     let painted = emit_paint_list_with_text_system_scrolled_with_images(
         dom,
-        &snapshot.styles,
-        &snapshot.fragments,
+        planes.styles,
+        planes.fragments,
         DeviceIntSize::new(w as i32, h as i32),
         0,
-        &mut snapshot.text,
+        planes.text,
         element_scroll,
         &HashMap::new(),
     )

@@ -421,7 +421,11 @@ impl Shell {
             },
             Step::Press(x, y) => self.deliver_press(*x, *y, MouseButton::Left),
             Step::Release(x, y) => self.deliver_release(*x, *y, MouseButton::Left),
-            Step::Move(x, y) => self.deliver_move(*x, *y),
+            Step::Move(x, y) => {
+                self.point_at(0, (*x, *y));
+                self.deliver_move(*x, *y);
+                self.deliver_hover(*x, *y);
+            },
             Step::Touch(id, phase, x, y, pressure) => {
                 self.deliver_touch_contact(*id, *phase, *x, *y, *pressure, None)
             },

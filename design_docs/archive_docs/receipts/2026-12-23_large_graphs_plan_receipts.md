@@ -233,6 +233,10 @@ With the Overview open and nothing touched for 12 frames, four of the seven runs
 laid nothing out. In the other three the pages were still settling, and it was
 laid out 3, 6 and 8 times.
 
+Two steps are missing from this table: selecting another page beside the Roster, and
+with three panes open. The script asked for them while the Roster had the focus, and
+nothing was selected.
+
 ### The Overview drawn as one picture
 
 - The same script, map, machine and window. Release build of `2b3e3fc7` with the
@@ -249,6 +253,79 @@ laid out 3, 6 and 8 times.
 At rest nothing was laid out in any of the three. The accessibility tree took
 about 5 ms a frame with the Overview open, the same as with other panes. The other
 panes cost what they did in the table above.
+
+### Layouts kept between changes
+
+- The same map, machine and window. The script was corrected first: it fits the map
+  with `act id:view:fit`, drags it back to where it was, and clicks the map before it
+  selects a page beside the Roster.
+- "Before" is `1eace8d1`, "after" the same with this plan's changes to layout.
+- Four runs of each, in turns, load 4 to 8. Every run ended with `RESULT ok`.
+- Style and layout for one step, in milliseconds, in the fastest of the four.
+
+| Pane | Step | Layouts | Elements | Before | After |
+|---|---|---|---|---|---|
+| Map alone | select another page | 1 | 256 | 33.2 | 4.7 |
+| Map alone | resize the window | 2 | 256 | 41.1 | 23.1 |
+| Address bar | open | 1 | 248 | 31.1 | 3.6 |
+| Address bar | type a letter | 1 | 262 | 39.5 | 6.0 |
+| Address bar | move through suggestions | 1 | 262 | 32.0 | 3.4 |
+| Address bar | close | 1 | 256 | 31.6 | 4.9 |
+| Roster | open | 5 | 280 | 140.5 | 55.8 |
+| Roster | scroll rows | 1.2 | 294 | 37.4 | 8.5 |
+| Roster | select another page | 1 | 256 | 33.7 | 5.0 |
+| Roster | move the divider | 2 | 294 | 74.3 | 55.0 |
+| Roster | show Links | 2 | 357 | 53.0 | 44.0 |
+| Roster | show Table | 2 | 291 | 51.3 | 38.6 |
+| Roster | show Nodes | 1 | 294 | 33.7 | 33.6 |
+| Roster | close | 3 | 256 | 66.7 | 13.7 |
+| Inspect | open | 4 | 284 | 111.8 | 46.4 |
+| Inspect | select another page | 2 | 290 | 60.5 | 14.7 |
+| Inspect | close | 3 | 256 | 67.3 | 13.3 |
+| Overview | open | 3 | 107 | 45.1 | 26.9 |
+| Overview | select another page | 2 | 256 | 56.4 | 11.6 |
+| Overview | close | 2 | 14 | 25.6 | 6.7 |
+| Settings | open | 4 | 485 | 142.0 | 90.9 |
+| Settings | scroll | 0.2 | 485 | 8.8 | 0.5 |
+| Settings | select another page | 1 | 256 | 37.4 | 4.7 |
+| Settings | close | 3 | 256 | 75.5 | 18.6 |
+| Arrange | open | 4 | 1058 | 210.3 | 177.0 |
+| Arrange | select another page | 1 | 256 | 38.6 | 4.3 |
+| Arrange | close | 3 | 256 | 68.1 | 26.1 |
+| Memory | open | 4 | 256 | 77.9 | 16.8 |
+| Memory | select another page | 1 | 256 | 37.8 | 4.4 |
+| Memory | close | 3 | 256 | 66.9 | 9.0 |
+| Tabs | open | 2 | 264 | 56.5 | 7.6 |
+| Tabs | close | 2 | 256 | 58.5 | 6.8 |
+| Search | open | 1 | 248 | 35.1 | 4.9 |
+| Search | type a letter | 1 | 262 | 36.9 | 3.9 |
+| Search | close | 1 | 256 | 38.8 | 6.3 |
+| Three together | open | 13 | 548 | 435.7 | 253.7 |
+| Three together | resize the window | 3 | 488 | 125.8 | 93.4 |
+
+The accessibility tree took 3.3 to 8.5 ms a frame before and nothing after, because
+nothing read it. The paint list took 0.6 to 1.0 ms a frame in both. Moving the
+pointer laid nothing out in either.
+
+### What is under the pointer
+
+- One question to a pane, old search against new. Release build on the M4 iMac, load
+  about 20. Both gave the same answer at every point tried.
+
+| Elements | Before | After |
+|---|---|---|
+| 242 | 2.25 | 0.31 |
+| 1,002 | 46.7 | 1.27 |
+| 4,002 | 1,056 | 6.58 |
+
+### A screen reader that arrives late
+
+- T-PC, a desktop without a screen, a message bus and an accessibility bus of its
+  own, a map of 40 pages.
+- Until something listened, the tree was built 0 times in 340 updates. After
+  `org.a11y.Status` was switched on, every update built it.
+- A client of AT-SPI then listed 36 controls with the map alone, and 157 once
+  Settings had opened.
 
 ## Companion at 500 pages, 2026-12-23
 

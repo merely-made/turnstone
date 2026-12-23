@@ -1498,7 +1498,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/accumulated_translation.rs`
 - `src/ui/ancestor_scroll.rs`
 - `src/ui/append_scrollbars.rs`
-- `src/ui/build_livery_snapshot.rs`
 - `src/ui/cambium_sheet.rs`
 - `src/ui/cambium_shell_sheet.rs`
 - `src/ui/card_bottom_margin.rs`
@@ -1521,7 +1520,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/hit_test.rs`
 - `src/ui/hit_test_scrolled.rs`
 - `src/ui/ime_cursor_area_at.rs`
-- `src/ui/impl_d_layout_dom_layout.rs`
 - `src/ui/impl_default_for_pane_scroll.rs`
 - `src/ui/impl_default_for_retained_layout.rs`
 - `src/ui/impl_default_for_retained_subtree_layout.rs`
@@ -1529,6 +1527,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/impl_std_fmt_debug_for_omnibar.rs`
 - `src/ui/intersect_rect.rs`
 - `src/ui/livery_paint_list.rs`
+- `src/ui/livery_snapshot.rs`
 - `src/ui/logical_size.rs`
 - `src/ui/max_node_matches.rs`
 - `src/ui/micron_form_prompt.rs`
@@ -1569,7 +1568,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/snapshot_node_rect.rs`
 - `src/ui/snapshot_visible_rect.rs`
 - `src/ui/subtree_node_rect.rs`
-- `src/ui/subtree_view_a_d_new.rs`
 - `src/ui/suggestion.rs`
 - `src/ui/tests.rs`
 - `src/ui/themed_sheet.rs`

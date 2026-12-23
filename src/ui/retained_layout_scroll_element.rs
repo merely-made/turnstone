@@ -60,11 +60,11 @@ impl RetainedLayout {
         let Some(snapshot) = self.snapshot.as_ref() else {
             return false;
         };
-        let Some(fragment) = snapshot.fragments.get(node) else {
+        let Some(fragment) = snapshot.fragments().get(node) else {
             return false;
         };
         let subtree = cambium_rootstock::WindowDom::new(dom, node);
-        let extent = content_extent(&subtree, &snapshot.fragments);
+        let extent = content_extent(&subtree, snapshot.fragments());
         let max = (extent.1 - fragment.y - fragment.height).max(0.0);
         if max <= 0.0 {
             return false;

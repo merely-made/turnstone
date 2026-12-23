@@ -29,20 +29,18 @@ pub(super) fn chrome_card_row_metrics(
     let root = dom.document();
     dom.append_child(root, card.node);
     let row = dom.all_with_class(root, "omni-row")[0];
-    let snapshot = build_livery_snapshot(
-        &*dom,
+    let snapshot = LiverySnapshot::new(
+        &cambium_rootstock::WindowDom::document(&dom),
         &chrome_sheet(appearance),
-        CARD_W as u32,
-        16_384,
-        TextSystem::new(),
+        (CARD_W as u32, 16_384),
     );
     let row_height = snapshot
-        .fragments
+        .fragments()
         .get(row)
         .expect("chrome row is laid out")
         .height;
     let card_height = snapshot
-        .fragments
+        .fragments()
         .get(card.node)
         .expect("chrome card is laid out")
         .height;

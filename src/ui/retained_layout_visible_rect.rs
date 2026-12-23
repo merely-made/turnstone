@@ -19,7 +19,7 @@ impl RetainedLayout {
                 );
                 (
                     snapshot
-                        .fragments
+                        .fragments()
                         .inline_box_fragments(node)
                         .unwrap_or_default(),
                     offset,
@@ -66,14 +66,14 @@ impl RetainedLayout {
             return layout.text_caret_at(dom, node, x + ox, y + oy);
         }
         self.snapshot.as_ref()?;
-        let sheet = self.sheet.clone();
+        let sheet = self.sheet();
         self.ensure(dom, &sheet, self.size.0, self.size.1);
         let (x, y) = (x / self.scale, y / self.scale);
         let snapshot = self.snapshot.as_ref()?;
         let translated = accumulated_translation(dom, snapshot, node);
         let scroll = ancestor_scroll(dom, node, &self.element_scroll);
         let own_scroll = self.element_scroll.get(&node).copied().unwrap_or_default();
-        let (text_node, offset) = snapshot.fragments.text_position_at_point(
+        let (text_node, offset) = snapshot.fragments().text_position_at_point(
             x - translated.0 + scroll.0 + own_scroll.0 + self.viewport_scroll.0,
             y - translated.1 + scroll.1 + own_scroll.1 + self.viewport_scroll.1,
         )?;
@@ -115,58 +115,34 @@ impl RetainedLayout {
         true
     }
 
-    pub(crate) fn ensure(&mut self, dom: &mut ScriptedDom, sheet: &str, w: u32, h: u32) {
-        let (base, pending) = dom.pending_mutations();
-        let end = base + pending.len() as u64;
-        let missed = self.mutation_cursor < base;
-        let start = self
-            .mutation_cursor
-            .saturating_sub(base)
-            .min(pending.len() as u64) as usize;
-        let mutations = &pending[start..];
-        let structural = mutations
-            .iter()
-            .any(|m| !matches!(m, layout_dom_api::DomMutation::AttributeChanged { .. }))
-            || missed;
-        let resized = self.size != (w, h) || self.laid_at != self.scale;
-        let resheeted = self.sheet != sheet;
-        if self.snapshot.is_some() && mutations.is_empty() && !missed && !resized && !resheeted {
-            return;
-        }
-        let full_rebuild = self.snapshot.is_none() || structural || resized || resheeted;
-        tracing::debug!(
-            structural,
-            mutations = mutations.len(),
-            resized,
-            resheeted,
-            full_rebuild,
-            "pane Livery layout refreshed"
-        );
-        if full_rebuild {
-            self.rebuilds = self.rebuilds.saturating_add(1);
-        }
-        let text = self
-            .snapshot
-            .take()
-            .map_or_else(TextSystem::new, |snapshot| snapshot.text);
+    pub(crate) fn ensure(&mut self, dom: &mut ScriptedDom, sheet: &str, w: u32, h: u32) -> bool {
         let scoped =
             cambium_rootstock::WindowDom::new(dom, self.root.unwrap_or_else(|| dom.document()));
-        let (lw, lh) = logical_size((w, h), self.scale);
-        self.replace_snapshot(Some(build_livery_snapshot(&scoped, sheet, lw, lh, text)));
-        self.mutation_cursor = end;
+        let size = logical_size((w, h), self.scale);
+        let refresh =
+            LiverySnapshot::refresh(&mut self.snapshot, &mut self.changes, &scoped, sheet, size);
+        let resized = self.size != (w, h) || self.laid_at != self.scale;
+        if refresh == Refresh::Unchanged && !resized {
+            return self.follow_pointer(&scoped);
+        }
+        if refresh == Refresh::StartedOver {
+            self.rebuilds = self.rebuilds.saturating_add(1);
+        }
+        self.drop_drawings();
         self.size = (w, h);
         self.laid_at = self.scale;
-        self.sheet = sheet.to_string();
         let extent = self
             .snapshot
             .as_ref()
             .expect("a refreshed snapshot is live")
-            .content_extent;
-        self.viewport_scroll = clamp_scroll(self.viewport_scroll, extent, (lw, lh));
+            .content_extent();
+        self.viewport_scroll = clamp_scroll(self.viewport_scroll, extent, size);
+        self.pointer.unsettle();
+        self.follow_pointer(&scoped);
         if self.root.is_none() {
-            let mut observed = Vec::new();
-            dom.drain_mutations(&mut observed);
+            dom.drain_mutations(&mut Vec::new());
         }
+        true
     }
 
     pub fn scene(
@@ -213,6 +189,7 @@ impl RetainedLayout {
         );
         plist.splice_host_leaf_slots(|key| self.inline_leaves.get(&key).cloned(), |_| None);
         self.splice_text_paint(&scoped, &mut plist);
+        self.draw_focus_ring(&scoped, &mut plist);
         composite_resources(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
@@ -228,7 +205,7 @@ impl RetainedLayout {
         };
 
         let highlight = self.focus_highlight.and_then(|node| {
-            let fragment = self.snapshot.as_ref()?.fragments.get(node)?;
+            let fragment = self.snapshot.as_ref()?.fragments().get(node)?;
             let bounds = LayoutRect::from_origin_and_size(
                 LayoutPoint::new(fragment.x, fragment.y),
                 LayoutSize::new(fragment.width, fragment.height),
@@ -349,9 +326,9 @@ impl RetainedLayout {
             let root = self.inline_scroll_root.unwrap_or(owner);
             let mut offset = (scroll.offset.0 / scale, scroll.offset.1 / scale);
             if let Some(snapshot) = &layout.snapshot {
-                if let Some(fragment) = snapshot.fragments.get(owner) {
+                if let Some(fragment) = snapshot.fragments().get(owner) {
                     let scoped = cambium_rootstock::WindowDom::new(dom, owner);
-                    let extent = content_extent(&scoped, &snapshot.fragments);
+                    let extent = content_extent(&scoped, snapshot.fragments());
                     let viewport = (
                         fragment.width.round().max(1.0) as u32,
                         fragment.height.round().max(1.0) as u32,
@@ -384,7 +361,7 @@ impl RetainedLayout {
         let snapshot = self.snapshot.as_mut().expect("ensure leaves a snapshot");
         self.viewport_scroll = clamp_scroll(
             (scroll.offset.0 / scale, scroll.offset.1 / scale),
-            scroll.page_extent(snapshot.content_extent, (lw, lh)),
+            scroll.page_extent(snapshot.content_extent(), (lw, lh)),
             (lw, lh),
         );
         scroll.offset = (
@@ -404,7 +381,7 @@ impl RetainedLayout {
             let mut sizes = HashMap::new();
             walk_dom(&scoped, scoped.document(), &mut |node| {
                 if let (Some(key), Some(fragment)) =
-                    (custom_leaf_key(&scoped, node), snapshot.fragments.get(node))
+                    (custom_leaf_key(&scoped, node), snapshot.fragments().get(node))
                 {
                     sizes.insert(
                         key,
@@ -420,7 +397,7 @@ impl RetainedLayout {
             plist.splice_host_leaf_slots(|key| cache.get(key).map(<[_]>::to_vec), |_| None);
         }
         let (extent, offset) =
-            scroll.bar_extent(snapshot.content_extent, (lw, lh), self.viewport_scroll);
+            scroll.bar_extent(snapshot.content_extent(), (lw, lh), self.viewport_scroll);
         append_scrollbars(&mut plist, extent, (lw, lh), offset, scroll.alpha());
         self.splice_text_paint(&scoped, &mut plist);
         composite(viewport, &plist)
@@ -437,7 +414,7 @@ impl RetainedLayout {
     ) -> netrender::Scene {
         if let Some((layout, owner)) = self.inline_target() {
             let mut layout = layout.borrow_mut();
-            let sheet = layout.sheet.clone();
+            let sheet = layout.sheet();
             let (width, height) = layout.size;
             layout.ensure(dom, &sheet, width, height);
             let scoped = cambium_rootstock::WindowDom::new(dom, owner);
@@ -445,7 +422,7 @@ impl RetainedLayout {
             walk_dom(&scoped, owner, &mut |node| {
                 if let (Some(key), Some(fragment)) = (
                     custom_leaf_key(&scoped, node),
-                    layout.snapshot.as_ref().and_then(|s| s.fragments.get(node)),
+                    layout.snapshot.as_ref().and_then(|s| s.fragments().get(node)),
                 ) {
                     sizes.insert(key, (fragment.width, fragment.height));
                 }
@@ -472,7 +449,7 @@ impl RetainedLayout {
         let mut sizes = HashMap::new();
         walk_dom(&scoped, scoped.document(), &mut |node| {
             if let (Some(key), Some(fragment)) =
-                (custom_leaf_key(&*dom, node), snapshot.fragments.get(node))
+                (custom_leaf_key(&*dom, node), snapshot.fragments().get(node))
             {
                 sizes.insert(key, (fragment.width, fragment.height));
             }

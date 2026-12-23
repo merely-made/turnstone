@@ -300,11 +300,17 @@ impl Shell {
         let mut frames = self.outer_frames.borrow_mut();
         let frame = frames.get_mut(&slot).unwrap();
         frame.body_focus = focused_pane.and_then(|pane| self.renderers.inline_focus(pane));
-        frame.layout.borrow_mut().set_focus_highlight(
-            focused_pane
-                .and_then(|pane| self.renderers.roster.get(&pane))
-                .and_then(|grid| grid.focus_highlight()),
-        );
+        let highlight = focused_pane
+            .and_then(|pane| self.renderers.roster.get(&pane))
+            .and_then(|grid| grid.focus_highlight());
+        let ring = frame
+            .body_focus
+            .filter(|_| self.focus_from_keys && highlight.is_none());
+        let mut layout = frame.layout.borrow_mut();
+        layout.set_focus_highlight(highlight);
+        layout.set_focus_ring(ring);
+        layout.set_focused(frame.body_focus);
+        drop(layout);
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
         tracing::debug!(target: "turnstone::shell::render", slot,
             initial_geometry_ms = ms(plan_started - started),
@@ -319,11 +325,11 @@ impl Shell {
     pub(in super::super) fn finish_inline_frame(&mut self) {
         for frame in self.outer_frames.borrow_mut().values_mut() {
             frame.controls.observe_body_mutations();
+            frame.note_changes();
         }
         let roots = self.renderers.owner_roots();
         let mut dom = self.renderers.dom.borrow_mut();
-        let mut mutations = Vec::new();
-        dom.drain_mutations(&mut mutations);
+        dom.drain_mutations(&mut Vec::new());
         dom.collect(roots);
     }
 

@@ -15,6 +15,18 @@ impl OuterFrame {
         }
     }
 
+    pub(crate) fn note_changes(&self) {
+        self.layout
+            .borrow_mut()
+            .note_changes(&self.controls.dom.borrow());
+    }
+
+    pub(crate) fn point_at(&mut self, at: Option<(f32, f32)>) -> bool {
+        self.layout
+            .borrow_mut()
+            .point_at(&self.controls.dom.borrow(), at)
+    }
+
     pub(crate) fn set_layout_scale(&mut self, scale: f32) {
         self.scale = crate::ui::clean_scale(scale);
     }

@@ -1,10 +1,11 @@
 use super::*;
 
-pub(super) fn node_transform_translation<Id>(snapshot: &LiverySnapshot<Id>, node: Id) -> (f32, f32)
-where
-    Id: Copy + Eq + Hash,
-{
-    let (Some(style), Some(fragment)) = (snapshot.styles.get(node), snapshot.fragments.get(node))
+pub(super) fn node_transform_translation(
+    snapshot: &LiverySnapshot,
+    node: DomNodeId,
+) -> (f32, f32) {
+    let (Some(style), Some(fragment)) =
+        (snapshot.styles().get(node), snapshot.fragments().get(node))
     else {
         return (0.0, 0.0);
     };

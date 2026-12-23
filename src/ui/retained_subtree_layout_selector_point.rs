@@ -8,7 +8,7 @@ impl RetainedSubtreeLayout {
         node: DomNodeId,
     ) -> Option<NodeRect> {
         snapshot_visible_rect(
-            &SubtreeView::new(dom, root),
+            &cambium_rootstock::WindowDom::new(dom, root),
             self.snapshot.as_ref()?,
             node,
             &self.element_scroll,
@@ -24,7 +24,7 @@ impl RetainedSubtreeLayout {
         root: DomNodeId,
         node: DomNodeId,
     ) -> Option<NodeRect> {
-        let view = SubtreeView::new(dom, root);
+        let view = cambium_rootstock::WindowDom::new(dom, root);
         let snapshot = self.snapshot.as_ref()?;
         let viewport = logical_size(self.size, self.scale);
         let rect = snapshot_visible_rect(
@@ -55,8 +55,7 @@ impl RetainedSubtreeLayout {
         root: DomNodeId,
         selector: &taproot::Selector,
     ) -> Option<(f32, f32)> {
-        let (base, pending) = dom.pending_mutations();
-        if self.dirty || self.mutation_cursor != base + pending.len() as u64 {
+        if !self.changes.none_since(dom) {
             return None;
         }
         let snapshot = self.snapshot.as_ref()?;
@@ -65,14 +64,13 @@ impl RetainedSubtreeLayout {
             taproot::matching_classes(dom, selector)
         } else {
             let projection =
-                genet_render::document_a11y_projection(&scoped, &snapshot.fragments, None, 0);
+                genet_render::document_a11y_projection(&scoped, snapshot.fragments(), None, 0);
             taproot::matching_prefer_exact_with_projection(dom, selector, &projection)
         };
-        let view = SubtreeView::new(dom, root);
         let mut point = None;
         for node in nodes.into_iter().filter(|node| scoped.contains(*node)) {
             let Some((x, y, w, h)) = snapshot_visible_rect(
-                &view,
+                &scoped,
                 snapshot,
                 node,
                 &self.element_scroll,
@@ -95,13 +93,14 @@ impl RetainedSubtreeLayout {
     pub fn new() -> Self {
         Self {
             snapshot: None,
+            changes: Changes::default(),
+            pointer: Pointer::default(),
             size: (0, 0),
             scale: 1.0,
             laid_at: 1.0,
-            sheet: String::new(),
-            dirty: true,
             rebuilds: 0,
-            mutation_cursor: 0,
+            #[cfg(test)]
+            starts: 0,
             element_scroll: HashMap::new(),
             focus_ring: None,
         }
@@ -116,8 +115,15 @@ impl RetainedSubtreeLayout {
         self.rebuilds
     }
 
-    pub fn invalidate(&mut self) {
-        self.dirty = true;
+    #[cfg(test)]
+    pub fn starts(&self) -> u32 {
+        self.starts
+    }
+
+    pub(crate) fn note_changes(&mut self, dom: &ScriptedDom) {
+        if self.snapshot.is_some() {
+            self.changes.note(dom);
+        }
     }
 
     pub(super) fn ensure(
@@ -127,40 +133,37 @@ impl RetainedSubtreeLayout {
         sheet: &str,
         w: u32,
         h: u32,
-    ) {
-        let (base, pending) = dom.pending_mutations();
-        let revision = base + pending.len() as u64;
-        let resized = self.size != (w, h) || self.laid_at != self.scale;
-        let resheeted = self.sheet != sheet;
-        if self.snapshot.is_some()
-            && !self.dirty
-            && !resized
-            && !resheeted
-            && self.mutation_cursor == revision
-        {
-            return;
-        }
-        self.element_scroll.clear();
-        self.rebuilds = self.rebuilds.saturating_add(1);
-        tracing::debug!(
-            dirty = self.dirty,
-            resized,
-            resheeted,
-            rebuilds = self.rebuilds,
-            "chrome subtree layout rebuilt"
+    ) -> bool {
+        let view = cambium_rootstock::WindowDom::new(dom, root);
+        let refresh = LiverySnapshot::refresh(
+            &mut self.snapshot,
+            &mut self.changes,
+            &view,
+            sheet,
+            logical_size((w, h), self.scale),
         );
-        let text = self
-            .snapshot
-            .take()
-            .map_or_else(TextSystem::new, |snapshot| snapshot.text);
-        let view = SubtreeView::new(dom, root);
-        let (lw, lh) = logical_size((w, h), self.scale);
-        self.snapshot = Some(build_livery_snapshot(&view, sheet, lw, lh, text));
-        self.size = (w, h);
-        self.laid_at = self.scale;
-        self.sheet = sheet.to_string();
-        self.dirty = false;
-        self.mutation_cursor = revision;
+        let resized = self.size != (w, h) || self.laid_at != self.scale;
+        let laid_out = refresh != Refresh::Unchanged || resized;
+        if laid_out {
+            #[cfg(test)]
+            {
+                self.starts += u32::from(refresh == Refresh::StartedOver);
+            }
+            self.element_scroll.clear();
+            self.rebuilds = self.rebuilds.saturating_add(1);
+            self.size = (w, h);
+            self.laid_at = self.scale;
+            self.pointer.unsettle();
+        }
+        let restyled = self.pointer.follow(
+            &view,
+            self.snapshot.as_mut().expect("refresh leaves a snapshot"),
+            self.scale,
+            &self.element_scroll,
+            (0.0, 0.0),
+            logical_size(self.size, self.scale),
+        );
+        laid_out || restyled
     }
 
     pub(crate) fn visible_accessibility_nodes(
@@ -180,16 +183,15 @@ impl RetainedSubtreeLayout {
         let snapshot = self.snapshot.as_ref()?;
         let scoped = cambium_rootstock::WindowDom::new(dom, root);
         let projected =
-            genet_render::document_a11y_projection(&scoped, &snapshot.fragments, focus, 0);
+            genet_render::document_a11y_projection(&scoped, snapshot.fragments(), focus, 0);
         let (mut update, map) = RetainedLayout::lower_accessibility(dom, projected);
-        let view = SubtreeView::new(dom, root);
         let viewport = logical_size(self.size, self.scale);
         update.nodes.retain_mut(|(id, node)| {
             let Some(dom_node) = map.get(id) else {
                 return false;
             };
             let Some((x, y, w, h)) = snapshot_visible_rect(
-                &view,
+                &scoped,
                 snapshot,
                 *dom_node,
                 &self.element_scroll,
@@ -209,7 +211,7 @@ impl RetainedSubtreeLayout {
             ));
             true
         });
-        Some((update.nodes, map, self.mutation_cursor))
+        Some((update.nodes, map, self.changes.seen()))
     }
 
     pub fn scene_with_leaves(
@@ -224,13 +226,13 @@ impl RetainedSubtreeLayout {
     ) -> netrender::Scene {
         self.ensure(dom, root, sheet, w, h);
         let (lw, lh) = logical_size(self.size, self.scale);
-        let view = SubtreeView::new(dom, root);
+        let view = cambium_rootstock::WindowDom::new(dom, root);
         let snapshot = self.snapshot.as_mut().expect("ensure leaves a snapshot");
         let mut nodes = Vec::new();
         let mut sizes = HashMap::new();
         walk_dom(&view, root, &mut |node| {
             if let (Some(key), Some(fragment)) =
-                (custom_leaf_key(&view, node), snapshot.fragments.get(node))
+                (custom_leaf_key(&view, node), snapshot.fragments().get(node))
             {
                 nodes.push((node, key));
                 sizes.insert(
@@ -281,19 +283,19 @@ impl RetainedSubtreeLayout {
     fn edge(&self, node: DomNodeId, property: &str) -> f32 {
         self.snapshot
             .as_ref()
-            .and_then(|snapshot| snapshot.styles.computed_style(node, property))
+            .and_then(|snapshot| snapshot.styles().computed_style(node, property))
             .and_then(|value| value.strip_suffix("px").and_then(|v| v.parse().ok()))
             .unwrap_or_default()
     }
 
     fn scroll_limit(&self, dom: &ScriptedDom, owner: DomNodeId) -> Option<f32> {
         let snapshot = self.snapshot.as_ref()?;
-        let fragment = snapshot.fragments.get(owner)?;
+        let fragment = snapshot.fragments().get(owner)?;
         let content = dom
             .dom_children(owner)
             .map(|child| {
                 let scoped = cambium_rootstock::WindowDom::new(dom, child);
-                content_extent(&scoped, &snapshot.fragments).1
+                content_extent(&scoped, snapshot.fragments()).1
             })
             .fold(0.0, f32::max);
         let inset = self.edge(owner, "padding-bottom") + self.edge(owner, "border-bottom-width");
@@ -326,7 +328,7 @@ impl RetainedSubtreeLayout {
         let Some((target, snapshot)) = reveal.zip(self.snapshot.as_ref()) else {
             return;
         };
-        let view = SubtreeView::new(dom, root);
+        let view = cambium_rootstock::WindowDom::new(dom, root);
         let rect = |node| snapshot_node_rect(&view, snapshot, node, &self.element_scroll, (0., 0.));
         let (Some(frame), Some(row)) = (rect(owner), rect(target)) else {
             return;
@@ -354,7 +356,7 @@ impl RetainedSubtreeLayout {
         dy: f32,
     ) -> ElementScroll {
         self.ensure(dom, root, sheet, w, h);
-        let view = SubtreeView::new(dom, root);
+        let view = cambium_rootstock::WindowDom::new(dom, root);
         let snapshot = self.snapshot.as_ref().expect("layout exists");
         let Some((ox, oy, ow, oh)) = snapshot_visible_rect(
             &view,
@@ -398,7 +400,7 @@ impl RetainedSubtreeLayout {
         y: f32,
     ) -> Option<DomNodeId> {
         self.ensure(dom, root, sheet, w, h);
-        let view = SubtreeView::new(dom, root);
+        let view = cambium_rootstock::WindowDom::new(dom, root);
         snapshot_hit_test(
             &view,
             self.snapshot.as_ref().expect("ensure leaves a snapshot"),
@@ -427,11 +429,11 @@ impl RetainedSubtreeLayout {
             return Default::default();
         };
         let value = snapshot
-            .styles
+            .styles()
             .computed_style(node, "app-region")
             .or_else(|| {
                 snapshot
-                    .styles
+                    .styles()
                     .custom_properties(node)?
                     .get("--app-region")
                     .cloned()

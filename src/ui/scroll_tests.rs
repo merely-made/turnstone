@@ -52,14 +52,15 @@ fn bars_are_hidden_until_scrolled() {
 #[test]
 fn a_scrolled_pane_emits_its_bar() {
     let dom = tall_dom();
-    let mut snapshot = build_livery_snapshot(&dom, CAMBIUM_SHEET, 400, 300, TextSystem::new());
-    let plain = paint_snapshot(&dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
+    let dom = &cambium_rootstock::WindowDom::document(&dom);
+    let mut snapshot = LiverySnapshot::new(dom, CAMBIUM_SHEET, (400, 300));
+    let plain = paint_snapshot(dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
     let before = plain.commands().len();
 
-    let mut with_bar = paint_snapshot(&dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
+    let mut with_bar = paint_snapshot(dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
     append_scrollbars(
         &mut with_bar,
-        snapshot.content_extent,
+        snapshot.content_extent(),
         (400, 300),
         (0.0, 200.0),
         1.0,
@@ -71,10 +72,10 @@ fn a_scrolled_pane_emits_its_bar() {
         with_bar.commands().len(),
     );
 
-    let mut hidden = paint_snapshot(&dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
+    let mut hidden = paint_snapshot(dom, &mut snapshot, 400, 300, &HashMap::new(), (0.0, 200.0));
     append_scrollbars(
         &mut hidden,
-        snapshot.content_extent,
+        snapshot.content_extent(),
         (400, 300),
         (0.0, 200.0),
         0.0,

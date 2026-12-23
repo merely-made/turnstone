@@ -1,0 +1,63 @@
+settle 30
+key escape
+resize 1180 700
+act id:pane:settings
+settle 10
+assert pane turnstone.settings
+move-at 800 900
+settle 3
+capture 01_over_the_map
+move-at 1670 42
+settle 3
+capture 02_reload
+move-at 1798 42
+settle 3
+capture 03_pages
+move-at 1862 42
+settle 3
+capture 04_connections
+move-at 2054 42
+settle 3
+capture 05_more
+move-at 2119 42
+settle 3
+capture 06_mere
+move-at 2318 42
+settle 3
+capture 07_close
+move-at 166 22
+settle 3
+capture 08_up
+move-at 33 42
+settle 3
+capture 09_mark
+move-at 800 42
+settle 3
+capture 10_address
+move-at 60 343
+settle 3
+capture 11_rail
+move-at 1372 405
+settle 3
+capture 12_settings_button
+move-at 1400 887
+settle 3
+capture 13_settings_choice
+move-at 1587 119
+settle 3
+capture 14_tab_close
+click-at 2054 42
+settle 6
+move-at 2100 200
+settle 3
+capture 15_menu
+key escape
+settle 4
+act Open Roster pane
+settle 10
+move-at 1500 500
+settle 3
+capture 16_roster_row
+move-at 800 900
+settle 3
+capture 17_over_the_map_again

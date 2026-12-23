@@ -66,7 +66,7 @@ impl Shell {
             lens.a11y.update_window_focus(*focused);
             let window = lens.ordinal as u64 + 1;
             self.native_input_focus(window, *focused);
-            self.push_a11y_tree();
+            self.refresh_a11y_tree();
             return;
         }
         match event {
@@ -155,7 +155,7 @@ impl Shell {
                 tracing::debug!(target: "turnstone::selfdrive", window, "begin lens render");
                 let presented = self.render_lens(id);
                 tracing::debug!(target: "turnstone::selfdrive", window, presented, "finished lens render");
-                self.push_a11y_tree();
+                self.refresh_a11y_tree();
                 if presented {
                     self.scenario_pump(event_loop);
                 }

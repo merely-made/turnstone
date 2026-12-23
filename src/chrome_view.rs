@@ -181,7 +181,14 @@ pub struct ChromeSurfaces {
     connection_keys: bool,
     /// Shown from the first key, or when the card takes the focus by itself.
     connection_ring: bool,
+    focus_shown: bool,
     downloading: crate::sections::PageRead<usize>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Pointed {
+    pub(crate) covers: bool,
+    pub(crate) changed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -292,6 +299,8 @@ struct NavigationGeometry {
 #[path = "chrome_view/navigation_menu.rs"]
 mod navigation_menu;
 use navigation_menu::append_navigation_menu;
+#[path = "chrome_view/pointed.rs"]
+mod pointed;
 
 #[path = "chrome_view/retained_accessibility.rs"]
 mod retained_accessibility;

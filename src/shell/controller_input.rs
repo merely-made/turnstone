@@ -461,6 +461,7 @@ impl Shell {
             return;
         }
         self.input_window = window;
+        let held = self.chrome.focused(window as usize);
         let taken = self.deliver_surface_key(stroke.key, pressed, stroke.text);
         if !taken && !pressed && !host_editor {
             self.release_document_key(stroke);
@@ -476,6 +477,7 @@ impl Shell {
                     .unwrap_or((1, 1))
             };
             self.on_key_in_window(window as usize, size, stroke);
+            self.focus_from_keys |= self.chrome.focused(window as usize) != held;
         }
         if self.focus_in_window(window, self.app.focus) {
             self.window_focus.insert(window, self.app.focus);

@@ -19,7 +19,7 @@ impl ApplicationHandler for Shell {
         let document_due = self.document_clock.poll_due(now);
         if document_due {
             self.pump_visible_documents();
-            self.push_a11y_tree();
+            self.refresh_a11y_tree();
         }
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
@@ -74,6 +74,7 @@ impl ApplicationHandler for Shell {
         let effects = self.app.tick(crate::denizen::now_ms());
         self.run_effects(effects);
         self.reconcile_mod_pages();
+        self.follow_pointer();
         let alembic_idle = self.service_alembic_workshop(event_loop);
         #[cfg(all(feature = "scry", windows))]
         self.poll_page_media();
@@ -250,6 +251,15 @@ impl ApplicationHandler for Shell {
         window_id: WindowId,
         event: WindowEvent,
     ) {
+        if matches!(
+            event,
+            WindowEvent::PointerButton {
+                state: ElementState::Pressed,
+                ..
+            }
+        ) {
+            self.focus_from_keys = false;
+        }
         if let Some(slot) = self
             .window
             .as_ref()
@@ -260,9 +270,11 @@ impl ApplicationHandler for Shell {
                     .get(&window_id)
                     .map(|lens| lens.ordinal as u64 + 1)
             })
-            && self.deliver_native_touch(slot, &event)
         {
-            return;
+            self.note_pointer(slot, &event);
+            if self.deliver_native_touch(slot, &event) {
+                return;
+            }
         }
         #[cfg(all(feature = "weld", target_os = "macos"))]
         if matches!(
@@ -323,7 +335,7 @@ impl ApplicationHandler for Shell {
             WindowEvent::Focused(focused) => {
                 self.primary_focused = focused;
                 self.native_input_focus(0, focused);
-                self.push_a11y_tree();
+                self.refresh_a11y_tree();
             },
             WindowEvent::ThemeChanged(theme) => self.publish_system_theme(Some(theme)),
             WindowEvent::Occluded(false) => {
@@ -454,7 +466,7 @@ impl ApplicationHandler for Shell {
                 tracing::debug!(target: "turnstone::selfdrive", "begin render");
                 let presented = self.render();
                 tracing::debug!(target: "turnstone::selfdrive", "finished render; begin accessibility update");
-                self.push_a11y_tree();
+                self.refresh_a11y_tree();
                 tracing::debug!(target: "turnstone::selfdrive", "finished accessibility update; begin scenario tick");
                 if presented {
                     self.scenario_pump(event_loop);

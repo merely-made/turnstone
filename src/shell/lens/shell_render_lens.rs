@@ -206,6 +206,7 @@ impl Shell {
                     (slot, lw as f32, lh as f32),
                 ],
             );
+            self.chrome.show_focus(self.focus_from_keys);
             let scene = self.chrome.scene(slot, lw, lh);
             #[cfg(windows)]
             if let Some((bridge, window)) = self.caption_bridges.get(&id) {

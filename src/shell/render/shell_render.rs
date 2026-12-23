@@ -287,6 +287,7 @@ impl Shell {
                     self.chrome.sync_forme_fields(&self.app, 0, &surfaces);
                     let sync_elapsed = sync_started.elapsed();
                     let chrome_scene_started = std::time::Instant::now();
+                    self.chrome.show_focus(self.focus_from_keys);
                     let scene = self.chrome.scene(0, rw, rh);
                     #[cfg(windows)]
                     if let Some(window) = self.window.as_ref()

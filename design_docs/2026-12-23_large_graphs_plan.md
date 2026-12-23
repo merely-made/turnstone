@@ -93,6 +93,45 @@ so pages that move repaint a picture and lay nothing out.
 | `overview.buttons` | 64 | Most pages with a button. |
 | `overview.links` | 4096 | Most links drawn. Past it, an even sample of them is. |
 
+### The interface around the map
+
+A window holds two documents. One has its panes with their tabs and dividers, the
+other its toolbar. Each keeps one layout for as long as the window is open
+(`RetainedLayout` and `RetainedSubtreeLayout` in `src/ui.rs`).
+
+**Layout**
+
+- `LiverySnapshot` (`src/ui/livery_snapshot.rs`) holds Cambium's `OwnedLayout`, the
+  one Cambium's own hosts use. A change styles the elements its rules can reach and
+  lays out the boxes that it moved. A new window size lays everything out, and a
+  new stylesheet styles everything.
+- `Changes` (`src/ui/changes.rs`) collects what a document changed since the layout
+  last looked, leaving out what belongs to another window. A document has one log
+  for all its windows and empties it once a frame. A layout that missed a part of
+  it, or has more than 4,096 changes waiting, starts over.
+- In the library tests every kept layout is compared with a fresh one: the styles,
+  and the place of every element.
+
+**Pointer**
+
+- Livery says what is under the pointer. It follows stacking order, transforms,
+  clips and `pointer-events`.
+- `Pointer` (`src/ui/pointer.rs`) marks that element, so `:hover` rules apply in the
+  panes and the toolbar. It asks again after the pointer, a scroll position or the
+  layout changed. A style that takes its own element from under the pointer stays
+  until the pointer moves, so the two cannot alternate.
+- `Shell::follow_pointer` (`src/shell/pointer_over.rs`) does this once for each round
+  of window events, and not while a drag is going on. The panes get the pointer only
+  where the toolbar does not cover them.
+- An element is also marked as focused (`:focus`): in a pane always, in the toolbar
+  only when a key or a screen reader put the focus there.
+
+**Accessibility tree**
+
+`Shell::refresh_a11y_tree` builds the tree once something reads it: a screen reader,
+a script that has page content to look at, or `TURNSTONE_PROFILE_EAGER_A11Y`. Until
+then it only keeps the places of hosted pages up to date.
+
 ### Snapshot
 
 `observe::snapshot` asks once for layout statistics that leave out the longest
@@ -264,6 +303,9 @@ into a table with one row for each action. It needs the log of a run with
    it over 2 seconds. Drawn as one picture, it opens in 0.05 seconds, and four
    drags of the map in five lay nothing out. Tables:
    [receipts](archive_docs/receipts/2026-12-23_large_graphs_plan_receipts.md).
+    With the layout kept between changes, selecting a page takes 5 ms where it took
+    33, a letter in the address bar 6 where it took 40, and closing a pane 7 to 26
+    where it took 26 to 76.
 10. **2026-12-23.** Companion stopped for 0.15 to 0.2 seconds once in every
     measured run at 500 pages. Every 1,000 changes a session copies its graph into
     its log, and it did that in one go: it digested the whole history, wrote every
@@ -276,6 +318,17 @@ into a table with one row for each action. It needs the log of a run with
     that stays after a jump, a few frames long, the first time a view needs more
     room. Found by reading the code and in the harness; it was not seen in the
     running app.
+12. **2026-12-23.** Finding what a press landed on took 47 ms among 1,000 elements
+    and over a second among 4,000. For each element it searched the document from
+    the top to add up the moves of its parents. Livery's search takes 1.3 and 6.6 ms
+    and gave the same answer at every point tried.
+13. **2026-12-23.** The accessibility tree was built in every frame, 3 to 8 ms on
+    T-PC, also when nothing had ever read it.
+14. **2026-12-23.** No hover style ever showed in the panes or the toolbar, because
+    the pointer's place never reached their styles. The toolbar's icons carry names
+    for hover and focus, and those did not show either. Cambium had a second fault: a
+    hover style reached an element only when the pointer was on the element itself,
+    and not on the text inside it (fixed in `ef962e15`).
 
 ## Open
 
@@ -288,11 +341,15 @@ into a table with one row for each action. It needs the log of a run with
   forces on its main, went ahead on the project coordinator's word while Mark was
   away. Mark has not ruled on either. Each goes back with one change: the default of
   `gpu_map` in Mere's `ApplicationSettings`, and a revert of Seiche `e63d3ed`.
-- Laying out only what changed is on Cambium's and Genet's main, in
-  `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md`.
-  Turnstone still rebuilds a whole document after any change
-  (`RetainedLayout::ensure` in `src/ui/retained_layout_visible_rect.rs`), and does
-  so 4 or 5 times when a pane opens.
+- Some steps still lay out for longer than two frames at 1,000 pages: opening
+  Settings (91 ms), Arrange (177) or three panes at once (254), the Roster's other
+  tabs (34 to 44) and its divider (55). Styling a new element takes about 0.1 ms on
+  T-PC, a new size lays everything out, and a pane that opens is laid out 4 or 5
+  times.
+- Once a screen reader listens, the accessibility tree is built in every frame
+  again. It could rest while its inputs are unchanged.
+- The keyboard cannot reach the toolbar's buttons. `F6` is set aside for "Next
+  region" (`src/shell_services/browser_chords.rs`), and nothing answers it yet.
 - The first toolbar sync, the first address bar key and the first Roster links at
   100,000 pages take 0.1 to 0.6 seconds each.
 - Scrolling the Roster takes 9 to 12 ms a step at every size. The cause has not
@@ -327,3 +384,8 @@ into a table with one row for each action. It needs the log of a run with
   one more test failed, only in an optimised build: `offscreen_direction_...` in
   `src/current_page.rs` compared two angles exactly. It now allows the same
   tolerance as the check beside it.
+- 2026-12-23: The panes and the toolbar keep their layout between changes, show what
+  the pointer is over, and build the accessibility tree only for a reader. A ring
+  shows the control that has the keyboard's focus. The library tests pass on macOS
+  (1,831, with 15 ignored), each kept layout compared with a fresh one, on Cambium
+  `ef962e15` and Genet `a24a99b1`.

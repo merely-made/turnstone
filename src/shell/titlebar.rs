@@ -145,15 +145,7 @@ impl Shell {
             chrome.layout_scales.remove(&slot);
             self.app.set_shell_chrome_config(chrome);
         }
-        let captured = self.contributed_pointer.is_some()
-            || self.pointer_capture.is_some()
-            || self.outer_capture.is_some()
-            || super::window_input::captured_mouse(&self.content_sessions.pool).is_some()
-            || self
-                .lens_windows
-                .values()
-                .any(|lens| lens.pointer_graph.is_some());
-        if captured {
+        if self.pointer_is_captured() {
             return false;
         }
         if let WindowEvent::PointerMoved { position, .. } = event {

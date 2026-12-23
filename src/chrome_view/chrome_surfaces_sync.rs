@@ -489,12 +489,14 @@ impl ChromeSurfaces {
         let sheet = crate::ui::chrome_sheet(&self.appearance);
         let scale = self.window_scale(slot);
         let ring = self.connection_ring().filter(|_| slot == 0);
+        let focused = self.shown_focus(slot);
         let dom = self.dom.borrow();
         let Some(layout) = self.layouts.get_mut(slot) else {
             return netrender::Scene::new(w, h);
         };
         layout.set_scale(scale);
         layout.set_focus_ring(ring);
+        layout.set_focused(focused);
         layout.scene_with_leaves(
             &dom,
             root,

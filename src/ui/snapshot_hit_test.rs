@@ -2,42 +2,26 @@ use super::*;
 
 pub(super) fn snapshot_hit_test<D>(
     dom: &D,
-    snapshot: &LiverySnapshot<D::NodeId>,
+    snapshot: &LiverySnapshot,
     x: f32,
     y: f32,
-    element_scroll: &HashMap<D::NodeId, (f32, f32)>,
+    element_scroll: &HashMap<DomNodeId, (f32, f32)>,
     viewport_scroll: (f32, f32),
     viewport: (u32, u32),
-) -> Option<D::NodeId>
+) -> Option<DomNodeId>
 where
-    D: LayoutDom,
-    D::NodeId: Copy + Eq + Hash,
+    D: LayoutDom<NodeId = DomNodeId>,
 {
-    let mut hit = None;
-    walk_dom(dom, dom.document(), &mut |node| {
-        if dom.kind(node) != NodeKind::Element {
-            return;
-        }
-        if snapshot
-            .styles
-            .computed_style(node, "pointer-events")
-            .is_some_and(|value| value == "none")
-        {
-            return;
-        }
-        let Some((left, top, width, height)) = snapshot_visible_rect(
-            dom,
-            snapshot,
-            node,
-            element_scroll,
-            viewport_scroll,
-            viewport,
-        ) else {
-            return;
-        };
-        if x >= left && x <= left + width && y >= top && y <= top + height {
-            hit = Some(node);
-        }
-    });
-    hit
+    let within = |at: f32, extent: u32| (0.0..=extent as f32).contains(&at);
+    if !within(x, viewport.0) || !within(y, viewport.1) {
+        return None;
+    }
+    genet_livery::hit_test_with_scroll(
+        dom,
+        snapshot.styles(),
+        snapshot.fragments(),
+        element_scroll,
+        x + viewport_scroll.0,
+        y + viewport_scroll.1,
+    )
 }
