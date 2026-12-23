@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use mere::{
-    CanonOptions, ContextCache, JsonLdOptions, ProcessingMode, canonicalize_quads, dataset::View,
-    parse_jsonld, parse_nquads,
+    CanonOptions, ContextCache, JsonLdOptions, canonicalize_quads, dataset::View, parse_jsonld,
+    parse_nquads,
 };
 use oxrdf::Quad;
 use serde_json::Value;
@@ -137,9 +137,7 @@ fn html_manifest_50_cases_through_fleece_and_mere() {
                 &expected_bytes,
                 ContextCache::full(),
                 Some(base.as_str()),
-                JsonLdOptions {
-                    processing_mode: ProcessingMode::JsonLd1_1,
-                },
+                JsonLdOptions::default(),
             )
             .unwrap()
             .quads(View::Live)
