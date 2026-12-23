@@ -320,10 +320,10 @@ impl App {
             )
         ) && let Some(url) = self
             .graph_runtimes
-            .graph()
-            .nodes()
-            .find(|(_, n)| n.id == member)
-            .map(|(_, n)| n.url().to_string())
+            .graph_containing_member(member)
+            .and_then(|graph| self.graph_runtimes.canvas(graph))
+            .and_then(|canvas| canvas.graph().get_node_by_id(member))
+            .map(|(_, node)| node.url().to_string())
         {
             self.content.note_requested(member);
             self.events.push(AppEvent::ContentState {

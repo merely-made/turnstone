@@ -348,3 +348,59 @@ fn zoom_rows_appear_only_for_a_live_engine_that_reports_the_control() {
         assert!(labels.iter().any(|label| label == row), "{row} is offered");
     }
 }
+
+fn member_in_an_inactive_graph(url: &str) -> (App, uuid::Uuid) {
+    let mut app = App::test_stub();
+    let active = app.graph_runtimes.active_graph();
+    let other = crate::panes::GraphId::new();
+    let mut canvas = cartography::canvas::Canvas::new();
+    let key = canvas.visit(url);
+    let member = canvas.graph().get_node(key).unwrap().id;
+    app.graph_runtimes.activate_or_insert(other, None, canvas);
+    assert!(app.graph_runtimes.activate(active));
+    assert!(app.graph_runtimes.graph().get_node_by_id(member).is_none());
+    (app, member)
+}
+
+#[test]
+fn choosing_a_viewer_respawns_a_member_of_an_inactive_graph() {
+    let url = "https://other-graph.test/page";
+    let (mut app, member) = member_in_an_inactive_graph(url);
+    app.content.note_requested(member);
+
+    let effects = app.update(Action::SetViewerOverride {
+        member,
+        viewer: Some("test.viewer".into()),
+    });
+
+    assert!(effects.contains(&Effect::CloseContent { node: member }));
+    assert!(effects.contains(&Effect::SpawnContent {
+        node: member,
+        url: url.into(),
+    }));
+}
+
+#[test]
+fn a_relative_submission_target_resolves_against_a_source_in_an_inactive_graph() {
+    let (mut app, member) = member_in_an_inactive_graph("titan://capsule.test/dir/page");
+
+    app.begin_smolweb_submission(Some(member), "upload".into());
+
+    assert!(matches!(
+        &app.omnibar.mode,
+        crate::ui::OmnibarMode::SmolwebSubmission(prompt)
+            if prompt.target == "titan://capsule.test/dir/upload"
+    ));
+}
+
+#[test]
+fn a_same_node_micron_target_resolves_against_a_source_in_an_inactive_graph() {
+    let (mut app, member) =
+        member_in_an_inactive_graph("7fc8950ec4e50695be76eddc8e539ee8:/page/index.mu");
+
+    assert_eq!(
+        app.resolve_micron_form_target(member, ":/page/submit.mu")
+            .as_deref(),
+        Some("7fc8950ec4e50695be76eddc8e539ee8:/page/submit.mu")
+    );
+}

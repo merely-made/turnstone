@@ -272,7 +272,13 @@ impl App {
         if crate::nomadnet::parse_address(target).is_some() {
             return Some(target.to_owned());
         }
-        let source_url = self.graph_runtimes.graph().get_node_by_id(source)?.1.url();
+        let source_url = self
+            .graph_runtimes
+            .graph_containing_member(source)
+            .and_then(|graph| self.graph_runtimes.canvas(graph))
+            .and_then(|canvas| canvas.graph().get_node_by_id(source))?
+            .1
+            .url();
         let base = crate::nomadnet::parse_address(source_url)?;
         let path = target.strip_prefix(':')?;
         if !path.starts_with('/') || path.contains('\0') {
@@ -288,8 +294,9 @@ impl App {
     ) -> Vec<Effect> {
         let base = source.and_then(|member| {
             self.graph_runtimes
-                .graph()
-                .get_node_by_id(member)
+                .graph_containing_member(member)
+                .and_then(|graph| self.graph_runtimes.canvas(graph))
+                .and_then(|canvas| canvas.graph().get_node_by_id(member))
                 .map(|(_, node)| node.url().to_string())
         });
         let resolved = url::Url::parse(&target).or_else(|_| {
