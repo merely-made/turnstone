@@ -5,6 +5,8 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
+**Status (2026-12-23):** D27 rules a page cache on disk. O24 holds the work, not started.
+
 ## Rulings in force
 
 Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026-10-06: an explicitly named, configurable Servo profile shared by its views in the process; L399-406; Scry and Weld per-node profile baseline superseded for user-facing profiles by D18), Mark's 2026-10-05 direction to orchestrate the taxonomy around the wgpu trio, which "is an application consumer pass" and authorizes neither publication nor a new universal browser runtime (L167-171), the authorization of the coordinated graph-semantics consumer patch (L458-460) and U14 of the unusual-protocols plan. The archived plan numbers its steps U0 to U5 and B0 to B4; those are steps, not rulings, and stay grandfathered. DOC_POLICY section 11 applies forward from 2026-11-02; new decisions are keyed `user_agent_taxonomy D<n>`.
@@ -88,6 +90,9 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 
 - **D26. Compass cues (Mark, 2026-12-13).** Refines D19. "Single chevron for page history, accent double chevron for Trail, mirrored on Forward." See `cambium/design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md`.
   Links: area user agent · amends user-agent-taxonomy D19 · summary page and Trail cues in both directions
+
+- **D27. Keep a page cache on disk (Mark, 2026-12-23).** Asked whether page fetches should keep a cache, how large and for how long, Mark first asked: "looking at Firefox and chrome, what is their solution? Do the standards have anything to say?" Both keep one on disk per profile, split by the site being visited, and use memory only for private windows. RFC 9111 leaves a cache optional and names no size; the Fetch standard asks for the split. Offered "On disk, as they do" or in memory only: "I'm down with 1, though is 2 necessary for the extension/pwa?" It is not, because the browser around them fetches and caches. The option as chosen: 320 MB to start, set in Settings; one button clears cache and cookies; an HTTP/3 offer lasts as long as the site states. A private window, should one ever come, uses memory only. See O24.
+  Links: area user agent · draws on user-agent-taxonomy D18, user-agent-taxonomy D20 · summary an on-disk page cache per profile, split by visited site, 320 MB by default, with a button that clears it and cookies
 
 ## Open work
 
@@ -214,6 +219,14 @@ Proxy appears only in launch and policy code; offline is explicit policy in `src
 **Owner:** Turnstone (settings); Genet (`netfetcher`) and Graphshell (`mere-fetch`); Inker and engine.
 
 **Done when:** proxy (none, system, manual, PAC URL), DNS-over-HTTPS resolver and offline mode are settings pane entries stored per profile and applied to `netfetcher`, `mere-fetch` and every engine; an engine that ignores one is named in the pane.
+
+#### O24. Page cache
+
+Livery's page fetches keep nothing: `session_stores` in Graphshell's `mere-fetch` passes `NoHttpCache` and a store that forgets HTTP/3 offers (`host/crates/system/fetch/src/cookies.rs:33`), so every visit fetches the page and all its images again. `netfetcher`'s `InMemoryHttpCache` (`components/netfetcher/src/cache.rs:40`) has no size limit, keys on method and address alone and skips every response that carries `Vary`. Inker's document lanes use it as it is (`crates/system/document-lanes/src/remote.rs:52`). The hosted engines run their own network stacks (O14), so this cache does not serve them.
+
+**Owner:** Genet (`netfetcher`: the visited site in the key, a limit with eviction, `Vary`, a store on disk); Graphshell (`mere-fetch`: one cache and one store of HTTP/3 offers per profile); Inker (the same cache for its lanes); Turnstone (setting and clear button). **Ruled:** D27.
+
+**Done when:** a second visit after a restart takes fresh responses from disk and asks the site only about stale ones; one image used by two visited sites is fetched for each; a response with `Vary` is reused only when the named request headers match; `no-store` responses never reach the disk; the cache stays under the limit set in Settings; the button empties the profile's cache, cookies and HTTP/3 offers; an offer is used for the time the site states (24 hours when it states none, RFC 7838) and dropped on a network change unless the site asks to keep it. Like cookies, the cache stays on its device (D20).
 
 ### Device
 
@@ -364,6 +377,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-23: D27 and O24 recorded. Nothing is built.
 - 2026-12-13: D26. On the compass, a single left or right chevron steps
   within the page history. An accent double chevron follows Trail; hover or
   focus for its destination. During a surface traversal both directions
