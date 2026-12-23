@@ -36,19 +36,26 @@ pub(super) struct PendingExportCommit {
 }
 
 #[cfg(feature = "authoring")]
-fn scenario_clip_folder() -> Option<std::path::PathBuf> {
+pub(super) fn scenario_clip_folder() -> Option<std::path::PathBuf> {
     std::env::var_os("TURNSTONE_SCENARIO")?;
     std::env::var_os("TURNSTONE_SCENARIO_CLIP_FOLDER").map(Into::into)
 }
 
 #[cfg(feature = "authoring")]
-fn pick(title: &str) -> Option<std::path::PathBuf> {
+pub(super) fn pick(title: &str) -> Option<std::path::PathBuf> {
     rfd::FileDialog::new().set_title(title).pick_folder()
 }
 
 #[cfg(feature = "authoring")]
-fn online_folder() -> Option<std::path::PathBuf> {
+pub(super) fn online_folder() -> Option<std::path::PathBuf> {
     scenario_clip_folder().or_else(|| pick("Choose the folder you put online for shared links"))
+}
+
+#[cfg(feature = "authoring")]
+pub(super) fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
 
 fn cancel_clip_play(
@@ -169,7 +176,12 @@ impl Shell {
     }
     #[cfg(feature = "authoring")]
     pub(super) fn share_signed_clip(&mut self) {
-        let Some(signing) = self.clip_signing.as_ref() else {
+        self.share_clip_with(None);
+    }
+
+    #[cfg(feature = "authoring")]
+    pub(super) fn share_clip_with(&mut self, people: Option<&crate::knot_authoring::ForPeople>) {
+        let Some(signing) = self.clip_signing.clone() else {
             return self
                 .app
                 .note_retained_clip_refusal("Unlock your profile to share a signed clip".into());
@@ -184,11 +196,21 @@ impl Shell {
         let Some(online) = online_folder() else {
             return;
         };
-        self.check_shared(crate::knot_authoring::share_clip(&clip, &online));
+        self.check_shared(match people {
+            Some(people) => crate::knot_authoring::share_clip_for(
+                &signing, &clip, people, &online, now_ms(),
+            ),
+            None => crate::knot_authoring::share_clip(&clip, &online),
+        });
     }
 
     #[cfg(feature = "authoring")]
     pub(super) fn share_signed_folder(&mut self) {
+        self.share_folder_with(None);
+    }
+
+    #[cfg(feature = "authoring")]
+    pub(super) fn share_folder_with(&mut self, people: Option<&crate::knot_authoring::ForPeople>) {
         let Some(signing) = self.clip_signing.clone() else {
             return self
                 .app
@@ -203,16 +225,14 @@ impl Shell {
         let Some(online) = online_folder() else {
             return;
         };
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as u64);
-        let shared = crate::knot_authoring::share_folder(&signing, &source, &online, now);
+        let shared =
+            crate::knot_authoring::share_folder(&signing, &source, &online, people, now_ms());
         self.check_shared(shared);
     }
 
     /// Asks the shared file's web address for it before handing over the link.
     #[cfg(feature = "authoring")]
-    fn check_shared(&mut self, shared: Result<crate::knot_authoring::SharedClip, String>) {
+    pub(super) fn check_shared(&mut self, shared: Result<crate::knot_authoring::SharedClip, String>) {
         let shared = match shared {
             Ok(shared) => shared,
             Err(error) => return self.app.note_retained_clip_refusal(error),

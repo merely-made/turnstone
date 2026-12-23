@@ -1,0 +1,122 @@
+const HOST = "org.mere.graphshell";
+const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
+const MISSING = "this computer's Mere service is not running or is not set up for this browser";
+
+function encode(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function decode(text) {
+  const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function joined(parts, size) {
+  const whole = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole;
+}
+
+const browserApi = () => globalThis.browser ?? globalThis.chrome;
+
+/** Resolves once this computer has admitted this browser. */
+export function reachDevice(signal, api = browserApi()) {
+  return converse(null, 0, signal, api);
+}
+
+/** Reads one page through this computer. Each read has its own connection, closed when it ends or stops. */
+export function readThroughDevice(request, maxBytes, signal, api = browserApi()) {
+  return converse({ type: "read_page", id: 1, request }, maxBytes, signal, api);
+}
+
+/** Gets the key to one restricted link from its lock. The reader's own key stays on this computer. */
+export function unlockThroughDevice(lock, maxBytes, signal, api = browserApi()) {
+  return converse({ type: "unlock_link", id: 1, lock: encode(lock) }, maxBytes, signal, api);
+}
+
+function converse(question, maxBytes, signal, api) {
+  return new Promise((resolve, reject) => {
+    if (!api?.runtime?.connectNative) {
+      reject(new Error("this page cannot reach the computer it runs on"));
+      return;
+    }
+    if (signal?.aborted) {
+      reject(new Error("the read was stopped"));
+      return;
+    }
+    const port = api.runtime.connectNative(HOST);
+    const parts = [];
+    let size = 0;
+    let connected = false;
+    let ended = false;
+    const end = (settle, value) => {
+      if (ended) return;
+      ended = true;
+      signal?.removeEventListener("abort", stop);
+      port.disconnect();
+      settle(value);
+    };
+    const fail = (problem) => end(reject, new Error(problem));
+    const stop = () => fail("the read was stopped");
+    signal?.addEventListener("abort", stop);
+    port.onDisconnect.addListener(() => {
+      void api.runtime.lastError;
+      fail(connected ? "the connection to this computer closed" : MISSING);
+    });
+    port.onMessage.addListener((message) => {
+      if (ended) return;
+      switch (message?.type) {
+        case "challenge":
+          port.postMessage({
+            type: "connect",
+            schema: CONNECT_SCHEMA,
+            host_nonce: message.challenge.host_nonce,
+            client_nonce: encode(crypto.getRandomValues(new Uint8Array(32))),
+          });
+          break;
+        case "connected":
+          connected = true;
+          if (question === null) {
+            end(resolve);
+            return;
+          }
+          port.postMessage(question);
+          break;
+        case "page_part": {
+          const part = decode(message.bytes);
+          size += part.length;
+          if (size > maxBytes) {
+            fail("the answer is over the size limit");
+            return;
+          }
+          parts.push(part);
+          if (message.last) end(resolve, joined(parts, size));
+          break;
+        }
+        case "link_key": {
+          const key = decode(message.key);
+          if (key.length > maxBytes) fail("the answer is over the size limit");
+          else end(resolve, key);
+          break;
+        }
+        case "page_unread":
+        case "link_locked":
+          fail(message.problem);
+          break;
+        default:
+          fail(message?.message ?? "this computer sent an answer this browser does not know");
+      }
+    });
+  });
+}
+
+globalThis.graphshellDevice = {
+  read: (request, maxBytes, signal) => readThroughDevice(JSON.parse(request), maxBytes, signal),
+  unlock: (lock, maxBytes, signal) => unlockThroughDevice(lock, maxBytes, signal),
+};

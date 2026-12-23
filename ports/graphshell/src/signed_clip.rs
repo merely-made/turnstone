@@ -2,7 +2,8 @@ use std::future::Future;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use gemot_site::shared_link::{SharedKind, open_shared};
+use gemot_site::named::{lock_on, open_with_key};
+use gemot_site::shared_link::{SharedError, SharedKind, open_shared};
 use graphshell_host::mere_host::MereHost;
 use kernel::graph::RelationClaim;
 use kernel::graph::apply::{GraphDelta, apply_graph_delta};
@@ -18,6 +19,7 @@ use crate::product::ProductHost;
 use crate::smolweb::{Gateway, Skipped, created_here_only};
 
 pub use gemot_site::clip_file::ClipLink;
+pub use gemot_site::named::ContentKey;
 pub use gemot_site::shared_link::Shared;
 
 const SCHEMA: &str = "graphshell.signed-clip/v1";
@@ -88,16 +90,33 @@ pub struct ClipRead {
     pub file: Vec<u8>,
     pub from: ClipSource,
     pub skipped: Vec<Skipped>,
+    pub key: Option<ContentKey>,
 }
 
-pub async fn read_clip<F, Answer>(
+fn open(
+    link: &ClipLink,
+    file: &[u8],
+    key: Option<&ContentKey>,
+    remembered: Option<&[u8]>,
+) -> Result<Shared, SharedError> {
+    match key {
+        Some(key) => open_with_key(&link.address, file, key, remembered),
+        None => open_shared(&link.address, file, remembered),
+    }
+}
+
+/// Fetches from each source in turn. `unlock` gets a restricted file's lock and answers its key.
+pub async fn read_clip<Fetch, Answer, Unlock, Key>(
     link: &ClipLink,
     sources: Vec<ClipSource>,
-    mut fetch: F,
+    mut fetch: Fetch,
+    unlock: Unlock,
 ) -> Result<ClipRead, String>
 where
-    F: FnMut(String) -> Answer,
+    Fetch: FnMut(String) -> Answer,
     Answer: Future<Output = Result<Vec<u8>, String>>,
+    Unlock: FnOnce(Vec<u8>) -> Key,
+    Key: Future<Output = Result<ContentKey, String>>,
 {
     if sources.is_empty() {
         return Err(format!(
@@ -107,11 +126,31 @@ where
     }
     let mut skipped = Vec::new();
     for from in sources {
-        let answer = fetch(from.url.clone()).await.and_then(|file| {
-            open_shared(&link.address, &file, None)
-                .map(|_| file)
-                .map_err(|error| error.to_string())
-        });
+        let answer = match fetch(from.url.clone()).await {
+            Ok(file) => match open(link, &file, None, None) {
+                Ok(_) => Ok(file),
+                Err(error) if error.sealed() => {
+                    let lock = lock_on(&link.address, &file, None);
+                    let lock = lock.map_err(|error| error.to_string())?.to_bytes();
+                    let key = unlock(lock).await.map_err(|problem| {
+                        format!(
+                            "{error}. This computer could not open it: {problem}. \
+                             If you are one of them, open the link in Turnstone."
+                        )
+                    })?;
+                    open(link, &file, Some(&key), None).map_err(|error| error.to_string())?;
+                    return Ok(ClipRead {
+                        link: link.clone(),
+                        file,
+                        from,
+                        skipped,
+                        key: Some(key),
+                    });
+                },
+                Err(error) => Err(error.to_string()),
+            },
+            Err(problem) => Err(problem),
+        };
         match answer {
             Ok(file) => {
                 return Ok(ClipRead {
@@ -119,6 +158,7 @@ where
                     file,
                     from,
                     skipped,
+                    key: None,
                 });
             },
             Err(problem) => skipped.push(Skipped {
@@ -153,6 +193,8 @@ pub struct ClipOrigin {
     pub opened_at_ms: u64,
     #[serde(default)]
     pub folder: bool,
+    #[serde(default)]
+    pub restricted: bool,
 }
 
 impl ClipOrigin {
@@ -171,6 +213,7 @@ impl ClipOrigin {
             skipped: read.skipped.clone(),
             opened_at_ms,
             folder: opened.kind == SharedKind::Folder,
+            restricted: read.key.is_some(),
         }
     }
 
@@ -192,6 +235,11 @@ impl ClipOrigin {
             made,
             format!("Fetched from {} and kept here.", self.host),
         ];
+        if self.restricted {
+            lines.push(
+                "Only the people it names can open it. This computer unlocked it for you.".into(),
+            );
+        }
         lines.extend(
             self.skipped
                 .iter()
@@ -210,12 +258,20 @@ struct KeptClip {
     schema: String,
     address: String,
     file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct ClipFacet {
     origin: ClipOrigin,
     created: bool,
+}
+
+fn content_key(text: &str) -> Result<ContentKey, String> {
+    let bytes = STANDARD.decode(text).map_err(|error| error.to_string())?;
+    let bytes = bytes.try_into().map_err(|_| "the kept key is damaged")?;
+    Ok(ContentKey::from_bytes(bytes))
 }
 
 fn hex(bytes: &[u8; 32]) -> String {
@@ -282,11 +338,13 @@ pub async fn load_clip<B: Backend>(store: &B, text: &str) -> Result<Option<Share
         return Err(invalid("the kept clip has another format"));
     }
     let file = STANDARD.decode(&record.file).map_err(invalid)?;
+    let key = record.key.as_deref().map(content_key).transpose();
+    let key = key.map_err(invalid)?;
     let evidence = store
         .get(&evidence_key(&link)?)
         .await
         .map_err(store_error)?;
-    open_shared(&link.address, &file, evidence.as_deref())
+    open(&link, &file, key.as_ref(), evidence.as_deref())
         .map(Some)
         .map_err(invalid)
 }
@@ -305,14 +363,20 @@ pub async fn keep_clip<B: CaptureBackend>(
     let (key, evidence_key) = (record_key(&read.link)?, evidence_key(&read.link)?);
     let batch = CaptureBatch::new(store);
     let remembered = batch.get(&evidence_key).await.map_err(store_error)?;
-    let opened =
-        open_shared(&read.link.address, &read.file, remembered.as_deref()).map_err(invalid)?;
+    let opened = open(
+        &read.link,
+        &read.file,
+        read.key.as_ref(),
+        remembered.as_deref(),
+    )
+    .map_err(invalid)?;
     let origin = ClipOrigin::new(read, &opened, opened_at_ms);
     let address = read.link.address.to_string();
     let record = KeptClip {
         schema: SCHEMA.into(),
         address: address.clone(),
         file: STANDARD.encode(&read.file),
+        key: (read.key.as_ref()).map(|key| STANDARD.encode(key.as_bytes())),
     };
     let held = store.get(&key).await.map_err(store_error)?;
     let asserter = asserter(persona);

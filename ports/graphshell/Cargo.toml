@@ -45,9 +45,9 @@ sheet-theme = ["dep:sheet-leaf", "sheet-leaf/surface-theme", "dep:vector-sheet",
 editable-blocks = ["web", "sheet-theme", "dep:illume", "dep:vector-sheet", "dep:block-adapter", "dep:sprigging", "dep:netrender", "dep:wgpu", "dep:serde", "dep:uuid", "uuid/v4"]
 query-views = ["web", "dep:mere-view", "mere-view/query", "dep:cambium"]
 caller-owned-toolkit-bench = ["retained-content", "dep:cambium-embed", "dep:image"]
-page-links = ["web", "dep:gather", "dep:genet-static-dom"]
+page-links = ["web", "dep:gather", "dep:genet-static-dom", "dep:oxrdf", "mere/bundled-contexts"]
 smolweb = ["retained-content", "dep:page-load", "dep:nematic", "dep:percent-encoding", "dep:toml"]
-signed-clips = ["smolweb", "dep:gemot-site"]
+signed-clips = ["smolweb", "dep:gemot-site", "gemot-site/named"]
 goal-surface = ["web", "dep:cambium", "dep:gather", "gather/retained-traversal", "dep:eidetic-search", "graphshell-host/goal-surface-view"]
 goal-surface-model = ["goal-surface", "graphshell-host/goal-surface-model", "dep:esp", "esp/goal-model", "esp/bert", "dep:sha2"]
 goal-surface-proof = ["goal-surface", "dep:cambium-desktop", "dep:pollster", "dep:genet-scripted-dom", "dep:layout_dom_api", "dep:image"]
@@ -184,6 +184,7 @@ graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/g
 chirograph.workspace = true
 kernel = { workspace = true, optional = true }
 mere = { workspace = true, optional = true }
+oxrdf = { version = "0.3", optional = true }
 cartography = { workspace = true, features = ["canvas"], optional = true }
 pictograph = { workspace = true, optional = true }
 mere-overmap = { workspace = true, optional = true }
@@ -288,6 +289,7 @@ required-features = ["native"]
 
 [dev-dependencies]
 chacha20poly1305 = "0.11"
+gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main", features = ["named"] }
 script-didge = { workspace = true }
 transport = { workspace = true, features = ["test-identity"] }
 graphshell-host = { version = ">=0.0.2", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-signer", "test-support"] }

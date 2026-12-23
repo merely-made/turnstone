@@ -132,6 +132,48 @@ fn policy_bounds_and_damage_are_refused_or_reported() {
 }
 
 #[test]
+fn embedded_data_is_read_as_the_authors_statements_and_damage_is_named() {
+    const BLOCK: &str = r#"{"@context":"https://schema.org","@id":"","@type":"Article",
+        "name":"Compost","author":{"@type":"Person","name":"Ana"},"isBasedOn":"/bins"}"#;
+    let html = format!(
+        "<head><script type='application/ld+json'>{BLOCK}</script>\
+         <script type='application/ld+json'>{{nope</script></head><body>x</body>"
+    );
+    let mut held = page(&html, 1);
+    held.base = PAGE.into();
+    held.coverage.data_blocks = 2;
+    let record = extract(&held, &policy(), PageLinkLimits::default()).unwrap();
+    let read = record.statements.as_ref().unwrap();
+    assert_eq!((read.blocks, read.unread.len()), (2, 1));
+    let said = |about: &str, name: &str| {
+        read.kept
+            .iter()
+            .find(|held| held.about == about && held.property_name() == name)
+            .unwrap_or_else(|| panic!("{name} of {about} in {:?}", read.kept))
+    };
+    assert_eq!(said(PAGE, "name").value, "Compost");
+    let source = said(PAGE, "isBasedOn");
+    assert_eq!(source.value, "https://garden.example/bins");
+    assert!(source.value_is_address);
+    let author = said(PAGE, "author");
+    assert!(author.value.starts_with("_:") && !author.value_is_address);
+    assert_eq!(said(&author.value, "name").value, "Ana");
+    let limits = record.limits().join(" ");
+    assert!(limits.contains("could not be read"), "{limits}");
+    assert!(!limits.contains("not interpreted"), "{limits}");
+
+    let mut earlier = serde_json::to_value(&record).unwrap();
+    earlier.as_object_mut().unwrap().remove("statements");
+    let earlier: KeptPageLinks = serde_json::from_value(earlier).unwrap();
+    assert!(
+        earlier
+            .limits()
+            .join(" ")
+            .contains("2 embedded data blocks")
+    );
+}
+
+#[test]
 fn a_recapture_replaces_its_own_links_and_leaves_the_persons() {
     pollster::block_on(async {
         let store = MemoryBackend::new();

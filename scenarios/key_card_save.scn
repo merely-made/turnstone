@@ -1,0 +1,8 @@
+settle 120
+key escape
+resize 1400 1000
+act Save my key card
+settle 20
+assert event key-card-saved
+capture saved
+assert snap capture-errors == 0

@@ -2,10 +2,13 @@ use std::path::{Path, PathBuf};
 
 use gemot_site::address::KnotAddress;
 use gemot_site::clip_file::{ClipLink, pack_clip};
-use gemot_site::shared_link::open_shared;
+use gemot_site::clip::{ClipPayloadV1, clip_address};
+use gemot_site::named::{name_clip, pack_named_clip};
+use gemot_site::shared_link::{open_shared, open_shared_as};
 use serde::Deserialize;
 
-use super::{ClipSigning, SignedClip};
+use super::clip_edition::SHARING_TOOL;
+use super::{ClipSigning, ForPeople, SignedClip};
 
 pub const FOLDER_SETTINGS: &str = "clip-folder.toml";
 const NEW_SETTINGS: &str = "\
@@ -109,15 +112,38 @@ pub fn share_clip(clip: &SignedClip, folder: &Path) -> Result<SharedClip, String
     let address = KnotAddress::parse(&clip.address).map_err(|error| error.to_string())?;
     let bytes = pack_clip(std::slice::from_ref(&clip.operation), &clip.payload)
         .map_err(|error| error.to_string())?;
-    write_shared(address, bytes, folder)
+    write_shared(address, bytes, folder, None)
+}
+
+/// Signs a copy of `clip` that only `people` can open.
+pub fn share_clip_for(
+    signing: &ClipSigning,
+    clip: &SignedClip,
+    people: &ForPeople,
+    folder: &Path,
+    created_ms: u64,
+) -> Result<SharedClip, String> {
+    let payload = ClipPayloadV1::decode(&clip.payload).map_err(|error| error.to_string())?;
+    let (publisher, edition, operation, content) = signing.sign_made(|author| {
+        let content = name_clip(author, &people.readers, &payload, SHARING_TOOL, created_ms)
+            .map_err(|error| error.to_string())?;
+        Ok((content.body.clone(), content))
+    })?;
+    let bytes = pack_named_clip(&[operation], &content).map_err(|error| error.to_string())?;
+    write_shared(clip_address(publisher, edition), bytes, folder, Some(people))
 }
 
 pub(super) fn write_shared(
     address: KnotAddress,
     bytes: Vec<u8>,
     folder: &Path,
+    people: Option<&ForPeople>,
 ) -> Result<SharedClip, String> {
-    open_shared(&address, &bytes, None).map_err(|error| error.to_string())?;
+    match people {
+        Some(people) => open_shared_as(&address, &bytes, &people.own, None),
+        None => open_shared(&address, &bytes, None),
+    }
+    .map_err(|error| error.to_string())?;
     let link = ClipLink {
         address,
         page: page_in(folder)?,

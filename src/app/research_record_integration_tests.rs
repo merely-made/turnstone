@@ -279,7 +279,7 @@ fn model_free_app_authors_saves_reopens_and_queries_a_sourced_property() {
         .unwrap();
     assert!(
         saved_graph
-            .find_assertion(&binding.statement_id)
+            .find_semantic_statement(&binding.statement_id)
             .unwrap()
             .1
             .withdrawn

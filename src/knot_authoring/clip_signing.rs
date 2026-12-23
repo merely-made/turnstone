@@ -126,14 +126,24 @@ impl ClipSigning {
         &self,
         body: &EditionBody,
     ) -> Result<([u8; 32], EditionId, EditionOperation), String> {
+        let signed = self.sign_made(|_| Ok((body.clone(), ())))?;
+        Ok((signed.0, signed.1, signed.2))
+    }
+
+    /// Signs what `make` builds once it knows the key that will sign it.
+    pub(super) fn sign_made<T>(
+        &self,
+        make: impl FnOnce(&[u8; 32]) -> Result<(EditionBody, T), String>,
+    ) -> Result<([u8; 32], EditionId, EditionOperation, T), String> {
         let publisher = self.keys.clip_public(self.tier)?;
+        let (body, made) = make(&publisher)?;
         let key = ClipKey {
             keys: Arc::clone(&self.keys),
             tier: self.tier,
             public: publisher,
         };
         let operation = EditionWriter::elsewhere(Box::new(key))
-            .append(body)
+            .append(&body)
             .map_err(|e| e.to_string())?;
         let chain = editions::verify_edition_chain(
             &publisher,
@@ -141,7 +151,7 @@ impl ClipSigning {
             EditionLimits::default(),
         )
         .map_err(|e| e.to_string())?;
-        Ok((publisher, chain.head().id, operation))
+        Ok((publisher, chain.head().id, operation, made))
     }
 
     pub(super) fn record(&self, signed: Result<SignedClip, String>) {

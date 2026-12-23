@@ -4,10 +4,11 @@ use gemot_site::folder::{
     Folder, MAX_FOLDER_BYTES, MAX_FOLDER_FILES, folder_address, folder_body, pack_folder,
 };
 use gemot_site::folder_reading::media_type_of;
+use gemot_site::named::{name_folder, pack_named_folder};
 
 use super::clip_edition::SHARING_TOOL;
 use super::clip_sharing::write_shared;
-use super::{ClipSigning, SharedClip};
+use super::{ClipSigning, ForPeople, SharedClip};
 
 type Files = Vec<(String, String, Vec<u8>)>;
 
@@ -55,10 +56,12 @@ pub fn folder_from(source: &Path) -> Result<Folder, String> {
 }
 
 /// Signs `source` as one file inside `online`, the folder that is put online.
+/// With `people`, only they can open it.
 pub fn share_folder(
     signing: &ClipSigning,
     source: &Path,
     online: &Path,
+    people: Option<&ForPeople>,
     created_ms: u64,
 ) -> Result<SharedClip, String> {
     let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
@@ -66,8 +69,33 @@ pub fn share_folder(
         return Err("Choose a folder to put online that isn't inside the one you share".into());
     }
     let folder = folder_from(source)?;
+    if let Some(people) = people {
+        return share_made(signing, &folder, people, online, created_ms);
+    }
     let body = folder_body(&folder, SHARING_TOOL, created_ms).map_err(|e| e.to_string())?;
     let (publisher, edition, operation) = signing.sign_edition(&body)?;
     let file = pack_folder(&[operation], &folder).map_err(|error| error.to_string())?;
-    write_shared(folder_address(publisher, edition), file, online)
+    write_shared(folder_address(publisher, edition), file, online, None)
+}
+
+/// Signs `folder` as one file that only `people` can open.
+pub fn share_made(
+    signing: &ClipSigning,
+    folder: &Folder,
+    people: &ForPeople,
+    online: &Path,
+    created_ms: u64,
+) -> Result<SharedClip, String> {
+    let (publisher, edition, operation, content) = signing.sign_made(|author| {
+        let content = name_folder(author, &people.readers, folder, SHARING_TOOL, created_ms)
+            .map_err(|error| error.to_string())?;
+        Ok((content.body.clone(), content))
+    })?;
+    let file = pack_named_folder(&[operation], &content).map_err(|error| error.to_string())?;
+    write_shared(
+        folder_address(publisher, edition),
+        file,
+        online,
+        Some(people),
+    )
 }

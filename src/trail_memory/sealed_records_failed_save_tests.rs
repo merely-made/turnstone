@@ -138,7 +138,11 @@ fn model_free_failed_save_keeps_pending_and_restores_exact_binding_without_losin
     let mut reopened = crate::session_graph_file::load(&graph_file)
         .unwrap()
         .unwrap();
-    assert!(reopened.find_assertion(&binding.statement_id).is_none());
+    assert!(
+        reopened
+            .find_semantic_statement(&binding.statement_id)
+            .is_none()
+    );
     owner::restore(
         &mut reopened,
         &binding,

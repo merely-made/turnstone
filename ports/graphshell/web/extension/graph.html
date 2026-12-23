@@ -72,10 +72,11 @@
     </details>
 
     <details id="smolweb-panel" class="extension-panel" hidden>
-      <summary>Gemini pages and signed clips</summary>
-      <p>Browsers cannot open Gemini pages themselves, so a gateway reads them for you. The gateway sees which pages
+      <summary>Gemini, Gopher and signed clips</summary>
+      <p>Browsers cannot open Gemini or Gopher pages themselves, so a gateway reads them for you. The gateway sees which pages
         you ask for. A search service sees what you search for. Neither is sent your graph or history. Type a
-        <code>gemini://</code> address or a few words in the search bar to begin.</p>
+        <code>gemini://</code> or <code>gopher://</code> address or a few words in the search bar to begin.</p>
+      <p>If this computer runs the Mere service, it can read these pages itself, with no gateway in between.</p>
       <p>Signed clips open from the web link someone gave you, or from a <code>knot://</code> address. The link's own
         site is asked first, then each clip host listed below, and each one asked sees which clip you want. Every clip
         is checked here before it is shown.</p>
@@ -84,6 +85,7 @@
       <textarea id="smolweb-services" rows="12" spellcheck="false"></textarea>
       <div class="button-row">
         <button id="smolweb-save" type="button">Save list</button>
+        <button id="smolweb-device" type="button">Read through this computer</button>
         <button id="smolweb-reset" type="button">Use the bundled list</button>
       </div>
     </details>
@@ -95,6 +97,9 @@
         a page and use the button below. That one page is read once, as it is shown. Its text and links are kept in
         this browser's local profile. Form fields, hidden parts, frames and excluded sites are left out, and private
         windows are never kept.</p>
+      <p>To have a site's pages kept whenever you visit, keep one of them first and then choose
+        <strong>Every time</strong> below. The browser asks you first. Each page there is then read when it loads and
+        again when it changes, at most every 30 seconds, until you stop it here.</p>
       <label for="page-targets">Most linked addresses drawn per page</label>
       <select id="page-targets">
         <option value="16">16</option>
@@ -105,7 +110,9 @@
       <p id="page-last" role="alert" hidden></p>
       <div class="button-row">
         <button id="page-capture" type="button" disabled>Keep links from a page</button>
+        <button id="page-follow" type="button" hidden>Every time</button>
       </div>
+      <ul id="page-sites" aria-label="Sites kept every time" hidden></ul>
     </details>
     </div>
 

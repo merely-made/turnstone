@@ -841,13 +841,13 @@ impl SavedProduct {
             Ok(state) => state,
             Err(error) => return self.assertion_visibility_refusal(error),
         };
-        if canvas.graph().find_held_assertion(assertion_id).is_none() {
+        if canvas.graph().find_held_semantic_statement(assertion_id).is_none() {
             return self.assertion_visibility_refusal(format!(
                 "Assertion {assertion_id} is no longer held in the mounted graph"
             ));
         }
         let owner_has_assertion = match self.source_graph() {
-            Ok(graph) => graph.find_held_assertion(assertion_id).is_some(),
+            Ok(graph) => graph.find_held_semantic_statement(assertion_id).is_some(),
             Err(error) => return self.assertion_visibility_refusal(error),
         };
         if !owner_has_assertion {

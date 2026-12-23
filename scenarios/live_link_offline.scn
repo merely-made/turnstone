@@ -1,0 +1,8 @@
+settle 120
+key escape
+resize 1400 1000
+click surface:contributed role:button @id=coop-reconnect
+wait-coop {"coop-available":"false","nodes":"0"}
+settle 60
+capture offline
+assert snap capture-errors == 0

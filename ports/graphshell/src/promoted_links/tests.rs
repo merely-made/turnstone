@@ -169,8 +169,18 @@ fn freezes_independent_resource_reopens_and_keeps_copy_after_exact_withdrawal() 
         let primary = target(source.clone(), key.clone(), first, second, PRIMARY);
         assert!(can_withdraw(&app, &primary));
         withdraw(&mut app, &primary, 710).unwrap();
-        assert!(app.host.graph().find_held_assertion(PRIMARY).is_none());
-        assert!(app.host.graph().find_held_assertion(INDEPENDENT).is_some());
+        assert!(
+            app.host
+                .graph()
+                .find_held_semantic_statement(PRIMARY)
+                .is_none()
+        );
+        assert!(
+            app.host
+                .graph()
+                .find_held_semantic_statement(INDEPENDENT)
+                .is_some()
+        );
 
         let after = inspect(app.host.graph(), owner, &source).unwrap();
         assert_eq!(after.drift.status, "changed");
@@ -188,12 +198,18 @@ fn freezes_independent_resource_reopens_and_keeps_copy_after_exact_withdrawal() 
         let reopened = GraphshellApp::open_or_fixture(backend, selected_persona())
             .await
             .expect("reopen actual GraphSession journal");
-        assert!(reopened.host.graph().find_held_assertion(PRIMARY).is_none());
         assert!(
             reopened
                 .host
                 .graph()
-                .find_held_assertion(INDEPENDENT)
+                .find_held_semantic_statement(PRIMARY)
+                .is_none()
+        );
+        assert!(
+            reopened
+                .host
+                .graph()
+                .find_held_semantic_statement(INDEPENDENT)
                 .is_some()
         );
         let reopened_primary = inspect(reopened.host.graph(), owner, &reopened.host.link_source())
@@ -310,7 +326,7 @@ fn drift_distinguishes_added_changed_missing_and_receiver_coverage() {
     let second_key = app.host.graph().get_node_key_by_id(second).unwrap();
     app.host
         .mutate_product_graph(|graph| {
-            let (_, original) = graph.find_held_assertion(PRIMARY).unwrap();
+            let (_, original) = graph.find_held_semantic_statement(PRIMARY).unwrap();
             let mut edited = original.clone();
             edited.label = Some("changed since promotion".into());
             edited.basis.note = Some("changed metadata".into());
@@ -318,7 +334,7 @@ fn drift_distinguishes_added_changed_missing_and_receiver_coverage() {
                 .try_assert_persisted_relation_statement(first_key, second_key, edited)
                 .expect("same exact ID may receive an intentional metadata update");
 
-            let (_, sibling) = graph.find_held_assertion(INDEPENDENT).unwrap();
+            let (_, sibling) = graph.find_held_semantic_statement(INDEPENDENT).unwrap();
             let mut added = sibling.clone();
             added.statement_id = "fixture:p7:drift-added".into();
             added.label = Some("added after promotion".into());

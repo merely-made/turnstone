@@ -1,0 +1,28 @@
+wait-coop {"status":"ready","attached":"${LIVE_GRAPH}"}
+act Maximize pane
+click surface:contributed role:button @id=coop-open
+click surface:contributed role:button @id=coop-use
+wait-coop {"coop-nodes":"1"}
+click surface:contributed role:textbox @id=coop-field-2
+key ctrl+a
+insert ${TURNSTONE_SCENARIO_KEY_CARD}
+click surface:contributed role:textbox @id=coop-field-3
+key ctrl+a
+insert ${TURNSTONE_SCENARIO_INVITATION}
+click surface:contributed role:button @id=coop-invite-reader
+wait-coop {"coop-access":"reader"}
+settle 2
+capture invited
+act Share a live graph invitation
+settle 20
+assert event clip-package-exported ${CLIP_SITE}/open.html#knot://
+assert event shared-clip-checked online ${CLIP_SITE}/open.html#knot://
+settle 2
+capture shared
+wait-file 18000 ${LIVE_JOINED}
+click surface:contributed role:button @id=coop-revoke
+wait-coop {"coop-access":"revoked"}
+settle 2
+capture ended
+wait-file 18000 ${LIVE_ENDED}
+assert snap capture-errors == 0

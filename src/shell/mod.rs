@@ -8,6 +8,7 @@ mod appearance_receipt;
 mod builtin_surfaces;
 mod citation_event_history;
 mod clip_actions;
+mod people_actions;
 mod clip_reading;
 mod clip_retaining;
 mod content_pool;

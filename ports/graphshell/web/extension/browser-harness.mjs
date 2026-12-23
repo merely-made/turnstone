@@ -12,6 +12,8 @@ const FIREFOX_ID = "graphshell@mere.systems";
 const FIREFOX_ORIGIN = "6b1f3c3a-6c5d-4a0e-9a51-0c1d6d1f7a10";
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const between = (from, to, steps) => Array.from({ length: steps }, (_, index) => (index + 1) / steps)
+  .map((part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }));
 
 export async function until(label, read, timeout = 60_000) {
   const deadline = Date.now() + timeout;
@@ -119,6 +121,16 @@ async function chromium(profile, binary) {
       return point("mouseReleased", { button: "left", clickCount: 1 });
     },
     hover: (page, x, y) => wire.call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }, { sessionId: page.sessionId }),
+    async drag(page, from, to, steps = 20) {
+      const point = (type, x, y, more = {}) => wire.call("Input.dispatchMouseEvent", { type, x, y, button: "left", ...more },
+        { sessionId: page.sessionId });
+      await point("mousePressed", from.x, from.y, { buttons: 1, clickCount: 1 });
+      for (const { x, y } of between(from, to, steps)) {
+        await point("mouseMoved", x, y, { buttons: 1 });
+        await sleep(16);
+      }
+      await point("mouseReleased", to.x, to.y, { clickCount: 1 });
+    },
     async tab(page) {
       for (const type of ["rawKeyDown", "keyUp"]) {
         await wire.call("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 },
@@ -242,12 +254,17 @@ async function firefox(profile, binary) {
       return wire.call("input.performActions", { context: page.context, actions: [{ type: "wheel", id: "wheel",
         actions: [{ type: "scroll", x: Math.round(x), y: Math.round(y), deltaX: 0, deltaY: Math.round(wheel) }] }] });
     },
+    drag: (page, from, to, steps = 20) => wire.call("input.performActions", { context: page.context, actions: [{ type: "pointer", id: "mouse",
+      actions: [{ type: "pointerMove", x: Math.round(from.x), y: Math.round(from.y) }, { type: "pointerDown", button: 0 },
+        ...between(from, to, steps).map(({ x, y }) => ({ type: "pointerMove", x: Math.round(x), y: Math.round(y), duration: 16 })),
+        { type: "pointerUp", button: 0 }] }] }),
     hover: (page, x, y) => wire.call("input.performActions", { context: page.context, actions: [{ type: "pointer", id: "mouse",
       actions: [{ type: "pointerMove", x: Math.round(x), y: Math.round(y) }] }] }),
     tab: (page) => wire.call("input.performActions", { context: page.context, actions: [{ type: "key", id: "keys",
       actions: [{ type: "keyDown", value: "\uE004" }, { type: "keyUp", value: "\uE004" }] }] }),
     type: (page, text) => wire.call("input.performActions", { context: page.context, actions: [{ type: "key", id: "keys",
-      actions: [...text].flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }]) }] }),
+      actions: [...text].flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }]) }] },
+      {}, 40_000 + text.length * 1000),
     async allowPrivate() {
       await run(await chromeWindow(), `(async () => {
         const { ExtensionPermissions } = ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
@@ -275,8 +292,13 @@ async function firefox(profile, binary) {
     },
     async answerPermission(accept) {
       const shell = await chromeWindow();
-      await until("the permission question", () => run(shell, `PopupNotifications.panel.state === "open"
-        && Boolean(PopupNotifications.panel.querySelector("popupnotification"))`));
+      await until("the permission question", () => run(shell, `(() => {
+        const { panel } = PopupNotifications;
+        if (panel.state === "open" && panel.querySelector("popupnotification")) return true;
+        window.focus();
+        if (panel.state === "closed") PopupNotifications.getNotification("addon-webext-permissions", gBrowser.selectedBrowser)?.reshow();
+        return false;
+      })()`));
       await sleep(1500);
       return run(shell, `(() => {
         const question = PopupNotifications.panel.querySelector("popupnotification");
@@ -287,16 +309,19 @@ async function firefox(profile, binary) {
     },
     async chooseFromMenu(page, label, x = 20, y = 20) {
       const shell = page.shell ?? await chromeWindow();
-      let labels;
-      await click(page, x, y, 2);
-      return until(`menu item ${label}`, () => run(shell, `(() => {
+      let labels = {};
+      await run(shell, "(window.focus(), true)");
+      return until(`menu item ${label}`, async () => {
+        if (labels.state !== "open" && labels.state !== "showing") await click(page, x, y, 2);
+        return run(shell, `(() => {
         const menu = document.getElementById("contentAreaContextMenu");
         const items = [...menu.querySelectorAll("menuitem")].filter((item) => !item.hidden);
         const item = items.find((item) => item.label === ${JSON.stringify(label)});
         if (!item || menu.state !== "open") return { state: menu.state, labels: items.map((item) => item.label) };
         menu.activateItem(item);
         return { chosen: true };
-      })()`).then((seen) => { labels = seen; return seen.chosen; }), 15_000)
+      })()`).then((seen) => { labels = seen; return seen.chosen; });
+      }, 15_000)
         .catch((error) => { throw new Error(`${error.message} ${JSON.stringify(labels)}`); });
     },
     async quit() {
@@ -359,6 +384,9 @@ export async function enter(browser, graph, text, choice) {
   if (!(await browser.evaluate(graph, FIELD))) await click(browser, graph, "Search document graph");
   const field = await until("the address field", () => browser.evaluate(graph, FIELD));
   await browser.mouse(graph, field.x, field.y);
+  const started = performance.now();
   await browser.type(graph, text);
+  const each = (performance.now() - started) / text.length;
+  if (each > 50) console.log(`typing took ${Math.round(each)} ms a letter for ${text.length} letters`);
   await click(browser, graph, choice);
 }

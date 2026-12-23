@@ -390,6 +390,7 @@ impl Shell {
                 | Effect::ControlRetainedClip(..)
                 | Effect::ShareSignedClip
                 | Effect::ShareSignedFolder
+                | Effect::People(_)
                 | Effect::ChooseClipExportFile { .. }
                 | Effect::ExportClipPackage { .. }
                 | Effect::OpenPlace { .. }

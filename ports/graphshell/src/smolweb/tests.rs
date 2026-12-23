@@ -130,6 +130,40 @@ fn a_lost_gateway_is_passed_over_and_the_last_good_one_is_asked_first() {
 }
 
 #[test]
+fn this_computer_reads_first_when_listed_first_and_says_no_gateway_was_used() {
+    let mut services = services();
+    let own = Gateway {
+        name: "This computer".into(),
+        operator: "you".into(),
+        endpoint: THIS_DEVICE.into(),
+    };
+    services.gateways.insert(0, own);
+    let services = Services::parse(&services.to_text().unwrap()).unwrap();
+    let mut plan = ReadPlan::new(PAGE, &services, Some("https://two.example/gateway")).unwrap();
+    let Step::Ask(first) = plan.start() else {
+        panic!("a reader to ask");
+    };
+    assert!(first.is_this_device());
+    let Step::Read(read) = plan.receive(answer(document("text/gemini"), TEXT)) else {
+        panic!("this computer read it");
+    };
+    let route = ReadRoute::new(&read, 1).unwrap();
+    assert!(route.this_device);
+    let lines = route.lines().join("\n");
+    assert!(
+        lines.contains("straight from the site") && !lines.contains("ateway"),
+        "{lines}"
+    );
+
+    let mut plan = ReadPlan::new(PAGE, &services, Some("https://two.example/gateway")).unwrap();
+    plan.start();
+    assert_eq!(
+        plan.receive(Reply::Unreachable("not running".into())),
+        Step::Ask(services.gateways[2].clone())
+    );
+}
+
+#[test]
 fn only_gateway_faults_move_on_to_another_gateway() {
     let busy = Outcome::GatewayRefused {
         reason: RefusalReason::Busy,
@@ -302,4 +336,39 @@ fn a_kept_page_opens_in_the_reader_with_whole_links() {
         assert!(shown.contains(&format!("\"{link}\"")), "{link}: {shown}");
     }
     assert!(shown_document("gemini://garden.example/", "", &[0xff]).is_err());
+}
+
+#[test]
+fn gopher_menus_and_text_are_kept_and_shown_with_links() {
+    pollster::block_on(async {
+        let (mut host, store) = host();
+        let mut open = async |address: &str, media_type: &str, bytes: &[u8]| {
+            let mut read = read(media_type, bytes);
+            read.answer.head.requested_url = address.into();
+            read.answer.head.final_url = address.into();
+            let id = keep_read(&mut host, &store, &read, None, PERSONA, 5_000)
+                .await
+                .unwrap();
+            let (_, node) = host.graph().get_node_by_id(id).unwrap();
+            (node.media_type.clone().unwrap(), node.body.clone().unwrap())
+        };
+        assert!(reads("gopher://garden.example/") && !reads("gopher:"));
+        let menu = b"iHello\t\t\t70\r\n0My notes\t/my notes\tgarden.example\t70\r\n\
+            7Find\t/find\tgarden.example\t70\r\n.\r\n";
+        let address = "gopher://garden.example/1/";
+        let (mime, body) = open(address, "application/gopher-menu", menu).await;
+        assert_eq!(mime, "application/gopher-menu");
+        let shown = shown_menu(address, "Garden", body.as_bytes()).unwrap();
+        for link in [
+            "gopher://garden.example/0/my notes",
+            "gopher://garden.example/7/find",
+        ] {
+            assert!(shown.contains(&format!("\"target\":\"{link}\"")), "{shown}");
+        }
+        assert!(shown.contains("Hello"));
+
+        let address = "gopher://garden.example/0/notes";
+        let (_, body) = open(address, "text/plain", b"Caf\xe9\r\n.\r\n").await;
+        assert_eq!(body, "Caf\u{e9}\r\n");
+    });
 }

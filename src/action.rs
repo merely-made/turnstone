@@ -4,6 +4,9 @@ mod command_metadata;
 #[path = "action/mod_project_action.rs"]
 mod mod_project_action;
 pub use mod_project_action::ModProjectAction;
+#[path = "action/people_command.rs"]
+mod people_command;
+pub use people_command::PeopleCommand;
 pub(crate) use command_metadata::command_metadata;
 
 use crate::panes::{PaneKindId, PaneSource};

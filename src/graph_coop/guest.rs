@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -17,6 +17,8 @@ use crate::panes::{PaneKindId, PaneSource, SerializedSource, SourceRef, SourceSc
 use super::{Child, controls, worker};
 
 pub(crate) use crate::application::kind::invited_graph::{LABEL, PANE_KIND, SOURCE_SCHEMA};
+/// Where invitations opened from links are kept, inside the data folder.
+pub(crate) const KEPT_FOLDER: &str = "invited";
 const GRAPH_LEAF: u64 = 0x636f_6f70;
 const CONTROL_HEIGHT: u32 = 232;
 const DETAIL_HEIGHT: u32 = 104;
@@ -35,14 +37,41 @@ pub(crate) struct Visit {
     pub(crate) contact: PathBuf,
 }
 
-pub(crate) fn source() -> PaneSource {
+impl Visit {
+    pub(crate) fn kept_in(kept: &Path, graph: uuid::Uuid) -> Self {
+        let folder = kept.join(graph.to_string());
+        Self {
+            invitation: folder.join("invitation.json"),
+            contact: folder.join("contact.json"),
+        }
+    }
+}
+
+fn source_with(payload: serde_json::Value) -> PaneSource {
     PaneSource::Fixed(SourceRef::External {
         schema: SourceSchemaId::new(SOURCE_SCHEMA),
         payload: SerializedSource {
             version: 1,
-            payload: serde_json::json!({}),
+            payload,
         },
     })
+}
+
+pub(crate) fn source() -> PaneSource {
+    source_with(serde_json::json!({}))
+}
+
+#[cfg_attr(not(feature = "authoring"), allow(dead_code))]
+pub(crate) fn kept_source(graph: uuid::Uuid) -> PaneSource {
+    source_with(serde_json::json!({ "graph": graph }))
+}
+
+fn kept_graph(pane: &PaneSource) -> Option<uuid::Uuid> {
+    let PaneSource::Fixed(SourceRef::External { payload, .. }) = pane else {
+        return None;
+    };
+    let graph = payload.payload.get("graph")?.as_str()?.parse().ok()?;
+    (*pane == kept_source(graph)).then_some(graph)
 }
 
 pub(crate) struct Provider {
@@ -52,10 +81,11 @@ pub(crate) struct Provider {
     stylesheet: String,
     wake: armillary::Wake,
     visit: Option<Visit>,
+    data_root: PathBuf,
 }
 
 impl Provider {
-    pub(crate) fn new(wake: armillary::Wake) -> Self {
+    pub(crate) fn new(wake: armillary::Wake, data_root: PathBuf) -> Self {
         Self {
             kind: PaneKindId::new(PANE_KIND),
             schema: SourceSchemaId::new(SOURCE_SCHEMA),
@@ -74,6 +104,7 @@ impl Provider {
             ),
             wake,
             visit: None,
+            data_root,
         }
     }
 
@@ -105,7 +136,8 @@ impl SurfaceProvider for Provider {
         pane: &PaneSource,
         dom: DomHandle,
     ) -> Result<Box<dyn RetainedSurfaceSession>, SurfaceAdmissionError> {
-        if pane != &source() {
+        let kept = kept_graph(pane);
+        if kept.is_none() && pane != &source() {
             return Err(SurfaceAdmissionError::InvalidPayload {
                 schema: self.schema.clone(),
                 message: "This invited graph source is unsupported.".into(),
@@ -113,12 +145,15 @@ impl SurfaceProvider for Provider {
         }
 
         let dirty = Arc::new(AtomicBool::new(false));
-        let panel = self.visit.as_ref().map(|visit| {
+        let visit = kept
+            .map(|graph| Visit::kept_in(&self.data_root.join(KEPT_FOLDER), graph))
+            .or_else(|| self.visit.clone());
+        let panel = visit.map(|visit| {
             let dirty = dirty.clone();
             let wake = self.wake.clone();
             worker::Panel::new(
                 String::new(),
-                Some((visit.invitation.clone(), visit.contact.clone())),
+                Some((visit, self.data_root.clone())),
                 Arc::new(move || {
                     dirty.store(true, Ordering::Release);
                     wake();

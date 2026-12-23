@@ -1,0 +1,19 @@
+settle 120
+key escape
+resize 1400 1000
+open ${CLIP_LINK}
+settle 60
+act Toggle live content
+settle 60
+assert content-live
+capture opened
+assert a11y window: Live graph | Turnstone
+act Join live graph
+wait-coop {"coop-nodes":"1","coop-access":"reader","coop-available":"true","sessions":"0","archives":"0"}
+act Maximize pane
+settle 20
+capture joined
+wait-coop {"coop-available":"false","nodes":"0"}
+settle 2
+capture ended
+assert snap capture-errors == 0

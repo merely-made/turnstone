@@ -39,13 +39,17 @@ fn model_free_graph_binding_survives_save_and_exact_withdrawal() {
     assert_eq!(bindings(&graph, true).unwrap().len(), 2);
     assert!(
         graph
-            .find_assertion(&first.statement_id)
+            .find_semantic_statement(&first.statement_id)
             .unwrap()
             .1
             .withdrawn
             .is_some()
     );
-    assert!(graph.find_held_assertion(&second.statement_id).is_some());
+    assert!(
+        graph
+            .find_held_semantic_statement(&second.statement_id)
+            .is_some()
+    );
 }
 
 #[test]
@@ -103,7 +107,7 @@ fn model_free_recovery_restores_exact_statement_without_replacing_existing_asser
     restore(&mut reopened, &first, &assertion, false, &settings).unwrap();
     assert!(
         reopened
-            .find_assertion(&unrelated_assertion.statement_id)
+            .find_semantic_statement(&unrelated_assertion.statement_id)
             .is_some()
     );
     let current = bindings(&reopened, false).unwrap();

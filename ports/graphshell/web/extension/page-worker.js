@@ -4,6 +4,9 @@
   const QUEUE_KEY = "graphshell.page.queue.v1";
   const STATE_KEY = "graphshell.page.state.v1";
   const SOURCE_KEY = "graphshell.page.source.v1";
+  const SITES_KEY = "graphshell.page.sites.v1";
+  const MOST_SITES = 200;
+  const WATCH = { quiet_ms: 2_000, least_ms: 30_000 };
   const REFUSED = {
     private: "Private windows are never kept.",
     address: "This page's address is not a web page or its site is excluded.",
@@ -83,6 +86,54 @@
         : outcome(tab.id, true, "This page's links are waiting to be saved in Turnstone Companion.");
     }
 
+    async function sites() {
+      const held = (await api.storage.local.get([SITES_KEY]))[SITES_KEY];
+      return Array.isArray(held) ? held.filter((site) => capture.siteOf(site) === site) : [];
+    }
+
+    async function follow(site) {
+      if (capture.siteOf(site) !== site || !(await keepAddress()).keep(`${site}/`)) {
+        throw new Error(REFUSED.address);
+      }
+      if (!(await api.permissions.contains(capture.siteAccess(site)))) {
+        throw new Error("The browser has not granted access to this site");
+      }
+      await mutate(async () => {
+        const held = (await sites()).filter((other) => other !== site);
+        if (held.length >= MOST_SITES) throw new Error("Too many sites are followed. Stop one first.");
+        await api.storage.local.set({ [SITES_KEY]: [...held, site].sort() });
+      });
+      const from = await source();
+      if (from) await visited({ ...from, incognito: false });
+    }
+
+    async function unfollow(refused) {
+      await mutate(async () => {
+        const kept = [];
+        for (const site of await sites()) if (!(await refused(site))) kept.push(site);
+        await api.storage.local.set({ [SITES_KEY]: kept });
+      });
+    }
+
+    /** Reads a page on a followed site. Answers whether the site is still followed. */
+    async function visited(tab) {
+      const site = capture.siteOf(tab?.url);
+      if (!site || tab.incognito || !(await sites()).includes(site)) return false;
+      if (!(await keepAddress()).keep(tab.url)) return false;
+      if (!(await api.permissions.contains(capture.siteAccess(site)))) return false;
+      const { ok } = await captureTab(tab);
+      if (ok) {
+        await api.scripting.executeScript({ target: { tabId: tab.id }, func: capture.watchDocument, args: [WATCH] })
+          .catch(() => {});
+      }
+      return true;
+    }
+
+    async function accessRemoved() {
+      await unfollow(async (site) => !(await api.permissions.contains(capture.siteAccess(site))));
+      announce();
+    }
+
     async function rememberSource(tab) {
       if (!api.storage.session) return;
       const { keep } = await keepAddress();
@@ -111,7 +162,20 @@
       if (message.type === "page.status") {
         const { queue, state } = await stored();
         const from = await source();
-        return { queued: queue.length, state, source: from ? { title: from.title, url: from.url } : null };
+        const site = capture.siteOf(from?.url);
+        return { queued: queue.length, state, sites: await sites(),
+          source: from ? { title: from.title, url: from.url, site, access: site && capture.siteAccess(site) } : null };
+      }
+      if (message.type === "page.follow") {
+        await follow(message.site);
+        return { sites: await sites() };
+      }
+      if (message.type === "page.unfollow") {
+        await unfollow((site) => site === message.site);
+        const held = await sites();
+        const access = capture.siteOf(message.site) && capture.siteAccess(message.site);
+        const shared = held.some((site) => capture.siteAccess(site).origins[0] === access?.origins[0]);
+        return { sites: held, unused: shared ? null : access };
       }
       if (message.type === "page.capture") {
         const from = await source();
@@ -165,11 +229,12 @@
       api.contextMenus?.onClicked.addListener((info, tab) => {
         if (info.menuItemId !== MENU_ID || !tab) return;
         if (!tab.incognito) openPanel(tab);
+        rememberSource(tab).catch((error) => console.error("Graphshell page source", error));
         captureTab(tab).catch((error) => console.error("Graphshell page links", error));
       });
     }
 
-    return { install, handle, captureTab, rememberSource, policyChanged };
+    return { install, handle, captureTab, visited, accessRemoved, rememberSource, policyChanged };
   }
 
   globalThis.GraphshellPageWorker = Object.freeze({ createPageWorker, MENU_ID, QUEUE_KEY });

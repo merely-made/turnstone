@@ -1,6 +1,8 @@
 const node = (id) => document.querySelector(id);
 const TARGETS_KEY = "graphshell.page.targets.v1";
+const extensionApi = globalThis.browser ?? globalThis.chrome;
 let send = null;
+let offered = null;
 
 export const pageTargets = () => Number(globalThis.localStorage?.getItem(TARGETS_KEY) || node("#page-targets")?.value || 64);
 
@@ -26,7 +28,52 @@ export async function refreshPages() {
   button.disabled = !status.source;
   button.textContent = status.source
     ? `Keep links from ${status.source.title || status.source.url}` : "Keep links from a page";
+  showSites(status);
   return status;
+}
+
+function showSites({ sites, source }) {
+  offered = source?.site && !sites.includes(source.site) ? source : null;
+  const follow = node("#page-follow");
+  follow.hidden = !offered;
+  follow.textContent = offered ? `Every time on ${new URL(offered.site).host}` : "Every time";
+  const list = node("#page-sites");
+  list.hidden = sites.length === 0;
+  const shown = [...list.children].map((row) => row.dataset.site);
+  if (shown.join(" ") === sites.join(" ")) return;
+  list.replaceChildren(...sites.map((origin) => {
+    const row = document.createElement("li");
+    row.dataset.site = origin;
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.textContent = "Stop";
+    stop.setAttribute("aria-label", `Stop keeping links from ${origin} every time`);
+    stop.addEventListener("click", () => unfollow(origin).catch(failed));
+    row.append(`${origin} `, stop);
+    return row;
+  }));
+}
+
+function failed(error) {
+  const last = node("#page-last");
+  last.hidden = false;
+  last.dataset.state = "failed";
+  last.textContent = String(error?.message ?? error);
+}
+
+async function follow({ site, access }) {
+  if (!(await extensionApi.permissions.request(access))) {
+    failed(`Access to ${site} was not granted. Its pages are kept only when you ask.`);
+    return;
+  }
+  await send({ type: "page.follow", site });
+  await refreshPages();
+}
+
+async function unfollow(origin) {
+  const { unused } = await send({ type: "page.unfollow", site: origin });
+  if (unused) await extensionApi.permissions.remove(unused).catch(() => false);
+  await refreshPages();
 }
 
 async function capture() {
@@ -49,14 +96,12 @@ export async function preparePages(sendMessage) {
     if ([...targets.options].some((option) => option.value === held)) targets.value = held;
     targets.addEventListener("change", () => localStorage.setItem(TARGETS_KEY, targets.value));
     node("#page-capture").addEventListener("click", () => {
-      capture().catch((error) => {
-        const last = node("#page-last");
-        last.hidden = false;
-        last.dataset.state = "failed";
-        last.textContent = String(error?.message ?? error);
-      });
+      capture().catch(failed);
     });
-    (globalThis.browser ?? globalThis.chrome).storage?.onChanged?.addListener(() => {
+    node("#page-follow").addEventListener("click", () => {
+      if (offered) follow(offered).catch(failed);
+    });
+    extensionApi.storage?.onChanged?.addListener(() => {
       refreshPages().catch((error) => console.error("page status", error));
     });
   }

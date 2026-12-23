@@ -420,7 +420,9 @@ pub(crate) fn restore(
         }
         return Ok(());
     }
-    if graph.find_assertion(&expected.statement_id).is_some()
+    if graph
+        .find_semantic_statement(&expected.statement_id)
+        .is_some()
         || current
             .iter()
             .any(|item| item.entity == expected.entity && item.manifest == expected.manifest)

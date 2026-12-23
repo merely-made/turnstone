@@ -47,6 +47,7 @@ Copy-Item -LiteralPath (Join-Path $webRoot "extension-profile.js") -Destination 
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-keep.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-pages.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-smolweb.js") -Destination $destinationPath
+Copy-Item -LiteralPath (Join-Path $webRoot "extension-device.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "smolweb-services.toml") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "pkg") -Destination $destinationPath -Recurse -Force
 Copy-Item -LiteralPath (Join-Path $webRoot "physics/worker.js") -Destination (Join-Path $destinationPath "pkg/physics")

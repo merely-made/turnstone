@@ -13,6 +13,7 @@ const area = (held) => ({
 const created = [];
 const injections = [];
 const badges = [];
+const granted = new Set();
 let result = null;
 let failure = null;
 let duringRead = null;
@@ -24,7 +25,8 @@ const chrome = {
   runtime: { id: "graphshell", getURL: (path) => `chrome-extension://graphshell/${path}`,
     onMessage: messages, onInstalled: installed, async sendMessage() {} },
   storage: { local: area(stored), session: area(session) },
-  permissions: { contains: async () => false, onAdded: event(), onRemoved: event() },
+  permissions: { contains: async ({ origins }) => (origins ?? []).every((origin) => granted.has(origin)),
+    onAdded: event(), onRemoved: event() },
   scripting: { async executeScript(details) {
     injections.push(details);
     if (failure) throw new Error(failure);
@@ -53,6 +55,7 @@ async function menu(tab, value) {
 
 installed.listeners[0]();
 assert.deepEqual([...created[0].contexts], ["page", "action"]);
+await assert.rejects(send({ type: "page.capture" }), /Click the Turnstone Companion button/);
 
 const url = "https://garden.example/notes";
 let status = await menu({ url: `${url}#top` }, read(`${url}#top`));
@@ -87,7 +90,6 @@ failure = null;
 assert.equal(status.queued, 0);
 assert.equal(badges.at(-1).text, "!");
 
-await assert.rejects(send({ type: "page.capture" }), /Click the Turnstone Companion button/);
 clicked.listeners[0]({ id: 5, url, title: "Garden", incognito: false });
 await settle();
 result = read(url);
@@ -109,6 +111,54 @@ status = await menu({ url }, read(url));
 duringRead = null;
 assert.equal(status.queued, 0, "an exclusion saved during the read wins");
 await send({ type: "capture.configure", policy: {} });
+
+const site = "https://garden.example";
+const watching = (sender) => new Promise((resolve) => messages.listeners[0]({ type: "page.changed" }, sender, resolve));
+const loaded = async (tab) => {
+  chrome.tabs.onUpdated.listeners.forEach((listener) => listener(tab.id, { status: "complete" }, tab));
+  await settle();
+};
+const tab = { id: 7, url: `${site}/followed`, title: "Garden", incognito: false };
+result = read(tab.url);
+await assert.rejects(send({ type: "page.follow", site }), /not granted access/);
+granted.add(`${site}/*`);
+await assert.rejects(send({ type: "page.follow", site: `${site}/followed` }), /not a web page/);
+let reads = injections.length;
+await loaded(tab);
+assert.equal(injections.length, reads, "access alone reads nothing");
+assert.deepEqual((await send({ type: "page.follow", site })).sites, [site]);
+reads = injections.length;
+await loaded(tab);
+assert.equal(injections.length, reads + 2, "the page is read, then watched");
+assert.equal(injections.at(-1).target.tabId, 7);
+assert.equal((await send({ type: "page.status" })).queued, 1);
+await loaded({ ...tab, incognito: true });
+await loaded({ ...tab, url: "https://elsewhere.example/" });
+assert.equal(injections.length, reads + 2, "private windows and other sites are not read");
+const from = { id: "graphshell", tab, frameId: 0, url: tab.url };
+assert.equal((await watching(from)).watching, true);
+assert.equal(injections.length, reads + 4, "a changed page is read again");
+assert.ok((await watching({ ...from, frameId: 3 })).error, "a frame cannot ask");
+assert.ok((await watching({ ...from, id: "other" })).error, "another extension cannot ask");
+await send({ type: "capture.configure", policy: { excluded_origins: [site] } });
+assert.equal((await watching(from)).watching, false, "an excluded site stops being read");
+await send({ type: "capture.configure", policy: {} });
+granted.clear();
+chrome.permissions.onRemoved.listeners.forEach((listener) => listener({ origins: [`${site}/*`] }));
+await settle();
+assert.deepEqual((await send({ type: "page.status" })).sites, [], "removing the browser's access stops following");
+assert.equal((await watching(from)).watching, false);
+granted.add(`${site}/*`);
+await send({ type: "page.follow", site });
+await send({ type: "page.follow", site: `${site}:8443` });
+assert.equal((await send({ type: "page.unfollow", site: `${site}:8443` })).unused, null, "a site still followed keeps its access");
+assert.equal(JSON.stringify(await send({ type: "page.unfollow", site })),
+  JSON.stringify({ sites: [], unused: { origins: [`${site}/*`] } }));
+reads = injections.length;
+await loaded(tab);
+assert.equal(injections.length, reads);
+pulled = await send({ type: "page.pull" });
+await send({ type: "page.ack", keys: pulled.keys, kept: 1 });
 
 for (let index = 0; index < 9; index += 1) {
   const address = `https://garden.example/${index}`;

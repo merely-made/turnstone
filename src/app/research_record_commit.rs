@@ -254,7 +254,7 @@ impl App {
         let missing = statement.as_ref().is_some_and(|id| {
             self.graph_runtimes
                 .get(graph_id)
-                .is_none_or(|runtime| runtime.canvas.graph().find_assertion(id).is_none())
+                .is_none_or(|runtime| runtime.canvas.graph().find_semantic_statement(id).is_none())
         });
         if missing {
             let (work, bytes) =

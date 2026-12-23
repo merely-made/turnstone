@@ -1,18 +1,28 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+mod small_blocks;
+use small_blocks::SmallBlocks;
+
 const PAGE: usize = 64 * 1024;
 const LEAST: usize = 4 * 1024 * 1024;
 const MOST: usize = 64 * 1024 * 1024;
 
 pub(crate) struct SteppedMemory {
     held: AtomicUsize,
+    blocks: SmallBlocks,
 }
+
+#[cfg(target_feature = "atomics")]
+compile_error!("SmallBlocks serves one thread; give each thread its own before sharing memory");
+
+unsafe impl Sync for SteppedMemory {}
 
 impl SteppedMemory {
     pub(crate) const fn new() -> Self {
         Self {
             held: AtomicUsize::new(0),
+            blocks: SmallBlocks::new(),
         }
     }
 
@@ -43,23 +53,23 @@ fn step(held: usize) -> usize {
 
 unsafe impl GlobalAlloc for SteppedMemory {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        let block = unsafe { System.alloc(layout) };
+        let block = unsafe { self.blocks.alloc(layout) };
         self.grown();
         block
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        let block = unsafe { System.alloc_zeroed(layout) };
+        let block = unsafe { self.blocks.alloc_zeroed(layout) };
         self.grown();
         block
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
-        unsafe { System.dealloc(block, layout) }
+        unsafe { self.blocks.dealloc(block, layout) }
     }
 
     unsafe fn realloc(&self, block: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        let block = unsafe { System.realloc(block, layout, size) };
+        let block = unsafe { self.blocks.realloc(block, layout, size) };
         self.grown();
         block
     }

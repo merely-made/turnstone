@@ -8,6 +8,22 @@ impl PendingFetches {
         }
     }
 
+    #[cfg(feature = "authoring")]
+    pub fn read_shared_as(
+        &mut self,
+        reader: Option<std::sync::Arc<dyn crate::knot_authoring::ReaderKeys>>,
+    ) {
+        self.clips.read_as(reader);
+    }
+
+    #[cfg(feature = "authoring")]
+    pub(crate) fn live_link(
+        &self,
+        address: &str,
+    ) -> Option<&crate::graph_coop::live_link::LiveLink> {
+        self.clips.live(address)
+    }
+
     pub fn forget_requests(&mut self) {
         *self = Self::remembering_clips(std::mem::take(&mut self.clips));
     }

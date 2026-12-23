@@ -25,7 +25,15 @@ const SHELL_CHROME: &str = "shell-chrome";
 const BEHAVIORS: &str = "behaviors";
 const THEME_CATALOG: &str = "theme-catalog";
 const HISTORY: &str = "document-history";
-const DOMAINS: [&str; 5] = [APPEARANCE, SHELL_CHROME, BEHAVIORS, THEME_CATALOG, HISTORY];
+const DEVICE: &str = "device";
+const DOMAINS: [&str; 6] = [
+    APPEARANCE,
+    SHELL_CHROME,
+    BEHAVIORS,
+    THEME_CATALOG,
+    HISTORY,
+    DEVICE,
+];
 
 #[derive(Clone)]
 pub struct SharedApplicationSettingsOwner {
@@ -143,6 +151,7 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
         BEHAVIORS => Some(3),
         THEME_CATALOG => Some(4),
         HISTORY => Some(5),
+        DEVICE => Some(6),
         _ => None,
     }
 }
@@ -486,6 +495,8 @@ fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
         Some(BEHAVIORS)
     } else if setting_id.starts_with("history.") {
         Some(HISTORY)
+    } else if setting_id.starts_with("device.") {
+        Some(DEVICE)
     } else {
         None
     }
@@ -499,6 +510,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
         (SHELL_CHROME, super::shell_chrome_differs(cached, &durable)),
         (BEHAVIORS, cached.cascade_budget != durable.cascade_budget),
         (HISTORY, cached.document_history != durable.document_history),
+        (DEVICE, cached.device_label != durable.device_label),
     ];
     let mut updates = Vec::new();
     for (domain, differs) in changed {

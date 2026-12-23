@@ -17,21 +17,23 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `page-capture.js` | `GraphshellPageCapture`: the bounded snapshot of one document, its coverage counts, page sanitization and queue bounds |
 | `page-worker.js` | `GraphshellPageWorker`: the **Keep this page's links** menu item, the page queue and its delivery, refusals and toolbar feedback |
 | `../extension-pages.js` | The **Page links** panel of `graph.html`: the keep button for the page the toolbar was clicked on, the number of linked addresses to draw, counts and the last outcome |
+| `../extension-smolweb.js`, `../extension-device.js` | Gemini and Gopher pages: the list of gateways, and reading through this computer's Djinn instead of a gateway. Also asks Djinn to unlock a link made for this person |
 | `follower-queue.js` | `GraphshellFollowerQueue`: a following view's edit transport on the views channel (send, acknowledge, resend once to a new writer, give up), and the writer's side (in-flight dedupe, no handover mid-edit); `smoke-writer-handover.mjs` runs it |
 | `action-form.js` | `GraphshellActionForm`: builds an intent payload from an advertised `input_form` |
 | `bridge.html`, `bridge.css`, `bridge.js`, `resource-chunk.js` | The native surface: connects `org.mere.graphshell`, pulls bounded resource chunks, renders identity cards and advertised actions |
 | `qualify-keep-content.py` | Headed Chrome qualification of kept page text on a fixture profile: a local test server, the control and its permission, loaded pages, a goal that only page bodies match, and a cold reopen |
 | `qualify-page-links.mjs`, `browser-harness.mjs` | Headed Chrome and Firefox qualification of kept page links on a fixture profile: a local test server, the toolbar or menu action, repeated links, exclusions, and a cold offline reopen |
 | `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
-| `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini pages on a fixture profile: a local Gemini site read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
+| `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini and Gopher pages on a fixture profile: local sites read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
 | `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
+| `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, and Djinn stopping. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
 | `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
 | `install-native-host.ps1`, `install-native-host.sh` | Register the native host for the current user |
 | `native-host.chromium.json.in`, `native-host.firefox.json.in` | Native-host manifest templates; `__GRAPHSHELL_NATIVE_HOST__` is replaced with the binary path |
 | `fixtures/capture-conflicts.json` | Visit pairs with the encounter ledger's verdicts, written by `tests/capture_conflict_fixture.rs` |
-| `smoke-action-form.mjs`, `smoke-capture-model.mjs`, `smoke-capture-background.mjs`, `smoke-capture-ack.mjs`, `smoke-native-host.mjs`, `smoke-transfer-accept.mjs`, `smoke-resource-chunk.mjs`, `smoke-keep-text.mjs`, `smoke-page-capture.mjs` | Node smoke tests |
+| `smoke-action-form.mjs`, `smoke-capture-model.mjs`, `smoke-capture-background.mjs`, `smoke-capture-ack.mjs`, `smoke-native-host.mjs`, `smoke-transfer-accept.mjs`, `smoke-resource-chunk.mjs`, `smoke-keep-text.mjs`, `smoke-page-capture.mjs`, `smoke-device-read.mjs` | Node smoke tests |
 
 `prepare-extension` also copies `graph.html`, `graph.css`, `styles.css`,
 `loader.js`, `mount.js`, `extension-profile.js`, `extension-keep.js`, `extension-pages.js`, the fonts and their notices
@@ -90,6 +92,27 @@ rather than success, and **Open in this browser**, the `browser.attached`
 handler: an accepted HTTP(S) open becomes `tabs.create` in this browser. Graph
 ids, inline data and browser-internal schemes are not copied as links; other
 schemes are not opened.
+
+## Gemini and Gopher pages
+
+A browser cannot open these sites itself, so something else reads them for it:
+
+- **A gateway.** The ones in `smolweb-services.toml`, or any the person adds.
+  Its operator can see which pages are asked for.
+- **This computer.** **Read through this computer** asks Djinn, over the native
+  messaging registration, to read the page. It puts `device:` first in the list
+  of gateways, and the page then says no gateway was used. Djinn reads public
+  addresses only, eight at a time.
+
+Each kept page records which of the two read it.
+
+## Links made for named people
+
+A signed clip or folder can be locked for the people it names. The extension
+holds no reader's key. When someone opens such a link, it sends Djinn the file's
+lock, which holds none of the content, and gets back the key to that one file.
+The file and its key are kept in the workspace, so the link reopens offline.
+Where Djinn is not running, or the link names someone else, the page says so.
 
 ## Drawing backend
 
@@ -236,7 +259,8 @@ link hands its address to the attached browser's tab API.
 Opening **Identity** starts a distinct exchange with local Djinn. It sends
 challenge replies and projection requests. Invoking an advertised action
 also sends the selected identifiers and bounded form values. The capture
-queues do not feed that exchange. Firefox counts information sent through
+queues do not feed that exchange. **Read through this computer** opens another
+exchange, which sends the address of each page it reads. Firefox counts information sent through
 native messaging in its data consent policy, so the declaration and opt-in
 need to describe the actual native actions. The shared loader also carries
 WebRTC, guest adapter and receipt routes. Review which of those routes the

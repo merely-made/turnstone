@@ -1,5 +1,22 @@
+import { reachDevice } from "./extension-device.js";
+
 const node = (id) => document.querySelector(id);
 const SERVICES_KEY = "graphshell.smolweb.services.v1";
+const DEVICE_WAIT_MS = 10_000;
+const DEVICE = `[[gateways]]
+name = "This computer"
+operator = "you"
+endpoint = "device:"
+`;
+const listsDevice = (list) => /^\s*endpoint\s*=\s*"device:"\s*$/m.test(list);
+
+/** Puts this computer first. Keys with no table of their own must stay above every table. */
+export function withDevice(list) {
+  const lines = list.replace(/^\s*gateways\s*=\s*\[\s*\]\s*$/m, "").trim().split("\n");
+  const table = lines.findIndex((line) => /^\s*\[/.test(line));
+  const at = table < 0 ? lines.length : table;
+  return [...lines.slice(0, at), DEVICE, ...lines.slice(at)].join("\n").trim() + "\n";
+}
 
 async function bundled() {
   return (await fetch("smolweb-services.toml")).text();
@@ -11,22 +28,41 @@ export async function prepareSmolweb() {
   panel.hidden = false;
   const text = node("#smolweb-services");
   const status = node("#smolweb-status");
+  const device = node("#smolweb-device");
   const show = async () => {
     const own = localStorage.getItem(SERVICES_KEY);
     text.value = own ?? await bundled();
+    device.disabled = listsDevice(text.value);
     status.textContent = own === null ? "Using the list that came with this extension."
       : "Using your own list.";
   };
-  node("#smolweb-save").addEventListener("click", async () => {
+  const save = async (list, saved) => {
     const { check_smolweb_services: check } = await import("./pkg/graphshell_web.js");
-    const problem = check(text.value);
+    const problem = check(list);
     status.dataset.state = problem ? "failed" : "ready";
     if (problem) {
       status.textContent = `Not saved · ${problem}`;
       return;
     }
-    localStorage.setItem(SERVICES_KEY, text.value);
-    status.textContent = "Saved. The next read uses this list.";
+    localStorage.setItem(SERVICES_KEY, list);
+    text.value = list;
+    device.disabled = listsDevice(list);
+    status.textContent = saved;
+  };
+  node("#smolweb-save").addEventListener("click", () => save(text.value, "Saved. The next read uses this list."));
+  device.addEventListener("click", async () => {
+    device.disabled = true;
+    status.dataset.state = "ready";
+    status.textContent = "Asking this computer…";
+    try {
+      await reachDevice(AbortSignal.timeout(DEVICE_WAIT_MS));
+    } catch (error) {
+      device.disabled = false;
+      status.dataset.state = "failed";
+      status.textContent = `Not added · ${error.message}`;
+      return;
+    }
+    await save(withDevice(text.value), "This computer now reads Gemini and Gopher pages first. Remove it from the list to stop.");
   });
   node("#smolweb-reset").addEventListener("click", () => {
     localStorage.removeItem(SERVICES_KEY);

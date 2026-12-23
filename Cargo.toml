@@ -87,7 +87,7 @@ transport = { package = "mere-transport", git = "https://github.com/merely-made/
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 gemot = { git = "https://github.com/merely-made/gemot.git", branch = "main", optional = true }
 gemot-address = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main" }
-gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main", optional = true }
+gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main", features = ["named"], optional = true }
 moot-port = { package = "mere-moot", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false }
 stickleback = { git = "https://github.com/merely-made/eidetic.git", branch = "main", optional = true }
 muniment = { features = ["redb", "fjall"], git = "https://github.com/merely-made/eidetic.git", branch = "main" }
@@ -198,6 +198,7 @@ taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git
 accesskit_consumer = ">=0.39.1"
 knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch = "main", features = ["fixture"] }
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
+graphshell-host = { workspace = true, features = ["test-signer"] }
 graphshell-mcp = { path = "crates/graphshell/graphshell-mcp" }
 mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

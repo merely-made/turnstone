@@ -1,16 +1,32 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use gemot_site::address::KnotAddress;
 use gemot_site::clip_file::ClipLink;
-use gemot_site::shared_link::open_shared;
+use gemot_site::named::open_named_folder;
+use gemot_site::shared_link::{Shared, SharedError, SharedKind, open_shared, open_shared_as};
 use url::{Host, Url};
 
 use crate::action::FetchedPage;
+use crate::graph_coop::live_link::LiveLink;
+use crate::knot_authoring::ReaderKeys;
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct SeenClips {
     folder: Option<PathBuf>,
     evidence: HashMap<[u8; 32], Vec<u8>>,
+    reader: Option<Arc<dyn ReaderKeys>>,
+    live: HashMap<String, LiveLink>,
+}
+
+impl std::fmt::Debug for SeenClips {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SeenClips")
+            .field("folder", &self.folder)
+            .field("reader", &self.reader.is_some())
+            .finish_non_exhaustive()
+    }
 }
 
 pub(crate) fn safe_to_ask(url: &Url) -> bool {
@@ -37,6 +53,14 @@ pub(crate) fn clip_file_url(address: &str) -> Option<String> {
     Some(file.into())
 }
 
+fn refused(error: &SharedError) -> String {
+    if error.not_the_file() {
+        "The site did not give the signed file, or it was changed".into()
+    } else {
+        error.to_string()
+    }
+}
+
 fn plain(text: &str) -> String {
     text.chars()
         .flat_map(|c| {
@@ -52,8 +76,39 @@ impl SeenClips {
     pub fn kept_in(folder: PathBuf) -> Self {
         Self {
             folder: Some(folder),
-            evidence: HashMap::new(),
+            ..Self::default()
         }
+    }
+
+    /// Opens links locked to named people as `reader` from now on.
+    pub fn read_as(&mut self, reader: Option<Arc<dyn ReaderKeys>>) {
+        self.reader = reader;
+        self.live.clear();
+    }
+
+    /// The invitation the link at `address` opened to.
+    pub(crate) fn live(&self, address: &str) -> Option<&LiveLink> {
+        self.live.get(address)
+    }
+
+    fn open_locked(
+        &self,
+        address: &KnotAddress,
+        file: &[u8],
+        remembered: Option<&[u8]>,
+    ) -> Result<(Shared, Option<LiveLink>), String> {
+        let reader = (self.reader.as_ref())
+            .ok_or("This is only for the people it names. Unlock your profile to open it")?;
+        let secret = reader.reader_secret()?;
+        if SharedKind::of(address) == SharedKind::Clip {
+            return open_shared_as(address, file, &secret, remembered)
+                .map(|clip| (clip, None))
+                .map_err(|error| refused(&error));
+        }
+        let opened = open_named_folder(address, file, &secret, remembered)
+            .map_err(|error| refused(&SharedError::Folder(error)))?;
+        let live = LiveLink::within(&opened.folder).transpose()?;
+        Ok((Shared::from(opened), live))
     }
 
     fn file(&self, publisher: &[u8; 32]) -> Option<PathBuf> {
@@ -94,13 +149,13 @@ impl SeenClips {
         let link = ClipLink::parse(address).ok_or("This is not a clip link")?;
         let publisher = *link.address.log_key().ok_or("This is not a clip link")?;
         let remembered = self.remembered(&publisher)?;
-        let opened = open_shared(&link.address, file, remembered.as_deref()).map_err(|error| {
-            if error.not_the_file() {
-                "The site did not give the signed file, or it was changed".into()
-            } else {
-                error.to_string()
-            }
-        })?;
+        let remembered = remembered.as_deref();
+        let (opened, live) = match open_shared(&link.address, file, remembered) {
+            Err(error) if error.sealed() => self.open_locked(&link.address, file, remembered),
+            opened => opened
+                .map(|opened| (opened, None))
+                .map_err(|error| refused(&error)),
+        }?;
         self.remember(publisher, opened.evidence);
         let mut body = String::new();
         if let Some(title) = opened
@@ -120,10 +175,14 @@ impl SeenClips {
         }
         body.push_str(&format!(
             "This {} is unchanged since key {} signed it.{newer}\n\n---\n\n{}",
-            opened.kind.noun(),
+            live.as_ref().map_or(opened.kind.noun(), |_| "invitation"),
             blake3::Hash::from_bytes(publisher).to_hex(),
-            opened.markdown
+            live.as_ref().map_or(opened.markdown, LiveLink::page)
         ));
+        match live {
+            Some(live) => self.live.insert(address.into(), live),
+            None => self.live.remove(address),
+        };
         Ok(FetchedPage::text(Some("text/markdown".into()), body))
     }
 }

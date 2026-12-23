@@ -12,10 +12,11 @@ pub use keep::{
 pub(crate) use keep::created_here_only;
 
 mod show;
-pub use show::{shown_document, shown_markdown};
+pub use show::{shown_document, shown_markdown, shown_menu};
 
 pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
 const MAX_SERVICES: usize = 32;
+pub const THIS_DEVICE: &str = "device:";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +56,10 @@ pub(crate) fn safe_to_ask(url: &Url) -> bool {
 }
 
 impl Gateway {
+    pub fn is_this_device(&self) -> bool {
+        self.endpoint == THIS_DEVICE
+    }
+
     pub fn read_url(&self) -> Result<String, String> {
         Ok(format!("{}{READ_PATH}", self.base_url()?.trim_end_matches('/')))
     }
@@ -99,7 +104,9 @@ impl Services {
             return Err(format!("at most {MAX_SERVICES} of each kind can be listed"));
         }
         for gateway in &services.gateways {
-            gateway.read_url()?;
+            if !gateway.is_this_device() {
+                gateway.read_url()?;
+            }
         }
         for host in &services.clip_hosts {
             host.base_url()?;
@@ -116,7 +123,12 @@ impl Services {
 }
 
 pub fn reads(address: &str) -> bool {
-    Url::parse(address).is_ok_and(|url| url.scheme() == "gemini" && url.host_str().is_some())
+    Url::parse(address)
+        .is_ok_and(|url| matches!(url.scheme(), "gemini" | "gopher") && url.host_str().is_some())
+}
+
+pub(crate) fn is_gopher(address: &str) -> bool {
+    address.starts_with("gopher:")
 }
 
 fn answer(url: &mut Url, text: &str) -> Result<(), String> {
@@ -174,10 +186,11 @@ impl ReadPlan {
         let mut url = Url::parse(address).map_err(|error| error.to_string())?;
         url.set_fragment(None);
         if !reads(url.as_str()) || url.as_str().len() > MAX_URL_BYTES {
-            return Err(format!("{address} is not a Gemini address"));
+            return Err(format!("{address} is not a Gemini or Gopher address"));
         }
         let mut gateways = services.gateways.clone();
-        gateways.sort_by_key(|gateway| Some(gateway.endpoint.as_str()) != last);
+        let own = usize::from(gateways.first().is_some_and(Gateway::is_this_device));
+        gateways[own..].sort_by_key(|gateway| Some(gateway.endpoint.as_str()) != last);
         let limits = WireLimits {
             max_body_bytes: MAX_PAGE_BYTES,
             ..WireLimits::default()

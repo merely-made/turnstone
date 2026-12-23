@@ -131,6 +131,42 @@
   const byteLength = (text) => new TextEncoder().encode(text).length;
   const count = (value) => (Number.isInteger(value) && value > 0 ? Math.min(value, 1_000_000) : 0);
 
+  /** Runs in a page the person asked to follow. It says only that the page changed. */
+  function watchDocument({ quiet_ms, least_ms }) {
+    if (globalThis.graphshellWatching) return;
+    globalThis.graphshellWatching = true;
+    const { runtime } = globalThis.browser ?? globalThis.chrome;
+    let timer = null;
+    let last = Date.now();
+    const observer = new MutationObserver(() => {
+      timer ??= setTimeout(async () => {
+        last = Date.now();
+        const answer = await Promise.resolve(runtime.sendMessage({ type: "page.changed" })).catch(() => null);
+        timer = null;
+        if (answer?.watching === true) return;
+        observer.disconnect();
+        globalThis.graphshellWatching = false;
+      }, Math.max(quiet_ms, last + least_ms - Date.now()));
+    });
+    observer.observe(document, { subtree: true, childList: true, characterData: true,
+      attributes: true, attributeFilter: ["href"] });
+  }
+
+  function siteOf(address) {
+    try {
+      const url = new URL(address);
+      return ["http:", "https:"].includes(url.protocol) ? url.origin : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The browser permission that covers a site. Firefox refuses a pattern that names a port. */
+  function siteAccess(site) {
+    const url = new URL(site);
+    return { origins: [`${url.protocol}//${url.hostname}/*`] };
+  }
+
   function documentKey(address) {
     try {
       const url = new URL(String(address));
@@ -192,6 +228,6 @@
   }
 
   globalThis.GraphshellPageCapture = Object.freeze({
-    LIMITS, QUEUE_PAGES, snapshotDocument, documentKey, sanitizePage, pageKey, admitPage, takeDelivery, stricter,
+    LIMITS, QUEUE_PAGES, snapshotDocument, watchDocument, siteOf, siteAccess, documentKey, sanitizePage, pageKey, admitPage, takeDelivery, stricter,
   });
 })();

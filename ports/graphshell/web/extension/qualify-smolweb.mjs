@@ -51,6 +51,20 @@ const site = createServer({ key: readFileSync(join(out, "site.key")), cert: read
 const listening = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)));
 const base = `gemini://localhost:${await listening(site)}`;
 
+let burrow;
+const MENU = () => ["iThe old burrow\t\t\t70", `0Badger notes\t/badger notes\tlocalhost\t${burrow}`,
+  `7Ask the burrow\t/find\tlocalhost\t${burrow}`, "."].join("\r\n");
+const gopher = listenPlain((socket) => {
+  socket.on("error", () => {});
+  socket.once("data", (data) => {
+    const line = data.toString("latin1");
+    asked.push(`gopher ${line.trim()}`);
+    socket.end({ "\r\n": MENU(), "/badger notes\r\n": "Badgers dig at dusk.\r\n.\r\n",
+      "/find\tsetts\r\n": "iThree setts found.\t\t\t70\r\n.\r\n" }[line] ?? "");
+  });
+});
+burrow = await listening(gopher);
+
 const free = listenPlain();
 const gatewayPort = await listening(free);
 await new Promise((done) => free.close(done));
@@ -94,6 +108,14 @@ async function save(browser, graph, list) {
   return status;
 }
 
+async function follow(browser, graph, label) {
+  const link = await until(`the link ${label}`, () => browser.evaluate(graph, `(() => {
+    const r = document.querySelector('[role="group"][aria-label^="${label}"] [role="button"]')?.getBoundingClientRect();
+    return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`));
+  await browser.mouse(graph, link.x, link.y);
+}
+
 async function first(browser) {
   receipt.version = await browser.version();
   const graph = await workspace(browser);
@@ -109,11 +131,7 @@ async function first(browser) {
   check(asked.join() === "/start", "the page is read once, past the broken gateway", asked);
   await shot(browser, graph, "01-read");
 
-  const link = await until("the link About ferns", () => browser.evaluate(graph, `(() => {
-    const r = document.querySelector('[role="group"][aria-label="About ferns"] [role="button"]')?.getBoundingClientRect();
-    return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-  })()`));
-  await browser.mouse(graph, link.x, link.y);
+  await follow(browser, graph, "About ferns");
   await shows(browser, graph, "Fronds uncurl in spring.");
   check(true, "a link in the page opens the next page");
   await shot(browser, graph, "02-followed");
@@ -143,6 +161,22 @@ async function first(browser) {
   await shows(browser, graph, "Results");
   check(asked.includes("/search?slow%20water"), "a search sends only the words typed", asked);
   await shot(browser, graph, "04-search");
+
+  const menu = async (choice) => {
+    await enter(browser, graph, `gopher://localhost:${burrow}/`, choice);
+    await shows(browser, graph, "The old burrow");
+  };
+  await menu("Read here");
+  await shot(browser, graph, "05-gopher");
+  await follow(browser, graph, "Badger notes");
+  await shows(browser, graph, "Badgers dig at dusk.");
+  check(asked.includes("gopher /badger notes"), "a Gopher menu opens, and a link with a space in it", asked);
+  await menu(`localhost:${burrow}/`);
+  await follow(browser, graph, "Ask the burrow");
+  await shows(browser, graph, "Search");
+  await enter(browser, graph, "setts", "Send this answer");
+  await shows(browser, graph, "Three setts found.");
+  check(asked.includes("gopher /find\tsetts"), "a Gopher search asks for words and sends them", asked);
 }
 
 async function second(browser) {
@@ -156,7 +190,10 @@ async function second(browser) {
   const text = await browser.evaluate(graph, TEXT);
   check(text.includes("Broken was passed over"), "the route names the gateway used and the one passed over");
   check(text.includes("This browser did not check it."), "the gateway's certificate is not called proof");
-  await shot(browser, graph, "05-offline");
+  await shot(browser, graph, "06-offline");
+  await enter(browser, graph, "Badger", `localhost:${burrow}`);
+  await shows(browser, graph, "Badgers dig at dusk.");
+  check(asked.length === before, "a Gopher page reopens with its site gone");
 }
 
 let browser = await launch(name, profile, binary || undefined);
@@ -165,6 +202,7 @@ try {
   await browser.quit();
   gateway.kill();
   site.close();
+  gopher.close();
   browser = await launch(name, profile, binary || undefined);
   await second(browser);
   receipt.result = receipt.checks.every((entry) => entry.ok) ? "pass" : "fail";
@@ -180,6 +218,7 @@ try {
   browser.kill();
   gateway.kill();
   site.close();
+  gopher.close();
   broken.close();
   receipt.asked = asked;
   writeFileSync(join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);

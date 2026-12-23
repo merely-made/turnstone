@@ -7,6 +7,8 @@ use cambium::{
 use graphshell::link_inspection::{LinkTarget, ObservedLinkInspection};
 use graphshell::page_links::{KeptOccurrence, KeptPageLinks, load};
 
+mod statements;
+
 const LISTED: usize = 200;
 
 type Held = Result<Option<KeptPageLinks>, String>;
@@ -292,6 +294,7 @@ pub(in crate::web_tree) fn access_section(page: &TreePage, member: Uuid) -> Chil
                 record.occurrences.iter().collect(),
                 "Links seen on this page".into(),
             ));
+            children.extend(statements::section(record));
             let limits: Vec<_> = record
                 .limits()
                 .into_iter()
@@ -363,6 +366,15 @@ pub(in crate::web_tree) fn fields(page: &TreePage, snapshot: ProbeSnapshot) -> P
             records
                 .iter()
                 .map(|record| record.occurrences.len())
+                .sum::<usize>()
+                .to_string(),
+        )
+        .with_field(
+            "page-links-statements",
+            records
+                .iter()
+                .filter_map(|record| record.statements.as_ref())
+                .map(|read| read.kept.len())
                 .sum::<usize>()
                 .to_string(),
         )

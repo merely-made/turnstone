@@ -62,7 +62,7 @@ impl App {
                 continue;
             };
             if let Some(key) = fork_graph.get_node_key_by_id(*minted_id) {
-                let _ = fork_graph.bear_nested(key, Some(log.clone()));
+                let _ = fork_graph.set_node_nested(key, Some(log.clone()));
                 carried_worlds.push(log.as_str().to_string());
             }
         }

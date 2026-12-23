@@ -14,7 +14,9 @@ use page_load::{FetchRequestId, PageLoad, next_fetch_request_id};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::wasm_bindgen;
-use wasm_bindgen_futures::JsFuture;
+
+mod asking;
+use asking::{fetch, fetch_clip, read_through_device, unlock_through_device};
 
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
 const BUNDLED: &str = include_str!("../../../web/extension/smolweb-services.toml");
@@ -97,7 +99,7 @@ pub(in crate::web_tree) fn services() -> Result<Services, String> {
         .and_then(|storage| storage.get_item(SERVICES_KEY).ok().flatten());
     match own {
         Some(text) => Services::parse(&text)
-            .map_err(|error| format!("Your Gemini services list could not be read: {error}")),
+            .map_err(|error| format!("Your list of gateways could not be read: {error}")),
         None => Services::parse(BUNDLED),
     }
 }
@@ -115,103 +117,13 @@ pub fn check_smolweb_services(text: &str) -> Option<String> {
 
 fn gave_no_answer(skipped: &[Skipped]) -> String {
     if skipped.is_empty() {
-        return "No gateway is set up, so Gemini pages cannot be read here.".into();
+        return "No gateway is set up, so this page cannot be read here.".into();
     }
     let reasons: Vec<_> = skipped
         .iter()
         .map(|skipped| format!("{}: {}", skipped.gateway, skipped.problem))
         .collect();
     format!("No gateway could read this page. {}", reasons.join(". "))
-}
-
-fn js_error(error: wasm_bindgen::JsValue) -> String {
-    error.dyn_ref::<js_sys::Error>().map_or_else(
-        || "the connection failed".into(),
-        |error| error.message().into(),
-    )
-}
-
-async fn fetch_clip(
-    url: String,
-    limit: usize,
-    wait_ms: i32,
-    signal: web_sys::AbortSignal,
-) -> Result<Vec<u8>, String> {
-    let read = wasm_bindgen_futures::future_to_promise(async move {
-        match fetch(&url, None, limit, &signal).await {
-            Ok(Reply::Bytes { status: 200, bytes }) => {
-                Ok(js_sys::Uint8Array::from(bytes.as_slice()).into())
-            },
-            Ok(Reply::Bytes { status: 404, .. }) => Err("it does not have this file".into()),
-            Ok(Reply::Bytes { status, .. }) => Err(format!("it answered {status}").into()),
-            Ok(Reply::Unreachable(problem)) | Err(problem) => Err(problem.into()),
-        }
-    });
-    let wait = js_sys::Promise::new(&mut |_, reject| {
-        if let Some(window) = web_sys::window() {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_1(
-                &reject,
-                wait_ms,
-                &"it took too long".into(),
-            );
-        }
-    });
-    JsFuture::from(js_sys::Promise::race(&js_sys::Array::of2(&read, &wait)))
-        .await
-        .map(|bytes| js_sys::Uint8Array::new(&bytes).to_vec())
-        .map_err(|error| error.as_string().unwrap_or_else(|| js_error(error)))
-}
-
-async fn fetch(
-    url: &str,
-    body: Option<&[u8]>,
-    max_bytes: usize,
-    signal: &web_sys::AbortSignal,
-) -> Result<Reply, String> {
-    let options = web_sys::RequestInit::new();
-    options.set_method(if body.is_some() { "POST" } else { "GET" });
-    options.set_mode(web_sys::RequestMode::Cors);
-    options.set_credentials(web_sys::RequestCredentials::Omit);
-    options.set_cache(web_sys::RequestCache::NoStore);
-    options.set_redirect(web_sys::RequestRedirect::Error);
-    options.set_referrer_policy(web_sys::ReferrerPolicy::NoReferrer);
-    options.set_signal(Some(signal));
-    if let Some(body) = body {
-        options.set_body(&js_sys::Uint8Array::from(body));
-    }
-    let window = web_sys::window().ok_or("no browser window")?;
-    let response = JsFuture::from(window.fetch_with_str_and_init(url, &options))
-        .await
-        .map_err(js_error)?
-        .dyn_into::<web_sys::Response>()
-        .map_err(js_error)?;
-    let status = response.status();
-    if status != 200 {
-        return Ok(Reply::Bytes {
-            status,
-            bytes: Vec::new(),
-        });
-    }
-    let reader = response
-        .body()
-        .ok_or("the answer is empty")?
-        .get_reader()
-        .dyn_into::<web_sys::ReadableStreamDefaultReader>()
-        .map_err(|_| "the answer cannot be read")?;
-    let mut bytes = Vec::new();
-    loop {
-        let part = JsFuture::from(reader.read()).await.map_err(js_error)?;
-        let field = |name: &str| js_sys::Reflect::get(&part, &name.into()).map_err(js_error);
-        if field("done")?.is_truthy() {
-            break;
-        }
-        let chunk = js_sys::Uint8Array::new(&field("value")?);
-        if bytes.len() + chunk.length() as usize > max_bytes {
-            return Err("the answer is over the size limit".into());
-        }
-        bytes.extend(chunk.to_vec());
-    }
-    Ok(Reply::Bytes { status, bytes })
 }
 
 impl SavedProduct {
@@ -276,10 +188,9 @@ impl SavedProduct {
                 "folder" => FOLDER_WAIT_MS,
                 _ => CLIP_WAIT_MS,
             };
-            let read = read_clip(&link, sources, |url| {
-                fetch_clip(url, limit, wait_ms, signal.clone())
-            })
-            .await;
+            let fetch = |url| fetch_clip(url, limit, wait_ms, signal.clone());
+            let unlock = |lock| unlock_through_device(lock, signal.clone());
+            let read = read_clip(&link, sources, fetch, unlock).await;
             inbox.borrow_mut().push_back((request, Arrival::Clip(read)));
         });
     }
@@ -327,7 +238,12 @@ impl SavedProduct {
     ) {
         match step {
             Step::Ask(gateway) => {
-                let started = gateway.read_url().and_then(|url| {
+                let route = if gateway.is_this_device() {
+                    Ok(None)
+                } else {
+                    gateway.read_url().map(Some)
+                };
+                let started = route.and_then(|url| {
                     let abort = web_sys::AbortController::new()
                         .map_err(|_| "This browser cannot stop a read")?;
                     Ok((url, abort))
@@ -344,9 +260,11 @@ impl SavedProduct {
                 let (body, limit, signal) = (plan.body(), plan.max_answer_bytes(), abort.signal());
                 let inbox = self.smolweb.inbox.clone();
                 self.spawn_storage_task(async move {
-                    let reply = fetch(&url, Some(&body), limit, &signal)
-                        .await
-                        .unwrap_or_else(Reply::Unreachable);
+                    let reply = match url {
+                        Some(url) => fetch(&url, Some(&body), limit, &signal).await,
+                        None => read_through_device(&body, limit, &signal).await,
+                    };
+                    let reply = reply.unwrap_or_else(Reply::Unreachable);
                     inbox
                         .borrow_mut()
                         .push_back((request, Arrival::Page(reply)));
@@ -396,12 +314,24 @@ impl SavedProduct {
             },
             Outcome::InputRequired {
                 sensitive: true, ..
+            } if read.gateway.is_this_device() => Notice::Message(
+                "The site asks for a private answer. Answers become part of the page's saved address here, so it was not asked for."
+                    .into(),
+            ),
+            Outcome::InputRequired {
+                sensitive: true, ..
             } => Notice::Message(format!(
                 "The site asks for a private answer. {gateway} would see it, so it was not asked for here."
             )),
             Outcome::InputRequired { prompt, .. } => Notice::Prompt {
                 address: read.answer.head.final_url.clone(),
                 prompt: prompt.clone(),
+            },
+            Outcome::CertificateRequired { status, .. } if read.gateway.is_this_device() => {
+                Notice::Message(format!(
+                    "The site asks for a personal certificate{}. This extension has none to send.",
+                    site(status)
+                ))
             },
             Outcome::CertificateRequired { status, .. } => Notice::Message(format!(
                 "The site asks for a personal certificate{}. That is not sent through a shared gateway.",

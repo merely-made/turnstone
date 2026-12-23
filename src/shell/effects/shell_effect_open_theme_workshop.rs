@@ -129,6 +129,7 @@ impl Shell {
             },
             Effect::ShareSignedClip => self.share_signed_clip(),
             Effect::ShareSignedFolder => self.share_signed_folder(),
+            Effect::People(command) => self.run_people_command(command),
             Effect::ChooseClipExportFile { clip } => self
                 .request_clip_action_read(clip, super::super::clip_actions::ReadKind::ChooseExport),
             Effect::ExportClipPackage {

@@ -240,6 +240,10 @@ pub enum AppEvent {
         clip: String,
         path: String,
     },
+    KeyCard {
+        state: &'static str,
+        path: String,
+    },
     SharedClipChecked {
         link: String,
         state: &'static str,

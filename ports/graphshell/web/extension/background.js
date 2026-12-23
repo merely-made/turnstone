@@ -466,7 +466,19 @@ async function handleMessage(message) {
   throw new Error(`Unknown Graphshell extension message: ${message?.type}`);
 }
 
+function fromFollowedPage(message, sender) {
+  return message?.type === "page.changed" && sender?.id === extensionApi.runtime.id
+    && sender.tab !== undefined && sender.frameId === 0;
+}
+
 extensionApi.runtime.onMessage.addListener((message, sender, respond) => {
+  if (fromFollowedPage(message, sender)) {
+    pages.visited(sender.tab).then(
+      (watching) => respond({ watching }),
+      () => respond({ watching: false }),
+    );
+    return true;
+  }
   if (!fromPackagedPage(sender)) {
     respond({ error: "Graphshell accepts messages from its own pages only" });
     return false;
@@ -520,7 +532,10 @@ function stopKeepingText() {
 }
 
 extensionApi.permissions.onRemoved.addListener((removed) => {
-  if (removed.origins?.length) stopKeepingText();
+  if (removed.origins?.length) {
+    stopKeepingText();
+    pages.accessRemoved().catch((error) => console.error("Graphshell followed sites", error));
+  }
   if (!removed.permissions?.includes("history")) {
     return;
   }
@@ -533,5 +548,6 @@ extensionApi.permissions.onRemoved.addListener((removed) => {
 extensionApi.tabs?.onUpdated?.addListener((tabId, change, tab) => {
   if (change.status === "complete") {
     keepLoadedPage({ ...tab, id: tabId }).catch((error) => console.error("Graphshell keep text", error));
+    pages.visited({ ...tab, id: tabId }).catch((error) => console.error("Graphshell page links", error));
   }
 });

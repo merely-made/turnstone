@@ -194,6 +194,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | ChooseClipExportFile
         | ShareSignedClip
         | ShareSignedFolder
+        | People(_)
         | ExportClipPackage { .. }
         | OpenAnswers
         | SummonContributedPane { .. }

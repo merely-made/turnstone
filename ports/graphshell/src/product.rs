@@ -1897,11 +1897,11 @@ mod tests {
         surface_literal.statement_id = "surface-literal-handle".into();
         surface_literal.provenance_iri = Some("https://author.test/".into());
         surface_literal.asserted_at_ms = Some(41);
-        assert!(graph.append_node_properties(
+        assert!(graph.append_shown_properties(
             graph.get_node_key_by_id(surfaces[0]).unwrap(),
             vec![surface_literal],
         ));
-        assert!(graph.append_node_properties(
+        assert!(graph.append_shown_properties(
             graph.get_node_key_by_id(surfaces[2]).unwrap(),
             vec![NodeProperty::new(UNRELATED.into(), "outside value".into())],
         ));

@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
 use castellan_client::custody_identity::CustodyIdentity;
+#[cfg(feature = "authoring")]
+use identity::PersonaId;
 use identity::delegation::DelegationError;
 use identity::{Ed25519Keypair, Ed25519PublicKey, IdentityError, IdentityProvider};
 use insigne::DerivedKeyAttestation;
@@ -37,6 +39,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::Sign,
                 CustodyOperation::Payload,
                 CustodyOperation::DeviceCarrierKey,
+                CustodyOperation::DeviceAgreementKey,
                 CustodyOperation::Documents,
                 CustodyOperation::PublishDeviceEntries,
                 CustodyOperation::UnassociatedKey,
@@ -49,6 +52,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 NamePattern::prefix("reticulum-"),
                 NamePattern::exact("reticulum"),
                 NamePattern::exact("knot-reader"),
+                #[cfg(feature = "authoring")]
+                NamePattern::exact(gemot_site::named::READER_LABEL),
             ],
             secrets: vec![
                 prefix("turnstone.place.secrets.v1/"),
@@ -135,7 +140,11 @@ impl IdentityProvider for RootIdentity {
         self.provider().derived_public_key(salt)
     }
 
-    fn sign_derived(&self, salt: &[u8], message: &[u8]) -> Result<([u8; 32], [u8; 64]), IdentityError> {
+    fn sign_derived(
+        &self,
+        salt: &[u8],
+        message: &[u8],
+    ) -> Result<([u8; 32], [u8; 64]), IdentityError> {
         self.provider().sign_derived(salt, message)
     }
 
@@ -175,7 +184,11 @@ pub fn bind_timeout(
         timeout,
     )
     .ok()
-    .map(|identity| Arc::new(RootIdentity::Custody(identity.with_device_label(device_label))))
+    .map(|identity| {
+        Arc::new(RootIdentity::Custody(
+            identity.with_device_label(device_label),
+        ))
+    })
 }
 
 impl eidetic::PayloadSealer for RootIdentity {
@@ -252,25 +265,50 @@ mod tests {
         let declaration = app_declaration();
         assert!(declaration.validate().is_ok());
         for route in ["custody", "identity", "knot", "inference.ask"] {
-            assert!(declaration.declares_route(&AppRouteId::new(route).unwrap()), "{route}");
+            assert!(
+                declaration.declares_route(&AppRouteId::new(route).unwrap()),
+                "{route}"
+            );
         }
         assert!(!declaration.declares_route(&AppRouteId::new("reservoir").unwrap()));
-        assert!(declaration.custody.epoch.is_empty(), "Turnstone asks for no epoch keys");
+        assert!(
+            declaration.custody.epoch.is_empty(),
+            "Turnstone asks for no epoch keys"
+        );
         let named = |uses: &[ostiary::declaration::SaltUse], prefix: &str| {
-            uses.iter().any(|use_| use_.name == ostiary::declaration::SaltPattern::Prefix(prefix.into()))
+            uses.iter()
+                .any(|use_| use_.name == ostiary::declaration::SaltPattern::Prefix(prefix.into()))
         };
-        for prefix in ["mere.gemot.objects.v1/", "gemot/catalogue-advertisement/v1/", "turnstone.place.founding.v1/"] {
-            assert!(named(&declaration.custody.acts, prefix), "missing signing namespace {prefix}");
+        for prefix in [
+            "mere.gemot.objects.v1/",
+            "gemot/catalogue-advertisement/v1/",
+            "turnstone.place.founding.v1/",
+        ] {
+            assert!(
+                named(&declaration.custody.acts, prefix),
+                "missing signing namespace {prefix}"
+            );
         }
-        assert!(named(&declaration.custody.secrets, "turnstone.place.secrets.v1/"));
-        assert!(declaration.custody.secrets.iter().all(|secret| !declaration.custody.acts.contains(secret)));
-
+        assert!(named(
+            &declaration.custody.secrets,
+            "turnstone.place.secrets.v1/"
+        ));
+        assert!(
+            declaration
+                .custody
+                .secrets
+                .iter()
+                .all(|secret| !declaration.custody.acts.contains(secret))
+        );
     }
 
     #[cfg(feature = "inference")]
     #[test]
     fn the_inference_route_matches_distillery() {
-        assert_eq!(INFERENCE_ASK_ROUTE, distillery::inference_protocol::INFERENCE_ASK_ROUTE);
+        assert_eq!(
+            INFERENCE_ASK_ROUTE,
+            distillery::inference_protocol::INFERENCE_ASK_ROUTE
+        );
     }
 
     #[test]
@@ -318,6 +356,63 @@ impl crate::knot_authoring::ClipKeySource for RootIdentity {
             identity::KeyTier::Device => return Err(NO_DEVICE_CLIPS.into()),
         }
         .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(feature = "authoring")]
+impl RootIdentity {
+    /// The first card names this device in the profile. `name` is used only then.
+    pub fn key_card(&self, name: Option<String>) -> Result<crate::knot_authoring::KeyCard, String> {
+        match self {
+            Self::Custody(custody) => {
+                let persona = PersonaId::for_master(&custody.master_public_key().to_bytes());
+                let entry = |label: &str, agree: bool| castellan_client::custody::DeviceEntry {
+                    label: label.into(),
+                    author: false,
+                    carrier: !agree,
+                    agree,
+                    services: Vec::new(),
+                };
+                let entries = vec![
+                    entry(gemot_site::named::READER_LABEL, true),
+                    entry(graphshell_host::coop::LABEL, false),
+                ];
+                let held = custody
+                    .publish_device_entries(*persona.as_uuid(), name, entries)
+                    .map_err(|error| error.to_string())?;
+                let persona = held.persona.ok_or("This profile has no key card yet")?;
+                crate::knot_authoring::KeyCard::new(persona, held.devices)
+            },
+            #[cfg(test)]
+            Self::Local(_) => Err("the local identity fixture has no key card".into()),
+        }
+    }
+}
+
+#[cfg(feature = "authoring")]
+impl crate::knot_authoring::ReaderKeys for RootIdentity {
+    fn card(&self) -> Result<crate::knot_authoring::KeyCard, String> {
+        self.key_card(match self {
+            Self::Custody(custody) => custody.device_label(),
+            #[cfg(test)]
+            Self::Local(_) => None,
+        })
+    }
+
+    fn reader_secret(&self) -> Result<zeroize::Zeroizing<[u8; 32]>, String> {
+        match self {
+            Self::Custody(custody) => {
+                use identity::DeviceKeyProvider as _;
+                let persona = PersonaId::for_master(&custody.master_public_key().to_bytes());
+                custody
+                    .device_keys(custody.device_label())
+                    .agreement_key(persona, gemot_site::named::READER_LABEL.as_bytes())
+                    .map(|key| key.secret())
+                    .map_err(|error| error.to_string())
+            },
+            #[cfg(test)]
+            Self::Local(_) => Err("the local identity fixture has no key card".into()),
+        }
     }
 }
 

@@ -36,7 +36,13 @@ pub fn plain_html(markdown: &str) -> String {
 
 pub fn checked(link: &str, file: &[u8]) -> Result<serde_json::Value, String> {
     let link = ClipLink::parse(link).ok_or("This link does not name a signed clip or folder.")?;
-    let opened = open_shared(&link.address, file, None).map_err(|error| error.to_string())?;
+    let opened = open_shared(&link.address, file, None).map_err(|error| {
+        if error.sealed() {
+            format!("{error}. If you are one of them, open the link in Turnstone.")
+        } else {
+            error.to_string()
+        }
+    })?;
     Ok(serde_json::json!({
         "address": link.address.to_string(),
         "title": opened.title,

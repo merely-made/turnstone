@@ -308,7 +308,7 @@ pub fn can_withdraw<B: Backend + Clone>(
         return false;
     }
     let graph = app.host.graph();
-    let Some((_, claim)) = graph.find_held_assertion(&target.assertion_id) else {
+    let Some((_, claim)) = graph.find_held_semantic_statement(&target.assertion_id) else {
         return false;
     };
     let actor = Author::person(app.host.selected_persona().persona.clone()).asserter_iri();

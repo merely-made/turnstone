@@ -21,6 +21,11 @@ use crate::capture::{
 };
 use crate::product::ProductHost;
 
+mod limits;
+pub mod statements;
+
+use statements::KeptStatements;
+
 const SCHEMA: &str = "graphshell.page-links/v1";
 const RECORD_PREFIX: &str = "graphshell/page-links/v1/";
 const CREATION_STAMP: &str = "visit.history";
@@ -102,6 +107,9 @@ pub struct KeptPageLinks {
     pub total_occurrences: usize,
     pub shown: Vec<String>,
     pub total_targets: usize,
+    /// Absent on a page kept before its embedded data was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub statements: Option<KeptStatements>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -224,6 +232,7 @@ pub fn extract(
         total_occurrences,
         shown: ordered,
         total_targets,
+        statements: Some(statements::read(&document, &base)),
     })
 }
 
@@ -517,59 +526,6 @@ impl KeptPageLinks {
                 }),
             },
         }
-    }
-
-    pub fn limits(&self) -> Vec<String> {
-        let coverage = &self.coverage;
-        let mut limits = Vec::new();
-        if coverage.truncated {
-            limits.push("The page was larger than the limit, so its end is missing.".to_owned());
-        }
-        if self.total_targets > self.shown.len() {
-            limits.push(format!(
-                "{} of {} linked addresses are on the canvas; every link is listed here.",
-                self.shown.len(),
-                self.total_targets
-            ));
-        }
-        if self.total_occurrences > self.occurrences.len() {
-            limits.push(format!(
-                "{} of {} links were kept.",
-                self.occurrences.len(),
-                self.total_occurrences
-            ));
-        }
-        for (count, one, many) in [
-            (coverage.frames, "frame was not read", "frames were not read"),
-            (
-                coverage.shadow_roots,
-                "component's inner content was not read",
-                "components' inner content was not read",
-            ),
-            (
-                coverage.closed_components,
-                "component may hold content that cannot be read",
-                "components may hold content that cannot be read",
-            ),
-            (coverage.hidden, "hidden part was left out", "hidden parts were left out"),
-            (coverage.fields, "form field was left out", "form fields were left out"),
-            (
-                coverage.withheld_links,
-                "link was withheld by your privacy settings or because it held a sign-in",
-                "links were withheld by your privacy settings or because they held a sign-in",
-            ),
-            (coverage.other_links, "link is not a web address", "links are not web addresses"),
-            (
-                coverage.data_blocks,
-                "embedded data block was kept but not interpreted",
-                "embedded data blocks were kept but not interpreted",
-            ),
-        ] {
-            if count > 0 {
-                limits.push(format!("{count} {}.", if count == 1 { one } else { many }));
-            }
-        }
-        limits
     }
 }
 

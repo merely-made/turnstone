@@ -121,6 +121,7 @@ struct Report {
     producer_stage_us: Option<Summary>,
     stages_ms: BTreeMap<&'static str, Summary>,
     counts: BTreeMap<&'static str, [usize; 2]>,
+    memory_bytes: usize,
     hidden: bool,
 }
 
@@ -415,6 +416,7 @@ impl FrameTiming {
                 .filter_map(|(name, values)| Summary::of(&values).map(|summary| (name, summary)))
                 .collect(),
             counts: window.counts,
+            memory_bytes: core::arch::wasm32::memory_size(0) * 65_536,
             hidden: window.hidden,
         });
         false
@@ -486,6 +488,7 @@ impl FrameTiming {
                         "producer_stage_us": report.producer_stage_us.map(|s| summary_json(&s)),
                         "stages_ms": report.stages_ms.iter().map(|(name, s)| (*name, summary_json(s))).collect::<BTreeMap<_, _>>(),
                         "counts": report.counts.iter().map(|(name, [min,max])| (*name, json!({"min":min,"max":max}))).collect::<BTreeMap<_, _>>(),
+                        "memory_bytes": report.memory_bytes,
                         "hidden": report.hidden,
                     })
                 })

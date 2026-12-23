@@ -482,7 +482,7 @@ mod tests {
         let graph = app.graph_runtimes.canvas(id).unwrap().graph();
         let rows = relationships(id, graph, from);
         assert_eq!(rows.len(), 3);
-        assert!(graph.find_held_assertion(&protected_id).is_some());
+        assert!(graph.find_held_semantic_statement(&protected_id).is_some());
         assert!(
             rows.iter()
                 .any(|row| row.target.kind.id() == Some(core_ids::REL_HYPERLINK))

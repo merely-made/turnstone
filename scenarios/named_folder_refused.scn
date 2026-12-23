@@ -1,0 +1,11 @@
+settle 120
+key escape
+resize 1400 1000
+open ${CLIP_LINK}
+settle 60
+act Toggle live content
+settle 60
+assert content-live
+capture refused
+assert a11y window: open.html | Turnstone
+assert snap capture-errors == 0

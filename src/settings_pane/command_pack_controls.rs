@@ -172,12 +172,14 @@ mod tests {
                 id: "demo-pack".into(),
                 name: "Demo pack".into(),
                 level: Level::Conformant,
+                digest: "0".repeat(64),
                 status: "Active".into(),
                 commands: vec!["Demo: fit the view (demo-pack:fit)".into()],
                 grants: "Curation".into(),
                 last_failure: Some("not admitted: bad".into()),
             }],
             available: vec![root.path().join("other")],
+            held: Vec::new(),
         });
         pane.sync(640.0, 780.0);
         let button = |name: &str| taproot::Selector::role("button").with_attr("aria-label", name);

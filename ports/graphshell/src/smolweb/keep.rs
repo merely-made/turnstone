@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 use uuid::Uuid;
 
-use super::{GatewayRead, Skipped};
+use super::{GatewayRead, Skipped, is_gopher};
 use crate::capture::{CaptureBackend, CaptureBatch, CaptureError};
 use crate::product::ProductHost;
 
@@ -30,6 +30,8 @@ pub struct ReadRoute {
     pub status: Option<u8>,
     pub gateway: String,
     pub gateway_operator: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub this_device: bool,
     pub gateway_saw_certificate: Option<String>,
     pub skipped: Vec<Skipped>,
     pub read_at_ms: u64,
@@ -51,7 +53,7 @@ struct ReadFacet {
 }
 
 impl ReadRoute {
-    fn new(read: &GatewayRead, read_at_ms: u64) -> Result<Self, CaptureError> {
+    pub(super) fn new(read: &GatewayRead, read_at_ms: u64) -> Result<Self, CaptureError> {
         let head = &read.answer.head;
         let Outcome::Document { media_type, status } = &head.outcome else {
             return Err(invalid("the site did not send a page"));
@@ -63,6 +65,7 @@ impl ReadRoute {
             status: *status,
             gateway: read.gateway.name.clone(),
             gateway_operator: read.gateway.operator.clone(),
+            this_device: read.gateway.is_this_device(),
             gateway_saw_certificate: head.gateway_saw_certificate.clone(),
             skipped: read.skipped.clone(),
             read_at_ms,
@@ -72,7 +75,10 @@ impl ReadRoute {
     fn readable(&self) -> Result<String, CaptureError> {
         let mut parts = self.media_type.split(';').map(str::trim);
         let mime = parts.next().unwrap_or_default().to_ascii_lowercase();
-        if !matches!(mime.as_str(), "text/gemini" | "text/plain") {
+        if !matches!(
+            mime.as_str(),
+            "text/gemini" | "text/plain" | "application/gopher-menu"
+        ) {
             return Err(invalid(format!("{mime} cannot be shown here yet")));
         }
         let charset = parts
@@ -88,10 +94,19 @@ impl ReadRoute {
     }
 
     pub fn lines(&self) -> Vec<String> {
-        let mut lines = vec![format!(
-            "Read through {}, run by {}. The gateway can see which pages you ask it for.",
-            self.gateway, self.gateway_operator
-        )];
+        let mut lines = vec![if self.this_device {
+            "Read by this computer, straight from the site.".into()
+        } else {
+            format!(
+                "Read through {}, run by {}. The gateway can see which pages you ask it for.",
+                self.gateway, self.gateway_operator
+            )
+        }];
+        let reader = if self.this_device {
+            "This computer"
+        } else {
+            "The gateway"
+        };
         lines.extend(
             self.skipped
                 .iter()
@@ -110,9 +125,16 @@ impl ReadRoute {
         );
         lines.push(match &self.gateway_saw_certificate {
             Some(certificate) => format!(
-                "The gateway saw site certificate {certificate}. This browser did not check it."
+                "{reader} saw site certificate {certificate}. This browser did not check it."
             ),
-            None => "The gateway reported no site certificate.".into(),
+            None if is_gopher(&self.requested_url) => {
+                format!(
+                    "Gopher has no encryption. Anyone between {} and the site could have \
+                     read or changed this page.",
+                    reader.to_lowercase()
+                )
+            },
+            None => format!("{reader} reported no site certificate."),
         });
         lines
     }
@@ -185,6 +207,22 @@ pub async fn load_read<B: Backend>(
         .map(|record| record.filter(|record| record.url == address))
 }
 
+/// Gopher text has no declared character set, and ends with a line holding one full stop.
+fn text_of(address: &str, mime: &str, bytes: &[u8]) -> String {
+    if !is_gopher(address) {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    let mut text = std::str::from_utf8(bytes).map_or_else(
+        |_| bytes.iter().map(|byte| char::from(*byte)).collect(),
+        str::to_owned,
+    );
+    let body = text.trim_end_matches(['\r', '\n']);
+    if mime == "text/plain" && (body == "." || body.ends_with("\n.")) {
+        text.truncate(body.len() - 1);
+    }
+    text
+}
+
 fn title(text: &str) -> Option<&str> {
     let mut fenced = false;
     text.lines().find_map(|line| {
@@ -213,7 +251,7 @@ pub async fn keep_read<B: CaptureBackend>(
         capture: Hash::of(&read.answer.body).to_hex(),
         bytes: STANDARD.encode(&read.answer.body),
     };
-    let text = String::from_utf8_lossy(&read.answer.body).into_owned();
+    let text = text_of(&record.url, &mime, &read.answer.body);
     let key = record_key(&record.url);
     let held = store.get(&key).await.map_err(store_error)?;
     let asserter = asserter(persona);
@@ -267,7 +305,9 @@ fn project<B: Backend>(
         .graph()
         .get_node_key_by_id(member)
         .ok_or_else(|| invalid("the page's object is missing"))?;
-    let heading = title(&text).map(str::to_owned);
+    let heading = title(&text)
+        .filter(|_| !is_gopher(&record.url))
+        .map(str::to_owned);
     let origin = from
         .filter(|from| *from != member)
         .and_then(|from| host.graph().get_node_key_by_id(from));

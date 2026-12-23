@@ -81,6 +81,37 @@ fn page_and_reader_edits_guard_the_same_appearance_revision() {
 }
 
 #[test]
+fn every_described_setting_can_be_edited_under_a_revision() {
+    let temporary = tempfile::tempdir().unwrap();
+    let provider =
+        ApplicationSettingsProvider::from_settings(temporary.path(), ApplicationSettings::default());
+    let ids = |specs: Vec<surface_api::settings::SettingSpec>| specs.into_iter().map(|spec| spec.id).collect::<Vec<_>>();
+    let described = provider
+        .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
+        .unwrap();
+    let editable = settings_snapshot(&make_owner(temporary.path())).specs;
+    assert_eq!(
+        ids(editable.into_iter().map(|entry| entry.spec).collect()),
+        ids(described)
+    );
+}
+
+#[test]
+fn naming_this_device_is_kept_and_leaves_other_settings_alone() {
+    let temporary = tempfile::tempdir().unwrap();
+    let mut owner = make_owner(temporary.path());
+    let before = settings_snapshot(&owner);
+    let name = SettingValue::Text("Kitchen laptop".into());
+    let edit = write_request(&before, "device-1", "device.name", name);
+    assert!(matches!(owner.apply_revisioned(edit), RevisionedWriteOutcome::Committed(_)));
+    let after = settings_snapshot(&owner);
+    assert_eq!(domain_revision(&after, "device"), domain_revision(&before, "device") + 1);
+    assert_eq!(spec_guard(&after, "ui.zoom"), spec_guard(&before, "ui.zoom"));
+    let kept = ApplicationSettingsProvider::load(temporary.path()).unwrap();
+    assert_eq!(kept.settings().device_label.as_deref(), Some("Kitchen laptop"));
+}
+
+#[test]
 fn history_settings_bind_to_an_independent_durable_revision() {
     let temporary = tempfile::tempdir().unwrap();
     let mut owner = make_owner(temporary.path());

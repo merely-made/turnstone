@@ -161,7 +161,7 @@ pub(crate) fn view<S: 'static>(
             }
         }
         if !panel.guest {
-            children.push(field(2, "Guest contact file", get));
+            children.push(field(2, "Guest key card or contact file", get));
             children.push(field(3, "Invitation folder", get));
             for (label, key, write, export) in [
                 ("Invite editor", "coop-invite-editor", true, false),

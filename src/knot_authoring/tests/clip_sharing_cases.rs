@@ -56,7 +56,7 @@ fn a_folder_is_shared_as_one_signed_file_without_its_hidden_files() {
     ] {
         std::fs::write(site.join(name), text).unwrap();
     }
-    let shared = share_folder(&signing, &site, online.path(), 9).unwrap();
+    let shared = share_folder(&signing, &site, online.path(), None, 9).unwrap();
     let link = ClipLink::parse(&shared.link).unwrap();
     let opened = open_shared(&link.address, &std::fs::read(&shared.file).unwrap(), None).unwrap();
     assert_eq!(opened.kind, SharedKind::Folder);
@@ -64,7 +64,7 @@ fn a_folder_is_shared_as_one_signed_file_without_its_hidden_files() {
     assert!(opened.markdown.contains("Mind the **bins**.") && opened.markdown.contains("Beans."));
     assert!(!opened.markdown.contains("env") && !opened.markdown.contains("git"));
 
-    assert!(share_folder(&signing, &site, &site.join("beds"), 9).is_err());
+    assert!(share_folder(&signing, &site, &site.join("beds"), None, 9).is_err());
     let empty = tempfile::tempdir().unwrap();
-    assert!(share_folder(&signing, empty.path(), online.path(), 9).is_err());
+    assert!(share_folder(&signing, empty.path(), online.path(), None, 9).is_err());
 }

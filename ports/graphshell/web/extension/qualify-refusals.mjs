@@ -26,17 +26,19 @@ const STORED = `(async () => JSON.stringify(
   await (globalThis.browser ?? globalThis.chrome).storage.local.get(null)).includes("PRIVATEWORD"))()`;
 const text = (selector) => `document.querySelector(${JSON.stringify(selector)})?.textContent ?? ""`;
 
+async function pressIn(browser, graph, panel, button) {
+  const at = await browser.evaluate(graph, `(() => {
+    document.querySelector("${panel}").open = true;
+    const button = document.querySelector("${button}");
+    button.scrollIntoView({ block: "center" });
+    const r = button.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`);
+  await browser.mouse(graph, at.x, at.y);
+}
+
 async function permission(browser, graph) {
-  const ask = async () => {
-    const at = await browser.evaluate(graph, `(() => {
-      document.querySelector("#keep-panel").open = true;
-      const button = document.querySelector("#keep-enable");
-      button.scrollIntoView({ block: "center" });
-      const r = button.getBoundingClientRect();
-      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-    })()`);
-    await browser.mouse(graph, at.x, at.y);
-  };
+  const ask = () => pressIn(browser, graph, "#keep-panel", "#keep-enable");
   const held = () => browser.evaluate(graph,
     `(globalThis.browser ?? globalThis.chrome).permissions.contains({ origins: ["<all_urls>"] })`);
   check(!(await held()), "no access to pages before asking");
@@ -68,6 +70,47 @@ async function privateWindow(browser, graph) {
     (await browser.evaluate(graph, text("#page-last"))) || null);
   check(/private/i.test(last), "a private window's page is refused, with the reason", last);
   check(!(await browser.evaluate(graph, STORED)), "nothing from the private page is stored");
+  await browser.close(hidden);
+}
+
+async function followed(browser, graph) {
+  const visit = async (path) => {
+    const tab = await browser.open(`${page}${path}`);
+    await until(path, () => browser.evaluate(tab, `document.readyState === "complete"`));
+    return tab;
+  };
+  const counts = () => browser.evaluate(graph, text("#page-status"));
+  const reads = async (count, label, wait) => {
+    await browser.activate(graph);
+    await until(label, async () =>
+      (await counts()).startsWith(`${count} page${count === 1 ? "" : "s"} kept · 0 waiting`), wait);
+  };
+  const first = await visit("first");
+  await browser.chooseFromMenu(first, "Keep this page's links", 400, 300);
+  await reads(1, "the first page is kept");
+  await browser.close(await visit("before"));
+  await sleep(3000);
+  check((await counts()).startsWith("1 page kept"), "other pages on the site are not read before asking");
+  await browser.activate(graph);
+  await until("the site is offered", () => browser.evaluate(graph, `!document.querySelector("#page-follow").hidden`));
+  await pressIn(browser, graph, "#page-panel", "#page-follow");
+  receipt.site_question = await browser.answerPermission(true);
+  await until("the site is listed", async () => (await browser.evaluate(graph, text("#page-sites"))).includes("127.0.0.1"));
+  const second = await visit("second");
+  await reads(2, "a page on a followed site is kept by itself");
+  await browser.evaluate(second, `(document.body.append(Object.assign(document.createElement("a"),
+    { href: "/later", textContent: "later" })), true)`);
+  await reads(3, "the page is read again after it changes", 60_000);
+  writeFileSync(join(out, "followed.png"), Buffer.from(await browser.screenshot(graph), "base64"));
+  await browser.activate(graph);
+  await browser.evaluate(graph, `(document.querySelector("#page-sites button").click(), true)`);
+  await until("access is given back", async () => !(await browser.evaluate(graph,
+    `browser.permissions.contains({ origins: ["http://127.0.0.1/*"] })`)));
+  await visit("third");
+  await sleep(3000);
+  await browser.activate(graph);
+  await sleep(1000);
+  check((await counts()).startsWith("3 pages kept · 0 waiting"), "stopping ends it", await counts());
 }
 
 async function clipboard(browser, graph) {
@@ -81,22 +124,25 @@ async function clipboard(browser, graph) {
 }
 
 const browser = await launch(name, join(out, "profile"), binary);
+let graph;
 try {
   receipt.version = await browser.version();
   await browser.allowPrivate?.();
   const origin = await browser.install(resolve(packagePath));
-  const graph = await browser.open(`${origin}/graph.html`);
+  graph = await browser.open(`${origin}/graph.html`);
   await until("the workspace", async () => {
     const state = await browser.evaluate(graph, STATE).catch(() => null);
     return state?.role === "writer" && state.dataset.ready === "true";
   }, 90_000);
   if (browser.answerPermission) await permission(browser, graph);
   if (browser.openPrivate) await privateWindow(browser, graph);
+  if (browser.answerPermission) await followed(browser, graph);
   if (browser.name === "chromium") await clipboard(browser, graph);
   writeFileSync(join(out, "last.png"), Buffer.from(await browser.screenshot(graph), "base64"));
   receipt.result = receipt.checks.every((entry) => entry.ok) ? "pass" : "fail";
 } catch (error) {
   receipt.failure = String(error.stack);
+  receipt.pages = await browser.evaluate(graph, text("#page-panel")).catch(String);
   console.error(receipt.failure);
 } finally {
   await browser.quit().catch(() => {});

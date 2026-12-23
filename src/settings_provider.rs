@@ -16,6 +16,8 @@ pub use owner::SharedApplicationSettingsOwner;
 
 mod binding;
 mod chords;
+mod device;
+pub(crate) use device::NAME_FIRST;
 mod document_history;
 mod omnibar;
 #[cfg(test)]
@@ -419,6 +421,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         ]);
         specs.extend(self.omnibar_specs());
         specs.extend(self.document_specs());
+        specs.extend(self.device_specs());
         specs.extend(self.chord_specs());
         Ok(specs)
     }
@@ -434,6 +437,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
 
         if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
             .or_else(|| Self::apply_document(&mut candidate, setting_id, &value))
+            .or_else(|| Self::apply_device(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))
         {
             result?;

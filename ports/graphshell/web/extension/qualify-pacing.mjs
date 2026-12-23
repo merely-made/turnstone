@@ -10,7 +10,9 @@ if (!["chromium", "firefox"].includes(name) || !packagePath || !outPath) {
 }
 const number = (key, fallback) => Number(process.env[`PACING_${key}`] ?? fallback);
 const LOAD = { resources: number("RESOURCES", 500), pairs: number("PAIRS", 1000),
-  visits: number("VISITS", 10_000), batch: 1000, live_batch: 8, frames: number("FRAMES", 900) };
+  visits: number("VISITS", 10_000), batch: 1000, live_batch: 8, frames: number("FRAMES", 900),
+  activity: process.env.PACING_ACTIVITY ?? "full", page_links: 200, page_words: 4000 };
+if (!["full", "pan"].includes(LOAD.activity)) throw new Error("PACING_ACTIVITY is full or pan");
 const PROFILE = name === "chromium" ? process.env.PACING_PROFILE : undefined;
 const TARGET = { hz: 60, interval_p95_refreshes: 1.1, interval_p99_refreshes: 2, missed_share: 0.01, input_p95_ms: 50 };
 
@@ -66,19 +68,44 @@ function visit() {
     original_unix_micros: at * 1000, source_is_local: true, private: false };
 }
 
-const queued = (browser, page) => browser.evaluate(page, `(async () =>
-  (await ${API}.storage.local.get("graphshell.capture.queue.v1"))["graphshell.capture.queue.v1"]?.length ?? 0)()`);
-async function deliver(browser, feeder, count, timeout) {
-  const visits = Array.from({ length: count }, visit);
+const VISITS = "graphshell.capture.queue.v1";
+const PAGES = "graphshell.page.queue.v1";
+const waiting = (browser, page, key) => browser.evaluate(page, `(async () =>
+  (await ${API}.storage.local.get("${key}"))["${key}"]?.length ?? 0)()`);
+async function put(browser, feeder, key, items, timeout) {
   await browser.evaluate(feeder, `(async () => {
-    await ${API}.storage.local.set({ "graphshell.capture.queue.v1": ${JSON.stringify(visits)} });
+    await ${API}.storage.local.set({ "${key}": ${JSON.stringify(items)} });
     ${API}.runtime.sendMessage({ type: "capture.available" }).catch(() => {});
     return true;
   })()`);
   const from = Date.now();
-  await until(`${count} visits to be kept`, async () => (await queued(browser, feeder)) === 0, timeout);
+  await until(`${items.length} in ${key} to be kept`, async () => (await waiting(browser, feeder, key)) === 0, timeout);
   return Date.now() - from;
 }
+const deliver = (browser, feeder, count, timeout) =>
+  put(browser, feeder, VISITS, Array.from({ length: count }, visit), timeout);
+
+let pagesMade = 0;
+function keptPage() {
+  const url = address(pagesMade % LOAD.resources);
+  pagesMade += 1;
+  const paragraph = Math.ceil(LOAD.page_words / LOAD.page_links);
+  const html = Array.from({ length: LOAD.page_links }, (_, index) => `<p>${"garden notes ".repeat(paragraph / 2)}
+    <a href="${address((pagesMade * 7 + index) % LOAD.resources)}">link ${index}</a> read ${pagesMade}</p>`).join("");
+  return { url, base: url, title: `Page ${pagesMade}`, html: `<html><body>${html}</body></html>`,
+    coverage: { truncated: false }, private: false, at_ms: Date.now() };
+}
+
+const someNode = (turn) => `(() => {
+  const nodes = [...document.querySelectorAll('[role="group"][aria-label] > [aria-description^="Drag this item"]')];
+  for (let index = 0; index < Math.min(nodes.length, 40); index += 1) {
+    const r = nodes[(${turn} * 13 + index) % nodes.length].parentElement.getBoundingClientRect();
+    const at = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    if (r.width && at.x > AREA.x + 40 && at.x < AREA.x + AREA.width - 120 && at.y > AREA.y + 40
+      && at.y < AREA.y + AREA.height - 120) return at;
+  }
+  return null;
+})()`;
 
 const shot = async (browser, page, label) =>
   writeFileSync(join(out, `${label}.png`), Buffer.from(await browser.screenshot(page), "base64"));
@@ -94,7 +121,8 @@ try {
   receipt.version = await browser.version();
   const origin = await browser.install(packaged);
   const feeder = await browser.open(`${origin}/bridge.html`);
-  await until("the feeding page", () => browser.evaluate(feeder, `document.readyState === "complete"`).catch(() => false));
+  await until("the feeding page", () => browser.evaluate(feeder,
+    `location.pathname === "/bridge.html" && document.readyState === "complete" && !!${API}.runtime?.sendMessage`).catch(() => false));
   await browser.evaluate(feeder, send({ type: "capture.configure", policy: { enabled: true, dedupe_window_ms: 0 } }));
   if (reused) await browser.evaluate(feeder, `${API}.storage.local.set({ "graphshell.capture.queue.v1": [] }).then(() => true)`);
   let graph = await browser.open(`${origin}/graph.html`);
@@ -135,8 +163,13 @@ try {
   const area = receipt.view.canvas ?? { x: 300, y: 150, width: 500, height: 500 };
   const RUNNING = `document.body.dataset.scenario ?? null`;
   receipt.live_ms = [];
+  receipt.pages_ms = [];
+  receipt.done = { drags: 0, opened: 0 };
+  const full = LOAD.activity === "full";
+  const node = (turn) => browser.evaluate(graph, someNode(turn).replaceAll("AREA", JSON.stringify(area)));
   let step = 0;
   let feeding = null;
+  let paging = null;
   await until("the measured run", async () => {
     step += 1;
     const turn = step / 9;
@@ -148,10 +181,31 @@ try {
     feeding ??= deliver(browser, feeder, LOAD.live_batch, 60_000)
       .then((ms) => receipt.live_ms.push(ms), (error) => { receipt.live_error = error.message; })
       .finally(() => { feeding = null; });
+    if (full && step % 36 === 18) {
+      const from = await node(step);
+      if (from) {
+        await browser.drag(graph, from, { x: from.x + 80, y: from.y + 60 });
+        receipt.done.drags += 1;
+      }
+    }
+    if (full && step % 36 === 30) {
+      const at = await node(step);
+      if (at) {
+        await browser.mouse(graph, at.x, at.y);
+        receipt.done.opened += 1;
+      }
+    }
+    if (full && step % 60 === 0) {
+      paging ??= put(browser, feeder, PAGES, [keptPage()], 60_000)
+        .then((ms) => receipt.pages_ms.push(ms), (error) => { receipt.live_error = error.message; })
+        .finally(() => { paging = null; });
+    }
     const running = await browser.evaluate(graph, RUNNING);
     return running && running !== "running" ? running : null;
   }, 300_000);
   await feeding;
+  await paging;
+  receipt.heap_bytes = await browser.evaluate(graph, "performance.memory?.usedJSHeapSize ?? null");
   await shot(browser, graph, "measured");
   receipt.scenario = (await browser.evaluate(graph, "globalThis.graphshellScenario()")).result;
   receipt.log = await browser.evaluate(graph, `document.getElementById("scenario-log")?.textContent ?? ""`);
@@ -164,7 +218,10 @@ try {
     ["fewer than 1% of refreshes missed", (active.refreshes_60hz ?? active.refreshes).missed_share, TARGET.missed_share],
     ["95 in 100 inputs shown within 50 ms", active.input_to_visible_ms?.p95 ?? Infinity, TARGET.input_p95_ms],
   ].map(([label, value, most]) => ({ label, value, most, ok: value <= most }));
-  receipt.result = receipt.checks.every((check) => check.ok) && !active.hidden && !receipt.live_error ? "pass" : "fail";
+  receipt.memory_bytes = active.memory_bytes;
+  receipt.stalls_ms = { interval_max: active.interval_ms.max, cpu_max: active.cpu_ms.max };
+  const acted = !full || (receipt.done.drags > 0 && receipt.done.opened > 0 && receipt.pages_ms.length > 0);
+  receipt.result = acted && receipt.checks.every((check) => check.ok) && !active.hidden && !receipt.live_error ? "pass" : "fail";
 } catch (error) {
   receipt.error = error.stack;
 } finally {

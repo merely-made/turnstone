@@ -190,6 +190,11 @@ impl HeldContent {
                 "application/vnd.mere.document+json".to_string(),
             ),
             #[cfg(feature = "smolweb")]
+            "application/gopher-menu" => (
+                crate::smolweb::shown_menu(&self.address, &self.title, &self.bytes)?,
+                "application/vnd.mere.document+json".to_string(),
+            ),
+            #[cfg(feature = "smolweb")]
             "text/markdown" => (
                 crate::smolweb::shown_markdown(&self.address, &self.title, &self.bytes)?,
                 "application/vnd.mere.document+json".to_string(),

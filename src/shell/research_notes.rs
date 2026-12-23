@@ -106,6 +106,9 @@ impl Shell {
 
     #[cfg(feature = "authoring")]
     pub(super) fn follow_clip_identity(&mut self) {
+        let reader = (self.app.identity.clone())
+            .map(|root| root as std::sync::Arc<dyn crate::knot_authoring::ReaderKeys>);
+        self.pending_fetches.read_shared_as(reader);
         self.clip_signing = self.app.identity.clone().map(|root| {
             crate::knot_authoring::ClipSigning::from_env_kept_in(
                 root,

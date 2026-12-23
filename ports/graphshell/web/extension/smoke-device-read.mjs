@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { reachDevice, readThroughDevice, unlockThroughDevice } from "../extension-device.js";
+import { withDevice } from "../extension-smolweb.js";
+
+function listeners() {
+  const held = [];
+  return { addListener: (listener) => held.push(listener), send: (value) => held.forEach((listener) => listener(value)) };
+}
+
+function computer(answer) {
+  const sent = [];
+  const port = {
+    onMessage: listeners(),
+    onDisconnect: listeners(),
+    closed: 0,
+    disconnect() { this.closed += 1; },
+    postMessage(message) {
+      sent.push(message);
+      queueMicrotask(() => answer(message, port));
+    },
+  };
+  const api = {
+    runtime: {
+      connectNative(name) {
+        assert.equal(name, "org.mere.graphshell");
+        queueMicrotask(() => answer(null, port));
+        return port;
+      },
+    },
+  };
+  return { api, port, sent };
+}
+
+const base64 = (text) => Buffer.from(text).toString("base64url");
+const request = { version: 1, url: "gopher://example.test/", max_bytes: 100 };
+const admitted = (then) => (message, port) => {
+  if (message === null) port.onMessage.send({ type: "challenge", challenge: { host_nonce: "h" } });
+  else if (message.type === "connect") port.onMessage.send({ type: "connected" });
+  else then(message, port);
+};
+
+{
+  const { api, port, sent } = computer(admitted((message, port) => {
+    port.onMessage.send({ type: "page_part", id: message.id, bytes: base64("first "), last: false });
+    port.onMessage.send({ type: "page_part", id: message.id, bytes: base64("sec\u00f6nd"), last: true });
+  }));
+  const read = await readThroughDevice(request, 100, undefined, api);
+  assert.equal(new TextDecoder().decode(read), "first sec\u00f6nd");
+  assert.deepEqual(sent.map((message) => message.type), ["connect", "read_page"]);
+  assert.equal(sent[0].host_nonce, "h");
+  assert.equal(Buffer.from(sent[0].client_nonce, "base64url").length, 32);
+  assert.deepEqual(sent[1].request, request);
+  assert.equal(port.closed, 1);
+}
+
+for (const [answer, expected] of [
+  [(_, port) => port.onDisconnect.send(), /is not running or is not set up/],
+  [admitted((_, port) => port.onDisconnect.send()), /connection to this computer closed/],
+  [admitted((message, port) => port.onMessage.send({ type: "page_unread", id: message.id, problem: "busy" })), /^Error: busy$/],
+  [admitted((message, port) => port.onMessage.send({ type: "page_part", id: message.id, bytes: base64("x".repeat(101)), last: true })), /over the size limit/],
+  [admitted((_, port) => port.onMessage.send({ type: "failure", message: "locked" })), /^Error: locked$/],
+]) {
+  const { api, port } = computer(answer);
+  await assert.rejects(readThroughDevice(request, 100, undefined, api), expected);
+  assert.equal(port.closed, 1);
+}
+
+{
+  const stop = new AbortController();
+  const { api, port } = computer(admitted(() => stop.abort()));
+  await assert.rejects(readThroughDevice(request, 100, stop.signal, api), /stopped/);
+  assert.equal(port.closed, 1);
+}
+
+{
+  const { api, port, sent } = computer(admitted(() => assert.fail("nothing was asked for")));
+  await reachDevice(undefined, api);
+  assert.deepEqual(sent.map((message) => message.type), ["connect"]);
+  assert.equal(port.closed, 1);
+}
+
+{
+  const { api, port, sent } = computer(admitted((message) => {
+    port.onMessage.send({ type: "link_key", id: message.id, key: base64("k".repeat(32)) });
+  }));
+  const key = await unlockThroughDevice(new Uint8Array([1, 2, 255]), 32, undefined, api);
+  assert.equal(new TextDecoder().decode(key), "k".repeat(32));
+  assert.deepEqual(sent.map((message) => message.type), ["connect", "unlock_link"]);
+  assert.deepEqual([...Buffer.from(sent[1].lock, "base64url")], [1, 2, 255]);
+  assert.equal(port.closed, 1);
+}
+
+for (const [answer, expected] of [
+  [{ type: "link_locked", id: 1, problem: "it does not name you" }, /^Error: it does not name you$/],
+  [{ type: "link_key", id: 1, key: base64("k".repeat(33)) }, /over the size limit/],
+]) {
+  const { api, port } = computer(admitted((_, port) => port.onMessage.send(answer)));
+  await assert.rejects(unlockThroughDevice(new Uint8Array(1), 32, undefined, api), expected);
+  assert.equal(port.closed, 1);
+}
+
+await assert.rejects(readThroughDevice(request, 100, undefined, { runtime: {} }), /cannot reach/);
+
+{
+  const own = '[[gateways]]\nname = "This computer"\noperator = "you"\nendpoint = "device:"\n';
+  const other = '[[gateways]]\nname = "Two"\n';
+  assert.equal(withDevice("gateways = []\n"), own);
+  assert.equal(withDevice(`clip_hosts = []\n${other}`), `clip_hosts = []\n${own}\n${other}`);
+  assert.equal(withDevice(`clip_hosts = []\ngateways = []\n`), `clip_hosts = []\n${own}`);
+}
+console.log("device read smoke passed");

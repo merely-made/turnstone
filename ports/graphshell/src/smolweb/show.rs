@@ -16,6 +16,28 @@ pub fn shown_document(address: &str, title: &str, bytes: &[u8]) -> Result<String
     serde_json::to_string(&document).map_err(|error| error.to_string())
 }
 
+pub fn shown_menu(address: &str, title: &str, bytes: &[u8]) -> Result<String, String> {
+    let mut document = rendered(
+        &nematic::gopher::GopherEngine::new(),
+        "application/gopher-menu",
+        address,
+        title,
+        bytes,
+    )?;
+    for block in &mut document.blocks {
+        let Block::Menu { rows } = block else {
+            continue;
+        };
+        for row in rows {
+            if let [InlineSpan::Submit { target, spans }] = row.label.as_mut_slice() {
+                row.target = Some(std::mem::take(target));
+                row.label = std::mem::take(spans);
+            }
+        }
+    }
+    serde_json::to_string(&document).map_err(|error| error.to_string())
+}
+
 pub fn shown_markdown(address: &str, title: &str, bytes: &[u8]) -> Result<String, String> {
     let document = rendered(
         &nematic::markdown::MarkdownEngine::new(),

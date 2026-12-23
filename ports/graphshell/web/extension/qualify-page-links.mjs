@@ -15,7 +15,9 @@ mkdirSync(out);
 const FILLER = "<p>Compost needs air, moisture and patience.</p>".repeat(12);
 const PAGES = {
   "/notes/garden": (port) => `<!doctype html><html><head><meta charset="utf-8"><title>Garden notes</title>
-    <base href="/shed/"></head><body><h1>Garden notes</h1>
+    <base href="/shed/"><script type="application/ld+json">{"@context":"https://schema.org",
+      "@id":"/notes/garden","@type":"Article","headline":"Turning the heap","author":{"@type":"Person","name":"Ana"},
+      "isBasedOn":"bins"}</script></head><body><h1>Garden notes</h1>
     <p>First, the <a href="bins#lid" rel="next">Cafe\u0301 bins</a> near the shed.</p>${FILLER}
     <p>Later, the same <a href="bins#lid">Cafe\u0301 bins</a> in winter.</p>
     <p id="changing">See <a href="worms">red wigglers</a>.</p>
@@ -232,6 +234,9 @@ async function first(browser) {
     check(text.includes(line), line);
   }
   check(!/TYPEDSECRET|HIDDENWORD|FRAMEWORD/.test(text), "typed, hidden and framed text is absent");
+  for (const line of ["This page", "headline: Turning the heap", `isBasedOn: ${bins}`, "author: Unnamed item 1", "name: Ana"]) {
+    check(text.includes(line), `the page's data: ${line}`);
+  }
   const frame = await browser.evaluate(graph, FRAME);
   check(frame.canvasRight <= frame.dockLeft, "the canvas does not cover the inspector", frame);
   await browser.evaluate(graph, press(seen[0].text));

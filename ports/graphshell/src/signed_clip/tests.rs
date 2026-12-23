@@ -7,18 +7,37 @@ use gemot_site::editions::{
     EditionId, EditionLimits, EditionWriter, SigningKey, verify_edition_chain,
 };
 use gemot_site::folder::{Folder, folder_address, folder_body, pack_folder};
+use gemot_site::named::{Lock, NamedError, name_clip, pack_named_clip};
 use graphshell_host::mere_host::{SelectedPersonaRef, fixture_handlers};
 use muniment::MemoryBackend;
+use personae::DeviceAgreement;
 
 use super::*;
 
 const PERSONA: &str = "graphshell://local-scope/test";
 const PAGE: &str = "https://clips.example/shared/open.html";
+const ANN: [u8; 32] = [9; 32];
+const EVE: [u8; 32] = [8; 32];
 const ESSAY: &str = "https://example.test/essay?part=2#bins";
 
 struct Signed {
     link: String,
     file: Vec<u8>,
+}
+
+fn locked(seed: u8, body: &str) -> Signed {
+    let key = SigningKey::from_bytes(&[seed; 32]);
+    let public = *key.verifying_key().as_bytes();
+    let clip = ClipPayloadV1::new(ESSAY, Some("Compost"), None, body);
+    let readers = [DeviceAgreement::from_secret(ANN).public_key()];
+    let content = name_clip(&public, &readers, &clip, "turnstone", 7).unwrap();
+    let operations = [EditionWriter::new(key).append(&content.body).unwrap()];
+    let chain = verify_edition_chain(&public, &operations, EditionLimits::default()).unwrap();
+    let address = clip_address(public, EditionId(chain.head().id.0));
+    Signed {
+        link: format!("{PAGE}#{address}"),
+        file: pack_named_clip(&operations, &content).unwrap(),
+    }
 }
 
 fn signed(seed: u8, body: &str) -> Signed {
@@ -45,10 +64,18 @@ fn hosts() -> Vec<Gateway> {
 }
 
 fn read(text: &str, answers: &[(&str, &[u8])]) -> (Result<ClipRead, String>, Vec<String>) {
+    read_as(EVE, text, answers)
+}
+
+fn read_as(
+    reader: [u8; 32],
+    text: &str,
+    answers: &[(&str, &[u8])],
+) -> (Result<ClipRead, String>, Vec<String>) {
     let link = ClipLink::parse(text).unwrap();
     let answers: HashMap<_, _> = answers.iter().copied().collect();
     let asked = RefCell::new(Vec::new());
-    let result = pollster::block_on(read_clip(&link, sources(&link, &hosts()).unwrap(), |url| {
+    let fetch = |url: String| {
         let host = Url::parse(&url).unwrap().host_str().unwrap().to_owned();
         asked.borrow_mut().push(url);
         let answer = answers
@@ -56,7 +83,16 @@ fn read(text: &str, answers: &[(&str, &[u8])]) -> (Result<ClipRead, String>, Vec
             .map(|file| file.to_vec())
             .ok_or_else(|| "the connection failed".to_owned());
         async move { answer }
-    }));
+    };
+    let unlock = |lock: Vec<u8>| async move {
+        let key = Lock::from_bytes(&lock).unwrap().key(&reader);
+        key.map_err(|error| match error {
+            NamedError::NotForThisReader => "it does not name you".to_owned(),
+            other => other.to_string(),
+        })
+    };
+    let sources = sources(&link, &hosts()).unwrap();
+    let result = pollster::block_on(read_clip(&link, sources, fetch, unlock));
     (result, asked.into_inner())
 }
 
@@ -102,6 +138,44 @@ fn a_lost_or_dishonest_host_is_passed_over() {
             .contains("clips.example: the connection failed")
     );
     assert_eq!(asked.len(), 2);
+}
+
+#[test]
+fn a_clip_for_named_people_says_so_and_asks_no_further_host() {
+    let clip = locked(1, "Mind the bins.\n");
+    let (refused, asked) = read(
+        &clip.link,
+        &[
+            ("clips.example", &clip.file),
+            ("second.example", &clip.file),
+        ],
+    );
+    assert_eq!(
+        refused.unwrap_err(),
+        "This clip is only for the people it names. This computer could not open it: it does not \
+         name you. If you are one of them, open the link in Turnstone."
+    );
+    assert_eq!(asked.len(), 1);
+}
+
+#[test]
+fn a_clip_for_this_reader_opens_through_the_computer_and_reopens_offline() {
+    let (mut host, store) = host();
+    let clip = locked(1, "Mind the bins.\n");
+    let read = read_as(ANN, &clip.link, &[("clips.example", &clip.file)])
+        .0
+        .unwrap();
+    let id = pollster::block_on(keep_clip(&mut host, &store, &read, PERSONA, 9_000)).unwrap();
+    let (_, node) = host.graph().get_node_by_id(id).unwrap();
+    assert_eq!(node.body.as_deref(), Some("Mind the bins.\n"));
+    let origin = clip_origin(host.graph(), id).unwrap();
+    assert!(origin.lines().contains(
+        &"Only the people it names can open it. This computer unlocked it for you.".into()
+    ));
+    let kept = pollster::block_on(load_clip(&store, &clip.link))
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.markdown, "Mind the bins.\n");
 }
 
 #[test]

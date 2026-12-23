@@ -13,19 +13,60 @@ use graphshell_host::coop::{self, Contact, Data, control, network};
 use mere_view::{MereViewModel, ViewStatus};
 use ostiary::app_admission::{AppId, AppRouteId};
 
-fn connect_identity() -> Result<CustodyIdentity, String> {
+const UNNAMED: &str = "no device name";
+
+fn connect_identity(data_root: &Path) -> Result<CustodyIdentity, String> {
+    let settings = crate::settings_provider::ApplicationSettingsProvider::load(data_root)
+        .map_err(|error| error.to_string())?;
     CustodyIdentity::connect_declared_timeout(
         crate::identity::CUSTODY_APP,
         crate::identity::app_declaration(),
         Duration::from_secs(10),
     )
+    .map(|identity| identity.with_device_label(settings.settings().device_label.clone()))
     .map_err(|error| format!("Identity pending: {error}"))
 }
 
+fn name_first(error: String) -> String {
+    if !error.contains(UNNAMED) {
+        return error;
+    }
+    crate::settings_provider::NAME_FIRST.into()
+}
+
+fn guest_reason(error: String) -> String {
+    if error.contains("Delegation(Revoked)") {
+        return "The owner ended your access to this graph".into();
+    }
+    if error.contains("Delegation(Expired)") {
+        return "This invitation has ended. Ask the owner for a new one".into();
+    }
+    name_first(error)
+}
+
+fn name_djinn_first(error: String) -> String {
+    if !error.contains(UNNAMED) {
+        return error;
+    }
+    "Djinn has no name for this device. Set device_label in Djinn's settings file, then restart Djinn"
+        .into()
+}
+
 pub(crate) fn export_contact(path: &Path) -> Result<(), String> {
-    let identity = connect_identity()?;
-    let contact = Contact::create(&identity, &coop::TERMS)?;
+    let identity = connect_identity(&crate::session::default_turnstone_root())?;
+    let contact = Contact::create(&identity, &coop::TERMS).map_err(name_first)?;
     network::write_json(path, &contact)
+}
+
+fn read_guest(path: &Path) -> Result<Contact, String> {
+    #[cfg(feature = "authoring")]
+    if path
+        .extension()
+        .is_some_and(|kind| kind == crate::knot_authoring::CARD_EXTENSION)
+    {
+        return super::live_link::guest_on_card(path);
+    }
+    network::read_json(path)
 }
 
 pub(crate) enum Command {
@@ -64,7 +105,20 @@ fn rotate_if_changed<T: PartialEq>(generation: &mut uuid::Uuid, before: &T, afte
 
 #[cfg(test)]
 mod action_generation_tests {
-    use super::rotate_if_changed;
+    use notochord::{ChainFault, DenyReason};
+
+    use super::{guest_reason, rotate_if_changed};
+
+    #[test]
+    fn a_guest_is_told_in_words_when_access_has_ended() {
+        let said = |fault| guest_reason(format!("refused: {:?}", DenyReason::Delegation(fault)));
+        assert_eq!(
+            said(ChainFault::Revoked),
+            "The owner ended your access to this graph"
+        );
+        assert!(said(ChainFault::Expired).contains("Ask the owner"));
+        assert!(said(ChainFault::BadSignature).contains("BadSignature"));
+    }
 
     #[test]
     fn unchanged_data_keeps_drafts_but_aba_invalidates_them() {
@@ -100,7 +154,11 @@ impl Panel {
             rx,
         )
     }
-    pub fn new(domain: String, visit: Option<(PathBuf, PathBuf)>, wake: armillary::Wake) -> Self {
+    pub fn new(
+        domain: String,
+        visit: Option<(super::guest::Visit, PathBuf)>,
+        wake: armillary::Wake,
+    ) -> Self {
         let guest = visit.is_some();
         let (tx, rx) = mpsc::channel();
         let (answers, updates) = mpsc::channel();
@@ -115,8 +173,8 @@ impl Panel {
                 wake();
                 ok
             };
-            if let Some((invitation, contact)) = visit {
-                guest_worker(&runtime, invitation, contact, rx, send)
+            if let Some((visit, data_root)) = visit {
+                guest_worker(&runtime, visit, data_root, rx, send)
             } else {
                 owner_worker(&runtime, domain, rx, send)
             }
@@ -279,7 +337,7 @@ fn owner_worker(
                     } else {
                         control::Request::Invite {
                             graph,
-                            guest: network::read_json::<Contact>(&guest)?,
+                            guest: read_guest(&guest)?,
                             write,
                         }
                     }
@@ -320,7 +378,7 @@ fn owner_worker(
                 Update {
                     acknowledged,
                     data: None,
-                    status: format!("Refused: {reason}"),
+                    status: format!("Refused: {}", name_djinn_first(reason)),
                     connection: vec![],
                 }
             },
@@ -332,8 +390,8 @@ fn owner_worker(
 }
 fn guest_worker(
     runtime: &tokio::runtime::Runtime,
-    invitation: PathBuf,
-    contact: PathBuf,
+    visit: super::guest::Visit,
+    data_root: PathBuf,
     rx: mpsc::Receiver<(u64, Command)>,
     send: impl Fn(Update) -> bool,
 ) {
@@ -347,9 +405,9 @@ fn guest_worker(
         if reconnect {
             reconnect = false;
             let connected = (|| {
-                let binding = connect_identity()?;
-                let invitation = network::read_json(&invitation)?;
-                let contact = network::read_json(&contact)?;
+                let binding = connect_identity(&data_root)?;
+                let invitation = network::read_json(&visit.invitation)?;
+                let contact = network::read_json(&visit.contact)?;
                 let carrier = network::Guest::connect(runtime, &binding, invitation, contact)?;
                 Ok::<_, String>((binding, carrier))
             })();
@@ -362,7 +420,7 @@ fn guest_worker(
                 Err(error) => {
                     identity = None;
                     guest = None;
-                    status = format!("Unavailable: {error}");
+                    status = format!("Unavailable: {}", guest_reason(error));
                 },
             }
         }
@@ -396,7 +454,7 @@ fn guest_worker(
             status = if guest.as_ref().is_some_and(|g| g.data.is_some()) {
                 format!("Save refused: {e}")
             } else {
-                format!("Unavailable: {e}")
+                format!("Unavailable: {}", guest_reason(e))
             };
         }
         let update = Update {

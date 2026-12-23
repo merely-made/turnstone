@@ -241,6 +241,8 @@ mod clip_edition_cases;
 mod clip_signing_cases;
 #[path = "tests/clip_sharing_cases.rs"]
 mod clip_sharing_cases;
+#[path = "tests/people_cases.rs"]
+mod people_cases;
 #[path = "tests/research_note_revision_grant_and_citation_control_refuse_cases.rs"]
 mod research_note_revision_grant_and_citation_control_refuse_cases;
 #[path = "tests/saved_selection_from_embedded_pool_pointer_gesture_cases.rs"]

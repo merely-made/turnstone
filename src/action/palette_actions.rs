@@ -53,6 +53,12 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Import clip package", Action::ChooseClipPackageFile),
         ("Share newest signed clip", Action::ShareSignedClip),
         ("Share a signed folder", Action::ShareSignedFolder),
+        ("Share newest signed clip with people", Action::People(PeopleCommand::ShareClip)),
+        ("Share a signed folder with people", Action::People(PeopleCommand::ShareFolder)),
+        ("Share a live graph invitation", Action::People(PeopleCommand::ShareInvitation)),
+        ("Join live graph", Action::People(PeopleCommand::JoinGraph)),
+        ("Save my key card", Action::People(PeopleCommand::SaveMyCard)),
+        ("Add someone's key card", Action::People(PeopleCommand::AddCard)),
         shared(Action::SaveSession),
         (
             "Open document",
