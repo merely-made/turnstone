@@ -38,25 +38,23 @@ fn minimap_preset_paints_through_the_pipeline() {
     let (mut pane, _app) = gloss_pane_on_sample_graph();
     assert!(!pane.runner.state().swatch.graph.nodes.is_empty());
     assert!(
-        !pane.runner.state().swatch.graph.edges.is_empty(),
-        "edge endpoints must match back to nodes bit-exactly"
-    );
-    assert!(
         !pane.runner.state().swatch.show_labels,
         "minimap stays bare"
     );
     let _scene = pane.scene(480, 400, 1.0);
-    assert!(
-        pane.rendered
-            .get(GLOSS_MINIMAP.leaf_key)
-            .is_some_and(|c| !c.is_empty()),
-        "the minimap leaf must render paint commands at its laid-out box"
-    );
+    let painted = pane.rendered.get(GLOSS_MINIMAP.leaf_key).unwrap();
+    let mut paths = painted.iter().filter_map(|command| match command {
+        sprigging::PaintCmd::DrawPath(path) => Some(path),
+        _ => None,
+    });
+    let (links, pages) = (paths.next().unwrap(), paths.next().unwrap());
+    assert!(links.stroke.is_some() && links.fill.is_none());
+    assert!(pages.fill.is_some() && pages.stroke.is_none());
 }
 
 #[test]
 fn clicking_a_minimap_node_activates_open() {
-    let (mut pane, _app) = gloss_pane_on_sample_graph();
+    let (mut pane, app) = gloss_pane_on_sample_graph();
     let key = pane.runner.state().swatch.graph.nodes[0]
         .key
         .clone()
@@ -67,7 +65,7 @@ fn clicking_a_minimap_node_activates_open() {
             [0.0, 0.0, 480.0, 400.0],
         )
         .expect("the node must resolve by its data-key");
-    let intents = pane.click(x, y, 480, 400);
+    let intents = pane.press(&app, x, y, 480, 400);
     assert!(
         matches!(&intents[..], [SwatchIntent::Activate(SwatchActivate::Open(url))] if *url == key),
         "a node click drains Open for that node's url, got {intents:?}"

@@ -66,6 +66,9 @@ impl ContentStates {
             add("Source", "Peer edition");
         } else if let Some(response) = &doc.http_response {
             add("Source", "HTTP response held by Turnstone");
+            if let Some(status) = self.error_status(node) {
+                add("Response status", &format!("HTTP {status}, the server's error page"));
+            }
             if let Some(origin) = web_origin(response.final_url()) {
                 add("Response origin", &origin);
                 if requested.as_ref().is_some_and(|start| *start != origin) {

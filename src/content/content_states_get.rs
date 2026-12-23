@@ -1,6 +1,10 @@
 use super::*;
 
 impl ContentStates {
+    pub(crate) fn states(&self) -> impl Iterator<Item = (Uuid, &NodeContent)> {
+        self.states.iter().map(|(node, content)| (*node, content))
+    }
+
     pub fn get(&self, node: Uuid) -> Option<&NodeContent> {
         self.states.get(&node)
     }
@@ -228,21 +232,23 @@ impl ContentStates {
         document: FetchedDocument,
         received_bytes: usize,
     ) {
-        self.note_fetched_with_reading(node, url, document, received_bytes, None);
+        self.note_response(node, url, document, received_bytes, None, None);
     }
 
-    pub(crate) fn note_fetched_with_reading(
+    pub(crate) fn note_response(
         &mut self,
         node: Uuid,
         url: String,
         document: FetchedDocument,
         received_bytes: usize,
+        status: Option<u16>,
         reading: Option<turnstone_ontology::Reading>,
     ) {
         self.source_admissions.insert(
             node,
             AdmittedResponse {
                 token: Uuid::new_v4(),
+                status,
                 identity: crate::source_capture::SourceIdentity::of(&document),
                 reading: reading.map(std::sync::OnceLock::from).unwrap_or_default(),
             },
@@ -299,8 +305,13 @@ impl ContentStates {
         self.source_admissions.keys().copied()
     }
 
+    pub(crate) fn error_status(&self, node: Uuid) -> Option<u16> {
+        self.source_admissions.get(&node)?.status
+    }
+
     pub fn source_capture_candidate(&self, node: Uuid, url: &str) -> Option<&FetchedDocument> {
         self.fetched(node, url)
+            .filter(|_| self.error_status(node).is_none())
             .filter(|document| {
                 document.content_type.as_deref().is_some_and(|type_| {
                     type_
@@ -344,6 +355,7 @@ impl ContentStates {
     ) -> Option<(Uuid, &'a str, &'a turnstone_ontology::Reading)> {
         if !matches!(self.fetch_phase(node), Some(PageFetchPhase::Settled { .. }))
             || self.fetch_in_progress(node)
+            || self.error_status(node).is_some()
         {
             return None;
         }

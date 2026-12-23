@@ -300,6 +300,7 @@ mod tests {
     #[test]
     fn attachment_and_unrenderable_media_download_but_text_stays_a_document() {
         assert!(is_download_response(&FetchedPage {
+            status: None,
             content_type: Some("text/plain".into()),
             http_response: None,
             content_disposition: Some("attachment; filename=notes.txt".into()),
@@ -307,6 +308,7 @@ mod tests {
             body: "notes".into(),
         }));
         assert!(is_download_response(&FetchedPage {
+            status: None,
             content_type: Some("application/octet-stream".into()),
             http_response: None,
             content_disposition: None,

@@ -235,6 +235,7 @@ fn binary_page_response_becomes_durable_download_custody() {
         node,
         url: url.to_string(),
         result: Ok(crate::action::FetchedPage {
+            status: None,
             content_type: Some("application/octet-stream".into()),
             http_response: None,
             content_disposition: Some("attachment; filename=archive.bin".into()),

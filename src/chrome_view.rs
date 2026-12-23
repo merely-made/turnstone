@@ -181,6 +181,7 @@ pub struct ChromeSurfaces {
     connection_keys: bool,
     /// Shown from the first key, or when the card takes the focus by itself.
     connection_ring: bool,
+    downloading: crate::sections::PageRead<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

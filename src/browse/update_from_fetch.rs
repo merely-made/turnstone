@@ -1,7 +1,7 @@
 use super::*;
 use crate::page_text;
 
-fn read(fetched: fetch::Fetched, address: &str) -> FetchedPage {
+fn read(fetched: fetch::Fetched, address: &str, status: Option<u16>) -> FetchedPage {
     let content_type = fetched.content_type;
     let address = fetched
         .http_response
@@ -13,6 +13,7 @@ fn read(fetched: fetch::Fetched, address: &str) -> FetchedPage {
         fetched.body
     };
     FetchedPage {
+        status,
         content_type,
         content_disposition: fetched.content_disposition,
         bytes: fetched.bytes,
@@ -110,6 +111,56 @@ fn page_update(
     }
 }
 
+fn page_answer(
+    request: fetch::FetchRequestId,
+    result: Result<fetch::Fetched, fetch::FetchFailure>,
+    status: Option<u16>,
+    pending: &mut PendingFetches,
+) -> Option<Update> {
+    let Some(page) = pending.take_page(request) else {
+        tracing::warn!("page completion without a pending requester; dropped");
+        return None;
+    };
+    let feed = page.kind == PendingPageKind::Feed;
+    let clip = !feed && clip_file_url(&page.owner_url).is_some();
+    let result = match status {
+        Some(status) if feed || clip => {
+            Err(fetch::FetchFailure::Failed(format!("HTTP {status}")))
+        },
+        _ => result.map(|fetched| {
+            if clip {
+                pending
+                    .clips
+                    .open(&page.owner_url, &fetched.bytes)
+                    .unwrap_or_else(|why| clip_refusal(&why))
+            } else {
+                read(fetched, &page.fetch_url, status)
+            }
+        }),
+    };
+    let result = match result {
+        Err(fetch::FetchFailure::Failed(error)) if clip => pending
+            .clips
+            .reopen(&page.owner_url, "Its site did not answer")
+            .map(|kept| kept.unwrap_or_else(|why| clip_refusal(&why)))
+            .ok_or(fetch::FetchFailure::Failed(error)),
+        result => result,
+    };
+    Some(match page.kind {
+        PendingPageKind::Page => page_update(request, page, result),
+        PendingPageKind::Feed => Update::FeedFetched {
+            node: page.node,
+            url: page.owner_url,
+            result: result.map_err(feed_failure),
+        },
+        PendingPageKind::Source => Update::PageSourceFetched {
+            node: page.node,
+            url: page.owner_url,
+            result: result.map_err(|failure| failure.to_string()),
+        },
+    })
+}
+
 pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> Option<Update> {
     match update {
         FetchUpdate::PageProgress(progress) => {
@@ -132,44 +183,9 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 bytes: progress.bytes,
             })
         },
-        FetchUpdate::Page(outcome) => {
-            let Some(page) = pending.take_page(outcome.request) else {
-                tracing::warn!("page completion without a pending requester; dropped");
-                return None;
-            };
-            let clip =
-                page.kind != PendingPageKind::Feed && clip_file_url(&page.owner_url).is_some();
-            let result = outcome.result.map(|fetched| {
-                if clip {
-                    pending
-                        .clips
-                        .open(&page.owner_url, &fetched.bytes)
-                        .unwrap_or_else(|why| clip_refusal(&why))
-                } else {
-                    read(fetched, &page.fetch_url)
-                }
-            });
-            let result = match result {
-                Err(fetch::FetchFailure::Failed(error)) if clip => pending
-                    .clips
-                    .reopen(&page.owner_url, "Its site did not answer")
-                    .map(|kept| kept.unwrap_or_else(|why| clip_refusal(&why)))
-                    .ok_or(fetch::FetchFailure::Failed(error)),
-                result => result,
-            };
-            Some(match page.kind {
-                PendingPageKind::Page => page_update(outcome.request, page, result),
-                PendingPageKind::Feed => Update::FeedFetched {
-                    node: page.node,
-                    url: page.owner_url,
-                    result: result.map_err(feed_failure),
-                },
-                PendingPageKind::Source => Update::PageSourceFetched {
-                    node: page.node,
-                    url: page.owner_url,
-                    result: result.map_err(|failure| failure.to_string()),
-                },
-            })
+        FetchUpdate::Page(outcome) => page_answer(outcome.request, outcome.result, None, pending),
+        FetchUpdate::ErrorPage(answer) => {
+            page_answer(answer.request, Ok(answer.page), Some(answer.status), pending)
         },
         FetchUpdate::Favicon(outcome) => {
             let Some(pending_favicon) = pending.take_favicon(outcome.request) else {
@@ -206,6 +222,7 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                         crate::action::SmolwebSubmissionReceipt::Success(read(
                             fetched,
                             &outcome.url,
+                            None,
                         ))
                     },
                     fetch::SubmissionAnswer::Redirect(target) => {

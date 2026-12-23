@@ -298,6 +298,20 @@ for its source viewer:
 The first two limit how much of a page's source is shown, and how much of it is
 coloured. Both must be positive.
 
+**Overview.** Two more settings there limit the native app's Overview of a large
+map:
+
+```toml
+"overview.buttons" = "64"
+"overview.links" = "4096"
+```
+
+The Overview draws every page, and a click opens the page nearest to it. The
+first setting is how many pages also get a button that the keyboard and a
+screen reader can reach: the selected page, the pages it links with, then the
+pages with the most links. The second is how many links are drawn. Beyond it,
+an even sample of them is. Both must be positive.
+
 **Embedding preferences.** Pass an optional saved JSON object to
 `Application::load_pane_minimums` before mounting. Its keys are pane IDs
 such as `turnstone.graph`; its values are strings such as `320x180`.

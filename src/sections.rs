@@ -1,4 +1,48 @@
+use std::collections::HashSet;
+
+use kernel::graph::{GraphInputKey, NodeFacetStore};
+
 use crate::app::App;
+
+struct PageInputs {
+    keys: [GraphInputKey; 4],
+    facets: NodeFacetStore,
+    hosted: HashSet<uuid::Uuid>,
+}
+
+#[derive(Default)]
+pub(crate) struct PageRead<T> {
+    inputs: Option<PageInputs>,
+    answer: T,
+}
+
+impl<T> PageRead<T> {
+    pub(crate) fn get(&mut self, app: &App, read: impl FnOnce(&App) -> T) -> &T {
+        let graph = app.graph_runtimes.graph();
+        let facets = app.graph_runtimes.facets();
+        let hosted = &app.content.hosted_downloads;
+        let keys = [
+            graph.structural_input_key(),
+            graph.content_input_key(),
+            graph.visit_input_key(),
+            graph.description_input_key(),
+        ];
+        let same = self.inputs.as_ref().is_some_and(|held| {
+            held.keys == keys
+                && held.hosted == *hosted
+                && held.facets.unshared_nodes(facets).is_empty()
+        });
+        if !same {
+            self.answer = read(app);
+        }
+        self.inputs = Some(PageInputs {
+            keys,
+            facets: facets.clone(),
+            hosted: hosted.clone(),
+        });
+        &self.answer
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SectionActivate {
@@ -18,36 +62,42 @@ pub struct SectionRow {
 pub struct SectionProvider {
     pub id: &'static str,
     pub title: &'static str,
+    pub of_pages: bool,
     pub gather: fn(&App) -> Vec<SectionRow>,
 }
 
 pub const RECENT_SECTION: SectionProvider = SectionProvider {
     id: "recent",
     title: "Recent",
+    of_pages: true,
     gather: gather_recent,
 };
 
 pub const REMOVED_SECTION: SectionProvider = SectionProvider {
     id: "removed",
     title: "Removed",
+    of_pages: false,
     gather: gather_removed,
 };
 
 pub const NODES_SECTION: SectionProvider = SectionProvider {
     id: "nodes",
     title: "Nodes",
+    of_pages: true,
     gather: gather_nodes,
 };
 
 pub const DOWNLOADS_SECTION: SectionProvider = SectionProvider {
     id: "downloads",
     title: "Downloads",
+    of_pages: true,
     gather: gather_downloads,
 };
 
 pub const DIAGNOSTICS_SECTION: SectionProvider = SectionProvider {
     id: "diagnostics",
     title: "Diagnostics",
+    of_pages: false,
     gather: gather_diagnostics,
 };
 
@@ -289,6 +339,65 @@ mod tests {
         assert_eq!(recent(20), [5, 10, 8, 3, 2, 11, 6, 0, 7, 9, 4, 1]);
         assert_eq!(recent(4), recent(20)[..4]);
         assert!(recent(0).is_empty());
+    }
+
+    #[test]
+    fn rows_about_pages_are_read_again_only_when_a_page_changed() {
+        let mut app = App::test_stub();
+        let page = app.graph_runtimes.visit("gemini://first.test/");
+        let node = app.graph_runtimes.graph().get_node(page).unwrap().id;
+        for section in [RECENT_SECTION, NODES_SECTION, DOWNLOADS_SECTION] {
+            assert!(section.of_pages);
+        }
+        let mut held: PageRead<Vec<SectionRow>> = PageRead::default();
+        let reads = std::cell::Cell::new(0);
+        let read = |app: &App| {
+            reads.set(reads.get() + 1);
+            let sections = [RECENT_SECTION, NODES_SECTION, DOWNLOADS_SECTION];
+            let rows = sections.map(|section| (section.gather)(app));
+            rows.concat()
+        };
+        let edits: [fn(&mut App, uuid::Uuid); 5] = [
+            |_, _| {},
+            |app, _| {
+                app.graph_runtimes.visit("gemini://second.test/");
+            },
+            |app, node| {
+                app.graph_runtimes
+                    .set_node_title_for(node, "First".into());
+            },
+            |app, node| {
+                let record = crate::content_classes::DownloadFacetRecord {
+                    source_url: "gemini://first.test/",
+                    received_at_ms: 1,
+                    byte_size: 12,
+                    status: "storing",
+                    media_type: None,
+                    content_disposition: None,
+                    destination_path: None,
+                    content_hash: None,
+                    error: None,
+                };
+                crate::content_classes::set_download_record(
+                    &mut app.graph_runtimes,
+                    node,
+                    record,
+                )
+                .unwrap();
+            },
+            |app, node| {
+                app.content.hosted_downloads.insert(node);
+            },
+        ];
+        for (step, edit) in edits.into_iter().enumerate() {
+            edit(&mut app, node);
+            let rows = held.get(&app, read).clone();
+            assert_eq!(reads.get(), step + 1, "edit {step}");
+            assert_eq!(rows, read(&app), "edit {step}");
+            reads.set(step + 1);
+            held.get(&app, read);
+            assert_eq!(reads.get(), step + 1, "edit {step} read twice");
+        }
     }
 
     #[test]

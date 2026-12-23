@@ -80,6 +80,9 @@ pub(crate) use still_current::still_current;
 #[path = "browse/apply_page.rs"]
 mod apply_page;
 pub use apply_page::apply_page;
+#[cfg(test)]
+#[path = "browse/page_answer_tests.rs"]
+mod page_answer_tests;
 #[path = "browse/apply_favicon.rs"]
 mod apply_favicon;
 pub use apply_favicon::apply_favicon;

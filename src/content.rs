@@ -116,6 +116,7 @@ pub(crate) struct SurfaceTraversal {
 #[derive(Debug)]
 struct AdmittedResponse {
     token: Uuid,
+    status: Option<u16>,
     identity: crate::source_capture::SourceIdentity,
     reading: std::sync::OnceLock<turnstone_ontology::Reading>,
 }

@@ -1,4 +1,18 @@
+use inker::{Engine, EngineInput};
+
 use super::*;
+
+const HEADING_WITHIN: usize = 64 * 1024;
+
+fn heading_title(media: Option<&str>, url: &str, body: &str) -> Option<String> {
+    let engine: Box<dyn Engine> = match media? {
+        "text/gemini" => Box::new(nematic::GemtextEngine::new()),
+        "text/markdown" => Box::new(nematic::MarkdownEngine::new()),
+        _ => return None,
+    };
+    let start = &body[..body.floor_char_boundary(HEADING_WITHIN)];
+    engine.render(&EngineInput::new(url, start)).ok()?.title
+}
 
 pub fn apply_page(
     canvas: &mut Canvas,
@@ -18,17 +32,23 @@ pub fn apply_page(
                 .as_deref()
                 .and_then(|ct| ct.split(';').next())
                 .map(|m| m.trim().to_ascii_lowercase());
-            tracing::info!(%url, content_type = ?media, bytes = fetched.body.len(), "page fetched");
-            canvas.set_node_mime_hint_for(node, media.clone());
-            if let Some(title) = clip_title(&url, &fetched.body) {
+            let found = fetched.status.is_none();
+            tracing::info!(%url, content_type = ?media, status = ?fetched.status, bytes = fetched.body.len(), "page fetched");
+            if found {
+                canvas.set_node_mime_hint_for(node, media.clone());
+            }
+            let named = clip_title(&url, &fetched.body)
+                .or_else(|| heading_title(media.as_deref(), &url, &fetched.body));
+            if let Some(title) = named.filter(|_| found) {
                 canvas.set_node_title_for(node, title);
             }
             if media.as_deref() == Some("text/html") {
                 let doc = genet_static_dom::StaticDocument::parse(&fetched.body);
-                if let Some(title) = gather::extract(&doc).title {
-                    if canvas.set_node_title_for(node, title.clone()) {
-                        tracing::info!(%url, %title, "node title enriched from the page");
-                    }
+                if found
+                    && let Some(title) = gather::extract(&doc).title
+                    && canvas.set_node_title_for(node, title.clone())
+                {
+                    tracing::info!(%url, %title, "node title enriched from the page");
                 }
                 if let Some(icon_url) = favicon_url_for(&url, &doc) {
                     effects.push(Effect::FetchFavicon {

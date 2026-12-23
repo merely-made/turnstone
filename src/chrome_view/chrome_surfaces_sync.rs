@@ -194,7 +194,9 @@ impl ChromeSurfaces {
         let trust = address
             .as_deref()
             .and_then(crate::browse::TrustMark::for_address);
-        let downloading = crate::sections::active_downloads(app);
+        let downloading = *self
+            .downloading
+            .get(app, crate::sections::active_downloads);
         let link_preview = app
             .page_media_status
             .as_ref()

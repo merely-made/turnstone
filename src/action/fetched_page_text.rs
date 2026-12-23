@@ -5,6 +5,7 @@ impl FetchedPage {
         let body = body.into();
         let bytes = body.as_bytes().to_vec();
         Self {
+            status: None,
             content_type,
             content_disposition: None,
             bytes,

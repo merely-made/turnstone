@@ -66,6 +66,33 @@ because nothing else reads it.
 - The web Roster (`ports/graphshell/src/web_tree/roster.rs`) uses the same
   parts.
 
+### The Overview
+
+The picture and the elements around it are separate (`src/swatch_pane/overview.rs`),
+so pages that move repaint a picture and lay nothing out.
+
+- The picture is one drawing. `Canvas::outline` in Graphshell brings a held list
+  of places and links up to date and says what moved. Cambium's `GraphCanvas`
+  draws the links as one path and the pages as one path for each colour. It draws
+  again only when places, pages, a page's state, the size of a dot or the limit on
+  links changed.
+- A click opens the page nearest to it, within 22 pixels, which the drawing itself
+  answers. Every page can be opened without having an element.
+- A limited number of pages also get a button, for the keyboard and for screen
+  readers: all of them on a small map, else the selected page, the focused one, the
+  pages the selected one links with, then the most linked. The label says how many
+  ("Graph minimap, 64 of 1000 pages").
+- Buttons follow their pages when the choice changes, when the map comes to rest,
+  and once every 30 frames while it moves.
+- `PageRead` (`src/sections.rs`) holds an answer about pages until a page, a visit,
+  a stored fact or a download changes. The lists under the picture use it, and so
+  does the toolbar's count of downloads, which walked the whole graph at every sync.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `overview.buttons` | 64 | Most pages with a button. |
+| `overview.links` | 4096 | Most links drawn. Past it, an even sample of them is. |
+
 ### Snapshot
 
 `observe::snapshot` asks once for layout statistics that leave out the longest
@@ -161,10 +188,11 @@ into a table with one row for each action. It needs the log of a run with
    window's document again. That is about 250 elements with only the map open, and
    takes 35 to 40 ms on an eight-core desktop. Styling is 2 to 4 times the cost of
    layout. Opening a pane does it 4 or 5 times, which makes 0.08 to 0.19 seconds,
-   and closing one 3 times. At 1,000 pages the Overview is far above the rest. It
-   holds an element for each page it draws, and every frame in which pages or the
-   map move changes them, so each such frame costs about 0.12 seconds. Opening it
-   takes over 2 seconds. Table:
+   and closing one 3 times. At 1,000 pages the Overview was far above the rest. It
+   held an element for each page it drew, and every frame in which pages or the
+   map moved changed them, so each such frame cost about 0.12 seconds and opening
+   it over 2 seconds. Drawn as one picture, it opens in 0.05 seconds, and four
+   drags of the map in five lay nothing out. Tables:
    [receipts](archive_docs/receipts/2026-12-23_large_graphs_plan_receipts.md).
 10. **2026-12-23.** Companion stopped for 0.15 to 0.2 seconds once in every
     measured run at 500 pages. Every 1,000 changes a session copies its graph into
@@ -182,10 +210,11 @@ into a table with one row for each action. It needs the log of a run with
   build. The numbers for both paths are in the receipts.
 - **For Mark:** the graph file could be compact JSON, another format, or be
   written less often.
-- **For Mark:** Seiche's `NodeExclusion` (Finding 7) could compare each page only
-  with those inside the force's reach. Seiche is its own repository.
-- **The Overview** (Finding 9): its small map should cost the same whatever the
-  number of pages, and should not make the rest of the interface lay out again.
+- **For Mark:** Seiche's forces with a limited reach (Finding 7) can compare each
+  page only with those inside it. Tried in a copy of Seiche, a whole step at
+  10,000 pages takes 6.3 ms instead of 44.5, and at 100,000 pages 0.18 seconds
+  instead of 6.1. Pages end in exactly the same places. Seiche is its own
+  repository and is unchanged.
 - Laying out only what changed is Cambium's and Genet's work, in
   `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md`.
 - The first toolbar sync, the first address bar key and the first Roster links at
@@ -207,5 +236,8 @@ into a table with one row for each action. It needs the log of a run with
   snapshot, the split of GPU drawing from GPU physics, the layout timings and
   `scale_table` landed together. The library suite passed on macOS (1,770
   passed, 15 ignored) with Graphshell `804ca5ea`.
+- 2026-12-23: The Overview is one drawing with a limited number of buttons, on
+  Cambium `b28f4c6a` and Graphshell `196cff09`. The library suite passed on macOS
+  (1,787 passed, 15 ignored).
 - 2026-12-23: Companion writes its checkpoints ahead of time, in pieces. The
   layout costs of every pane and the calm table are in the receipts.

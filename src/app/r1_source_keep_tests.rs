@@ -505,6 +505,7 @@ fn terminal_without_current_response_provenance_cannot_borrow_a_previous_source(
         node,
         url: URL_A.into(),
         result: Ok(crate::action::FetchedPage {
+            status: None,
             content_type: Some("text/html".into()),
             http_response: None,
             content_disposition: None,

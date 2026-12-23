@@ -137,6 +137,49 @@ fn live_http_document_reopens_with_terminal_response_policy() {
 }
 
 #[test]
+fn a_server_error_page_is_shown_but_never_taken_for_the_page() {
+    let address = "https://example.test/moved";
+    let mut app = crate::app::App::test_stub();
+    app.update(Action::OpenAddress(address.into()));
+    let node = app.graph_runtimes.focused_member().unwrap();
+    let title = |app: &crate::app::App| {
+        app.graph_runtimes
+            .graph()
+            .get_node_by_id(node)
+            .map(|(_, node)| node.title.clone())
+            .unwrap()
+    };
+    let named = title(&app);
+    let request = app.content.active_fetch(node).unwrap();
+    app.content.note_requested(node);
+    let mut page = crate::action::FetchedPage::text(
+        Some("text/html".into()),
+        "<title>Not found</title><script type='application/ld+json'>{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\",\"name\":\"Not found\"}</script><p>Try the front page",
+    );
+    page.status = Some(404);
+    page.http_response = Some(page_load::HttpDocumentResponse::new(address, []));
+    let effects = app.apply_update(Update::PageFetched {
+        request,
+        node,
+        url: address.into(),
+        result: Ok(page),
+    });
+    assert!(effects.contains(&Effect::SpawnContent {
+        node,
+        url: address.into(),
+    }));
+    assert_eq!(title(&app), named);
+    let shown = app.content.fetched_for_spawn(node, address).unwrap();
+    assert!(shown.body.contains("Try the front page"));
+    assert_eq!(app.content.error_status(node), Some(404));
+    assert!(app.content.source_capture_candidate(node, address).is_none());
+    assert!(app.content.source_capture_admission(node, address).is_none());
+    assert!(app.content.linked_reading(node, address).is_none());
+    let report = format!("{:?}", app.content.connection_report(node, address));
+    assert!(report.contains("HTTP 404"), "{report}");
+}
+
+#[test]
 fn linked_reading_resolves_against_terminal_response_url() {
     let address = "https://example.test/requested/notes.jsonld";
     let final_url = "https://example.test/final/notes.jsonld";

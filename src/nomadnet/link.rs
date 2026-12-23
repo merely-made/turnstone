@@ -166,6 +166,7 @@ pub async fn fetch_page_on_interface_with_policy(
     })?;
     let bytes = result?;
     Ok(crate::action::FetchedPage {
+        status: None,
         content_type: None,
         http_response: None,
         content_disposition: None,
@@ -288,6 +289,7 @@ pub async fn submit_form_on_interface_with_policy(
         return Err("Micron form response exceeds TURNSTONE_NOMADNET_MAX_PAGE_BYTES".to_string());
     }
     Ok(crate::action::FetchedPage {
+        status: None,
         content_type: None,
         http_response: None,
         content_disposition: None,

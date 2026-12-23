@@ -65,6 +65,11 @@ impl Shell {
                     continue;
                 },
                 #[cfg(feature = "authoring")]
+                FetchUpdate::ErrorPage(answer) if self.shared_clips.contains_key(&answer.request) => {
+                    self.take_shared_clip_answer(answer.request, None);
+                    continue;
+                },
+                #[cfg(feature = "authoring")]
                 FetchUpdate::PageProgress(progress)
                     if self.shared_clips.contains_key(&progress.request) =>
                 {

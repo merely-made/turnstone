@@ -5,7 +5,6 @@ use sprigging::ColorF;
 use uuid::Uuid;
 
 use crate::app::App;
-use crate::content::NodeContent;
 use crate::overmap;
 
 use super::{SwatchActivate, SwatchModel, SwatchNode};
@@ -26,7 +25,7 @@ pub const GLOSS_MINIMAP: ProjectionPreset = ProjectionPreset {
     leaf_key: 1,
     node_labels: false,
     expand: true,
-    gather: gloss_gather,
+    gather: |_| SwatchModel::default(),
 };
 
 pub const OVERMAP_LINEAGE: ProjectionPreset = ProjectionPreset {
@@ -37,70 +36,6 @@ pub const OVERMAP_LINEAGE: ProjectionPreset = ProjectionPreset {
     expand: true,
     gather: overmap_gather,
 };
-
-fn content_state(app: &App, id: Uuid) -> NodeState {
-    match app.content.get(id) {
-        Some(NodeContent::Live)
-        | Some(NodeContent::Requested)
-        | Some(NodeContent::AwaitingInput)
-        | Some(NodeContent::AwaitingCustody)
-        | Some(NodeContent::AwaitingIdentity)
-        | Some(NodeContent::AwaitingTrust) => NodeState::Open,
-        Some(NodeContent::Failed(_)) => NodeState::Closed,
-        _ => NodeState::Idle,
-    }
-}
-
-fn gloss_gather(app: &App) -> SwatchModel {
-    let (geo_nodes, geo_edges) = app.graph_runtimes.minimap_geometry();
-
-    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for (_, (x, y), _, _) in &geo_nodes {
-        min_x = min_x.min(*x);
-        min_y = min_y.min(*y);
-        max_x = max_x.max(*x);
-        max_y = max_y.max(*y);
-    }
-    let span = (max_x - min_x).max(max_y - min_y).max(1e-3);
-    let norm = |x: f32, y: f32| ((x - min_x) / span, (y - min_y) / span);
-
-    let mut by_pos: HashMap<(u32, u32), Uuid> = HashMap::new();
-    let mut model = SwatchModel::default();
-    for &(id, (x, y), is_selected, _size) in &geo_nodes {
-        by_pos.insert((x.to_bits(), y.to_bits()), id);
-        if is_selected {
-            model.selected = Some(id);
-        }
-        let (label, url) = app
-            .graph_runtimes
-            .graph()
-            .get_node_by_id(id)
-            .map(|(key, node)| {
-                (
-                    app.graph_runtimes.graph().node_display_label(key),
-                    node.url().to_string(),
-                )
-            })
-            .unwrap_or_default();
-        model.nodes.push(SwatchNode {
-            id,
-            position: norm(x, y),
-            state: content_state(app, id),
-            label,
-            key: Some(url.clone()),
-            activate: Some(SwatchActivate::Open(url)),
-        });
-    }
-    for &((ax, ay), (bx, by), _w) in &geo_edges {
-        if let (Some(&from), Some(&to)) = (
-            by_pos.get(&(ax.to_bits(), ay.to_bits())),
-            by_pos.get(&(bx.to_bits(), by.to_bits())),
-        ) {
-            model.edges.push((from, to));
-        }
-    }
-    model
-}
 
 fn overmap_gather(app: &App) -> SwatchModel {
     let graph = overmap::overmap_graph(&app.sessions);

@@ -31,6 +31,7 @@ pub struct StoredSourceDocument {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FetchedPage {
+    pub status: Option<u16>,
     pub content_type: Option<String>,
     pub content_disposition: Option<String>,
     pub bytes: Vec<u8>,
