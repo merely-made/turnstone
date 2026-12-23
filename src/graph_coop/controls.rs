@@ -16,6 +16,7 @@ pub(crate) const CSS: &str = "
 .coop-panel { padding: 8px; }
 .coop-panel h2, .coop-panel p { margin: 4px 0; overflow-wrap: anywhere; }
 .coop-panel button { margin: 0 6px 4px 0; }
+.coop-panel button[aria-disabled=true] { opacity: 0.5; }
 .coop-panel label { display: block; margin: 6px 0; }
 .coop-input { display: block; box-sizing: border-box; width: 100%; min-height: 28px; padding: 4px; border: 1px solid #6d7783; background: var(--tabard-color-surface, #22262c); }
 ";
@@ -114,6 +115,7 @@ pub(crate) fn view<S: 'static>(
     ];
     if !panel.guest {
         let attached = current.attached;
+        let unavailable = attached.is_none() || current.busy || panel.busy();
         children.push(Box::new(
             button("Use this graph for co-op", move |state: &mut S, _| {
                 let now = context(state);
@@ -126,7 +128,8 @@ pub(crate) fn view<S: 'static>(
                     panel.send(Command::Read(graph));
                 }
             })
-            .attr("id", "coop-use"),
+            .attr("id", "coop-use")
+            .attr("aria-disabled", unavailable.to_string()),
         ));
     }
     if let Some(data) = &panel.update.data
@@ -340,3 +343,7 @@ pub(crate) fn observe(
     .into();
     serde_json::to_string(&fields).expect("co-op observation fields")
 }
+
+#[cfg(test)]
+#[path = "controls/tests.rs"]
+mod tests;
