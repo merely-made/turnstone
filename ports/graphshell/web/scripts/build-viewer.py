@@ -35,18 +35,21 @@ ENGINE = ["physics-engine"]
 
 WASM_OPT_FLAGS = ["-Oz", "--converge", "--enable-bulk-memory", "--enable-nontrapping-float-to-int",
                   "--enable-sign-ext", "--enable-mutable-globals", "--enable-reference-types",
-                  "--enable-multivalue"]
+                  "--enable-multivalue", "--enable-simd"]
 
 
-VIEWER_CFG = ["--cfg", "genet_no_form_patterns"]
+VIEWER_CFG = ["--cfg", "genet_no_form_patterns", "-C", "target-feature=+simd128"]
 
 
 def viewer_rustflags():
     env = dict(os.environ)
     encoded = env.get("CARGO_ENCODED_RUSTFLAGS")
     if encoded is not None:
-        if "genet_no_form_patterns" not in encoded.split("\x1f"):
-            env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(filter(None, [encoded, *VIEWER_CFG]))
+        present = encoded.split("\x1f")
+        for flag, value in zip(VIEWER_CFG[::2], VIEWER_CFG[1::2]):
+            if value not in present:
+                encoded = "\x1f".join(filter(None, [encoded, flag, value]))
+        env["CARGO_ENCODED_RUSTFLAGS"] = encoded
         return env, []
     return env, ["--config", "target.wasm32-unknown-unknown.rustflags=" + json.dumps(VIEWER_CFG)]
 
