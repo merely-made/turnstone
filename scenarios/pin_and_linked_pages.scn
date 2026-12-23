@@ -1,0 +1,40 @@
+resize 1280 752
+settle 30
+key escape
+act New session
+settle 8
+open mere://tide-tables
+settle 10
+open mere://drift-survey
+settle 10
+open mere://harbour-log
+settle 10
+open mere://field-notes
+settle 90
+act id:view:fit
+settle 20
+select-graph-member none
+select-graph-member mere://field-notes
+settle 5
+act id:node:foreground_pin
+settle 5
+assert snap scene-foreground-pins == 1
+capture 01_pinned_and_selected
+select-graph-member none
+select-graph-member mere://drift-survey
+settle 5
+capture 02_one_pinned_one_selected
+click surface:chrome role:button Panes
+settle 20
+click surface:chrome role:button Browse document connections
+settle 20
+capture 03_relations_menu
+key escape
+settle 5
+act Open Inspector pane
+settle 30
+capture 04_inspector
+click surface:inspector role:button tide-tables
+settle 30
+capture 05_linked_page_peek
+log pin and linked pages captured

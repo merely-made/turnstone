@@ -10,9 +10,11 @@ use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
 
 use crate::app::App;
-use crate::inspector_view::{InspectorSection, inspector_member, inspector_sections_for_pane};
+use crate::inspector_view::{
+    InspectorSection, LinkedPage, inspector_member, inspector_sections_for_pane, linked_pages,
+};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum InspectorIntent {
     RecordAction {
         source: crate::panes::PaneId,
@@ -39,6 +41,7 @@ pub enum InspectorIntent {
         member: uuid::Uuid,
         viewer: Option<String>,
     },
+    PeekLinkedPage(crate::focus_card::Target),
 }
 
 struct InspectorState {
@@ -54,6 +57,8 @@ struct InspectorState {
     action_status: String,
     binding: crate::pane_binding::BindingViewState,
     sections: Vec<InspectorSection>,
+    linked_pages: Option<Vec<LinkedPage>>,
+    linked_pages_start: usize,
     member: Option<uuid::Uuid>,
     radio: RadioGroup,
     viewer_options: Vec<crate::inspector_controls::ViewerOption>,
@@ -100,6 +105,9 @@ mod impl_cambium_action_for_inspector_intent;
 #[path = "inspector_pane/viewer_radio_options.rs"]
 mod viewer_radio_options;
 use viewer_radio_options::viewer_radio_options;
+#[path = "inspector_pane/linked_pages_view.rs"]
+mod linked_pages_view;
+use linked_pages_view::linked_pages_view;
 #[path = "inspector_pane/inspector_pane_view.rs"]
 mod inspector_pane_view;
 use inspector_pane_view::inspector_pane_view;

@@ -391,6 +391,10 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
                     },
                 ),
                 identity_status,
+                state
+                    .linked_pages
+                    .as_ref()
+                    .map(|pages| linked_pages_view(pages, state.linked_pages_start)),
                 detail_panel(&sections),
                 el("section", record_actions).attr("aria-label", "Record actions"),
                 (hidden_empty > 0).then(|| {

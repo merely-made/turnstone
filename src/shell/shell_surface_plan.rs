@@ -292,6 +292,9 @@ impl Shell {
                             source,
                             keep_documents,
                         }),
+                        crate::inspector_pane::InspectorIntent::PeekLinkedPage(target) => {
+                            out.push(Action::FocusCard(crate::focus_card::Command::Peek(target)))
+                        },
                         crate::inspector_pane::InspectorIntent::SetViewer { member, viewer } => {
                             out.push(Action::SetViewerOverride { member, viewer })
                         },

@@ -39,3 +39,5 @@ mod engine_inventory_saved_unknown_is_selected_disabled_and_cases;
 mod synced_sections_reach_the_dom_cases;
 #[path = "tests/record_action_input.rs"]
 mod record_action_input;
+#[path = "tests/linked_pages.rs"]
+mod linked_pages;

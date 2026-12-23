@@ -266,6 +266,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             .flat_map(|(pane, _, _)| {
                 let mut lines = app.pane_binding_snapshot(pane).map(|binding| vec![format!("Pane source: {}: {}", binding.mode, binding.source)]).unwrap_or_default();
                 lines.extend(crate::inspector_view::inspector_sections_for_pane(app, pane).into_iter().flat_map(|section| section.rows).map(|(key,value)| format!("{key}: {value}")));
+                lines.extend(crate::inspector_view::linked_pages(app, pane).into_iter().flatten().map(|page| format!("Linked page: {}: {}", page.row.relationship, page.row.title)));
                 lines
             }).collect(),
         arrange_rows: app

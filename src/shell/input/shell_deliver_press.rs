@@ -229,6 +229,7 @@ impl Shell {
                                             member,
                                             viewer,
                                         } => self.act(Action::SetViewerOverride { member, viewer }),
+                                        crate::inspector_pane::InspectorIntent::PeekLinkedPage(target) => self.act(Action::FocusCard(crate::focus_card::Command::Peek(target))),
                                     }
                                 }
                             },

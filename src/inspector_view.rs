@@ -21,13 +21,44 @@ pub fn inspector_sections_for_pane(app: &App, pane: crate::panes::PaneId) -> Vec
     if let Some(record) = app.followed_record(pane) {
         return record_sections(app, record);
     }
-    let context = app.follower_context(pane);
-    let graph_id = context
-        .and_then(|context| context.graph)
-        .or_else(|| app.graph_for_pane(pane));
-    let canvas = graph_id.and_then(|graph| app.graph_runtimes.canvas(graph));
+    let canvas = inspector_graph(app, pane).and_then(|graph| app.graph_runtimes.canvas(graph));
     let member = inspector_member(app, pane);
     inspector_sections_for_context(app, canvas, member)
+}
+
+fn inspector_graph(app: &App, pane: crate::panes::PaneId) -> Option<crate::panes::GraphId> {
+    app.follower_context(pane)
+        .and_then(|context| context.graph)
+        .or_else(|| app.graph_for_pane(pane))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkedPage {
+    pub row: crate::relationship_navigation::RelationshipRow,
+    pub(crate) card: Option<crate::focus_card::Target>,
+}
+
+pub fn linked_pages(app: &App, pane: crate::panes::PaneId) -> Option<Vec<LinkedPage>> {
+    if app.followed_record(pane).is_some() {
+        return None;
+    }
+    let graph = inspector_graph(app, pane)?;
+    let member = inspector_member(app, pane)?;
+    let canvas = app.graph_runtimes.canvas(graph)?;
+    canvas.graph().get_node_by_id(member)?;
+    let rows = crate::relationship_navigation::relationships(graph, canvas.graph(), member);
+    Some(
+        rows.into_iter()
+            .map(|row| LinkedPage {
+                card: app.focus_card_target(
+                    graph,
+                    row.target.member,
+                    crate::focus_card::Origin::Relationship(row.target.clone()),
+                ),
+                row,
+            })
+            .collect(),
+    )
 }
 
 fn record_sections(app: &App, record: &cambium::SurfaceRecord) -> Vec<InspectorSection> {
