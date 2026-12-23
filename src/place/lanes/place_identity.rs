@@ -35,7 +35,7 @@ impl PlaceIdentity for crate::identity::RootIdentity {
         match self {
             Self::Custody(custody) => {
                 use identity::DeviceKeyProvider;
-                let persona = identity::PersonaId::for_master(&custody.master_public_key().to_bytes());
+                let persona = identity::PersonaId::for_master(&custody.persona_public_key().to_bytes());
                 (custody.device_keys(custody.device_label()).device_carrier(persona, label.as_bytes()))
                     .map_err(|error| format!("this device's carrier: {error}"))
             },

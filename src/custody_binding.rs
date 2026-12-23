@@ -29,7 +29,7 @@ impl Root for RootIdentity {
         match self {
             Self::Custody(custody) => custody.principal(),
             #[cfg(test)]
-            Self::Local(_) => Some(identity::IdentityProvider::master_public_key(self).to_bytes()),
+            Self::Local(_) => Some(identity::IdentityProvider::persona_public_key(self).to_bytes()),
         }
     }
 }

@@ -23,7 +23,7 @@ impl App {
             .identity
             .as_ref()
             .ok_or("Unlock the profile to author a property")?;
-        let key = identity::IdentityProvider::master_public_key(identity.as_ref()).to_bytes();
+        let key = identity::IdentityProvider::persona_public_key(identity.as_ref()).to_bytes();
         let encoded: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
         Ok(Author::person(format!("personae:{encoded}")))
     }

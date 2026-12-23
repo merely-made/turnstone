@@ -5,6 +5,10 @@ impl IdentityProvider for ProviderRef<'_> {
         self.0.master_public_key()
     }
 
+    fn persona_public_key(&self) -> identity::Ed25519PublicKey {
+        self.0.persona_public_key()
+    }
+
     fn derive_keypair(
         &self,
         salt: &[u8],
