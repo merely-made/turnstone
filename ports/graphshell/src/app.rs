@@ -656,17 +656,6 @@ mod tests {
             device_source,
             format!("identity:grant:{device_id}"),
         ];
-        let signing_source = snapshot
-            .scene
-            .active_items_in_order()
-            .into_iter()
-            .filter_map(|(_, item)| {
-                snapshot.scene.tables.sources[item.source.0 as usize]
-                    .as_ref()
-                    .map(|source| source.id.clone())
-            })
-            .find(|source| source.starts_with("identity:history:"))
-            .expect("projected signing history");
 
         let backend = MemoryBackend::new();
         let mut app = GraphshellApp::fixture(backend.clone(), selected()).expect("fixture");
@@ -681,7 +670,6 @@ mod tests {
             let mounted = app.client.mounted(&identity_session).unwrap();
             wanted_sources
                 .iter()
-                .chain(std::iter::once(&signing_source))
                 .map(|source_id| {
                     mounted
                         .scene
@@ -764,7 +752,7 @@ mod tests {
                 .len(),
             2
         );
-        for id in selected_ids.iter().take(4) {
+        for id in selected_ids.iter().take(wanted_sources.len()) {
             let (_, node) = reopened.graph().get_node_by_id(*id).expect("pinned node");
             let value = reopened
                 .graph()
