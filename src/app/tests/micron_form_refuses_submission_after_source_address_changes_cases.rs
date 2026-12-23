@@ -234,6 +234,7 @@ fn micron_form_navigation_reload_and_close_cancel_and_ignore_late_reply() {
                 target,
                 result: Ok(crate::action::SmolwebSubmissionReceipt::Success(
                     crate::action::FetchedPage {
+                        status: None,
                         bytes: b"late reply".to_vec(),
                         body: "late reply".into(),
                         content_type: None,

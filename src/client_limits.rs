@@ -2,11 +2,24 @@ use fetch::{ClientFetchPolicy, FetchActorPolicy};
 use mere_document_lanes::ResourceFetchPolicy;
 use std::time::Duration;
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct BrowserClientLimits {
     pub fetch: ClientFetchPolicy,
     pub admission: FetchActorPolicy,
     pub resources: ResourceFetchPolicy,
+}
+
+impl Default for BrowserClientLimits {
+    fn default() -> Self {
+        Self {
+            fetch: ClientFetchPolicy {
+                error_pages: true,
+                ..ClientFetchPolicy::default()
+            },
+            admission: FetchActorPolicy::default(),
+            resources: ResourceFetchPolicy::default(),
+        }
+    }
 }
 
 impl BrowserClientLimits {
@@ -171,6 +184,7 @@ mod tests {
         assert_eq!(limits.fetch.timeout, Duration::from_millis(47));
         assert_eq!(limits.fetch.max_redirects, 0);
         assert_eq!(limits.fetch.max_http_redirects, 20);
+        assert!(limits.fetch.error_pages);
         assert_eq!(limits.resources.max_concurrent_fetches, 0);
         assert_eq!(limits.admission, FetchActorPolicy::default());
         assert!(

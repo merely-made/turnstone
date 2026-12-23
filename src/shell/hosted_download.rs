@@ -202,8 +202,14 @@ fn in_flight_document_fetch_cannot_overwrite_a_hosted_page() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/file".into()));
     let (node, url) = app.browser_command_target().unwrap();
+    let gone = FetchedPage {
+        status: Some(410),
+        ..FetchedPage::text(Some("text/html".into()), "<p>gone")
+    };
     for result in [
+        Ok(gone),
         Ok(FetchedPage {
+            status: None,
             content_type: Some("application/octet-stream".into()),
             http_response: None,
             content_disposition: Some("attachment; filename=archive.bin".into()),

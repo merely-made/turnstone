@@ -108,7 +108,8 @@ impl App {
                     return browse::apply_page(&mut self.graph_runtimes, node, url, result);
                 }
                 let hosted = self.node_uses_web_surface(node);
-                if hosted && result.is_err() {
+                let status = result.as_ref().ok().and_then(|fetched| fetched.status);
+                if hosted && (result.is_err() || status.is_some()) {
                     return Vec::new();
                 }
                 let observed = matches!(
@@ -128,7 +129,8 @@ impl App {
                         crate::mod_parser::route(mods, fetched.content_type.as_deref()).is_some()
                     })
                 });
-                let reading = match result.as_ref().ok().filter(|_| !mod_parsed).map(|fetched| {
+                let shown_as_is = mod_parsed || status.is_some();
+                let reading = match result.as_ref().ok().filter(|_| !shown_as_is).map(|fetched| {
                     let base = effective_url.unwrap_or(&url);
                     crate::download::page_disposition(fetched, Some(base))
                 }) {
@@ -170,7 +172,7 @@ impl App {
                                 .map(|duration| duration.as_millis() as u64)
                                 .unwrap_or(0)
                         });
-                    self.content.note_fetched_with_reading(
+                    self.content.note_response(
                         node,
                         url.clone(),
                         crate::content::FetchedDocument {
@@ -182,13 +184,15 @@ impl App {
                             http_response: fetched.http_response.clone(),
                         },
                         fetched.bytes.len(),
+                        status,
                         reading,
                     );
                     if requested_content || live_content {
-                        self.events.push(AppEvent::ContentState {
-                            node,
-                            state: format!("settled bytes={}", fetched.bytes.len()),
-                        });
+                        let mut state = format!("settled bytes={}", fetched.bytes.len());
+                        if let Some(status) = status {
+                            state.push_str(&format!(" status={status}"));
+                        }
+                        self.events.push(AppEvent::ContentState { node, state });
                     }
                 }
                 let failed = result.as_ref().err().cloned();

@@ -386,6 +386,26 @@ fn toolbar_address_navigation_replaces_the_page_the_pill_names() {
 }
 
 #[test]
+fn a_page_opened_in_anothers_place_goes_by_its_address_until_it_has_a_title() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("https://example.test/first".into()));
+    let page = app.graph_runtimes.focused_member().unwrap();
+    app.update(Action::SetWorkspaceMap(false));
+    let title = |app: &App| {
+        let node = app.graph_runtimes.graph().get_node_by_id(page);
+        node.unwrap().1.title.clone()
+    };
+    app.graph_runtimes.set_node_title_for(page, "First".into());
+    app.open_address_in_tile(page, "https://example.test/first#part".into());
+    assert_eq!(title(&app), "First");
+    app.open_address_in_tile(page, "https://example.test/second".into());
+    assert_eq!(title(&app), "https://example.test/second");
+    app.graph_runtimes.set_node_title_for(page, "Second".into());
+    app.nav_back();
+    assert_eq!(title(&app), "https://example.test/first#part");
+}
+
+#[test]
 fn toolbar_repeated_map_returns_keep_a_real_graph_scene() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/a".into()));

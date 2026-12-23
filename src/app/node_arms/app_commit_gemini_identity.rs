@@ -7,6 +7,23 @@ enum Landing {
     Replace { member: Uuid },
 }
 
+fn leave_page(
+    canvas: &mut cartography::canvas::Canvas,
+    member: Uuid,
+    step: impl FnOnce(&mut cartography::canvas::Canvas) -> Option<String>,
+) -> Option<String> {
+    let page = |url: &str| url.split('#').next().map(str::to_owned);
+    let left = canvas
+        .graph()
+        .get_node_by_id(member)
+        .and_then(|(_, node)| page(node.url()));
+    let url = step(canvas)?;
+    if page(&url) != left {
+        canvas.set_node_title_for(member, url.clone());
+    }
+    Some(url)
+}
+
 impl App {
     pub(super) fn commit_gemini_identity(
         &mut self,
@@ -254,9 +271,12 @@ impl App {
                     source,
                     new_surface,
                 } => canvas.follow_link(source, &url, new_surface),
-                Landing::Replace { member } => {
-                    canvas.navigate_member(member, &url).then_some(member)
-                },
+                Landing::Replace { member } => leave_page(canvas, member, |canvas| {
+                    canvas
+                        .navigate_member(member, &url)
+                        .then(|| url.clone())
+                })
+                .map(|_| member),
                 Landing::Visit => {
                     let key = canvas.visit(&url);
                     canvas.graph().get_node(key).map(|node| node.id)
@@ -479,11 +499,13 @@ impl App {
             return vec![Effect::Redraw];
         };
         let Some(url) = self.graph_runtimes.canvas_mut(graph).and_then(|canvas| {
-            if back {
-                canvas.member_history_back(node)
-            } else {
-                canvas.member_history_forward(node)
-            }
+            leave_page(canvas, node, |canvas| {
+                if back {
+                    canvas.member_history_back(node)
+                } else {
+                    canvas.member_history_forward(node)
+                }
+            })
         }) else {
             return vec![Effect::Redraw];
         };
