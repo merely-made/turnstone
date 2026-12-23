@@ -107,6 +107,7 @@ set.
 
 - [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): the authored reference browser, one Graphshell runner, stock project and personal overrides, with the [Memory lifecycle](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55), shared query results, native, web and Companion delivery, migration, performance, code quality and reference app retirement.
 - [Simulation layers](2026-12-20_simulation_layers_design.md): configurable physical layers of browsing data, rule ownership in the Mere and agreed local motion (D61, D65–D68).
+- [How two pages connect, and seeing a change before applying it](2026-12-22_connections_and_preview_plan.md): routes between two pages in sentences, highlighted on the Map, and a preview before a shared change is written. Agreed, not started.
 - [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.
 - [Compare: selection sources, selection commands and shared scenes](2026-10-21_compare_selection_and_shared_scenes_plan.md):
   proposed next slice. A snapshot, live or frozen selection source in `curation`;

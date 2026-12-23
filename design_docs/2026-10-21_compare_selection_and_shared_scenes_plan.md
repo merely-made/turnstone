@@ -150,7 +150,10 @@ arm, and a palette row offered only when the selection qualifies.
   panes to publish (Tile panes do not today). A member already live in another
   surface follows the one-surface rule; Compare reports that rather than
   opening a second session.
-- **Show connections**. Shows the paths joining the selection (and a pinned
+- **Show connections**. Moved on 2026-12-22 to
+  [How two pages connect](2026-12-22_connections_and_preview_plan.md), which
+  replaces the design below for two pages. Joining a larger selection remains
+  here. Shows the paths joining the selection (and a pinned
   source, if any) on the Map. Needs Mere work: `Corridor` derivation over the
   anchors from `shortest_path`, and a canvas API to emphasise a member and link
   set through the graph grammar. The result can be kept as a Linked source.
@@ -201,6 +204,9 @@ the active document. *Done when* steps 3–4 pass in a native scenario.
 **P3 — Connections, sequence, scoped search (Mere, then Turnstone).** `Corridor`
 derivation and the canvas emphasis API in Mere; Show connections, Read in
 sequence and Search within selection in Turnstone. *Done when* step 5 passes.
+The routes, the canvas emphasis and the two-page case come from
+[the connections plan](2026-12-22_connections_and_preview_plan.md); this phase
+extends them to a larger selection.
 
 **P4 — Shared scenes (Mere, both hosts).** The new scene version, Turnstone save
 and reopen, Graphshell reading it, codicil remapping. *Done when* step 6 passes

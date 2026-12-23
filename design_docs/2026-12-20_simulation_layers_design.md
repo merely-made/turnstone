@@ -102,6 +102,19 @@ case needs a short list. A grid can summarize a dense set without requiring
 someone with 33 layers to fill in 528 pairs. Show inherited settings and
 the scope of a change before applying it to other uses of the layer.
 
+Preview every edit to a layer's membership, rules or couplings before it is
+published, under D2 of
+[the connections and preview plan](2026-12-22_connections_and_preview_plan.md#seeing-the-result-first).
+Beside the pending rule, say what it would select and where it applies, for
+example “14 pages would join Reading list, 2 would leave. Used by Map and
+Field notes”. Outline those pages on the Map with a mark distinct from
+selection, pins and the current page. Compute the counts with the evaluator
+that will publish the revision, over admitted members only. For a coupling,
+name both layers, the effect, its direction and the cost estimate. A preview
+runs no shared simulation and moves no body. Cancelling publishes no revision
+and leaves positions, pins and motion as they were. Refuse to publish a
+preview computed against an older set revision.
+
 A page’s **Layers** action answers two questions: “Why is this here?” and
 “What is moving it?” The first traces the source row and manual edits.
 The second reports the active law, pin or boundary and contributing
@@ -260,6 +273,10 @@ work per tick, reset and replay before retiring an existing effect.
   storage. Exercise a stale edit, missing source, historical cursor, draft
   conflict, revoked layer and unsupported schema. Verify the original bytes
   survive a failed restore and no hidden interaction remains.
+- Preview a membership query, an exclusion and a coupling, then cancel each.
+  The stored set, every body's position and all pins must be unchanged. Apply
+  one and confirm that its members match the preview exactly. Change the set
+  from another pane during a preview and confirm that applying is refused.
 - Operate the list, pair editor and inspection with keyboard and accessible
   names. Measure fixed-tick replay, worst dense pairs, idle work and worker
   loss with the same scene on both hosts. Compare CPU and GPU trajectories

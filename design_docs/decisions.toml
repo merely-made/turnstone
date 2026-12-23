@@ -7,6 +7,21 @@ area = "panes"
 summary = "the workspace restores the exact saved graph revision in its pane"
 plans = ["graphshell-synthesis"]
 
+[decisions."connections-and-preview D1"]
+title = "Explain a connection in sentences and light the route on the Map (Mark, 2026-12-22)"
+source = "design_docs/2026-12-22_connections_and_preview_plan.md"
+area = "panes"
+summary = "Say how two pages connect in sentences and highlight that route on the Map"
+plans = ["connections-and-preview"]
+
+[decisions."connections-and-preview D2"]
+title = "Show the result of a shared change before applying it (Mark, 2026-12-22)"
+source = "design_docs/2026-12-22_connections_and_preview_plan.md"
+area = "panes"
+summary = "Preview the result and reach of a shared change and write nothing until it is applied"
+draws_on = ["graphshell-synthesis D66", "graphshell-synthesis D67"]
+plans = ["connections-and-preview"]
+
 [decisions."coop-harness D1"]
 title = "The harness carries out engine-split D129 and D130 (Mark, 2026-11-11)"
 source = "design_docs/2026-11-11_coop_harness_plan.md"
