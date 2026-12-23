@@ -1,0 +1,439 @@
+settle 30
+key escape
+resize 1280 800
+settle 20
+seed-tree 1000
+settle 240
+act Fit graph
+settle 60
+
+# == Map alone | rest | 1
+assert visible
+settle 10
+# == Map alone | move the pointer over the map | 5
+assert visible
+move-at 700 700
+settle 3
+move-at 760 720
+settle 3
+move-at 820 760
+settle 3
+move-at 880 820
+settle 3
+move-at 940 860
+settle 3
+# == Map alone | drag the map | 5
+assert visible
+drag 700 700 760 740
+settle 3
+drag 760 740 700 700
+settle 3
+drag 700 700 760 740
+settle 3
+drag 760 740 700 700
+settle 3
+drag 700 700 760 740
+settle 3
+# == Map alone | select another page | 5
+assert visible
+select-graph-member only https://tree.example/11
+settle 3
+select-graph-member only https://tree.example/12
+settle 3
+select-graph-member only https://tree.example/13
+settle 3
+select-graph-member only https://tree.example/14
+settle 3
+select-graph-member only https://tree.example/15
+settle 3
+# == Map alone | resize the window | 4
+assert visible
+resize 1281 800
+settle 6
+resize 1282 800
+settle 6
+resize 1281 800
+settle 6
+resize 1280 800
+settle 6
+
+# == Address bar | open | 1
+assert visible
+omnibar find
+settle 8
+# == Address bar | type a letter | 5
+assert visible
+type e
+settle 4
+type x
+settle 4
+type a
+settle 4
+type m
+settle 4
+type p
+settle 4
+# == Address bar | move through suggestions | 5
+assert visible
+key down
+settle 4
+key down
+settle 4
+key down
+settle 4
+key up
+settle 4
+key up
+settle 4
+# == Address bar | close | 1
+assert visible
+key escape
+settle 8
+
+# == Roster | open | 1
+assert visible
+act Open Roster pane
+settle 12
+capture 01_roster
+# == Roster | rest | 1
+assert visible
+settle 10
+# == Roster | move the pointer over rows | 5
+assert visible
+move-at 1700 390
+settle 3
+move-at 1700 440
+settle 3
+move-at 1700 490
+settle 3
+move-at 1700 540
+settle 3
+move-at 1700 590
+settle 3
+# == Roster | scroll rows | 5
+assert visible
+scroll 1700 700 240
+settle 3
+scroll 1700 700 240
+settle 3
+scroll 1700 700 240
+settle 3
+scroll 1700 700 240
+settle 3
+scroll 1700 700 240
+settle 3
+capture 02_roster_scrolled
+# == Roster | select another page | 5
+assert visible
+select-graph-member only https://tree.example/21
+settle 3
+select-graph-member only https://tree.example/22
+settle 3
+select-graph-member only https://tree.example/23
+settle 3
+select-graph-member only https://tree.example/24
+settle 3
+select-graph-member only https://tree.example/25
+settle 3
+# == Roster | drag the map | 3
+assert visible
+drag 700 700 760 740
+settle 3
+drag 760 740 700 700
+settle 3
+drag 700 700 760 740
+settle 3
+# == Roster | move the divider | 4
+assert visible
+divider 0.60
+settle 4
+divider 0.61
+settle 4
+divider 0.62
+settle 4
+divider 0.60
+settle 4
+# == Roster | show Links | 1
+assert visible
+click-tab Links
+settle 8
+capture 03_links
+# == Roster | show Table | 1
+assert visible
+click-tab Table
+settle 8
+capture 04_table
+# == Roster | show Nodes | 1
+assert visible
+click-tab Nodes
+settle 8
+# == Roster | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Inspect | open | 1
+assert visible
+act Open Inspector pane
+settle 12
+capture 05_inspector
+# == Inspect | move the pointer over rows | 5
+assert visible
+move-at 2200 700
+settle 3
+move-at 2200 750
+settle 3
+move-at 2200 800
+settle 3
+move-at 2200 850
+settle 3
+move-at 2200 900
+settle 3
+# == Inspect | select another page | 5
+assert visible
+select-graph-member only https://tree.example/31
+settle 3
+select-graph-member only https://tree.example/32
+settle 3
+select-graph-member only https://tree.example/33
+settle 3
+select-graph-member only https://tree.example/34
+settle 3
+select-graph-member only https://tree.example/35
+settle 3
+# == Inspect | scroll | 5
+assert visible
+scroll 2200 1000 120
+settle 3
+scroll 2200 1000 120
+settle 3
+scroll 2200 1000 -120
+settle 3
+scroll 2200 1000 -120
+settle 3
+scroll 2200 1000 120
+settle 3
+# == Inspect | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Overview | open | 1
+assert visible
+act Open Overview
+settle 12
+capture 06_overview
+# == Overview | rest | 1
+assert visible
+settle 10
+# == Overview | drag the map | 5
+assert visible
+drag 700 700 760 740
+settle 3
+drag 760 740 700 700
+settle 3
+drag 700 700 760 740
+settle 3
+drag 760 740 700 700
+settle 3
+drag 700 700 760 740
+settle 3
+# == Overview | select another page | 5
+assert visible
+select-graph-member only https://tree.example/41
+settle 3
+select-graph-member only https://tree.example/42
+settle 3
+select-graph-member only https://tree.example/43
+settle 3
+select-graph-member only https://tree.example/44
+settle 3
+select-graph-member only https://tree.example/45
+settle 3
+# == Overview | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Settings | open | 1
+assert visible
+act Open Settings pane
+settle 12
+capture 07_settings
+# == Settings | move the pointer over rows | 5
+assert visible
+move-at 1500 820
+settle 3
+move-at 1500 850
+settle 3
+move-at 1500 880
+settle 3
+move-at 1500 910
+settle 3
+move-at 1500 950
+settle 3
+# == Settings | scroll | 5
+assert visible
+scroll 1700 1000 240
+settle 3
+scroll 1700 1000 240
+settle 3
+scroll 1700 1000 240
+settle 3
+scroll 1700 1000 240
+settle 3
+scroll 1700 1000 240
+settle 3
+# == Settings | select another page | 5
+assert visible
+select-graph-member only https://tree.example/51
+settle 3
+select-graph-member only https://tree.example/52
+settle 3
+select-graph-member only https://tree.example/53
+settle 3
+select-graph-member only https://tree.example/54
+settle 3
+select-graph-member only https://tree.example/55
+settle 3
+# == Settings | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Arrange | open | 1
+assert visible
+act Open Arrange pane
+settle 12
+capture 08_arrange
+# == Arrange | move the pointer over rows | 5
+assert visible
+move-at 2000 410
+settle 3
+move-at 2000 440
+settle 3
+move-at 2000 475
+settle 3
+move-at 2000 505
+settle 3
+move-at 2000 540
+settle 3
+# == Arrange | scroll | 5
+assert visible
+scroll 2200 1000 240
+settle 3
+scroll 2200 1000 240
+settle 3
+scroll 2200 1000 240
+settle 3
+scroll 2200 1000 -240
+settle 3
+scroll 2200 1000 -240
+settle 3
+# == Arrange | select another page | 5
+assert visible
+select-graph-member only https://tree.example/61
+settle 3
+select-graph-member only https://tree.example/62
+settle 3
+select-graph-member only https://tree.example/63
+settle 3
+select-graph-member only https://tree.example/64
+settle 3
+select-graph-member only https://tree.example/65
+settle 3
+# == Arrange | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Memory | open | 1
+assert visible
+key ctrl+h
+settle 12
+capture 09_memory
+# == Memory | select another page | 5
+assert visible
+select-graph-member only https://tree.example/71
+settle 3
+select-graph-member only https://tree.example/72
+settle 3
+select-graph-member only https://tree.example/73
+settle 3
+select-graph-member only https://tree.example/74
+settle 3
+select-graph-member only https://tree.example/75
+settle 3
+# == Memory | close | 1
+assert visible
+act Close pane
+settle 8
+
+# == Tabs | open | 1
+assert visible
+click-at 59 1072
+settle 12
+capture 10_tabs
+# == Tabs | close | 1
+assert visible
+click-at 59 1072
+settle 8
+
+# == Search | open | 1
+assert visible
+click-at 59 968
+settle 12
+capture 11_search
+# == Search | type a letter | 5
+assert visible
+type t
+settle 4
+type r
+settle 4
+type e
+settle 4
+type e
+settle 4
+type 1
+settle 4
+capture 12_search_typed
+# == Search | close | 1
+assert visible
+key escape
+settle 8
+
+# == Roster, Inspect and Settings together | open | 1
+assert visible
+act Open Roster pane
+settle 6
+act Open Inspector pane
+settle 6
+act Open Settings pane
+settle 12
+capture 13_three
+# == Roster, Inspect and Settings together | select another page | 5
+assert visible
+select-graph-member only https://tree.example/81
+settle 3
+select-graph-member only https://tree.example/82
+settle 3
+select-graph-member only https://tree.example/83
+settle 3
+select-graph-member only https://tree.example/84
+settle 3
+select-graph-member only https://tree.example/85
+settle 3
+# == Roster, Inspect and Settings together | resize the window | 4
+assert visible
+resize 1281 800
+settle 6
+resize 1282 800
+settle 6
+resize 1281 800
+settle 6
+resize 1280 800
+settle 6
+# == end
+assert visible
+settle 5
+log pane layout timed

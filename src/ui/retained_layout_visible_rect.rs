@@ -363,13 +363,14 @@ impl RetainedLayout {
                         fragment.height.round().max(1.0) as u32,
                     );
                     let extent = (extent.0 - fragment.x, extent.1 - fragment.y);
-                    offset = clamp_scroll(offset, extent, viewport);
+                    offset = clamp_scroll(offset, scroll.page_extent(extent, viewport), viewport);
                     scroll.offset = (offset.0 * scale, offset.1 * scale);
                     if let Some(bar) = self.inline_bar {
                         let mut commands = LiveryPaintList::new(
                             DeviceIntSize::new(viewport.0 as i32, viewport.1 as i32),
                             0,
                         );
+                        let (extent, offset) = scroll.bar_extent(extent, viewport, offset);
                         append_scrollbars(&mut commands, extent, viewport, offset, scroll.alpha());
                         layout
                             .inline_leaves
@@ -389,7 +390,7 @@ impl RetainedLayout {
         let snapshot = self.snapshot.as_mut().expect("ensure leaves a snapshot");
         self.viewport_scroll = clamp_scroll(
             (scroll.offset.0 / scale, scroll.offset.1 / scale),
-            snapshot.content_extent,
+            scroll.page_extent(snapshot.content_extent, (lw, lh)),
             (lw, lh),
         );
         scroll.offset = (
@@ -424,13 +425,9 @@ impl RetainedLayout {
             registry.render_into(|key| sizes.get(&key).copied(), cache);
             plist.splice_host_leaf_slots(|key| cache.get(key).map(<[_]>::to_vec), |_| None);
         }
-        append_scrollbars(
-            &mut plist,
-            snapshot.content_extent,
-            (lw, lh),
-            self.viewport_scroll,
-            scroll.alpha(),
-        );
+        let (extent, offset) =
+            scroll.bar_extent(snapshot.content_extent, (lw, lh), self.viewport_scroll);
+        append_scrollbars(&mut plist, extent, (lw, lh), offset, scroll.alpha());
         self.splice_text_paint(&scoped, &mut plist);
         composite(viewport, &plist)
     }

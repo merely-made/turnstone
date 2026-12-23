@@ -123,6 +123,7 @@ struct AdmittedResponse {
 #[derive(Debug, Default)]
 pub struct ContentStates {
     pub(crate) live_views: HashMap<Uuid, live_views::LiveView>,
+    pub(crate) source_copies: HashMap<Uuid, crate::reading_view::source::SourceCopy>,
     pub(crate) hosted_downloads: std::collections::HashSet<Uuid>,
     states: HashMap<Uuid, NodeContent>,
     facts: HashMap<Uuid, ContentFacts>,

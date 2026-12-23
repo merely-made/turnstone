@@ -60,6 +60,11 @@ pub enum Update {
         url: String,
         result: Result<FetchedPage, String>,
     },
+    PageSourceFetched {
+        node: uuid::Uuid,
+        url: String,
+        result: Result<FetchedPage, String>,
+    },
     SmolwebSubmitted {
         request: u64,
         source: Option<uuid::Uuid>,

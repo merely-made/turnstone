@@ -437,7 +437,7 @@ fn model_free_withdrawal_clears_private_line_at_action_and_update_boundaries() {
             app.update(Action::OmnibarMove(1));
         }
         assert!(!app.omnibar.open);
-        assert!(app.omnibar.text.is_empty() && app.omnibar.suggestions.is_empty());
+        assert!(app.omnibar.text().is_empty() && app.omnibar.suggestions.is_empty());
         assert!(app.research_search.original_text.is_empty());
         attach(&mut app, graph, node, &manifest);
         app.update(Action::OmnibarMove(1));
@@ -471,6 +471,6 @@ fn model_free_withdrawal_clears_private_line_even_when_settings_refuse_search() 
     remove_refs(&mut app, graph, node);
     app.update(Action::OmnibarMove(1));
     assert!(!app.omnibar.open);
-    assert!(app.omnibar.text.is_empty() && app.omnibar.suggestions.is_empty());
+    assert!(app.omnibar.text().is_empty() && app.omnibar.suggestions.is_empty());
     assert!(app.research_search.rows.is_empty());
 }

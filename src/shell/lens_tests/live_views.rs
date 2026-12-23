@@ -117,6 +117,42 @@ fn split_live_views_send_pointer_and_focus_to_two_different_producers() {
 }
 
 #[test]
+fn a_source_is_placed_without_its_page_having_any_content() {
+    let (mut app, _, member, _) = fixture(Paint::Frame);
+    let empty = NodeDocuments::default();
+    let shown = |plan: Vec<crate::surface::Surface>, appearance| {
+        plan.iter()
+            .any(|surface| surface.kind == SurfaceKind::Content(member) && surface.id == appearance)
+    };
+    let page = app.focused_read_target().unwrap();
+    let plan = crate::shell::primary_content_plan(&app, &empty, 2200, 1000);
+    assert!(!shown(plan, page.appearance(0)));
+
+    app.update(Action::ViewSource);
+    let source = app.focused_read_target().unwrap();
+    assert!(app.is_source(source));
+    let plan = crate::shell::primary_content_plan(&app, &empty, 2200, 1000);
+    assert!(shown(plan, source.appearance(0)));
+    assert_eq!(
+        live_appearances(&app).get(&source.appearance(0)),
+        Some(&(member, source.id()))
+    );
+    assert!(app.live_view_open(member, source.id()));
+
+    app.update(Action::TearOutTile {
+        member: source.id(),
+    });
+    let torn = app.focused_read_target().unwrap();
+    assert!(torn.detached && app.is_source(torn));
+    let lens = lens_content_plan(&app, &empty, 0, 800, 600);
+    assert!(shown(lens, torn.appearance(1)));
+    assert_eq!(
+        live_appearances(&app).get(&torn.appearance(1)),
+        Some(&(member, torn.id()))
+    );
+}
+
+#[test]
 fn a_detached_live_view_keeps_its_own_engine_identity() {
     let (mut app, _, member, _) = fixture(Paint::Frame);
     app.content.note_live(

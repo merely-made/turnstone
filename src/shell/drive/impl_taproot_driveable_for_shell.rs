@@ -165,7 +165,10 @@ impl taproot::Driveable for Shell {
                 return Err("resize needs two positive finite dimensions".into());
             }
             let window = self.window.as_ref().ok_or("main window is unavailable")?;
-            let _ = window.request_surface_size(winit::dpi::LogicalSize::new(width, height).into());
+            let size = winit::dpi::LogicalSize::new(width, height);
+            if let Some(size) = window.request_surface_size(size.into()) {
+                self.surface_resized(size);
+            }
             return Ok(());
         }
         tracing::debug!(target: "turnstone::selfdrive", verb = line.split_whitespace().next().unwrap_or(""), "begin app step");

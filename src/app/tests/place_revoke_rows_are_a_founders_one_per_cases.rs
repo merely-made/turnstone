@@ -376,7 +376,7 @@ fn toolbar_address_navigation_replaces_the_page_the_pill_names() {
     ));
     assert_eq!(app.browser_command_target().unwrap().0, first);
     app.update(Action::OmnibarOpen { command: false });
-    app.omnibar.text = "https://example.test/typed".into();
+    app.omnibar.set_text("https://example.test/typed");
     app.omnibar.suggestions.clear();
     app.update(Action::OmnibarCommit);
     let target = app.browser_command_target().unwrap();

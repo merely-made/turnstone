@@ -342,7 +342,7 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 35);
+    assert_eq!(specs.len(), 36);
     assert_eq!(specs[2].id, "appearance.page_colors");
     assert_eq!(specs[2].value, SettingValue::Boolean(true));
     assert_eq!(specs[3].id, "appearance.reader_colors");

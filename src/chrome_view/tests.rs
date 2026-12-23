@@ -44,7 +44,7 @@ fn open_omnibar_app() -> App {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://alpha".to_string()));
     app.update(Action::OmnibarOpen { command: true });
-    app.update(Action::OmnibarChar('r'));
+    app.update(Action::OmnibarInsert("r".into()));
     app
 }
 

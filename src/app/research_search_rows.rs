@@ -506,7 +506,7 @@ impl App {
                         },
                         _ => format!("Enter a value for {}", field.replace('_', " ")),
                     },
-                    Command::Submit(self.omnibar.text.clone()),
+                    Command::Submit(self.omnibar.text().to_owned()),
                 );
             },
             View::Linked => self.linked_query_rows(&mut push),

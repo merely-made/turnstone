@@ -114,7 +114,8 @@ struct ChromeState {
     territory: bool,
     tools: Vec<(String, String, bool)>,
     connections: Vec<crate::relationship_navigation::RelationshipRow>,
-    documents: Vec<(uuid::Uuid, String, bool)>,
+    documents: Rc<Vec<page_list::PageEntry>>,
+    page_count: usize,
     reading_stacks: Vec<Vec<(uuid::Uuid, String, bool)>>,
     windows: Vec<WindowChrome>,
     open: bool,
@@ -173,6 +174,7 @@ pub struct ChromeSurfaces {
     card_leaves: sprigging::LeafRegistry<u64>,
     card_paint: sprigging::RenderedLeaves,
     menu_opener: Option<genet_scripted_dom::NodeId>,
+    page_list: page_list::PageList,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,6 +206,7 @@ mod window_chrome_view;
 use window_chrome_view::window_chrome_view;
 #[path = "chrome_view/window_title_bar.rs"]
 mod window_title_bar;
+mod page_list;
 mod toolbar;
 use window_title_bar::window_title_bar;
 #[cfg(test)]

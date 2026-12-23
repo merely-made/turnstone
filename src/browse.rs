@@ -41,6 +41,7 @@ struct PendingFavicon {
 enum PendingPageKind {
     Page,
     Feed,
+    Source,
 }
 
 #[cfg(test)]

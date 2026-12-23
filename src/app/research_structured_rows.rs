@@ -577,7 +577,7 @@ impl App {
                 item(
                     &mut rows,
                     prompt,
-                    Command::Submit(self.omnibar.text.clone()),
+                    Command::Submit(self.omnibar.text().to_owned()),
                 );
             },
         }

@@ -89,6 +89,17 @@ impl PaneRenderers {
         );
         false
     }
+    pub(crate) fn pane_field_holds_lines(&self, pane: PaneId) -> bool {
+        match (self.inline_mount(pane), self.inline_focus(pane)) {
+            (Some(mount), Some(field)) => {
+                crate::ui::field_holds_lines(&mount.dom().borrow(), field)
+            },
+            _ => self
+                .contributed
+                .get(pane)
+                .is_some_and(|view| view.field_holds_lines()),
+        }
+    }
     pub(crate) fn inline_cursor_area(&self, pane: PaneId) -> Option<(f32, f32, f32, f32)> {
         macro_rules! find { ($($map:ident),+) => { $(if let Some(view)=self.$map.get(&pane) { return view.inline_cursor_area(); })+ }; }
         find!(

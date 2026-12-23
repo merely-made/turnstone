@@ -16,9 +16,10 @@ pub enum BrowserCommand {
     Keep,
     Trail,
     Downloads,
+    ViewSource,
 }
 
-const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
+const COMMANDS: [(BrowserCommand, &str, &str, &str); 14] = [
     (BrowserCommand::Address, "browser.address", "Address line", "ctrl+l"),
     (BrowserCommand::Commands, "browser.commands", "Commands", "ctrl+k"),
     (BrowserCommand::Reload, "browser.reload", "Reload", "ctrl+r, f5"),
@@ -32,6 +33,7 @@ const COMMANDS: [(BrowserCommand, &str, &str, &str); 13] = [
     (BrowserCommand::Keep, "browser.keep", "Keep page", "ctrl+d"),
     (BrowserCommand::Trail, "browser.trail", "Memory", "ctrl+h"),
     (BrowserCommand::Downloads, "browser.downloads", "Downloads", "ctrl+j"),
+    (BrowserCommand::ViewSource, "browser.view_source", "View source", "ctrl+u"),
 ];
 
 const KEPT: [(&str, &str); 8] = [

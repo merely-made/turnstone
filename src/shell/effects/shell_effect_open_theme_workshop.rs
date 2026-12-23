@@ -67,16 +67,7 @@ impl Shell {
             },
             Effect::SaveGraphFolds { graph } => self.save_graph_folds(graph),
             Effect::CopyText(text) => {
-                use genet_clipboard::TextClipboard as _;
-                let wrote = match &mut self.clipboard {
-                    Ok(clipboard) => clipboard.set_text(&text).map_err(|e| e.to_string()),
-                    Err(why) => Err(why.clone()),
-                };
-                if let Err(error) = wrote {
-                    tracing::warn!(%error, "the clipboard refused a copy");
-                    let follow_up = self.app.refuse_place(format!("clipboard: {error}"));
-                    self.run_effects(follow_up);
-                }
+                self.copy_text(&text);
             },
             Effect::CreateResearchNote { generation } => self.create_research_note(generation),
             Effect::ChooseResearchNote { choice } => self.choose_research_note(choice),

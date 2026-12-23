@@ -132,9 +132,7 @@ impl WorkbenchPane {
             .and_then(|graph| app.graph_runtimes.canvas(graph));
         let label_of = |member: Uuid| -> String {
             graph
-                .into_iter()
-                .flat_map(|canvas| canvas.graph().nodes())
-                .find(|(_, n)| n.id == member)
+                .and_then(|canvas| canvas.graph().get_node_by_id(member))
                 .map(|(_, n)| {
                     if n.title.trim().is_empty() {
                         n.url().to_string()
@@ -151,8 +149,16 @@ impl WorkbenchPane {
             .map(|c| {
                 let targets = c.members.iter().map(|&id| app.read_target(pane_id, id)).collect::<Vec<_>>();
                 let target = targets.get(c.active).copied();
-                let labels = targets.iter().map(|target| label_of(app.live_document(*target))).collect();
-                let hint = match target.map(|t| app.content.get(t.member)) {
+                let labels = targets
+                    .iter()
+                    .map(|target| {
+                        app.reading_title(target.id(), label_of(app.live_document(*target)))
+                    })
+                    .collect();
+                let hint = match target
+                    .filter(|t| !app.is_source(*t) || app.content.get(t.id()).is_some())
+                    .map(|t| app.content.get(app.shown_content(t)))
+                {
                     Some(Some(NodeContent::Live)) => String::new(),
                     Some(Some(NodeContent::Requested)) => "content loading".to_string(),
                     Some(Some(NodeContent::AwaitingInput)) => "content needs input".to_string(),
@@ -175,7 +181,7 @@ impl WorkbenchPane {
                     targets,
                     target,
                     find_enabled: target.is_some_and(|target| {
-                        app.content.facts(target.member)
+                        app.content.facts(app.shown_content(target))
                             .is_some_and(|facts| facts.capabilities.find_in_page.is_available())
                     }),
                     text_controls: target.is_some_and(|t| app.has_reading_controls(t)),

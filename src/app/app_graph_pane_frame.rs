@@ -32,12 +32,12 @@ impl App {
             .elapsed()
             .as_secs_f64()
             * 1000.0;
-        #[cfg(feature = "canvas-gpu")]
+        #[cfg(feature = "canvas-gpu-nodes")]
         let node_tier = self.graph_runtimes.node_device().is_some()
             && self.space_of(pane) == Some(SpaceRef::Primary);
         let result = self.with_graph_pane(pane, |canvas| {
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
-            #[cfg(feature = "canvas-gpu")]
+            #[cfg(feature = "canvas-gpu-nodes")]
             canvas.set_gpu_node_tier(node_tier);
             if let Some(theme) = &theme {
                 canvas.apply_theme(theme);
@@ -109,7 +109,7 @@ impl App {
         result
     }
 
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     pub fn graph_pane_node_target(
         &self,
         pane: PaneId,

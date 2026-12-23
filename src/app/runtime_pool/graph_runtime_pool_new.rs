@@ -25,7 +25,7 @@ impl GraphRuntimePool {
             display_rate: None,
             #[cfg(feature = "canvas-gpu")]
             physics_device: None,
-            #[cfg(feature = "canvas-gpu")]
+            #[cfg(feature = "canvas-gpu-nodes")]
             node_device: None,
             journal,
         };
@@ -81,7 +81,7 @@ impl GraphRuntimePool {
         if self.physics_device.is_some() {
             canvas.set_physics_device(self.physics_device.clone());
         }
-        #[cfg(feature = "canvas-gpu")]
+        #[cfg(feature = "canvas-gpu-nodes")]
         Self::give_node_tier(&mut canvas, self.node_device.as_ref());
         let runtime = self.runtimes.get_mut(&self.active).expect("active runtime");
         runtime.persistence.clear_placement();
@@ -159,7 +159,7 @@ impl GraphRuntimePool {
         self.physics_device = device;
     }
 
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     pub fn set_node_device(&mut self, device: Option<cartography::canvas::GpuNodeDevice>) {
         for runtime in self.runtimes.values_mut() {
             Self::give_node_tier(&mut runtime.canvas, device.as_ref());
@@ -167,12 +167,12 @@ impl GraphRuntimePool {
         self.node_device = device;
     }
 
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     pub fn node_device(&self) -> Option<&cartography::canvas::GpuNodeDevice> {
         self.node_device.as_ref()
     }
 
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     fn give_node_tier(canvas: &mut Canvas, device: Option<&cartography::canvas::GpuNodeDevice>) {
         canvas.set_gpu_node_device(device.cloned());
         canvas.set_gpu_node_tier(device.is_some());
@@ -254,7 +254,7 @@ impl GraphRuntimePool {
         if self.physics_device.is_some() {
             canvas.set_physics_device(self.physics_device.clone());
         }
-        #[cfg(feature = "canvas-gpu")]
+        #[cfg(feature = "canvas-gpu-nodes")]
         Self::give_node_tier(&mut canvas, self.node_device.as_ref());
         self.runtimes
             .insert(graph, GraphRuntime::new(graph, session, canvas));

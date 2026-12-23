@@ -113,6 +113,19 @@ fn empty_note_accepts_ime_after_native_pointer_click_and_pump() {
     );
     session.pump(2.0);
     assert_eq!(session.runner.state().note.text(), note);
+    let paste = SessionInput::Key {
+        key: SessionKey::Character("v".into()),
+        state: SessionButtonState::Pressed,
+        modifiers: SessionModifiers {
+            control: true,
+            ..Default::default()
+        },
+        repeat: false,
+    };
+    assert_eq!(session.input(paste).effect, SessionEffect::Ignored);
+    assert_eq!(session.input(SessionInput::Text("!".into())).effect, SessionEffect::Handled);
+    session.pump(3.0);
+    assert_eq!(session.runner.state().note.text(), format!("{note}!"));
     session.frame(320, 110);
     assert!(!session.scroll_by(0.0, -60.0), "initial pane is at top");
     assert!(

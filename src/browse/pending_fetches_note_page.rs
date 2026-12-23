@@ -76,6 +76,25 @@ impl PendingFetches {
         );
     }
 
+    pub fn note_source(
+        &mut self,
+        request: fetch::FetchRequestId,
+        url: &str,
+        node: Uuid,
+        identity_used: bool,
+    ) {
+        self.pages.insert(
+            request,
+            PendingPage {
+                node,
+                fetch_url: url.to_string(),
+                owner_url: url.to_string(),
+                identity_used,
+                kind: PendingPageKind::Source,
+            },
+        );
+    }
+
     pub fn note_favicon(&mut self, request: fetch::FetchRequestId, owner_url: &str, node: Uuid) {
         self.favicons.insert(
             request,
@@ -88,7 +107,10 @@ impl PendingFetches {
 
     pub fn page_in_flight(&self, url: &str, node: Uuid, owner_url: &str) -> bool {
         self.pages.values().any(|request| {
-            request.fetch_url == url && request.node == node && request.owner_url == owner_url
+            request.kind != PendingPageKind::Source
+                && request.fetch_url == url
+                && request.node == node
+                && request.owner_url == owner_url
         })
     }
 

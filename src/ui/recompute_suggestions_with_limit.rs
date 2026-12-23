@@ -3,6 +3,7 @@ use super::*;
 pub fn recompute_suggestions_with_limit(
     state: &mut OmnibarState,
     canvas: &Canvas,
+    pages: &mut PageSearch,
     actions: &[(String, crate::action::Action)],
     recall: &[crate::action::RecallHit],
     row_limit: usize,
@@ -144,13 +145,13 @@ pub fn recompute_suggestions_with_limit(
         return;
     }
 
-    if state.all_selected {
+    if state.unedited {
         state.selected = 0;
         return;
     }
 
     let command = state.command_query().map(|query| query.trim().to_lowercase());
-    let text = state.text.trim();
+    let text = state.input.text().trim();
 
     if let Some(needle) = command {
         state.suggestions.extend(
@@ -185,37 +186,20 @@ pub fn recompute_suggestions_with_limit(
 
     let needle = text.to_lowercase();
     let graph = canvas.graph();
-    let mut matches: Vec<(std::time::SystemTime, Suggestion)> = graph
-        .nodes()
-        .filter_map(|(key, node)| {
-            let label = graph.node_display_label(key);
-            let host = url::Url::parse(node.url())
-                .ok()
-                .and_then(|parsed| parsed.host_str().map(str::to_owned))
-                .unwrap_or_default();
-            let url = node.url().to_string();
-            let hit = label.to_lowercase().contains(&needle)
-                || host.to_lowercase().contains(&needle)
-                || url.to_lowercase().contains(&needle);
-            hit.then(|| {
-                (
-                    graph
-                        .node_last_visited(key)
-                        .unwrap_or(std::time::SystemTime::UNIX_EPOCH),
-                    Suggestion::Node {
-                        id: node.id,
-                        url,
-                        label,
-                        host,
-                    },
-                )
-            })
-        })
-        .collect();
-    matches.sort_by(|a, b| b.0.cmp(&a.0));
-    state
-        .suggestions
-        .extend(matches.into_iter().take(MAX_NODE_MATCHES).map(|(_, s)| s));
+    state.suggestions.extend(
+        pages
+            .recent_matches(graph, &needle, MAX_NODE_MATCHES)
+            .into_iter()
+            .filter_map(|page| {
+                let node = graph.get_node(page)?;
+                Some(Suggestion::Node {
+                    id: node.id,
+                    url: node.url().to_string(),
+                    label: graph.node_display_label(page),
+                    host: page_search::host_of(node.url()),
+                })
+            }),
+    );
 
     if let Some(url) = normalize_address(text) {
         state.suggestions.push(Suggestion::Go { url });

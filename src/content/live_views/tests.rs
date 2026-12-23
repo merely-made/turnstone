@@ -138,13 +138,10 @@ fn current_page_and_map_selection_are_distinct_in_the_bound_roster() {
     let roster = app.frisket.pane_for_kind(kind::ROSTER).unwrap();
     let selected = |app: &App| {
         let mut state = RosterState::new(());
-        state.set_data(crate::roster_view::roster_data_for_pane(app, roster));
-        state
-            .rows
-            .iter()
-            .filter(|row| row.selected)
-            .map(|row| row.member)
-            .collect::<Vec<_>>()
+        crate::roster_view::with_roster_input(app, roster, |input| {
+            state.sync(input, 512.0, 600.0);
+        });
+        state.selected_nodes()
     };
     assert_eq!(app.current_page(graph), Some(page));
     assert_eq!(selected(&app), [source.member]);

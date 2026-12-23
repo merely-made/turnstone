@@ -1,4 +1,114 @@
 use super::*;
+use crate::page_text;
+
+fn read(fetched: fetch::Fetched, address: &str) -> FetchedPage {
+    let content_type = fetched.content_type;
+    let address = fetched
+        .http_response
+        .as_ref()
+        .map_or(address, |response| response.final_url());
+    let body = if page_text::is_text(&page_text::media_type(content_type.as_deref())) {
+        page_text::decode(&fetched.bytes, content_type.as_deref(), address, None).source
+    } else {
+        fetched.body
+    };
+    FetchedPage {
+        content_type,
+        content_disposition: fetched.content_disposition,
+        bytes: fetched.bytes,
+        body,
+        http_response: fetched.http_response,
+    }
+}
+
+fn status(code: Option<u8>) -> String {
+    code.map(|code| format!(" ({code})")).unwrap_or_default()
+}
+
+fn feed_failure(failure: fetch::FetchFailure) -> String {
+    use fetch::FetchFailure;
+    match failure {
+        FetchFailure::InputRequired {
+            prompt, sensitive, ..
+        } => {
+            let kind = if sensitive { "sensitive" } else { "interactive" };
+            format!("feed refresh requires {kind} input: {prompt}")
+        },
+        FetchFailure::ClientCertificateRequired { prompt, code, .. } => {
+            let status = status(code);
+            format!("feed refresh requires a client certificate{status}: {prompt}")
+        },
+        FetchFailure::CertificateChanged { target, .. } => {
+            format!("Gemini certificate changed for {target}; open the source to review it")
+        },
+        FetchFailure::Failed(error) => error,
+        FetchFailure::Cancelled => "cancelled".to_string(),
+    }
+}
+
+fn page_update(
+    request: fetch::FetchRequestId,
+    page: PendingPage,
+    result: Result<FetchedPage, fetch::FetchFailure>,
+) -> Update {
+    use fetch::FetchFailure;
+    let (node, url) = (page.node, page.owner_url);
+    let settled = |url, result| Update::PageFetched {
+        request,
+        node,
+        url,
+        result,
+    };
+    match result {
+        Ok(fetched) => settled(url, Ok(fetched)),
+        Err(FetchFailure::Failed(error)) => settled(url, Err(error)),
+        Err(FetchFailure::ClientCertificateRequired { prompt, code, .. }) if page.identity_used => {
+            let status = status(code);
+            settled(
+                url,
+                Err(format!("client certificate rejected{status}: {prompt}")),
+            )
+        },
+        Err(FetchFailure::ClientCertificateRequired {
+            url: identity_url,
+            prompt,
+            ..
+        }) => Update::GeminiIdentityRequested {
+            request,
+            node,
+            url,
+            identity_url,
+            prompt,
+        },
+        Err(FetchFailure::InputRequired {
+            url: input_url,
+            prompt,
+            sensitive,
+        }) => Update::SmolwebInputRequested {
+            request,
+            node,
+            url,
+            input_url,
+            prompt,
+            sensitive,
+        },
+        Err(FetchFailure::CertificateChanged {
+            url: fetch_url,
+            target,
+            pinned,
+            seen,
+        }) => Update::GeminiCertificateChanged {
+            request,
+            node,
+            url,
+            fetch_url,
+            target,
+            pinned,
+            seen,
+        },
+        Err(FetchFailure::Cancelled) => Update::PageStopped { request, node, url },
+    }
+}
 
 pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> Option<Update> {
     match update {
@@ -23,154 +133,35 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
             })
         },
         FetchUpdate::Page(outcome) => {
-            let Some(pending_page) = pending.take_page(outcome.request) else {
+            let Some(page) = pending.take_page(outcome.request) else {
                 tracing::warn!("page completion without a pending requester; dropped");
                 return None;
             };
-            match outcome.result {
-                Ok(fetched)
-                    if pending_page.kind == PendingPageKind::Page
-                        && clip_file_url(&pending_page.owner_url).is_some() =>
-                {
-                    Some(Update::PageFetched {
-                        request: outcome.request,
-                        node: pending_page.node,
-                        result: Ok(pending
-                            .clips
-                            .open(&pending_page.owner_url, &fetched.bytes)
-                            .unwrap_or_else(|why| clip_refusal(&why))),
-                        url: pending_page.owner_url,
-                    })
+            let clip =
+                page.kind != PendingPageKind::Feed && clip_file_url(&page.owner_url).is_some();
+            let result = outcome.result.map(|fetched| {
+                if clip {
+                    pending
+                        .clips
+                        .open(&page.owner_url, &fetched.bytes)
+                        .unwrap_or_else(|why| clip_refusal(&why))
+                } else {
+                    read(fetched, &page.fetch_url)
+                }
+            });
+            Some(match page.kind {
+                PendingPageKind::Page => page_update(outcome.request, page, result),
+                PendingPageKind::Feed => Update::FeedFetched {
+                    node: page.node,
+                    url: page.owner_url,
+                    result: result.map_err(feed_failure),
                 },
-                Ok(fetched) => {
-                    let fetched = FetchedPage {
-                        content_type: fetched.content_type,
-                        content_disposition: fetched.content_disposition,
-                        bytes: fetched.bytes,
-                        body: fetched.body,
-                        http_response: fetched.http_response,
-                    };
-                    Some(match pending_page.kind {
-                        PendingPageKind::Page => Update::PageFetched {
-                            request: outcome.request,
-                            node: pending_page.node,
-                            url: pending_page.owner_url,
-                            result: Ok(fetched),
-                        },
-                        PendingPageKind::Feed => Update::FeedFetched {
-                            node: pending_page.node,
-                            url: pending_page.owner_url,
-                            result: Ok(fetched),
-                        },
-                    })
+                PendingPageKind::Source => Update::PageSourceFetched {
+                    node: page.node,
+                    url: page.owner_url,
+                    result: result.map_err(|failure| failure.to_string()),
                 },
-                Err(fetch::FetchFailure::InputRequired {
-                    url: input_url,
-                    prompt,
-                    sensitive,
-                }) => Some(match pending_page.kind {
-                    PendingPageKind::Page => Update::SmolwebInputRequested {
-                        request: outcome.request,
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        input_url,
-                        prompt,
-                        sensitive,
-                    },
-                    PendingPageKind::Feed => Update::FeedFetched {
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        result: Err(format!(
-                            "feed refresh requires {} input: {prompt}",
-                            if sensitive {
-                                "sensitive"
-                            } else {
-                                "interactive"
-                            }
-                        )),
-                    },
-                }),
-                Err(fetch::FetchFailure::ClientCertificateRequired {
-                    url: identity_url,
-                    prompt,
-                    code,
-                }) => {
-                    if pending_page.kind == PendingPageKind::Feed {
-                        let status = code.map(|code| format!(" ({code})")).unwrap_or_default();
-                        Some(Update::FeedFetched {
-                            node: pending_page.node,
-                            url: pending_page.owner_url,
-                            result: Err(format!(
-                                "feed refresh requires a client certificate{status}: {prompt}"
-                            )),
-                        })
-                    } else if pending_page.identity_used {
-                        let status = code.map(|code| format!(" ({code})")).unwrap_or_default();
-                        Some(Update::PageFetched {
-                            request: outcome.request,
-                            node: pending_page.node,
-                            url: pending_page.owner_url,
-                            result: Err(format!("client certificate rejected{status}: {prompt}")),
-                        })
-                    } else {
-                        Some(Update::GeminiIdentityRequested {
-                            request: outcome.request,
-                            node: pending_page.node,
-                            url: pending_page.owner_url,
-                            identity_url,
-                            prompt,
-                        })
-                    }
-                },
-                Err(fetch::FetchFailure::CertificateChanged {
-                    url: fetch_url,
-                    target,
-                    pinned,
-                    seen,
-                }) => Some(match pending_page.kind {
-                    PendingPageKind::Page => Update::GeminiCertificateChanged {
-                        request: outcome.request,
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        fetch_url,
-                        target,
-                        pinned,
-                        seen,
-                    },
-                    PendingPageKind::Feed => Update::FeedFetched {
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        result: Err(format!(
-                            "Gemini certificate changed for {target}; open the source to review it"
-                        )),
-                    },
-                }),
-                Err(fetch::FetchFailure::Failed(error)) => Some(match pending_page.kind {
-                    PendingPageKind::Page => Update::PageFetched {
-                        request: outcome.request,
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        result: Err(error),
-                    },
-                    PendingPageKind::Feed => Update::FeedFetched {
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        result: Err(error),
-                    },
-                }),
-                Err(fetch::FetchFailure::Cancelled) => Some(match pending_page.kind {
-                    PendingPageKind::Page => Update::PageStopped {
-                        request: outcome.request,
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                    },
-                    PendingPageKind::Feed => Update::FeedFetched {
-                        node: pending_page.node,
-                        url: pending_page.owner_url,
-                        result: Err("cancelled".to_string()),
-                    },
-                }),
-            }
+            })
         },
         FetchUpdate::Favicon(outcome) => {
             let Some(pending_favicon) = pending.take_favicon(outcome.request) else {
@@ -192,7 +183,6 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 }),
             }
         },
-        FetchUpdate::Subresource(_) | FetchUpdate::PeerAssets { .. } => None,
         FetchUpdate::Submission(outcome) => {
             let Some(source) = pending.submissions.remove(&outcome.request) else {
                 tracing::warn!(
@@ -205,13 +195,10 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 .result
                 .map(|answer| match answer {
                     fetch::SubmissionAnswer::Success(fetched) => {
-                        crate::action::SmolwebSubmissionReceipt::Success(FetchedPage {
-                            content_type: fetched.content_type,
-                            content_disposition: fetched.content_disposition,
-                            bytes: fetched.bytes,
-                            body: fetched.body,
-                            http_response: fetched.http_response,
-                        })
+                        crate::action::SmolwebSubmissionReceipt::Success(read(
+                            fetched,
+                            &outcome.url,
+                        ))
                     },
                     fetch::SubmissionAnswer::Redirect(target) => {
                         crate::action::SmolwebSubmissionReceipt::Redirect(target)
@@ -225,5 +212,6 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
                 result,
             })
         },
+        _ => None,
     }
 }

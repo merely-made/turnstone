@@ -10,10 +10,10 @@ impl std::fmt::Debug for OmnibarState {
                 &if matches!(self.mode, OmnibarMode::MicronForm(_)) {
                     "[redacted]".to_string()
                 } else {
-                    self.presented_text()
+                    self.shown().text().to_owned()
                 },
             )
-            .field("cursor", &self.cursor)
+            .field("cursor", &self.input.caret())
             .field("selected", &self.selected)
             .field("suggestions", &self.suggestions)
             .finish()

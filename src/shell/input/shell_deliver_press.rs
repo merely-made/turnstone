@@ -50,7 +50,7 @@ impl Shell {
         tracing::debug!(x, y, ?hit, "physical surface press selected");
         let native_context = hit.is_some_and(|h| {
             matches!(h.kind, crate::surface::SurfaceKind::Content(node)
-            if self.content_sessions.get(&node).is_some_and(|c| matches!(
+            if self.content_sessions.get(&self.content_sessions.surface_session(node, h.id)).is_some_and(|c| matches!(
                 c.route().decision.engine_id.as_str(),
                 inker::routing::ENGINE_WELD_CHROMIUM | inker::routing::ENGINE_SCRYING_WEB)))
         });

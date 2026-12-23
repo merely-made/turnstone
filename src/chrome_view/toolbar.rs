@@ -146,7 +146,7 @@ fn items(state: &ChromeState) -> Vec<Item> {
         });
     }
     items.push(Item {
-        hint: format!("Pages in this map: {}", state.documents.len()),
+        hint: format!("Pages in this map: {}", state.page_count),
         ..Item::popup(
             "map.pages",
             "tabs",

@@ -1,5 +1,9 @@
-use cambium::{GridColumn, GridSpec, PointerClick, ShellSlot, data_grid_with, el, on_click};
+use cambium::{
+    GridColumn, GridOptions, GridSpec, Key, KeyEvent, NamedKey, PointerClick, ShellSlot,
+    WheelEvent, data_grid_with, el, on_click, on_key, on_wheel,
+};
 use incipit::roster::RosterTab;
+use std::borrow::Cow;
 use uuid::Uuid;
 
 use super::{RosterState, RosterTarget, roster_spec, sort};
@@ -23,13 +27,31 @@ fn spec(width: f32, titles: [&str; 3], shares: [f32; 2]) -> GridSpec {
     }
 }
 
+fn layout(tab: RosterTab, width: f32) -> (&'static [&'static str], GridSpec) {
+    match tab {
+        RosterTab::Nodes => (&sort::NODE_FIELDS, roster_spec(width)),
+        RosterTab::Links => (
+            &sort::LINK_FIELDS,
+            spec(width, ["From", "Relation", "To"], [0.36, 0.28]),
+        ),
+        RosterTab::Subgraphs => (
+            &sort::SUBGRAPH_FIELDS,
+            spec(width, ["Subgraph", "Source", "Members"], [0.36, 0.38]),
+        ),
+        RosterTab::Fields => (
+            &sort::FIELD_FIELDS,
+            spec(width, ["Field", "Rule", "Extent"], [0.38, 0.32]),
+        ),
+    }
+}
+
 struct Cell<'a> {
-    text: std::borrow::Cow<'a, str>,
+    text: Cow<'a, str>,
     opens: Option<(Uuid, &'a str)>,
 }
 
 impl<'a> Cell<'a> {
-    fn text(text: impl Into<std::borrow::Cow<'a, str>>) -> Self {
+    fn text(text: impl Into<Cow<'a, str>>) -> Self {
         Self {
             text: text.into(),
             opens: None,
@@ -43,23 +65,27 @@ impl<'a> Cell<'a> {
     }
 }
 
+fn row<T>(rows: &Option<Vec<T>>, row: usize) -> &T {
+    &rows.as_deref().unwrap_or_default()[row]
+}
+
 impl<B> RosterState<B> {
-    fn cell(&self, tab: RosterTab, row: usize, col: usize) -> Cell<'_> {
+    fn cell(&self, tab: RosterTab, at: usize, col: usize) -> Cell<'_> {
         match tab {
             RosterTab::Nodes => {
-                let r = &self.rows[row];
+                let r = row(&self.rows.nodes, at);
                 Cell::link(if col == 0 { &r.title } else { &r.url }, r.member, &r.url)
             },
             RosterTab::Links => {
-                let r = &self.links[row];
+                let r = row(&self.rows.links, at);
                 match col {
                     0 => Cell::link(&r.source_title, r.from, &r.source_url),
-                    1 => Cell::link(&r.kind_label, r.to, &r.target_url),
+                    1 => Cell::link(r.kind_label, r.to, &r.target_url),
                     _ => Cell::link(&r.target_title, r.to, &r.target_url),
                 }
             },
             RosterTab::Fields => {
-                let r = &self.fields[row];
+                let r = row(&self.rows.fields, at);
                 match col {
                     0 if r.hidden => Cell::text(format!("{} (inactive)", r.name)),
                     0 => Cell::text(r.name.as_str()),
@@ -68,7 +94,7 @@ impl<B> RosterState<B> {
                 }
             },
             RosterTab::Subgraphs => {
-                let r = &self.subgraphs.as_deref().unwrap_or_default()[row];
+                let r = row(&self.rows.subgraphs, at);
                 match col {
                     0 => Cell::text(r.name.as_str()),
                     1 => Cell::text(r.source.as_str()),
@@ -77,54 +103,73 @@ impl<B> RosterState<B> {
             },
         }
     }
+
+    fn row_is_selected(&self, tab: RosterTab, at: usize) -> bool {
+        match tab {
+            RosterTab::Nodes => self.selection.holds(row(&self.rows.nodes, at).member),
+            RosterTab::Links => {
+                let link = row(&self.rows.links, at);
+                self.selection.holds(link.from) || self.selection.holds(link.to)
+            },
+            RosterTab::Fields | RosterTab::Subgraphs => false,
+        }
+    }
+
+    fn order(&self, tab: RosterTab) -> sort::RowOrder {
+        self.sorts[tab as usize].order(
+            layout(tab, self.viewport_w).0,
+            self.rows.generation(),
+            self.row_count(),
+            |row, col| self.cell(tab, row, col).text,
+        )
+    }
+
+    fn target(&self, tab: RosterTab, at: usize, col: usize) -> Option<RosterTarget> {
+        let (member, url) = self.cell(tab, at, col).opens?;
+        Some(RosterTarget {
+            source: self.source,
+            member,
+            url: url.to_owned(),
+        })
+    }
+
+    fn press_header(&mut self, tab: RosterTab, fields: &[&str], col: usize) {
+        self.sorts[tab as usize].press(fields, col);
+        self.places[tab as usize].scroll = 0.0;
+        self.focus_cell(None, col);
+    }
 }
 
 pub(super) fn grid<B: 'static, A: cambium::Action + 'static>(
     state: &RosterState<B>,
+    tab: RosterTab,
     navigate: fn(RosterTarget) -> A,
 ) -> ShellSlot<RosterState<B>, A> {
-    let index = state.tabs.selected.min(RosterTab::ALL.len() - 1);
-    let tab = RosterTab::ALL[index];
-    let width = state.viewport_w;
-    let (fields, spec, total): (&'static [&str], _, _) = match tab {
-        RosterTab::Nodes => (&sort::NODE_FIELDS, roster_spec(width), state.rows.len()),
-        RosterTab::Links => (
-            &sort::LINK_FIELDS,
-            spec(width, ["From", "Relation", "To"], [0.36, 0.28]),
-            state.links.len(),
-        ),
-        RosterTab::Subgraphs => {
-            let Some(rows) = &state.subgraphs else {
-                return empty("This source does not provide a subgraph index.");
-            };
-            (
-                &["subgraph", "binding", "members"],
-                spec(width, ["Subgraph", "Source", "Members"], [0.36, 0.38]),
-                rows.len(),
-            )
-        },
-        RosterTab::Fields => (
-            &sort::FIELD_FIELDS,
-            spec(width, ["Field", "Rule", "Extent"], [0.38, 0.32]),
-            state.fields.len(),
-        ),
+    if tab == RosterTab::Subgraphs && !state.rows.indexed {
+        return empty("This source does not provide a subgraph index.");
+    }
+    let Some(total) = state.rows.count(tab) else {
+        return empty("");
     };
     if total == 0 && tab != RosterTab::Nodes {
         return empty(tab.empty_label());
     }
-    let keys = &state.sorts[index];
-    let order = sort::order(keys, fields, total, |row, col| {
-        state.cell(tab, row, col).text.into_owned()
-    });
-    let source = state.source;
-    data_grid_with(
+    let (fields, spec) = layout(tab, state.viewport_w);
+    let columns = spec.columns.len();
+    let order = state.order(tab);
+    let focus = state.grid_focus();
+    let focused = focus
+        .row
+        .filter(|row| *row < total)
+        .and_then(|row| state.target(tab, order.at(row), focus.col));
+    let body = data_grid_with(
         &spec,
         total,
-        (state.viewport_h - cambium::ShellMetrics::DOCUMENT_ROW_HEIGHT).max(0.0),
-        0.0,
+        state.body_height(),
+        state.place().scroll,
         |row, col| {
-            let value = state.cell(tab, order[row], col);
-            let current = matches!(tab, RosterTab::Nodes)
+            let value = state.cell(tab, order.at(row), col);
+            let current = tab == RosterTab::Nodes
                 && col == 0
                 && value
                     .opens
@@ -146,32 +191,45 @@ pub(super) fn grid<B: 'static, A: cambium::Action + 'static>(
             } else {
                 cell.attr("class", "roster-cell")
             };
-            if let Some((member, url)) = value.opens {
-                let url = url.to_owned();
-                Box::new(on_click(
-                    cell,
-                    move |_: &mut RosterState<B>, _: PointerClick| {
-                        navigate(RosterTarget {
-                            source,
-                            member,
-                            url: url.clone(),
-                        })
-                    },
-                ))
-            } else {
-                Box::new(cell)
-            }
+            let target = state.target(tab, order.at(row), col);
+            Box::new(on_click(
+                cell,
+                move |state: &mut RosterState<B>, _: PointerClick| {
+                    state.focus_cell(Some(row), col);
+                    target.clone().map(navigate)
+                },
+            ))
         },
-        move |s: &mut RosterState<B>, col| sort::press(&mut s.sorts[index], fields, col),
+        move |state: &mut RosterState<B>, col| state.press_header(tab, fields, col),
         |row| {
-            let selected = match tab {
-                RosterTab::Nodes => state.rows[order[row]].selected,
-                RosterTab::Links => state.links[order[row]].selected,
-                RosterTab::Fields | RosterTab::Subgraphs => false,
-            };
-            selected.then(|| "grid-row-selected".to_owned())
+            state
+                .row_is_selected(tab, order.at(row))
+                .then(|| "grid-row-selected".to_owned())
         },
-        &sort::options(keys, fields),
-        |_: &mut RosterState<B>, _: cambium::KeyEvent| {},
+        &GridOptions {
+            focus: Some(focus),
+            label: Some(tab.label().to_owned()),
+            ..sort::options(&state.sorts[tab as usize].keys, fields)
+        },
+        |_: &mut RosterState<B>, _: KeyEvent| {},
+    );
+    Box::new(
+        on_key(
+            on_wheel(
+                el("div", body).attr("class", "roster-body"),
+                |state: &mut RosterState<B>, event: WheelEvent| {
+                    state.scroll_by(event.delta.1);
+                    event.prevent_default();
+                },
+            ),
+            move |state: &mut RosterState<B>, event: KeyEvent| {
+                if matches!(event.key, Key::Named(NamedKey::Enter)) {
+                    return focused.clone().map(navigate);
+                }
+                state.move_focus(columns, &event);
+                None
+            },
+        )
+        .focusable(false),
     )
 }

@@ -7,14 +7,11 @@ impl ChromeSurfaces {
         }
         let menu_offset = self.menu_offset();
         let omnibar: &OmnibarState = &app.omnibar;
-        let mut omnibar_input = TextInput::new(omnibar.presented_text());
-        omnibar_input.set_caret_byte(omnibar.presented_cursor(), false);
-        if let Some(preedit) = omnibar.presented_preedit() {
-            omnibar_input.set_preedit(preedit);
-        }
-        let omnibar_selection = if omnibar.all_selected {
+        let omnibar_input = omnibar.shown();
+        let (from, to) = omnibar_input.selection_bytes();
+        let omnibar_selection = if from < to && omnibar_input.composition().is_none() {
             vec![cambium::StyleRange {
-                range: 0..omnibar_input.text().len(),
+                range: from..to,
                 class: "omni-selected".into(),
             }]
         } else {
@@ -70,7 +67,7 @@ impl ChromeSurfaces {
         let open = omnibar.open;
         let browser_target = app.browser_command_target();
         let focused = browser_target.as_ref().map(|(member, _)| *member);
-        let session = focused.map(|member| app.focused_surface_session(member));
+        let session = focused.map(|member| app.focused_page_session(member));
         let caption = crate::app::navigation_caption(app);
         let visible = app
             .frisket
@@ -144,32 +141,23 @@ impl ChromeSurfaces {
                                             )
                                         })
                                         .unwrap_or_else(|| "Unavailable page".into());
-                                (*member, title, slot.active == i)
+                                (*member, app.reading_title(*member, title), slot.active == i)
                             })
                             .collect::<Vec<_>>()
                     })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        let mut documents = app
+        let map_graph = app
             .graph_runtimes
             .canvas(navigation_graph)
-            .into_iter()
-            .flat_map(|canvas| {
-                canvas.graph().nodes().map(|(_, node)| {
-                    (
-                        node.id,
-                        if node.title.trim().is_empty() || node.title == node.url() {
-                            node.url().to_string()
-                        } else {
-                            node.title.clone()
-                        },
-                        arranged.contains(&node.id),
-                    )
-                })
-            })
-            .collect::<Vec<_>>();
-        documents.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
+            .map(|canvas| canvas.graph());
+        let page_count = map_graph.map_or(0, |graph| graph.node_count());
+        let pages_listed = matches!(
+            self.runner.state().menu,
+            Some(ChromeMenu::Documents | ChromeMenu::Connections)
+        );
+        let documents = self.page_list.refresh(map_graph, arranged, pages_listed);
         let connections = focused
             .and_then(|member| {
                 app.graph_runtimes.canvas(navigation_graph).map(|canvas| {
@@ -330,6 +318,7 @@ impl ChromeSurfaces {
             }
             state.connections = connections.clone();
             state.documents = documents.clone();
+            state.page_count = page_count;
             state.reading_stacks = reading_stacks.clone();
             state.map_active = map_active;
             state.territory = app

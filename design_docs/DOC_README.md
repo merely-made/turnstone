@@ -106,6 +106,7 @@ set.
 - [Inspect linked data in kept sources](2026-12-02_kept_source_interpretation_plan.md) covers capture-scoped RDFS, DID and WebID inspection, signed JSON-LD blocks, and native offline reopening.
 
 - [Turnstone and Graphshell synthesis](2026-12-01_graphshell_synthesis_plan.md): the authored reference browser, one Graphshell runner, stock project and personal overrides, with the [Memory lifecycle](2026-12-01_graphshell_synthesis_plan.md#memory-and-the-eidetic-lifecycle-d55), shared query results, native, web and Companion delivery, migration, performance, code quality and reference app retirement.
+- [Large graphs in the desktop app](2026-12-23_large_graphs_plan.md): in progress. The Roster, address bar, toolbar, snapshot and saving when a graph holds 10,000 to 100,000 pages. The map's half is Graphshell's large maps plan.
 - [Simulation layers](2026-12-20_simulation_layers_design.md): configurable physical layers of browsing data, rule ownership in the Mere and agreed local motion (D61, D65–D68).
 - [How two pages connect, and seeing a change before applying it](2026-12-22_connections_and_preview_plan.md): routes between two pages in sentences, highlighted on the Map, and a preview before a shared change is written. Agreed, not started.
 - [Camera commands on the command pane](2026-12-01_pane_camera_commands_plan.md): P1 landed 2026-12-01. `Toggle isometric view`, orbit and tilt change the command pane's saved viewport, so the next pane pass keeps them. Open: `ToggleHeightByDegree` still writes through the pool's compatibility `Deref`.

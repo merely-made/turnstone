@@ -1,5 +1,5 @@
 use super::*;
-use crate::panes::roster::RosterGraphSource;
+use crate::panes::roster::{RosterGraphSource, TABLE_TAB, roster_spec};
 use incipit::roster::RosterRow;
 use layout_dom_api::LayoutDom;
 
@@ -11,7 +11,7 @@ fn inline_roster_uses_shared_fragments_and_preserves_owner_across_windows() {
     let mount = cambium::RetainedMount::new(dom.clone());
     let mut grid = RosterGrid::new_in(Some(mount.clone()));
     grid.runner.update(|state| {
-        state.rows = vec![row("alpha"), row("beta")];
+        state.rows.nodes = Some(vec![row("alpha"), row("beta")]);
         state.viewport_w = 512.0;
         state.viewport_h = 400.0;
     });
@@ -127,18 +127,19 @@ fn row(title: &str) -> RosterRow {
         member: uuid::Uuid::new_v4(),
         title: title.to_string(),
         content_type: Some("text/html".into()),
-        tags: Vec::new(),
-        open: false,
         section_header: None,
         url: format!("https://{title}/"),
-        selected: false,
     }
+}
+
+fn nodes(grid: &RosterGrid) -> &[RosterRow] {
+    grid.runner.state().rows.nodes.as_deref().unwrap_or_default()
 }
 
 fn grid_with_rows() -> RosterGrid {
     let mut g = RosterGrid::new();
     g.runner.update(|state| {
-        state.rows = vec![row("alpha"), row("beta"), row("gamma")];
+        state.rows.nodes = Some(vec![row("alpha"), row("beta"), row("gamma")]);
         state.viewport_w = 512.0;
         state.viewport_h = 600.0;
     });
@@ -150,9 +151,10 @@ fn grid_with_rows() -> RosterGrid {
 fn current_page_marker_moves_independently_of_the_selected_roster_row() {
     let mut grid = grid_with_rows();
     for (current, title) in [(Some(1), "beta"), (Some(0), "alpha"), (None, "")] {
+        let members: Vec<_> = nodes(&grid).iter().map(|row| row.member).collect();
         grid.runner.update(|state| {
-            state.rows[0].selected = true;
-            state.set_current_page(current.map(|index: usize| state.rows[index].member));
+            state.selection.read(&members[..1]);
+            state.current_page = current.map(|index: usize| members[index]);
         });
         let _ = grid.scene(512, 600, 1.0);
         let dom = grid.dom.borrow();
@@ -166,10 +168,7 @@ fn current_page_marker_moves_independently_of_the_selected_roster_row() {
         if let Some(index) = current {
             let name = taproot::Selector::class("current-page").containing(title);
             assert_eq!(taproot::matching_classes(&dom, &name).len(), 1);
-            assert_eq!(
-                grid.runner.state().rows[index].url,
-                format!("https://{title}/")
-            );
+            assert_eq!(nodes(&grid)[index].url, format!("https://{title}/"));
         }
     }
 }
@@ -329,17 +328,14 @@ fn a_row_in_a_long_narrow_roster_navigates_to_its_own_url() {
         member: uuid::Uuid::new_v4(),
         title: "field.djot".into(),
         content_type: Some("text/djot".into()),
-        tags: Vec::new(),
-        open: false,
         section_header: None,
         url: "knot://ff23f774bd2cb1adfe0887e3f8701ab195e925c0e9082573fb3f1d2e60070fb6/field.djot"
             .into(),
-        selected: false,
     });
     rows.extend((0..12).map(|i| row(&format!("node{i}"))));
     let want = rows[2].url.clone();
     g.runner.update(|state| {
-        state.rows = rows;
+        state.rows.nodes = Some(rows);
         state.viewport_w = PANE_W;
         state.viewport_h = PANE_H;
     });
@@ -519,6 +515,7 @@ fn links_tab_renders_rows_and_subgraphs_waits_for_a_source() {
             .unwrap_or_else(|| panic!("missing {label} tab"));
         g.click(x, y, 512, 600);
         assert_eq!(g.selected_tab(), (tab_idx, label));
+        g.sync(&app, app.default_graph_pane(), 512.0, 600.0);
         let d = g.dom.borrow();
         assert_eq!(
             d.all_with_class(d.document(), "grid").len(),
@@ -530,7 +527,7 @@ fn links_tab_renders_rows_and_subgraphs_waits_for_a_source() {
 
 #[test]
 fn portable_roster_click_keeps_member_and_refuses_a_different_owner_or_revision() {
-    use crate::panes::roster::{RosterPaneData, RosterTarget};
+    use crate::panes::roster::{RosterInput, RosterTarget};
 
     let mut app = App::test_stub();
     app.update(crate::action::Action::OpenAddress(
@@ -542,13 +539,14 @@ fn portable_roster_click_keeps_member_and_refuses_a_different_owner_or_revision(
     let member = app.graph_runtimes.focused_member().unwrap();
     let dom = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut state = roster::RosterState::new(());
-    state.set_data(RosterPaneData::for_graph(
-        graph_id,
-        graph,
-        Some(member),
-        |_| false,
-    ));
-    state.sync_viewport(512.0, 512.0);
+    let input = RosterInput {
+        id: graph_id,
+        canvas,
+        selection: &[member],
+        current_page: None,
+        subgraphs: None,
+    };
+    state.sync(Some(input), 512.0, 512.0);
     let mut runner = GenetAppRunner::new(
         dom.clone(),
         |state| {
@@ -585,3 +583,6 @@ fn portable_roster_click_keeps_member_and_refuses_a_different_owner_or_revision(
         .is_empty()
     );
 }
+
+#[path = "rows_tests.rs"]
+mod rows_tests;

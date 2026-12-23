@@ -1,0 +1,49 @@
+settle 12
+key escape
+resize 1180 800
+
+open ${PAGE_FIXTURES}/page.html
+settle 60
+act Toggle live content
+settle 30
+assert content-live
+assert nodes == 13
+
+key ctrl+u
+settle 40
+assert node role:heading Source
+assert snap browser-current ~ Field notes
+assert nodes == 13
+capture view_source_page
+
+key ctrl+u
+settle 10
+assert snap browser-current ~ Field notes
+capture view_source_again
+
+key ctrl+l
+settle 4
+type ${PAGE_FIXTURES}/notes.json
+key enter
+settle 60
+assert omnibar closed
+assert snap browser-current ~ notes.json
+assert node role:heading Source
+assert nodes == 13
+capture view_source_json
+
+key ctrl+l
+settle 4
+type ${PAGE_FIXTURES}/old.html
+key enter
+settle 60
+assert snap browser-current ~ Старая страница
+assert nodes == 13
+capture view_source_old_encoding
+
+key ctrl+u
+settle 40
+assert node role:heading Source
+assert snap browser-current ~ Старая страница
+capture view_source_old_encoding_source
+assert snap capture-errors == 0

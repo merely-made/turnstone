@@ -26,6 +26,7 @@ where
 {
     #[cfg(test)]
     PAINT_CALLS.with(|count| count.set(count.get() + 1));
+    let started = std::time::Instant::now();
     let painted = emit_paint_list_with_text_system_scrolled_with_images(
         dom,
         &snapshot.styles,
@@ -39,6 +40,12 @@ where
     .translated(-viewport_scroll.0, -viewport_scroll.1);
     crate::reactive_render::completed(
         cambium::reactive_diagnostics::DiagnosticKind::RendererPaintCompleted,
+    );
+    tracing::debug!(
+        target: "turnstone::layout",
+        paint_ms = started.elapsed().as_secs_f64() * 1000.0,
+        commands = painted.commands().len(),
+        "interface painted"
     );
     painted
 }

@@ -182,7 +182,7 @@ fn model_free_structured_single_row_route_and_custody_clear() {
     app.update(Action::OmnibarInsert("private structured canary".into()));
     app.retire_private_custody();
     assert!(!app.omnibar.open);
-    assert!(app.omnibar.text.is_empty());
+    assert!(app.omnibar.text().is_empty());
     assert!(app.research_search.structured.draft.value.is_empty());
 }
 

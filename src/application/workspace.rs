@@ -4,21 +4,46 @@ use incipit::application::Refusal;
 use platen::FormeLimits;
 use std::collections::BTreeMap;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SourceView {
+    pub shown_kib: usize,
+    pub coloured_kib: usize,
+    pub wrap: bool,
+}
+
+impl Default for SourceView {
+    fn default() -> Self {
+        Self {
+            shown_kib: 4096,
+            coloured_kib: 1024,
+            wrap: true,
+        }
+    }
+}
+
 pub(super) struct Placement {
     limits: FormeLimits,
     minimums: PaneMinimums,
+    source: SourceView,
 }
 
 impl Placement {
     pub fn parse(settings: &BTreeMap<String, String>) -> Result<Self, Refusal> {
         let mut limits = FormeLimits::default();
         let mut minimums = PaneMinimums::default();
+        let mut source = SourceView::default();
         for (name, value) in settings {
             let bad = || Refusal::Invalid(format!("workspace setting {name}={value}"));
             let limit = match name.as_str() {
                 "forme.members" => &mut limits.members,
                 "forme.remembered_ids" => &mut limits.remembered_ids,
                 "forme.depth" => &mut limits.depth,
+                "source.shown_kib" => &mut source.shown_kib,
+                "source.coloured_kib" => &mut source.coloured_kib,
+                "source.wrap" => {
+                    source.wrap = value.parse().map_err(|_| bad())?;
+                    continue;
+                },
                 _ => {
                     if let Some(kind) = name.strip_prefix("minimum.") {
                         if kind.is_empty() {
@@ -36,7 +61,11 @@ impl Placement {
             }
         }
         limits.validate_config().map_err(Refusal::Invalid)?;
-        Ok(Self { limits, minimums })
+        Ok(Self {
+            limits,
+            minimums,
+            source,
+        })
     }
 
     pub fn describe(&self) -> String {
@@ -50,6 +79,15 @@ impl Placement {
         for (kind, size) in &self.minimums {
             text.push_str(&format!("; {kind} minimum {}x{}", size.width, size.height));
         }
+        let SourceView {
+            shown_kib,
+            coloured_kib,
+            wrap,
+        } = self.source;
+        text.push_str(&format!(
+            "; page source: {shown_kib} KiB shown, {coloured_kib} KiB coloured, {}",
+            if wrap { "wrapped" } else { "not wrapped" }
+        ));
         text
     }
 }
@@ -57,6 +95,10 @@ impl Placement {
 impl Application {
     pub fn forme_limits(&self) -> FormeLimits {
         self.activation.placement.limits
+    }
+
+    pub fn source_view(&self) -> SourceView {
+        self.activation.placement.source
     }
 
     pub(crate) fn authored_minimums(&self) -> &PaneMinimums {
@@ -127,6 +169,25 @@ mod tests {
         let stock = Application::stock().unwrap();
         assert!(stock.pane_minimums().is_empty());
         assert_eq!(stock.forme_limits(), FormeLimits::default());
+        assert_eq!(stock.source_view(), SourceView::default());
+    }
+
+    #[test]
+    fn how_page_source_is_shown_belongs_to_the_selected_project() {
+        let app = with(
+            r#""source.shown_kib" = "64"
+"source.coloured_kib" = "16"
+"source.wrap" = "false""#,
+        )
+        .unwrap();
+        assert_eq!(
+            app.source_view(),
+            SourceView {
+                shown_kib: 64,
+                coloured_kib: 16,
+                wrap: false,
+            }
+        );
     }
 
     #[test]
@@ -137,6 +198,9 @@ mod tests {
             r#""forme.depth" = "-1""#,
             r#""forme.depth" = "128""#,
             r#""forme.remembered_ids" = "4""#,
+            r#""source.shown_kib" = "0""#,
+            r#""source.coloured_kib" = "-1""#,
+            r#""source.wrap" = "sometimes""#,
         ] {
             assert!(with(value).is_err(), "{value}");
         }

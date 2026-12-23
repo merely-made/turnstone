@@ -41,11 +41,8 @@ impl App {
                     | Action::OmnibarOpen { .. }
                     | Action::OmnibarOpenAt { .. }
                     | Action::OmnibarClose
-                    | Action::OmnibarChar(_)
                     | Action::OmnibarInsert(_)
-                    | Action::OmnibarBackspace
-                    | Action::OmnibarDelete
-                    | Action::OmnibarCaret(_)
+                    | Action::OmnibarEdit(_)
                     | Action::OmnibarMove(_)
                     | Action::OmnibarCommitRow(_)
                     | Action::OmnibarShowAllCommands
@@ -417,14 +414,10 @@ impl App {
             Action::OmnibarOpen { command } => self.open_address_line(command),
             Action::OmnibarOpenAt { at, link } => self.open_context_palette(at, link),
             Action::OmnibarClose => self.close_omnibar(),
-            Action::OmnibarChar(c) => self.omnibar_char(c),
-            Action::OmnibarInsert(s) => self.omnibar_insert(s),
-            Action::OmnibarBackspace => self.omnibar_backspace(),
-            Action::OmnibarDelete => self.omnibar_delete(),
-            Action::OmnibarCaret(m) => {
-                self.omnibar.move_caret(m);
-                vec![Effect::Redraw]
+            Action::OmnibarInsert(text) => {
+                self.edit_omnibar(cambium::TextCommand::Insert(text))
             },
+            Action::OmnibarEdit(command) => self.edit_omnibar(command),
             Action::OmnibarMove(delta) => self.omnibar_move(delta),
             Action::OmnibarCommitRow(index) => self.omnibar_commit_row(index),
             Action::OmnibarShowAllCommands => self.show_all_commands(),
@@ -505,6 +498,7 @@ impl App {
             Action::OpenInWorkbench => self.open_in_workbench(),
             Action::WorkbenchActivate(member) => self.activate_workbench_member(member),
             Action::DuplicateView => self.duplicate_view(),
+            Action::ViewSource => self.view_source(),
             Action::CloseWorkbenchTile => self.close_workbench_tile(),
             Action::ReopenClosedReading => self.reopen_closed_reading(),
             Action::NewTile => self.open_new_tile(),

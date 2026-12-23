@@ -269,10 +269,13 @@ fn the_caret_split_mirrors_omnibar_state() {
     let mut app = App::test_stub();
     app.update(Action::OmnibarOpen { command: false });
     for c in "abd".chars() {
-        app.update(Action::OmnibarChar(c));
+        app.update(Action::OmnibarInsert(c.into()));
     }
-    app.update(Action::OmnibarCaret(crate::action::CaretMove::Left));
-    app.omnibar.preedit = Some("c".to_string());
+    app.update(Action::OmnibarEdit(cambium::TextCommand::Move {
+        movement: cambium::CaretMove::GraphemeLeft,
+        extend: false,
+    }));
+    app.omnibar.input.set_preedit("c");
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     let dom = chrome.dom.borrow();
@@ -367,7 +370,7 @@ fn a_changed_chrome_cascades_again() {
     chrome.scene(0, 1024, 600);
     assert_eq!(chrome.layout_rebuilds(0), 1);
 
-    app.update(Action::OmnibarChar('e'));
+    app.update(Action::OmnibarInsert("e".into()));
     chrome.sync(&app, &[(0, 1024.0, 600.0)]);
     chrome.scene(0, 1024, 600);
     assert_eq!(
@@ -389,7 +392,7 @@ fn one_mutation_invalidates_every_window_root() {
     assert_eq!(chrome.layout_rebuilds(0), 1);
     assert_eq!(chrome.layout_rebuilds(1), 1);
 
-    app.update(Action::OmnibarChar('e'));
+    app.update(Action::OmnibarInsert("e".into()));
     chrome.sync(&app, &sizes);
     chrome.scene(0, 1024, 600);
     chrome.scene(1, 800, 500);

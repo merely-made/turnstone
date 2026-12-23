@@ -35,7 +35,8 @@ impl ChromeSurfaces {
             territory: false,
             tools: Vec::new(),
             connections: Vec::new(),
-            documents: Vec::new(),
+            documents: Default::default(),
+            page_count: 0,
             reading_stacks: Vec::new(),
             windows: vec![WindowChrome {
                 primary: true,
@@ -80,6 +81,7 @@ impl ChromeSurfaces {
             card_leaves: sprigging::LeafRegistry::new(),
             card_paint: sprigging::RenderedLeaves::default(),
             menu_opener: None,
+            page_list: Default::default(),
         }
     }
 

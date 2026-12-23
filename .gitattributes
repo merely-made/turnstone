@@ -4,6 +4,7 @@ vendor/mozjs-icu-normalizer/** -text -whitespace
 
 scenarios/fixtures/sky_receipt_v1_boston_2024-04-08.json -text
 scenarios/fixtures/sky_receipt_v1_boston_2024-04-09.json -text
+scenarios/fixtures/page_reading/old.html -text
 
 scenarios/frame*.scn text eol=lf
 

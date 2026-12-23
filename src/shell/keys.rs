@@ -3,7 +3,7 @@ use winit::keyboard::{Key as WinitKey, NamedKey as WinitNamedKey};
 
 use inker::SessionScrollKey;
 
-use crate::action::{Action, CaretMove};
+use crate::action::Action;
 
 use super::Shell;
 
@@ -18,6 +18,9 @@ enum PageZoomChord {
 #[path = "keys/tests.rs"]
 mod tests;
 
+#[path = "keys/key_stroke.rs"]
+mod key_stroke;
+pub(super) use key_stroke::KeyStroke;
 #[path = "keys/is_claimed_ctrl_chord.rs"]
 mod is_claimed_ctrl_chord;
 #[path = "keys/page_zoom_chord_for_character.rs"]

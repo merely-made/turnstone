@@ -22,10 +22,10 @@ fn micron_host_editor_exposes_current_field_and_prompt_without_secrets() {
     );
     app.update(Action::ComposeFocusedMicronForm);
     let focus = host_input_focus(&app).expect("the active editor owns host focus");
-    let text = app.omnibar.text.clone();
+    let text = app.omnibar.text().to_owned();
     assert!(focus_host_input(&mut app, focus));
     assert_eq!(
-        app.omnibar.text, text,
+        app.omnibar.text(), text,
         "Focus does not reset or submit the form"
     );
     let host = project_app(&app).to_tree_update(host_input_focus(&app));

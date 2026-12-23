@@ -1,0 +1,8 @@
+{
+  "title": "Field notes",
+  "opens": "07:30",
+  "visits": [1, 2, 3],
+  "open_today": true,
+  "closed": null,
+  "place": { "name": "Café", "latitude": 41.8781, "longitude": -87.6298 }
+}

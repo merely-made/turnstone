@@ -77,10 +77,9 @@ impl App {
                 stage,
                 error: None,
             }),
-            text,
+            input: cambium::TextInput::new(text),
             ..Default::default()
         };
-        self.omnibar.cursor = self.omnibar.text.len();
         self.focus = FocusTarget::Chrome;
         self.recompute_omnibar_suggestions();
         vec![Effect::Redraw]
@@ -94,7 +93,7 @@ impl App {
         prompt.error = None;
         match prompt.stage {
             MicronFormStage::Action => {
-                let Ok(choice) = self.omnibar.text.trim().parse::<usize>() else {
+                let Ok(choice) = self.omnibar.text().trim().parse::<usize>() else {
                     return self.micron_form_error(prompt, "Enter a submit action number".into());
                 };
                 let Some(action) = choice
@@ -113,12 +112,14 @@ impl App {
                     prompt.source,
                     &prompt.form.actions()[action].target,
                 );
-                self.omnibar.text = prompt
-                    .form
-                    .fields()
-                    .first()
-                    .map(micron_field_editor_value)
-                    .unwrap_or_default();
+                self.omnibar.set_text(
+                    prompt
+                        .form
+                        .fields()
+                        .first()
+                        .map(micron_field_editor_value)
+                        .unwrap_or_default(),
+                );
             },
             MicronFormStage::Field(index) => {
                 let Some(field) = prompt.form.fields().get(index) else {
@@ -126,9 +127,9 @@ impl App {
                 };
                 let result =
                     if matches!(field.kind, nematic::micron::syntax::FieldKind::Text { .. }) {
-                        prompt.form.set_text(index, self.omnibar.text.clone())
+                        prompt.form.set_text(index, self.omnibar.text().to_owned())
                     } else {
-                        match self.omnibar.text.trim().to_ascii_lowercase().as_str() {
+                        match self.omnibar.text().trim().to_ascii_lowercase().as_str() {
                             "on" | "yes" | "true" | "1" => prompt.form.set_checked(index, true),
                             "off" | "no" | "false" | "0" | "" => {
                                 prompt.form.set_checked(index, false)
@@ -156,7 +157,7 @@ impl App {
                         &prompt.form.actions()[prompt.action].target,
                     );
                 }
-                self.omnibar.text = match prompt.stage {
+                self.omnibar.set_text(match prompt.stage {
                     MicronFormStage::Field(next) => prompt
                         .form
                         .fields()
@@ -165,10 +166,10 @@ impl App {
                         .unwrap_or_default(),
                     MicronFormStage::Confirm => String::new(),
                     MicronFormStage::Action => unreachable!(),
-                };
+                });
             },
             MicronFormStage::Confirm => {
-                if !self.omnibar.text.trim().eq_ignore_ascii_case("send") {
+                if !self.omnibar.text().trim().eq_ignore_ascii_case("send") {
                     return vec![Effect::Redraw];
                 }
                 let source_is_current = self
@@ -247,7 +248,6 @@ impl App {
                 ];
             },
         }
-        self.omnibar.cursor = self.omnibar.text.len();
         self.omnibar.mode = crate::ui::OmnibarMode::MicronForm(prompt);
         self.recompute_omnibar_suggestions();
         vec![Effect::Redraw]
@@ -363,8 +363,7 @@ impl App {
         submission.body = bytes;
         submission.file_name = Some(name);
         submission.mime = suggested_mime;
-        self.omnibar.text.clear();
-        self.omnibar.cursor = 0;
+        self.omnibar.set_text("");
         self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
         self.recompute_omnibar_suggestions();
         vec![Effect::Redraw]

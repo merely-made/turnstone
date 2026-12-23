@@ -121,6 +121,12 @@ impl ContributedSurfacePane {
             .editable_focus(&self.dom.borrow(), self.session.focus())
     }
 
+    pub(crate) fn field_holds_lines(&self) -> bool {
+        self.session
+            .focus()
+            .is_some_and(|field| crate::ui::field_holds_lines(&self.dom.borrow(), field))
+    }
+
     pub(crate) fn ime_cursor_area(&self) -> Option<(f32, f32, f32, f32)> {
         self.layout
             .cursor_area(&self.dom.borrow(), self.session.focus())

@@ -8,6 +8,7 @@ pub fn engine_label(id: &str) -> String {
         "genet.scripted.nova" => "Genet (Vano)",
         "genet.reader" => "Reader",
         crate::mod_parser::ENGINE_ID => "Mod parser",
+        crate::page_source::ENGINE_ID => "Source",
         crate::retained_clip::ENGINE_ID => "Retained clip",
         crate::saved_sources::ENGINE_ID => "Saved source",
         crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL => "Node view",

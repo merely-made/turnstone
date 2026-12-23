@@ -120,6 +120,7 @@ impl App {
             trash: Vec::new(),
             recall: Vec::new(),
             recall_query: String::new(),
+            page_search: Default::default(),
             pending_install: None,
             denizens: root.map_or_else(
                 crate::denizen::Denizens::pending,

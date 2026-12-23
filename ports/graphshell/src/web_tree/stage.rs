@@ -12,7 +12,7 @@ pub(super) struct Stage {
     pub(super) dirty: bool,
     pub(super) owner: GraphId,
     pub(super) subgraphs: panes::roster::SubgraphIndex,
-    pub(super) roster: (Option<roster::Props>, panes::roster::RosterState<()>),
+    pub(super) roster: panes::roster::RosterState<()>,
     pub(super) detached: Option<super::detach::Transfer>,
     roster_size: Option<(u32, u32)>,
     size: Option<(u32, u32)>,
@@ -41,7 +41,7 @@ impl Stage {
             dirty: false,
             roster_size: None,
             subgraphs: Default::default(),
-            roster: (None, panes::roster::RosterState::new(())),
+            roster: panes::roster::RosterState::new(()),
             size: None,
             read_size: None,
             minimums: project

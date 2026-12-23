@@ -204,29 +204,35 @@ fn chrome_absolute_siblings_all_paint() {
 
 #[test]
 fn caret_editing_is_char_boundary_safe() {
-    use crate::action::CaretMove;
+    use cambium::{CaretMove, TextCommand};
     let mut s = OmnibarState {
         open: true,
         ..Default::default()
     };
-    s.insert_str("mère");
-    assert_eq!(s.cursor, s.text.len());
-    s.move_caret(CaretMove::Left);
-    s.move_caret(CaretMove::Left);
-    s.move_caret(CaretMove::Left);
-    assert!(s.backspace(), "removes the char before the caret");
-    assert_eq!(s.text, "ère");
-    assert!(s.delete_forward(), "removes the multibyte char after");
-    assert_eq!(s.text, "re");
-    s.move_caret(CaretMove::End);
-    s.insert_str("x");
-    s.move_caret(CaretMove::Home);
-    s.insert_str("t");
-    assert_eq!(s.text, "trex");
-    s.move_caret(CaretMove::Home);
-    assert!(!s.backspace(), "backspace at the line start is a no-op");
-    s.move_caret(CaretMove::End);
-    assert!(!s.delete_forward(), "delete at the line end is a no-op");
+    let step = |movement| TextCommand::Move {
+        movement,
+        extend: false,
+    };
+    s.edit(TextCommand::Insert("mère".into()));
+    assert_eq!(s.input.caret_position().byte, s.text().len());
+    for _ in 0..3 {
+        s.edit(step(CaretMove::GraphemeLeft));
+    }
+    assert!(s.edit(TextCommand::Backspace), "removes the char before the caret");
+    assert_eq!(s.text(), "ère");
+    assert!(s.edit(TextCommand::Delete), "removes the multibyte char after");
+    assert_eq!(s.text(), "re");
+    s.edit(step(CaretMove::LineEnd));
+    s.edit(TextCommand::Insert("x".into()));
+    s.edit(step(CaretMove::LineHome));
+    s.edit(TextCommand::Insert("t".into()));
+    assert_eq!(s.text(), "trex");
+    s.edit(step(CaretMove::LineHome));
+    assert!(!s.edit(TextCommand::Backspace), "backspace at the line start is a no-op");
+    s.edit(step(CaretMove::LineEnd));
+    assert!(!s.edit(TextCommand::Delete), "delete at the line end is a no-op");
+    assert!(s.edit(TextCommand::Undo), "typing can be taken back");
+    assert_eq!(s.text(), "rex");
 }
 
 #[test]
@@ -252,7 +258,7 @@ fn empty_and_command_texts_suggest_hints() {
     };
     recompute_suggestions(&mut state, &canvas, &[]);
     assert!(matches!(state.suggestions[0], Suggestion::Hint(_)));
-    state.text = ">set".into();
+    state.set_text(">set");
     recompute_suggestions(&mut state, &canvas, &[]);
     assert!(matches!(state.suggestions[0], Suggestion::Hint(_)));
 }
@@ -291,7 +297,7 @@ fn actions_lane_filters_the_catalog_it_is_given() {
     let catalog: Vec<(String, crate::action::Action)> = crate::action::palette_actions();
     let mut state = OmnibarState {
         open: true,
-        text: ">re".into(),
+        input: cambium::TextInput::new(">re"),
         ..Default::default()
     };
     recompute_suggestions(&mut state, &canvas, &catalog);
@@ -310,7 +316,7 @@ fn actions_lane_filters_the_catalog_it_is_given() {
             .any(|s| matches!(s, Suggestion::Act { label, .. } if *label == "Save session")),
         "`>re` must filter out non-matching actions"
     );
-    state.text = ">".into();
+    state.set_text(">");
     recompute_suggestions(&mut state, &canvas, &catalog);
     assert_eq!(
         state.suggestions.len(),
@@ -325,7 +331,7 @@ fn find_lane_matches_existing_nodes_before_go() {
     canvas.visit("https://example.com/meerkats");
     let mut state = OmnibarState {
         open: true,
-        text: "example".into(),
+        input: cambium::TextInput::new("example"),
         ..Default::default()
     };
     recompute_suggestions(&mut state, &canvas, &[]);

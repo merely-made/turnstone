@@ -252,7 +252,7 @@ fn titan_composer_stages_body_mime_hidden_token_and_literal_confirmation() {
     app.update(Action::OmnibarCommit);
     app.update(Action::OmnibarInsert("private-token".into()));
     assert!(app.omnibar.sensitive());
-    assert!(!app.omnibar.presented_text().contains("private-token"));
+    assert!(!app.omnibar.shown().text().contains("private-token"));
     app.update(Action::OmnibarCommit);
     app.update(Action::OmnibarInsert("not yet".into()));
     assert!(
@@ -260,8 +260,7 @@ fn titan_composer_stages_body_mime_hidden_token_and_literal_confirmation() {
             .iter()
             .any(|effect| matches!(effect, Effect::SubmitSmolweb { .. }))
     );
-    app.omnibar.text.clear();
-    app.omnibar.cursor = 0;
+    app.omnibar.set_text("");
     app.update(Action::OmnibarInsert("send".into()));
     let effects = app.update(Action::OmnibarCommit);
     let effect = effects
@@ -451,7 +450,7 @@ fn micron_form_editor_is_explicit_redacts_masked_input_and_emits_one_request() {
     ));
     app.update(Action::OmnibarCommit);
     for _ in 0.."mask-seed".len() {
-        app.update(Action::OmnibarBackspace);
+        app.update(Action::OmnibarEdit(cambium::TextCommand::Backspace));
     }
     app.update(Action::OmnibarInsert("not-for-debug".into()));
     assert!(app.omnibar.sensitive());

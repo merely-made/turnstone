@@ -134,6 +134,9 @@ nematic = { git = "https://github.com/merely-made/inker.git", branch = "main" }
 retinue = { git = "https://github.com/merely-made/retinue.git", branch = "main", optional = true }
 getrandom = "0.4"
 errand = { git = "https://github.com/merely-made/errand.git", branch = "main" }
+chardetng = "1"
+illume.workspace = true
+source-splice = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 script-engine-api = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-didge = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 app-host = { git = "https://github.com/merely-made/graphshell.git", branch = "main", optional = true }
@@ -209,7 +212,8 @@ libc = ">=0.2.189"
 [features]
 scripted-webgl = ["dep:genet-bole", "dep:genet-vano", "dep:genet-scripted", "genet-documents/scripted", "genet-bole/wasm", "genet-vano/wasm", "genet-presenter/native-webgl"]
 default = []
-canvas-gpu = ["cartography/gpu"]
+canvas-gpu-nodes = ["cartography/gpu-nodes"]
+canvas-gpu = ["canvas-gpu-nodes", "cartography/gpu"]
 authoring = ["dep:knot", "knot/peers", "knot-versions/citations", "dep:gemot-site", "dep:stickleback"]
 peers = ["authoring", "graphshell-host/native", "dep:transport", "dep:commons", "dep:gemot", "moot-port/captured-web", "dep:stickleback", "dep:murm-sync", "dep:mien"]
 place-reticulum = ["peers", "transport/reticulum", "murm-sync/sync-lane"]

@@ -22,7 +22,7 @@ impl RetainedLayout {
         let scale = self.scale;
         self.viewport_scroll = clamp_scroll(
             (scroll.offset.0 / scale, scroll.offset.1 / scale),
-            snapshot.content_extent,
+            scroll.page_extent(snapshot.content_extent, self.logical()),
             self.logical(),
         );
         snapshot_hit_test(

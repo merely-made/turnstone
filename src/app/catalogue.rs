@@ -150,7 +150,7 @@ impl App {
         rows
     }
     pub(super) fn recompute_catalogue_suggestions(&mut self, subject: Option<u8>, limit: usize) {
-        let query = self.omnibar.text.trim().to_lowercase();
+        let query = self.omnibar.text().trim().to_lowercase();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)

@@ -8,7 +8,7 @@ use cartography::canvas::PointerButton;
 use inker::{SessionClick, SessionScrollKey};
 use taproot::AutomatableExt as _;
 
-use crate::action::{Action, CaretMove};
+use crate::action::Action;
 use crate::surface::Rect;
 
 use super::{Shell, decode_sprite};

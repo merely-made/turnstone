@@ -451,7 +451,7 @@ impl App {
                 self.pending_install = Some(pending);
                 self.omnibar = OmnibarState {
                     open: true,
-                    text: ">".to_string(),
+                    input: cambium::TextInput::new(">"),
                     ..OmnibarState::default()
                 };
                 let target = self.fallback_shell_context();

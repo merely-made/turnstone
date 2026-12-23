@@ -132,7 +132,7 @@ impl DocumentSession<Scene> for PracticeSession {
             },
             _ => return SessionEffect::Ignored,
         };
-        self.runner.dispatch_key(KeyEvent::with_mods(
+        let event = KeyEvent::with_mods(
             key,
             Modifiers {
                 shift: modifiers.shift,
@@ -140,7 +140,11 @@ impl DocumentSession<Scene> for PracticeSession {
                 alt: modifiers.alt,
                 meta: modifiers.meta,
             },
-        ));
+        );
+        if cambium::clipboard_command_from_key(&event).is_some() {
+            return SessionEffect::Ignored;
+        }
+        self.runner.dispatch_key(event);
         SessionEffect::Handled
     }
 

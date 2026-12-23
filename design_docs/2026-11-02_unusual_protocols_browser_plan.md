@@ -123,6 +123,11 @@ Headed check of right-drag selection and the menu (scenarios are Windows-gated) 
 
 ## Findings
 
+- 2026-12-23: typed characters never reached a form on a page Genet draws. Its engines leave a character key unhandled and wait for `SessionInput::KeyboardText`, which Turnstone did not send. `document_key` (`src/shell/controller_input.rs`) now offers the key first and sends the text only if the page left it. A page script that cancels the key therefore gets no text. Key releases now reach the page too.
+- 2026-12-23: Delete at the end of a page's field went on to the host, where Delete removes the focused page from the graph. While a page field holds the caret, the host no longer acts on Delete.
+- 2026-12-23: the address bar had its own text editing: no selection, undo or word movement. It is now Cambium's `TextInput`, the same field every pane uses. A secret answer is masked by the field itself.
+- 2026-12-23: copy, cut and paste (`src/shell/clipboard.rs`) go to the sign-in prompt, the address bar, the find bar, the focused pane field, or the page, in that order. The page is offered the key first. Text pasted into a one-line field loses its line breaks, and an address that was wrapped over several lines is joined again. Nothing is copied out of a password field. Copy and cut do not work yet in a pane's own fields, because Cambium does not tell the host what is selected there. Small web and reader pages still have no text selection.
+- 2026-12-23: Turnstone used to read every page as UTF-8. It now follows the HTML standard's order (byte order mark, HTTP charset, `<meta>` or XML declaration, then a guess from the bytes and the address's country) in `src/page_text.rs`. Pages that arrive in pieces, NomadNet pages and content parser plugins still read UTF-8 only.
 - 2026-11-02: the archived plan's status mixes dates: the line at L14-15 says qualified, the 2026-10-09 pass at L2011-2019 says "resumes". Section O9 settles it.
 - 2026-11-02: pins quoted in the archived plan are historical; the root manifest now tracks `branch = "main"` rows (`Cargo.toml:52`, `:63`, `:258`, `:312`).
 - 2026-11-02: Turnstone refuses any score whose `sceno::SCORE_VERSION` differs from its own (`src/remote_projection/impl_projection_source_for_turnstone_endpoint.rs:16`).
@@ -131,6 +136,7 @@ Headed check of right-drag selection and the menu (scenarios are Windows-gated) 
 
 ## Progress
 
+- 2026-12-23: typing, key releases and the clipboard reach page forms; the address bar edits like any other field; pages in other encodings read correctly. Walkthrough: `scenarios/page_typing.scn`.
 - 2026-12-04: restored the fetch port join at shell teardown after the Winit beta.4 migration.
 
 - 2026-11-02: plan cut from the unusual-protocols browser plan; decisions D1 to D4 recorded; the resource handoff's tail and the q-pc handoff's ledger item carried as O12 and O9. The evidence index and old-to-main hash table are in the receipts file.

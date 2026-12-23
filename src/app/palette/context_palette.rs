@@ -18,8 +18,7 @@ impl App {
         };
         let effects = self.open_omnibar(true);
         if !self.session_load_refused() {
-            self.omnibar.text.clear();
-            self.omnibar.cursor = 0;
+            self.omnibar.set_text("");
             self.omnibar.context = Some(crate::ui::ContextPalette { at, focus, link });
             self.recompute_omnibar_suggestions();
         }
@@ -249,7 +248,7 @@ mod tests {
         assert_eq!(app.focus, focus, "closing gives the page its focus back");
 
         app.update(Action::OmnibarOpen { command: true });
-        assert!(app.omnibar.context.is_none() && app.omnibar.text == ">");
+        assert!(app.omnibar.context.is_none() && app.omnibar.text() == ">");
     }
 
     #[test]
@@ -293,7 +292,7 @@ mod tests {
         let mut app = App::test_stub();
         app.update(Action::OmnibarOpen { command: false });
         for character in "file:///C:".chars() {
-            app.update(Action::OmnibarChar(character));
+            app.update(Action::OmnibarInsert(character.into()));
         }
         app.update(Action::OmnibarCommit);
         assert!(!app.omnibar.open);

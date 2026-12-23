@@ -360,6 +360,14 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
     }) {
         rows.push(("Mod parser".to_string(), detail));
     }
+    if let Some((member, address)) = node.and_then(|n| Some((n, app.page_address(n)?))) {
+        let source = match crate::reading_view::source::source_refusal(address) {
+            Some(reason) => format!("unavailable: {reason}"),
+            None if app.node_uses_web_surface(member) => "partial: a separate copy".to_owned(),
+            None => "supported".to_owned(),
+        };
+        rows.push(("Page source".to_string(), source));
+    }
     let shared = node.and_then(|n| app.content.cue_report(n)).is_some();
     if shared {
         rows.extend(

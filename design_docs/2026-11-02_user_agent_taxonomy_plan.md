@@ -93,9 +93,19 @@ Cited in the archived plan, not re-decided: the Servo profile ruling (Mark, 2026
 
 ### O1. U2: view source
 
-A source view as a content class over already-held bytes. Zoom is accepted on Livery and Windows Weld (2026-08-27; Weld effective readback stays Partial, L113-115); source-document capture stores response bytes (`src/source_capture.rs:7`, `StoredSourceDocument` at `:77`) but nothing consumes them: a case-insensitive search of `src/` and `scenarios/` for view source finds nothing, and `src/content_classes.rs:17-19` registers only web-page, note and download.
+Built 2026-12-23. Zoom is accepted on Livery and Windows Weld (2026-08-27; Weld effective readback stays Partial, L113-115).
 
-**Done when:** "view source opens for any fetched node" (L121-122), with the capability report preceding the control so unsupported engines stay honest.
+- **Asking for it.** Ctrl+U (`browser.view_source`, rebindable), "View source" in the command list, the page's context ring, and `mere.dispatch('view_source')` in a script. The source opens as a tab beside its page, named "Source: ...". It is a second view of the same page, so it adds nothing to the map. Asking again shows the tab that is already open.
+- **Which bytes.** The bytes the page was drawn from, when Turnstone holds them. A page drawn by a hosted engine (Weld, Scry, Servo) does not hand its bytes over, so its source is fetched separately, and the tab says that the copy can differ from what the page shows. A page still loading shows what has arrived. `file:` and `data:` addresses are read again. A page Turnstone makes itself has no source, and the command says so.
+- **What it shows.** Address, type, encoding (marked when it was guessed), size, time fetched, then numbered lines. HTML, CSS, JavaScript and JSON are coloured.
+- **Where.** Engine `turnstone.source` (`src/page_source.rs` and `src/page_source/`), tab and copies in `src/reading_view/source.rs`, session in `src/shell/page_source.rs`. It is also in the Inspector's list of viewers.
+- **Settings**, in the project file under `[workspaces.main.settings]`: `source.shown_kib` (4096), the most of a page that is shown; `source.coloured_kib` (1024), the most that is coloured; `source.wrap` (true). The first two are starting values and have not been tuned.
+
+JSON, script and style addresses used to download. They now open in the same viewer, unless a JSON document has a linked data reading, which still wins. The HTML standard's "load a document" steps show the same types as text.
+
+Exact bytes from a hosted engine stay with [the page capture plan](2026-08-28_page_capture_plan.md).
+
+**Done when:** "view source opens for any fetched node" (L121-122), with the capability report preceding the control so unsupported engines stay honest. The walkthrough `scenarios/view_source.scn` ran to its end on Windows and on Linux (Wayland), with every capture looked at. Remaining: a hosted page on a real build, and the walkthrough on macOS.
 
 ### O2. U4: bookmark taxonomy
 

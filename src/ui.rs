@@ -37,6 +37,7 @@ pub(crate) const CHROME_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/ch
 
 pub struct PaneScroll {
     offset: (f32, f32),
+    rows: Option<(f32, f32)>,
     fade: cambium_winit::ScrollbarFade<()>,
 }
 
@@ -177,6 +178,9 @@ mod impl_std_fmt_debug_for_micron;
 mod impl_std_fmt_debug_for_omnibar;
 #[path = "ui/omnibar_state_selection.rs"]
 mod omnibar_state_selection;
+#[path = "ui/field_holds_lines.rs"]
+mod field_holds_lines;
+pub(crate) use field_holds_lines::field_holds_lines;
 #[path = "ui/place_prompt_hint.rs"]
 mod place_prompt_hint;
 #[cfg(test)]
@@ -184,6 +188,9 @@ mod place_prompt_hint;
 mod recompute_suggestions;
 #[cfg(test)]
 pub use recompute_suggestions::recompute_suggestions;
+#[path = "ui/page_search.rs"]
+mod page_search;
+pub use page_search::PageSearch;
 #[path = "ui/recompute_suggestions_with_limit.rs"]
 mod recompute_suggestions_with_limit;
 pub use recompute_suggestions_with_limit::recompute_suggestions_with_limit;

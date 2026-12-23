@@ -142,7 +142,7 @@ fn captured_search_respects_a_single_row_setting() {
     app.recompute_captured_page_suggestions(1);
     assert!(matches!(app.omnibar.suggestions.as_slice(),
             [Suggestion::Act { action: Action::OpenAddress(url), .. }] if url == source));
-    app.omnibar.text = "no-matching-content".into();
+    app.omnibar.set_text("no-matching-content");
     app.recompute_captured_page_suggestions(1);
     assert_eq!(
         app.omnibar.suggestions,

@@ -173,11 +173,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::OmnibarOpen { .. }
         | Action::OmnibarOpenAt { .. }
         | Action::OmnibarClose
-        | Action::OmnibarChar(..)
         | Action::OmnibarInsert(..)
-        | Action::OmnibarBackspace
-        | Action::OmnibarDelete
-        | Action::OmnibarCaret(..)
+        | Action::OmnibarEdit(..)
         | Action::OmnibarMove(..)
         | Action::OmnibarCommit
         | Action::OmnibarCommitRow(..)
@@ -221,6 +218,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::Reading(..)
         | Action::WorkbenchActivate(..)
         | Action::DuplicateView
+        | Action::ViewSource
         | Action::CloseWorkbenchTile
         | Action::ReopenClosedReading
         | Action::NewTile

@@ -22,9 +22,9 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     let pane = SettingsPane::with_live_settings(data_root, Some(live));
     let dom = pane.dom_ref();
-    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 35);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 35);
-    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 38);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-row").len(), 36);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-label").len(), 36);
+    assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 39);
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 2);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 11);
     let choices: usize = pane.runner.state().rows.values().map(|row| {

@@ -90,7 +90,7 @@ pub struct Shell {
     pub(super) pending_capture_readback: Option<appearance_receipt::PendingCapture>,
     pub(super) pending_native_diagnostics: Vec<appearance_receipt::PendingCapture>,
     pub(super) main_receipt: appearance_receipt::MainReceipt,
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     pub(super) staged_node_textures: std::collections::HashMap<crate::panes::PaneId, u64>,
     pub(super) pending_lens_capture: Option<std::path::PathBuf>,
     pub(super) pending_lens_capture_window: Option<WindowId>,

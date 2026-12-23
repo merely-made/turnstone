@@ -106,6 +106,12 @@ impl NodeDocuments {
         self.visible_views.get(&appearance).copied().unwrap_or(node)
     }
 
+    pub(super) fn surface_key(&self, node: uuid::Uuid, appearance: SurfaceId) -> ContentKey {
+        self.visible_views
+            .get(&appearance)
+            .map_or(ContentKey::Node(node), |&view| ContentKey::Live { node, view })
+    }
+
     pub(super) fn insert_live_view(
         &mut self,
         node: uuid::Uuid,
@@ -232,15 +238,14 @@ impl NodeDocuments {
             let crate::surface::SurfaceKind::Content(node) = host.surface.kind else {
                 continue;
             };
-            let Some(canonical) = self.get(&node) else {
+            let view = self.visible_views.get(&host.surface.id).copied();
+            let shown = view.map_or(ContentKey::Node(node), |view| ContentKey::Live { node, view });
+            let Some(canonical) = self.pool.content(&shown) else {
                 continue;
             };
             let mut key = ContentKey::Node(node);
-            if let Some(&view) = self.visible_views.get(&host.surface.id) {
-                key = ContentKey::Live { node, view };
-                if self.pool.content(&key).is_none() {
-                    continue;
-                }
+            if view.is_some() {
+                key = shown;
             } else if let Some(controller) = canonical.document() {
                 let reader = controller
                     .session()

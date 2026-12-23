@@ -8,6 +8,7 @@ mod appearance_receipt;
 mod builtin_surfaces;
 mod citation_event_history;
 mod clip_actions;
+mod clipboard;
 mod people_actions;
 mod clip_reading;
 mod clip_retaining;
@@ -26,6 +27,7 @@ mod fetch_port;
 mod foreign_a11y;
 mod gestures;
 mod hosted;
+pub(crate) use gestures::smolweb_file_mime;
 pub(crate) use hosted::web_link;
 mod hosted_download;
 mod hosted_recovery;
@@ -34,8 +36,11 @@ mod identity_inspection;
 mod keys;
 mod mod_pages;
 mod native_frames;
+#[cfg(feature = "canvas-gpu-nodes")]
+mod node_gpu;
 mod nomadnet_fetch;
 mod page_capture;
+mod page_source;
 #[cfg(feature = "canvas-gpu")]
 mod physics_gpu;
 #[cfg(feature = "authoring")]

@@ -379,7 +379,7 @@ fn committing_a_node_row_selects_without_fetch_effects() {
     app.graph_runtimes.visit("https://example.com/meerkats");
     app.update(Action::OmnibarOpen { command: false });
     for c in "meer".chars() {
-        app.update(Action::OmnibarChar(c));
+        app.update(Action::OmnibarInsert(c.into()));
     }
     let effects = app.update(Action::OmnibarCommit);
     assert!(
@@ -435,8 +435,8 @@ fn omnibar_transcript_freezes_its_open_context_and_repeats_it() {
 fn typing_asks_for_recall_and_the_answer_becomes_rows() {
     let mut app = App::test_stub();
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('r'));
-    let effects = app.update(Action::OmnibarChar('s'));
+    app.update(Action::OmnibarInsert("r".into()));
+    let effects = app.update(Action::OmnibarInsert("s".into()));
 
     let asked: Vec<&String> = effects
         .iter()

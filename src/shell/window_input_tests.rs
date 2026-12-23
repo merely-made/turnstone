@@ -58,6 +58,8 @@ struct LensPaneCustodyFixture {
 
 #[path = "window_input_tests/document_text_input_geometry_maps_current_shared_caret_cases.rs"]
 mod document_text_input_geometry_maps_current_shared_caret_cases;
+#[path = "window_input_tests/page_fields_take_typing_and_the_clipboard_cases.rs"]
+mod page_fields_take_typing_and_the_clipboard_cases;
 #[path = "window_input_tests/review_input_touch_second_appearance_coordinates_and_sensors_cases.rs"]
 mod review_input_touch_second_appearance_coordinates_and_sensors_cases;
 #[path = "window_input_tests/review_native_interception_lens_admitted_chord_precedes_fresh_cases.rs"]

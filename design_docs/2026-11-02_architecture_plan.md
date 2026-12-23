@@ -63,6 +63,8 @@ The archived plan qualifies bounded local private receiving (paused scene) and n
 
 The release dry run "remained visibly slow" and its cause is not established (L1140-1142, L1246-1247); the open Arrange fixture still spends substantial CPU outside the GPU completion waits, with a native sample pointing at retained accessibility geometry projection (`RetainedLayout::document_projection_at`, `painted_rect`, `snapshot_node_rect`, `accumulated_translation`) and repeated DOM walks (L1282-1294). Qualification is bounded Metal only (L1260). The cue and measurements live in [the retained projection plan](2026-10-30_retained_projection_plan.md).
 
+Large graphs have their own plan since 2026-12-23: [large graphs in the desktop app](2026-12-23_large_graphs_plan.md).
+
 **Done when:** the paired throughput comparison the archived plan names (presentation cadence, L1275) shows the open Arrange pane and a live document tile within a budget Mark names, on the platforms Mark names.
 
 ### O5. Residuals of the resident answer card, embedding recall and R3/R4

@@ -35,7 +35,7 @@ pub(super) fn project_chrome(app: &App) -> UxTree {
         n.set_label(label);
         n.set_author_id(OMNIBAR_KEY);
         n.add_action(accesskit::Action::Focus);
-        n.set_value(app.omnibar.presented_text());
+        n.set_value(app.omnibar.shown().text());
         nodes.push((id, n));
         children.push(id);
         for (index, suggestion) in app.omnibar.suggestions.iter().enumerate() {

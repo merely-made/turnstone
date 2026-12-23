@@ -13,6 +13,7 @@ pub(crate) struct LiveView {
     pub member: Uuid,
     pub address: String,
     pub scale: Option<f32>,
+    pub source: Option<crate::page_source::Stamp>,
 }
 
 #[derive(Default)]
@@ -270,7 +271,7 @@ impl App {
     pub(crate) fn focused_surface_session(&self, member: Uuid) -> Uuid {
         self.focused_read_target()
             .filter(|target| {
-                self.node_uses_web_surface(target.member)
+                (self.node_uses_web_surface(target.member) || self.is_source(*target))
                     && (target.member == member || self.live_document(*target) == member)
             })
             .map_or(member, |target| target.id())
@@ -355,6 +356,7 @@ impl App {
                 || self.browser.get(member).and_then(|b| b.page_scale),
                 |page| page.scale,
             ),
+            source: None,
         })
     }
 

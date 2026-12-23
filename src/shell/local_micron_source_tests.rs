@@ -145,7 +145,7 @@ fn local_micron_spawn_opens_field_mask_and_confirm_from_real_file() {
     app.update(Action::OmnibarCommit);
     assert_stage(&app, MicronFormStage::Field(1));
     for _ in 0.."mask-seed".len() {
-        app.update(Action::OmnibarBackspace);
+        app.update(Action::OmnibarEdit(cambium::TextCommand::Backspace));
     }
     app.update(Action::OmnibarInsert("not-for-debug".into()));
     assert!(app.omnibar.sensitive());

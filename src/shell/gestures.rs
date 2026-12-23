@@ -341,7 +341,9 @@ impl Shell {
         crate::surface::hit_test(&self.surface_plan(), self.app.focus, x, y).and_then(|hit| {
             match hit.kind {
                 crate::surface::SurfaceKind::Content(node)
-                    if self.content_sessions.has_surface(&node) =>
+                    if self
+                        .content_sessions
+                        .has_surface(&self.content_sessions.surface_session(node, hit.id)) =>
                 {
                     Some((node, hit.local.0, hit.local.1))
                 },
@@ -417,7 +419,7 @@ pub(super) fn local_page_mime(address: &str) -> Option<&'static str> {
     }
 }
 
-fn smolweb_file_mime(path: &std::path::Path) -> &'static str {
+pub(crate) fn smolweb_file_mime(path: &std::path::Path) -> &'static str {
     match path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -430,6 +432,10 @@ fn smolweb_file_mime(path: &std::path::Path) -> &'static str {
         "txt" => "text/plain",
         "html" | "htm" => "text/html",
         "json" => "application/json",
+        "css" => "text/css",
+        "js" | "mjs" => "text/javascript",
+        "xml" => "application/xml",
+        "xhtml" => "application/xhtml+xml",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",

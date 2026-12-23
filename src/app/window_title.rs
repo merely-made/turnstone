@@ -55,21 +55,30 @@ impl App {
                     PaneContent::Workbench => self
                         .workbench_for_pane(pane)
                         .and_then(|wb| {
-                            let member = self
-                                .follower_context(pane)
-                                .and_then(|ctx| ctx.member)
-                                .filter(|m| {
-                                    wb.slot_views().any(|s| s.members.get(s.active) == Some(m))
+                            let view = self
+                                .active_tile(pane)
+                                .filter(|view| {
+                                    wb.slot_views().any(|s| s.members.get(s.active) == Some(view))
                                 })
                                 .or_else(|| {
                                     wb.slot_views()
                                         .find_map(|s| s.members.get(s.active).copied())
                                 })?;
-                            member_title(member)
+                            let title = member_title(wb.document_for_view(view))?;
+                            Some(self.reading_title(view, title))
                         })
                         .unwrap_or_else(|| "Reading".into()),
                     PaneContent::Tile(member) => {
-                        member_title(*member).unwrap_or_else(|| "Document".into())
+                        let title = member_title(*member).unwrap_or_else(|| "Document".into());
+                        let shown = self
+                            .reading
+                            .active
+                            .get(&pane)
+                            .filter(|target| target.detached && target.member == *member);
+                        match shown {
+                            Some(target) => self.reading_title(target.id(), title),
+                            None => title,
+                        }
                     },
                     _ => pane_label(content),
                 };

@@ -1,8 +1,9 @@
-use super::{Shell, content_pool::HostPlacement, hosted_recovery::is_hosted_engine};
+use super::{NodeDocuments, Shell, content_pool::HostPlacement, hosted_recovery::is_hosted_engine};
 use crate::action::Update;
 use crate::app::App;
 use crate::content::NodeContent;
-use crate::panes::PaneContent;
+use crate::panes::{PaneContent, PaneId};
+use crate::reading_view::ReadTarget;
 use crate::surface::{SurfaceId, SurfaceKind};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -31,6 +32,28 @@ impl SurfaceOwner {
     }
 }
 
+fn torn_out(app: &App, pane: PaneId, member: Uuid) -> Option<ReadTarget> {
+    app.reading
+        .active
+        .get(&pane)
+        .copied()
+        .filter(|target| target.detached && target.member == member)
+}
+
+pub(super) fn has_showing(app: &App, contents: &NodeDocuments, target: ReadTarget) -> bool {
+    app.is_source(target) || contents.contains_key(&target.member)
+}
+
+pub(super) fn tile_has_showing(
+    app: &App,
+    contents: &NodeDocuments,
+    pane: PaneId,
+    member: Uuid,
+) -> bool {
+    contents.contains_key(&member)
+        || torn_out(app, pane, member).is_some_and(|target| app.is_source(target))
+}
+
 pub(super) fn live_appearances(app: &App) -> HashMap<SurfaceId, (Uuid, Uuid)> {
     let mut visible = HashMap::new();
     for (pane, kind, _) in app.frisket.iter_leaves().chain(
@@ -40,9 +63,9 @@ pub(super) fn live_appearances(app: &App) -> HashMap<SurfaceId, (Uuid, Uuid)> {
             .flat_map(|space| space.iter_leaves()),
     ) {
         let window = app.pane_window_slot(pane) as u64;
-        let mut add = |target: crate::reading_view::ReadTarget| {
+        let mut add = |target: ReadTarget| {
             if let Some(view) = target.view
-                && app.node_uses_web_surface(target.member)
+                && (app.is_source(target) || app.node_uses_web_surface(target.member))
             {
                 visible.insert(target.appearance(window), (target.member, view));
             }
@@ -61,10 +84,7 @@ pub(super) fn live_appearances(app: &App) -> HashMap<SurfaceId, (Uuid, Uuid)> {
                 }
             },
             PaneContent::Tile(member) => {
-                if let Some(&target) = app.reading.active.get(&pane)
-                    && target.detached
-                    && target.member == *member
-                {
+                if let Some(target) = torn_out(app, pane, *member) {
                     add(target);
                 }
             },
@@ -82,9 +102,9 @@ impl Shell {
             .live_views
             .iter()
             .filter_map(|(&view, page)| {
-                (!self.app.live_view_open(page.member, view)
-                    || !self.app.node_uses_web_surface(page.member))
-                .then_some(view)
+                let wanted = self.app.reading.sources.contains(&view)
+                    || self.app.node_uses_web_surface(page.member);
+                (!wanted || !self.app.live_view_open(page.member, view)).then_some(view)
             })
             .collect();
         for view in closed {
@@ -92,6 +112,19 @@ impl Shell {
             self.app.invalidate_document_find_for(view);
             self.app.content.forget_node(view);
             self.app.content.live_views.remove(&view);
+        }
+        if !self.app.content.source_copies.is_empty() {
+            let sources = &self.app.reading.sources;
+            let content = &mut self.app.content;
+            let shown: std::collections::HashSet<_> = content
+                .live_views
+                .iter()
+                .filter(|(view, _)| sources.contains(view))
+                .map(|(_, page)| page.member)
+                .collect();
+            content
+                .source_copies
+                .retain(|member, _| shown.contains(member));
         }
 
         let views = live_appearances(&self.app);
@@ -106,6 +139,16 @@ impl Shell {
             self.content_sessions
                 .visible_views
                 .insert(host.surface.id, view);
+            if self.app.reading.sources.contains(&view) {
+                let scale = host.scale_factor;
+                let side = |length: f32| (length / scale).round().max(1.0) as u32;
+                self.sync_source_view(
+                    member,
+                    view,
+                    (side(host.surface.rect.w), side(host.surface.rect.h)),
+                );
+                continue;
+            }
             if self.content_sessions.contains_key(&view)
                 || matches!(
                     self.app.content.get(view),

@@ -174,7 +174,7 @@ fn model_free_lifecycle_clears_private_query_and_prompt_before_refusal_or_lock()
         }
         app.retire_private_custody();
         assert!(!app.omnibar.open);
-        assert!(app.omnibar.text.is_empty() && app.omnibar.suggestions.is_empty());
+        assert!(app.omnibar.text().is_empty() && app.omnibar.suggestions.is_empty());
         assert!(app.research_search.original_text.is_empty());
         assert!(app.research_search.rows.is_empty());
     }
@@ -190,7 +190,7 @@ fn model_free_lifecycle_clears_private_query_and_prompt_before_refusal_or_lock()
     app.adopt_session(session);
     assert!(app.session_load_refused());
     assert!(!app.omnibar.open);
-    assert!(app.omnibar.text.is_empty() && app.omnibar.suggestions.is_empty());
+    assert!(app.omnibar.text().is_empty() && app.omnibar.suggestions.is_empty());
     assert!(app.research_search.original_text.is_empty());
 }
 

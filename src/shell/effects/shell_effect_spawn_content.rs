@@ -18,39 +18,7 @@ impl Shell {
         }
         let session = controller.session_mut();
         tracing::info!(%node, %url, engine = %route.decision.engine_id, "content session live");
-        let report = session.inspect();
-        let lineage = report.as_ref().and_then(|report| {
-            report
-                .lineage
-                .as_ref()
-                .map(|lineage| crate::content::ExtractionLineageFacts {
-                    tool: lineage.tool.clone(),
-                    version: lineage.version.clone(),
-                    selector: lineage.selector.clone(),
-                    score: lineage.score,
-                    block_count: lineage.block_count,
-                })
-        });
-        let facts = crate::content::ContentFacts {
-            engine: route.decision.engine_id.clone(),
-            lane: crate::content::ContentLane::Document,
-            capabilities: app_document_capabilities(session.document_capabilities()),
-            structure: report.map(|r| crate::content::StructureFacts {
-                title: r.title,
-                headings: r.headings.len(),
-                links: r.links.len(),
-                outline: r
-                    .outline
-                    .into_iter()
-                    .map(|e| crate::content::OutlineFact {
-                        depth: e.depth,
-                        role: e.role,
-                        name: e.name,
-                    })
-                    .collect(),
-            }),
-            lineage,
-        };
+        let facts = document_facts(route.decision.engine_id.clone(), session);
         project_reader_lineage_facet(&mut self.app, node, facts.lineage.as_ref());
         replay_retained_page_scale(&mut self.app, node, session);
         let subresources = fetch_subresources.then(|| session.subresources());
@@ -253,7 +221,13 @@ impl Shell {
                 } else {
                     None
                 };
-                let pinned = pinned.or(mod_pin.clone());
+                let source_pin = if pinned.is_none() && mod_pin.is_none() {
+                    self.source_pin(fetched.and_then(|document| document.content_type.as_deref()))
+                } else {
+                    None
+                };
+                let chosen = pinned.is_some();
+                let pinned = pinned.or(mod_pin).or(source_pin);
                 let request = inker::EngineRouteRequest {
                     workspace_id: inker::WorkspaceRouteId::new("turnstone"),
                     view: None,
@@ -271,7 +245,7 @@ impl Shell {
                     &request,
                     &self.app.engine_enablement,
                 );
-                let route_source = if mod_pin.is_none()
+                let route_source = if chosen
                     && request.pinned_engine.as_deref() == Some(decision.engine_id.as_str())
                 {
                     pelt_core::PeltRouteSource::UserOverride
@@ -421,6 +395,7 @@ impl Shell {
                     .unwrap_or_else(|| inker::routing::ENGINE_NEMATIC_GEMTEXT.to_string());
                 if engine == crate::nomadnet::ENGINE_ID
                     || engine == crate::mod_parser::ENGINE_ID
+                    || engine == crate::page_source::ENGINE_ID
                     || fetch::peer::is_address(&url)
                 {
                     self.run_effects(vec![Effect::SpawnContent { node, url }]);
@@ -450,38 +425,7 @@ impl Shell {
                 } else {
                     replace_fetched_smolweb_body(smolweb, &url, &document);
                 }
-                let facts = crate::content::ContentFacts {
-                    engine,
-                    lane: crate::content::ContentLane::Document,
-                    capabilities: app_document_capabilities(session.document_capabilities()),
-                    structure: session
-                        .inspect()
-                        .map(|report| crate::content::StructureFacts {
-                            title: report.title,
-                            headings: report.headings.len(),
-                            links: report.links.len(),
-                            outline: report
-                                .outline
-                                .into_iter()
-                                .map(|entry| crate::content::OutlineFact {
-                                    depth: entry.depth,
-                                    role: entry.role,
-                                    name: entry.name,
-                                })
-                                .collect(),
-                        }),
-                    lineage: session.inspect().and_then(|report| {
-                        report
-                            .lineage
-                            .map(|lineage| crate::content::ExtractionLineageFacts {
-                                tool: lineage.tool,
-                                version: lineage.version,
-                                selector: lineage.selector,
-                                score: lineage.score,
-                                block_count: lineage.block_count,
-                            })
-                    }),
-                };
+                let facts = document_facts(engine, session);
                 for subresource in session.subresources() {
                     if self.pending_fetches.note_subresource(&subresource, node) {
                         self.fetch_handle
