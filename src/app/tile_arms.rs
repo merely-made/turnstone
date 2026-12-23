@@ -18,9 +18,7 @@ impl App {
             self.omnibar.page = page;
             self.omnibar.web = Some(self.web_lane(page.is_some()));
             if let Some((_, address)) = held {
-                self.omnibar.cursor = address.len();
-                self.omnibar.text = address;
-                self.omnibar.all_selected = true;
+                self.omnibar.hold_address(address);
                 self.recompute_omnibar_suggestions();
             }
         }
@@ -226,7 +224,6 @@ mod tests {
 
     #[test]
     fn the_address_line_opens_holding_the_pills_address_selected() {
-        use crate::action::CaretMove;
         let mut app = App::test_stub();
         app.update(Action::OpenAddress("https://first.test/".into()));
         let member = app.graph_runtimes.focused_member().unwrap();
@@ -240,33 +237,39 @@ mod tests {
             app.update(Action::OmnibarOpen { command: false });
         };
         open(&mut app);
-        assert_eq!(app.omnibar.text, "https://first.test/");
-        assert!(app.omnibar.all_selected);
+        assert_eq!(app.omnibar.input.selected_text(), "https://first.test/");
         assert!(app.omnibar.suggestions.is_empty(), "quiet until edited");
 
-        app.update(Action::OmnibarChar('o'));
-        assert_eq!(app.omnibar.text, "o");
-        assert!(!app.omnibar.all_selected);
+        app.update(Action::OmnibarInsert("o".into()));
+        assert_eq!(app.omnibar.text(), "o");
+        assert!(!app.omnibar.input.has_selection());
         assert!(!app.omnibar.suggestions.is_empty());
+        app.update(Action::OmnibarEdit(cambium::TextCommand::Undo));
+        assert_eq!(app.omnibar.text(), "https://first.test/");
+        assert!(!app.omnibar.suggestions.is_empty(), "an edited line keeps its rows");
 
         open(&mut app);
-        app.update(Action::OmnibarBackspace);
-        assert_eq!(app.omnibar.text, "");
+        app.update(Action::OmnibarEdit(cambium::TextCommand::Backspace));
+        assert_eq!(app.omnibar.text(), "");
 
         open(&mut app);
-        app.update(Action::OmnibarCaret(CaretMove::Left));
-        assert_eq!((app.omnibar.text.as_str(), app.omnibar.cursor), ("https://first.test/", 0));
-        assert!(!app.omnibar.all_selected);
+        app.update(Action::OmnibarEdit(cambium::TextCommand::Move {
+            movement: cambium::CaretMove::GraphemeLeft,
+            extend: false,
+        }));
+        assert_eq!((app.omnibar.text(), app.omnibar.input.caret()), ("https://first.test/", 0));
+        assert!(!app.omnibar.input.has_selection());
+        app.reflow_omnibar();
+        assert!(app.omnibar.suggestions.is_empty(), "moving the caret is not an edit");
 
         app.update(Action::OmnibarClose);
         app.focus = FocusTarget::Graph(app.default_graph_pane());
         app.update(Action::OmnibarOpen { command: false });
-        assert_eq!(app.omnibar.text, "https://first.test/");
-        assert!(app.omnibar.all_selected);
+        assert_eq!(app.omnibar.input.selected_text(), "https://first.test/");
 
         let mut empty = App::test_stub();
         empty.update(Action::OmnibarOpen { command: false });
-        assert_eq!(empty.omnibar.text, "");
+        assert_eq!(empty.omnibar.text(), "");
         assert_eq!(empty.omnibar.page, None);
     }
 }

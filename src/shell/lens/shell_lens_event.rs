@@ -81,9 +81,12 @@ impl Shell {
                 let window = lens.ordinal as u64 + 1;
                 self.deliver_window_key(
                     window,
-                    &event.logical_key,
+                    super::super::keys::KeyStroke {
+                        key: &event.logical_key,
+                        text: event.text.as_deref(),
+                        repeat: event.repeat,
+                    },
                     event.state == ElementState::Pressed,
-                    event.text.as_deref(),
                 );
                 return;
             },

@@ -2,8 +2,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::App;
-use crate::panes::roster::{self, ROSTER_TABS, TABLE_TAB, roster_spec};
-use crate::roster_view::roster_data_for_pane;
+use crate::panes::roster::{self, ROSTER_TABS};
+use crate::roster_view::with_roster_input;
 use cambium::{AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, PointerClick};
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
@@ -33,7 +33,7 @@ fn roster_pane(state: &RosterState) -> RosterView {
 
 #[cfg(test)]
 pub fn grid_row_center_y(idx: usize) -> f32 {
-    let spec = roster_spec(0.0);
+    let spec = roster::roster_spec(0.0);
     crate::ui::TABLIST_HEIGHT
         + spec.header_height
         + idx as f32 * spec.row_height
@@ -145,12 +145,25 @@ impl RosterGrid {
     }
 
     pub fn sync(&mut self, app: &App, pane_id: crate::panes::PaneId, pane_w: f32, pane_h: f32) {
-        let data = roster_data_for_pane(app, pane_id);
+        let content_height = self.content_height();
         self.runner.update(|state| {
             state.binding.sync(app, pane_id);
-            state.set_data(data);
-            state.sync_viewport(pane_w, pane_h);
+            if let Some(height) = content_height {
+                state.fit(height);
+            }
+            with_roster_input(app, pane_id, |input| state.sync(input, pane_w, pane_h));
         });
+        self.scroll.follow_rows(self.runner.state().overflow());
+    }
+
+    fn content_height(&self) -> Option<f32> {
+        let dom = self.dom.borrow();
+        if !self.layout.has_current_snapshot(&dom) {
+            return None;
+        }
+        let body = dom.dom_children(self.runner.root()).last()?;
+        let (_, y, _, height) = self.layout.painted_rect(&dom, body)?;
+        Some((y + height) / self.layout.scale())
     }
 
     pub fn selected_tab(&self) -> (usize, &'static str) {
@@ -185,13 +198,11 @@ impl RosterGrid {
     }
 
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
-        let state = self.runner.state();
-        if state.tabs.selected == TABLE_TAB && state.projection.table.is_some() {
-            self.runner.update(|state| {
-                if let Some(table) = &mut state.projection.table {
-                    table.scroll_by(dy);
-                }
-            });
+        if self.runner.state().overflow().is_some() {
+            let dy = dy / self.layout.scale();
+            self.runner.update(|state| state.scroll_by(dy));
+            self.scroll.follow_rows(self.runner.state().overflow());
+            self.scroll.nudge(dx, 0.0);
         } else {
             self.scroll.nudge(dx, dy);
         }
@@ -199,6 +210,9 @@ impl RosterGrid {
 
     pub fn bars_visible(&mut self) -> bool {
         self.scroll.bars_visible()
+            || self
+                .content_height()
+                .is_some_and(|height| !self.runner.state().fits(height))
     }
 
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<RosterAction> {
@@ -221,7 +235,7 @@ impl RosterGrid {
             w,
             h,
             hit = ?hit.map(|n| n.raw()),
-            rows = self.runner.state().rows.len(),
+            rows = self.runner.state().row_count(),
             viewport_h = self.runner.state().viewport_h,
             actions = actions.len(),
             "roster grid click"

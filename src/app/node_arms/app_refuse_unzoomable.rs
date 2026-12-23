@@ -74,6 +74,11 @@ impl App {
         };
         let (node, url) = target;
         self.events.push(AppEvent::Reloaded(url.clone()));
+        if let Some(view) = self.focused_source()
+            && self.refresh_source(node, view)
+        {
+            return vec![Effect::Redraw];
+        }
         let session = self.focused_surface_session(node);
         if self.reading.pages.contains(session) && self.node_uses_web_surface(session) {
             self.content.take_surface_traversal(session);
@@ -145,7 +150,7 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.link_preview = None;
-        let node = self.focused_surface_session(node);
+        let node = self.focused_page_session(node);
         if let Some(request) = self.content.active_fetch(node) {
             if self.content.stop_fetch(node, request) {
                 self.events.push(AppEvent::ContentState {
@@ -180,6 +185,12 @@ impl App {
     ) -> Vec<Effect> {
         let start = self.events.len();
         let tile = page.map(|page| page.node);
+        let source = page.is_some_and(|page| {
+            let prior = std::mem::replace(&mut self.focus, page.focus);
+            let source = self.focused_source();
+            self.focus = prior;
+            source.is_some()
+        });
         if let Some(page) = page
             && crate::shell::web_link(&url)
         {
@@ -207,13 +218,16 @@ impl App {
                 .and_then(|canvas| canvas.graph().get_node_by_id(node))
                 .is_some_and(|(_, node)| node.url() == url)
         });
-        if let Some(page) = page.filter(|_| admitted && replaced) {
+        if let Some(page) = page.filter(|_| admitted && replaced && !source) {
             self.focus = page.focus;
         } else if (reading || tile.is_some()) && admitted {
             let pane = self
                 .focused_graph_pane()
                 .unwrap_or_else(|| self.default_graph_pane());
-            if let Some(member) = self.graph_pane_focused_member(pane) {
+            let member = tile
+                .filter(|_| replaced)
+                .or_else(|| self.graph_pane_focused_member(pane));
+            if let Some(member) = member {
                 effects.extend(self.read_graph_member(member));
             }
         }

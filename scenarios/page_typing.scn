@@ -1,0 +1,55 @@
+settle 12
+key escape
+resize 1180 800
+
+open ${PAGE_FIXTURES}/form.html
+settle 60
+act Toggle live content
+settle 30
+assert content-live
+assert nodes == 13
+capture page_typing_empty
+
+click surface:content role:textbox Place
+settle 4
+type Skagen, 10 km northh
+key backspace
+settle 6
+assert node role:textbox Place = Skagen, 10 km north
+click surface:content role:textbox Key
+settle 4
+type hush
+settle 6
+capture page_typing_filled
+
+select-text Copy these plain words.
+settle 4
+key ctrl+c
+click surface:content role:textbox Note
+settle 4
+key ctrl+v
+settle 6
+assert node role:textbox Note = Copy these plain words.
+key enter
+type second line
+settle 6
+capture page_typing_pasted
+
+key ctrl+l
+settle 6
+key ctrl+a
+key ctrl+c
+key escape
+settle 6
+click surface:content role:textbox Place
+settle 4
+key end
+type , seen at
+key space
+key ctrl+v
+key delete
+settle 6
+assert node role:textbox Place = Skagen, 10 km north, seen at ${PAGE_FIXTURES}/form.html
+assert nodes == 13
+capture page_typing_address
+assert snap capture-errors == 0

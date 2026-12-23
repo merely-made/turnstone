@@ -41,11 +41,8 @@ impl App {
                     | Action::OmnibarOpen { .. }
                     | Action::OmnibarOpenAt { .. }
                     | Action::OmnibarClose
-                    | Action::OmnibarChar(_)
                     | Action::OmnibarInsert(_)
-                    | Action::OmnibarBackspace
-                    | Action::OmnibarDelete
-                    | Action::OmnibarCaret(_)
+                    | Action::OmnibarEdit(_)
                     | Action::OmnibarMove(_)
                     | Action::OmnibarCommitRow(_)
                     | Action::OmnibarShowAllCommands
@@ -70,6 +67,7 @@ impl App {
             effects.extend(crate::behaviors::drain(self));
         }
         effects.extend(self.invalidate_saved_readers());
+        self.refresh_connection();
         self.sync_research_context();
         effects.extend(self.invalidate_research_search());
         effects.extend(self.invalidate_research_clip_readers());
@@ -186,6 +184,7 @@ impl App {
             Action::CancelAuthentication { request } => self.cancel_authentication(request),
             Action::Scope(command) => self.scope_command(command),
             Action::FocusCard(command) => self.focus_card_command(command),
+            Action::ShowConnection(command) => self.connection_command(command),
             Action::SelectScopeMere(id) => self.select_scope_mere(id),
             Action::NavBack => self.history_command(false),
             Action::NavForward => self.history_command(true),
@@ -308,6 +307,7 @@ impl App {
             Action::InstallCommandPack { path, dev } => self.install_command_pack(path, dev),
             Action::ReloadCommandPack { id } => self.reload_command_pack(id),
             Action::UnloadCommandPack { id } => self.unload_command_pack(id),
+            Action::ForgetCommandPack { path } => self.forget_command_pack(path),
             Action::SetCommandPackLevel { id, dev } => self.set_command_pack_level(id, dev),
             Action::CopyLocalRendezvous => self.copy_local_rendezvous(),
             Action::SendPlaceMessage { channel, body } => {
@@ -416,14 +416,10 @@ impl App {
             Action::OmnibarOpen { command } => self.open_address_line(command),
             Action::OmnibarOpenAt { at, link } => self.open_context_palette(at, link),
             Action::OmnibarClose => self.close_omnibar(),
-            Action::OmnibarChar(c) => self.omnibar_char(c),
-            Action::OmnibarInsert(s) => self.omnibar_insert(s),
-            Action::OmnibarBackspace => self.omnibar_backspace(),
-            Action::OmnibarDelete => self.omnibar_delete(),
-            Action::OmnibarCaret(m) => {
-                self.omnibar.move_caret(m);
-                vec![Effect::Redraw]
+            Action::OmnibarInsert(text) => {
+                self.edit_omnibar(cambium::TextCommand::Insert(text))
             },
+            Action::OmnibarEdit(command) => self.edit_omnibar(command),
             Action::OmnibarMove(delta) => self.omnibar_move(delta),
             Action::OmnibarCommitRow(index) => self.omnibar_commit_row(index),
             Action::OmnibarShowAllCommands => self.show_all_commands(),
@@ -504,6 +500,7 @@ impl App {
             Action::OpenInWorkbench => self.open_in_workbench(),
             Action::WorkbenchActivate(member) => self.activate_workbench_member(member),
             Action::DuplicateView => self.duplicate_view(),
+            Action::ViewSource => self.view_source(),
             Action::CloseWorkbenchTile => self.close_workbench_tile(),
             Action::ReopenClosedReading => self.reopen_closed_reading(),
             Action::NewTile => self.open_new_tile(),

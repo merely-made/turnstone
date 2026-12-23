@@ -21,7 +21,7 @@ fn the_address_lines_suggestions_hang_from_the_inline_field() {
         let mut app = App::test_stub();
         app.update(Action::OpenAddress("mere://alpha".to_string()));
         app.update(Action::OmnibarOpen { command: false });
-        app.update(Action::OmnibarChar('a'));
+        app.update(Action::OmnibarInsert("a".into()));
         let mut chrome = ChromeSurfaces::new();
         chrome.sync(&app, &[(0, width, 600.0)]);
         assert!(chrome.runner.state().inline_address, "the line edits in the bar");
@@ -49,7 +49,7 @@ fn the_ime_caret_is_read_from_the_field_that_edits() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://alpha".to_string()));
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('a'));
+    app.update(Action::OmnibarInsert("a".into()));
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 1180.0, 600.0)]);
     let _ = chrome.scene(0, 1180, 600);
@@ -74,7 +74,7 @@ fn resizing_across_address_collapse_keeps_one_editor_and_the_warning() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("http://example.test/plain".into()));
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('a'));
+    app.update(Action::OmnibarInsert("a".into()));
     if cfg!(target_os = "macos") {
         let mut config = app.shell_chrome_config().clone();
         config.titlebar_insets.insert(0, cambium_rootstock::TitlebarInsets {
@@ -141,7 +141,7 @@ fn a_bottom_toolbar_opens_suggestions_inward() {
     config.layout.toolbar_bottom = true;
     app.set_shell_chrome_config(config);
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('a'));
+    app.update(Action::OmnibarInsert("a".into()));
     let mut chrome = ChromeSurfaces::new();
     chrome.sync(&app, &[(0, 420., 500.)]);
     let _ = chrome.scene(0, 420, 500);

@@ -63,7 +63,7 @@ impl App {
                 return vec![Effect::Redraw];
             },
         };
-        let text = self.omnibar.text.clone();
+        let text = self.omnibar.text().to_owned();
         let mut query = self.research_search.query.clone();
         query.mode = if self.research_search.mode == 4 || text.is_empty() {
             QueryMode::Browse
@@ -303,9 +303,8 @@ impl App {
                 refresh = true;
             },
             Command::Input(field) => {
-                state.original_text = self.omnibar.text.clone();
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
+                state.original_text = self.omnibar.text().to_owned();
+                self.omnibar.set_text("");
                 state.view = View::Input(field);
             },
             Command::Submit(value) => {
@@ -313,8 +312,7 @@ impl App {
                     return vec![];
                 };
                 let original = std::mem::take(&mut state.original_text);
-                self.omnibar.text = original;
-                self.omnibar.cursor = self.omnibar.text.len();
+                self.omnibar.set_text(original);
                 if let Some(field) = field.strip_prefix("linked_") {
                     return self.linked_query_input(field, value);
                 }

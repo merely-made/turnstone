@@ -46,7 +46,7 @@ impl App {
         self.open_workbench_document(false)
     }
 
-    pub(super) fn reader_pane_for(&self, source: PaneId) -> Option<PaneId> {
+    pub(crate) fn reader_pane_for(&self, source: PaneId) -> Option<PaneId> {
         let key = self.forme_for_pane(source)?;
         if self.pane_content(source) == Some(&PaneContent::Workbench) {
             return Some(source);
@@ -89,7 +89,7 @@ impl App {
         let mut effects = Vec::new();
         let workbench_pane = self.reader_pane_for(graph_pane);
         let preferred = workbench_pane
-            .map(|pane| self.read_target_for_document(pane, member))
+            .map(|pane| self.page_target_for_document(pane, member))
             .filter(|target| self.live_document(*target) == member)
             .map(|target| target.id());
         let peer = stack

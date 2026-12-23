@@ -38,6 +38,17 @@ pub struct LinkedPage {
     pub(crate) card: Option<crate::focus_card::Target>,
 }
 
+/// "How is this connected to…", asked about the inspected page.
+pub(crate) fn connection_question(
+    app: &App,
+    pane: crate::panes::PaneId,
+) -> Option<crate::connection_answer::Command> {
+    Some(crate::connection_answer::Command::Choose {
+        graph: inspector_graph(app, pane)?,
+        from: inspector_member(app, pane)?,
+    })
+}
+
 pub fn linked_pages(app: &App, pane: crate::panes::PaneId) -> Option<Vec<LinkedPage>> {
     if app.followed_record(pane).is_some() {
         return None;
@@ -213,11 +224,34 @@ fn inspector_sections_for_context(
             ),
         ],
     });
+    if let Some(rows) = member.map(|member| changed_by_rows(app, member))
+        && !rows.is_empty()
+    {
+        sections.push(InspectorSection {
+            title: "Changed by scripts".to_string(),
+            rows,
+        });
+    }
     sections.push(InspectorSection {
         title: "Journal".to_string(),
         rows: journal_rows(app),
     });
     sections
+}
+
+/// The latest saved runs that changed this node, earlier sessions included.
+fn changed_by_rows(app: &App, member: uuid::Uuid) -> Vec<(String, String)> {
+    let node = member.to_string();
+    let mut runs = app
+        .resident_changes
+        .as_ref()
+        .map(|log| log.that_changed(&node))
+        .unwrap_or_default();
+    if let Some(packs) = &app.packs {
+        runs.extend(packs.runs_that_changed(&node));
+    }
+    runs.sort_by_key(|run| std::cmp::Reverse(run.at_unix));
+    runs.into_iter().take(5).map(|run| (run.name, run.digest)).collect()
 }
 
 fn feed_rows(app: &App, member: uuid::Uuid) -> Option<Vec<(String, String)>> {
@@ -336,6 +370,14 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             .and_then(|url| app.mod_parse_detail(n, url))
     }) {
         rows.push(("Mod parser".to_string(), detail));
+    }
+    if let Some((member, address)) = node.and_then(|n| Some((n, app.page_address(n)?))) {
+        let source = match crate::reading_view::source::source_refusal(address) {
+            Some(reason) => format!("unavailable: {reason}"),
+            None if app.node_uses_web_surface(member) => "partial: a separate copy".to_owned(),
+            None => "supported".to_owned(),
+        };
+        rows.push(("Page source".to_string(), source));
     }
     let shared = node.and_then(|n| app.content.cue_report(n)).is_some();
     if shared {

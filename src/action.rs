@@ -115,9 +115,6 @@ pub use action::Action;
 #[path = "action/wb_axis.rs"]
 mod wb_axis;
 pub use wb_axis::WbAxis;
-#[path = "action/caret_move.rs"]
-mod caret_move;
-pub use caret_move::CaretMove;
 #[path = "action/content_control.rs"]
 mod content_control;
 pub use content_control::ContentControl;

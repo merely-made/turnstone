@@ -63,6 +63,28 @@ fn pause_skips_manual_runs_and_resume_is_durable() {
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 
+#[cfg(feature = "lua")]
+#[test]
+fn a_node_a_script_made_leads_back_to_its_checksum_after_a_restart() {
+    let source = "mere.open('mere://made')";
+    let (mut app, member) = installed_app("changes", source);
+    app.update(Action::RunDenizen { member });
+    let events = app.take_events();
+    let made = app
+        .graph_runtimes
+        .graph()
+        .get_node_by_url("mere://made")
+        .unwrap_or_else(|| panic!("{events:?}"))
+        .1
+        .id
+        .to_string();
+    let runs = crate::resident_changes::open(&app.session_dir()).that_changed(&made);
+    assert_eq!(runs.len(), 1);
+    let revision = app.denizens.residents[&member].binding.revision;
+    assert!(revision.matches(source.as_bytes()));
+    assert_eq!(runs[0].digest, crate::resident_admission::revision_text(&revision));
+}
+
 #[test]
 fn uninstall_persists_revocation_and_rebuild_rejects_lagging_binding() {
     let (mut app, member) = installed_app("revoke", "mere.open('mere://revoke')");

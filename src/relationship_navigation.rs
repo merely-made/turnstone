@@ -16,7 +16,7 @@ pub(crate) use incipit::relations::{EDITABLE_RELATIONS, relation_label};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RelationshipSource {
-    graph: GraphId,
+    pub(crate) graph: GraphId,
     runtime: Uuid,
     pub(crate) member: Uuid,
 }

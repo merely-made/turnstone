@@ -96,6 +96,12 @@ pub(super) fn reference(page: &mut TreePage, source: Uuid, member: Uuid) {
         show(page, t);
     }
 }
+/// A page named by the open connection answer.
+pub(super) fn on_route(page: &mut TreePage, member: Uuid) {
+    if let Some(t) = target(page, member, None, None) {
+        show(page, t);
+    }
+}
 fn lower_scope(page: &TreePage) -> Option<Target> {
     let place = super::scope_navigation::place(page)?.down()?;
     let address = place
@@ -435,7 +441,7 @@ pub(super) fn selection_control(page: &TreePage) -> Child {
 pub(super) fn dismiss(page: &mut TreePage) -> bool {
     let had = page.instrument.cards.deck.peek.take().is_some();
     if had {
-        page.shared.dirty.set(true);
+        super::connection::take_focus(page);
     }
     had
 }
@@ -504,7 +510,8 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
     {
         return None;
     }
-    let mut cards = Vec::new();
+    let width = 360.0_f32.min((page.size.0 as f32 - 24.0).max(0.0));
+    let mut cards = Vec::from_iter(super::connection::view(page, width));
     for (index, (t, kept)) in page.instrument.cards.deck.cards().into_iter().enumerate() {
         if !valid(page, &t) {
             continue;
@@ -539,6 +546,8 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
                     .map(|(k, _)| graph.node_display_label(k))
                     .unwrap_or_else(|| "document".into())
             )
+        } else if t.member.is_some_and(|m| super::connection::on_route(page, m)) {
+            "On this route · Document".into()
         } else {
             "Selected object · Document".into()
         };
@@ -650,7 +659,7 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
                 use cambium::FocusCardCommand as C;
                 if command == C::Close {
                     page.instrument.cards.deck.close(&t);
-                    page.shared.dirty.set(true);
+                    super::connection::take_focus(page);
                     return;
                 }
                 if !valid(page, &t)
@@ -694,5 +703,5 @@ pub(super) fn view(page: &TreePage) -> Option<Child> {
         return None;
     }
     Some(Box::new(el("div",cards).attr("class","focus-card-deck workspace-focus-cards")
-        .attr("style",format!("position:absolute;top:48px;right:12px;width:{}px;max-height:{}px;overflow-y:auto;z-index:24;",360.0_f32.min((page.size.0 as f32-24.0).max(0.0)),(page.size.1 as f32-72.0).max(0.0)))))
+        .attr("style",format!("position:absolute;top:48px;right:12px;width:{width}px;max-height:{}px;overflow-y:auto;z-index:24;",(page.size.1 as f32-72.0).max(0.0)))))
 }

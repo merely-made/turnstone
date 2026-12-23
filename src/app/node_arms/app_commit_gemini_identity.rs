@@ -98,7 +98,7 @@ impl App {
         &mut self,
         input: crate::ui::GeminiTrustPrompt,
     ) -> Vec<Effect> {
-        if !self.omnibar.text.trim().eq_ignore_ascii_case("trust") {
+        if !self.omnibar.text().trim().eq_ignore_ascii_case("trust") {
             return vec![Effect::Redraw];
         }
         let current = self

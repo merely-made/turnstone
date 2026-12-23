@@ -1,12 +1,52 @@
 use super::*;
 
 impl Shell {
+    /// Keys for the open connection answer. Escape closes a peek over it first.
+    fn deliver_connection_key(&mut self, key: &WinitKey, peeking: bool) -> bool {
+        use WinitNamedKey as Named;
+        if self.ctrl || self.alt {
+            return false;
+        }
+        match key {
+            WinitKey::Named(Named::Escape) if peeking => return false,
+            WinitKey::Named(Named::Escape) => {
+                self.act(Action::ShowConnection(
+                    crate::connection_answer::Command::Card(
+                        graphshell_host::connection_answer::ConnectionCommand::Done,
+                    ),
+                ));
+                return true;
+            },
+            WinitKey::Named(
+                Named::Tab
+                | Named::Enter
+                | Named::ArrowUp
+                | Named::ArrowDown
+                | Named::ArrowLeft
+                | Named::ArrowRight
+                | Named::Home
+                | Named::End,
+            ) => {},
+            WinitKey::Character(text) if text.as_str() == " " => {},
+            _ => return false,
+        }
+        let Some(event) = self.cambium_key(key) else {
+            return false;
+        };
+        for intent in self.chrome.connection_key(event) {
+            super::super::input::dispatch_primary_chrome_press(self, Some(intent));
+        }
+        self.request_redraw();
+        true
+    }
+
     pub(in super::super) fn on_key_in_window(
         &mut self,
         slot: usize,
         size: (u32, u32),
-        key: &WinitKey,
+        stroke: KeyStroke<'_>,
     ) {
+        let key = stroke.key;
         let peek_keys = slot == 0
             && !self.app.omnibar.open
             && !self.app.user_agent_decision.is_open()
@@ -18,6 +58,12 @@ impl Shell {
                 .peek
                 .as_ref()
                 .is_some_and(|t| self.app.valid_focus_card(t));
+        if slot == 0
+            && self.chrome.connection_has_keys()
+            && self.deliver_connection_key(key, peek_keys)
+        {
+            return;
+        }
         if peek_keys && matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
             self.act(Action::FocusCard(crate::focus_card::Command::DismissPeek));
             return;
@@ -56,6 +102,9 @@ impl Shell {
                 return;
             }
         }
+        if self.app.user_agent_decision.is_open() && self.deliver_clipboard_key(key) {
+            return;
+        }
         if let Some(decision) = self.app.user_agent_decision.active() {
             let request = decision.request();
             let action = match decision {
@@ -90,13 +139,9 @@ impl Shell {
                         WinitKey::Named(WinitNamedKey::Backspace) => {
                             Some(Action::BackspaceAuthentication)
                         },
-                        WinitKey::Character(text) if text.as_str() == " " => {
-                            Some(Action::InsertAuthentication(" ".into()))
-                        },
-                        WinitKey::Character(text) if !self.ctrl && !self.alt => {
-                            Some(Action::InsertAuthentication(text.to_string()))
-                        },
-                        _ => None,
+                        _ => stroke
+                            .typed(self.session_modifiers())
+                            .map(|text| Action::InsertAuthentication(text.to_owned())),
                     }
                 },
             };
@@ -179,6 +224,9 @@ impl Shell {
             }
             return;
         }
+        if self.deliver_clipboard_key(key) {
+            return;
+        }
         if self.app.document_find.open {
             if let Some(event) = self.cambium_key(key) {
                 self.deliver_find_key(event);
@@ -189,7 +237,7 @@ impl Shell {
             self.request_redraw();
             return;
         }
-        if !self.app.omnibar.open && self.deliver_content_key(key) {
+        if !self.app.omnibar.open && self.deliver_content_key(stroke) {
             return;
         }
         if !self.app.omnibar.open
@@ -210,29 +258,24 @@ impl Shell {
             match key {
                 WinitKey::Named(WinitNamedKey::Escape) => Some(Action::OmnibarClose),
                 WinitKey::Named(WinitNamedKey::Enter) => Some(Action::OmnibarCommit),
-                WinitKey::Named(WinitNamedKey::Backspace) => Some(Action::OmnibarBackspace),
                 WinitKey::Named(WinitNamedKey::ArrowUp) => Some(Action::OmnibarMove(-1)),
                 WinitKey::Named(WinitNamedKey::ArrowDown) => Some(Action::OmnibarMove(1)),
-                WinitKey::Named(WinitNamedKey::ArrowLeft) => {
-                    Some(Action::OmnibarCaret(CaretMove::Left))
-                },
-                WinitKey::Named(WinitNamedKey::ArrowRight) => {
-                    Some(Action::OmnibarCaret(CaretMove::Right))
-                },
-                WinitKey::Named(WinitNamedKey::Home) => Some(Action::OmnibarCaret(CaretMove::Home)),
-                WinitKey::Named(WinitNamedKey::End) => Some(Action::OmnibarCaret(CaretMove::End)),
-                WinitKey::Named(WinitNamedKey::Delete) => Some(Action::OmnibarDelete),
-                WinitKey::Character(text) if text.as_str() == " " => Some(Action::OmnibarChar(' ')),
                 WinitKey::Character(s) if self.ctrl && s.eq_ignore_ascii_case("d") => {
                     Some(Action::OmnibarToggleKeepSelected)
                 },
-                WinitKey::Character(s) if !self.ctrl => s.chars().next().map(Action::OmnibarChar),
-                _ => None,
+                _ => stroke
+                    .text_command(self.session_modifiers())
+                    .map(Action::OmnibarEdit),
             }
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Pane(_)) {
             None
         } else if matches!(self.app.focus, crate::surface::FocusTarget::Content { .. }) {
-            matches!(key, WinitKey::Named(WinitNamedKey::Delete))
+            let editing = super::super::window_input::document_accepts_ime(
+                &self.content_sessions.pool,
+                self.app.focus,
+                self.input_window,
+            );
+            (!editing && matches!(key, WinitKey::Named(WinitNamedKey::Delete)))
                 .then_some(Action::DeleteFocusedNode)
         } else {
             canvas_shortcut_action(key, self.ctrl)

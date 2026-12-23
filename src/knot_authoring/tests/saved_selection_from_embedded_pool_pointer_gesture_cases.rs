@@ -368,6 +368,19 @@ fn saved_selection_from_neutral_keyboard_input_keeps_exact_unicode_bytes() {
             false,
         );
     }
+    assert_eq!(session.selected_text().as_deref(), Some("café"));
+    for key in ["c", "x", "v"] {
+        let effect = session.key_input(
+            SessionKey::Character(key.into()),
+            SessionButtonState::Pressed,
+            SessionModifiers {
+                control: true,
+                ..Default::default()
+            },
+            false,
+        );
+        assert_eq!(effect, SessionEffect::Ignored, "the window owns the clipboard");
+    }
     let offer = session.retained_selection().expect("saved selected range");
     assert_eq!((offer.start, offer.end), (16, 21));
     let (export, backing) = session.selected_retained_export(&offer, 1_000_000).unwrap();

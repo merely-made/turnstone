@@ -76,6 +76,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | TearOutTile { .. }
         | WorkbenchActivate(_)
         | DuplicateView
+        | ViewSource
         | CloseWorkbenchTile
         | ReopenClosedReading
         | NewTile
@@ -130,6 +131,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | SearchCapturedPages
         | Catalogue(SiteAction::BrowseSites {..})
         | FocusCard(_)
+        | ShowConnection(_)
         | Scope(_)
         | SelectScopeMere(_)
         | Reading(_)
@@ -143,11 +145,8 @@ pub fn ring_of(action: &Action) -> Ring {
         | OmnibarOpen { .. }
         | OmnibarOpenAt { .. }
         | OmnibarClose
-        | OmnibarChar(_)
         | OmnibarInsert(_)
-        | OmnibarBackspace
-        | OmnibarDelete
-        | OmnibarCaret(_)
+        | OmnibarEdit(_)
         | OmnibarMove(_)
         | OmnibarCommit
         | OmnibarCommitRow(_)
@@ -250,6 +249,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | InstallCommandPack { .. }
         | ReloadCommandPack { .. }
         | UnloadCommandPack { .. }
+        | ForgetCommandPack { .. }
         | SetCommandPackLevel { .. }
         | CopyLocalRendezvous
         | CopyText(_)
@@ -397,6 +397,7 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         },
         "workbench-activate" => Action::WorkbenchActivate(member(payload)?),
         "duplicate-view" => Action::DuplicateView,
+        "view-source" => Action::ViewSource,
         "close-workbench-tile" => Action::CloseWorkbenchTile,
         "reopen-closed-reading" => Action::ReopenClosedReading,
         "new-tile" => Action::NewTile,

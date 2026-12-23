@@ -3,7 +3,7 @@ use crate::web_capture::{
     BatchListener, CaptureInbox, CaptureSummary, HistoryControlSummary, HistoryForgetInput,
     LiveCaptureBatch, announce_batch, announce_capture, apply_capture, apply_history_controls,
     apply_history_request, apply_pages, initial_capture_input, initial_kept_input,
-    listen_for_batches,
+    listen_for_batches, store_changes,
 };
 use cambium::{button, checkbox, el, lens, text_field_typed};
 use graphshell::capture::{BrowserHistoryCapture, HistoryCapturePolicy};
@@ -170,10 +170,7 @@ impl SavedProduct {
                 )
                 .await?;
                 summary.pages = kept_pages;
-                app.host
-                    .persist(now_secs())
-                    .await
-                    .map_err(|error| error.to_string())?;
+                store_changes(&mut app, now_secs()).await?;
                 Ok(summary)
             }
             .await;
@@ -330,10 +327,7 @@ impl SavedProduct {
             let result = if let Some(error) = &summary.error {
                 Err(error.clone())
             } else {
-                app.host
-                    .persist(now_secs())
-                    .await
-                    .map_err(|e| e.to_string())
+                store_changes(&mut app, now_secs()).await
             };
             *summary_slot.borrow_mut() = Some(summary);
             *completed.borrow_mut() = Some((app, None, result));

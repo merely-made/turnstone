@@ -35,6 +35,7 @@ mod denizen;
 mod engine_enablement;
 #[doc(hidden)]
 pub mod engine_pack;
+pub mod connection_answer;
 pub mod focus_card;
 mod forme_context;
 mod map_theme;
@@ -110,6 +111,8 @@ mod old_form;
 mod offline;
 pub(crate) mod outer_frame;
 mod overmap;
+mod page_source;
+mod page_text;
 pub mod pane_binding;
 mod peer_edition;
 mod personae_surface;
@@ -143,6 +146,7 @@ pub mod research_search;
 pub mod research_storage;
 pub mod resident_admission;
 mod resident_graph;
+pub mod resident_changes;
 pub mod resident_runs;
 #[cfg(test)]
 mod resident_runs_tests;

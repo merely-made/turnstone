@@ -10,7 +10,7 @@ fn snapshot_reads_focus_omnibar_and_content_coherently() {
     app.update(Action::OpenAddress("mere://alpha".to_string()));
     app.update(Action::OmnibarOpen { command: true });
     for c in "res".chars() {
-        app.update(Action::OmnibarChar(c));
+        app.update(Action::OmnibarInsert(c.into()));
     }
 
     let snap = snapshot(&app);

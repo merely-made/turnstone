@@ -93,8 +93,8 @@ fn the_omnibar_projects_while_open() {
         "closed omnibar projects nothing"
     );
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('h'));
-    app.update(Action::OmnibarChar('i'));
+    app.update(Action::OmnibarInsert("h".into()));
+    app.update(Action::OmnibarInsert("i".into()));
     let lines = a11y_lines(&app);
     assert!(
         lines.iter().any(|l| l == "textinput: omnibar = hi"),

@@ -168,25 +168,30 @@ fn gather_recent(app: &App) -> Vec<SectionRow> {
 }
 
 fn gather_nodes(app: &App) -> Vec<SectionRow> {
-    let graph = app.graph_runtimes.graph();
-    let mut rows: Vec<(std::time::SystemTime, SectionRow)> = graph
+    newest_node_rows(app.graph_runtimes.graph(), 8)
+}
+
+fn newest_node_rows(graph: &kernel::graph::Graph, limit: usize) -> Vec<SectionRow> {
+    let visited = graph
         .nodes()
-        .map(|(key, node)| {
-            let url = node.url().to_string();
-            (
-                graph
-                    .node_last_visited(key)
-                    .unwrap_or(std::time::SystemTime::UNIX_EPOCH),
-                SectionRow {
-                    id: None,
-                    text: graph.node_display_label(key),
-                    activate: Some(SectionActivate::Open(url)),
-                },
-            )
+        .enumerate()
+        .map(|(place, (key, _))| {
+            let at = graph.node_last_visited(key);
+            let at = at.unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            (std::cmp::Reverse(at), place, key)
         })
         .collect();
-    rows.sort_by(|a, b| b.0.cmp(&a.0));
-    rows.into_iter().take(8).map(|(_, row)| row).collect()
+    crate::session::first_in_order(visited, limit)
+        .into_iter()
+        .filter_map(|(_, _, key)| {
+            let url = graph.get_node(key)?.url().to_string();
+            Some(SectionRow {
+                id: None,
+                text: graph.node_display_label(key),
+                activate: Some(SectionActivate::Open(url)),
+            })
+        })
+        .collect()
 }
 
 fn gather_removed(app: &App) -> Vec<SectionRow> {
@@ -240,6 +245,50 @@ mod tests {
         assert_eq!(by_id("recent").map(|p| p.title), Some("Recent"));
         assert_eq!(by_id("downloads").map(|p| p.title), Some("Downloads"));
         assert!(by_id("nope").is_none());
+    }
+
+    #[test]
+    fn the_newest_pages_keep_their_order_through_ties() {
+        use kernel::graph::apply::{GraphDelta, apply_graph_delta};
+        let mut graph = kernel::graph::Graph::new();
+        for (page, visited) in [3, 0, 5, 5, 0, 9, 3, 1, 5, 0, 7, 3].into_iter().enumerate() {
+            let node_id = uuid::Uuid::from_u128(100 - page as u128);
+            apply_graph_delta(
+                &mut graph,
+                GraphDelta::AddNode {
+                    id: Some(node_id),
+                    url: format!("https://page.test/{page}"),
+                    position: Default::default(),
+                },
+            );
+            apply_graph_delta(
+                &mut graph,
+                GraphDelta::ReplayTouchNodeLastVisitedById {
+                    node_id,
+                    timestamp_ms: visited * 1_000,
+                },
+            );
+        }
+        let page = |url: &str| url.rsplit('/').next().unwrap().parse::<usize>().unwrap();
+        let nodes = |limit| {
+            let rows = newest_node_rows(&graph, limit).into_iter();
+            rows.map(|row| match row.activate {
+                Some(SectionActivate::Open(url)) => page(&url),
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+        };
+        let recent = |limit| {
+            let urls = crate::session::recent_visited_urls(&graph, limit);
+            urls.iter().map(|url| page(url)).collect::<Vec<_>>()
+        };
+
+        assert_eq!(nodes(20), [5, 10, 2, 3, 8, 0, 6, 11, 7, 1, 4, 9]);
+        assert_eq!(nodes(8), nodes(20)[..8]);
+        assert!(nodes(0).is_empty());
+        assert_eq!(recent(20), [5, 10, 8, 3, 2, 11, 6, 0, 7, 9, 4, 1]);
+        assert_eq!(recent(4), recent(20)[..4]);
+        assert!(recent(0).is_empty());
     }
 
     #[test]

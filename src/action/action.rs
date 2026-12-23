@@ -95,6 +95,7 @@ pub enum Action {
     },
     Scope(crate::scope_navigation::ScopeCommand),
     FocusCard(crate::focus_card::Command),
+    ShowConnection(crate::connection_answer::Command),
     SelectScopeMere(crate::panes::SessionId),
     NavBack,
     NavForward,
@@ -233,6 +234,9 @@ pub enum Action {
     UnloadCommandPack {
         id: String,
     },
+    ForgetCommandPack {
+        path: String,
+    },
     SetCommandPackLevel {
         id: String,
         dev: bool,
@@ -258,11 +262,8 @@ pub enum Action {
         link: Option<(uuid::Uuid, String)>,
     },
     OmnibarClose,
-    OmnibarChar(char),
     OmnibarInsert(String),
-    OmnibarBackspace,
-    OmnibarDelete,
-    OmnibarCaret(CaretMove),
+    OmnibarEdit(cambium::TextCommand),
     OmnibarMove(i32),
     OmnibarCommit,
     OmnibarCommitRow(usize),
@@ -385,6 +386,7 @@ pub enum Action {
     RecoverSession(crate::panes::SessionId),
     WorkbenchActivate(uuid::Uuid),
     DuplicateView,
+    ViewSource,
     CloseWorkbenchTile,
     ReopenClosedReading,
     NewTile,

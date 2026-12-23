@@ -18,6 +18,7 @@ impl ChromeSurfaces {
         let state = ChromeState {
             project,
             focus_cards: Vec::new(),
+            connection: Default::default(),
             forme_fields: Default::default(),
             peek_selected: None,
             peek_below: None,
@@ -35,7 +36,8 @@ impl ChromeSurfaces {
             territory: false,
             tools: Vec::new(),
             connections: Vec::new(),
-            documents: Vec::new(),
+            documents: Default::default(),
+            page_count: 0,
             reading_stacks: Vec::new(),
             windows: vec![WindowChrome {
                 primary: true,
@@ -80,6 +82,9 @@ impl ChromeSurfaces {
             card_leaves: sprigging::LeafRegistry::new(),
             card_paint: sprigging::RenderedLeaves::default(),
             menu_opener: None,
+            page_list: Default::default(),
+            connection_keys: false,
+            connection_ring: false,
         }
     }
 

@@ -204,6 +204,177 @@ fn page_progress_keeps_the_request_pending_until_terminal_answer() {
 }
 
 #[test]
+fn a_pending_copy_of_the_source_leaves_the_page_free_to_load() {
+    let node = Uuid::new_v4();
+    let url = "https://example.test/page";
+    let mut pending = PendingFetches::default();
+    pending.note_source(40, url, node, false);
+    assert!(pending.any_in_flight());
+    assert!(!pending.page_in_flight(url, node, url));
+    pending.note_page(41, url, node, url, false);
+    assert!(pending.page_in_flight(url, node, url));
+
+    let mut answer = |request, result| {
+        update_from_fetch(
+            FetchUpdate::Page(fetch::FetchOutcome {
+                request,
+                url: url.into(),
+                result,
+            }),
+            &mut pending,
+        )
+    };
+    let copy = fetch::Fetched::text(Some("text/html".into()), "<p>copy</p>");
+    assert!(matches!(
+        answer(40, Ok(copy)),
+        Some(Update::PageSourceFetched { node: actual, result: Ok(page), .. })
+            if actual == node && page.bytes == b"<p>copy</p>"
+    ));
+    let page = fetch::Fetched::text(Some("text/html".into()), "<p>page</p>");
+    assert!(matches!(
+        answer(41, Ok(page)),
+        Some(Update::PageFetched { node: actual, result: Ok(_), .. }) if actual == node
+    ));
+    assert!(!pending.any_in_flight());
+}
+
+#[test]
+fn pages_and_feeds_are_read_in_the_encoding_they_declare() {
+    let node = Uuid::new_v4();
+    let url = "https://example.test/old";
+    let fetched = |content_type: &str, bytes: &[u8]| fetch::Fetched {
+        content_type: Some(content_type.into()),
+        content_disposition: None,
+        bytes: bytes.to_vec(),
+        body: String::from_utf8_lossy(bytes).into_owned(),
+        http_response: None,
+    };
+    let answer = |pending: &mut PendingFetches, request, fetched| {
+        update_from_fetch(
+            FetchUpdate::Page(fetch::FetchOutcome {
+                request,
+                url: url.into(),
+                result: Ok(fetched),
+            }),
+            pending,
+        )
+    };
+    let mut pending = PendingFetches::default();
+    pending.note_page(50, url, node, url, false);
+    let page = fetched("text/html; charset=iso-8859-1", b"<title>Caf\xe9 \x80</title>");
+    match answer(&mut pending, 50, page) {
+        Some(Update::PageFetched {
+            result: Ok(page), ..
+        }) => {
+            assert_eq!(page.body, "<title>Caf\u{e9} \u{20ac}</title>");
+            assert_eq!(page.bytes, b"<title>Caf\xe9 \x80</title>");
+        },
+        _ => panic!("expected a page"),
+    }
+
+    pending.note_feed(51, url, node, false);
+    let feed = fetched(
+        "application/rss+xml",
+        b"<?xml version=\"1.0\" encoding=\"windows-1251\"?><rss>\xcc\xe8\xf0</rss>",
+    );
+    match answer(&mut pending, 51, feed) {
+        Some(Update::FeedFetched {
+            result: Ok(page), ..
+        }) => assert!(page.body.contains("\u{41c}\u{438}\u{440}"), "{}", page.body),
+        _ => panic!("expected a feed"),
+    }
+}
+
+#[test]
+fn a_feed_and_a_source_name_why_they_could_not_be_fetched() {
+    use fetch::FetchFailure;
+    let node = Uuid::new_v4();
+    let url = "gemini://capsule.test/log";
+    let failures = [
+        (
+            FetchFailure::InputRequired {
+                url: url.into(),
+                prompt: "Password".into(),
+                sensitive: true,
+            },
+            "feed refresh requires sensitive input: Password",
+        ),
+        (
+            FetchFailure::InputRequired {
+                url: url.into(),
+                prompt: "Query".into(),
+                sensitive: false,
+            },
+            "feed refresh requires interactive input: Query",
+        ),
+        (
+            FetchFailure::ClientCertificateRequired {
+                url: url.into(),
+                prompt: "Identity".into(),
+                code: Some(60),
+            },
+            "feed refresh requires a client certificate (60): Identity",
+        ),
+        (
+            FetchFailure::ClientCertificateRequired {
+                url: url.into(),
+                prompt: "Identity".into(),
+                code: None,
+            },
+            "feed refresh requires a client certificate: Identity",
+        ),
+        (
+            FetchFailure::CertificateChanged {
+                url: url.into(),
+                target: "capsule.test:1965".into(),
+                pinned: "11".repeat(32),
+                seen: "22".repeat(32),
+            },
+            "Gemini certificate changed for capsule.test:1965; open the source to review it",
+        ),
+        (FetchFailure::Failed("HTTP 500".into()), "HTTP 500"),
+        (FetchFailure::Cancelled, "cancelled"),
+    ];
+    let mut pending = PendingFetches::default();
+    for (request, (failure, expected)) in (60..).zip(failures) {
+        pending.note_feed(request, url, node, false);
+        let update = update_from_fetch(
+            FetchUpdate::Page(fetch::FetchOutcome {
+                request,
+                url: url.into(),
+                result: Err(failure.clone()),
+            }),
+            &mut pending,
+        );
+        assert!(
+            matches!(
+                &update,
+                Some(Update::FeedFetched { result: Err(error), .. }) if error == expected
+            ),
+            "{expected}"
+        );
+
+        pending.note_source(request, url, node, false);
+        let update = update_from_fetch(
+            FetchUpdate::Page(fetch::FetchOutcome {
+                request,
+                url: url.into(),
+                result: Err(failure.clone()),
+            }),
+            &mut pending,
+        );
+        assert!(
+            matches!(
+                &update,
+                Some(Update::PageSourceFetched { result: Err(error), .. })
+                    if *error == failure.to_string()
+            ),
+            "{failure}"
+        );
+    }
+}
+
+#[test]
 fn superseding_and_stopping_cancel_only_the_named_request() {
     let node = Uuid::new_v4();
     let url = "gemini://capsule.test/slow";

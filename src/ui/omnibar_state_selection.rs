@@ -1,5 +1,7 @@
 use super::*;
 
+const BULLET: char = '\u{2022}';
+
 impl OmnibarState {
     pub fn selection(&self) -> Option<&Suggestion> {
         self.suggestions
@@ -28,95 +30,51 @@ impl OmnibarState {
         }
     }
 
-    pub fn presented_text(&self) -> String {
-        if self.sensitive() {
-            "\u{2022}".repeat(self.text.chars().count())
-        } else {
-            self.text.clone()
+    pub fn holds_lines(&self) -> bool {
+        match &self.mode {
+            OmnibarMode::SmolwebInput(prompt) => !prompt.sensitive,
+            OmnibarMode::SmolwebSubmission(prompt) => prompt.stage == SmolwebSubmissionStage::Body,
+            OmnibarMode::MicronForm(MicronFormPrompt {
+                stage: MicronFormStage::Field(index),
+                form,
+                ..
+            }) => form.fields().get(*index).is_some_and(|field| {
+                matches!(field.kind, nematic::micron::syntax::FieldKind::Text { rows: Some(rows), .. } if rows > 1)
+            }),
+            _ => false,
         }
     }
 
-    pub fn presented_cursor(&self) -> usize {
-        if self.sensitive() {
-            self.text[..self.cursor].chars().count() * '\u{2022}'.len_utf8()
-        } else {
-            self.cursor
-        }
-    }
-
-    pub fn presented_preedit(&self) -> Option<String> {
-        self.preedit.as_ref().map(|preedit| {
-            if self.sensitive() {
-                "\u{2022}".repeat(preedit.chars().count())
-            } else {
-                preedit.clone()
-            }
-        })
-    }
-
-    fn take_selection(&mut self) -> bool {
-        let selected = std::mem::take(&mut self.all_selected) && !self.text.is_empty();
-        if selected {
-            self.text.clear();
-            self.cursor = 0;
-        }
-        selected
-    }
-
-    pub fn insert_str(&mut self, s: &str) {
-        self.take_selection();
-        self.text.insert_str(self.cursor, s);
-        self.cursor += s.len();
-    }
-
-    pub fn backspace(&mut self) -> bool {
-        if self.take_selection() {
-            return true;
-        }
-        match self.text[..self.cursor].char_indices().last() {
-            Some((i, _)) => {
-                self.text.remove(i);
-                self.cursor = i;
-                true
-            },
-            None => false,
-        }
-    }
-
-    pub fn delete_forward(&mut self) -> bool {
-        if self.take_selection() {
-            return true;
-        }
-        if self.cursor < self.text.len() {
-            self.text.remove(self.cursor);
-            true
-        } else {
-            false
-        }
-    }
-
-    pub fn move_caret(&mut self, m: crate::action::CaretMove) {
-        use crate::action::CaretMove;
-        if std::mem::take(&mut self.all_selected) {
-            self.cursor = match m {
-                CaretMove::Home | CaretMove::Left => 0,
-                CaretMove::End | CaretMove::Right => self.text.len(),
-            };
-            return;
-        }
-        self.cursor = match m {
-            CaretMove::Home => 0,
-            CaretMove::End => self.text.len(),
-            CaretMove::Left => self.text[..self.cursor]
-                .char_indices()
-                .last()
-                .map(|(i, _)| i)
-                .unwrap_or(0),
-            CaretMove::Right => self.text[self.cursor..]
-                .chars()
-                .next()
-                .map(|c| self.cursor + c.len_utf8())
-                .unwrap_or(self.cursor),
+    pub fn shown(&self) -> cambium::TextInput {
+        let masked = self.sensitive();
+        let show = |text: &str| match masked {
+            true => BULLET.to_string().repeat(text.chars().count()),
+            false => text.to_owned(),
         };
+        let place = |text: &str, byte: usize| match masked {
+            true => text[..byte].chars().count() * BULLET.len_utf8(),
+            false => byte,
+        };
+        let text = self.text();
+        let mut shown = cambium::TextInput::new(show(text));
+        let held = self.input.caret_selection();
+        let end = |at: cambium::CaretPosition| cambium::CaretPosition {
+            byte: place(text, at.byte),
+            affinity: at.affinity,
+        };
+        shown.set_caret_selection(cambium::CaretSelection {
+            anchor: end(held.anchor),
+            focus: end(held.focus),
+        });
+        if let Some(composition) = self.input.composition() {
+            let typed = composition.text.as_str();
+            shown.set_composition(
+                show(typed),
+                composition
+                    .selection
+                    .map(|(from, to)| (place(typed, from), place(typed, to))),
+            );
+        }
+        shown
     }
 }

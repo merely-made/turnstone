@@ -57,7 +57,7 @@ mod tests;
 
 #[path = "session/recent_visited_urls.rs"]
 mod recent_visited_urls;
-pub(crate) use recent_visited_urls::recent_visited_urls;
+pub(crate) use recent_visited_urls::{first_in_order, recent_visited_urls};
 #[path = "session/copy_session_component.rs"]
 mod copy_session_component;
 pub(crate) use copy_session_component::copy_session_component;

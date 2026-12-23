@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use cambium::projection_table::{ProjectionTable, TableViewers};
+use incipit::roster::RosterRow;
 use sceno::{Frame, Size2, SourceRef, Vec2};
 use scenograph::dataset::{
     ProjectionDataset, ProjectionFieldType, ProjectionOccurrence, ProjectionValue,
@@ -8,37 +9,37 @@ use scenograph::dataset::{
 use scenograph::{Channel, FieldSpec, ProjectionDraft, SourceBinding};
 use scenomise::projection::{CompileIssue, ItemSizes, ProjectionCompiler, TABLE_REALIZATION_ID};
 
-use super::{RosterGraphSource, RosterRow, RosterState, TABLE_TAB};
+use super::{GraphId, RosterGraphSource, RosterState, TABLE_TAB};
 
 #[derive(Default)]
 pub(crate) struct RosterProjection {
-    source: Option<RosterGraphSource>,
-    column_width: u32,
+    opened: Option<(GraphId, u64, u32)>,
     pub(crate) table: Option<ProjectionTable>,
 }
 
 impl<B> RosterState<B> {
     pub(crate) fn sync_projection(&mut self) {
+        let height = self.body_height();
         let projection = &mut self.projection;
-        if projection.source.map(|source| source.id) != self.source.map(|source| source.id) {
+        if projection.opened.map(|(id, ..)| id) != self.source.map(|source| source.id) {
             *projection = RosterProjection::default();
         }
         if self.tabs.selected != TABLE_TAB {
             return;
         }
-        let Some(source) = self.source else {
+        let (Some(source), Some(rows)) = (self.source, &self.rows.nodes) else {
             return;
         };
         let column_width = (self.viewport_w / 2.0).floor().max(1.0) as u32;
-        if projection.source != self.source || projection.column_width != column_width {
+        let opened = Some((source.id, self.rows.generation(), column_width));
+        if projection.opened != opened {
             let sort = projection
                 .table
                 .as_ref()
                 .map(|table| table.draft().reading.sort.clone())
                 .unwrap_or_default();
-            projection.source = self.source;
-            projection.column_width = column_width;
-            projection.table = match open(source, column_width, &self.rows) {
+            projection.opened = opened;
+            projection.table = match open(source, column_width, rows) {
                 Ok(mut table) => {
                     if !sort.is_empty() {
                         table.apply_sort(sort, 0);
@@ -52,7 +53,6 @@ impl<B> RosterState<B> {
             };
         }
         if let Some(table) = &mut projection.table {
-            let height = (self.viewport_h - 110.0 - table.header_height()).max(0.0);
             if table.viewport_height != height {
                 table.viewport_height = height;
                 table.scroll_to(table.scroll);

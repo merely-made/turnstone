@@ -58,6 +58,8 @@ mod resident_graph_arms;
 mod resident_run_tests;
 mod runtime_pool;
 mod saved_source_arms;
+#[cfg(test)]
+pub(crate) mod scale_tests;
 mod scene_arms;
 #[cfg(test)]
 mod scene_tests;
@@ -146,9 +148,12 @@ pub struct App {
     pub removed: Vec<crate::action::RemovedRecord>,
     pub recall: Vec<crate::action::RecallHit>,
     pub recall_query: String,
+    pub(crate) page_search: crate::ui::PageSearch,
     pub pending_install: Option<crate::denizen::PendingInstall>,
     pub denizens: crate::denizen::Denizens,
     pub resident_runs: crate::resident_runs::ResidentRuns,
+    /// Which nodes each script or component changed, in this session's folder.
+    pub(crate) resident_changes: Option<command_packs::RunLog>,
     pub resident_run_error: Option<String>,
     pub resident_run_effect_policy: crate::resident_runs::ExternalEffectPolicy,
     pub resident_run_limits: servitor::RunLimits,

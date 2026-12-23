@@ -145,6 +145,12 @@ impl App {
         };
         let lowering_origin = self.behavior_execution_origin();
         let lowering_started = Instant::now();
+        let changed_by = label.clone();
+        let revision = self
+            .resident_runs
+            .reducer(run_id)
+            .map(|run| crate::resident_admission::revision_text(&run.ticket().binding.revision))
+            .unwrap_or_default();
         let (effects, refused) = self.lower_denizen_actions(run_id, subject, label, actions);
         if self.session_id != captured_session
             || self.behavior_execution_origin() != lowering_origin
@@ -182,6 +188,18 @@ impl App {
             self.events.push(AppEvent::DenizenRefused(
                 "resident action outcome became uncertain".into(),
             ));
+        }
+        let changed = crate::behaviors::changed_nodes(self, before, &subject.to_hex());
+        if !changed.is_empty() {
+            let session = self.session_dir();
+            let log = self
+                .resident_changes
+                .get_or_insert_with(|| crate::resident_changes::open(&session));
+            let run =
+                crate::resident_changes::run(changed_by, subject.to_hex(), revision, changed);
+            if let Err(error) = log.push(run) {
+                tracing::warn!(%error, "a participant's changes were not saved");
+            }
         }
         let wrote = crate::behaviors::entries_since(self, before)
             .iter()
@@ -433,7 +451,7 @@ impl App {
                 self.pending_install = Some(pending);
                 self.omnibar = OmnibarState {
                     open: true,
-                    text: ">".to_string(),
+                    input: cambium::TextInput::new(">"),
                     ..OmnibarState::default()
                 };
                 let target = self.fallback_shell_context();

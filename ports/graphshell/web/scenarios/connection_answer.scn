@@ -1,0 +1,46 @@
+assert snap source == saved graph
+click role:button Panes
+click role:button Graph controls
+click role:button Restore arrangement
+settle 30
+click role:button Panes
+click role:button Graph controls
+click role:button Fit graph
+settle 20
+remember initial
+assert snap connection-state == closed
+click-node https://example.test/i2p-port
+click role:button Read
+wait 120
+click role:button Inspector
+click role:button Document connections
+wait 120
+capture connection_ask
+click role:button How is this connected to…
+wait 120
+assert snap connection-state == choosing
+capture connection_choosing
+click role:button Reference notes
+wait 120
+assert snap connection-state == answered
+click role:button Map
+wait 300
+capture connection_answered
+click role:radio By way of
+wait 120
+settle 20
+capture connection_second_route
+key Tab
+key Tab
+wait 120
+capture connection_focused_page
+key Enter
+wait 120
+capture connection_peek
+key Escape
+wait 120
+key Escape
+wait 120
+assert snap connection-state == closed
+same initial node-count
+capture connection_closed

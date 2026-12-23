@@ -180,7 +180,9 @@ impl DocumentSession<Scene> for KnotDocumentSession {
         if state != SessionButtonState::Pressed {
             return SessionEffect::Ignored;
         }
-        let Some(event) = cambium_key(key, modifiers) else {
+        let Some(event) = cambium_key(key, modifiers)
+            .filter(|event| cambium::clipboard_command_from_key(event).is_none())
+        else {
             return SessionEffect::Ignored;
         };
         let handled = self.dispatch_key(event);
@@ -213,6 +215,12 @@ impl DocumentSession<Scene> for KnotDocumentSession {
 
     fn editable_focus(&self) -> bool {
         self.runner.focus().is_some()
+    }
+
+    fn selected_text(&self) -> Option<String> {
+        let source = self.source_control()?;
+        let text = self.runner.state().editor.input().selected_text();
+        (self.runner.focus() == Some(source) && !text.is_empty()).then(|| text.to_owned())
     }
 
     fn click_at(&mut self, x: f32, y: f32) -> SessionClick {

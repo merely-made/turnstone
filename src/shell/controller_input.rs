@@ -5,12 +5,20 @@ use inker::{
 use winit::event::MouseButton;
 use winit::keyboard::{Key as WinitKey, NamedKey as WinitNamedKey};
 
+use super::keys::KeyStroke;
 use super::{NodeSessions, NodeSurfaces, Shell, content_link_target};
 use crate::action::Action;
 
 impl Shell {
     pub(super) fn controller_drives(&self, node: &uuid::Uuid) -> bool {
-        self.content_sessions.has_document(node)
+        let session = match self.app.focus {
+            crate::surface::FocusTarget::Content {
+                node: focused,
+                appearance,
+            } if focused == *node => self.content_sessions.surface_session(*node, appearance),
+            _ => *node,
+        };
+        self.content_sessions.has_document(&session)
     }
 
     pub(super) fn session_modifiers(&self) -> SessionModifiers {
@@ -53,6 +61,7 @@ impl Shell {
                 | pelt_core::PeltInput::ScrollKey(_)
                 | pelt_core::PeltInput::Session(
                     SessionInput::Key { .. }
+                        | SessionInput::KeyboardText(_)
                         | SessionInput::Text(_)
                         | SessionInput::Ime(_)
                         | SessionInput::FocusMove(_)
@@ -70,39 +79,33 @@ impl Shell {
         if let Some(placement) = self.content_sessions.pool.placement(&appearance) {
             input.to_layout(placement.scale_factor);
         }
-        let node = content.member();
-        let effect = match input {
-            pelt_core::PeltInput::Keyboard(_)
-            | pelt_core::PeltInput::ScrollKey(_)
-            | pelt_core::PeltInput::Session(
-                SessionInput::Key { .. }
-                | SessionInput::Text(_)
-                | SessionInput::Ime(_)
-                | SessionInput::FocusMove(_),
-            ) => super::window_input::focused_input(
+        let effect = if focused {
+            super::window_input::focused_input(
                 &mut self.content_sessions.pool,
                 self.input_window,
                 appearance,
                 input,
-            ),
-            _ => self.content_sessions.pool.input(&appearance, input),
+            )
+        } else {
+            self.content_sessions.pool.input(&appearance, input)
         };
-        let handled = self.apply_content_effect(node, effect);
+        let handled = self.apply_content_effect(content, effect);
         self.sync_ime_allowed();
         Some(handled)
     }
 
     pub(super) fn apply_content_effect(
         &mut self,
-        node: uuid::Uuid,
+        content: super::content_pool::ContentKey,
         effect: pelt_core::PeltHostEffect,
     ) -> bool {
+        let node = content.member();
         if let Some(error) = &effect.error {
             tracing::warn!(%node, %error, "content input failed");
         }
         let mut acted = false;
         if let Some(navigation) = effect.navigation {
-            self.follow_content_link(node, &navigation.request.address, navigation.cause);
+            self.follow_content_link(content, &navigation.request.address, navigation.cause);
             acted = true;
         }
         if let Some(submission) = effect.submission {
@@ -123,16 +126,27 @@ impl Shell {
 
     fn follow_content_link(
         &mut self,
-        node: uuid::Uuid,
+        content: super::content_pool::ContentKey,
         href: &str,
         cause: pelt_core::PeltNavigationCause,
     ) {
+        let node = content.member();
         if self.handle_saved_reader_quote_link(node, href) {
             return;
         }
         let url = content_link_target(&self.app, node, href);
         if super::practice_audio::blocks_content_navigation(&url) {
             tracing::debug!(%node, "content navigation cannot open a native recording practice pane");
+            return;
+        }
+        if self.app.reading.sources.contains(&content.session())
+            && matches!(&cause, pelt_core::PeltNavigationCause::Link { modifiers } if !modifiers.shift)
+        {
+            self.act(Action::FollowContentLink {
+                source: node,
+                url,
+                new_surface: true,
+            });
             return;
         }
         let from_knot = self.content_sessions.session(&node).is_some_and(|session| {
@@ -145,32 +159,69 @@ impl Shell {
         }
     }
 
-    pub(super) fn document_key(&mut self, node: uuid::Uuid, key: &WinitKey) -> Option<bool> {
+    pub(super) fn document_key(
+        &mut self,
+        node: uuid::Uuid,
+        stroke: KeyStroke<'_>,
+    ) -> Option<bool> {
         let modifiers = self.session_modifiers();
-        let Some(session_key) = session_key(key) else {
+        let Some(offer) = page_key(stroke, SessionButtonState::Pressed, modifiers) else {
             return self.controller_drives(&node).then_some(false);
         };
-        let tab = session_key == SessionKey::Tab;
-        let handled = self.document_input(
-            node,
-            SessionInput::Key {
-                key: session_key,
-                state: SessionButtonState::Pressed,
-                modifiers,
-                repeat: false,
-            },
-        )?;
-        if handled || !tab {
-            return Some(handled);
+        offer_page_key(offer, |input| self.document_input(node, input))
+    }
+
+    fn release_document_key(&mut self, stroke: KeyStroke<'_>) {
+        let crate::surface::FocusTarget::Content { node, .. } = self.app.focus else {
+            return;
+        };
+        if super::frame_keys::header_focus_in_window(
+            self.outer_focus.as_ref(),
+            self.input_window,
+            self.app.session_id.as_uuid(),
+        ) {
+            return;
         }
-        self.document_input(
-            node,
-            SessionInput::FocusMove(if self.shift {
-                SessionFocusDirection::Backward
-            } else {
-                SessionFocusDirection::Forward
-            }),
-        )
+        let modifiers = self.session_modifiers();
+        if let Some((key, _)) = page_key(stroke, SessionButtonState::Released, modifiers) {
+            self.document_input(node, key);
+        }
+    }
+}
+
+pub(super) fn page_key(
+    stroke: KeyStroke<'_>,
+    state: SessionButtonState,
+    modifiers: SessionModifiers,
+) -> Option<(SessionInput, Option<SessionInput>)> {
+    let key = session_key(stroke.key)?;
+    let otherwise = match key {
+        _ if state == SessionButtonState::Released => None,
+        SessionKey::Tab if modifiers.shift => {
+            Some(SessionInput::FocusMove(SessionFocusDirection::Backward))
+        },
+        SessionKey::Tab => Some(SessionInput::FocusMove(SessionFocusDirection::Forward)),
+        _ => stroke
+            .typed(modifiers)
+            .map(|text| SessionInput::KeyboardText(text.to_owned())),
+    };
+    let key = SessionInput::Key {
+        key,
+        state,
+        modifiers,
+        repeat: stroke.repeat,
+    };
+    Some((key, otherwise))
+}
+
+pub(super) fn offer_page_key(
+    (key, otherwise): (SessionInput, Option<SessionInput>),
+    mut send: impl FnMut(SessionInput) -> Option<bool>,
+) -> Option<bool> {
+    let handled = send(key)?;
+    match otherwise {
+        Some(input) if !handled => send(input),
+        _ => Some(handled),
     }
 }
 
@@ -397,9 +448,8 @@ impl Shell {
     pub(super) fn deliver_window_key(
         &mut self,
         window: u64,
-        key: &WinitKey,
+        stroke: KeyStroke<'_>,
         pressed: bool,
-        text: Option<&str>,
     ) {
         let host_editor = self.app.omnibar.open
             || self.app.user_agent_decision.is_open()
@@ -411,7 +461,11 @@ impl Shell {
             return;
         }
         self.input_window = window;
-        if !self.deliver_surface_key(key, pressed, text) && pressed {
+        let taken = self.deliver_surface_key(stroke.key, pressed, stroke.text);
+        if !taken && !pressed && !host_editor {
+            self.release_document_key(stroke);
+        }
+        if !taken && pressed {
             let size = if window == 0 {
                 (self.width, self.height)
             } else {
@@ -421,7 +475,7 @@ impl Shell {
                     .map(|lens| (lens.width, lens.height))
                     .unwrap_or((1, 1))
             };
-            self.on_key_in_window(window as usize, size, key);
+            self.on_key_in_window(window as usize, size, stroke);
         }
         if self.focus_in_window(window, self.app.focus) {
             self.window_focus.insert(window, self.app.focus);

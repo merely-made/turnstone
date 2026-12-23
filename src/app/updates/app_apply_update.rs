@@ -45,6 +45,9 @@ impl App {
             Update::ResearchSearchFinished { request, result } => {
                 self.research_search_finished(request, result.map_err(|e| e.to_string()))
             },
+            Update::PageSourceFetched { node, url, result } => {
+                self.source_fetched(node, &url, result)
+            },
             Update::SavedSourcesLoaded { .. }
             | Update::SavedSourceRead { .. }
             | Update::FeedFetched { .. }
@@ -88,6 +91,7 @@ impl App {
             | Update::PlaceOpened { .. } => self.update_place_invited(update),
         };
         self.sync_research_context();
+        self.refresh_connection();
         validity_effects.extend(self.invalidate_research_search());
         validity_effects.extend(self.invalidate_research_clip_readers());
         validity_effects.append(&mut effects);

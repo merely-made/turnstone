@@ -47,6 +47,7 @@ impl StoredEncounters {
         held: Option<Self>,
         host: &MereHost<B>,
         store: &B,
+        rest: &impl AsyncFn(),
     ) -> Result<Self, CaptureError> {
         if let Some(held) = held.filter(|held| held.key == base_key(host)) {
             let head = store.get(&head_key(&held.key)).await.map_err(store_error)?;
@@ -54,12 +55,13 @@ impl StoredEncounters {
                 return Ok(held);
             }
         }
-        Self::load(host, store).await
+        Self::load(host, store, rest).await
     }
 
     pub(super) async fn load<B: Backend>(
         host: &MereHost<B>,
         store: &B,
+        rest: &impl AsyncFn(),
     ) -> Result<Self, CaptureError> {
         let key = base_key(host);
         for _ in 0..LOAD_ATTEMPTS {
@@ -80,7 +82,7 @@ impl StoredEncounters {
                 continue;
             }
             return Ok(Self {
-                live: replay(stored)?,
+                live: replay(stored, rest).await?,
                 key,
                 head,
                 span,
@@ -147,7 +149,10 @@ impl StoredEncounters {
     }
 }
 
-fn replay(stored: Vec<Option<Vec<u8>>>) -> Result<BrowserEncounters, CaptureError> {
+async fn replay(
+    stored: Vec<Option<Vec<u8>>>,
+    rest: &impl AsyncFn(),
+) -> Result<BrowserEncounters, CaptureError> {
     let mut stored = stored.into_iter();
     let ledger: BrowserEncounterLedger = stored
         .next()
@@ -160,6 +165,7 @@ fn replay(stored: Vec<Option<Vec<u8>>>) -> Result<BrowserEncounters, CaptureErro
     ledger.validate().map_err(invalid)?;
     let mut live = BrowserEncounters::from_ledger(ledger);
     for bytes in stored {
+        rest().await;
         let bytes = bytes.ok_or_else(|| invalid("a stored browser encounter batch is missing"))?;
         let batch: Vec<BrowserEncounter> = serde_json::from_slice(&bytes).map_err(invalid)?;
         for encounter in batch {

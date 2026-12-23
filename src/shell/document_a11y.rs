@@ -336,7 +336,10 @@ impl super::Shell {
                 appearance: route.placement.id,
             };
         }
-        self.apply_content_effect(route.key, effect);
+        let content = self
+            .content_sessions
+            .surface_key(route.key, route.placement.id);
+        self.apply_content_effect(content, effect);
         handled
     }
 }

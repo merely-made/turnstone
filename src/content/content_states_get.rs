@@ -314,6 +314,7 @@ impl ContentStates {
 
     pub(crate) fn clear_source_documents(&mut self) {
         self.peer_assets.clear();
+        self.source_copies.clear();
         for load in self.loads.values_mut() {
             load.clear();
         }
@@ -369,6 +370,7 @@ impl ContentStates {
     pub fn forget_node(&mut self, node: Uuid) {
         self.source_admissions.remove(&node);
         self.note_closed(node);
+        self.source_copies.remove(&node);
         self.loads.remove(&node);
         self.peer_assets.remove(&node);
     }

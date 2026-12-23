@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn replay_retained_page_scale(
+pub(in super::super) fn replay_retained_page_scale(
     app: &mut crate::app::App,
     node: uuid::Uuid,
     session: &mut dyn inker::DocumentSession<netrender::Scene>,

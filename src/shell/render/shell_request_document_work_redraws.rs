@@ -74,6 +74,18 @@ impl Shell {
         }
     }
 
+    pub(in super::super) fn surface_resized(&mut self, size: winit::dpi::PhysicalSize<u32>) {
+        self.width = size.width.max(1);
+        self.height = size.height.max(1);
+        if let Some(host) = self.host.as_mut() {
+            host.resize(self.width, self.height);
+        }
+        self.app.graph_runtimes.resize(self.width, self.height);
+        self.app.viewport = (self.width as f32, self.height as f32);
+        self.app.reflow_omnibar();
+        self.request_redraw();
+    }
+
     pub(in super::super) fn request_redraw(&self) {
         self.native_frames.invalidate();
         if let Some(window) = self.window.as_ref() {

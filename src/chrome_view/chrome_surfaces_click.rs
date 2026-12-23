@@ -131,6 +131,7 @@ impl ChromeSurfaces {
             layout.set_scale(scale);
             layout.hit_test(&dom, root, &sheet, w, h, x, y)
         };
+        self.give_connection_keys(hit.filter(|_| slot == 0));
         let had_menu = slot == 0 && self.runner.state().menu.is_some();
         let mut intents = match hit {
             Some(node) => self
@@ -181,7 +182,13 @@ impl ChromeSurfaces {
             return crate::ui::ElementScroll::Outside;
         };
         layout.set_scale(scale);
-        let scroller = if self.runner.state().menu.is_some() { "chrome-menu" } else { "omni-research-scroll" };
+        let scroller = if self.runner.state().menu.is_some() {
+            "chrome-menu"
+        } else if context_cards_visible(self.runner.state()) {
+            "chrome-focus-cards"
+        } else {
+            "omni-research-scroll"
+        };
         let Some(owner) = dom
             .all_with_class(root, scroller)
             .into_iter()

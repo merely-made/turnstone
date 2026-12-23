@@ -124,6 +124,8 @@ web-sys = { version = "0.3", features = [
     "MessagePort",
     "Location",
     "MouseEvent",
+    "MutationObserver",
+    "MutationObserverInit",
     "Navigator",
     "Node",
     "PointerEvent",
@@ -160,6 +162,11 @@ codegen-units = 1
 inherits = "release"
 opt-level = "z"
 lto = "fat"
+
+[profile.viewer.package.netrender-sparse]
+opt-level = 2
+[profile.viewer.package.fearless_simd]
+opt-level = 2
 
 [profile.dev.package.rapier2d]
 opt-level = 3

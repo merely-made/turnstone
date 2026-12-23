@@ -14,6 +14,52 @@ fn hest_keyboard_command_reaches_the_reducer_and_reports_model_completion() {
 }
 
 #[test]
+fn a_key_press_types_its_own_text_or_edits_the_line() {
+    use cambium::{CaretMove, TextCommand};
+    let held = |shift, control, alt, meta| inker::SessionModifiers {
+        shift,
+        control,
+        alt,
+        meta,
+    };
+    let none = held(false, false, false, false);
+    let control = held(false, true, false, false);
+    let letter = WinitKey::Character("e".into());
+
+    let accented = KeyStroke {
+        text: Some("é"),
+        ..KeyStroke::new(&letter)
+    };
+    assert_eq!(accented.typed(none), Some("é"), "a dead key's text wins over its key");
+    assert_eq!(KeyStroke::new(&letter).typed(none), Some("e"));
+    assert_eq!(KeyStroke::new(&letter).typed(control), None);
+    assert_eq!(KeyStroke::new(&letter).typed(held(false, false, false, true)), None);
+    let option = KeyStroke::new(&letter).typed(held(false, false, true, false));
+    assert_eq!(option.is_some(), cfg!(target_os = "macos"));
+    let control_text = KeyStroke {
+        text: Some("\u{5}"),
+        ..KeyStroke::new(&letter)
+    };
+    assert_eq!(control_text.typed(none), None);
+
+    let command = |key: WinitKey, modifiers| KeyStroke::new(&key).text_command(modifiers);
+    let step = |movement, extend| Some(TextCommand::Move { movement, extend });
+    let all = WinitKey::Character("a".into());
+    let undo = WinitKey::Character("z".into());
+    assert_eq!(command(letter.clone(), none), Some(TextCommand::Insert("e".into())));
+    assert_eq!(command(all, control), Some(TextCommand::SelectAll));
+    assert_eq!(command(undo, control), Some(TextCommand::Undo));
+    let named = WinitKey::Named;
+    assert_eq!(command(named(WinitNamedKey::Backspace), none), Some(TextCommand::Backspace));
+    assert_eq!(command(named(WinitNamedKey::Backspace), control), Some(TextCommand::DeleteWordLeft));
+    assert_eq!(command(named(WinitNamedKey::Home), none), step(CaretMove::BufferHome, false));
+    assert_eq!(
+        command(named(WinitNamedKey::ArrowLeft), held(true, false, false, false)),
+        step(CaretMove::GraphemeLeft, true)
+    );
+}
+
+#[test]
 fn content_scroll_keys_map_page_navigation() {
     let named = |n| WinitKey::Named(n);
     assert_eq!(
@@ -99,6 +145,7 @@ fn browser_chords_bind_the_conventional_keys() {
         ("d", Keep),
         ("h", Trail),
         ("j", Downloads),
+        ("u", ViewSource),
         ("T", NewTile),
     ] {
         assert_eq!(ctrl(value), Some(chord), "ctrl+{value}");

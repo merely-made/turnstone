@@ -1,6 +1,7 @@
 use super::*;
 
 pub fn snapshot(app: &App) -> Snapshot {
+    let layout = app.graph_runtimes.layout_stats_without_stretch();
     let focused = app.graph_runtimes.focused_member().and_then(|member| {
         let url = app.graph_runtimes.focused_url()?.to_string();
         let caption = crate::app::focused_caption(&app.graph_runtimes)?;
@@ -119,6 +120,7 @@ pub fn snapshot(app: &App) -> Snapshot {
     {
         surfaces.push("chrome".to_string());
     }
+    let omnibar = app.omnibar.shown();
     Snapshot {
         source_captures: {
             let mut captures: Vec<_> = app.source_captures.values()
@@ -142,8 +144,8 @@ pub fn snapshot(app: &App) -> Snapshot {
         focused,
         omnibar: OmnibarView {
             open: app.omnibar.open,
-            text: app.omnibar.presented_text(),
-            cursor: app.omnibar.presented_cursor(),
+            text: omnibar.text().to_owned(),
+            cursor: omnibar.caret_position().byte,
             selected: app.omnibar.selected,
             suggestions: app
                 .omnibar
@@ -215,10 +217,10 @@ pub fn snapshot(app: &App) -> Snapshot {
             }
         }),
         content,
-        node_count: app.graph_runtimes.graph().nodes().count(),
-        physics_energy: app.graph_runtimes.layout_stats().energy,
+        node_count: app.graph_runtimes.graph().node_count(),
+        physics_energy: layout.energy,
         physics_paused: app.graph_runtimes.physics_paused(),
-        layout_overlaps: app.graph_runtimes.layout_stats().overlaps,
+        layout_overlaps: layout.overlaps,
         feed_subscriptions: app.feeds.len(),
         feed_unread: app.feeds.unread_count(),
         graph_visible: app.graph_runtimes.graph_visible(),

@@ -96,6 +96,7 @@ impl App {
         }
         self.resident_runs =
             crate::resident_runs::ResidentRuns::with_limits(self.resident_run_storage_limits);
+        self.resident_changes = Some(crate::resident_changes::open(&sdir));
         self.resident_run_error = None;
         match crate::resident_runs::load_or_empty_with_limits(
             &sdir,

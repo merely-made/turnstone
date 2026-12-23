@@ -47,11 +47,15 @@ impl Shell {
             }
             return true;
         }
-        let crate::surface::FocusTarget::Content { node, .. } = self.app.focus else {
+        let crate::surface::FocusTarget::Content { node, appearance } = self.app.focus else {
             return false;
         };
-        if !self.content_sessions.has_surface(&node) {
-            return false;
+        let session = self.content_sessions.surface_session(node, appearance);
+        if !self.content_sessions.has_surface(&session) {
+            return text.chars().all(|character| {
+                let key = WinitKey::Character(character.to_string().into());
+                self.document_key(node, KeyStroke::new(&key)) == Some(true)
+            });
         }
         for character in text.chars() {
             let text = character.to_string();
@@ -107,7 +111,8 @@ impl Shell {
         if matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
             return false;
         }
-        if !self.content_sessions.has_surface(&node) {
+        let session = self.content_sessions.surface_session(node, appearance);
+        if !self.content_sessions.has_surface(&session) {
             return false;
         }
         let key_code = windows_virtual_key(key);
@@ -135,13 +140,14 @@ impl Shell {
         ) {
             return true;
         }
-        let crate::surface::FocusTarget::Content { node, .. } = self.app.focus else {
+        let crate::surface::FocusTarget::Content { node, appearance } = self.app.focus else {
             return false;
         };
         let Some(event) = super::super::controller_input::session_ime(ime) else {
             return false;
         };
-        if self.content_sessions.has_surface(&node) {
+        let session = self.content_sessions.surface_session(node, appearance);
+        if self.content_sessions.has_surface(&session) {
             return self.content_sessions.deliver_hosted_ime(
                 self.app.focus,
                 self.input_window,
@@ -266,23 +272,28 @@ impl Shell {
                 && cambium_winit::ime_event_from_winit(ime)
                     .is_some_and(|event| self.deliver_inline_event(pane_id, event));
         }
+        let Some(event) = cambium_winit::ime_event_from_winit(ime) else {
+            return false;
+        };
+        if let Some(pane) = self.renderers.settings.get_mut(&pane_id) {
+            pane.key(event);
+            return true;
+        }
         self.renderers
             .contributed
             .get_mut(pane_id)
             .is_some_and(|pane| {
-                let Some(event) = cambium_winit::ime_event_from_winit(ime) else {
-                    return false;
-                };
                 pane.key(event);
                 true
             })
     }
 
-    pub(in super::super) fn deliver_content_key(&mut self, key: &WinitKey) -> bool {
+    pub(in super::super) fn deliver_content_key(&mut self, stroke: KeyStroke<'_>) -> bool {
+        let key = stroke.key;
         let crate::surface::FocusTarget::Content { node, appearance } = self.app.focus else {
             return false;
         };
-        if self.document_key(node, key) == Some(true) {
+        if self.document_key(node, stroke) == Some(true) {
             return true;
         }
         if matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {

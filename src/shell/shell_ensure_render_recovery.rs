@@ -192,8 +192,8 @@ impl Shell {
         };
         if let Some(loss) = owner.status().loss().cloned() {
             self.cancel_native_frames("render device generation lost");
-            #[cfg(feature = "canvas-gpu")]
-            self.unbind_physics_device();
+            #[cfg(feature = "canvas-gpu-nodes")]
+            self.unbind_map_devices();
             self.cue_frames.clear();
             let mut can_replace = true;
             #[cfg(feature = "scripted-webgl")]
@@ -282,8 +282,8 @@ impl Shell {
                             return false;
                         }
                         self.host = Some(host);
-                        #[cfg(feature = "canvas-gpu")]
-                        self.bind_physics_device();
+                        #[cfg(feature = "canvas-gpu-nodes")]
+                        self.bind_map_devices();
                         window.request_redraw();
                     },
                     Err(error) => {

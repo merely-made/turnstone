@@ -5,7 +5,7 @@ fn recall_never_outranks_the_typed_address() {
     let mut app = App::test_stub();
     app.update(Action::OmnibarOpen { command: false });
     for c in "rust-lang.org".chars() {
-        app.update(Action::OmnibarChar(c));
+        app.update(Action::OmnibarInsert(c.into()));
     }
     app.apply_update(Update::RecallHits {
         query: "rust-lang.org".to_string(),
@@ -32,9 +32,9 @@ fn recall_never_outranks_the_typed_address() {
 fn superseded_recall_answers_drop() {
     let mut app = App::test_stub();
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('r'));
-    app.update(Action::OmnibarChar('s'));
-    app.update(Action::OmnibarChar('t'));
+    app.update(Action::OmnibarInsert("r".into()));
+    app.update(Action::OmnibarInsert("s".into()));
+    app.update(Action::OmnibarInsert("t".into()));
 
     app.apply_update(Update::RecallHits {
         query: "rs".to_string(),
@@ -57,7 +57,7 @@ fn superseded_recall_answers_drop() {
 fn recall_keeps_a_footing_inside_the_row_budget() {
     let mut state = crate::ui::OmnibarState {
         open: true,
-        text: "node".to_string(),
+        input: cambium::TextInput::new("node"),
         ..crate::ui::OmnibarState::default()
     };
     let mut canvas = cartography::canvas::Canvas::new();
@@ -72,7 +72,14 @@ fn recall_keeps_a_footing_inside_the_row_budget() {
         })
         .collect();
 
-    crate::ui::recompute_suggestions_with_limit(&mut state, &canvas, &[], &recall, 7);
+    crate::ui::recompute_suggestions_with_limit(
+        &mut state,
+        &canvas,
+        &mut crate::ui::PageSearch::default(),
+        &[],
+        &recall,
+        7,
+    );
 
     assert!(state.suggestions.len() <= 7, "the configured budget holds");
     let recalled = state
@@ -98,7 +105,7 @@ fn recall_keeps_a_footing_inside_the_row_budget() {
 fn the_actions_lane_and_short_needles_never_recall() {
     let mut app = App::test_stub();
     app.update(Action::OmnibarOpen { command: true });
-    let effects = app.update(Action::OmnibarChar('f'));
+    let effects = app.update(Action::OmnibarInsert("f".into()));
     assert!(
         !effects
             .iter()
@@ -108,8 +115,8 @@ fn the_actions_lane_and_short_needles_never_recall() {
 
     app.update(Action::OmnibarClose);
     app.update(Action::OmnibarOpen { command: false });
-    app.update(Action::OmnibarChar('a'));
-    app.update(Action::OmnibarChar('b'));
+    app.update(Action::OmnibarInsert("a".into()));
+    app.update(Action::OmnibarInsert("b".into()));
     app.apply_update(Update::RecallHits {
         query: "ab".to_string(),
         hits: vec![crate::action::RecallHit {
@@ -122,7 +129,7 @@ fn the_actions_lane_and_short_needles_never_recall() {
         !app.recall.is_empty(),
         "hits cached for the two-char needle"
     );
-    app.update(Action::OmnibarBackspace);
+    app.update(Action::OmnibarEdit(cambium::TextCommand::Backspace));
     assert!(
         app.recall.is_empty(),
         "narrowing below the floor drops the pages the line is no longer about"

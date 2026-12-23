@@ -29,6 +29,9 @@ pub const APP_SCOPE_ROOT: &str = "app";
 #[path = "behaviors/tests.rs"]
 mod tests;
 
+#[path = "behaviors/changed_nodes.rs"]
+mod changed_nodes;
+pub use changed_nodes::changed_nodes;
 #[path = "behaviors/touched_ids.rs"]
 mod touched_ids;
 #[path = "behaviors/trigger_context_is_empty.rs"]

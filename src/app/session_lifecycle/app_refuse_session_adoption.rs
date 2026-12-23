@@ -22,6 +22,7 @@ impl App {
         self.content = ContentStates::default();
         self.removed.clear();
         self.resident_runs = Default::default();
+        self.resident_changes = None;
         self.resident_run_error = Some(error.clone());
         self.events.push(AppEvent::SessionLoadRefused { error });
         self.graph_runtimes.suspend_recording(graph);

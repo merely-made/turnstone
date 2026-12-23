@@ -1,4 +1,5 @@
 use super::*;
+use super::super::live_views::{has_showing, tile_has_showing};
 
 pub(super) fn lens_content_plan_with_rects(
     app: &crate::app::App,
@@ -62,7 +63,7 @@ pub(super) fn lens_content_plan_with_rects(
             if matches!(content, PaneContent::Orrery) {
                 (SurfaceKind::Graph(*id), *rect)
             } else if let PaneContent::Tile(m) = content
-                && contents.contains_key(&m)
+                && tile_has_showing(app, contents, *id, m)
             {
                 (SurfaceKind::Content(m), *rect)
             } else {
@@ -99,8 +100,8 @@ pub(super) fn lens_content_plan_with_rects(
                 .cells
                 .iter()
                 .filter_map(|c| {
-                    let m = app.read_target(pane, c.active_member()?).member;
-                    contents.contains_key(&m).then(|| (m, c.body()))
+                    let target = app.read_target(pane, c.active_member()?);
+                    has_showing(app, contents, target).then(|| (target.member, c.body()))
                 })
                 .collect()
         })
@@ -115,11 +116,11 @@ pub(super) fn lens_content_plan_with_rects(
             crate::workbench_tiling::place_reading_workbench(app, pane, geom.as_ref(), rect).cells
         {
             if let Some(view) = cell.active_member()
-                && let node = app.read_target(pane, view).member
-                && contents.contains_key(&node)
+                && let target = app.read_target(pane, view)
+                && has_showing(app, contents, target)
             {
                 appearance_roles.push((
-                    node,
+                    target.member,
                     crate::surface::appearance::workbench_appearance_role(pane, view),
                     cell.body(),
                 ));
@@ -128,7 +129,7 @@ pub(super) fn lens_content_plan_with_rects(
     }
     appearance_roles.extend(pane_rects.iter().filter_map(|(pane, rect)| {
         match lens_pane_content(app, ordinal, *pane) {
-            Some(PaneContent::Tile(node)) if contents.contains_key(&node) => {
+            Some(PaneContent::Tile(node)) if tile_has_showing(app, contents, *pane, node) => {
                 Some((node, 0x1000_0000_0000_0000 | pane.0, *rect))
             },
             _ => None,
@@ -137,7 +138,7 @@ pub(super) fn lens_content_plan_with_rects(
     appearance_roles.extend(
         float_rects.iter().filter_map(|(pane, rect)| {
             match lens_pane_content(app, ordinal, *pane) {
-                Some(PaneContent::Tile(node)) if contents.contains_key(&node) => {
+                Some(PaneContent::Tile(node)) if tile_has_showing(app, contents, *pane, node) => {
                     Some((node, 0x1000_0000_0000_0000 | pane.0, *rect))
                 },
                 _ => None,
@@ -158,7 +159,7 @@ pub(super) fn lens_content_plan_with_rects(
         }
         let kind = match &content {
             PaneContent::Orrery => SurfaceKind::Graph(id),
-            PaneContent::Tile(member) if contents.contains_key(member) => {
+            PaneContent::Tile(member) if tile_has_showing(app, contents, id, *member) => {
                 SurfaceKind::Content(*member)
             },
             _ => SurfaceKind::Pane(id),
@@ -176,9 +177,10 @@ pub(super) fn lens_content_plan_with_rects(
                 crate::workbench_tiling::place_reading_workbench(app, id, geom.as_ref(), rect).cells
             {
                 if let Some(view) = cell.active_member()
-                    && let node = app.read_target(id, view).member
-                    && contents.contains_key(&node)
+                    && let target = app.read_target(id, view)
+                    && has_showing(app, contents, target)
                 {
+                    let node = target.member;
                     let body = cell.body();
                     appearance_roles.push((
                         node,

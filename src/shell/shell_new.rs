@@ -216,6 +216,9 @@ impl Shell {
         content_engines.register(Box::new(crate::mod_parser::ModParserEngine::new(
             app.mods.clone(),
         )));
+        content_engines.register(Box::new(crate::page_source::SourceSessionEngine(
+            app.project.source_view(),
+        )));
         let route_policy = standard_route_policy();
         #[cfg(feature = "scripted-webgl")]
         let route_policy = {
@@ -280,12 +283,7 @@ impl Shell {
             Err(error) => tracing::warn!(%error, "Knot authoring is unavailable"),
         }
 
-        let clipboard = genet_clipboard::SystemClipboard::new()
-            .map(|clipboard| Box::new(clipboard) as Box<dyn genet_clipboard::TextClipboard>)
-            .map_err(|error| {
-                tracing::warn!(%error, "the system clipboard is unavailable");
-                error.to_string()
-            });
+        let clipboard = super::clipboard::open_clipboard();
 
         let mut surface_providers = crate::contributed_surface::SurfaceProviderRegistry::new();
         let open_guest = visit.is_some();
@@ -444,7 +442,7 @@ impl Shell {
             pending_capture_readback: None,
             pending_native_diagnostics: Vec::new(),
             main_receipt: Default::default(),
-            #[cfg(feature = "canvas-gpu")]
+            #[cfg(feature = "canvas-gpu-nodes")]
             staged_node_textures: Default::default(),
             pending_lens_capture: None,
             pending_lens_capture_window: None,

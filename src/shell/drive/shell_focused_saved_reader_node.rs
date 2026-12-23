@@ -226,7 +226,7 @@ impl Shell {
                     .map(|lens| (lens.width, lens.height))
                     .unwrap()
             };
-            self.on_key_in_window(window, size, &winit_key);
+            self.on_key_in_window(window, size, super::super::keys::KeyStroke::new(&winit_key));
         }
         self.ctrl = previous_ctrl;
         self.meta = previous_meta;

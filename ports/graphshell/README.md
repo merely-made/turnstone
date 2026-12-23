@@ -286,6 +286,18 @@ remembered IDs must cover the open tiles, and split depth cannot exceed 127.
 Inspect the project before using a smaller limit with an existing session.
 A layout over the limit must be preserved, not truncated.
 
+**Page source.** The native app reads three more settings in the same place
+for its source viewer:
+
+```toml
+"source.shown_kib" = "4096"
+"source.coloured_kib" = "1024"
+"source.wrap" = "true"
+```
+
+The first two limit how much of a page's source is shown, and how much of it is
+coloured. Both must be positive.
+
 **Embedding preferences.** Pass an optional saved JSON object to
 `Application::load_pane_minimums` before mounting. Its keys are pane IDs
 such as `turnstone.graph`; its values are strings such as `320x180`.

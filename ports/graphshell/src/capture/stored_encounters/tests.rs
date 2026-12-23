@@ -67,6 +67,25 @@ fn page(number: u64) -> BrowserVisit {
 }
 
 #[test]
+fn reading_the_saved_visits_rests_before_each_batch() {
+    pollster::block_on(async {
+        let mut bench = Bench::new().await;
+        for number in 0..4 {
+            bench.save(vec![page(number)]).await;
+        }
+        let rests = std::cell::Cell::new(0);
+        let read = StoredEncounters::load(&bench.host, &bench.store, &async || {
+            rests.set(rests.get() + 1);
+        })
+        .await
+        .unwrap();
+        assert_eq!(rests.get(), 4);
+        let read = serde_json::to_vec(&read.live.to_ledger()).unwrap();
+        assert_eq!(read, bench.held());
+    });
+}
+
+#[test]
 fn each_save_adds_one_batch_and_reopening_gives_the_same_record() {
     pollster::block_on(async {
         let mut bench = Bench::new().await;

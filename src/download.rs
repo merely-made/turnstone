@@ -6,6 +6,7 @@ use std::sync::mpsc::Receiver;
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
 
 use crate::action::{FetchedPage, StoredDownload, Update};
+use crate::page_text;
 
 pub(crate) const REPRESENTATIONS_FILE: &str = "representations.redb";
 
@@ -66,42 +67,34 @@ pub(crate) fn page_disposition(fetched: &FetchedPage, base: Option<&str>) -> Pag
     let Some(content_type) = fetched.content_type.as_deref() else {
         return PageDisposition::Document;
     };
-    let media = content_type
-        .split(';')
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
-    if media.starts_with("text/")
-        || media == "application/xml"
-        || media.ends_with("+xml")
-        || media == "application/gopher-menu"
-    {
+    let media = page_text::media_type(Some(content_type));
+    let text = !media.is_empty() && page_text::is_text(&media);
+    if text && (!page_text::is_json(&media) || media.starts_with("text/")) {
         return PageDisposition::Document;
     }
     let reading = turnstone_ontology::inline_reading(Some(&media), &fetched.bytes, base);
-    if reading.is_empty() {
-        PageDisposition::Download
-    } else {
+    if !reading.is_empty() {
         PageDisposition::Linked(reading)
+    } else if text {
+        PageDisposition::Document
+    } else {
+        PageDisposition::Download
     }
 }
 
 pub(crate) fn suggested_filename(url: &str, content_disposition: Option<&str>) -> String {
     content_disposition
         .and_then(disposition_filename)
-        .or_else(|| {
-            url::Url::parse(url).ok().and_then(|parsed| {
-                parsed
-                    .path_segments()
-                    .and_then(|mut segments| segments.next_back())
-                    .filter(|segment| !segment.is_empty())
-                    .map(percent_decode)
-            })
-        })
+        .or_else(|| address_filename(url))
         .map(|name| safe_filename(&name))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "download".to_string())
+}
+
+pub(crate) fn address_filename(address: &str) -> Option<String> {
+    let address = url::Url::parse(address).ok()?;
+    let last = address.path_segments()?.next_back()?;
+    (!last.is_empty()).then(|| percent_decode(last))
 }
 
 fn disposition_filename(value: &str) -> Option<String> {
@@ -279,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn ontology_notes_are_inline_while_attachments_and_unrelated_json_stay_downloads() {
+    fn ontology_notes_are_inline_and_attachments_download_while_other_json_and_scripts_open() {
         let json = r#"{"@context":"http://www.w3.org/ns/anno.jsonld","id":"urn:test:note","type":"Annotation",
             "target":{"source":"https://example.test/take","selector":{"type":"FragmentSelector","conformsTo":"http://www.w3.org/TR/media-frags/","value":"t=1.250,4.500"}}}"#;
         let mut page = FetchedPage::text(Some("application/ld+json".into()), json);
@@ -288,10 +281,20 @@ mod tests {
         );
         page.content_disposition = Some("attachment; filename=notes.json".into());
         assert!(is_download_response(&page));
-        assert!(is_download_response(&FetchedPage::text(
-            Some("application/json".into()),
-            "{}"
-        )));
+        for media in [
+            "application/json",
+            "application/problem+json",
+            "application/ld+json",
+            "application/javascript; charset=utf-8",
+        ] {
+            assert!(
+                matches!(
+                    page_disposition(&FetchedPage::text(Some(media.into()), "{}"), None),
+                    PageDisposition::Document
+                ),
+                "{media}"
+            );
+        }
     }
 
     #[test]

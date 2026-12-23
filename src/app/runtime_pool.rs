@@ -32,7 +32,7 @@ pub struct GraphRuntimePool {
     display_rate: Option<Option<u32>>,
     #[cfg(feature = "canvas-gpu")]
     physics_device: Option<cartography::canvas::PhysicsDevice>,
-    #[cfg(feature = "canvas-gpu")]
+    #[cfg(feature = "canvas-gpu-nodes")]
     node_device: Option<cartography::canvas::GpuNodeDevice>,
     journal: crate::host_journal::SharedJournal,
 }

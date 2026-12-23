@@ -399,8 +399,7 @@ impl Shell {
         let Some((content, effect)) = routed else {
             return false;
         };
-        let node = content.member();
-        self.apply_content_effect(node, effect);
+        self.apply_content_effect(content, effect);
         true
     }
 }

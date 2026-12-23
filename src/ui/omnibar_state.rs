@@ -17,10 +17,8 @@ pub struct ContextPalette {
 pub struct OmnibarState {
     pub open: bool,
     pub mode: OmnibarMode,
-    pub text: String,
-    pub cursor: usize,
-    pub all_selected: bool,
-    pub preedit: Option<String>,
+    pub input: cambium::TextInput,
+    pub unedited: bool,
     pub selected: usize,
     pub suggestions: Vec<Suggestion>,
     pub menu: cambium::MenuSession,
@@ -31,8 +29,34 @@ pub struct OmnibarState {
 }
 
 impl OmnibarState {
+    pub fn text(&self) -> &str {
+        self.input.text()
+    }
+
+    pub fn set_text(&mut self, text: impl Into<String>) {
+        self.input = cambium::TextInput::new(text);
+        self.unedited = false;
+    }
+
+    pub fn hold_address(&mut self, address: String) {
+        self.set_text(address);
+        self.input.select_all();
+        self.unedited = true;
+    }
+
+    pub fn edit(&mut self, command: cambium::TextCommand) -> bool {
+        let before = self.text().to_owned();
+        self.input.apply(command);
+        let edited = self.text() != before;
+        if edited {
+            self.unedited = false;
+            self.selected = 0;
+        }
+        edited
+    }
+
     pub fn command_query(&self) -> Option<&str> {
-        let text = self.text.trim();
+        let text = self.text().trim();
         if self.context.is_some() {
             Some(text)
         } else {

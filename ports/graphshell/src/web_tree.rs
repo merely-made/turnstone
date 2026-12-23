@@ -200,6 +200,7 @@ struct Shared {
     dirty: Cell<bool>,
     fit_pending: Cell<bool>,
     moving: Cell<bool>,
+    rest: rest::Rest,
     size: Cell<(u32, u32)>,
     physical_size: Cell<[u32; 2]>,
     gpu: RefCell<Option<(wgpu::Device, wgpu::Queue)>>,
@@ -1190,6 +1191,11 @@ impl TreePage {
             return false;
         }
         #[cfg(feature = "product")]
+        if command == connection::SHOW_SELECTED {
+            connection::show_selected(self);
+            return true;
+        }
+        #[cfg(feature = "product")]
         if matches!(command, "forme:peek" | "forme:enter") {
             if !self.shared.selection_locked() && !self.shared.remote_is_shown() {
                 focus_card::field_command(
@@ -1346,6 +1352,7 @@ fn keys(page: &mut TreePage, key: &Key) -> bool {
 }
 
 struct Tree {
+    _rest: rest::Watch,
     shared: Rc<Shared>,
     window: WebWindow,
     lane: Option<Lane<TreeLane>>,
@@ -1709,6 +1716,7 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
         dirty: Cell::new(true),
         fit_pending: Cell::new(has_product && presenter.is_none()),
         moving: Cell::new(false),
+        rest: rest::Rest::default(),
         size: Cell::new((width, height)),
         physical_size: Cell::new([0, 0]),
         gpu: RefCell::new(None),
@@ -1984,12 +1992,14 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
             window: mounted.window().clone(),
         },
     )?;
+    let rest = rest::watch(&root, mounted.window().clone())?;
     root.set_attribute("data-presenter", "tree")
         .map_err(|_| "could not identify presenter")?;
     root.set_attribute("data-ready", "true")
         .map_err(|_| "could not mark the page ready")?;
     TREE.with(|tree| {
         *tree.borrow_mut() = Some(Tree {
+            _rest: rest,
             shared,
             window: mounted.window().clone(),
             lane: None,
@@ -2306,6 +2316,9 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 if reading::needs_progress_save(ctx.runner.state()) {
                     ctx.runner.update(reading::persist_progress);
                 }
+                if connection::is_stale(ctx.runner.state()) {
+                    ctx.runner.update(connection::refresh);
+                }
                 focus_card::register(ctx);
                 backdrop::register(ctx);
                 blocks::register(ctx);
@@ -2376,7 +2389,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 }
             }
             frame_shared.with_gpu(|gpu| frame_shared.timing.borrow_mut().frame_begin(gpu));
-            true
+            rest::wants_frame(ctx.runner.state())
         }),
         after_dispatch: Box::new(|ctx| {
             #[cfg(feature = "product")]
@@ -2645,6 +2658,8 @@ mod comms_pane;
 mod content_backdrop;
 mod controls;
 #[cfg(feature = "product")]
+mod connection;
+#[cfg(feature = "product")]
 mod coupling;
 #[cfg(any(feature = "product", feature = "content-backdrop"))]
 mod download;
@@ -2752,6 +2767,8 @@ fn forme_sheet() -> String {
 #[cfg(feature = "product")]
 mod ordinary_link_paths;
 mod responsive_links;
+mod rest;
+pub(crate) use rest::wake;
 
 #[cfg(feature = "product")]
 fn activity_rail(page: &TreePage) -> Option<Child> {

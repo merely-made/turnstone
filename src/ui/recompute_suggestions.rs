@@ -5,5 +5,12 @@ pub fn recompute_suggestions(
     canvas: &Canvas,
     actions: &[(String, crate::action::Action)],
 ) {
-    recompute_suggestions_with_limit(state, canvas, actions, &[], MAX_NODE_MATCHES + 1);
+    recompute_suggestions_with_limit(
+        state,
+        canvas,
+        &mut PageSearch::default(),
+        actions,
+        &[],
+        MAX_NODE_MATCHES + 1,
+    );
 }

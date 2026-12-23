@@ -107,6 +107,7 @@ impl Link {
             }
         };
         let sink = Rc::clone(&inbox);
+        let answered = std::cell::Cell::new(false);
         let fail_on_message = fail.clone();
         let on_message = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
             let data = event.data();
@@ -114,6 +115,9 @@ impl Link {
                 sink.borrow_mut().push_back(bytes.to_vec());
             } else if let Some(reason) = data.as_string() {
                 fail_on_message(reason);
+            }
+            if !answered.replace(true) {
+                crate::web_tree::wake();
             }
         });
         worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));

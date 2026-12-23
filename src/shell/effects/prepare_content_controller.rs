@@ -45,7 +45,7 @@ pub(super) fn prepare_content_controller(
             .with_content_type(document.content_type);
     } else if let Some(document) = fetched {
         spawn = spawn.with_body(document.body);
-        if engine_id == crate::mod_parser::ENGINE_ID {
+        if engine_id == crate::mod_parser::ENGINE_ID || engine_id == crate::page_source::ENGINE_ID {
             spawn = spawn.with_body_bytes(document.bytes);
         }
         spawn = spawn.with_http_response(document.http_response);

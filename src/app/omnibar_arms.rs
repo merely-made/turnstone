@@ -1,7 +1,7 @@
 #[path = "research_row_fit.rs"]
 mod research_row_fit;
 
-use crate::action::{Action, CaretMove, Effect};
+use crate::action::{Action, Effect};
 use crate::observe::AppEvent;
 use crate::shell_services::{ShellIntent, ShellOutcome};
 use crate::surface::FocusTarget;
@@ -72,11 +72,12 @@ impl App {
         }
         let actions = match self.omnibar.command_query().map(str::to_string) {
             Some(query) => self.command_rows(&query, row_limit),
-            None => self.available_actions(),
+            None => Vec::new(),
         };
         recompute_suggestions_with_limit(
             &mut self.omnibar,
             &self.graph_runtimes,
+            &mut self.page_search,
             &actions,
             &self.recall,
             row_limit,
@@ -105,13 +106,14 @@ impl App {
             recompute_suggestions_with_limit(
                 &mut self.omnibar,
                 &self.graph_runtimes,
+                &mut self.page_search,
                 &actions,
                 &self.recall,
                 fitted_limit,
             );
         }
         if self.reading.scope.editing_location && self.omnibar.command_query().is_none() {
-            let query = self.omnibar.text.trim().to_lowercase();
+            let query = self.omnibar.text().trim().to_lowercase();
             if !query.is_empty() {
                 let scopes: Vec<_> = self
                     .scope_crumbs()
@@ -135,7 +137,7 @@ impl App {
     fn recompute_captured_page_suggestions(&mut self, row_limit: usize) {
         self.omnibar.suggestions.clear();
         let row_limit = row_limit.max(1);
-        let query = self.omnibar.text.trim();
+        let query = self.omnibar.input.text().trim();
         let (scope, searchable, hits) = match &self.place {
             crate::place::PlaceState::Offline { snapshot, .. } => {
                 let (scope, searchable) = captured_page_scope(snapshot);
@@ -220,7 +222,7 @@ impl App {
     }
 
     fn pending_recall_query(&mut self) -> Option<String> {
-        let text = self.omnibar.text.trim().to_string();
+        let text = self.omnibar.text().trim().to_string();
         let eligible = self.omnibar.open
             && matches!(&self.omnibar.mode, OmnibarMode::Address)
             && self.omnibar.command_query().is_none()
@@ -245,14 +247,9 @@ impl App {
         self.shell.begin_omnibar(target);
         self.omnibar = OmnibarState {
             open: true,
-            text: if command {
-                ">".to_string()
-            } else {
-                String::new()
-            },
+            input: cambium::TextInput::new(if command { ">" } else { "" }),
             ..OmnibarState::default()
         };
-        self.omnibar.cursor = self.omnibar.text.len();
         self.focus = FocusTarget::Chrome;
         self.recompute_omnibar_suggestions();
         self.events.push(AppEvent::OmnibarOpened);
@@ -355,29 +352,8 @@ impl App {
         }
     }
 
-    pub(super) fn omnibar_char(&mut self, c: char) -> Vec<Effect> {
-        self.omnibar.insert_str(c.encode_utf8(&mut [0u8; 4]));
-        self.omnibar.selected = 0;
-        self.refresh_omnibar()
-    }
-
-    pub(super) fn omnibar_insert(&mut self, s: String) -> Vec<Effect> {
-        self.omnibar.insert_str(&s);
-        self.omnibar.selected = 0;
-        self.refresh_omnibar()
-    }
-
-    pub(super) fn omnibar_backspace(&mut self) -> Vec<Effect> {
-        if self.omnibar.backspace() {
-            self.omnibar.selected = 0;
-            return self.refresh_omnibar();
-        }
-        vec![Effect::Redraw]
-    }
-
-    pub(super) fn omnibar_delete(&mut self) -> Vec<Effect> {
-        if self.omnibar.delete_forward() {
-            self.omnibar.selected = 0;
+    pub(super) fn edit_omnibar(&mut self, command: cambium::TextCommand) -> Vec<Effect> {
+        if self.omnibar.edit(command) {
             return self.refresh_omnibar();
         }
         vec![Effect::Redraw]

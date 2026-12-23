@@ -246,6 +246,7 @@ fn action_for(command: &str) -> Option<Action> {
         "reload" => Some(Action::Reload),
         "open_in_workbench" => Some(Action::OpenInWorkbench),
         "duplicate_view" => Some(Action::DuplicateView),
+        "view_source" => Some(Action::ViewSource),
         "close_workbench_tile" => Some(Action::CloseWorkbenchTile),
         "new_window" => Some(Action::NewWindow),
         _ => None,

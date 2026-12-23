@@ -76,6 +76,7 @@ impl Shell {
             },
             BrowserCommand::Trail => Action::SummonPane(PaneKindId::new(kind::TRAIL)),
             BrowserCommand::Downloads => Action::ShowDownloads,
+            BrowserCommand::ViewSource => Action::ViewSource,
         })
     }
 }

@@ -28,6 +28,7 @@ impl InspectorPane {
             sections: Vec::new(),
             linked_pages: None,
             linked_pages_start: 0,
+            connection_question: None,
             member: None,
             radio: RadioGroup::new(0).with_label("Viewer"),
             viewer_options: vec![crate::inspector_controls::ViewerOption {
@@ -163,6 +164,7 @@ impl InspectorPane {
     ) {
         let sections = inspector_sections_for_pane(app, pane_id);
         let linked_pages = linked_pages(app, pane_id);
+        let connection_question = crate::inspector_view::connection_question(app, pane_id);
         let actions = app
             .followed_actions(pane_id)
             .map(|(source, admission, actions)| (source, admission, actions.clone()));
@@ -244,6 +246,7 @@ impl InspectorPane {
             state.source_unavailable = source_unavailable;
             state.sections = sections;
             state.linked_pages = linked_pages;
+            state.connection_question = connection_question;
             state.clip_target = clip_target.map(str::to_string);
             state.clip_offer = clip_offer;
             state.clip_status = clip_status.to_string();

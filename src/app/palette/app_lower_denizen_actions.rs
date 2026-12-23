@@ -153,6 +153,10 @@ impl App {
         }
         let mut rows = self.session_actions();
         self.origin_viewer_rows(&mut rows);
+        rows.extend(
+            self.connect_selected()
+                .map(|action| ("Show how these connect".to_string(), action)),
+        );
         if let Some(target) = self.forme_card_target() {
             rows.push((
                 "Preview reading layout".into(),

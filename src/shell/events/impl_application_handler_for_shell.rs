@@ -190,8 +190,8 @@ impl ApplicationHandler for Shell {
                     tracing::warn!(?error, "native worker profile unavailable");
                 }
                 self.host = Some(host);
-                #[cfg(feature = "canvas-gpu")]
-                self.bind_physics_device();
+                #[cfg(feature = "canvas-gpu-nodes")]
+                self.bind_map_devices();
                 self.ensure_render_recovery();
             },
             Err(err) => {
@@ -339,17 +339,7 @@ impl ApplicationHandler for Shell {
                 self.release_place_worker();
                 event_loop.exit();
             },
-            WindowEvent::SurfaceResized(size) => {
-                self.width = size.width.max(1);
-                self.height = size.height.max(1);
-                if let Some(host) = self.host.as_mut() {
-                    host.resize(self.width, self.height);
-                }
-                self.app.graph_runtimes.resize(self.width, self.height);
-                self.app.viewport = (self.width as f32, self.height as f32);
-                self.app.reflow_omnibar();
-                self.request_redraw();
-            },
+            WindowEvent::SurfaceResized(size) => self.surface_resized(size),
             WindowEvent::ModifiersChanged(mods) => {
                 self.ctrl = mods.state().control_key();
                 self.alt = mods.state().alt_key();
@@ -414,9 +404,12 @@ impl ApplicationHandler for Shell {
             WindowEvent::KeyboardInput { event, .. } => {
                 self.deliver_window_key(
                     0,
-                    &event.logical_key,
+                    super::super::keys::KeyStroke {
+                        key: &event.logical_key,
+                        text: event.text.as_deref(),
+                        repeat: event.repeat,
+                    },
                     event.state == ElementState::Pressed,
-                    event.text.as_deref(),
                 );
             },
             WindowEvent::Ime(ime) => {
@@ -442,16 +435,12 @@ impl ApplicationHandler for Shell {
                 if !self.app.omnibar.open {
                     return;
                 }
-                match ime {
-                    Ime::Commit(s) => {
-                        self.app.omnibar.preedit = None;
-                        self.act(Action::OmnibarInsert(s));
-                    },
-                    Ime::Preedit(s, _caret) => {
-                        self.app.omnibar.preedit = (!s.is_empty()).then_some(s);
-                        self.request_redraw();
-                    },
-                    _ => {},
+                if let Some(command) =
+                    cambium_winit::ime_event_from_winit(&ime).and_then(|event| {
+                        cambium::text_command_from_key(&event, cambium::TextFieldMode::SingleLine)
+                    })
+                {
+                    self.act(Action::OmnibarEdit(command));
                 }
             },
             WindowEvent::RedrawRequested => {

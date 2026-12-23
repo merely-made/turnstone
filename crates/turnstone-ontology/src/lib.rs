@@ -1,6 +1,6 @@
 pub use mere_ontology::TermKind;
-pub use mere_ontology::{AdmittedSource, RecordIndex, SavedView, SourceResult, ViewQuery};
-use mere_ontology::{CITATION, Profile, WEB_ANNOTATION};
+pub use mere_ontology::{AdmittedSource, Profile, RecordIndex, RecordLink, SavedView, SourceResult, ViewQuery};
+use mere_ontology::{CITATION, WEB_ANNOTATION};
 use std::path::Path;
 use std::sync::OnceLock;
 

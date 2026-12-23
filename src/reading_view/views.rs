@@ -15,14 +15,25 @@ impl App {
     }
 
     pub(crate) fn read_target_for_document(&self, pane: PaneId, member: Uuid) -> ReadTarget {
+        self.target_showing(pane, member, true)
+    }
+
+    pub(crate) fn page_target_for_document(&self, pane: PaneId, member: Uuid) -> ReadTarget {
+        self.target_showing(pane, member, false)
+    }
+
+    fn target_showing(&self, pane: PaneId, member: Uuid, sources: bool) -> ReadTarget {
         let Some(w) = self.workbench_for_pane(pane) else {
             return ReadTarget::primary(pane, member);
+        };
+        let shows = |target: &ReadTarget| {
+            self.live_document(*target) == member && (sources || !self.is_source(*target))
         };
         self.reading
             .active
             .get(&pane)
             .filter(|target| {
-                self.live_document(**target) == member
+                shows(target)
                     && w.has_tile(target.id())
                     && w.document_for_view(target.id()) == target.member
             })
@@ -31,7 +42,8 @@ impl App {
                 w.slot_views()
                     .flat_map(|slot| slot.members.iter().copied())
                     .map(|view| self.read_target(pane, view))
-                    .find(|&target| self.live_document(target) == member)
+                    .filter(shows)
+                    .min_by_key(|target| self.is_source(*target))
             })
             .unwrap_or_else(|| ReadTarget::primary(pane, member))
     }
@@ -201,7 +213,11 @@ impl App {
             return vec![Effect::Redraw];
         }
         let target = self.read_target(source.pane, view);
-        self.retain_surface_start(source, view);
+        if self.is_source(source) {
+            self.keep_source_view(view);
+        } else {
+            self.retain_surface_start(source, view);
+        }
         let preferences = self.reading.preferences(source);
         self.reading.preferences.set(target, preferences);
         if let Some(mut trail) = self.reading.trails.get(&source).cloned()

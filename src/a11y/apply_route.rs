@@ -17,7 +17,7 @@ pub(crate) fn apply_route(
         }) if app.omnibar.open
             && app.omnibar.suggestions.get(*index) == Some(suggestion)
             && kept.is_none_or(|kept| {
-                app.omnibar.text.trim().starts_with('>')
+                app.omnibar.text().trim().starts_with('>')
                     && matches!(suggestion, crate::ui::Suggestion::Act { label, .. }
                         if app.command_keep_states().of(label) == Some(kept))
             }) =>

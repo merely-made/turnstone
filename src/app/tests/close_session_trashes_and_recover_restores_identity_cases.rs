@@ -64,9 +64,9 @@ fn committing_an_action_row_runs_the_action_and_closes() {
     let mut app = App::test_stub();
     for action in [
         Action::OmnibarOpen { command: true },
-        Action::OmnibarChar('i'),
-        Action::OmnibarChar('s'),
-        Action::OmnibarChar('o'),
+        Action::OmnibarInsert("i".into()),
+        Action::OmnibarInsert("s".into()),
+        Action::OmnibarInsert("o".into()),
     ] {
         app.update(action);
     }

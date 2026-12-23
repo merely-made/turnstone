@@ -173,9 +173,8 @@ impl App {
             },
             Command::Input(field) => {
                 state.input_return = state.view.clone();
-                self.research_search.original_text = self.omnibar.text.clone();
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
+                self.research_search.original_text = self.omnibar.text().to_owned();
+                self.omnibar.set_text("");
                 state.view = View::Input(field);
             },
             Command::Submit(value) => {
@@ -183,8 +182,7 @@ impl App {
                     return vec![];
                 };
                 let original = std::mem::take(&mut self.research_search.original_text);
-                self.omnibar.text = original;
-                self.omnibar.cursor = self.omnibar.text.len();
+                self.omnibar.set_text(original);
                 let result = if field.starts_with("record_max_") || field.starts_with("storage_") {
                     super::research_search_values::apply_value(
                         &mut self.research_search,

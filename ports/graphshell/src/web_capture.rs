@@ -391,6 +391,25 @@ async fn apply_visits(
     })
 }
 
+pub(crate) async fn store_changes(
+    app: &mut GraphshellApp<IndexedDbBackend>,
+    now_secs: u64,
+) -> Result<(), String> {
+    app.host
+        .persist(now_secs)
+        .await
+        .map_err(|error| error.to_string())?;
+    let breath = Breath::default();
+    if let Err(error) = app
+        .host
+        .checkpoint_ahead(async || breath.taken().await)
+        .await
+    {
+        web_sys::console::warn_1(&format!("checkpoint not written ahead: {error}").into());
+    }
+    Ok(())
+}
+
 pub(crate) fn announce_capture(summary: CaptureSummary) -> Result<(), String> {
     let root = graphshell_root()?;
     for (name, count) in [

@@ -99,6 +99,9 @@ pub(super) use app_find_model::app_find_model;
 #[path = "effects/app_document_capabilities.rs"]
 mod app_document_capabilities;
 pub(super) use app_document_capabilities::app_document_capabilities;
+#[path = "effects/document_facts.rs"]
+mod document_facts;
+pub(super) use document_facts::document_facts;
 #[path = "effects/app_page_zoom_facts.rs"]
 mod app_page_zoom_facts;
 pub(super) use app_page_zoom_facts::app_page_zoom_facts;
@@ -116,7 +119,7 @@ mod apply_retained_page_scale;
 use apply_retained_page_scale::apply_retained_page_scale;
 #[path = "effects/replay_retained_page_scale.rs"]
 mod replay_retained_page_scale;
-use replay_retained_page_scale::replay_retained_page_scale;
+pub(super) use replay_retained_page_scale::replay_retained_page_scale;
 #[path = "effects/project_reader_lineage_facet.rs"]
 mod project_reader_lineage_facet;
 use project_reader_lineage_facet::project_reader_lineage_facet;

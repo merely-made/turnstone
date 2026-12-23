@@ -6,7 +6,7 @@ pub(super) fn omnibar_rows(app: &App) -> Vec<(String, Node, Option<A11yRoute>)> 
     }
     let keep_states = app
         .omnibar
-        .text
+        .text()
         .trim()
         .starts_with('>')
         .then(|| app.command_keep_states());

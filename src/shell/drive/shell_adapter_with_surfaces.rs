@@ -294,18 +294,20 @@ impl Shell {
             let crate::surface::SurfaceKind::Content(node) = surface.kind else {
                 return None;
             };
+            let scale = self
+                .content_sessions
+                .pool
+                .placement(&surface.id)
+                .map_or(1.0, |placement| placement.scale_factor);
+            let at = |[x, y]: [f32; 2]| {
+                (surface.rect.x + x * scale, surface.rect.y + y * scale)
+            };
             self.content_sessions
                 .session(&node)
                 .and_then(|session| session.text_target(text))
                 .map(|target| taproot::TextTarget {
-                    anchor: (
-                        surface.rect.x + target.anchor[0],
-                        surface.rect.y + target.anchor[1],
-                    ),
-                    focus: (
-                        surface.rect.x + target.focus[0],
-                        surface.rect.y + target.focus[1],
-                    ),
+                    anchor: at(target.anchor),
+                    focus: at(target.focus),
                 })
         });
         let first = matches.next();

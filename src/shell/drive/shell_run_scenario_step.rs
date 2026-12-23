@@ -2,7 +2,6 @@ use super::*;
 
 impl Shell {
     pub(super) fn run_scenario_step(&mut self, step: &crate::scenario::Step) -> Result<(), String> {
-        use crate::action::CaretMove;
         use crate::scenario::{CmpOp, EditKey, Step};
 
         match step {
@@ -124,7 +123,6 @@ impl Shell {
 
     pub(super) fn scenario_open(&mut self, step: &crate::scenario::Step) -> Result<(), String> {
         use super::super::drive::{cmp_f32, cmp_usize};
-        use crate::action::CaretMove;
         use crate::scenario::{CmpOp, EditKey, Step};
         match step {
             Step::Open(url) => self.act(Action::OpenAddress(url.clone())),
@@ -151,13 +149,17 @@ impl Shell {
                             canvas.clear_selection();
                             return Ok(());
                         }
+                        let only = url.strip_prefix("only ");
                         let id = canvas
                             .graph()
-                            .get_node_by_url(url)
+                            .get_node_by_url(only.unwrap_or(url))
                             .map(|(_, node)| node.id)
                             .ok_or("source member absent")?;
                         if canvas.fold_of_member(id).is_some() {
                             return Err("member already folded");
+                        }
+                        if only.is_some() {
+                            canvas.clear_selection();
                         }
                         canvas.toggle_select_member(id);
                         Ok(())
@@ -366,7 +368,7 @@ impl Shell {
                 } else if !self.app.omnibar.open && self.type_surface_text(text) {
                 } else {
                     for c in text.chars() {
-                        self.act(Action::OmnibarChar(c));
+                        self.act(Action::OmnibarInsert(c.into()));
                     }
                 }
             },

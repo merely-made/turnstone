@@ -94,7 +94,7 @@ impl App {
         if scope.pending.is_some() {
             return None;
         }
-        let session = place.focus.map(|m| self.focused_surface_session(m));
+        let session = place.focus.map(|m| self.focused_page_session(m));
         let surface = place.level == ScopeLevel::Document
             && session.is_some_and(|id| self.node_uses_web_surface(id));
         if surface && session.is_some_and(|id| self.content.surface_traversal_pending(id)) {

@@ -1,6 +1,7 @@
 use crate::app::App;
-use crate::content::NodeContent;
-use crate::panes::roster::{RosterPaneData, node_rows};
+use crate::panes::roster::{RosterInput, node_rows};
+use std::borrow::Cow;
+use std::collections::HashSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RosterRowAction {
@@ -16,18 +17,12 @@ pub struct RosterViewRow {
 }
 
 pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
-    let graph = app.graph_runtimes.graph();
-    let selection = app.graph_runtimes.selected_members().into_iter().collect();
-
-    let rows = node_rows(graph, &selection, |member| {
-        matches!(app.content.get(member), Some(NodeContent::Live))
-    });
-
+    let selection: HashSet<_> = app.graph_runtimes.selected_members().into_iter().collect();
     let mut out = Vec::new();
-    for row in rows {
+    for row in node_rows(app.graph_runtimes.graph()) {
         if let Some(header) = row.section_header {
             out.push(RosterViewRow {
-                text: header,
+                text: header.to_owned(),
                 action: RosterRowAction::Header,
                 selected: false,
             });
@@ -35,13 +30,17 @@ pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
         out.push(RosterViewRow {
             text: row.title,
             action: RosterRowAction::Node(row.url),
-            selected: row.selected,
+            selected: selection.contains(&row.member),
         });
     }
     out
 }
 
-pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> RosterPaneData {
+pub(crate) fn with_roster_input<R>(
+    app: &App,
+    pane: crate::panes::PaneId,
+    read: impl FnOnce(Option<RosterInput<'_>>) -> R,
+) -> R {
     let context = app.follower_context(pane);
     let graph_id = context.and_then(|context| context.graph).or_else(|| {
         (!app.has_pane_binding(pane))
@@ -51,7 +50,7 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
     let Some((id, runtime)) =
         graph_id.and_then(|id| app.graph_runtimes.get(id).map(|runtime| (id, runtime)))
     else {
-        return RosterPaneData::default();
+        return read(None);
     };
     let map = match app.pane_binding_spec(pane).map(|spec| spec.context) {
         Some(crate::panes::ContextBinding::Follow(source))
@@ -66,12 +65,14 @@ pub(crate) fn roster_data_for_pane(app: &App, pane: crate::panes::PaneId) -> Ros
     };
     let selection = map
         .and_then(|map| app.graph_views.selected_members(map))
-        .map_or_else(|| runtime.canvas.selected_members(), <[_]>::to_vec);
-    RosterPaneData::for_graph(id, runtime.canvas.graph(), selection, |member| {
-        matches!(app.content.get(member), Some(NodeContent::Live))
-    })
-    .with_current_page(app.current_page(id))
-    .with_subgraphs(runtime.subgraphs.rows(&runtime.canvas))
+        .map_or_else(|| runtime.canvas.selected_members().into(), Cow::from);
+    read(Some(RosterInput {
+        id,
+        canvas: &runtime.canvas,
+        selection: &selection,
+        current_page: app.current_page(id),
+        subgraphs: Some(&runtime.subgraphs),
+    }))
 }
 
 mod subgraphs;

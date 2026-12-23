@@ -9,6 +9,8 @@ mod connection_report;
 #[path = "tests/compact_menu_cases.rs"]
 mod compact_menu_cases;
 
+#[path = "tests/connection_card_cases.rs"]
+mod connection_card_cases;
 #[path = "tests/research_wheel_cases.rs"]
 mod research_wheel_cases;
 
@@ -44,7 +46,7 @@ fn open_omnibar_app() -> App {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://alpha".to_string()));
     app.update(Action::OmnibarOpen { command: true });
-    app.update(Action::OmnibarChar('r'));
+    app.update(Action::OmnibarInsert("r".into()));
     app
 }
 

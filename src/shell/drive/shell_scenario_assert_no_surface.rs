@@ -6,7 +6,6 @@ impl Shell {
         step: &crate::scenario::Step,
     ) -> Result<(), String> {
         use super::super::drive::{cmp_f32, cmp_usize};
-        use crate::action::CaretMove;
         use crate::scenario::{CmpOp, EditKey, Step};
         match step {
             Step::AssertNoSurface(kind) => {

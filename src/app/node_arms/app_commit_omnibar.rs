@@ -26,14 +26,14 @@ impl App {
         if matches!(self.omnibar.mode, crate::ui::OmnibarMode::SavedSources) {
             if matches!(self.research_search.view, crate::app::research_search_state::View::Structured) {
                 if matches!(self.research_search.structured.view, crate::app::research_structured_state::View::Input(_)) {
-                    return self.update(Action::ResearchStructured(crate::action::ResearchStructuredAction::Submit(self.omnibar.text.clone())));
+                    return self.update(Action::ResearchStructured(crate::action::ResearchStructuredAction::Submit(self.omnibar.text().to_owned())));
                 }
                 if let Some(Suggestion::Act { action: Action::ResearchStructured(command), .. }) = self.omnibar.selection().cloned() {
                     return self.update(Action::ResearchStructured(command));
                 }
             }
             if matches!(self.research_search.view, crate::app::research_search_state::View::Input(_)) {
-                return self.update(Action::ResearchSearch(crate::action::ResearchSearchAction::Submit(self.omnibar.text.clone())));
+                return self.update(Action::ResearchSearch(crate::action::ResearchSearchAction::Submit(self.omnibar.text().to_owned())));
             }
             if let Some(Suggestion::Act { action: Action::ResearchSearch(command), .. }) = self.omnibar.selection().cloned() {
                 return self.update(Action::ResearchSearch(command));
@@ -64,7 +64,7 @@ impl App {
             self.focus = self.focus_after_omnibar();
         }
         let committed = self.omnibar.selection().cloned().or_else(|| {
-            normalize_address(self.omnibar.text.trim()).map(|url| Suggestion::Go { url })
+            normalize_address(self.omnibar.text().trim()).map(|url| Suggestion::Go { url })
         });
         if let Some(s) = committed.as_ref() {
             self.events
@@ -76,7 +76,7 @@ impl App {
             Some(Suggestion::Node { url, .. }) => {
                 let target = self.fallback_shell_context();
                 let entry = self.shell.record_omnibar(
-                    ShellInput::Omnibar(self.omnibar.text.clone()),
+                    ShellInput::Omnibar(self.omnibar.text().to_owned()),
                     ShellIntent::SelectNode { url: url.clone() },
                     target,
                     EntryPrivacy::Ordinary,
@@ -151,7 +151,7 @@ impl App {
                     ),
                 };
                 let entry = self.shell.record_omnibar(
-                    ShellInput::Omnibar(self.omnibar.text.clone()),
+                    ShellInput::Omnibar(self.omnibar.text().to_owned()),
                     intent,
                     target,
                     EntryPrivacy::Ordinary,
@@ -182,7 +182,7 @@ impl App {
     ) -> Vec<Effect> {
         let target = self.fallback_shell_context();
         let entry = self.shell.record_omnibar(
-            ShellInput::Omnibar(self.omnibar.text.clone()),
+            ShellInput::Omnibar(self.omnibar.text().to_owned()),
             ShellIntent::Navigate { url: url.clone() },
             target,
             EntryPrivacy::Ordinary,
@@ -216,7 +216,7 @@ impl App {
             self.focus = FocusTarget::Graph(self.default_graph_pane());
             return vec![Effect::Redraw];
         }
-        let Some(request_url) = smolweb_query_url(&input.input_url, &self.omnibar.text) else {
+        let Some(request_url) = smolweb_query_url(&input.input_url, self.omnibar.text()) else {
             return vec![Effect::Redraw];
         };
         let resume_content = matches!(
@@ -276,49 +276,46 @@ impl App {
 
         match submission.stage {
             Stage::Body => {
-                if submission.file_name.is_none() || !self.omnibar.text.is_empty() {
-                    submission.body = self.omnibar.text.as_bytes().to_vec();
+                if submission.file_name.is_none() || !self.omnibar.text().is_empty() {
+                    submission.body = self.omnibar.text().as_bytes().to_vec();
                     submission.file_name = None;
                 }
                 submission.stage = match submission.protocol {
                     Protocol::Titan => Stage::Mime,
                     Protocol::Spartan => Stage::Confirm,
                 };
-                self.omnibar.text = if submission.stage == Stage::Mime {
-                    submission.mime.clone()
+                self.omnibar.set_text(if submission.stage == Stage::Mime {
+                    submission.mime.as_str()
                 } else {
-                    String::new()
-                };
-                self.omnibar.cursor = self.omnibar.text.len();
+                    ""
+                });
                 self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
                 self.recompute_omnibar_suggestions();
                 return vec![Effect::Redraw];
             },
             Stage::Mime => {
-                let mime = self.omnibar.text.trim();
+                let mime = self.omnibar.text().trim();
                 submission.mime = if mime.is_empty() {
                     "application/octet-stream".to_string()
                 } else {
                     mime.to_string()
                 };
                 submission.stage = Stage::Token;
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
+                self.omnibar.set_text("");
                 self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
                 self.recompute_omnibar_suggestions();
                 return vec![Effect::Redraw];
             },
             Stage::Token => {
-                submission.token = (!self.omnibar.text.is_empty())
-                    .then(|| crate::action::SensitiveString::new(self.omnibar.text.clone()));
+                submission.token = (!self.omnibar.text().is_empty())
+                    .then(|| crate::action::SensitiveString::new(self.omnibar.text().to_owned()));
                 submission.stage = Stage::Confirm;
-                self.omnibar.text.clear();
-                self.omnibar.cursor = 0;
+                self.omnibar.set_text("");
                 self.omnibar.mode = crate::ui::OmnibarMode::SmolwebSubmission(submission);
                 self.recompute_omnibar_suggestions();
                 return vec![Effect::Redraw];
             },
-            Stage::Confirm if !self.omnibar.text.trim().eq_ignore_ascii_case("send") => {
+            Stage::Confirm if !self.omnibar.text().trim().eq_ignore_ascii_case("send") => {
                 return vec![Effect::Redraw];
             },
             Stage::Confirm => {},
