@@ -252,6 +252,27 @@ instrument the frame loop by hand first.
 
 turnstone `675f7f0`, 289 pass.
 
+## Keyboard focus in panes, 2026-12-23
+
+A pane scrolls to the control that takes the focus. Before this, Tab in Settings
+soon put the focus on a control below the edge, and nothing on screen moved.
+
+- Every pane has `reveal_focus`. It moves the pane just far enough to show the
+  focused control, and leaves it alone when the control is already in view.
+  `RetainedLayout::reveal` does this for a pane that scrolls as a whole.
+  `RetainedLayout::reveal_in` does it for the Overview, whose sections scroll by
+  themselves.
+- `Shell::deliver_inline_event` calls it only when a key moved the focus. Typing in
+  a field, or scrolling away from it, does not pull the pane back.
+- A screen reader can ask for the focus too (`src/shell/frame_keys.rs`). It may
+  name a control that is out of view, because the pane then scrolls to it. A click
+  still needs a control in view (`OuterFrame::body_target`).
+
+`src/settings_pane/focus_tests.rs` covers a pane with its own window and one that is
+laid out inside the shared window document. On T-PC a scripted run pressed Tab 48
+times in Settings and Shift+Tab 30 times, and every picture showed the pane where
+the focus was.
+
 ## Forms consumer compatibility, 2026-10-07
 
 **Status, 2026-10-08:** mechanical compatibility qualifies on the existing public

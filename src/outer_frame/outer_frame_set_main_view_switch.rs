@@ -476,7 +476,8 @@ impl OuterFrame {
         let Control::Body { node, .. } = route.control else {
             return None;
         };
-        if !self.controls.admits(route) || !self.visible_control(&route.control) {
+        let reachable = action == accesskit::Action::Focus || self.visible_control(&route.control);
+        if !self.controls.admits(route) || !reachable {
             return None;
         }
         let projection = self.accessibility(false)?;
@@ -492,7 +493,11 @@ impl OuterFrame {
             return None;
         }
         let dom = self.controls.dom.borrow();
-        let (x, y, w, h) = self.layout.borrow().visible_rect(&dom, node)?;
+        let layout = self.layout.borrow();
+        let (x, y, w, h) = match action {
+            accesskit::Action::Focus => layout.painted_rect(&dom, node),
+            _ => layout.visible_rect(&dom, node),
+        }?;
         Some(Rect::new(x, y, w, h))
     }
 }

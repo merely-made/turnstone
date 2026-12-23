@@ -1,3 +1,4 @@
+use super::retained_layout_scroll_element::nearest;
 use super::*;
 
 impl RetainedLayout {
@@ -97,15 +98,6 @@ impl RetainedLayout {
         let Some((x, y, width, height)) = self.painted_rect(dom, node) else {
             return false;
         };
-        let nearest = |start: f32, length: f32, extent: f32| {
-            if start < 0.0 {
-                start
-            } else if start + length > extent {
-                (start + length - extent).min(start)
-            } else {
-                0.0
-            }
-        };
         let viewport = self
             .inline_target()
             .and_then(|(layout, owner)| {
@@ -117,7 +109,9 @@ impl RetainedLayout {
             .unwrap_or((self.size.0 as f32, self.size.1 as f32));
         let dx = nearest(x, width, viewport.0);
         let dy = nearest(y, height, viewport.1);
-        scroll.nudge(dx, dy);
+        if (dx, dy) != (0.0, 0.0) {
+            scroll.nudge(dx, dy);
+        }
         true
     }
 

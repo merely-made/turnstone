@@ -104,6 +104,15 @@ impl SwatchPane {
         self.runner.set_focus(None);
     }
 
+    pub(crate) fn reveal_focus(&mut self) {
+        let dom = self.dom.borrow();
+        if let (Some(sections), Some(node)) =
+            (self.inspection_scroll_root(&dom), self.runner.focus())
+        {
+            self.layout.reveal_in(&dom, sections, node);
+        }
+    }
+
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())

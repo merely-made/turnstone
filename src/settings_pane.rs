@@ -294,6 +294,11 @@ impl SettingsPane {
     pub(crate) fn blur_inline(&mut self) {
         self.runner.set_focus(None);
     }
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
+    }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -436,6 +441,7 @@ impl SettingsPane {
 
     pub(crate) fn focus_traverse(&mut self, forward: bool) {
         self.runner.focus_traverse(forward);
+        self.reveal_focus();
     }
 
     pub(crate) fn blur(&mut self) {
@@ -455,6 +461,10 @@ mod tests;
 #[cfg(test)]
 #[path = "settings_pane/identity_tests.rs"]
 mod identity_tests;
+
+#[cfg(test)]
+#[path = "settings_pane/focus_tests.rs"]
+mod focus_tests;
 
 #[cfg(test)]
 #[path = "settings_pane/commands_tests.rs"]

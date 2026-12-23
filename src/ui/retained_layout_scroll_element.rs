@@ -1,5 +1,13 @@
 use super::*;
 
+pub(super) fn nearest(start: f32, length: f32, extent: f32) -> f32 {
+    if start < 0.0 {
+        start
+    } else {
+        (start + length - extent).clamp(0.0, start)
+    }
+}
+
 impl RetainedLayout {
     pub(crate) fn reset_element_scroll(&mut self, dom: &ScriptedDom, node: DomNodeId) {
         if let Some((layout, owner)) = self.inline_target() {
@@ -25,6 +33,23 @@ impl RetainedLayout {
         };
         self.scroll_element(dom, owner, owner_rect.1 - target_rect.1);
         true
+    }
+
+    pub(crate) fn reveal_in(
+        &mut self,
+        dom: &ScriptedDom,
+        owner: DomNodeId,
+        target: DomNodeId,
+    ) -> bool {
+        let (Some(frame), Some(rect)) =
+            (self.painted_rect(dom, owner), self.painted_rect(dom, target))
+        else {
+            return false;
+        };
+        let by = nearest(rect.1 - frame.1, rect.3, frame.3);
+        cambium_rootstock::WindowDom::new(dom, owner).contains(target)
+            && by != 0.0
+            && self.scroll_element(dom, owner, -by)
     }
 
     pub(crate) fn scroll_element(&mut self, dom: &ScriptedDom, node: DomNodeId, dy: f32) -> bool {

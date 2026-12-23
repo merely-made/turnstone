@@ -45,6 +45,9 @@ impl<S> UnavailablePane<S> {
     pub fn blur_inline(&mut self) {
         self.pane.blur_inline()
     }
+    pub fn reveal_focus(&mut self) {
+        self.pane.reveal_focus()
+    }
     pub fn inline_accepts_text(&self) -> bool {
         false
     }

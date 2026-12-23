@@ -345,8 +345,12 @@ impl Shell {
             surface.rect.w.round().max(1.0) as u32,
             surface.rect.h.round().max(1.0) as u32,
         );
+        let focus = self.renderers.inline_focus(pane);
         for action in self.pane_input_actions(pane, &content, (0.0, 0.0), dims, Some(event)) {
             self.act(action);
+        }
+        if self.renderers.inline_focus(pane) != focus {
+            self.renderers.reveal_inline_focus(pane);
         }
         if let Some(frame) = self
             .outer_frames

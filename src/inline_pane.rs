@@ -76,6 +76,7 @@ impl InlinePane {
     pub fn blur_inline(&mut self) {
         self.runner.set_focus(None);
     }
+    pub fn reveal_focus(&mut self) {}
     pub fn inline_accepts_text(&self) -> bool {
         false
     }
