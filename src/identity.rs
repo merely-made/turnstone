@@ -128,6 +128,10 @@ impl IdentityProvider for RootIdentity {
         self.provider().master_public_key()
     }
 
+    fn persona_public_key(&self) -> Ed25519PublicKey {
+        self.provider().persona_public_key()
+    }
+
     fn derive_keypair(&self, salt: &[u8]) -> Result<Ed25519Keypair, IdentityError> {
         self.provider().derive_keypair(salt)
     }
@@ -365,7 +369,7 @@ impl RootIdentity {
     pub fn key_card(&self, name: Option<String>) -> Result<crate::knot_authoring::KeyCard, String> {
         match self {
             Self::Custody(custody) => {
-                let persona = PersonaId::for_master(&custody.master_public_key().to_bytes());
+                let persona = PersonaId::for_master(&custody.persona_public_key().to_bytes());
                 let entry = |label: &str, agree: bool| castellan_client::custody::DeviceEntry {
                     label: label.into(),
                     author: false,
@@ -403,7 +407,7 @@ impl crate::knot_authoring::ReaderKeys for RootIdentity {
         match self {
             Self::Custody(custody) => {
                 use identity::DeviceKeyProvider as _;
-                let persona = PersonaId::for_master(&custody.master_public_key().to_bytes());
+                let persona = PersonaId::for_master(&custody.persona_public_key().to_bytes());
                 custody
                     .device_keys(custody.device_label())
                     .agreement_key(persona, gemot_site::named::READER_LABEL.as_bytes())
