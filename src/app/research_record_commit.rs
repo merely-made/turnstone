@@ -108,18 +108,7 @@ impl App {
         }
         runtime
             .persistence
-            .save_graph_with(
-                &directory,
-                runtime.canvas.graph(),
-                || pandect::save_node_facets(&directory, runtime.canvas.graph().facets()),
-                |placement| {
-                    crate::session_graph_file::save_profiled(
-                        &directory.join(pandect::session_graph_store::GRAPH_FILE),
-                        runtime.canvas.graph(),
-                        placement,
-                    )
-                },
-            )
+            .save_graph(&directory, runtime.canvas.graph())
             .map_err(|e| format!("Property snapshot save failed; recovery is required: {e}"))
     }
     pub(super) fn structured_assertion_matches(
@@ -188,18 +177,7 @@ impl App {
         }
         runtime
             .persistence
-            .save_graph_with(
-                &directory,
-                runtime.canvas.graph(),
-                || pandect::save_node_facets(&directory, runtime.canvas.graph().facets()),
-                |placement| {
-                    crate::session_graph_file::save_profiled(
-                        &directory.join(pandect::session_graph_store::GRAPH_FILE),
-                        runtime.canvas.graph(),
-                        placement,
-                    )
-                },
-            )
+            .save_graph(&directory, runtime.canvas.graph())
             .map_err(|e| format!("Withdrawal snapshot save failed; recovery is required: {e}"))?;
         Ok(())
     }

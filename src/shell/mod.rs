@@ -56,6 +56,7 @@ mod research_notes;
 mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;
+mod session_saves;
 #[cfg(all(feature = "scry", windows))]
 mod scry;
 pub(crate) mod structured_source;

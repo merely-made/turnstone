@@ -221,6 +221,7 @@ impl Shell {
                 self.request_redraw();
             },
             Step::RecordGraphScene(name) => {
+                self.finish_session_saves();
                 let pane = self.app.scene_command_pane().ok_or("no graph owner pane")?;
                 let graph = self.app.graph_for_pane(pane).ok_or("graph absent")?;
                 let value = self
@@ -255,6 +256,7 @@ impl Shell {
                 .map_err(|e| e.to_string())?;
             },
             Step::RecordGraphFolds(name, expected) => {
+                self.finish_session_saves();
                 let pane = self.app.graph_command_pane().ok_or("no graph owner pane")?;
                 let graph = self.app.graph_for_pane(pane).ok_or("graph absent")?;
                 let value = self

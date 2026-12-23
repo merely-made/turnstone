@@ -386,7 +386,7 @@ impl App {
         let active = self.graph_runtimes.active_graph();
         if let Some(runtime) = self.graph_runtimes.get_mut(active) {
             runtime.settled =
-                classed.map(|graph| crate::app::Settled::new(graph, self.browser.clone()));
+                classed.map(|graph| crate::app::Settled::new(graph.into(), self.browser.clone()));
         }
         self.removed.clear();
         self.content = ContentStates::default();

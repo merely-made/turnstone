@@ -365,6 +365,7 @@ impl Shell {
             live_settings,
             proxy,
             actor_wake_pending: false,
+            session_saves: Default::default(),
             native_frames: Default::default(),
             native_frame_wake,
             fetch_handle,

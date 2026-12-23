@@ -1,4 +1,5 @@
 use super::*;
+use crate::shell::session_saves::Save;
 
 impl Shell {
     pub(super) fn effect_open_theme_workshop(&mut self, effect: Effect) {
@@ -28,23 +29,16 @@ impl Shell {
                 },
             },
             Effect::ModProjectPage(step) => self.run_mod_page_step(step),
-            Effect::SaveSession => self.save_session(),
+            Effect::SaveSession => self.session_saves.want(Save::Session),
             Effect::SaveGraphSnapshot {
                 graph,
                 runtime,
                 session,
-            } => {
-                if let Err(error) = self
-                    .app
-                    .persist_bound_graph_snapshot(graph, runtime, session)
-                {
-                    tracing::warn!(%error, ?graph, ?session, "session graph snapshot save failed");
-                    self.app.note(crate::observe::AppEvent::InteractionMissed {
-                        what: "save-graph-snapshot",
-                        target: error.to_string(),
-                    });
-                }
-            },
+            } => self.session_saves.want(Save::Snapshot {
+                graph,
+                runtime,
+                session,
+            }),
             Effect::PersistSettingsPaneRecord { pane, request_id } => {
                 let result = self.persist_settings_pane_record(pane);
                 self.settings_pane_record_result(pane, request_id, result);

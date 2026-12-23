@@ -169,6 +169,7 @@ pub mod servo_host;
 mod session;
 mod session_graph_file;
 mod session_persistence;
+mod session_save;
 mod settings_pane;
 pub mod settings_provider;
 #[cfg(feature = "peers")]

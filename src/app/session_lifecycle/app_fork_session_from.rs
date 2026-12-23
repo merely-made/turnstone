@@ -181,18 +181,7 @@ impl App {
             fork_placement,
             fork_writer,
         );
-        if let Err(error) = fork_state.save_graph_with(
-            &fork_dir,
-            &fork_graph,
-            || pandect::save_node_facets(&fork_dir, fork_graph.facets()),
-            |placement| {
-                crate::session_graph_file::save_profiled(
-                    &fork_dir.join(pandect::session_graph_store::GRAPH_FILE),
-                    &fork_graph,
-                    placement,
-                )
-            },
-        ) {
+        if let Err(error) = fork_state.save_graph(&fork_dir, &fork_graph) {
             tracing::warn!(%error, "fork persistence failed before manifest publication");
             return Vec::new();
         }

@@ -175,9 +175,9 @@ use try_save_image_blob::try_save_image_blob;
 #[path = "session/load_image_blob.rs"]
 mod load_image_blob;
 pub use load_image_blob::load_image_blob;
-#[path = "session/gc_orphan_image_blobs.rs"]
-mod gc_orphan_image_blobs;
-pub use gc_orphan_image_blobs::gc_orphan_image_blobs;
+#[path = "session/unused_images.rs"]
+mod unused_images;
+pub use unused_images::{drop_images, unused_images};
 #[cfg(test)]
 #[path = "session/load_node_facets.rs"]
 mod load_node_facets;

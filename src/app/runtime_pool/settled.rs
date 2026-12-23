@@ -1,18 +1,19 @@
 use kernel::graph::{Graph, Node, NodeFacetStore};
+use std::sync::Arc;
 
 use crate::session::browser_node_state::BrowserNodeStates;
 
 pub(crate) struct Settled {
-    graph: Graph,
+    graph: Arc<Graph>,
     states: BrowserNodeStates,
 }
 
 impl Settled {
-    pub(crate) fn new(graph: Graph, states: BrowserNodeStates) -> Self {
+    pub(crate) fn new(graph: Arc<Graph>, states: BrowserNodeStates) -> Self {
         Self { graph, states }
     }
 
-    pub(crate) fn graph(&self) -> &Graph {
+    pub(crate) fn graph(&self) -> &Arc<Graph> {
         &self.graph
     }
 

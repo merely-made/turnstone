@@ -144,6 +144,32 @@ of a whole save only writes. Its parts after the change:
 The graph file is 2.3, 23 and 234 MB as indented JSON, and 1.7, 17 and 173 without
 the indentation.
 
+### Written in the background
+
+The same iMac, release build and links, at a load of 12 to 13, in milliseconds. A
+save is the middle of five, each after one page got a new title.
+
+| Step | Thread | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|---|
+| Prepare a save | interface | 1.4 | 4.8 | 133 |
+| Write it | session-save | 25 | 142 | 1,926 |
+| Prepare the first save | interface | 16 | 220 | 2,039 |
+| Write the first save | session-save | 27 | 136 | 1,722 |
+| Load | opening | 25 | 433 | 6,955 |
+
+The harness makes its graph in memory, so its pages have no class facts and its
+first save works them out for every page. A session opened from disk has them, and
+its first save costs the same as the later ones. Adding many pages at once pays for
+the new pages in the same way.
+
+In the app, on T-PC (Fedora, release build):
+
+- `session_saving.scn`: several saves in a row, a second session and back, with all
+  five pages there. Then a sixth page is opened and the window is closed at once
+  with its own button. `graph.json` held all six.
+- `session_saving_reopen.scn` on the same folder: six pages, the last one in front,
+  and the other session as it was left.
+
 ## Laying out the interface, 2026-12-23
 
 - `scenarios/pane_layout.scn` on a map of 1,000 pages, read by

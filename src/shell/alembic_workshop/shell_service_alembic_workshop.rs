@@ -185,6 +185,7 @@ impl Shell {
             if self.close_after_alembic_workshop {
                 self.close_after_alembic_workshop = false;
                 self.act(crate::action::Action::SaveSession);
+                self.finish_session_saves();
                 self.release_place_worker();
                 event_loop.exit();
             } else if let Some(native) = &self.window {

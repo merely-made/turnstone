@@ -1,0 +1,53 @@
+settle 30
+key escape
+resize 1180 800
+
+act New session
+settle 30
+assert sessions == 2
+assert nodes == 0
+act Rename session
+settle 5
+type Pages
+key enter
+settle 5
+assert session Pages
+
+open mere://alpha.example/one
+open mere://alpha.example/two
+open mere://beta.example/one
+settle 10
+act Save session
+open mere://beta.example/two
+act Save session
+act Save session
+open mere://gamma.example/one
+assert nodes == 5
+
+act New session
+settle 30
+assert sessions == 3
+assert nodes == 0
+act Rename session
+settle 5
+type Other
+key enter
+settle 5
+assert session Other
+open mere://delta.example/one
+settle 10
+assert nodes == 1
+
+act Switch to session Pages
+settle 30
+assert event session-switched
+assert session Pages
+assert nodes == 5
+assert focused gamma.example/one
+capture 01_back_in_pages
+
+open mere://epsilon.example/last
+assert nodes == 6
+click surface:chrome role:button Close
+settle 40
+log the window should have closed

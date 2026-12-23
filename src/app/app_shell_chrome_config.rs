@@ -103,17 +103,19 @@ impl App {
         crate::scene_state::stage_scene(&mut runtime.canvas, container, &runtime.view);
     }
 
-    pub(crate) fn settle_content_classes(&mut self) -> Result<usize, periplus::FacetError> {
+    pub(crate) fn settle_graph(
+        &mut self,
+    ) -> Result<std::sync::Arc<kernel::graph::Graph>, periplus::FacetError> {
         let graph = self.graph_runtimes.active_graph();
         let runtime = self
             .graph_runtimes
             .get_mut(graph)
             .expect("active graph runtime");
-        let checked = runtime.settled.as_ref().map(super::Settled::graph);
-        let changed = crate::content_classes::reconcile_since(&mut runtime.canvas, checked)?;
-        let graph = runtime.canvas.graph().clone();
-        runtime.settled = Some(super::Settled::new(graph, self.browser.clone()));
-        Ok(changed)
+        let checked = runtime.settled.as_ref().map(|settled| &**settled.graph());
+        crate::content_classes::reconcile_since(&mut runtime.canvas, checked)?;
+        let graph = std::sync::Arc::new(runtime.canvas.graph().clone());
+        runtime.settled = Some(super::Settled::new(graph.clone(), self.browser.clone()));
+        Ok(graph)
     }
 
     pub fn pane_content(&self, pane: PaneId) -> Option<&PaneContent> {

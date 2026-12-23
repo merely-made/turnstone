@@ -26,6 +26,7 @@ impl Shell {
                         "trail memory release ack timed out; attempting the trash move anyway"
                     );
                 }
+                self.finish_session_saves();
                 self.app.apply_trash(closing);
                 self.content_sessions.clear();
                 self.clear_surface_content();
@@ -59,7 +60,8 @@ impl Shell {
             },
             Effect::SwitchSession { id } => {
                 self.withdraw_all_user_agent_requests("session-switched");
-                self.save_session();
+                self.session_saves.want(crate::shell::session_saves::Save::Session);
+                self.finish_session_saves();
                 self.release_place_worker();
                 self.content_sessions.clear();
                 self.clear_surface_content();

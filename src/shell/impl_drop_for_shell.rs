@@ -2,6 +2,9 @@ use super::*;
 
 impl Drop for Shell {
     fn drop(&mut self) {
+        if !std::thread::panicking() {
+            self.finish_session_saves();
+        }
         self.fetch_handle
             .close_and_join(std::time::Duration::from_millis(1500));
         self.retire_all_page_drags();

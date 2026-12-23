@@ -107,6 +107,11 @@ impl ApplicationHandler for Shell {
         } else {
             editor_idle
         };
+        self.pump_session_saves();
+        let deadline = self
+            .session_saves
+            .deadline()
+            .map_or(deadline, |due| due.min(deadline));
         event_loop.set_control_flow(super::super::appearance_editor::editor_deadline(
             deadline,
             now,
@@ -336,6 +341,7 @@ impl ApplicationHandler for Shell {
                     return;
                 }
                 self.act(Action::SaveSession);
+                self.finish_session_saves();
                 self.release_place_worker();
                 event_loop.exit();
             },

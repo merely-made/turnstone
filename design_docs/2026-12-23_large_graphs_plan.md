@@ -130,7 +130,8 @@ to be saved from that frame waits for the next one.
 ### Saving
 
 A save has a part that must read the live graph and a part that only writes. The
-first part looks at the pages that changed since the last save:
+first part runs on the interface thread and looks at the pages that changed since
+the last save:
 
 - `Settled` (`src/app/runtime_pool/settled.rs`) holds a copy of the graph and of
   the browser states as they were when their facts were last written. A graph
@@ -145,7 +146,35 @@ first part looks at the pages that changed since the last save:
   properties, the one kind the graph can refuse.
 
 At 10,000 pages this part takes 2.7 ms where it took about 120, and at 100,000 it
-takes 38 where it took about 1,700.
+takes 38 where it took about 1,700. With the copy of the graph and the session's own
+files, a save holds the interface thread for 5 ms at 10,000 pages and 133 at
+100,000.
+
+The second part runs on a thread of its own, "session-save":
+
+- `SessionSaves` (`src/shell/session_saves.rs`) writes one save at a time. A save
+  asked for while another is being written waits, and asking again for the same one
+  changes nothing, so a burst of page loads becomes one more save.
+- After each save the thread rests, so that writing takes at most
+  `saving.busy_percent` of the time while changes keep coming (20 by default).
+- `SessionSave` (`src/session_save.rs`) carries a copy of the graph that shares its
+  pages with the live one. Browsing goes on while it is written.
+- Each save takes a number when it is prepared
+  (`SessionPersistence::next_order`). One that is older than what is on disk
+  writes nothing.
+- The facts are written first, then the graph. A failure leaves the graph file as it
+  was, and the lock file still keeps a second process out.
+- A save may not drop a recorded operation of the Alembic. That check compares
+  with the graph this process wrote last, as long as both files are as it left them,
+  and reads them again otherwise. It ends at once when neither graph has coverage
+  limits and the old one has no operation.
+- The writing thread names the image files no page uses any more. The interface
+  thread deletes those that are still unused.
+- `graph.json` is written without indentation, which takes a quarter off its size.
+  Files with indentation still load.
+
+These wait until every save is on disk: closing the app, switching or deleting a
+session, taking a result from the Alembic, and the end of a scripted run.
 
 ### Companion's checkpoints
 
@@ -250,11 +279,11 @@ into a table with one row for each action. It needs the log of a run with
 
 ## Open
 
-- **Saving** (done-condition 3): the part that only writes still runs on the
-  interface thread, 0.4 seconds at 10,000 pages and 9 at 100,000. One worker will
-  do it, in order.
-- **For Mark:** the graph file could be compact JSON, another format, or be
-  written less often.
+- **For Mark:** every save writes the whole graph file again, 17 MB for 10,000
+  pages. Another format, or adding only what changed, would cut that. Neither is
+  needed for the interface to keep up.
+- The first save after opening a session still reads the old file back for the
+  operation check, on the writing thread.
 - **For Mark:** drawing the map on the GPU path by default, and Seiche's faster
   forces on its main, went ahead on the project coordinator's word while Mark was
   away. Mark has not ruled on either. Each goes back with one change: the default of
@@ -273,9 +302,9 @@ into a table with one row for each action. It needs the log of a run with
 - `canvas-gpu` builds again when `cubecl` and Servo agree on a `rusqlite`
   version (Finding 6).
 - Smaller scans that remain: `src/app/navigation_caption.rs`,
-  `src/a11y/project_app_capturing.rs`, `src/session/gc_orphan_image_blobs.rs`,
-  `with_graph_pane` in `src/app/app_shell_chrome_config.rs`, and the set of
-  arranged pages the toolbar builds at every sync.
+  `src/a11y/project_app_capturing.rs`, `with_graph_pane` in
+  `src/app/app_shell_chrome_config.rs`, and the set of arranged pages the toolbar
+  builds at every sync.
 
 ## Progress
 
@@ -293,3 +322,8 @@ into a table with one row for each action. It needs the log of a run with
   the pages that changed since the last one. The library tests pass on macOS
   (1,801, with 15 ignored) with Mere `1668ed9b`, Graphshell `65d541eb` and Seiche
   `e63d3ed`.
+- 2026-12-23: Sessions are written by a thread of their own, and closing the window
+  waits for it. The library tests pass on Linux (1,814, with 15 ignored). On macOS
+  one more test failed, only in an optimised build: `offscreen_direction_...` in
+  `src/current_page.rs` compared two angles exactly. It now allows the same
+  tolerance as the check beside it.

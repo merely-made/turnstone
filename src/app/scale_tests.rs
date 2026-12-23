@@ -403,9 +403,24 @@ fn measure(bench: &mut Bench, links: usize, raster: Option<&Raster>) {
         app.update(Action::OmnibarInsert("s".into()));
     });
     app.update(Action::OmnibarClose);
-    if bench.runs("first save") {
-        bench.once("first save", || app.persist_session_graph().unwrap());
-        bench.median("save", 3, || app.persist_session_graph().unwrap());
+    if bench.runs("first save written") {
+        let first = bench.once("first save prepared", || app.prepare_session_save().unwrap());
+        bench.once("first save written", || first.write().unwrap());
+        let (mut prepared, mut written) = (Vec::new(), Vec::new());
+        for round in 0..5 {
+            app.graph_runtimes
+                .set_node_title_for(member, format!("Page renamed {round} times"));
+            let started = Instant::now();
+            let save = app.prepare_session_save().unwrap();
+            prepared.push(started.elapsed());
+            let started = Instant::now();
+            save.write().unwrap();
+            written.push(started.elapsed());
+        }
+        for (label, mut times) in [("save prepared", prepared), ("save written", written)] {
+            times.sort();
+            bench.report(label, times[times.len() / 2], times.len());
+        }
         let path = app
             .session_dir()
             .join(pandect::session_graph_store::GRAPH_FILE);

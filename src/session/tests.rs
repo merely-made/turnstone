@@ -376,13 +376,16 @@ fn image_gc_keeps_live_blobs_and_drops_only_hash_named_orphans() {
     let node = canvas.graph().get_node(key).unwrap().id;
     assert!(canvas.set_node_favicon_for(node, live));
 
-    assert_eq!(gc_orphan_image_blobs(&root, canvas.graph()), 1);
+    let unused = unused_images(&root, canvas.graph());
+    assert_eq!(unused, [orphan.hex()]);
+    let mut since = cartography::canvas::Canvas::new();
+    let key = since.visit("https://since.example/");
+    let node = since.graph().get_node(key).unwrap().id;
+    assert!(since.set_node_favicon_for(node, orphan));
+    assert_eq!(drop_images(&root, &unused, since.graph()), 0);
+    assert_eq!(drop_images(&root, &unused, canvas.graph()), 1);
     assert!(load_image_blob(&root, &live.hex()).is_some());
     assert!(load_image_blob(&root, &orphan.hex()).is_none());
     assert!(images_dir(&root).join("README").exists());
-    assert_eq!(
-        gc_orphan_image_blobs(&root, canvas.graph()),
-        0,
-        "re-running the sweep is a no-op"
-    );
+    assert!(unused_images(&root, canvas.graph()).is_empty());
 }

@@ -5,6 +5,10 @@ impl GraphRuntime {
         self.origin
     }
 
+    pub(crate) fn scene_at_rest(&self) -> bool {
+        self.scene_transition.is_none() && !self.canvas.has_stop_return()
+    }
+
     pub fn new(graph: GraphId, session: Option<SessionId>, mut canvas: Canvas) -> Self {
         canvas.set_graph_grammar(true);
         Self {

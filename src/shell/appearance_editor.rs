@@ -149,6 +149,7 @@ impl Shell {
             self.poll_live_settings();
             if self.close_after_theme_editor {
                 self.act(crate::action::Action::SaveSession);
+                self.finish_session_saves();
                 self.release_place_worker();
                 event_loop.exit();
             } else if let Some(window) = &self.window {

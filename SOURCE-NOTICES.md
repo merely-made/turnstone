@@ -967,7 +967,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/session/default_turnstone_root.rs`
 - `src/session/encode_rgba_png.rs`
 - `src/session/flat_layout_refusal.rs`
-- `src/session/gc_orphan_image_blobs.rs`
 - `src/session/images_dir.rs`
 - `src/session/impl_from_place_binding_error_for.rs`
 - `src/session/impl_from_serde_json_error_for.rs`
@@ -1008,6 +1007,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/session/try_load_session_graph.rs`
 - `src/session/try_load_session_graph_locked.rs`
 - `src/session/try_save_image_blob.rs`
+- `src/session/unused_images.rs`
 - `src/session/update_place_binding.rs`
 - `src/session/view_intent_path.rs`
 - `src/session_graph_file.rs`

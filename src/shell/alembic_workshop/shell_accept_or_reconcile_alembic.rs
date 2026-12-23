@@ -2,6 +2,7 @@ use super::*;
 
 impl Shell {
     pub(super) fn accept_or_reconcile_alembic(&mut self, reconcile: bool) {
+        self.finish_session_saves();
         let Some(window) = self.alembic_workshop.as_mut() else {
             return;
         };
@@ -331,14 +332,7 @@ impl Shell {
                 );
                 return;
             }
-            let path = directory.join(pandect::session_graph_store::GRAPH_FILE);
-            let saved = runtime.persistence.save_graph_with(
-                &directory,
-                &candidate,
-                || pandect::save_node_facets(&directory, candidate.facets()),
-                |placement| crate::session_graph_file::save_profiled(&path, &candidate, placement),
-            );
-            if let Err(error) = saved {
+            if let Err(error) = runtime.persistence.save_graph(&directory, &candidate) {
                 if let Some(driver) = window.driver.as_mut() {
                     let _ = pollster::block_on(driver.workshop.uncertain(run));
                 }
