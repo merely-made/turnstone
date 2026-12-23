@@ -21,10 +21,26 @@ impl Default for SourceView {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OverviewLimits {
+    pub buttons: usize,
+    pub links: usize,
+}
+
+impl Default for OverviewLimits {
+    fn default() -> Self {
+        Self {
+            buttons: 64,
+            links: 4096,
+        }
+    }
+}
+
 pub(super) struct Placement {
     limits: FormeLimits,
     minimums: PaneMinimums,
     source: SourceView,
+    overview: OverviewLimits,
 }
 
 impl Placement {
@@ -32,6 +48,7 @@ impl Placement {
         let mut limits = FormeLimits::default();
         let mut minimums = PaneMinimums::default();
         let mut source = SourceView::default();
+        let mut overview = OverviewLimits::default();
         for (name, value) in settings {
             let bad = || Refusal::Invalid(format!("workspace setting {name}={value}"));
             let limit = match name.as_str() {
@@ -40,6 +57,8 @@ impl Placement {
                 "forme.depth" => &mut limits.depth,
                 "source.shown_kib" => &mut source.shown_kib,
                 "source.coloured_kib" => &mut source.coloured_kib,
+                "overview.buttons" => &mut overview.buttons,
+                "overview.links" => &mut overview.links,
                 "source.wrap" => {
                     source.wrap = value.parse().map_err(|_| bad())?;
                     continue;
@@ -65,6 +84,7 @@ impl Placement {
             limits,
             minimums,
             source,
+            overview,
         })
     }
 
@@ -88,6 +108,10 @@ impl Placement {
             "; page source: {shown_kib} KiB shown, {coloured_kib} KiB coloured, {}",
             if wrap { "wrapped" } else { "not wrapped" }
         ));
+        let OverviewLimits { buttons, links } = self.overview;
+        text.push_str(&format!(
+            "; Overview: {buttons} page buttons, {links} links drawn"
+        ));
         text
     }
 }
@@ -99,6 +123,10 @@ impl Application {
 
     pub fn source_view(&self) -> SourceView {
         self.activation.placement.source
+    }
+
+    pub fn overview_limits(&self) -> OverviewLimits {
+        self.activation.placement.overview
     }
 
     pub(crate) fn authored_minimums(&self) -> &PaneMinimums {
@@ -170,6 +198,21 @@ mod tests {
         assert!(stock.pane_minimums().is_empty());
         assert_eq!(stock.forme_limits(), FormeLimits::default());
         assert_eq!(stock.source_view(), SourceView::default());
+        assert_eq!(stock.overview_limits(), OverviewLimits::default());
+    }
+
+    #[test]
+    fn how_much_the_overview_shows_belongs_to_the_selected_project() {
+        let app = with(
+            r#""overview.buttons" = "12"
+"overview.links" = "300""#,
+        )
+        .unwrap();
+        let limits = OverviewLimits {
+            buttons: 12,
+            links: 300,
+        };
+        assert_eq!(app.overview_limits(), limits);
     }
 
     #[test]
@@ -201,6 +244,8 @@ mod tests {
             r#""source.shown_kib" = "0""#,
             r#""source.coloured_kib" = "-1""#,
             r#""source.wrap" = "sometimes""#,
+            r#""overview.buttons" = "0""#,
+            r#""overview.links" = "all""#,
         ] {
             assert!(with(value).is_err(), "{value}");
         }

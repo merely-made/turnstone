@@ -172,6 +172,23 @@ With the Overview open and nothing touched for 12 frames, four of the seven runs
 laid nothing out. In the other three the pages were still settling, and it was
 laid out 3, 6 and 8 times.
 
+### The Overview drawn as one picture
+
+- The same script, map, machine and window. Release build of `2b3e3fc7` with the
+  new Overview, Graphshell `196cff09`, Cambium `b28f4c6a`.
+- Three runs, load 4 to 16. The fastest of them, in milliseconds.
+
+| Step | Layouts | Elements | Style | Layout | Whole step | Before |
+|---|---|---|---|---|---|---|
+| open | 3 | 107 | 13 | 4.2 | 50 | 2185 |
+| drag the map | 0.2 | 107 | 16 | 3.3 | 4 | 789 |
+| select another page | 2 | 256 | 22 | 5.2 | 55 | 299 |
+| close | 2 | 14 | 13 | 0.6 | 28 | 30 |
+
+At rest nothing was laid out in any of the three. The accessibility tree took
+about 5 ms a frame with the Overview open, the same as with other panes. The other
+panes cost what they did in the table above.
+
 ## Companion at 500 pages, 2026-12-23
 
 - 500 pages with icons, 1,000 linked pairs and 10,000 visits. Panning, zooming,

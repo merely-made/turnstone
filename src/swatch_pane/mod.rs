@@ -3,6 +3,7 @@ mod linked;
 pub(crate) use linked::LinkPage;
 mod data_navigation;
 mod neighborhood;
+mod overview;
 pub(crate) use neighborhood::{NeighborhoodRead, NeighborhoodReply};
 mod presets;
 mod signature;
@@ -25,19 +26,27 @@ use cambium::{
     GraphCanvasNode, GraphCanvasSubgraph, GraphCanvasSwatch, graph_canvas,
 };
 use cartography::canvas::NodeState;
-use cartography::canvas::palette;
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDom;
-use sprigging::{ColorF, LeafRegistry, RenderedLeaves};
+use sprigging::{LeafRegistry, RenderedLeaves};
 use uuid::Uuid;
 
 use crate::app::App;
 use crate::content::NodeContent;
-use crate::overmap;
 
 const SWATCH_PAD: f32 = 12.0;
 const SECTIONS_CLASS: &str = "swatch-sections";
 const SWATCH_FRACTION: f32 = 0.55;
+
+fn picture_box(pane_w: f32, pane_h: f32, alone: bool) -> (f32, u32, u32) {
+    let swatch_h = if alone {
+        pane_h
+    } else {
+        (pane_h * SWATCH_FRACTION).max(64.0)
+    };
+    let inside = |length: f32| (length - 2.0 * SWATCH_PAD).max(32.0) as u32;
+    (swatch_h, inside(pane_w), inside(swatch_h))
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SwatchActivate {
@@ -97,11 +106,17 @@ struct SwatchState {
     pending: Vec<SwatchIntent>,
     viewport_w: f32,
     viewport_h: f32,
-    sections: Vec<(&'static str, &'static str, Vec<crate::sections::SectionRow>)>,
+    sections: Vec<Section>,
     swatch_h: f32,
     neighborhood: Option<neighborhood::Selection>,
     link_page: Option<LinkPage>,
 }
+
+type Section = (
+    &'static str,
+    &'static str,
+    Vec<crate::sections::SectionRow>,
+);
 
 type SwatchView = Box<dyn AnyView<SwatchState, (), GenetCtx, GenetElement>>;
 type SwatchRunner = GenetAppRunner<SwatchState, fn(&SwatchState) -> SwatchView, SwatchView, ()>;
@@ -118,6 +133,11 @@ pub struct SwatchPane {
     mount: Option<cambium::RetainedMount>,
     neighborhood_sources: neighborhood::Sources,
     linked_rows: linked::CachedRows,
+    overview: Option<overview::Overview>,
+    page_rows: HashMap<
+        &'static str,
+        crate::sections::PageRead<Vec<crate::sections::SectionRow>>,
+    >,
 }
 
 #[cfg(test)]

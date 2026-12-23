@@ -85,6 +85,7 @@ impl ChromeSurfaces {
             page_list: Default::default(),
             connection_keys: false,
             connection_ring: false,
+            downloading: Default::default(),
         }
     }
 

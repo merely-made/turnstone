@@ -1,6 +1,10 @@
 use super::*;
 
 impl ContentStates {
+    pub(crate) fn states(&self) -> impl Iterator<Item = (Uuid, &NodeContent)> {
+        self.states.iter().map(|(node, content)| (*node, content))
+    }
+
     pub fn get(&self, node: Uuid) -> Option<&NodeContent> {
         self.states.get(&node)
     }

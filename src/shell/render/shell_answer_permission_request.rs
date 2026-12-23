@@ -292,14 +292,19 @@ impl Shell {
                 });
                 pane.set_sections(providers);
                 pane.sync(&self.app, pw, ph);
+                let wants_frame = pane.wants_frame();
                 let scene = pane.scene(rw, rh, scale);
-                match self.app.section_reveal(pane_id) {
+                let scene = match self.app.section_reveal(pane_id) {
                     Some(section) if pane.reveal_section(section) => {
                         self.app.clear_section_reveal();
                         pane.scene(rw, rh, scale)
                     },
                     _ => scene,
+                };
+                if wants_frame {
+                    self.request_redraw();
                 }
+                scene
             },
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::RESOURCE_NEIGHBORHOOD =>

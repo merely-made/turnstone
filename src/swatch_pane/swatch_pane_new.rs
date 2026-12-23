@@ -38,6 +38,11 @@ impl SwatchPane {
             neighborhood: (preset.id == RESOURCE_NEIGHBORHOOD.id)
                 .then(neighborhood::Selection::default),
         };
+        let overview = (preset.id == GLOSS_MINIMAP.id).then(overview::Overview::default);
+        let mut registry = LeafRegistry::new();
+        if overview.is_some() {
+            registry.insert(preset.leaf_key, overview::Overview::leaf());
+        }
         let runner = SwatchRunner::new_at(
             dom.clone(),
             mount
@@ -52,11 +57,13 @@ impl SwatchPane {
             sections: Vec::new(),
             dom,
             runner,
-            registry: LeafRegistry::new(),
+            registry,
             rendered: RenderedLeaves::new(),
             last_hover: None,
             neighborhood_sources: neighborhood::Sources::default(),
             linked_rows: Default::default(),
+            overview,
+            page_rows: HashMap::new(),
             layout: crate::ui::RetainedLayout::new_at(
                 mount.as_ref().map(cambium::RetainedMount::node),
             ),
@@ -121,6 +128,12 @@ impl SwatchPane {
         }
     }
 
+    pub(super) fn root(&self, dom: &ScriptedDom) -> NodeId {
+        self.mount
+            .as_ref()
+            .map_or_else(|| dom.document(), cambium::RetainedMount::node)
+    }
+
     fn inspection_scroll_root(&self, dom: &ScriptedDom) -> Option<NodeId> {
         let state = self.runner.state();
         if state.neighborhood.is_none()
@@ -131,11 +144,9 @@ impl SwatchPane {
         {
             return None;
         }
-        let root = self
-            .mount
-            .as_ref()
-            .map_or_else(|| dom.document(), cambium::RetainedMount::node);
-        dom.all_with_class(root, SECTIONS_CLASS).into_iter().next()
+        dom.all_with_class(self.root(dom), SECTIONS_CLASS)
+            .into_iter()
+            .next()
     }
 
     pub(crate) fn scroll_inspection_at(&mut self, (x, y): (f32, f32), dy: f32) -> bool {
@@ -153,11 +164,8 @@ impl SwatchPane {
 
     pub(crate) fn reveal_section(&mut self, section: &str) -> bool {
         let dom = self.dom.borrow();
-        let root = self
-            .mount
-            .as_ref()
-            .map_or_else(|| dom.document(), cambium::RetainedMount::node);
-        let Some(owner) = dom.all_with_class(root, SECTIONS_CLASS).into_iter().next() else {
+        let sections = dom.all_with_class(self.root(&dom), SECTIONS_CLASS);
+        let Some(owner) = sections.into_iter().next() else {
             return false;
         };
         let namespace = layout_dom_api::Namespace::default();
@@ -176,7 +184,26 @@ impl SwatchPane {
         self.sections = sections;
     }
 
+    pub(super) fn provided_sections(&mut self, app: &App) -> Vec<Section> {
+        let held = &mut self.page_rows;
+        self.sections
+            .iter()
+            .map(|section| {
+                let rows = if section.of_pages {
+                    let rows = held.entry(section.id).or_default();
+                    rows.get(app, section.gather).clone()
+                } else {
+                    (section.gather)(app)
+                };
+                (section.id, section.title, rows)
+            })
+            .collect()
+    }
+
     pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
+        if self.overview.is_some() {
+            return self.sync_overview(app, pane_w, pane_h);
+        }
         let model = (self.preset.gather)(app);
         self.sync_model(app, pane_w, pane_h, model);
     }
@@ -256,46 +283,7 @@ impl SwatchPane {
             })
             .collect();
 
-        let mut sections: Vec<(&'static str, &'static str, Vec<crate::sections::SectionRow>)> =
-            self.sections
-                .iter()
-                .map(|p| (p.id, p.title, (p.gather)(app)))
-                .collect();
-        let mut active_admission = None;
-        if self.preset.id == GLOSS_MINIMAP.id
-            && let Some(member) = app.graph_runtimes.focused_member()
-            && let Some((_, node)) = app.graph_runtimes.graph().get_node_by_id(member)
-            && let Some((admission, source, reading)) =
-                app.content.linked_reading(member, node.url())
-        {
-            active_admission = Some(admission);
-            let rows: Vec<_> = reading
-                .passages
-                .iter()
-                .map(|passage| crate::sections::SectionRow {
-                    id: Some(passage.note.clone()),
-                    text: passage.label(),
-                    activate: Some(crate::sections::SectionActivate::Open(
-                        passage.address.to_string(),
-                    )),
-                })
-                .collect();
-            if !rows.is_empty() {
-                sections.push(("annotated-passages", "Annotated passages", rows));
-            }
-            let links = self.linked_rows.get(
-                admission,
-                source,
-                reading,
-                self.runner.state().link_page.as_ref(),
-            );
-            if !links.is_empty() {
-                sections.push(("linked-records", "Linked records", links.to_vec()));
-            }
-        }
-        if active_admission.is_none() {
-            self.linked_rows = Default::default();
-        }
+        let mut sections = self.provided_sections(app);
         if let Some(selection) = &self.runner.state().neighborhood {
             use crate::sections::{SectionActivate, SectionRow};
             let row = |text: String| SectionRow {
@@ -315,13 +303,7 @@ impl SwatchPane {
             }
             sections.push(("resource-neighborhood", "Resource neighborhood", rows));
         }
-        let swatch_h = if sections.is_empty() {
-            pane_h
-        } else {
-            (pane_h * SWATCH_FRACTION).max(64.0)
-        };
-        let sw = ((pane_w - 2.0 * SWATCH_PAD).max(32.0)) as u32;
-        let sh = ((swatch_h - 2.0 * SWATCH_PAD).max(32.0)) as u32;
+        let (swatch_h, sw, sh) = picture_box(pane_w, pane_h, sections.is_empty());
         self.runner.update(|state| {
             state.swatch.graph = GraphCanvasSubgraph { nodes, edges };
             state.swatch.relations = relations;
@@ -338,13 +320,6 @@ impl SwatchPane {
             state.activate_of = activate_of;
             state.viewport_w = pane_w;
             state.viewport_h = pane_h;
-            if state
-                .link_page
-                .as_ref()
-                .is_some_and(|page| Some(page.admission) != active_admission)
-            {
-                state.link_page = None;
-            }
             state.sections = sections;
             state.swatch_h = swatch_h;
         });
@@ -366,17 +341,25 @@ impl SwatchPane {
         )
     }
 
-    pub fn hover(&mut self, x: f32, y: f32, w: u32, h: u32) -> bool {
-        let hit = self.layout.hit_test(
+    pub(super) fn hit(&mut self, x: f32, y: f32, w: u32, h: u32) -> Option<NodeId> {
+        self.layout.hit_test(
             &mut self.dom.borrow_mut(),
             crate::ui::cambium_pane_sheet(),
             w,
             h,
             x,
             y,
-        );
+        )
+    }
+
+    pub fn hover(&mut self, x: f32, y: f32, w: u32, h: u32) -> bool {
+        let hit = self.hit(x, y, w, h);
+        let point = self.picture_point(hit, (x, y));
+        let page = point.and_then(|point| self.page_near(point));
+        let marked = self.mark_hovered(page);
+        let hit = hit.filter(|_| point.is_none());
         if hit == self.last_hover {
-            return false;
+            return marked;
         }
         if let Some(prev) = self.last_hover {
             let _ = self.runner.dispatch_hover(
@@ -395,8 +378,9 @@ impl SwatchPane {
     }
 
     pub fn hover_leave(&mut self) -> bool {
+        let marked = self.mark_hovered(None);
         let Some(prev) = self.last_hover.take() else {
-            return false;
+            return marked;
         };
         let _ = self.runner.dispatch_hover(
             prev,
@@ -406,14 +390,7 @@ impl SwatchPane {
     }
 
     pub fn click(&mut self, x: f32, y: f32, w: u32, h: u32) -> Vec<SwatchIntent> {
-        let hit = self.layout.hit_test(
-            &mut self.dom.borrow_mut(),
-            crate::ui::cambium_pane_sheet(),
-            w,
-            h,
-            x,
-            y,
-        );
+        let hit = self.hit(x, y, w, h);
         if let Some(node) = hit {
             let previous = self
                 .runner

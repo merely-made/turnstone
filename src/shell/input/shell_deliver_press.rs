@@ -174,7 +174,7 @@ impl Shell {
                                 });
                                 let intents = match (dims, self.renderers.gloss.get_mut(&id)) {
                                     (Some((rw, rh)), Some(pane)) => {
-                                        pane.click(hit.local.0, hit.local.1, rw, rh)
+                                        pane.press(&self.app, hit.local.0, hit.local.1, rw, rh)
                                     },
                                     _ => Vec::new(),
                                 };
