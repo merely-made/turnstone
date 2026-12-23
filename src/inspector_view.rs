@@ -213,11 +213,34 @@ fn inspector_sections_for_context(
             ),
         ],
     });
+    if let Some(rows) = member.map(|member| changed_by_rows(app, member))
+        && !rows.is_empty()
+    {
+        sections.push(InspectorSection {
+            title: "Changed by scripts".to_string(),
+            rows,
+        });
+    }
     sections.push(InspectorSection {
         title: "Journal".to_string(),
         rows: journal_rows(app),
     });
     sections
+}
+
+/// The latest saved runs that changed this node, earlier sessions included.
+fn changed_by_rows(app: &App, member: uuid::Uuid) -> Vec<(String, String)> {
+    let node = member.to_string();
+    let mut runs = app
+        .resident_changes
+        .as_ref()
+        .map(|log| log.that_changed(&node))
+        .unwrap_or_default();
+    if let Some(packs) = &app.packs {
+        runs.extend(packs.runs_that_changed(&node));
+    }
+    runs.sort_by_key(|run| std::cmp::Reverse(run.at_unix));
+    runs.into_iter().take(5).map(|run| (run.name, run.digest)).collect()
 }
 
 fn feed_rows(app: &App, member: uuid::Uuid) -> Option<Vec<(String, String)>> {

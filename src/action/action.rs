@@ -233,6 +233,9 @@ pub enum Action {
     UnloadCommandPack {
         id: String,
     },
+    ForgetCommandPack {
+        path: String,
+    },
     SetCommandPackLevel {
         id: String,
         dev: bool,

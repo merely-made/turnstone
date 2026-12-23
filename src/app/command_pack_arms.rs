@@ -1,4 +1,4 @@
-use command_packs::CommandContext;
+use command_packs::{CommandContext, RunOutcome};
 
 use super::{App, palette::CONTEXT_COMMANDS};
 use crate::action::{Action, Effect};
@@ -63,15 +63,58 @@ impl App {
             return vec![Effect::Redraw];
         };
         packs.offer(&self.command_catalog().set);
-        let invocations = match packs.run(&id, &self.pack_context()) {
-            Ok(invocations) => invocations,
+        let run = match packs.run_detailed(&id, &self.pack_context()) {
+            Ok(run) => run,
             Err(reason) => {
                 self.events.push(AppEvent::PackRefused(reason));
                 return self.open_pack_status();
             },
         };
+        let author =
+            mere::model::author::Author::script(run.pack.clone(), run.digest()).via("turnstone");
+        let before = self.journal_high_water();
+        let as_pack = crate::host_journal::AuthorRestore::enter(self.journal.clone(), author);
+        let effects = self.dispatch_pack_requests(&id, &run.invocations, &packs);
+        drop(as_pack);
+        let (mut effects, dispatched) = effects;
+        if dispatched > 0 {
+            packs.record_run(
+                &run,
+                RunOutcome {
+                    target: Some(format!("session:{}", self.session_id.as_uuid())),
+                    changed: crate::behaviors::changed_nodes(self, before, &run.pack),
+                    receipt: None,
+                },
+            );
+        }
+        if dispatched == run.invocations.len() {
+            self.events.push(AppEvent::PackRan {
+                id,
+                requests: dispatched,
+            });
+            effects.push(Effect::Redraw);
+        } else {
+            effects.extend(self.open_pack_status());
+        }
+        effects
+    }
+
+    fn journal_high_water(&self) -> u64 {
+        match self.journal.lock() {
+            Ok(journal) => journal.high_water(),
+            Err(poisoned) => poisoned.into_inner().high_water(),
+        }
+    }
+
+    /// Carry out a pack's requests in order, stopping at the first refused one.
+    fn dispatch_pack_requests(
+        &mut self,
+        id: &str,
+        invocations: &[cambium::Invocation],
+        packs: &crate::command_packs::PackHost,
+    ) -> (Vec<Effect>, usize) {
         let mut effects = Vec::new();
-        for invocation in &invocations {
+        for (done, invocation) in invocations.iter().enumerate() {
             let catalog = self.command_catalog();
             let refusal = match catalog.set.get(&invocation.id) {
                 None => Some("is no longer offered".to_string()),
@@ -94,17 +137,18 @@ impl App {
                     );
                     packs.note_refusal(line.clone());
                     self.events.push(AppEvent::PackRefused(line));
-                    effects.extend(self.open_pack_status());
-                    return effects;
+                    return (effects, done);
                 },
             }
         }
-        self.events.push(AppEvent::PackRan {
-            id,
-            requests: invocations.len(),
-        });
-        effects.push(Effect::Redraw);
-        effects
+        (effects, invocations.len())
+    }
+
+    pub(super) fn forget_command_pack(&mut self, path: String) -> Vec<Effect> {
+        if let Some(packs) = &self.packs {
+            packs.forget_held(std::path::Path::new(&path));
+        }
+        self.pack_outcome(Ok(()))
     }
 
     fn pack_outcome(&mut self, result: Result<(), String>) -> Vec<Effect> {
@@ -240,5 +284,63 @@ mod tests {
         assert!(app.active_pane.and_then(|id| app.pane_content(id)).is_some_and(|pane| pane.kind_id().as_str() == crate::panes::kind::SETTINGS));
         let rows = app.pack_status_lines().join("\n");
         assert!(rows.contains("not granted nav:reload"), "{rows}");
+    }
+
+    #[test]
+    fn a_node_a_pack_changed_leads_back_to_its_bytes_after_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = copy_fixture(dir.path());
+        let mut app = App::test_stub();
+        app.update(Action::OpenAddress("https://example.com/start".into()));
+        let node = app.graph_runtimes.focused_member().unwrap();
+        let before = app.journal_high_water();
+        let catalog = app.command_catalog();
+        let delete = catalog
+            .set
+            .commands()
+            .iter()
+            .map(|command| command.id.clone())
+            .find(|id| catalog.action(id) == Some(&Action::DeleteFocusedNode))
+            .unwrap();
+        let script = format!("command({delete:?}, \"\")\n");
+        std::fs::write(root.join("fit.lua"), &script).unwrap();
+        let manifest = std::fs::read_to_string(root.join("mod.toml")).unwrap();
+        let wide = r#"["Curation", "DomainTruth", "ExternalEffect"]"#;
+        std::fs::write(root.join("mod.toml"), manifest.replace(r#"["Curation"]"#, wide)).unwrap();
+        let host = crate::command_packs::open(dir.path());
+        host.install(&root, Level::Conformant).unwrap();
+        app.packs = Some(std::sync::Arc::new(host));
+        let effects = app.update(Action::RunPackCommand {
+            id: "demo-pack:fit".into(),
+        });
+        let removed = effects.into_iter().find_map(|effect| match effect {
+            Effect::RecordDeleted { record } => Some(record),
+            _ => None,
+        });
+
+        let mut written = app.journal.lock().unwrap().entries().to_vec();
+        written.retain(|entry| entry.seq > before);
+        assert!(!written.is_empty(), "{:?}", app.pack_status_lines());
+        let digest = app.packs.as_ref().unwrap().rows()[0].digest.clone();
+        for entry in &written {
+            assert_eq!(entry.author.id, "demo-pack");
+            assert_eq!(entry.author.version.as_deref(), Some(digest.as_str()));
+        }
+        // The person is the author again once the pack is done.
+        assert_eq!(app.journal.lock().unwrap().author().id, "user");
+        app.apply_update(crate::action::Update::BinListed {
+            records: vec![removed.unwrap()],
+        });
+        app.update(Action::RecoverDeletedNode(node));
+        assert_eq!(app.graph_runtimes.focused_member(), Some(node));
+        let shown = crate::inspector_view::inspector_lines(&app).join("\n");
+        assert!(shown.contains(&format!("demo-pack: {digest}")), "{shown}");
+
+        std::fs::write(root.join("fit.lua"), "-- edited\n").unwrap();
+        let again = crate::command_packs::open(dir.path());
+        let run = again.runs_that_changed(&node.to_string()).remove(0);
+        assert_eq!(run.digest, digest);
+        assert_eq!(again.kept_pack(&run.digest).unwrap().files()["fit.lua"], script.as_bytes());
+        assert_eq!(again.listing().held.len(), 1);
     }
 }

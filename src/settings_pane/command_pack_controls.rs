@@ -22,9 +22,45 @@ fn line(text: String) -> SettingsView {
     Box::new(el::<_, SettingsState, ()>("div", text).attr("class", "list-row muted"))
 }
 
+fn held_row(pack: &crate::command_packs::HeldPack) -> (String, SettingsView) {
+    let path = pack.root.to_string_lossy().into_owned();
+    let name = pack
+        .root
+        .file_name()
+        .map_or_else(|| path.clone(), |n| n.to_string_lossy().into_owned());
+    let dev = pack.level == crate::command_packs::Level::Dev;
+    let (admit, forget) = (path.clone(), path.clone());
+    let parts = vec![
+        ("name", line(format!("Not loaded: {name} \u{2014} {}", pack.why))),
+        (
+            "admit",
+            action_button("Admit again", format!("Admit {name} again"), move || {
+                Action::InstallCommandPack {
+                    path: admit.clone(),
+                    dev,
+                }
+            }),
+        ),
+        (
+            "forget",
+            action_button("Forget", format!("Forget {name}"), move || {
+                Action::ForgetCommandPack {
+                    path: forget.clone(),
+                }
+            }),
+        ),
+    ];
+    (
+        path,
+        Box::new(
+            el::<_, SettingsState, ()>("div", Keyed::new(parts)).attr("class", "pack-switch-row"),
+        ),
+    )
+}
+
 pub(super) fn view(state: &SettingsState) -> SettingsView {
     let listing = state.live_settings.command_packs();
-    if listing.rows.is_empty() && listing.available.is_empty() {
+    if listing.rows.is_empty() && listing.available.is_empty() && listing.held.is_empty() {
         return Box::new(el::<_, SettingsState, ()>("div", ()));
     }
     let rows = Keyed::new(
@@ -79,6 +115,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                     ),
                     ("commands", line(format!("Commands: {}", row.commands.join("; ")))),
                     ("grants", line(format!("Grants: {}", row.grants))),
+                    ("digest", line(format!("Checksum: {}", row.digest))),
                 ];
                 if let Some(failure) = &row.last_failure {
                     parts.push(("failure", line(format!("Last failed reload: {failure}"))));
@@ -98,6 +135,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
             })
             .collect::<Vec<_>>(),
     );
+    let held = Keyed::new(listing.held.iter().map(held_row).collect::<Vec<_>>());
     let available = Keyed::new(
         listing
             .available
@@ -150,6 +188,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                 el::<_, SettingsState, ()>("div", "Command packs")
                     .attr("class", "list-section-title"),
                 el::<_, SettingsState, ()>("div", rows),
+                el::<_, SettingsState, ()>("div", held),
                 el::<_, SettingsState, ()>("div", available),
             ),
         )
@@ -160,7 +199,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command_packs::{Level, PackListing, PackRow};
+    use crate::command_packs::{HeldPack, Level, PackListing, PackRow};
 
     #[test]
     fn the_section_shows_level_commands_and_grants_and_queues_actions() {
@@ -172,18 +211,28 @@ mod tests {
                 id: "demo-pack".into(),
                 name: "Demo pack".into(),
                 level: Level::Conformant,
-                digest: "0".repeat(64),
+                digest: "sha256:00".into(),
                 status: "Active".into(),
                 commands: vec!["Demo: fit the view (demo-pack:fit)".into()],
                 grants: "Curation".into(),
                 last_failure: Some("not admitted: bad".into()),
             }],
             available: vec![root.path().join("other")],
-            held: Vec::new(),
+            held: vec![HeldPack {
+                root: root.path().join("edited"),
+                level: Level::Conformant,
+                why: "its files changed".into(),
+            }],
         });
         pane.sync(640.0, 780.0);
         let button = |name: &str| taproot::Selector::role("button").with_attr("aria-label", name);
-        for name in ["Unload demo-pack", "Install other", "Install other in dev mode"] {
+        for name in [
+            "Unload demo-pack",
+            "Install other",
+            "Install other in dev mode",
+            "Admit edited again",
+            "Forget edited",
+        ] {
             let found = taproot::matching_estimated_fixture(&*pane.dom_ref(), &button(name));
             assert!(!found.is_empty(), "{name}");
         }

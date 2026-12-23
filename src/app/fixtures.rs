@@ -137,6 +137,7 @@ impl App {
                 crate::denizen::Denizens::new,
             ),
             resident_runs: crate::resident_runs::ResidentRuns::default(),
+            resident_changes: None,
             resident_run_error: None,
             resident_run_effect_policy: crate::resident_runs::ExternalEffectPolicy::default(),
             resident_run_limits: servitor::RunLimits {

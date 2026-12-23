@@ -149,6 +149,8 @@ pub struct App {
     pub pending_install: Option<crate::denizen::PendingInstall>,
     pub denizens: crate::denizen::Denizens,
     pub resident_runs: crate::resident_runs::ResidentRuns,
+    /// Which nodes each script or component changed, in this session's folder.
+    pub(crate) resident_changes: Option<command_packs::RunLog>,
     pub resident_run_error: Option<String>,
     pub resident_run_effect_policy: crate::resident_runs::ExternalEffectPolicy,
     pub resident_run_limits: servitor::RunLimits,

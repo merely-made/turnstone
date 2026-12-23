@@ -163,6 +163,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::InstallCommandPack { .. }
         | Action::ReloadCommandPack { .. }
         | Action::UnloadCommandPack { .. }
+        | Action::ForgetCommandPack { .. }
         | Action::SetCommandPackLevel { .. }
         | Action::SetPlaceCollection(..)
         | Action::SearchCapturedPages

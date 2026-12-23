@@ -143,6 +143,7 @@ pub mod research_search;
 pub mod research_storage;
 pub mod resident_admission;
 mod resident_graph;
+pub mod resident_changes;
 pub mod resident_runs;
 #[cfg(test)]
 mod resident_runs_tests;

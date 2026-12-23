@@ -250,6 +250,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | InstallCommandPack { .. }
         | ReloadCommandPack { .. }
         | UnloadCommandPack { .. }
+        | ForgetCommandPack { .. }
         | SetCommandPackLevel { .. }
         | CopyLocalRendezvous
         | CopyText(_)
