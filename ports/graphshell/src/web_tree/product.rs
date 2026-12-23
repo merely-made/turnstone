@@ -301,10 +301,7 @@ async fn open_inner(root: &Element, mut project: Project) -> Result<Option<Saved
             (&attribution.0, &attribution.1),
         )
         .await?;
-        app.host
-            .persist(now_secs())
-            .await
-            .map_err(|error| error.to_string())?;
+        crate::web_capture::store_changes(&mut app, now_secs()).await?;
         history
     };
     if retained_fixture && !reopened {
@@ -1307,11 +1304,7 @@ impl SavedProduct {
         let completed = self.operation_completed.clone();
         let pending_operation = self.pending_operation.clone();
         self.spawn_storage_task(async move {
-            let result = app
-                .host
-                .persist(now_secs())
-                .await
-                .map_err(|error| error.to_string());
+            let result = crate::web_capture::store_changes(&mut app, now_secs()).await;
             *completed.borrow_mut() = Some((app, pending_operation, result));
         });
     }

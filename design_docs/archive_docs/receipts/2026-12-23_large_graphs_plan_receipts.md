@@ -47,53 +47,50 @@ checked.
 
 ## After, 2026-12-23
 
-- `6abb43d6` with this plan's changes, Graphshell `804ca5ea`, the same machine,
-  build, window and links.
-- The machine had a load between 58 and 73, so these numbers are pessimistic. A
-  calmer run is wanted before the done-conditions are called.
+- This plan's changes on Graphshell `804ca5ea`, with the 0.12.2 shaders of
+  Finding 8. The same machine, build, window and links.
+- The machine was calm: a load of 2 at the start and 6 when the last of the four
+  runs began.
 - "GPU" is a `canvas-gpu-nodes` build. Both paths ran to the end at every size.
 - "Frame after opening" still includes one physics step here (Finding 7).
 
 | Step | Default 1,000 | GPU 1,000 | Default 10,000 | GPU 10,000 | Default 100,000 | GPU 100,000 |
 |---|---|---|---|---|---|---|
-| Clone the graph | 0.021 | 0.022 | 0.75 | 0.26 | 7.7 | 9.6 |
-| Adopt the graph | 12.0 | 4.7 | 24.7 | 29.8 | 579 | 414 |
-| First map frame | 23.4 | 16.9 | 10.8 | 16.6 | 49.4 | 72.5 |
-| Frame at rest | 0.70 | 0.42 | 6.7 | 0.23 | 96.2 | 8.9 |
-| Panning frame | 2.8 | 3.8 | 10.7 | 0.48 | 123 | 9.2 |
-| Drawing it, Vello shaders 0.12.1 | 31.7 | 19.9 | 193 | 2.9 | 1,732 | 2.7 |
-| Zoomed in, at rest | 0.32 | 0.18 | 0.56 | 0.22 | 3.9 | 1.8 |
-| Zoomed in, panning | 2.5 | 2.5 | 2.8 | 3.5 | 6.2 | 7.8 |
-| Zoomed in, drawing | 23.3 | 10.3 | 55.0 | 11.9 | not counted | 12.1 |
-| Hit test | 0.021 | 0.022 | 0.25 | 0.26 | 2.6 | 2.9 |
-| Toolbar sync, first | 15.8 | 1.0 | 16.7 | 9.2 | 340 | 83.4 |
-| Toolbar sync | 0.27 | 0.25 | 5.4 | 4.6 | 81.4 | 84.3 |
-| Roster, first | 2.6 | 0.86 | 6.2 | 5.3 | 87.1 | 99.7 |
-| Roster, again | 0.09 | 0.10 | 0.10 | 0.09 | 0.11 | 0.19 |
-| Roster, drawing | 0.28 | 0.87 | 0.78 | 0.26 | 1.2 | 0.29 |
-| Roster, scrolling | 11.5 | 13.4 | 12.6 | 11.6 | 17.1 | 18.7 |
-| Roster links, first | 9.8 | 6.7 | 59.7 | 32.5 | 565 | 582 |
-| Roster links, again | 0.14 | 0.13 | 0.14 | 0.27 | 0.14 | 0.27 |
-| Snapshot | 0.41 | 0.35 | 3.5 | 3.3 | 78.6 | 92.5 |
-| Accessibility | 0.009 | 0.009 | 0.041 | 0.041 | 1.2 | 3.1 |
-| Address bar key, first | 3.4 | 1.1 | 12.0 | 10.8 | 340 | 195 |
-| Address bar key | 0.19 | 0.18 | 1.9 | 2.0 | 23.2 | 30.2 |
-| Command key | 0.37 | 0.36 | 3.7 | 2.1 | 28.6 | 32.1 |
-| First save | 61.1 | 51.9 | 381 | 255 | 5,051 | 4,221 |
-| Save | 75.9 | 78.7 | 834 | 741 | 13,264 | 13,261 |
+| Clone the graph | 0.018 | 0.019 | 0.20 | 0.20 | 7.2 | 4.4 |
+| Adopt the graph | 9.8 | 3.8 | 20.4 | 19.2 | 355 | 199 |
+| First map frame | 20.2 | 7.7 | 7.1 | 8.0 | 33.0 | 31.6 |
+| Frame at rest | 0.59 | 0.34 | 3.8 | 0.20 | 63.8 | 3.1 |
+| Panning frame | 2.4 | 2.1 | 3.8 | 0.32 | 62.1 | 3.7 |
+| Drawing it | 14.1 | 2.3 | 17.2 | 1.5 | 82.1 | 1.6 |
+| Zoomed in, at rest | 0.26 | 0.15 | 0.42 | 0.19 | 3.8 | 1.2 |
+| Zoomed in, panning | 2.1 | 2.0 | 2.3 | 2.0 | 6.3 | 3.5 |
+| Zoomed in, drawing | 6.4 | 1.6 | 8.2 | 1.9 | not counted | 1.7 |
+| Hit test | 0.017 | 0.019 | 0.20 | 0.21 | 2.2 | 2.1 |
+| Toolbar sync, first | 11.4 | 1.1 | 4.8 | 4.5 | 266 | 47.1 |
+| Toolbar sync | 0.23 | 0.24 | 2.3 | 2.5 | 45.8 | 34.3 |
+| Roster, first | 2.0 | 0.81 | 4.6 | 5.0 | 50.6 | 45.1 |
+| Roster, again | 0.088 | 0.085 | 0.088 | 0.087 | 0.091 | 0.084 |
+| Roster, drawing | 0.24 | 0.24 | 0.25 | 0.24 | 0.26 | 0.24 |
+| Roster, scrolling | 9.5 | 9.7 | 9.7 | 9.5 | 12.0 | 9.2 |
+| Roster links, first | 7.1 | 5.4 | 25.0 | 23.9 | 666 | 307 |
+| Roster links, again | 0.12 | 0.12 | 0.12 | 0.12 | 0.12 | 0.11 |
+| Snapshot | 0.33 | 0.32 | 2.6 | 2.6 | 95.1 | 37.7 |
+| Accessibility | 0.008 | 0.008 | 0.031 | 0.027 | 3.1 | 0.83 |
+| Address bar key, first | 1.7 | 0.93 | 9.5 | 8.9 | 218 | 100 |
+| Address bar key | 0.15 | 0.16 | 1.6 | 1.6 | 30.1 | 16.3 |
+| Command key | 0.32 | 0.32 | 1.7 | 1.8 | 32.7 | 15.9 |
+| First save | 64.4 | 34.1 | 216 | 204 | 5,092 | 2,157 |
+| Save | 53.4 | 51.3 | 450 | 488 | 14,244 | 6,988 |
 | Graph file, KiB | 2,374 | 2,374 | 23,850 | 23,850 | 239,453 | 239,453 |
-| Load | 28.1 | 18.4 | 333 | 355 | 5,489 | 5,605 |
-| Open an address | 0.26 | 0.29 | 4.7 | 6.7 | 43.0 | 46.8 |
-| Frame after opening | 5.4 | 6.0 | 106 | 115 | 6,953 | 6,477 |
+| Load | 15.3 | 15.3 | 174 | 199 | 4,115 | 2,665 |
+| Open an address | 0.37 | 0.23 | 2.2 | 2.4 | 27.0 | 21.2 |
+| Frame after opening | 4.4 | 4.5 | 60.2 | 62.9 | 3,991 | 3,966 |
 
 "Not counted": the zoomed-in drawing at 100,000 pages on the default path read
-5 ms and may be of a frame that was refused. The harness kept only the picture of
-the first drawing, which at 10,000 pages was of the frame before the zoom. Both
-are fixed in the harness.
+3 ms and may be of a frame that was refused.
 
-The whole-map pictures from the two paths now look alike at both sizes, and so do
-the zoomed-in ones at 1,000 pages. Zoomed in at 10,000 pages, the GPU picture is
-right and the default one was the wrong frame.
+In an earlier run the whole-map pictures from the two paths looked alike at 1,000
+and 10,000 pages, and so did the zoomed-in ones at 1,000.
 
 ## The Vello line counter, 2026-12-23
 
@@ -111,3 +108,98 @@ Default path, the same source built with each version of the shaders, load about
 In the same runs a map frame took 0.6 ms at 1,000 pages, 4.5 to 5.4 at 10,000 and
 48 to 57 at 100,000. The pictures of the whole map at 1,000 and 10,000 pages and of
 the zoomed-in map at 1,000 are identical, pixel for pixel, with both versions.
+
+## Laying out the interface, 2026-12-23
+
+- `scenarios/pane_layout.scn` on a map of 1,000 pages, read by
+  `scripts/report_pane_layout.py`.
+- Release build of `2ffd4cfd` with this plan's changes, Graphshell `804ca5ea`.
+- T-PC: Fedora 45, 8 cores, Radeon Vega, Wayland, a window of 1280 by 800 at
+  scale 2.
+- Seven runs, with other builds on the machine (load 6 to 15). "Fastest" is the
+  quickest of the runs with the usual number of layouts, closest to a quiet
+  machine. "Middle" is the median of the last five.
+- Milliseconds. "Style" and "Layout" are for one layout in the fastest run.
+  "Whole step" adds every layout the step caused. "Layouts" is how many that was.
+
+| Pane | Step | Layouts | Elements | Style | Layout | Whole step, fastest | Whole step, middle |
+|---|---|---|---|---|---|---|---|
+| Map alone | select another page | 1 | 256 | 28 | 8.1 | 41 | 67 |
+| Map alone | resize the window | 2 | 256 | 22 | 4.0 | 59 | 131 |
+| Address bar | open | 1 | 248 | 28 | 7.3 | 35 | 64 |
+| Address bar | type a letter | 1 | 262 | 34 | 14.6 | 56 | 104 |
+| Address bar | move through suggestions | 1 | 262 | 27 | 7.2 | 34 | 78 |
+| Address bar | close | 1 | 256 | 26 | 6.7 | 33 | 74 |
+| Roster | open | 5 | 280 | 27 | 8.9 | 172 | 392 |
+| Roster | scroll rows | 1 | 294 | 26 | 12.1 | 43 | 71 |
+| Roster | move the divider | 2 | 294 | 32 | 12.5 | 91 | 208 |
+| Roster | show Links | 2 | 357 | 20 | 7.3 | 55 | 130 |
+| Roster | show Table | 2 | 291 | 19 | 7.8 | 53 | 122 |
+| Roster | show Nodes | 1 | 294 | 39 | 17.8 | 57 | 106 |
+| Roster | close | 3 | 256 | 21 | 0.7 | 102 | 189 |
+| Inspect | open | 4 | 301 | 32 | 7.9 | 152 | 268 |
+| Inspect | select another page | 2 | 287 | 25 | 7.0 | 63 | 157 |
+| Inspect | close | 3 | 256 | 18 | 0.8 | 78 | 125 |
+| Overview | open | 19 | 1043 | 84 | 34.0 | 2185 | 3375 |
+| Overview | drag the map | 5 | 1043 | 84 | 35.3 | 789 | 1048 |
+| Overview | select another page | 2.2 | 1043 | 99 | 41.8 | 299 | 299 |
+| Overview | close | 2 | 14 | 15 | 0.6 | 30 | 45 |
+| Settings | open | 4 | 477 | 28 | 11.2 | 146 | 214 |
+| Settings | scroll | 0.2 | 477 | 28 | 13.4 | 8 | 15 |
+| Settings | select another page | 1 | 256 | 26 | 6.4 | 33 | 67 |
+| Settings | close | 3 | 256 | 15 | 0.6 | 74 | 149 |
+| Arrange | open | 4 | 1058 | 33 | 17.0 | 189 | 376 |
+| Arrange | select another page | 1 | 256 | 28 | 7.1 | 35 | 74 |
+| Arrange | close | 3 | 256 | 14 | 0.6 | 72 | 168 |
+| Memory | open | 4 | 256 | 16 | 3.5 | 84 | 194 |
+| Memory | select another page | 1 | 256 | 30 | 7.4 | 38 | 78 |
+| Memory | close | 3 | 256 | 14 | 0.7 | 70 | 172 |
+| Tabs | open | 2 | 264 | 23 | 4.8 | 56 | 123 |
+| Tabs | close | 2 | 256 | 23 | 5.1 | 56 | 118 |
+| Search | open | 1 | 248 | 27 | 6.8 | 34 | 76 |
+| Search | type a letter | 1 | 262 | 29 | 7.9 | 38 | 84 |
+| Search | close | 1 | 256 | 31 | 8.2 | 40 | 82 |
+| Three together | open | 13 | 545 | 24 | 10.0 | 484 | 900 |
+| Three together | resize the window | 3.8 | 480 | 60 | 23.1 | 304 | 348 |
+
+These steps laid nothing out: leaving the map alone, moving the pointer over the
+map or a pane, dragging the map alone or beside the Roster, and turning the wheel
+over Inspect or Arrange. The interface's paint list took 0.6 to 0.8 ms a frame in
+the fastest runs. Its accessibility tree took 4 to 6 ms in every frame, also when
+nothing was laid out, and 10 with the Overview open.
+
+With the Overview open and nothing touched for 12 frames, four of the seven runs
+laid nothing out. In the other three the pages were still settling, and it was
+laid out 3, 6 and 8 times.
+
+## Companion at 500 pages, 2026-12-23
+
+- 500 pages with icons, 1,000 linked pairs and 10,000 visits. Panning, zooming,
+  dragging and saving visits for 600 frames.
+- Chrome 159 on the M4 iMac, WebGPU, a canvas of 2688 by 1652 pixels.
+- "Old" is the extension's own package of 07:02 that day. "New map" takes
+  Graphshell `804ca5ea`. "Line counter" adds the 0.12.2 shaders. "Checkpoint"
+  adds Finding 10.
+- Milliseconds. "Missed" is the share of 60 Hz refreshes without a new frame.
+
+| Run | Load before | Frame, middle | 95% | 99% | Longest | Input to screen, 95% | Missed |
+|---|---|---|---|---|---|---|---|
+| Old | 1.4 | 41.5 | 51.0 | 58.3 | 196 | 124 | 60% |
+| New map | 3.1 | 31.7 | 46.5 | 51.5 | 189 | 109 | 56% |
+| Old, line counter | 4.3 | 17.1 | 27.1 | 34.5 | 132 | 49.2 | 9.4% |
+| New map, line counter | 3.8 | 16.7 | 17.6 | 19.1 | 154 | 48.4 | 1.6% |
+| Old | 6.6 | 30.9 | 45.2 | 51.1 | 182 | 105 | 53% |
+| New map, line counter | 4.3 | 16.7 | 17.9 | 18.6 | 169 | 39.0 | 2.0% |
+
+The checkpoint runs came later, while other work started on the machine:
+
+| Run | Load after | Frame, middle | 95% | 99% | Longest | Input to screen, 95% | Missed |
+|---|---|---|---|---|---|---|---|
+| New map, line counter | 6.7 | 16.7 | 21.9 | 36.7 | 107 | 64.9 | 5.4% |
+| The same, checkpoint | 18.1 | 16.7 | 19.7 | 27.1 | 40.9 | 47.9 | 1.6% |
+| New map, line counter | 21 | 16.7 | 22.7 | 60.1 | 469 | 66.7 | 10.7% |
+| The same, checkpoint | 21.7 | 16.7 | 20.8 | 32.3 | 58.7 | 50.6 | 3.7% |
+
+A profile of the package before the checkpoint change put its longest stretch at
+233 ms: 182 in the checkpoint and 23 in a map frame that followed. The second
+longest, 168 ms, was the first save after opening, which read every waiting visit.

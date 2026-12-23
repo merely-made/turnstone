@@ -1,10 +1,12 @@
 """Report what each step of scenarios/pane_layout.scn spent on style, layout and painting.
 
-usage: report_pane_layout.py SCENARIO LOG [LOG ...] [--json]
+usage: report_pane_layout.py SCENARIO LOG [LOG ...] [--least] [--json]
 
 Each LOG is the app's standard output from a run with
 RUST_LOG=turnstone::layout=debug,turnstone::selfdrive=debug,turnstone::shell::render=debug
-With several logs, every number is the middle one of the runs.
+With several logs, every number is the middle one of the runs. --least takes each
+step from the fastest run among those with the usual number of layouts, which is
+closest to a quiet machine.
 """
 
 import json
@@ -98,9 +100,14 @@ def report(scenario, log):
     return rows
 
 
-def together(runs):
+def together(runs, least):
     rows = []
     for same in zip(*runs):
+        if least:
+            usual = max(statistics.multimode(one["layouts"] for one in same))
+            alike = [one for one in same if one["layouts"] == usual]
+            rows.append(min(alike, key=lambda one: (one["layout_each_ms"], one["paint_ms"])))
+            continue
         row = dict(same[0])
         for name in ("frames", "layouts", "nodes"):
             row[name] = statistics.median_high(one[name] for one in same)
@@ -112,9 +119,9 @@ def together(runs):
 
 
 def main():
-    arguments = [one for one in sys.argv[1:] if one != "--json"]
+    arguments = [one for one in sys.argv[1:] if not one.startswith("--")]
     scenario, *logs = (open(path, encoding="utf-8", errors="replace").read() for path in arguments)
-    rows = together([report(scenario, log) for log in logs])
+    rows = together([report(scenario, log) for log in logs], "--least" in sys.argv)
     if "--json" in sys.argv:
         print(json.dumps(rows, indent=1))
         return

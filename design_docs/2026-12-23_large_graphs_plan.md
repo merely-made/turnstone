@@ -2,7 +2,8 @@
 
 **Status:** in progress, 2026-12-23.
 **For:** the native app when a graph is a linked dataset instead of one
-person's tabs. The map's own half is in Graphshell, in
+person's tabs, and Companion, whose map had to keep up at 500 pages first. The
+map's own half is in Graphshell, in
 `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-23_large_maps_plan.md`.
 Run evidence: [receipts](archive_docs/receipts/2026-12-23_large_graphs_plan_receipts.md).
 
@@ -79,6 +80,18 @@ with `canvas-gpu-nodes`, and `TURNSTONE_GPU_NODES=off` turns it off in such a
 build. That feature adds drawing alone, with no library a normal build does not
 already have. `canvas-gpu` adds the GPU physics engine on top (Finding 6).
 
+### Companion's checkpoints
+
+A session keeps a full copy of its graph in its log for every 1,000 changes, so
+that opening it does not replay all of them. `store_changes`
+(`ports/graphshell/src/web_capture.rs`) writes that copy ahead of time, from the
+halfway mark on, and lets the browser draw between two pieces of it. The copy a
+save makes at the full interval stays, for hosts that never write ahead. The
+steps themselves are `MereHost::checkpoint_ahead` in Graphshell and
+`GraphSession::checkpoint_ahead` in Mere. Reading the visits that wait to be saved
+rests in the same way before each stored batch
+(`ports/graphshell/src/capture/stored_encounters.rs`).
+
 ### Measuring
 
 `scale_table` is ignored by default. It builds a linked graph of each size and
@@ -132,8 +145,8 @@ into a table with one row for each action. It needs the log of a run with
    while Servo's storage crates need 0.38, and only one bundled SQLite can be
    linked. GPU drawing had been behind the same feature, so it was split out as
    `canvas-gpu-nodes`.
-7. **2026-12-23.** One step of the map's forces takes about 0.1 seconds at 10,000
-   pages and about 7 at 100,000. Nearly all of it is Seiche's `NodeExclusion`,
+7. **2026-12-23.** One step of the map's forces takes about 0.06 seconds at 10,000
+   pages and about 4 at 100,000. Nearly all of it is Seiche's `NodeExclusion`,
    which compares every page with every other on one thread. A map settles in up
    to 360 steps, so a large one moves in slow motion and keeps a core busy. The
    harness used to run that step inside "frame after opening" and read it as a
@@ -141,9 +154,24 @@ into a table with one row for each action. It needs the log of a run with
 8. **2026-12-23.** Most of the time spent drawing the default path went into one
    compute shader of the Vello fork. Every thread that flattened a curve
    reserved its output lines through a retry loop on one shared counter. With one
-   atomic add in its place (`netrender-vello-shaders` 0.12.2, not published yet)
+   atomic add in its place (`netrender-vello-shaders` 0.12.2, on crates.io)
    the same picture of 10,000 pages takes 17 ms instead of 190, and 100,000 take
    69 instead of 1,837.
+9. **2026-12-23.** Any change to the interface styles and lays out the whole
+   window's document again. That is about 250 elements with only the map open, and
+   takes 35 to 40 ms on an eight-core desktop. Styling is 2 to 4 times the cost of
+   layout. Opening a pane does it 4 or 5 times, which makes 0.08 to 0.19 seconds,
+   and closing one 3 times. At 1,000 pages the Overview is far above the rest. It
+   holds an element for each page it draws, and every frame in which pages or the
+   map move changes them, so each such frame costs about 0.12 seconds. Opening it
+   takes over 2 seconds. Table:
+   [receipts](archive_docs/receipts/2026-12-23_large_graphs_plan_receipts.md).
+10. **2026-12-23.** Companion stopped for 0.15 to 0.2 seconds once in every
+    measured run at 500 pages. Every 1,000 changes a session copies its graph into
+    its log, and it did that in one go: it digested the whole history, wrote every
+    page's facts out as JSON and hashed the result. Written ahead in pieces, the
+    longest frame went from between 107 and 469 ms to between 41 and 59 on a busy
+    machine.
 
 ## Open
 
@@ -151,15 +179,21 @@ into a table with one row for each action. It needs the log of a run with
   browser-state and content-class passes read only the pages that changed, and
   an edit to page facets costs only the pages it touches.
 - **For Mark:** whether the GPU drawing path becomes the default in a normal
-  build. The numbers for both paths go in the receipts first.
+  build. The numbers for both paths are in the receipts.
 - **For Mark:** the graph file could be compact JSON, another format, or be
   written less often.
 - **For Mark:** Seiche's `NodeExclusion` (Finding 7) could compare each page only
   with those inside the force's reach. Seiche is its own repository.
+- **The Overview** (Finding 9): its small map should cost the same whatever the
+  number of pages, and should not make the rest of the interface lay out again.
+- Laying out only what changed is Cambium's and Genet's work, in
+  `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md`.
 - The first toolbar sync, the first address bar key and the first Roster links at
   100,000 pages take 0.1 to 0.6 seconds each.
-- Scrolling the Roster takes 11 to 19 ms a step at every size. The cause has not
+- Scrolling the Roster takes 9 to 12 ms a step at every size. The cause has not
   been looked for.
+- Companion draws the whole window at every refresh, also when nothing moves
+  (`wants_frame` in `ports/graphshell/src/web_tree/rest.rs`).
 - `canvas-gpu` builds again when `cubecl` and Servo agree on a `rusqlite`
   version (Finding 6).
 - Smaller scans that remain: `src/app/navigation_caption.rs`,
@@ -173,3 +207,5 @@ into a table with one row for each action. It needs the log of a run with
   snapshot, the split of GPU drawing from GPU physics, the layout timings and
   `scale_table` landed together. The library suite passed on macOS (1,770
   passed, 15 ignored) with Graphshell `804ca5ea`.
+- 2026-12-23: Companion writes its checkpoints ahead of time, in pieces. The
+  layout costs of every pane and the calm table are in the receipts.

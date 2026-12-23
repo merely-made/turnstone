@@ -469,7 +469,7 @@ pub async fn browser_encounters<B: Backend>(
     host: &MereHost<B>,
     store: &B,
 ) -> Result<BrowserEncounterLedger, CaptureError> {
-    StoredEncounters::load(host, store)
+    StoredEncounters::load(host, store, &async || {})
         .await
         .map(|stored| stored.live.to_ledger())
 }
@@ -647,7 +647,8 @@ impl BrowserHistoryCapture {
             self.load_seen_visit_ids(store).await?;
         }
         let memory_before = self.memory.clone();
-        let mut encounters = StoredEncounters::current(self.encounters.take(), host, store).await?;
+        let mut encounters =
+            StoredEncounters::current(self.encounters.take(), host, store, &rest).await?;
         rest().await;
         let mut candidate = host.candidate();
         let projection = self
@@ -882,7 +883,8 @@ impl BrowserHistoryCapture {
         let canonical =
             canonical_url(url, &forget_policy).map_err(CaptureError::RejectedAddress)?;
         let memory_before = self.memory.clone();
-        let mut encounters = StoredEncounters::current(self.encounters.take(), host, store).await?;
+        let mut encounters =
+            StoredEncounters::current(self.encounters.take(), host, store, &async || {}).await?;
         encounters.forget_url(&canonical);
         let (candidate, ()) = host.edit_candidate(|host| {
             host.forget_browser_history(&canonical, mode)?;
