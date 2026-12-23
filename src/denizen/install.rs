@@ -21,7 +21,23 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             ));
         },
     }
-    let subject = pending.subject;
+    let body = match &pending.body {
+        PackBody::Scenario(source) => source.as_bytes(),
+        PackBody::Component(bytes) => bytes,
+    };
+    let earlier = Subject::new(*proofs::Hash::of(body).as_bytes());
+    let subject = if app
+        .denizens
+        .residents
+        .values()
+        .any(|resident| resident.subject == earlier)
+    {
+        earlier
+    } else {
+        pending.subject
+    };
+    let revision = crate::resident_admission::revision_of(subject, body)
+        .ok_or_else(|| "the pack does not match its subject".to_string())?;
     let deadband = pending.deadband;
     let hex = subject.to_hex();
 
@@ -158,10 +174,6 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             .ok_or_else(|| "participant lifecycle generation exhausted".to_string())?
     } else {
         0
-    };
-    let revision = match &pending.body {
-        PackBody::Scenario(source) => crate::resident_admission::body_revision(source.as_bytes()),
-        PackBody::Component(bytes) => crate::resident_admission::body_revision(bytes),
     };
     let issued_at = now_ms();
     let certs = issue_install_certificates_for_generation(

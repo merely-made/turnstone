@@ -19,7 +19,7 @@ fn pending_store(name: &str) -> (std::path::PathBuf, ResidentRuns, uuid::Uuid, R
                 binding: ResidentBinding {
                     id: ResidentId(*member.as_bytes()),
                     subject: Subject::new([3; 32]),
-                    revision: BodyRevision([4; 32]),
+                    revision: BodyRevision::of(b"body"),
                     generation: 5,
                     lifecycle: Lifecycle::Active,
                 },

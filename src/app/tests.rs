@@ -56,9 +56,7 @@ fn resource_content_fixture() -> (App, uuid::Uuid, uuid::Uuid, uuid::Uuid) {
 fn participant_author(resident: &crate::denizen::Resident) -> mere::model::author::Author {
     mere::model::author::Author::script(
         resident.subject.to_hex(),
-        blake3::Hash::from(resident.binding.revision.0)
-            .to_hex()
-            .to_string(),
+        crate::resident_admission::revision_text(&resident.binding.revision),
     )
     .via("turnstone")
 }

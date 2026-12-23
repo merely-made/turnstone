@@ -76,9 +76,7 @@ fn default_policy_records_two_completed_invocations_without_replaying_them() {
     let subject = app.denizens.residents[&member].subject;
     let participant_author = mere::model::author::Author::script(
         subject.to_hex(),
-        blake3::Hash::from(app.denizens.residents[&member].binding.revision.0)
-            .to_hex()
-            .to_string(),
+        crate::resident_admission::revision_text(&app.denizens.residents[&member].binding.revision),
     )
     .via("turnstone");
     let prior_author = mere::model::author::Author::rule("before-run", "7").via("other-route");

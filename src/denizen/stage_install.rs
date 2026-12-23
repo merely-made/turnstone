@@ -5,7 +5,7 @@ pub fn stage_install(path: &Path) -> Result<PendingInstall, String> {
     if bytes.is_empty() {
         return Err("the pack is empty".to_string());
     }
-    let subject = Subject::new(*blake3::hash(&bytes).as_bytes());
+    let subject = Subject::new(*BodyRevision::of(&bytes).0.as_bytes());
     let is_component = path
         .extension()
         .and_then(|e| e.to_str())

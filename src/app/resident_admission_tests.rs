@@ -189,9 +189,7 @@ fn revoking_only_the_watch_scope_refuses_the_wake_but_keeps_base_authority() {
     let subject = app.denizens.residents[&member].subject;
     let participant_author = mere::model::author::Author::script(
         subject.to_hex(),
-        blake3::Hash::from(app.denizens.residents[&member].binding.revision.0)
-            .to_hex()
-            .to_string(),
+        crate::resident_admission::revision_text(&app.denizens.residents[&member].binding.revision),
     )
     .via("turnstone");
     app.update(Action::ReseedLayout);

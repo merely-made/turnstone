@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use proofs::{Hash, HashFn};
 use servitor::Subject;
 use servitor::resident::{BodyRevision, Lifecycle, ResidentBinding, ResidentId};
 use uuid::Uuid;
@@ -42,8 +43,29 @@ pub fn path(session_dir: &Path) -> PathBuf {
     session_dir.join("denizens").join("resident-admission.json")
 }
 
-pub fn body_revision(bytes: &[u8]) -> BodyRevision {
-    BodyRevision(*blake3::hash(bytes).as_bytes())
+/// The revision whose digest a subject was made from. Installs before SHA-256
+/// became the default took their subject from BLAKE3, and they keep it.
+pub fn revision_of(subject: Subject, body: &[u8]) -> Option<BodyRevision> {
+    [HashFn::Sha256, HashFn::Blake3]
+        .into_iter()
+        .map(|func| Hash::digest(func, body))
+        .find(|hash| *hash.as_bytes() == subject.0)
+        .map(BodyRevision)
+}
+
+/// The text kept in records and authorship: `sha256:<hex>`, or the bare hex
+/// that BLAKE3 revisions were always written as.
+pub fn revision_text(revision: &BodyRevision) -> String {
+    match revision.0.func() {
+        HashFn::Sha256 => revision.0.to_oci(),
+        HashFn::Blake3 => revision.0.to_hex(),
+    }
+}
+
+pub fn parse_revision(text: &str) -> Result<BodyRevision, String> {
+    Hash::parse(text)
+        .map(BodyRevision)
+        .map_err(|error| format!("body revision: {error}"))
 }
 
 pub fn resident_id(member: Uuid) -> ResidentId {
@@ -79,7 +101,8 @@ pub fn load(session_dir: &Path) -> Result<ResidentAdmissions, String> {
         let binding = ResidentBinding {
             id,
             subject: Subject::new(decode::<32>(&item.subject, "subject")?),
-            revision: BodyRevision(decode::<32>(&item.revision, "body revision")?),
+            revision: parse_revision(&item.revision)
+                .map_err(|error| format!("resident admission {error}"))?,
             generation: item.generation,
             lifecycle: match item.lifecycle.as_str() {
                 "active" => Lifecycle::Active,
@@ -115,7 +138,7 @@ pub fn save(session_dir: &Path, state: &ResidentAdmissions) -> Result<(), String
                 member: *member,
                 id: hex(&record.binding.id.0),
                 subject: record.binding.subject.to_hex(),
-                revision: hex(&record.binding.revision.0),
+                revision: revision_text(&record.binding.revision),
                 generation: record.binding.generation,
                 lifecycle: match record.binding.lifecycle {
                     Lifecycle::Active => "active",
@@ -216,7 +239,7 @@ mod tests {
         let member = Uuid::from_u128(7);
         let mut state = ResidentAdmissions::default();
         let mut paused =
-            ResidentAdmissions::active(member, Subject::new([2; 32]), body_revision(b"body"));
+            ResidentAdmissions::active(member, Subject::new([2; 32]), BodyRevision::of(b"body"));
         paused.binding.lifecycle = Lifecycle::Paused;
         paused.binding.generation = 4;
         paused.skipped = 3;
@@ -226,7 +249,7 @@ mod tests {
             ResidentAdmissions::revoked(
                 Uuid::from_u128(8),
                 Subject::new([3; 32]),
-                body_revision(b"other"),
+                BodyRevision(Hash::of(b"other")),
             ),
         );
         save(&dir, &state).unwrap();
@@ -238,6 +261,12 @@ mod tests {
         );
         assert_eq!(reopened.get(member).unwrap().binding.generation, 4);
         assert_eq!(reopened.get(member).unwrap().skipped, 3);
+        for (member, record) in &state.records {
+            assert_eq!(reopened.get(*member).unwrap().binding, record.binding);
+        }
+        let text = std::fs::read_to_string(path(&dir)).unwrap();
+        assert!(text.contains(&Hash::sha256(b"body").to_oci()));
+        assert!(text.contains(&format!("\"{}\"", Hash::of(b"other").to_hex())));
         assert_eq!(
             reopened.get(Uuid::from_u128(8)).unwrap().binding.lifecycle,
             Lifecycle::Revoked

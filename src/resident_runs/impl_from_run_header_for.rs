@@ -6,7 +6,7 @@ impl From<&RunHeader> for DiskHeader {
             started_at_ms: h.started_at_ms,
             resident: hex(&h.ticket.binding.id.0),
             subject: h.ticket.binding.subject.to_hex(),
-            revision: hex(&h.ticket.binding.revision.0),
+            revision: crate::resident_admission::revision_text(&h.ticket.binding.revision),
             generation: h.ticket.binding.generation,
             lifecycle: format!("{:?}", h.ticket.binding.lifecycle),
             trigger: (&h.ticket.trigger).into(),

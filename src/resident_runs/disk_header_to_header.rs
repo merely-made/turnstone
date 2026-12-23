@@ -10,7 +10,7 @@ impl DiskHeader {
                 binding: servitor::ResidentBinding {
                     id: servitor::ResidentId(decode::<16>(&self.resident)?),
                     subject: servitor::Subject::new(decode::<32>(&self.subject)?),
-                    revision: servitor::BodyRevision(decode::<32>(&self.revision)?),
+                    revision: crate::resident_admission::parse_revision(&self.revision)?,
                     generation: self.generation,
                     lifecycle: parse_lifecycle(&self.lifecycle)?,
                 },

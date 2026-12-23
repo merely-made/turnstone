@@ -21,9 +21,7 @@ impl App {
         let member = uuid::Uuid::from_bytes(ticket.binding.id.0);
         let author = mere::model::author::Author::script(
             subject.to_hex(),
-            blake3::Hash::from(ticket.binding.revision.0)
-                .to_hex()
-                .to_string(),
+            crate::resident_admission::revision_text(&ticket.binding.revision),
         )
         .via("turnstone");
 

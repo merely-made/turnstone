@@ -99,3 +99,86 @@ fn nested_logs_round_trip_through_disk() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Install as a build before 2026-12-22 did: the subject is the body's BLAKE3.
+fn install_with_blake3_subject(app: &mut App, path: &Path) -> (Uuid, Subject) {
+    let mut pending = stage_install(path).unwrap();
+    let body = std::fs::read(path).unwrap();
+    pending.subject = Subject::new(*proofs::Hash::of(&body).as_bytes());
+    let subject = pending.subject;
+    (install(app, pending).unwrap(), subject)
+}
+
+#[test]
+fn an_install_from_before_sha256_keeps_its_identity_and_grants() {
+    use servitor::AuthorityProvider;
+
+    let mut app = App::test_stub();
+    app.data_root = std::env::temp_dir().join(format!("turnstone-blake3-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&app.data_root);
+    std::fs::create_dir_all(app.session_dir()).unwrap();
+    let path = app.data_root.join("keeper.lua");
+    std::fs::write(&path, "mere.open('mere://kept/note')").unwrap();
+    let (member, subject) = install_with_blake3_subject(&mut app, &path);
+
+    let root = app.identity.as_ref().unwrap().master_public_key().to_bytes();
+    let reopen = |app: &App| {
+        rebuild(
+            app.graph_runtimes.facets(),
+            app.graph_runtimes.graph(),
+            &app.session_dir(),
+            Some(root),
+        )
+    };
+    let rebuilt = reopen(&app);
+    let binding = &rebuilt.residents[&member].binding;
+    assert_eq!(binding.subject, subject);
+    assert_eq!(binding.lifecycle, Lifecycle::Active);
+    assert!(binding.revision.matches(&std::fs::read(&path).unwrap()));
+    for ring in default_rings() {
+        if let Some(cap) = ring.cap() {
+            assert!(rebuilt.authority.covers(subject, &cap, Mode::Write), "{}", ring.name());
+        }
+    }
+
+    // Before resident-admission.json existed, the state was imported from the graph.
+    std::fs::remove_file(crate::resident_admission::path(&app.session_dir())).unwrap();
+    assert_eq!(
+        reopen(&app).residents[&member].binding.lifecycle,
+        Lifecycle::Active
+    );
+
+    app.denizens = reopen(&app);
+    let pending = stage_install(&path).unwrap();
+    assert_ne!(pending.subject, subject, "a new install would use SHA-256");
+    assert_eq!(install(&mut app, pending).unwrap(), member);
+    assert_eq!(app.denizens.residents.len(), 1, "the same pack is not installed twice");
+
+    #[cfg(feature = "lua")]
+    {
+        app.take_events();
+        app.update(Action::RunDenizen { member });
+        assert!(
+            app.graph_runtimes
+                .graph()
+                .get_node_by_url("mere://kept/note")
+                .is_some(),
+            "{:?}",
+            app.take_events()
+        );
+    }
+    let _ = std::fs::remove_dir_all(&app.data_root);
+}
+
+#[test]
+fn a_new_install_is_named_by_the_published_checksum() {
+    let dir = std::env::temp_dir().join(format!("turnstone-sha256-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("abc.lua");
+    std::fs::write(&path, "abc").unwrap();
+    assert_eq!(
+        stage_install(&path).unwrap().subject.to_hex(),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

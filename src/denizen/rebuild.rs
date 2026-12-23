@@ -63,10 +63,11 @@ pub fn rebuild(
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_else(|| log_id[..8.min(log_id.len())].to_string());
         let body = resident_body(app_facets, member, session_dir);
-        let revision = body
+        let matched = body
             .as_deref()
-            .map(crate::resident_admission::body_revision);
-        let body_matches_subject = revision.is_some_and(|revision| revision.0 == raw);
+            .and_then(|body| crate::resident_admission::revision_of(subject, body));
+        let body_matches_subject = matched.is_some();
+        let revision = matched.or_else(|| body.as_deref().map(BodyRevision::of));
         let binding = match (
             denizens.admissions.get(member),
             revision,
@@ -96,7 +97,7 @@ pub fn rebuild(
                 crate::resident_admission::ResidentAdmissions::revoked(
                     member,
                     subject,
-                    BodyRevision([0; 32]),
+                    BodyRevision::of(&[]),
                 )
                 .binding
             },

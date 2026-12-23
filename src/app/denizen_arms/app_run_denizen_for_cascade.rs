@@ -334,10 +334,9 @@ impl App {
         if let Some(file) = component_file {
             let path = crate::denizen::component_path(&self.session_dir(), &file);
             let bytes = std::fs::read(&path).ok();
-            if bytes
+            if !bytes
                 .as_deref()
-                .map(crate::resident_admission::body_revision)
-                != Some(binding.revision)
+                .is_some_and(|bytes| binding.revision.matches(bytes))
             {
                 return Err((
                     servitor::ResultKind::Refused,
@@ -385,7 +384,7 @@ impl App {
                 "resident has no runnable body".into(),
             ));
         };
-        if crate::resident_admission::body_revision(source.as_bytes()) != binding.revision {
+        if !binding.revision.matches(source.as_bytes()) {
             return Err((
                 servitor::ResultKind::Refused,
                 "script body changed; reinstall and review it".into(),
