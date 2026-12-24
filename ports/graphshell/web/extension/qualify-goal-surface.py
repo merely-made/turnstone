@@ -186,8 +186,7 @@ def key(browser, page, kind, **fields):
 
 
 def type_into(browser, page, label, value, timeout=20, tab=False, dom_focus=False, region="strip"):
-    selector = json.dumps(f'[role="textbox"][aria-label="{label}"]')
-    read = f"document.querySelector({selector})?.textContent"
+    read = hw.detail_field(label)
     for attempt in range(3):
         browser.activate(page)
         real_click(browser, page, label, region)

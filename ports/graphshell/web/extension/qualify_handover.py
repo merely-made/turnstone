@@ -124,9 +124,7 @@ def scenario(browser, url, receipt, out, *, helpers):
     click("Add an object")
     for label, value in [("Address", receipt["address"]), ("New object title", title)]:
         h.wait(f"Enter {label}", lambda: browser.evaluate(follower, h.field(label, value)), timeout=12)
-        selector = json.dumps(f'[role="textbox"][aria-label="{label}"]')
-        h.wait(f"Confirm {label}", lambda: browser.evaluate(
-            follower, f"document.querySelector({selector})?.textContent === {json.dumps(value)}"), timeout=12)
+        h.wait(f"Confirm {label}", lambda: browser.evaluate(follower, h.detail_field(label)) == value, timeout=12)
 
     browser.evaluate(writer, WATCH_WRITES)
     browser.evaluate(follower, BARRIER)
