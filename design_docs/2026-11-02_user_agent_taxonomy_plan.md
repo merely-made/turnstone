@@ -114,9 +114,19 @@ Exact bytes from a hosted engine stay with [the page capture plan](2026-08-28_pa
 
 ### O2. U4: bookmark taxonomy
 
-A named collection class and membership UX over existing nodes; keep/discard stays the athanor's (L135-139). No collection or bookmark class exists (`src/content_classes.rs:17-19`; the `collection` hits in `src/place/captured_collection.rs` are a different concept). The Fleece/Eidetic/Muniment adoption does not close it (L77-82).
+Built 2026-12-24. A bookmark folder is a named collection: an ordinary page of the graph with the class `graphshell.collection`, and a membership relation to each of its pages. Keep and discard stay the athanor's (L135-139), and `src/place/captured_collection.rs` is a different concept.
 
-**Done when:** a user can curate a named collection and it is a pack-expressible structure, not a privileged store (L138-139).
+- **What it is.** `incipit::collections` in Graphshell holds the structure ([its section in the Roster document](https://github.com/merely-made/graphshell/blob/main/design_docs/graphshell_docs/design/2026-06-07_graph_roster_and_frame_taxonomy.md#21-named-collections-2026-12-24)): address `mere://collection/<id>`, class facet, title, and `containment.collection-member` from the collection to the page. There is no store beside the graph, so saving and queries need nothing new. A page can be in several collections, and a collection can hold collections, never itself.
+- **Asking for it.** "Add to collection…" is in the Map's context ring and the command list, for the selected pages or the page being read. "Remove from collection…", "Rename collection…", "Select the pages in …" and "New empty collection…" are in the command list. The first three ask in the address bar (`OmnibarMode::Collections`), which lists the collections that fit and offers the typed name as a new one. Enter does nothing until there is a row to choose.
+- **Where it shows.** On the Map as a page with its links; in the Roster's Subgraphs tab, first and by name, where a press opens it; and on its own page, which lists its pages and follows an edit while it is open. "Page connections" can edit a membership like any other link.
+- **From a script or a pack.** The actions `new-collection` (`name`, `pages`), `add-to-collection` and `remove-from-collection` (`collection`, `pages`) and `rename-collection` (`collection`, `name`) are in the Author ring, `select-collection` in Dispatch. A pack can also write the same page and relations into the graph itself: a page that contains others counts as a collection without the class, so a pack can define siblings.
+- **Classes.** The host used to make every `mere://` page a note again. It now leaves a class alone that it doesn't own (`given_elsewhere` in `src/content_classes.rs`).
+- **Scopes.** A behavior that watches a collection wakes for the pages in it (`src/behaviors/ancestry_scopes.rs`). Derived URL containment runs from the page to its container and membership from the collection to the page, so the two are read in opposite directions there.
+- **Delete and recover.** The recycle bin keeps the members and holders of a deleted page beside its facets, so a recovered collection holds the pages that are still on the Map, and a recovered page returns to its collections.
+
+Left: importing and exporting bookmark files of other browsers.
+
+**Done when:** a user can curate a named collection and it is a pack-expressible structure, not a privileged store (L138-139). The walkthrough is `scenarios/collections.scn`.
 
 ### O3. B1 residual gates (Windows Scry)
 
@@ -377,6 +387,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-24: O2 built, with the shared part in Graphshell.
 - 2026-12-23: D27 and O24 recorded. Nothing is built.
 - 2026-12-13: D26. On the compass, a single left or right chevron steps
   within the page history. An accent double chevron follows Trail; hover or

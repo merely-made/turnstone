@@ -1,11 +1,13 @@
+use incipit::collections;
 use inker::{
     Block, DocumentProvenance, DocumentSession, EngineDocument, InlineSpan, SessionEngine,
     SessionError, SessionSpawnRequest,
 };
-use kernel::graph::{Graph, NodeKey};
+use kernel::graph::{Graph, NodeKey, RelationRef};
 use netrender::Scene;
 
 use crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL;
+use mere::profile::core::ids;
 
 pub(crate) const CONTENT_TYPE: &str = "text/plain; profile=node-view";
 
@@ -39,14 +41,22 @@ pub(crate) fn document(graph: &Graph, key: NodeKey, address: &str) -> EngineDocu
                 }),
         );
     }
-    let outgoing = graph
-        .projected_outgoing_relations(key)
-        .map(|(other, _, relation)| (other, relation));
-    blocks.extend(links(graph, "Links out", outgoing));
-    let incoming = graph
-        .projected_incoming_relations(key)
-        .map(|(other, _, relation)| (other, relation));
-    blocks.extend(links(graph, "Links in", incoming));
+    let membership = kernel::workspace::iri(ids::REL_CONTAINMENT_COLLECTION_MEMBER);
+    if collections::is_collection(graph, key) {
+        let pages = collections::members(graph, key).into_iter();
+        let pages = pages.filter_map(|page| link(graph, page, Vec::new()));
+        blocks.extend(links("Pages", pages.collect()));
+    }
+    let outgoing = graph.projected_outgoing_relations(key);
+    let outgoing = outgoing.filter_map(|(other, _, relation)| {
+        let kinds = kinds(relation, |predicate| predicate != membership);
+        (!kinds.is_empty()).then(|| link(graph, other, kinds))?
+    });
+    blocks.extend(links("Links out", outgoing.collect()));
+    let incoming = graph.projected_incoming_relations(key);
+    let incoming =
+        incoming.filter_map(|(other, _, relation)| link(graph, other, kinds(relation, |_| true)));
+    blocks.extend(links("Links in", incoming.collect()));
     EngineDocument {
         address: address.to_string(),
         title: Some(title),
@@ -64,30 +74,23 @@ pub(crate) fn document(graph: &Graph, key: NodeKey, address: &str) -> EngineDocu
     }
 }
 
-fn links<'a>(
-    graph: &Graph,
-    heading: &str,
-    relations: impl Iterator<Item = (NodeKey, kernel::graph::RelationRef<'a>)>,
-) -> Vec<Block> {
-    let mut rows: Vec<(String, String, String)> = relations
-        .filter_map(|(other, relation)| {
-            let node = graph.get_node(other)?;
-            let kinds: Vec<&str> = relation
-                .payload()
-                .held_assertions()
-                .map(|statement| {
-                    incipit::roster::relation_kind_label(&kernel::graph::RelationTerm::predicate(
-                        &statement.predicate,
-                    ))
-                })
-                .collect();
-            Some((
-                graph.node_display_label(other),
-                node.url().to_string(),
-                kinds.join(", "),
+fn kinds(relation: RelationRef<'_>, wanted: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    let held = relation.payload().held_assertions();
+    held.filter(|statement| wanted(&statement.predicate))
+        .map(|statement| {
+            incipit::roster::relation_kind_label(&kernel::graph::RelationTerm::predicate(
+                &statement.predicate,
             ))
         })
-        .collect();
+        .collect()
+}
+
+fn link(graph: &Graph, page: NodeKey, kinds: Vec<&str>) -> Option<(String, String, String)> {
+    let url = graph.get_node(page)?.url().to_owned();
+    Some((graph.node_display_label(page), url, kinds.join(", ")))
+}
+
+fn links(heading: &str, mut rows: Vec<(String, String, String)>) -> Vec<Block> {
     rows.sort();
     rows.dedup();
     let mut blocks = vec![Block::Heading {

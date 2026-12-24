@@ -1,0 +1,67 @@
+settle 30
+key escape
+resize 1280 800
+seed-tree 24
+settle 60
+act id:view:fit
+settle 20
+select-graph-member none
+select-graph-member https://tree.example/3
+select-graph-member https://tree.example/7
+select-graph-member https://tree.example/11
+settle 6
+act Add to collection…
+settle 6
+assert omnibar open
+capture collections-ask
+type To read
+settle 6
+assert suggestions == 2
+capture collections-name
+key enter
+settle 30
+assert omnibar closed
+assert event collection-created 3 To read
+assert nodes == 25
+capture collections-made
+select-graph-member only https://tree.example/5
+settle 6
+act Add to collection…
+settle 6
+capture collections-choose
+key enter
+settle 20
+assert event collection-added 1 To read
+act Open Roster pane
+settle 20
+click surface:roster .tab Subgraphs
+settle 20
+capture collections-roster
+click surface:roster .roster-cell To read
+settle 60
+capture collections-page
+act Read page
+settle 60
+capture collections-read
+act Show page in Map
+settle 40
+act Rename collection…
+settle 6
+capture collections-rename
+type Harbours
+settle 4
+key enter
+settle 60
+assert event collection-renamed 0 Harbours
+capture collections-renamed
+act Select the pages in “Harbours”
+settle 20
+capture collections-selected
+act Remove from collection…
+settle 6
+capture collections-remove
+key enter
+settle 20
+assert event collection-removed 4 Harbours
+capture collections-emptied
+assert snap capture-errors == 0

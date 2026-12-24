@@ -57,6 +57,12 @@ impl App {
         if let OmnibarMode::CatalogueSites {subject}=self.omnibar.mode {
             self.recompute_catalogue_suggestions(subject,row_limit);return;
         }
+        if matches!(self.omnibar.mode, OmnibarMode::Collections { .. }) {
+            self.recompute_collection_rows(row_limit);
+            self.frame_timings
+                .note_suggestions(started.elapsed(), false);
+            return;
+        }
         if matches!(self.omnibar.mode, OmnibarMode::SavedSources) {
             self.recompute_saved_source_suggestions(row_limit);
             research_row_fit::fit(self, &chrome);

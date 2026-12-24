@@ -350,6 +350,7 @@ pub enum Action {
     NavigateRelationship(crate::relationship_navigation::RelationshipTarget),
     RevealRelationship(crate::relationship_navigation::RelationshipTarget),
     EditRelationship(crate::relationship_navigation::RelationshipEdit),
+    Collection(crate::app::collections::Command),
     SetPaneBinding(crate::pane_binding::BindingIntent),
     SetSettingsPaneRecord(crate::action::SettingsPaneRecordIntent),
     RevealGraphMember(uuid::Uuid),

@@ -199,6 +199,11 @@ pub enum AppEvent {
     },
     PaneSectionMoved(String),
     RecycleBinEmptied(usize),
+    CollectionEdited {
+        what: &'static str,
+        name: String,
+        pages: usize,
+    },
     NodeRecovered(String),
     OmnibarOpened,
     OmnibarClosed,

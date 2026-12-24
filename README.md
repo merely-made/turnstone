@@ -195,6 +195,20 @@ without page scripts, choose **DuckDuckGo HTML (no JavaScript)** under
 
 When the window narrows, open **⋯ (Panes)** for actions that left the bar, including Reload or Stop. Use **Toolbar at bottom** or **Toolbar at top** there to move the row. If the address becomes a magnifier, select it or press **Ctrl+L** to edit in the wider address card. A warning **!** means the current page is not encrypted. Resizing keeps the edit and selection.
 
+## Collections
+
+A collection is a named set of pages, like a bookmarks folder, except that a page can
+be in as many of them as you like. Select pages on the Map, right-click one and choose
+**Add to collection…**, or run it from the command list for the page you are reading.
+Type a name to make a new collection, or pick one from the list. **Remove from
+collection…** takes pages out again. They stay on the Map.
+
+A collection is itself a page on the Map, and shows what is in it when you open it. The
+Roster lists all collections under **Subgraphs**. With a collection selected, the
+command list also has **Rename collection…** and **Select the pages in …**. **New empty
+collection…** makes one with nothing in it. When you delete a collection, its pages stay
+where they are. Recover it, and those still on the Map are in it again.
+
 ## Settings
 
 In Settings, **Theme colours on pages without their own** uses the current theme’s

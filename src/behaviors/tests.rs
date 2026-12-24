@@ -402,6 +402,24 @@ fn resource_projection_preserves_journal_author_and_no_self_wake() {
 }
 
 #[test]
+fn a_collection_is_a_scope_of_its_pages_and_not_the_other_way_round() {
+    use incipit::collections;
+    let (mut graph, page, _) = resource_views();
+    let made =
+        |graph: &mut Graph, name| collections::create(graph, uuid::Uuid::new_v4(), name).unwrap();
+    let (reading, all) = (made(&mut graph, "To read"), made(&mut graph, "Everything"));
+    assert!(collections::add(&mut graph, reading, page));
+    assert!(collections::add(&mut graph, all, reading));
+    let id = |key| graph.get_node(key).unwrap().id.to_string();
+    let scopes = ancestry_scopes(&graph, &id(page));
+    let path = [id(all), id(reading), id(page)];
+    assert!(scopes.iter().any(|scope| scope.segments() == path));
+    let scopes = ancestry_scopes(&graph, &id(all));
+    assert_eq!(scopes.len(), 1);
+    assert_eq!(scopes[0].segments(), [id(all)]);
+}
+
+#[test]
 fn resource_and_surface_containment_both_contribute_current_watch_ancestry() {
     use kernel::graph::RelationClaim;
     use kernel::graph::apply::{add_node, assert_relation};

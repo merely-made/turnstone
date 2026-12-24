@@ -1,4 +1,5 @@
 use super::Action;
+use crate::app::collections::Command as Collect;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
@@ -19,6 +20,12 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RecoverDeletedNode(..)
         | Action::EmptyRecycleBin
         | Action::WriteNote { .. }
+        | Action::Collection(
+            Collect::Create { .. }
+            | Collect::Add { .. }
+            | Collect::Remove { .. }
+            | Collect::Rename { .. },
+        )
         | Action::RecoverSession(..) => EffectClass::DomainTruth,
         Action::OpenAddress(..)
         | Action::FollowContentLink { .. }
@@ -221,6 +228,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::CancelInstallDenizen
         | Action::FocusCard(..)
         | Action::ShowConnection(..)
+        | Action::Collection(Collect::Ask(..) | Collect::Select { .. })
         | Action::Scope(..)
         | Action::SelectScopeMere(..)
         | Action::Reading(..)

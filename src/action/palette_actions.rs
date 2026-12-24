@@ -109,6 +109,12 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Tear out pane", Action::TearOutActivePane),
         ("Return pane to primary", Action::ReturnActivePaneToPrimary),
         ("Fork from node", Action::ForkFocusedNode),
+        (
+            crate::app::collections::NEW,
+            Action::Collection(crate::app::collections::Command::Ask(
+                crate::app::collections::Question::Name,
+            )),
+        ),
         ("Open in tile", Action::OpenInWorkbench),
         ("Read page", Action::SetWorkspaceMap(false)),
         ("Switch to Map", Action::FocusMap),

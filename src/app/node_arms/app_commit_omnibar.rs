@@ -2,6 +2,13 @@ use super::*;
 
 impl App {
     pub(in super::super) fn commit_omnibar(&mut self) -> Vec<Effect> {
+        if matches!(
+            self.omnibar.mode,
+            crate::ui::OmnibarMode::Collections { .. }
+        ) && self.omnibar.selection().is_none()
+        {
+            return vec![Effect::Redraw];
+        }
         if let crate::ui::OmnibarMode::MicronForm(prompt) = self.omnibar.mode.clone() {
             return self.commit_micron_form(prompt);
         }

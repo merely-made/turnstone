@@ -222,6 +222,9 @@ impl AppEvent {
             AppEvent::BinFailed(error) => format!("bin-failed {error}"),
             AppEvent::RecallFailed(error) => format!("recall-failed {error}"),
             AppEvent::RecycleBinEmptied(n) => format!("recycle-bin-emptied {n}"),
+            AppEvent::CollectionEdited { what, name, pages } => {
+                format!("collection-{what} {pages} {name}")
+            },
             AppEvent::PaneSectionToggled { section, added } => {
                 let verb = if *added { "added" } else { "removed" };
                 format!("pane-section-{verb} {section}")

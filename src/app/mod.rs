@@ -14,6 +14,7 @@ use crate::observe::AppEvent;
 use crate::surface::FocusTarget;
 use crate::{browse, session};
 
+pub(crate) mod collections;
 mod command_pack_arms;
 mod let_in_arms;
 mod contributed_pane_arms;

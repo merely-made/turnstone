@@ -224,6 +224,7 @@ impl App {
         let graph = self.graph_runtimes.graph();
         let key = graph
             .nodes()
+            .filter(|(_, node)| !node.url().starts_with(incipit::collections::ADDRESS_PREFIX))
             .filter_map(|(key, node)| graph.node_last_visited(key).map(|at| (at, key, node)))
             .max_by_key(|(at, _, node)| (*at, node.id))
             .map(|(_, key, _)| key)?;
