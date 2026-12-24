@@ -142,6 +142,11 @@ twice, now compile once in `src/authoring_address/`; `knot_authoring` re-exports
 
 T1, T3, T7, T8 and the `GraphTree` shell had already gone.
 
+2026-12-23: the JSON-LD script selection is wired where D64 of the
+[synthesis plan](2026-12-01_graphshell_synthesis_plan.md) puts it. Opening `page#block` as data reads the script with
+that id, in `src/swatch_pane/data_navigation.rs`. `JsonLdScriptSelection` and `for_html_options` are gone from
+Turnstone. Mere's JSON-LD reader has JSON-LD's strict HTML options, and W3C's 50 HTML tests run there.
+
 **Corrections to the verdicts.**
 
 - `write_clip_node` stays. D69 came after this review. The synthesis plan's clip intake retires it once retained clip

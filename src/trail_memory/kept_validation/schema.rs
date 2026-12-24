@@ -1,6 +1,6 @@
 use super::*;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use mere::acquire::page_claims::{KeptPageClaims, PageClaimBlock, PageClaims};
+use mere::acquire::page_claims::{KeptPageClaims, PageClaimBlock};
 use mere::dataset::View;
 use mere::formats::parse;
 use serde::{Deserialize, Serialize};
@@ -43,7 +43,7 @@ pub(super) enum Evidence {
     Kept {
         source: KeptSource,
         origin: String,
-        blocks: Vec<gather::EmbeddedJsonLdBlock>,
+        page: StaticDocument,
         claims: KeptPageClaims,
     },
     File {
@@ -111,23 +111,15 @@ impl Stored {
                     .effective_url
                     .ok_or("The kept schema page has no effective address.")?;
                 let address = url::Url::parse(&origin).map_err(|error| error.to_string())?;
-                let dom = genet_static_dom::StaticDocument::parse(&document.body);
-                let base = crate::swatch_pane::document_base(&dom, &address);
-                let extracted = crate::swatch_pane::process_html_json_ld(
-                    &dom,
-                    &base,
-                    &crate::swatch_pane::JsonLdScriptSelection::All,
-                    crate::swatch_pane::JsonLdProcessingStrictness::PreserveDiagnostics,
-                )
-                .expect("all-script selection accepts an empty document");
+                let dom = StaticDocument::parse(&document.body);
                 let name = source_iri(&page.stored.annotation_manifest);
                 Ok(Checked {
                     name: name.clone(),
-                    claims: extracted.claims,
+                    claims: read_statements(&dom, &address, &Default::default()),
                     evidence: Evidence::Kept {
                         source: page.source.clone(),
                         origin,
-                        blocks: extracted.blocks,
+                        page: dom,
                         claims: KeptPageClaims {
                             source: name,
                             claims: PageClaims::default(),

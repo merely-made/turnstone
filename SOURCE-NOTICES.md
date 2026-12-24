@@ -1440,7 +1440,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/trail_memory/kept_validation/shapes.rs`
 - `src/trail_memory/kept_validation/tests.rs`
 - `src/trail_memory/kept_validation/tests/cross_script.rs`
-- `src/trail_memory/kept_validation/tests/html_manifest.rs`
 - `src/trail_memory/kept_validation/tests/inference.rs`
 - `src/trail_memory/linked_query.rs`
 - `src/trail_memory/linked_query/resident.rs`

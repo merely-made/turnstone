@@ -18,8 +18,7 @@ fn document(body: String) -> FetchedDocument {
 
 fn order(document: &FetchedDocument, id: &str) -> u64 {
     let dom = genet_static_dom::StaticDocument::parse(&document.body);
-    extract_json_ld_blocks(&dom, &JsonLdScriptSelection::All)
-        .unwrap()
+    gather::extract_json_ld_blocks(&dom)
         .into_iter()
         .find(|block| block.element_id.as_deref() == Some(id))
         .unwrap()

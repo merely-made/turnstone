@@ -87,6 +87,100 @@ fn kept_page_replay_restores_repeated_link_evidence_only_for_its_request() {
 }
 
 #[test]
+fn links_and_all_three_syntaxes_state_relations() {
+    use graphshell_host::link_inspection::ObservationLocator;
+    use mere::acquire::page_claims::Syntax;
+
+    let html = r#"<!doctype html><title>Ada</title>
+        <a href="https://example.test/charles">Charles</a>
+        <script type="application/ld+json">
+        {"@id": "/ada", "https://schema.org/knows": {"@id": "/charles"}}
+        </script>
+        <p vocab="https://schema.org/" about="/ada"><a property="colleague" href="/charles">C.</a></p>
+        <p itemscope itemid="/ada" itemtype="https://schema.org/Person">
+        <a itemprop="follows" href="/charles">C.</a></p>"#;
+    let document = crate::content::FetchedDocument {
+        bytes: html.as_bytes().into(),
+        body: html.into(),
+        content_type: Some("text/html".into()),
+        effective_url: Some("https://example.test/people".into()),
+        http_response: None,
+        acquired_at_ms: 1,
+    };
+    let page = extract(&document, "capture");
+    assert!(!page.partial);
+    assert_eq!(page.scripts.len(), 1);
+    let stated: Vec<_> = page
+        .claims
+        .iter()
+        .filter_map(|claim| {
+            let ObservationLocator::Statement { syntax, .. } = claim.locator else {
+                return None;
+            };
+            assert_eq!(claim.source, "https://example.test/people");
+            Some((
+                syntax,
+                claim.from.as_str(),
+                claim.predicate.as_str(),
+                claim.to.as_str(),
+            ))
+        })
+        .collect();
+    let (people, ada, charles) = (
+        "https://example.test/people",
+        "https://example.test/ada",
+        "https://example.test/charles",
+    );
+    let about = "Contains statements about";
+    for (syntax, predicate) in [
+        (Syntax::JsonLd, "https://schema.org/knows"),
+        (Syntax::Rdfa, "https://schema.org/colleague"),
+        (Syntax::Microdata, "https://schema.org/follows"),
+    ] {
+        assert!(
+            stated.contains(&(syntax, ada, predicate, charles)),
+            "{stated:?}"
+        );
+        let shown = stated
+            .iter()
+            .filter(|row| **row == (syntax, people, about, ada));
+        assert_eq!(shown.count(), 1, "{syntax} shows its subject once");
+    }
+    assert!(page.claims.len() > stated.len(), "the links are there too");
+}
+
+#[test]
+fn a_page_with_more_statements_than_fit_says_so_and_keeps_its_links() {
+    use graphshell_host::link_inspection::ObservationLocator;
+
+    let links: String = (0..MAX_CLAIMS)
+        .map(|index| format!("<a href='/link/{index}'>{index}</a>"))
+        .collect();
+    let statements: String = (0..MAX_CLAIMS)
+        .map(|index| {
+            format!("<i about='/thing' rel='https://schema.org/url' resource='/{index}'></i>")
+        })
+        .collect();
+    let html = format!("<!doctype html><title>Many</title>{links}{statements}");
+    let document = crate::content::FetchedDocument {
+        bytes: html.as_bytes().into(),
+        body: html,
+        content_type: Some("text/html".into()),
+        effective_url: Some("https://example.test/many".into()),
+        http_response: None,
+        acquired_at_ms: 1,
+    };
+    let page = extract(&document, "capture");
+    let stated = page
+        .claims
+        .iter()
+        .filter(|claim| matches!(claim.locator, ObservationLocator::Statement { .. }))
+        .count();
+    assert!(page.partial);
+    assert_eq!((page.claims.len(), stated), (MAX_CLAIMS, MAX_CLAIMS / 2));
+}
+
+#[test]
 fn edges_and_nodes_are_clickable_in_narrow_and_wide_swatches() {
     use crate::swatch_pane::{GraphCanvasNode, SWATCH_PAD, SwatchPane};
 

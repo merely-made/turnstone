@@ -33,14 +33,7 @@ pub(super) fn read_inputs(
         .ok_or("The kept source has no effective address.")?;
     let address = url::Url::parse(effective_url).map_err(|error| error.to_string())?;
     let dom = genet_static_dom::StaticDocument::parse(&document.body);
-    let base = crate::swatch_pane::document_base(&dom, &address);
-    let extracted = crate::swatch_pane::process_html_json_ld(
-        &dom,
-        &base,
-        &crate::swatch_pane::JsonLdScriptSelection::All,
-        crate::swatch_pane::JsonLdProcessingStrictness::PreserveDiagnostics,
-    )
-    .expect("all-script selection accepts an empty document");
+    let claims = crate::swatch_pane::read_statements(&dom, &address, &Default::default());
     if !custody.remains_current(epoch) {
         return Err("Profile custody changed during the identity source read.".into());
     }
@@ -50,7 +43,7 @@ pub(super) fn read_inputs(
         eidetic::Hash::of(request.stored.annotation_manifest.as_bytes()).to_hex(),
     ))
     .map_err(|error| error.to_string())?;
-    let kept = KeptPageClaims::new(source_graph.clone(), &extracted.claims);
+    let kept = KeptPageClaims::new(source_graph.clone(), &claims);
     let dataset = kept.dataset();
     let graph = GraphName::NamedNode(source_graph.clone());
     let predicate = NamedNode::new_unchecked(ALSO_KNOWN_AS_IRI);

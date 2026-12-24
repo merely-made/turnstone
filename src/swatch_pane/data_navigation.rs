@@ -4,7 +4,29 @@ use cambium::DetailSection;
 use mere::{ContextCache, acquire::page_claims};
 use url::Url;
 
-use super::{JsonLdScriptSelection, SwatchState, SwatchView, validation};
+use super::{SwatchState, SwatchView, validation};
+
+/// The script that an address opens: the one its fragment names, or the first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Selection {
+    First,
+    Named(String),
+}
+
+impl Selection {
+    fn of(fragment: Option<&str>) -> Self {
+        fragment.map_or(Self::First, |id| {
+            Self::Named(crate::download::percent_decode(id))
+        })
+    }
+
+    fn matches(&self, index: usize, id: Option<&str>) -> bool {
+        match self {
+            Self::First => index == 0,
+            Self::Named(name) => id == Some(name.as_str()),
+        }
+    }
+}
 
 struct Script {
     id: Option<String>,
@@ -31,7 +53,7 @@ impl Document {
         Arc::new(Self { base, scripts })
     }
 
-    fn open(&self, selection: &JsonLdScriptSelection) -> Result<DetailSection, String> {
+    fn open(&self, selection: &Selection) -> Result<DetailSection, String> {
         let (_, script) = self
             .scripts
             .iter()
@@ -60,7 +82,7 @@ impl Document {
 
 #[derive(Default)]
 pub(super) struct Navigation {
-    target: Option<(Arc<Document>, JsonLdScriptSelection)>,
+    target: Option<(Arc<Document>, Selection)>,
     opened: Option<Result<DetailSection, String>>,
 }
 
@@ -79,7 +101,7 @@ impl Navigation {
             *self = Self::default();
             return;
         }
-        let selection = JsonLdScriptSelection::for_html_options(fragment, false);
+        let selection = Selection::of(fragment);
         if self.target.as_ref().is_some_and(|(current, selected)| {
             Arc::ptr_eq(current, document) && *selected == selection
         }) {
@@ -107,7 +129,7 @@ impl Navigation {
         };
         let label = match (&self.opened, selection) {
             (Some(_), _) => "Back to whole document".into(),
-            (_, JsonLdScriptSelection::Targeted(id)) => format!("Open #{id} as data"),
+            (_, Selection::Named(id)) => format!("Open #{id} as data"),
             _ => "Open first JSON-LD script as data".to_owned(),
         };
         let source = Arc::downgrade(document);
@@ -169,15 +191,7 @@ mod tests {
         }
         navigation.sync(None, None);
         assert!(!navigation.is_open());
-        let result = crate::swatch_pane::process_html_json_ld(
-            &dom,
-            &base,
-            &JsonLdScriptSelection::All,
-            crate::swatch_pane::JsonLdProcessingStrictness::Strict,
-        );
-        assert!(matches!(
-            result,
-            Err(crate::swatch_pane::JsonLdHtmlError::InvalidScriptElement { .. })
-        ));
+        let whole = crate::swatch_pane::read_statements(&dom, &base, &Default::default());
+        assert_eq!((whole.blocks.len(), whole.diagnostics.len()), (1, 1));
     }
 }

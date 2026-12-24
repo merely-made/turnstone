@@ -2,6 +2,12 @@ use super::*;
 
 const REOPEN_DIRECTORY: &str = "TURNSTONE_TEST_CROSS_SCRIPT_REOPEN";
 const REOPEN_CAPTURE: &str = "TURNSTONE_TEST_CROSS_SCRIPT_CAPTURE";
+const PAGE: &str = r#"<!doctype html><title>Survey</title><p>River observations.</p>
+    <script type="application/ld+json" id="type">
+        {"@id":"_:river","@type":"urn:survey:River"}
+    </script><script type="application/ld+json" id="score">
+        {"@id":"_:river","urn:survey:score":7}
+    </script>"#;
 
 fn validate(directory: &Path, page: &KeptPage, store: &FjallStore, shapes: Shapes) -> Report {
     let generation = Uuid::new_v4();
@@ -40,13 +46,13 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
         .iter()
         .map(|b| b.order)
         .collect();
-    assert_eq!(sources, [order(report, "type"), order(report, "score")]);
+    assert_eq!(sources, [order(PAGE, "type"), order(PAGE, "score")]);
     assert_eq!(
         kept.evidence_for(&focus, Some(&score))
             .iter()
             .map(|b| b.order)
             .collect::<Vec<_>>(),
-        [order(report, "score")]
+        [order(PAGE, "score")]
     );
     let finding = if score_value.datatype() == oxrdf::vocab::xsd::INTEGER {
         assert!(report.conforms && report.findings.is_empty());
@@ -76,7 +82,7 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
         let [evidence] = visible.evidence.as_slice() else {
             panic!("expected evidence from just the score script");
         };
-        assert_eq!(evidence.id, order(report, "score"));
+        assert_eq!(evidence.id, order(PAGE, "score"));
         Some(serde_json::json!({
             "component": component.as_str(),
             "focus": focus.to_string(),
@@ -116,12 +122,6 @@ fn cross_script_datatype_finding_reopens_with_score_evidence_offline() {
 }
 
 fn check_offline_reopen(score_value: &oxrdf::Literal) {
-    const PAGE: &str = r#"<!doctype html><title>Survey</title><p>River observations.</p>
-    <script type="application/ld+json" id="type">
-        {"@id":"_:river","@type":"urn:survey:River"}
-    </script><script type="application/ld+json" id="score">
-        {"@id":"_:river","urn:survey:score":7}
-    </script>"#;
     const REQUIRED_SCORE: &str = r#"
         @prefix sh: <http://www.w3.org/ns/shacl#> .
         @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .

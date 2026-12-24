@@ -1,4 +1,4 @@
-use gather::JsonLdParseStatus;
+use graphshell_host::page_markup::Place;
 use layout_dom_api::LayoutDom;
 
 use super::*;
@@ -6,46 +6,25 @@ use crate::contributed_surface::SurfaceProviderRegistry;
 use crate::panes::GraphId;
 use crate::saved_sources::Key;
 
-fn block(order: u64, text: &str) -> EmbeddedJsonLdBlock {
-    EmbeddedJsonLdBlock {
-        document_order: order,
-        element_id: Some("evidence".into()),
-        declared_type: "application/ld+json".into(),
-        dom_text: text.into(),
-        parse: JsonLdParseStatus::InvalidJson,
-    }
-}
-
-#[test]
-fn only_an_exact_preorder_match_reveals_a_block() {
-    let origin = "https://example.test/response";
-    let capture = "blake3:example";
-    let first = block(2, "first");
-    let second = block(4, "second");
-    assert_eq!(
-        Block::at(origin, capture, &[first.clone(), second.clone()], 4, None)
-            .unwrap()
-            .dom_text,
-        "second"
-    );
-    assert!(Block::at(origin, capture, &[first.clone(), second], 3, None).is_err());
-    assert!(Block::at(origin, capture, &[first.clone(), first], 2, None).is_err());
-}
-
 #[test]
 fn the_reader_renders_literal_text_and_rejects_another_session() {
     let reader = Reader::default();
     let session = SessionId::new();
     let source = Reader::source(session);
     let text = "{\"description\":\"<a href='https://example.test'>link</a>\"}\n";
-    let block = Block::at(
-        "https://example.test/response",
-        "blake3:example",
-        &[block(4, text)],
-        4,
-        None,
-    )
-    .unwrap();
+    let block = Block {
+        source: "https://example.test/response".into(),
+        capture: "blake3:example".into(),
+        part: SourceBlock {
+            name: "Microdata at DOM position 4".into(),
+            place: Place {
+                order: 4,
+                element_id: Some("evidence".into()),
+                text: text.into(),
+            },
+        },
+        historical_cursor: None,
+    };
     *reader.current.borrow_mut() = Some(OpenBlock {
         admission: KeptSource {
             key: Key {
@@ -72,6 +51,12 @@ fn the_reader_renders_literal_text_and_rejects_another_session() {
     let children: Vec<_> = dom.dom_children(pre).collect();
     assert_eq!(children.len(), 1);
     assert_eq!(dom.text(children[0]), Some(text));
+    let words: Vec<_> = dom
+        .dom_children(dom.parent(pre).unwrap())
+        .flat_map(|part| dom.dom_children(part).collect::<Vec<_>>())
+        .filter_map(|part| dom.text(part))
+        .collect();
+    assert!(words.contains(&"Microdata at DOM position 4"), "{words:?}");
 
     let other = registry
         .admit(&kind, &Reader::source(SessionId::new()))

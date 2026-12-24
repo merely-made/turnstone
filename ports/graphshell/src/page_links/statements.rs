@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use genet_static_dom::StaticDocument;
+use graphshell_host::page_markup::PageTree;
 use mere::ContextCache;
-use mere::acquire::page_claims;
+use mere::acquire::markup;
 use oxrdf::{NamedOrBlankNode, Term};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -10,7 +11,6 @@ use url::Url;
 use super::clipped;
 
 pub const MAX_STATEMENTS: usize = 512;
-const MAX_BLOCKS: usize = 64;
 
 /// One statement from the data a page's author embedded in it.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -36,6 +36,7 @@ impl KeptStatement {
 pub struct KeptStatements {
     pub kept: Vec<KeptStatement>,
     pub total: usize,
+    /// The scripts and elements that state something, and those that could not be read.
     pub blocks: usize,
     /// Why a block could not be read, one entry a block.
     pub unread: Vec<String>,
@@ -46,27 +47,18 @@ fn unnamed(label: &str) -> String {
 }
 
 pub(super) fn read(document: &StaticDocument, base: &Url) -> KeptStatements {
-    let blocks = gather::extract_json_ld_blocks(document);
-    let claims = page_claims::interpret(
-        &ContextCache::full(),
+    let claims = markup::read(
+        &PageTree(document),
         base.as_str(),
-        blocks
-            .iter()
-            .take(MAX_BLOCKS)
-            .map(|block| (block.document_order, block.dom_text.as_str())),
+        &ContextCache::full(),
+        &markup::ReadOptions::default(),
     );
     let mut read = KeptStatements {
-        blocks: blocks.len(),
+        blocks: claims.blocks.len() + claims.diagnostics.len(),
         unread: claims
             .diagnostics
             .iter()
             .map(|issue| clipped(&issue.message))
-            .chain(
-                blocks
-                    .iter()
-                    .skip(MAX_BLOCKS)
-                    .map(|_| "The page holds too many blocks.".into()),
-            )
             .collect(),
         ..KeptStatements::default()
     };

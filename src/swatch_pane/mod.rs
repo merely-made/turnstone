@@ -9,11 +9,8 @@ mod presets;
 mod signature;
 pub(crate) mod validation;
 use inspection::project_inspection;
-pub(crate) use neighborhood::{
-    JsonLdHtmlError, JsonLdProcessingStrictness, JsonLdScriptSelection, document_base,
-    extract_json_ld_blocks, interpret_blocks, process_html_json_ld,
-};
 pub(crate) use neighborhood::{Passage, RESOURCE_NEIGHBORHOOD};
+pub(crate) use neighborhood::{document_base, read_statements};
 use presets::state_color;
 pub use presets::{GLOSS_MINIMAP, OVERMAP_LINEAGE, ProjectionPreset};
 

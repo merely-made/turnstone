@@ -17,10 +17,7 @@ use crate::app::App;
 use crate::panes::{GraphId, PaneId};
 use crate::saved_sources::KeptSource;
 use crate::trail_memory::KeptDocumentRead;
-pub(crate) use extraction::{
-    JsonLdHtmlError, JsonLdProcessingStrictness, JsonLdScriptSelection, document_base,
-    extract_json_ld_blocks, interpret_blocks, process_html_json_ld,
-};
+pub(crate) use extraction::{document_base, read_statements};
 use extraction::{excerpt, extract, link_claim};
 use reopen::Edition;
 
