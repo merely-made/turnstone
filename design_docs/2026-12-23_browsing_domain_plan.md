@@ -1,9 +1,9 @@
 # Browsing sessions in the `browsing` domain
 
-**Status (2026-12-24):** in progress. B1 to B6 are built and tested: two copies
-of a session share it, with its bin, clips and saved sources, through one test
-Djinn with the validator installed. B7 is open, and nothing here has been tried
-on screen or on two real devices.
+**Status (2026-12-24):** B1 to B7 are built and tested. Two test devices of one
+person, each with its own store and test vault on one computer, pair and sync a
+session over the network code. Nothing here has been tried on screen or on two
+real devices. The open questions at the end remain.
 Mark accepted the domain name and the fresh start on 2026-12-23, with Turnstone
 after Woodshed, Redshank, Hocket and Knot.
 
@@ -191,7 +191,12 @@ An unknown facet is kept: other applications and later versions may add facets.
 - **B6. Bin, clips and saved sources.** Done when a clip kept on one device opens
   on the other after a fetch.
 - **B7. Two devices.** Done when a session edited on both, once apart and once
-  together, ends the same on each.
+  together, ends the same on each. The test,
+  `a_session_edited_on_two_devices_ends_the_same_on_each`, also changes the title
+  on both while apart, and fetches a clip after the device that kept it restarts.
+  It found that Djinn sealed synced data under each device's own profile name, so
+  devices with different names could not read each other (fixed in Graphshell
+  `ffa7f67e`).
 
 ## Open questions
 

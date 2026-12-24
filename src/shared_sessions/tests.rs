@@ -17,6 +17,7 @@ use std::process::Command as Process;
 use std::time::Duration;
 
 mod guest;
+mod two_devices;
 
 const ROOT: &str = "TURNSTONE_SHARED_TEST_ROOT";
 const SEED: [u8; 32] = [0x57; 32];
@@ -36,8 +37,8 @@ fn resident(root: &Path) -> Resident {
     }
 }
 
-fn embed(resident: &Resident, persona: PersonaId) -> Embedded {
-    let custody = test_custody::in_memory("browsing", "Synthetic reader", SEED);
+fn embed(resident: &Resident, profile: &str, persona: PersonaId) -> Embedded {
+    let custody = test_custody::in_memory(profile, "Synthetic reader", SEED);
     let options = ReservoirAttachmentOptions {
         endpoint: resident.endpoint.clone(),
         application: AppId::new(CUSTODY_APP),
@@ -304,12 +305,10 @@ fn saved_sources(domain: &Attached, here: &mut Device, there: &mut Device) {
     assert!(!theirs.due());
 }
 
-#[test]
-fn a_session_follows_a_person_and_older_folders_are_untouched() {
+fn in_its_own_process(child: &str) {
     let root = tempfile::tempdir().unwrap();
     let output = Process::new(std::env::current_exe().unwrap())
-        .args(["--ignored", "--exact", "--nocapture"])
-        .arg("shared_sessions::tests::embedded_child")
+        .args(["--ignored", "--exact", "--nocapture", child])
         .env(ROOT, root.path())
         .env("LOCALAPPDATA", root.path().join("settings"))
         .env("XDG_DATA_HOME", root.path().join("settings"))
@@ -322,6 +321,11 @@ fn a_session_follows_a_person_and_older_folders_are_untouched() {
 }
 
 #[test]
+fn a_session_follows_a_person_and_older_folders_are_untouched() {
+    in_its_own_process("shared_sessions::tests::embedded_child");
+}
+
+#[test]
 #[ignore = "launched in its own process with its own directories by the test above"]
 fn embedded_child() {
     let root = PathBuf::from(std::env::var_os(ROOT).expect("the parent's directory"));
@@ -330,7 +334,7 @@ fn embedded_child() {
         test_custody::start_wallet(&resident.shared_root, SEED, "Synthetic reader").unwrap();
     guest::install(&resident.shared_root, persona);
     syncing();
-    let first = embed(&resident, persona);
+    let first = embed(&resident, "browsing", persona);
     let domain = attach(&resident);
 
     let mut here = Device::new(root.join("here"));
@@ -398,7 +402,7 @@ fn embedded_child() {
 
     drop(domain);
     drop(first);
-    let _second = embed(&resident, persona);
+    let _second = embed(&resident, "browsing", persona);
     let domain = attach(&resident);
     assert!(matches!(here.exchange(&domain, None), Exchange::Even));
     assert_eq!(there.look(&domain), 0);
