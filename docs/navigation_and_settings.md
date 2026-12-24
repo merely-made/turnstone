@@ -1,0 +1,127 @@
+# Navigation, Hosted Engines, and Settings
+
+## Browsing with hosted engines
+
+Ordinary HTML opens through Genet's clean-room `genet.livery` lane. For a site
+that requires full browser scripts, focus the page, open the command palette,
+and search for **Always open** to pick an enabled engine (`scripted-webgl`,
+`weld`, `scry`, or `servo`) for that origin.
+
+- Origin choices persist across restarts and cover all paths on the same
+  scheme, host, and port (subdomains keep independent settings; **Forget**
+  clears the origin rule).
+- Per-page viewer selections in the **Inspector** override the origin default
+  until cleared with **Use site default for this page**. If a remembered engine
+  is not compiled into the current binary, automatic routing applies.
+- Right-click a link (or use Shift-click / Ctrl-click where the engine reports
+  modifiers) to **Keep link on Map** or **Open link in a new tile**. Popup
+  requests carrying only a URL offer the same actions on the focused page
+  without preserving a JavaScript opener or popup login state.
+- When Scry prompts for **server or proxy** credentials, verify the requesting
+  host and port; Turnstone asks per session and does not store proxy logins.
+- Weld and Scry route file transfers to the configured Downloads folder and
+  report byte counts and completion or interruption in **Downloads**. After GPU
+  device loss or a renderer process crash, focus the affected tile and choose
+  **Reload**.
+
+### Windows Servo and CEF staging
+
+To stage ANGLE (`libEGL.dll`, `libGLESv2.dll`) beside `turnstone.exe` for Servo
+builds on Windows:
+
+```powershell
+python scripts/build_servo_windows.py                       # Servo
+python scripts/build_servo_windows.py --features weld,scry  # Servo + CEF + WebView2
+```
+
+Pass `--release` for release builds, and rerun after updating Servo. If CEF
+ships a different ANGLE build, keep CEF in its own directory and point
+`TURNSTONE_CEF_PATH` at it during development launches.
+
+## Navigation bar
+
+The compass sits ahead of the address field. Single Back and Forward chevrons
+step through the focused page's history; colored double chevrons step along the
+Trail.
+
+- **Keyboard:** **F6** takes the keyboard from the page to the toolbar, then to
+  the activity rail, the reading tiles and the pane tabs, and back to the page.
+  **Shift+F6** goes the other way round, and **Ctrl+F6** goes straight to the pane
+  tabs. In each of them **Tab** and the arrow keys move from button to button,
+  **Enter** or **Space** presses one, and **Escape** returns to the page. A pane
+  that you open this way takes the keyboard, so **Tab** goes to its first control.
+  The down arrow opens a button's menu. In a menu with two columns the up and down
+  arrows stay in a column, and left and right go through all of it.
+- **Connection report:** click **ⓘ** beside the address (or **Panes →
+  Connection report** on a narrow window) to compare page and response origins
+  for completed HTTP documents. Hosted webview engines manage their own network
+  connections.
+- **Web search:** disabled until you select a provider under **Settings → Web
+  search** (for script-free search results, select **DuckDuckGo HTML**).
+- **Narrow windows:** overflow actions (including Reload, Stop, and **Toolbar
+  at bottom / top**) fold into **⋯ (Panes)**. Clicking the collapsed magnifier
+  or pressing **Ctrl+L** opens the wider address editor; **!** indicates an
+  unencrypted transport.
+
+## Collections
+
+A collection is a named set of pages, like a bookmarks folder, except that a page can
+be in as many of them as you like. Select pages on the Map, right-click one and choose
+**Add to collection…**, or run it from the command list for the page you are reading.
+Type a name to make a new collection, or pick one from the list. **Remove from
+collection…** takes pages out again. They stay on the Map.
+
+A collection is itself a page on the Map, and shows what is in it when you open it. The
+Roster lists all collections under **Subgraphs**. With a collection selected, the
+command list also has **Rename collection…** and **Select the pages in …**. **New empty
+collection…** makes one with nothing in it. When you delete a collection, its pages stay
+where they are. Recover it, and those still on the Map are in it again.
+
+## Appearance
+
+- **Theme colours on pages without their own:** applies the active Tabard
+  surface and text colors to unstyled HTML and plain text while preserving
+  pages that set root or body colors/backgrounds. Turn off for white paper and
+  black ink.
+- **Reader colours:** independent of web pages; choose **Theme** or **Warm**.
+  Gemini and Gopher tiles retain their protocol palettes.
+
+## Map drawing, page cache and sites
+
+**Draw the map on the graphics card** is on, and keeps large maps quick. Turn it
+off if the map looks wrong on your computer: the change shows at once. A graphics
+card that cannot draw the map this way uses the other way by itself.
+
+**Page cache size in MB** is how much Turnstone keeps on disk of the web pages you
+visit, so a second visit is quicker and loads less. It starts at 320. Set it to 0 to
+turn the cache off and empty it. What one site loaded is never used for another site.
+**Clear cookies and page cache** empties both, and signs you out of websites. Pages in
+a system web view keep their own cookies and cache. **Reload** always asks the site
+again; Back and Forward show the kept copy when there is one.
+
+**Sites** shows what Turnstone keeps for a website and how its pages open. Pick a site
+from the list or type its address. **Site settings…** in the Connection report opens the
+same place for the page you are on, and so does the command list. There you can choose:
+
+- the engine its pages open with, and their zoom. A page's own choice comes first.
+- what happens when its pages ask for a new window: ask you, open it, or block it.
+- whether it may use the camera, microphone, location, notifications and the clipboard.
+- which of its cookies stay. Each has a button to remove it.
+
+**Forget this site** clears all of that and the page copies kept for it, and signs you out
+there. Its pages stay on the Map. **Put on the map** gives the site a page of its own that
+lists its pages on that map. Engine, zoom and new windows belong to the map you set them
+on. Permissions and cookies count everywhere, and cookies are shared by a whole domain.
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `TURNSTONE_SCENARIO`, `TURNSTONE_ROOT`, `TURNSTONE_CAPTURE_DIR` | Self-driven `.scn` scenario path, isolated profile directory, and frame output directory |
+| `TURNSTONE_GENET_ENGINE` | `bole` or `vano` for Auto-routed scripted Genet pages |
+| `TURNSTONE_GPU_NODES` | `off` keeps the map off the graphics card for one run, whatever the setting says |
+| `TURNSTONE_CLICK_SLOP_PX` | Nonnegative physical-pixel drag threshold on contributed panes (default `4`) |
+| `TURNSTONE_ONTOLOGY_DIR` | Directory containing `lens.toml` and local vocabulary packs |
+| `TURNSTONE_CATALOGUE_LIFETIME_MS` | Site advertisement lifetime in milliseconds (default 10 min, max 1 hour) |
+| `GRAPHSHELL_APP_ENDPOINT` | Djinn endpoint address for the resident answer pane |
+| `CEF_PATH`, `TURNSTONE_CEF_PATH` | Existing CEF binary distribution path for `weld` builds and launches |
