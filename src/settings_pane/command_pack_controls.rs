@@ -277,6 +277,7 @@ mod tests {
                 id: "demo-pack".into(),
                 name: "Demo pack".into(),
                 level: Level::Conformant,
+                paused: false,
                 digest: "sha256:00".into(),
                 status: "Active".into(),
                 commands: vec!["Demo: fit the view (demo-pack:fit)".into()],

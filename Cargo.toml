@@ -2,7 +2,7 @@
 members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
     "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
-exclude = ["vendor/mozjs-icu-collator",
+exclude = ["vendor/cubecl-metal", "vendor/mozjs-icu-collator",
     "ports/graphshell/web"]
 
 [package]
@@ -241,6 +241,7 @@ welding = { version = "0.15.0", git = "https://github.com/merely-made/wgpu-weld.
 windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 
 [patch.crates-io]
+cubecl-metal = { path = "vendor/cubecl-metal" }
 download-cef = { path = "vendor/download-cef" }
 peer-facts = { git = "https://github.com/merely-made/armillary.git", branch = "main" }
 genet-events = { git = "https://github.com/merely-made/genet.git", branch = "main" }
