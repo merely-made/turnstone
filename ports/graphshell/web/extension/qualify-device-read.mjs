@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { people } from "../../../../scenarios/people_harness.mjs";
-import { TEXT, click, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
+import { TEXT, clear, click, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
 
 const [name, packagePath, outPath, turnstone, djinn, custodian, pagePath, address = "gemini://geminiprotocol.net/", words = "Project Gemini"] =
   process.argv.slice(2);
@@ -127,6 +127,10 @@ try {
   writeFileSync(join(test.site, file), Buffer.from(bytes));
   const signed = (await browser.evaluate(graph, TEXT)).match(/knot:\/\/[^\s]+/)?.[0];
   check(signed, "words from a page are signed by this computer and kept", signed);
+  await click(browser, graph, "Keep on my other computers");
+  await shows(browser, graph, "No other computer kept this clip · ");
+  check(true, "with no other computer paired, keeping a copy elsewhere says so",
+    (await browser.evaluate(graph, TEXT)).match(/No other computer kept this clip · [^\n]*/)?.[0]);
   await test.run("open-signed", "signed_clip_open.scn", { CLIP_LINK: `${test.base}/open.html#${signed}` });
   check(true, "Turnstone opens the signed words from their link");
 
@@ -159,9 +163,7 @@ try {
   test.stop();
   writeFileSync(join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
   await sleep(1000);
-  for (const path of [profile, join(out, "people")]) {
-    rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
-  }
+  clear(profile, join(out, "people"));
 }
 console.log(`${name}: ${receipt.result}`);
 process.exit(receipt.result === "pass" ? 0 : 1);

@@ -4,6 +4,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
 const CONTENT_KEY_BYTES: usize = 32;
+const MAX_NAMES_BYTES: usize = 64 * 1024;
 
 fn js_error(error: wasm_bindgen::JsValue) -> String {
     error.dyn_ref::<js_sys::Error>().map_or_else(
@@ -132,6 +133,30 @@ pub(super) async fn sign_through_device(
     signal: &web_sys::AbortSignal,
 ) -> Result<Vec<u8>, String> {
     ask_device("sign", [&clip.into(), &(max_bytes as f64).into(), signal]).await
+}
+
+pub(super) fn has_device() -> bool {
+    js_sys::Reflect::has(&js_sys::global(), &"graphshellDevice".into()).unwrap_or(false)
+}
+
+/// Leaves one clip with the person's other computers.
+pub(super) async fn keep_through_device(clip: &str) -> Result<Vec<u8>, String> {
+    let abort = web_sys::AbortController::new().map_err(|_| "this browser cannot stop this")?;
+    let max_bytes = (MAX_NAMES_BYTES as f64).into();
+    ask_device("keep", [&clip.into(), &max_bytes, &abort.signal()]).await
+}
+
+/// Reads one clip from this computer or the person's others.
+pub(super) async fn held_through_device(
+    address: &str,
+    max_bytes: usize,
+    signal: &web_sys::AbortSignal,
+) -> Result<Vec<u8>, String> {
+    ask_device(
+        "held",
+        [&address.into(), &(max_bytes as f64).into(), signal],
+    )
+    .await
 }
 
 pub(super) async fn unlock_through_device(

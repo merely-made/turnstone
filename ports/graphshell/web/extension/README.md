@@ -27,6 +27,7 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini and Gopher pages on a fixture profile: local sites read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
 | `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
 | `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, words signed here and opened in Turnstone, and Djinn stopping. The words are put in place by the script, because it cannot press the page menu. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
+| `qualify-kept-elsewhere.mjs` | Headed Chrome and Firefox qualification of keeping an open clip on a paired computer, then opening its link from there in a second browser profile with its site gone. Needs the `mere-resident` library tests built in Graphshell, which hold the two paired test computers. |
 | `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
@@ -131,6 +132,12 @@ not answer in 30 seconds, the words stay with the reason beside them.
 **Save its file** in the clip's details downloads the file its link opens. A
 `share_page` line at the top of the gateway list names the folder or page the
 file goes beside, and copied links then point there.
+
+**Keep on my other computers** leaves a whole, unrestricted clip with each paired
+computer that answers, through Djinn, and names those that took it. When a clip's
+link has no host that answers, the Companion asks those computers last. A clip
+read back is checked like any other. A stranger with the link cannot read from
+them.
 
 ## Drawing backend
 

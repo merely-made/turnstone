@@ -120,7 +120,7 @@ async function first(browser) {
   receipt.version = await browser.version();
   const graph = await workspace(browser);
   await enter(browser, graph, `${base}/start`, "Read here");
-  await shows(browser, graph, "No gateway is set up");
+  await shows(browser, graph, "cannot read Gemini or Gopher pages by itself");
   check(asked.length === 0, "with the bundled list nothing is asked for, and the reason is shown");
   const refused = await save(browser, graph, LIST.replace("http://127.0.0.1", "http://example.com"));
   check(refused.startsWith("Not saved"), "a gateway without https is refused", refused);

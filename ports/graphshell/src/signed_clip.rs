@@ -23,7 +23,7 @@ pub use gemot_site::named::ContentKey;
 pub use gemot_site::shared_link::Shared;
 
 mod words;
-pub use words::{Words, kept_file, signed_here};
+pub use words::{Words, kept_file, kept_on, signed_here, to_keep};
 
 const SCHEMA: &str = "graphshell.signed-clip/v1";
 const PREFIX: &str = "graphshell/signed-clip/v1/";
@@ -58,6 +58,16 @@ pub fn address(text: &str) -> Option<String> {
 pub struct ClipSource {
     pub name: String,
     pub url: String,
+}
+
+impl ClipSource {
+    /// This computer and the person's others, asked through Djinn.
+    pub fn own_computers() -> Self {
+        Self {
+            name: "your computers".into(),
+            url: crate::smolweb::THIS_DEVICE.into(),
+        }
+    }
 }
 
 pub fn sources(link: &ClipLink, hosts: &[Gateway]) -> Result<Vec<ClipSource>, String> {
@@ -121,12 +131,9 @@ where
     Unlock: FnOnce(Vec<u8>) -> Key,
     Key: Future<Output = Result<ContentKey, String>>,
 {
-    if sources.is_empty() {
-        return Err(format!(
-            "This address does not say where the {} is kept, and no clip host is listed.",
-            noun(link)
-        ));
-    }
+    let nowhere = sources
+        .iter()
+        .all(|from| from.url == crate::smolweb::THIS_DEVICE);
     let mut skipped = Vec::new();
     for from in sources {
         let answer = match fetch(from.url.clone()).await {
@@ -174,11 +181,16 @@ where
         .iter()
         .map(|skipped| format!("{}: {}", skipped.gateway, skipped.problem))
         .collect();
-    Err(format!(
-        "The {} could not be opened. {}",
-        noun(link),
-        reasons.join(". ")
-    ))
+    let what = noun(link);
+    let mut problem = if nowhere {
+        format!("This address does not say where the {what} is kept, and no clip host is listed.")
+    } else {
+        format!("The {what} could not be opened.")
+    };
+    if !reasons.is_empty() {
+        problem = format!("{problem} {}", reasons.join(". "));
+    }
+    Err(problem)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]

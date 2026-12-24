@@ -115,3 +115,22 @@ pub async fn kept_file<B: Backend>(
     let file = STANDARD.decode(&record.file).map_err(invalid)?;
     Ok((name, file))
 }
+
+/// What Djinn needs to leave one kept clip with the person's other computers.
+pub fn to_keep(address: &str, file: &[u8]) -> String {
+    let file = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(file);
+    serde_json::json!({ "address": address, "file": file }).to_string()
+}
+
+pub fn kept_on(answer: &[u8]) -> Result<String, String> {
+    let names: Vec<String> = serde_json::from_slice(answer)
+        .map_err(|_| "this computer sent an answer this browser does not know")?;
+    let names = match names.split_last() {
+        None => return Err("none of them took it".into()),
+        Some((only, [])) => only.clone(),
+        Some((last, others)) => format!("{} and {last}", others.join(", ")),
+    };
+    Ok(format!(
+        "Kept on {names} · Your paired computers can open this clip's link from there"
+    ))
+}

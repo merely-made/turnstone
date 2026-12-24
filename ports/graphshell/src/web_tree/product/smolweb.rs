@@ -3,10 +3,10 @@ use std::collections::VecDeque;
 use super::*;
 use cambium::{button, el};
 use graphshell::signed_clip::{
-    ClipLink, ClipRead, clip_origin, keep_clip, max_file_bytes, noun, read_clip, sources,
+    ClipLink, ClipRead, ClipSource, clip_origin, keep_clip, max_file_bytes, noun, read_clip, sources,
 };
 use graphshell::smolweb::{
-    GatewayRead, ReadPlan, Reply, SearchService, Services, Skipped, Step, answered_address,
+    GatewayRead, ReadPlan, Reply, SearchService, Services, Skipped, Step, THIS_DEVICE, answered_address,
     keep_read, read_route, readable,
 };
 use page_load::wire::Outcome;
@@ -18,7 +18,8 @@ use wasm_bindgen::prelude::wasm_bindgen;
 mod asking;
 mod signing;
 use asking::{
-    fetch, fetch_clip, read_through_device, sign_through_device, unlock_through_device,
+    fetch, fetch_clip, has_device, held_through_device, keep_through_device, read_through_device,
+    sign_through_device, unlock_through_device,
 };
 
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
@@ -86,7 +87,10 @@ pub(super) struct Smolweb {
 
 impl Smolweb {
     pub(super) fn ready(&self) -> bool {
-        !self.inbox.borrow().is_empty() || self.waiting_to_keep.is_some() || self.opened.is_some()
+        !self.inbox.borrow().is_empty()
+            || self.waiting_to_keep.is_some()
+            || self.opened.is_some()
+            || self.signing.answered()
     }
 
     fn quiet(&mut self) {
@@ -123,7 +127,10 @@ pub fn check_smolweb_services(text: &str) -> Option<String> {
 
 fn gave_no_answer(skipped: &[Skipped]) -> String {
     if skipped.is_empty() {
-        return "No gateway is set up, so this page cannot be read here.".into();
+        return "This browser cannot read Gemini or Gopher pages by itself. Under “Gemini, Gopher and \
+                signed clips” in the settings, choose “Read through this computer” if it runs Mere's \
+                service, Djinn, or add a gateway's address."
+            .into();
     }
     let reasons: Vec<_> = skipped
         .iter()
@@ -163,6 +170,12 @@ impl SavedProduct {
     fn read_clip(&mut self, link: ClipLink) {
         let started = services()
             .and_then(|services| sources(&link, &services.clip_hosts))
+            .map(|mut sources| {
+                if has_device() && noun(&link) == "clip" {
+                    sources.push(ClipSource::own_computers());
+                }
+                sources
+            })
             .and_then(|sources| {
                 let abort = web_sys::AbortController::new()
                     .map_err(|_| "This browser cannot stop a read")?;
@@ -195,7 +208,17 @@ impl SavedProduct {
                 "folder" => FOLDER_WAIT_MS,
                 _ => CLIP_WAIT_MS,
             };
-            let fetch = |url| fetch_clip(url, limit, wait_ms, signal.clone());
+            let address = link.address.to_string();
+            let fetch = |url: String| {
+                let (signal, address) = (signal.clone(), address.clone());
+                async move {
+                    if url == THIS_DEVICE {
+                        held_through_device(&address, limit, &signal).await
+                    } else {
+                        fetch_clip(url, limit, wait_ms, signal).await
+                    }
+                }
+            };
             let unlock = |lock| unlock_through_device(lock, signal.clone());
             let read = read_clip(&link, sources, fetch, unlock).await;
             inbox.borrow_mut().push_back((request, Arrival::Clip(read)));
@@ -362,7 +385,7 @@ impl SavedProduct {
     }
 
     pub(super) fn poll_smolweb(&mut self) -> bool {
-        let mut changed = false;
+        let mut changed = self.smolweb.signing.hear();
         loop {
             let Some((request, arrival)) = self.smolweb.inbox.borrow_mut().pop_front() else {
                 break;
@@ -493,6 +516,7 @@ pub(in crate::web_tree) fn status(page: &TreePage) -> Option<Child> {
 
 pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child {
     let mut clip = None;
+    let mut keepable = None;
     let found = page.product.as_ref().and_then(|product| {
         let graph = product.source_graph().ok()?;
         read_route(graph, member)
@@ -500,6 +524,8 @@ pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child
             .or_else(|| {
                 let origin = clip_origin(graph, member)?;
                 clip = Some(graph.get_node_by_id(member)?.1.url().to_owned());
+                let whole = !origin.folder && !origin.restricted;
+                keepable = clip.clone().filter(|_| whole && has_device());
                 let heading = if origin.folder {
                     "Signed folder"
                 } else {
@@ -512,6 +538,14 @@ pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child
         return Box::new(el("div", ()));
     };
     let lines: Vec<_> = lines.into_iter().map(|line| el("li", line)).collect();
+    let said = clip.as_ref().and_then(|address| {
+        page.product
+            .as_ref()?
+            .smolweb
+            .signing
+            .said_of(address)
+            .map(|words| el("p", words).attr("role", "status"))
+    });
     Box::new(
         el(
             "div",
@@ -525,6 +559,15 @@ pub(in crate::web_tree) fn route_section(page: &TreePage, member: Uuid) -> Child
                         }
                     })
                 }),
+                keepable.map(|address| {
+                    button("Keep on my other computers", move |page: &mut TreePage, _| {
+                        if let Some(product) = &mut page.product {
+                            product.keep_elsewhere(address.clone());
+                        }
+                        page.shared.dirty.set(true);
+                    })
+                }),
+                said,
             ),
         )
         .attr("class", "smolweb-route"),

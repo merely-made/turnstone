@@ -1,6 +1,7 @@
 const HOST = "org.mere.graphshell";
 const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
 const SIGN_WAIT_MS = 30_000;
+const OWN_COMPUTERS_WAIT_MS = 40_000;
 const MISSING = "this computer's Mere service is not running or is not set up for this browser";
 
 function encode(bytes) {
@@ -44,6 +45,17 @@ export function unlockThroughDevice(lock, maxBytes, signal, api = browserApi()) 
 /** Asks this computer to sign one clip. The answer is JSON bytes: the clip's address and its file. */
 export function signThroughDevice(clip, maxBytes, signal, api = browserApi(), waitMs = SIGN_WAIT_MS) {
   return converse({ type: "sign_clip", id: 1, clip: JSON.parse(clip) }, maxBytes, signal, api, waitMs);
+}
+
+/** Leaves one clip with the person's other computers. The answer is JSON bytes: the names of those that took it. */
+export function keepThroughDevice(clip, maxBytes, signal, api = browserApi()) {
+  const { address, file } = JSON.parse(clip);
+  return converse({ type: "keep_clip", id: 1, address, file }, maxBytes, signal, api, OWN_COMPUTERS_WAIT_MS);
+}
+
+/** Reads one clip's file from this computer or the person's others. */
+export function heldThroughDevice(address, maxBytes, signal, api = browserApi()) {
+  return converse({ type: "read_clip", id: 1, address }, maxBytes, signal, api, OWN_COMPUTERS_WAIT_MS);
 }
 
 function converse(question, maxBytes, signal, api, waitMs = 0) {
@@ -121,6 +133,11 @@ function converse(question, maxBytes, signal, api, waitMs = 0) {
           else end(resolve, answer);
           break;
         }
+        case "clip_kept":
+          end(resolve, new TextEncoder().encode(JSON.stringify(message.devices)));
+          break;
+        case "clip_not_kept":
+        case "clip_not_found":
         case "page_unread":
         case "link_locked":
         case "clip_unsigned":
@@ -137,4 +154,6 @@ globalThis.graphshellDevice = {
   read: (request, maxBytes, signal) => readThroughDevice(JSON.parse(request), maxBytes, signal),
   unlock: (lock, maxBytes, signal) => unlockThroughDevice(lock, maxBytes, signal),
   sign: (clip, maxBytes, signal) => signThroughDevice(clip, maxBytes, signal),
+  keep: (clip, maxBytes, signal) => keepThroughDevice(clip, maxBytes, signal),
+  held: (address, maxBytes, signal) => heldThroughDevice(address, maxBytes, signal),
 };

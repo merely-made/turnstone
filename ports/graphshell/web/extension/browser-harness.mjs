@@ -12,6 +12,17 @@ const FIREFOX_ID = "graphshell@mere.systems";
 const FIREFOX_ORIGIN = "6b1f3c3a-6c5d-4a0e-9a51-0c1d6d1f7a10";
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Deletes what a run made. Chrome can hold its profile a while after it exits, which is no reason to fail. */
+export function clear(...paths) {
+  for (const path of paths) {
+    try {
+      rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    } catch (error) {
+      console.error(`left behind: ${error.message}`);
+    }
+  }
+}
 const between = (from, to, steps) => Array.from({ length: steps }, (_, index) => (index + 1) / steps)
   .map((part) => ({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }));
 

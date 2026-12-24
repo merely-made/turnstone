@@ -1,14 +1,19 @@
 use super::*;
 use crate::web_follower_edit::{announce_words_kept, announce_words_unsigned};
-use graphshell::signed_clip::{Words, kept_file, signed_here};
+use graphshell::signed_clip::{Words, kept_file, kept_on, signed_here, to_keep};
 
 const MAX_ANSWER_BYTES: usize = 1024 * 1024;
+
+/// A clip's address, and what came of the last thing asked about it.
+type Answer = (String, String);
 
 #[derive(Default)]
 pub(super) struct Signing {
     asked: Option<String>,
     keeping: Option<String>,
     download: Rc<RefCell<Option<String>>>,
+    answer: Rc<RefCell<Option<Answer>>>,
+    said: Option<Answer>,
 }
 
 impl Drop for Signing {
@@ -20,6 +25,23 @@ impl Drop for Signing {
 }
 
 impl Signing {
+    pub(super) fn answered(&self) -> bool {
+        self.answer.borrow().is_some()
+    }
+
+    /// False when nothing new was said.
+    pub(super) fn hear(&mut self) -> bool {
+        let answer = self.answer.borrow_mut().take();
+        let heard = answer.is_some();
+        self.said = answer.or(self.said.take());
+        heard
+    }
+
+    pub(super) fn said_of(&self, address: &str) -> Option<String> {
+        let (about, words) = self.said.as_ref()?;
+        (about == address).then(|| words.clone())
+    }
+
     /// Says so beside the words. False when no signature was asked for.
     pub(super) fn failed(&mut self, problem: &str) -> bool {
         let Some(id) = self.asked.take() else {
@@ -92,12 +114,34 @@ impl SavedProduct {
         });
     }
 
+    pub(super) fn keep_elsewhere(&mut self, address: String) {
+        let Some(app) = &self.app else {
+            return;
+        };
+        let store = app.host.store();
+        let outcome = self.smolweb.signing.answer.clone();
+        self.smolweb.signing.said = Some((
+            address.clone(),
+            "Asking your other computers to keep this clip…".into(),
+        ));
+        self.spawn_storage_task(async move {
+            let kept = match kept_file(&store, &address).await {
+                Ok((_, file)) => keep_through_device(&to_keep(&address, &file)).await,
+                Err(error) => Err(error.to_string()),
+            };
+            let said = kept
+                .and_then(|answer| kept_on(&answer))
+                .unwrap_or_else(|problem| format!("No other computer kept this clip · {problem}"));
+            *outcome.borrow_mut() = Some((address, said));
+        });
+    }
+
     pub(super) fn save_clip_file(&mut self, address: String) {
         let Some(app) = &self.app else {
             return;
         };
         let store = app.host.store();
-        let outcome = self.share_outcome.clone();
+        let outcome = self.smolweb.signing.answer.clone();
         let held = self.smolweb.signing.download.clone();
         self.spawn_storage_task(async move {
             let saved = match kept_file(&store, &address).await {
@@ -109,7 +153,7 @@ impl SavedProduct {
                 .map(|url| (name, url)),
                 Err(error) => Err(error.to_string()),
             };
-            *outcome.borrow_mut() = Some(match saved {
+            let said = match saved {
                 Ok((name, url)) => {
                     if let Some(old) = held.borrow_mut().replace(url) {
                         let _ = web_sys::Url::revoke_object_url(&old);
@@ -117,7 +161,8 @@ impl SavedProduct {
                     format!("Saved {name} to your downloads")
                 },
                 Err(error) => format!("The file was not saved · {error}"),
-            });
+            };
+            *outcome.borrow_mut() = Some((address, said));
         });
     }
 }

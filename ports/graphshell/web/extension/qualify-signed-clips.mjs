@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
-import { TEXT, click, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
+import { TEXT, clear, click, enter, launch, openWorkspace, shows, sleep, until } from "./browser-harness.mjs";
 
 const [name, packagePath, pagePath, signerPath, outPath, binary] = process.argv.slice(2);
 if (!["chromium", "firefox"].includes(name) || !packagePath || !pagePath || !signerPath || !outPath) {
@@ -162,7 +162,7 @@ try {
   two.server.close();
   receipt.requests = requests;
   writeFileSync(join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
-  for (const path of [profile, folder]) rmSync(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  clear(profile, folder);
 }
 console.log(`${name}: ${receipt.result}`);
 process.exit(receipt.result === "pass" ? 0 : 1);

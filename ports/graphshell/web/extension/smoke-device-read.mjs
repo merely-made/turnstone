@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice } from "../extension-device.js";
+import {
+  heldThroughDevice, keepThroughDevice, reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice,
+} from "../extension-device.js";
 import { withDevice } from "../extension-smolweb.js";
 
 function listeners() {
@@ -122,6 +124,29 @@ for (const [answer, expected] of [
 {
   const { api, port } = computer(admitted(() => {}));
   await assert.rejects(signThroughDevice("{}", 1000, undefined, api, 20), /took too long/);
+  assert.equal(port.closed, 1);
+}
+
+{
+  const clip = { address: "knot://key/clip", file: base64("file") };
+  const { api, sent } = computer(admitted((message, port) => {
+    if (message.type === "keep_clip") port.onMessage.send({ type: "clip_kept", id: 1, devices: ["Desk"] });
+    else port.onMessage.send({ type: "page_part", id: 1, bytes: clip.file, last: true });
+  }));
+  const kept = await keepThroughDevice(JSON.stringify(clip), 1000, undefined, api);
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(kept)), ["Desk"]);
+  assert.deepEqual(sent[1], { type: "keep_clip", id: 1, ...clip });
+  const held = await heldThroughDevice(clip.address, 1000, undefined, api);
+  assert.equal(new TextDecoder().decode(held), "file");
+  assert.deepEqual(sent[3], { type: "read_clip", id: 1, address: clip.address });
+}
+
+for (const [ask, type] of [
+  [(api) => keepThroughDevice("{}", 1000, undefined, api), "clip_not_kept"],
+  [(api) => heldThroughDevice("knot://key/clip", 1000, undefined, api), "clip_not_found"],
+]) {
+  const { api, port } = computer(admitted((_, port) => port.onMessage.send({ type, id: 1, problem: "none answered" })));
+  await assert.rejects(ask(api), /^Error: none answered$/);
   assert.equal(port.closed, 1);
 }
 

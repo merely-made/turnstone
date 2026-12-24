@@ -354,3 +354,32 @@ fn a_clip_signed_here_is_kept_with_its_file_and_a_swapped_one_is_refused() {
         "this computer signed something else"
     );
 }
+
+#[test]
+fn own_computers_are_asked_last_and_say_so_when_the_link_names_no_host() {
+    let clip = signed(1, "Mind the bins.");
+    let link = ClipLink::parse(&clip.link).unwrap();
+    let asked = |mut from: Vec<ClipSource>, file: Option<Vec<u8>>| {
+        from.push(ClipSource::own_computers());
+        let fetch = |url: String| {
+            let answer = file.clone().filter(|_| url == crate::smolweb::THIS_DEVICE);
+            std::future::ready(answer.ok_or("nobody has it".to_owned()))
+        };
+        let unlock = |_| std::future::ready(Err("not asked".to_owned()));
+        pollster::block_on(read_clip(&link, from, fetch, unlock))
+    };
+    let kept = asked(sources(&link, &hosts()).unwrap(), Some(clip.file.clone())).unwrap();
+    assert_eq!(kept.from.name, "your computers");
+    assert_eq!(kept.skipped.len(), 2);
+    let problem = asked(Vec::new(), None).unwrap_err();
+    assert!(problem.contains("no clip host is listed. your computers: nobody has it"));
+}
+
+#[test]
+fn the_computers_that_kept_a_clip_are_named() {
+    let kept = |names: &str| kept_on(names.as_bytes());
+    assert!(kept(r#"["Desk"]"#).unwrap().starts_with("Kept on Desk ·"));
+    let three = kept(r#"["Desk","Attic","Den"]"#).unwrap();
+    assert!(three.starts_with("Kept on Desk, Attic and Den ·"));
+    assert!(kept("[]").is_err() && kept("{}").is_err());
+}
