@@ -1,11 +1,26 @@
-use std::path::PathBuf;
+use serde_json::{Map, json};
 
 use super::*;
 use crate::content::FetchedDocument;
 
 const CONTROLLER: &str = "did:key:z6MkrJVnaZkeFzdQyMZu1cgjg7k1pZZ6pvBQ7XJPt4swbTQ2";
+/// 2026-12-24T12:00:00Z
+const NOON: u64 = 1_798_113_600_000;
+const YEAR: u64 = 365 * 24 * 60 * 60 * 1000;
 
-fn document(body: String) -> FetchedDocument {
+fn signed() -> Map<String, Value> {
+    serde_json::from_str(include_str!("tests/signed.json")).unwrap()
+}
+
+/// Every block in a script of its own.
+fn page(blocks: &Map<String, Value>) -> FetchedDocument {
+    let scripts: String = blocks
+        .iter()
+        .map(|(id, block)| {
+            format!(r#"<script type="application/ld+json" id="{id}">{block}</script>"#)
+        })
+        .collect();
+    let body = format!("<title>Kept</title>{scripts}");
     FetchedDocument {
         bytes: body.as_bytes().to_vec(),
         body,
@@ -25,101 +40,171 @@ fn order(document: &FetchedDocument, id: &str) -> u64 {
         .document_order
 }
 
-#[test]
-#[ignore = "requires the adoption fixtures at TURNSTONE_SIGNATURE_FIXTURES"]
-fn published_signatures_are_checked_by_exact_dom_ordinal() {
-    let path = PathBuf::from(std::env::var_os("TURNSTONE_SIGNATURE_FIXTURES").unwrap());
-    let page = document(std::fs::read_to_string(path.join("kept.html")).unwrap());
-    let tampered = document(std::fs::read_to_string(path.join("tampered.html")).unwrap());
-    let controller = choose_controller(&path.join("controller.json"), Some(CONTROLLER)).unwrap();
-    let wrong = choose_controller(&path.join("wrong-controller.json"), Some(CONTROLLER)).unwrap();
-    let different = choose_controller(&path.join("did-web.json"), None).unwrap();
+fn controller(did: &str) -> Controller {
+    let document = mere::identity::did_key_document(did).unwrap();
+    Controller {
+        expected: did.into(),
+        json: document.to_string(),
+    }
+}
+
+fn check_at(page: &FetchedDocument, id: &str, signer: &str, now: u64) -> Result<Report, String> {
     let contexts = ContextSet::bundled().cache();
-    for (id, issuer) in [
-        ("appendix-b1", "https://vc.example/issuers/5678"),
+    check(page, order(page, id), &controller(signer), &contexts, now)
+}
+
+fn refusal(result: Result<Report, String>) -> String {
+    result.err().expect("the signature should be refused")
+}
+
+#[test]
+fn published_signatures_are_checked_by_exact_dom_ordinal() {
+    let mut blocks = signed();
+    let mut unsigned = blocks["alumni"].clone();
+    unsigned.as_object_mut().unwrap().remove("proof");
+    blocks.insert("unsigned".into(), unsigned);
+    let kept = page(&blocks);
+    for (id, suite, issuer) in [
         (
-            "appendix-b2",
+            "alumni",
+            Suite::EddsaRdfc2022,
+            "https://vc.example/issuers/5678",
+        ),
+        (
+            "employment",
+            Suite::EddsaRdfc2022,
             "did:key:zDnaegE6RR3atJtHKwTRTWHsJ3kNHqFwv7n9YjTgmU7TyfU76",
         ),
+        (
+            "canonical-json",
+            Suite::EddsaJcs2022,
+            "https://vc.example/issuers/5678",
+        ),
     ] {
-        let ordinal = order(&page, id);
-        let report = check(&page, ordinal, &controller, &contexts)
-            .unwrap_or_else(|error| panic!("{id}: {error}"));
+        let report =
+            check_at(&kept, id, CONTROLLER, NOON).unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_eq!(report.controller, CONTROLLER);
         assert!(report.method.starts_with(&format!("{CONTROLLER}#")));
+        assert_eq!(report.suite, suite);
         assert_eq!(report.issuer.as_deref(), Some(issuer));
+        assert_eq!(report.notes, [""; 0]);
         assert_eq!(report.origin.as_deref(), Some("https://source.example"));
-        assert!(check(&page, ordinal, &wrong, &contexts).is_err());
-        assert!(check(&page, ordinal, &different, &contexts).is_err());
-        assert!(
-            check(&page, ordinal, &controller, &ContextCache::new())
-                .err()
-                .unwrap()
-                .contains("JSON-LD transformation failed")
-        );
+        let other = "did:key:z6MktwupdmLXVVqTzCw4i46r4uGyosGXRnR3XjN4Zq7oMMsw";
+        assert!(refusal(check_at(&kept, id, other, NOON)).contains("no proof by"));
+
+        blocks[id]["credentialSubject"]["id"] = json!("did:example:mallory");
+        let tampered = refusal(check_at(&page(&blocks), id, CONTROLLER, NOON));
+        assert!(tampered.contains("does not verify"), "{id}: {tampered}");
     }
-    assert!(
+    assert!(refusal(check_at(&kept, "unsigned", CONTROLLER, NOON)).contains("no proof"));
+    let contexts = ContextSet::bundled().cache();
+    let absent = check(&kept, u64::MAX, &controller(CONTROLLER), &contexts, NOON);
+    assert!(refusal(absent).contains("absent"));
+}
+
+#[test]
+fn the_chosen_controller_document_decides() {
+    let kept = page(&signed());
+    let files = tempfile::tempdir().unwrap();
+    let path = files.path().join("controller.json");
+    let mut document = mere::identity::did_key_document(CONTROLLER).unwrap();
+    std::fs::write(&path, document.to_string()).unwrap();
+    let chosen = choose_controller(&path, Some(CONTROLLER)).unwrap();
+    let contexts = ContextSet::bundled().cache();
+    let alumni = order(&kept, "alumni");
+    assert!(check(&kept, alumni, &chosen, &contexts, NOON).is_ok());
+
+    document["verificationMethod"][0]["controller"] = json!("did:example:substitute");
+    std::fs::write(&path, document.to_string()).unwrap();
+    let chosen = choose_controller(&path, Some(CONTROLLER)).unwrap();
+    assert!(check(&kept, alumni, &chosen, &contexts, NOON).is_err());
+}
+
+#[test]
+fn statements_need_their_contexts_and_canonical_json_does_not() {
+    let kept = page(&signed());
+    let none = ContextCache::new();
+    let check = |id, contexts: &ContextCache| {
         check(
-            &page,
-            order(&page, "unsigned-neighbor"),
-            &controller,
-            &contexts
+            &kept,
+            order(&kept, id),
+            &controller(CONTROLLER),
+            contexts,
+            NOON,
         )
-        .err()
-        .unwrap()
-        .contains("DataIntegrityProof")
-    );
-    assert!(
-        check(
-            &tampered,
-            order(&tampered, "appendix-b1"),
-            &controller,
-            &contexts
-        )
-        .err()
-        .unwrap()
-        .contains("signature does not verify")
-    );
-    assert!(check(&page, u64::MAX, &controller, &contexts).is_err());
+    };
+    assert!(refusal(check("alumni", &none)).contains("JSON-LD transformation failed"));
+    let report = check("canonical-json", &none).unwrap();
+    assert_eq!(report.issuer, None);
 
     let alias = "https://contexts.example/offline-credential-examples";
-    let aliased = document(page.body.replacen(
-        "https://www.w3.org/ns/credentials/examples/v2",
-        alias,
-        1,
-    ));
-    let ordinal = order(&aliased, "appendix-b1");
-    assert!(check(&aliased, ordinal, &controller, &contexts).is_err());
+    let mut blocks = signed();
+    blocks["alumni"]["@context"][1] = json!(alias);
+    let aliased = page(&blocks);
+    let ordinal = order(&aliased, "alumni");
+    let check = |contexts: &ContextCache| {
+        super::check(&aliased, ordinal, &controller(CONTROLLER), contexts, NOON)
+    };
+    assert!(check(&ContextSet::bundled().cache()).is_err());
     let files = tempfile::tempdir().unwrap();
     let local = files.path().join("contexts.json");
-    std::fs::write(
-        &local,
-        serde_json::to_vec(&serde_json::json!({
-            (alias): include_str!("contexts/examples-v2.jsonld"),
-        }))
-        .unwrap(),
-    )
-    .unwrap();
-    let local = ContextSet::local(&local).unwrap().cache();
-    assert!(check(&aliased, ordinal, &controller, &local).is_ok());
+    let set = json!({(alias): include_str!("contexts/examples-v2.jsonld")});
+    std::fs::write(&local, set.to_string()).unwrap();
+    assert!(check(&ContextSet::local(&local).unwrap().cache()).is_ok());
+}
 
-    let relative = document(
-        page.body
-            .replacen("<title>", r#"<base href="https://vc.example/"><title>"#, 1)
-            .replacen("https://vc.example/issuers/5678", "/issuers/5678", 1),
-    );
-    let report = check(
-        &relative,
-        order(&relative, "appendix-b1"),
-        &controller,
-        &contexts,
-    )
-    .unwrap();
+/// Data Integrity 2.4.3: a signed document has no base address, whatever page it stands in.
+#[test]
+fn a_page_lends_its_address_to_no_signature() {
+    let mut blocks = signed();
+    blocks["alumni"]["issuer"] = json!("/issuers/5678");
+    let mut relative = page(&blocks);
+    let base = r#"<base href="https://vc.example/"><title>"#;
+    relative.body = relative.body.replacen("<title>", base, 1);
+    assert!(check_at(&relative, "alumni", CONTROLLER, NOON).is_err());
+}
+
+#[test]
+fn the_reader_learns_what_a_signature_leaves_open() {
+    let kept = page(&signed());
+    let blocks = signed();
+    let signer = |place: usize| {
+        let method = blocks["chain"]["proof"][place]["verificationMethod"].as_str();
+        method.unwrap().split_once('#').unwrap().0
+    };
+    let notes = |id, signer, now| check_at(&kept, id, signer, now).unwrap().notes;
+    let earlier = |place| {
+        let signer = signer(place);
+        format!("Confirms an earlier signature by {signer}, which verified too.")
+    };
     assert_eq!(
-        report.issuer.as_deref(),
-        Some("https://vc.example/issuers/5678")
+        notes("chain", signer(3), NOON),
+        [earlier(0), earlier(1), earlier(2)]
     );
-    assert_eq!(report.origin.as_deref(), Some("https://source.example"));
+    assert_eq!(
+        notes("chain", signer(0), NOON),
+        ["3 other signatures on this block were not checked."]
+    );
+    assert_eq!(
+        notes("employment", CONTROLLER, NOON + 4 * YEAR),
+        ["The credential expired on 2029-12-03T00:00:00Z."]
+    );
+    assert_eq!(
+        notes("employment", CONTROLLER, NOON - 8 * YEAR),
+        ["The credential is not valid before 2019-12-03T00:00:00Z."]
+    );
+
+    let mut credential = blocks["alumni"].clone();
+    credential["credentialStatus"] = json!({"type": "BitstringStatusListEntry"});
+    assert_eq!(
+        claims::credential(&credential, NOON),
+        ["Whether the issuer has withdrawn the credential was not checked."]
+    );
+    credential["validUntil"] = json!("soon");
+    let unread = claims::credential(&credential, NOON);
+    assert!(unread[0].contains("/validUntil"), "{unread:?}");
+    credential["type"] = json!("Note");
+    assert!(claims::credential(&credential, NOON).is_empty());
 }
 
 #[test]
