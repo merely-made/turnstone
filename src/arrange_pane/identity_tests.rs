@@ -24,8 +24,6 @@ fn identity_test_runner() -> (ArrangeRunner, Rc<RefCell<ScriptedDom>>) {
         choice,
         form: PhysicsForm::default(),
         form_note: String::new(),
-        viewport_w: 0.0,
-        viewport_h: 0.0,
     };
     let document = dom.borrow().document();
     let runner = ArrangeRunner::new_at(

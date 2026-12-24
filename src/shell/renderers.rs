@@ -142,6 +142,27 @@ impl PaneRenderers {
         );
         None
     }
+    pub(crate) fn reveal_inline_focus(&mut self, pane: PaneId) {
+        macro_rules! find { ($($map:ident),+) => { $(
+            if let Some(view) = self.$map.get_mut(&pane) { return view.reveal_focus(); }
+        )+ }; }
+        find!(
+            placeholder,
+            roster,
+            gloss,
+            overmap,
+            trail,
+            inspector,
+            workbench,
+            settings,
+            arrange,
+            publish,
+            shared_knot,
+            device_receipts,
+            frozen_projection,
+            transcript
+        );
+    }
     pub(crate) fn focus_inline(&mut self, pane: PaneId, node: genet_scripted_dom::NodeId) -> bool {
         macro_rules! find { ($($map:ident),+) => { $(
             if let Some(view) = self.$map.get_mut(&pane) { return view.focus_inline(node); }

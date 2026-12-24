@@ -105,7 +105,7 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
         behavior_revision_before_write + 1,
         "one user Apply causes one domain revision"
     );
-    first.sync(640.0, 780.0);
+    first.sync();
     let shell_after_unrelated = vector(&first, "chrome.shellbar.visible");
     let behavior_after = vector(&first, "behaviors.cascade_budget");
     assert_eq!(
@@ -126,7 +126,7 @@ fn panels_publish_domain_dependencies_and_keep_user_intents_fifo() {
         shell_revision_before_write + 1,
         "one actual row Apply causes one domain revision"
     );
-    first.sync(640.0, 780.0);
+    first.sync();
     let after_same_domain = vector(&first, "chrome.shellbar.visible");
     assert_eq!(
         revision(&after_same_domain, "shell-chrome"),
@@ -185,7 +185,7 @@ fn hidden_row_keeps_its_pending_revision_until_reveal_evaluates_it() {
 
     click_row(&mut second, "chrome.shellbar.visible", "toggle");
     click_row(&mut second, "chrome.shellbar.visible", "setting-apply");
-    first.sync(640.0, 780.0);
+    first.sync();
     let hidden_vector = first
         .runner
         .state()

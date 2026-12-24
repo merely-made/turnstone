@@ -18,8 +18,6 @@ struct PublishPaneState {
     reader: TextInput,
     hours: TextInput,
     local_status: String,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type PublishPaneView = Box<dyn AnyView<PublishPaneState, (), GenetCtx, GenetElement>>;
@@ -225,13 +223,7 @@ fn publish_pane_view(state: &PublishPaneState) -> PublishPaneView {
             ),
         )
         .attr("class", "pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -264,8 +256,6 @@ impl PublishPane {
             reader: TextInput::new(String::new()),
             hours: TextInput::new(default_hours),
             local_status: String::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = PublishPaneRunner::new_at(
             dom.clone(),
@@ -286,14 +276,12 @@ impl PublishPane {
         }
     }
 
-    pub fn sync(&mut self, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self) {
         self.runner.update(|state| {
             if let Some(service) = &state.service {
                 state.snapshot = service.snapshot();
                 state.local_status.clear();
             }
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 
@@ -332,6 +320,11 @@ impl PublishPane {
     }
     pub(crate) fn blur_inline(&mut self) {
         self.runner.set_focus(None);
+    }
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
     }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
@@ -400,7 +393,7 @@ mod tests {
     #[test]
     fn unavailable_panel_is_an_honest_configured_surface() {
         let mut pane = PublishPane::new(None);
-        pane.sync(400.0, 600.0);
+        pane.sync();
         let dom = pane.dom_ref();
         assert_eq!(dom.all_with_class(dom.document(), "setting-apply").len(), 5);
         assert!(

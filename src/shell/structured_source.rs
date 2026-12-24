@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cambium::{DomHandle, GenetAppRunner, RetainedSurfaceSession, RunnerSurfaceSession, el};
-use gather::EmbeddedJsonLdBlock;
 use surface_api::{
     ProviderId, SourceKindId, SurfaceAvailability, SurfaceDescriptor, SurfaceId,
     SurfaceSourceShape, SurfaceUnavailableReason,
@@ -15,6 +14,7 @@ use crate::panes::{
     PaneKindId, PaneSource, SerializedSource, SessionId, SourceRef, SourceSchemaId,
 };
 use crate::saved_sources::KeptSource;
+use crate::swatch_pane::validation::SourceBlock;
 
 pub(crate) use crate::application::kind::structured_source::{LABEL, PANE_KIND, SOURCE_SCHEMA};
 
@@ -62,36 +62,8 @@ struct OpenBlock {
 struct Block {
     source: String,
     capture: String,
-    order: u64,
-    element_id: Option<String>,
-    dom_text: String,
+    part: SourceBlock,
     historical_cursor: Option<u64>,
-}
-
-impl Block {
-    fn at(
-        source: &str,
-        capture: &str,
-        blocks: &[EmbeddedJsonLdBlock],
-        order: u64,
-        historical_cursor: Option<u64>,
-    ) -> Result<Self, String> {
-        let mut matching = blocks.iter().filter(|block| block.document_order == order);
-        let block = matching.next().ok_or_else(|| {
-            "The finding's JSON-LD block is missing from this capture".to_string()
-        })?;
-        if matching.next().is_some() {
-            return Err("The finding's JSON-LD block order is ambiguous".into());
-        }
-        Ok(Self {
-            source: source.into(),
-            capture: capture.into(),
-            order,
-            element_id: block.element_id.clone(),
-            dom_text: block.dom_text.clone(),
-            historical_cursor,
-        })
-    }
 }
 
 pub(super) struct Provider {
@@ -161,11 +133,13 @@ impl SurfaceProvider for Provider {
 fn view(
     block: &Rc<Block>,
 ) -> impl cambium::View<Rc<Block>, (), cambium::GenetCtx, Element = cambium::GenetElement> + use<> {
-    let heading = format!("JSON-LD block at DOM position {}", block.order);
+    let place = &block.part.place;
     let source = format!("Source: {}", block.source);
     let capture = format!("Capture: {}", block.capture);
-    let revision = block.historical_cursor.map(|cursor| el("p", format!("Historical revision {cursor} · read-only")));
-    let element_id = block
+    let revision = block
+        .historical_cursor
+        .map(|cursor| el("p", format!("Historical revision {cursor} · read-only")));
+    let element_id = place
         .element_id
         .as_ref()
         .filter(|id| !id.is_empty())
@@ -173,12 +147,12 @@ fn view(
     el(
         "article",
         (
-            el("h1", heading),
+            el("h1", block.part.name.clone()),
             el("p", source),
             el("p", capture),
             revision,
             element_id,
-            el("pre", block.dom_text.clone()).attr("class", "source-block-text"),
+            el("pre", place.text.clone()).attr("class", "source-block-text"),
         ),
     )
     .attr("class", "source-block")
@@ -190,8 +164,7 @@ impl Shell {
         admission: &KeptSource,
         source: &str,
         capture: &str,
-        blocks: &[EmbeddedJsonLdBlock],
-        order: u64,
+        part: SourceBlock,
         historical_cursor: Option<u64>,
     ) -> Result<(), String> {
         self.reconcile_structured_source();
@@ -200,7 +173,12 @@ impl Shell {
         {
             return Err("The finding's source is no longer attached".into());
         }
-        let block = Rc::new(Block::at(source, capture, blocks, order, historical_cursor)?);
+        let block = Rc::new(Block {
+            source: source.into(),
+            capture: capture.into(),
+            part,
+            historical_cursor,
+        });
         *self.structured_source.current.borrow_mut() = Some(OpenBlock {
             admission: admission.clone(),
             generation: self.app.source_capture_generation,

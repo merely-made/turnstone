@@ -1,7 +1,20 @@
 use super::*;
+use crate::session_save::SessionSave;
 use cartography::canvas::controls::CanvasCommand;
 use cartography::canvas::physics_form::{FieldId, PhysicsForm};
 use cartography::canvas::{PhysicsChoice, PhysicsOverlay};
+
+fn scene_directory(
+    data_root: &std::path::Path,
+    runtime: &GraphRuntime,
+) -> std::io::Result<std::path::PathBuf> {
+    let session = runtime
+        .session
+        .ok_or_else(|| std::io::Error::other("scene has no saved session"))?;
+    let directory = crate::session::session_dir(data_root, session);
+    runtime.persistence.placement_for(&directory)?;
+    Ok(directory)
+}
 
 impl App {
     pub(crate) fn scene_command_pane(&self) -> Option<PaneId> {
@@ -46,20 +59,32 @@ impl App {
         }
     }
 
-    pub(crate) fn persist_graph_scene(&mut self, graph: GraphId) -> std::io::Result<()> {
+    pub(crate) fn prepare_scene_save(
+        &mut self,
+        graph: GraphId,
+        at_once: bool,
+    ) -> std::io::Result<Option<SessionSave>> {
         let runtime = self
             .graph_runtimes
             .get_mut(graph)
             .ok_or_else(|| std::io::Error::other("graph runtime absent"))?;
-        let session = runtime
-            .session
-            .ok_or_else(|| std::io::Error::other("scene has no saved session"))?;
-        let directory = crate::session::session_dir(&self.data_root, session);
-        runtime.persistence.placement_for(&directory)?;
+        if !runtime.scene_save_pending || !(at_once || runtime.scene_at_rest()) {
+            return Ok(None);
+        }
+        runtime.scene_save_pending = false;
+        let directory = scene_directory(&self.data_root, runtime)?;
         crate::scene_state::stage_scene(&mut runtime.canvas, *graph.as_uuid(), &runtime.view);
-        pandect::save_node_facets(&directory, runtime.canvas.facets())?;
+        let facets = runtime.canvas.facets().clone();
+        SessionSave::facets(&runtime.persistence, directory, facets).map(Some)
+    }
+
+    pub(crate) fn save_scene_view(&self, graph: GraphId) -> std::io::Result<()> {
+        let runtime = self
+            .graph_runtimes
+            .get(graph)
+            .ok_or_else(|| std::io::Error::other("graph runtime absent"))?;
         crate::scene_state::save_view(
-            &directory,
+            &scene_directory(&self.data_root, runtime)?,
             runtime.graph,
             &runtime.canvas,
             &self.command_choices,

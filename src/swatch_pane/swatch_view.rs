@@ -128,10 +128,8 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
                 .attr(
                 "style",
                 format!(
-                    "position: absolute; left: 0px; top: {}px; width: {}px; height: {}px; overflow-y: auto;",
+                    "position: absolute; left: 0px; right: 0px; top: {}px; bottom: 0px; overflow-y: auto;",
                     state.swatch_h,
-                    state.viewport_w,
-                    (state.viewport_h - state.swatch_h).max(0.0),
                 ),
             ),
         ));
@@ -142,10 +140,7 @@ pub(super) fn swatch_view(state: &SwatchState) -> SwatchView {
             .attr("class", "pane")
             .attr(
                 "style",
-                format!(
-                    "position: relative; width: {}px; height: {}px;",
-                    state.viewport_w, state.viewport_h
-                ),
+                format!("position: relative; {}", crate::panes::WHOLE_SLOT),
             ),
     )
 }

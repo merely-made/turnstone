@@ -1,9 +1,13 @@
 use incipit_session::IncipitSessions;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::MereSessions;
 use cambium::{DetailRow, DetailSection, ValidationEvidence, ValidationFinding};
+use genet_static_dom::StaticDocument;
+use graphshell_host::page_markup::places;
 use graphshell_host::pinned_shacl::PinnedValidation;
+use mere::acquire::page_claims::PageClaims;
 use muniment::{Backend, DirectoryBackend, FjallStore};
 use oxrdf::NamedNode;
 use uuid::Uuid;
@@ -13,7 +17,11 @@ use super::{KeptDocumentRead, SourceCustody, SystemTime};
 use crate::action::Update;
 use crate::panes::PaneId;
 use crate::research_storage::StorageLimits;
-use crate::swatch_pane::validation::{FindingView, Reply, Report, Response, Shapes, claim_preview};
+use crate::swatch_pane::read_statements;
+use crate::swatch_pane::validation::{
+    FindingView, Reply, Report, Response, Shapes, SourceBlock, claim_preview, diagnostic,
+    place_name,
+};
 
 const SHAPES_KEY: &str = "validation-shapes.json";
 
@@ -137,16 +145,8 @@ async fn validate_capture(
         .as_deref()
         .ok_or("The kept source has no effective address.")?;
     let address = url::Url::parse(origin).map_err(|error| error.to_string())?;
-    let dom = genet_static_dom::StaticDocument::parse(&document.body);
-    let base = crate::swatch_pane::document_base(&dom, &address);
-    let extracted = crate::swatch_pane::process_html_json_ld(
-        &dom,
-        &base,
-        &crate::swatch_pane::JsonLdScriptSelection::All,
-        crate::swatch_pane::JsonLdProcessingStrictness::PreserveDiagnostics,
-    )
-    .expect("all-script selection accepts an empty document");
-    let blocks = extracted.blocks;
+    let dom = StaticDocument::parse(&document.body);
+    let claims = read_statements(&dom, &address, &Default::default());
     let source = schema::source_iri(&request.read.stored.annotation_manifest);
 
     if matches!(
@@ -251,12 +251,7 @@ async fn validate_capture(
     }
     if request.shapes.changes_shapes() {
         session
-            .admit_page_claims(
-                author.clone(),
-                &source,
-                &extracted.claims,
-                SystemTime::now(),
-            )
+            .admit_page_claims(author.clone(), &source, &claims, SystemTime::now())
             .await
             .map_err(|error| error.to_string())?;
         for schema in &schemas {
@@ -351,7 +346,7 @@ async fn validate_capture(
         pack_label: checked_shapes.pack_label,
         origin,
         capture: &request.read.source.capture_hash,
-        blocks,
+        page: &dom,
         historical: selected,
         revisions,
         shapes: &checked_shapes.graph,
@@ -365,11 +360,31 @@ struct ReportInput<'a> {
     pack_label: Option<String>,
     origin: &'a str,
     capture: &'a str,
-    blocks: Vec<gather::EmbeddedJsonLdBlock>,
+    page: &'a StaticDocument,
     historical: Option<Uuid>,
     revisions: Vec<crate::swatch_pane::validation::RevisionChoice>,
     shapes: &'a oxrdf::Graph,
     schemas: &'a [schema::Evidence],
+}
+
+/// The parts of a page at these places.
+fn source_blocks(
+    page: &StaticDocument,
+    claims: &PageClaims,
+    orders: &BTreeSet<u64>,
+) -> Vec<SourceBlock> {
+    places(page, orders)
+        .into_iter()
+        .map(|place| SourceBlock {
+            name: name_at(claims, place.order),
+            place,
+        })
+        .collect()
+}
+
+fn name_at(claims: &PageClaims, order: u64) -> String {
+    let blocks = claims.blocks.iter().filter(|block| block.order == order);
+    place_name(blocks.map(|block| block.syntax), order)
 }
 
 fn report_view(input: ReportInput<'_>) -> Report {
@@ -379,7 +394,7 @@ fn report_view(input: ReportInput<'_>) -> Report {
         pack_label,
         origin,
         capture,
-        blocks,
+        page,
         historical,
         revisions,
         shapes,
@@ -387,58 +402,45 @@ fn report_view(input: ReportInput<'_>) -> Report {
     } = input;
     let report = projection.report();
     let kept = projection.kept();
-    let sources = inference_evidence::Sources::new(&blocks, schemas);
+    let mut sources = inference_evidence::Sources::new(&kept.claims, schemas);
+    let mut orders = BTreeSet::new();
     let findings = report
         .findings
         .iter()
         .map(|finding| {
             let path = finding.path.as_ref().and_then(|path| path.predicate());
-            let mut evidence = kept
-                .evidence_for(&finding.focus_node, path)
-                .into_iter()
-                .map(|block| {
-                    let mut rows = vec![
-                        DetailRow::new("Source", origin),
-                        DetailRow::new("Capture", capture),
-                    ];
-                    rows.extend(
-                        block
-                            .quads
-                            .iter()
-                            .filter(|quad| {
-                                quad.object == finding.focus_node
-                                    || match (&quad.subject, &finding.focus_node) {
-                                        (
-                                            oxrdf::NamedOrBlankNode::NamedNode(subject),
-                                            oxrdf::Term::NamedNode(node),
-                                        ) => subject == node,
-                                        (
-                                            oxrdf::NamedOrBlankNode::BlankNode(subject),
-                                            oxrdf::Term::BlankNode(node),
-                                        ) => subject == node,
-                                        _ => false,
-                                    }
-                            })
-                            .take(8)
-                            .map(|quad| DetailRow::new("Claim", quad.to_string())),
-                    );
-                    ValidationEvidence {
-                        id: block.order,
-                        detail: DetailSection::new(
-                            format!("JSON-LD block {}", block.order.saturating_add(1)),
-                            rows,
-                        ),
+            let mut evidence: Vec<ValidationEvidence<u64>> = Vec::new();
+            for block in kept.evidence_for(&finding.focus_node, path) {
+                let statements = block
+                    .quads
+                    .iter()
+                    .filter(|quad| {
+                        quad.object == finding.focus_node
+                            || oxrdf::Term::from(quad.subject.clone()) == finding.focus_node
+                    })
+                    .take(8)
+                    .map(|quad| DetailRow::new("Claim", quad.to_string()));
+                if let Some(item) = evidence.iter_mut().find(|item| item.id == block.order) {
+                    let rows = &mut item.detail.rows;
+                    for row in statements.collect::<Vec<_>>() {
+                        if !rows.contains(&row) {
+                            rows.push(row);
+                        }
                     }
-                })
-                .collect();
-            inference_evidence::attach(
-                &mut evidence,
-                &projection,
-                finding,
-                shapes,
-                schemas,
-                &sources,
-            );
+                    continue;
+                }
+                let mut rows = vec![
+                    DetailRow::new("Source", origin),
+                    DetailRow::new("Capture", capture),
+                ];
+                rows.extend(statements);
+                evidence.push(ValidationEvidence {
+                    id: block.order,
+                    detail: DetailSection::new(name_at(&kept.claims, block.order), rows),
+                });
+            }
+            inference_evidence::attach(&mut evidence, &projection, finding, shapes, &mut sources);
+            orders.extend(evidence.iter().map(|item| item.id));
             FindingView {
                 finding: ValidationFinding {
                     focus_node: finding.focus_node.to_string(),
@@ -451,18 +453,9 @@ fn report_view(input: ReportInput<'_>) -> Report {
         })
         .collect();
     let claims = claim_preview(&kept.claims);
-    let diagnostics = kept
-        .claims
-        .diagnostics
-        .iter()
-        .map(|issue| {
-            format!(
-                "JSON-LD block {}: {}",
-                issue.order.saturating_add(1),
-                issue.message
-            )
-        })
-        .collect();
+    let diagnostics = kept.claims.diagnostics.iter().map(diagnostic).collect();
+    let blocks = source_blocks(page, &kept.claims, &sources.on_the_page(orders));
+    let (schema_blocks, schema_files) = sources.finish();
     Report {
         id,
         origin: origin.into(),
@@ -475,7 +468,7 @@ fn report_view(input: ReportInput<'_>) -> Report {
         claims,
         diagnostics,
         findings,
-        schema_blocks: sources.blocks,
-        schema_files: sources.files,
+        schema_blocks,
+        schema_files,
     }
 }

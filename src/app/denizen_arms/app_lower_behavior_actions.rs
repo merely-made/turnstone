@@ -445,7 +445,13 @@ impl App {
 
     pub(in super::super) fn install_denizen(&mut self, path: String) -> Vec<Effect> {
         match crate::denizen::stage_install(std::path::Path::new(&path)) {
-            Ok(pending) => {
+            Ok(mut pending) => {
+                pending.update_of = crate::denizen::update_of(self, &pending);
+                let applies = pending.update_of.as_ref().is_some_and(|one| one.why.is_none());
+                if applies {
+                    self.pending_install = Some(pending);
+                    return self.confirm_install_denizen();
+                }
                 self.events
                     .push(AppEvent::DenizenStaged(pending.label.clone()));
                 self.pending_install = Some(pending);
@@ -530,6 +536,17 @@ impl App {
         tracing::info!(label = %resident.label, revoked, "participant uninstalled");
         self.events
             .push(AppEvent::DenizenUninstalled(resident.label.clone()));
+        vec![Effect::SaveSession, Effect::Redraw]
+    }
+
+    pub(in super::super) fn go_back_denizen(&mut self, member: Uuid) -> Vec<Effect> {
+        if let Err(why) = crate::denizen::go_back(self, member) {
+            self.events.push(AppEvent::DenizenRefused(why));
+            return vec![Effect::Redraw];
+        }
+        if let Some(resident) = self.denizens.residents.get(&member) {
+            self.events.push(AppEvent::DenizenInstalled(resident.label.clone()));
+        }
         vec![Effect::SaveSession, Effect::Redraw]
     }
 

@@ -56,6 +56,7 @@ mod research_notes;
 mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;
+mod session_saves;
 #[cfg(all(feature = "scry", windows))]
 mod scry;
 pub(crate) mod structured_source;
@@ -80,6 +81,7 @@ mod frame_keys;
 mod input;
 mod native_composition;
 mod outer_workspace;
+mod pointer_over;
 mod titlebar;
 pub(crate) mod window_input;
 use input::pointer_button;

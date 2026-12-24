@@ -45,10 +45,9 @@ const INVALID: &str = "https://page.invalid/archive/invalid-claim";
 const PATH: &str = "https://example.invalid/vocab#score";
 const INDEPENDENT_SOURCE: &str = "urn:fixture:independent-kept-source";
 
-fn order(report: &Report, id: &str) -> u64 {
-    report
-        .blocks
-        .iter()
+fn order(html: &str, id: &str) -> u64 {
+    gather::extract_json_ld_blocks(&StaticDocument::parse(html))
+        .into_iter()
         .find(|block| block.element_id.as_deref() == Some(id))
         .unwrap()
         .document_order
@@ -56,12 +55,19 @@ fn order(report: &Report, id: &str) -> u64 {
 
 fn assert_finding(report: &Report) {
     assert_eq!(report.origin, ORIGIN);
-    assert_eq!(report.blocks.len(), 4);
+    let [block] = report.blocks.as_slice() else {
+        panic!("expected only the script that the finding rests on");
+    };
+    let finding = order(HTML, "finding");
+    assert_eq!(block.name, format!("JSON-LD at DOM position {finding}"));
+    assert_eq!(block.place.order, finding);
+    assert_eq!(block.place.element_id.as_deref(), Some("finding"));
+    assert!(block.place.text.contains("l1-private-claim-canary"));
     assert_eq!(report.claims.as_ref().unwrap().rows.len(), 4);
     assert!(!report.conforms);
     assert_eq!(report.diagnostics.len(), 2);
     for id in ["malformed", "remote"] {
-        let prefix = format!("JSON-LD block {}: ", order(report, id) + 1);
+        let prefix = format!("JSON-LD at DOM position {}: ", order(HTML, id));
         assert!(
             report
                 .diagnostics
@@ -80,7 +86,7 @@ fn assert_finding(report: &Report) {
             .iter()
             .map(|evidence| evidence.id)
             .collect::<Vec<_>>(),
-        vec![order(report, "finding")],
+        vec![finding],
     );
 }
 
@@ -275,7 +281,7 @@ fn kept_validation_reopens_from_sealed_source_at_the_same_cursor() {
         target: EvidenceTarget {
             source: page.source.clone(),
             report: report.id,
-            order: order(report, "finding"),
+            order: order(HTML, "finding"),
         },
         revision: report.projection.revision().clone(),
         historical: report.historical,
@@ -385,9 +391,8 @@ fn legacy_validation_without_history_reopens_and_registers_its_current_revision(
 }
 
 mod cross_script;
-#[path = "tests/html_manifest.rs"]
-mod html_manifest;
 mod inference;
+mod markup;
 
 fn append_independent_source(
     journal: &Path,

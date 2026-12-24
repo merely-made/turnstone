@@ -4,13 +4,7 @@ use cambium::PreparationPurpose;
 use cambium::composition::{ContainerKey, ContainerKind};
 
 impl SettingsPane {
-    pub(crate) fn sync_for_pane(
-        &mut self,
-        app: &crate::app::App,
-        pane: PaneId,
-        width: f32,
-        height: f32,
-    ) {
+    pub(crate) fn sync_for_pane(&mut self, app: &crate::app::App, pane: PaneId) {
         let admission = app.settings_pane_record_admission(pane);
         self.runner.update_deferred(|state| {
             state.pane_id = Some(pane);
@@ -25,7 +19,7 @@ impl SettingsPane {
             },
             Err(error) => self.runner.update(|state| state.editor.notice = error),
         }
-        self.sync(width, height);
+        self.sync();
     }
 
     pub(super) fn adopt_record(

@@ -7,16 +7,17 @@ impl RetainedLayout {
             native_sources: HashMap::new(),
             native_paint: None,
             focus_highlight: None,
+            focus_ring: None,
             inline_scroll_root: None,
             inline_bar: None,
             root: None,
-            mutation_cursor: 0,
+            changes: Changes::default(),
+            pointer: Pointer::default(),
             inline: None,
             snapshot: None,
             size: (0, 0),
             scale: 1.0,
             laid_at: 1.0,
-            sheet: String::new(),
             rebuilds: 0,
             viewport_scroll: (0.0, 0.0),
             element_scroll: HashMap::new(),
@@ -82,18 +83,34 @@ impl RetainedLayout {
         self.inline_scroll_root = root;
         self.inline_bar = Some(bar);
         self.inline = Some((std::rc::Rc::downgrade(layout), owner));
-        self.replace_snapshot(None);
+        self.drop_snapshot();
     }
 
     pub(crate) fn unbind_inline(&mut self) {
         self.inline = None;
-        self.replace_snapshot(None);
+        self.drop_snapshot();
     }
 
-    pub(super) fn replace_snapshot(&mut self, snapshot: Option<LiverySnapshot<DomNodeId>>) {
-        self.snapshot = snapshot;
+    fn drop_snapshot(&mut self) {
+        self.snapshot = None;
+        self.drop_drawings();
+    }
+
+    pub(super) fn drop_drawings(&mut self) {
         self.projections.get_mut().clear();
         self.native_paint = None;
+    }
+
+    pub(crate) fn note_changes(&mut self, dom: &ScriptedDom) {
+        if self.snapshot.is_some() {
+            self.changes.note(dom);
+        }
+    }
+
+    pub(super) fn sheet(&self) -> String {
+        self.snapshot
+            .as_ref()
+            .map_or_else(String::new, |snapshot| snapshot.sheet().to_owned())
     }
 
     pub(crate) fn set_native_sources(&mut self, sources: HashMap<u64, Vec<PaintCmd>>) {
@@ -140,7 +157,7 @@ impl RetainedLayout {
         generation: u64,
         source: crate::surface::Rect,
     ) -> Option<PaintCmd> {
-        let fragment = self.snapshot.as_ref()?.fragments.get(owner)?;
+        let fragment = self.snapshot.as_ref()?.fragments().get(owner)?;
         let (painted_x, painted_y, _, _) = self.painted_rect(dom, owner)?;
         let scale = self.scale;
         let x = fragment.x + (source.x - painted_x) / scale;
@@ -246,7 +263,7 @@ impl RetainedLayout {
     pub(super) fn inline_hit(&self, dom: &mut ScriptedDom, x: f32, y: f32) -> Option<DomNodeId> {
         let (layout, owner) = self.inline_target()?;
         let mut layout = layout.borrow_mut();
-        let sheet = layout.sheet.clone();
+        let sheet = layout.sheet();
         let (w, h) = layout.size;
         layout.ensure(dom, &sheet, w, h);
         let (left, top, width, height) = layout.painted_rect(dom, owner)?;
@@ -289,10 +306,7 @@ impl RetainedLayout {
         if let Some((layout, _)) = self.inline_target() {
             return layout.borrow().has_current_snapshot(dom);
         }
-        let (base, pending) = dom.pending_mutations();
-        self.snapshot.is_some()
-            && self.mutation_cursor >= base
-            && self.mutation_cursor == base + pending.len() as u64
+        self.snapshot.is_some() && self.changes.none_since(dom)
     }
 
     pub(crate) fn matching_nodes(
@@ -367,7 +381,7 @@ impl RetainedLayout {
         let snapshot = self.snapshot.as_ref()?;
         let scoped = cambium_rootstock::WindowDom::new(dom, root);
         let projected =
-            genet_render::document_a11y_projection(&scoped, &snapshot.fragments, focus, 0);
+            genet_render::document_a11y_projection(&scoped, snapshot.fragments(), focus, 0);
         let mut nodes = projected.nodes().to_vec();
         let indices: HashMap<_, _> = nodes
             .iter()
@@ -378,8 +392,8 @@ impl RetainedLayout {
             cambium_rootstock::WindowDom::new(dom, self.root.unwrap_or_else(|| dom.document()));
         genet_livery::walk_translated_geometry(
             &owner,
-            &snapshot.styles,
-            &snapshot.fragments,
+            snapshot.styles(),
+            snapshot.fragments(),
             &self.element_scroll,
             |node, geometry| {
                 #[cfg(test)]
@@ -407,7 +421,7 @@ impl RetainedLayout {
                     }
                 }
                 semantic.state.hidden |= snapshot
-                    .styles
+                    .styles()
                     .computed_style(node, "visibility")
                     .is_some_and(|value| matches!(value.as_str(), "hidden" | "collapse"));
                 semantic.bounds = geometry

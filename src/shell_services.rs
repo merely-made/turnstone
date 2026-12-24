@@ -69,6 +69,7 @@ pub struct AppearanceConfig {
     pub theme_mode: ThemeMode,
     pub page_colors: bool,
     pub reader_colors: pandect::ReaderColors,
+    pub gpu_map: bool,
     pub document_palettes: std::sync::Arc<DocumentPalettes>,
     pub ui_zoom: f32,
     pub theme_presentation: Option<tabard::ThemePresentation>,

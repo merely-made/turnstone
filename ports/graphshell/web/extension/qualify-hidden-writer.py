@@ -287,7 +287,7 @@ def field(label, value):
     return f"""(() => {{
       const field = document.querySelector('[role="textbox"][aria-label="{label}"]');
       if (!field) return false;
-      if (field.textContent === {json.dumps(value)}) return true;
+      if ((field.value ?? field.textContent) === {json.dumps(value)}) return true;
       field.focus();
       field.dispatchEvent(new KeyboardEvent("keydown", {{
         key: "a", metaKey: true, bubbles: true, cancelable: true,
@@ -343,9 +343,7 @@ def scenario(browser, url, receipt, out):
     wait("Enter address", lambda: browser.evaluate(follower, field("Address", receipt["address"])), timeout=12)
     wait("Enter title", lambda: browser.evaluate(follower, field("New object title", title)), timeout=12)
     for label, value in [("Address", receipt["address"]), ("New object title", title)]:
-        selector = json.dumps(f'[role="textbox"][aria-label="{label}"]')
-        wait(f"Confirm {label}", lambda: browser.evaluate(
-            follower, f"document.querySelector({selector})?.textContent === {json.dumps(value)}"), timeout=12)
+        wait(f"Confirm {label}", lambda: browser.evaluate(follower, detail_field(label)) == value, timeout=12)
     receipt["follower_before_submit"] = browser.evaluate(follower, STATE)
     wait("Submit from follower", lambda: browser.evaluate(follower, button("New node")), timeout=12)
     acknowledged = observe(browser, follower, "follower_ack",
@@ -382,7 +380,7 @@ def scenario(browser, url, receipt, out):
 
 def detail_field(label):
     selector = json.dumps(f'[role="textbox"][aria-label="{label}"]')
-    return f"document.querySelector({selector})?.textContent"
+    return f"(node => node?.value ?? node?.textContent)(document.querySelector({selector}))"
 
 
 def select_object(title):

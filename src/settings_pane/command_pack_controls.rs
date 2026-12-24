@@ -58,6 +58,63 @@ fn held_row(pack: &crate::command_packs::HeldPack) -> (String, SettingsView) {
     )
 }
 
+/// What the pack's update is, and the buttons to take it or undo the last one.
+fn update_parts(row: &crate::command_packs::PackRow) -> Vec<(&'static str, SettingsView)> {
+    let id = &row.id;
+    let mut parts = Vec::new();
+    let signed = match &row.release {
+        Some(release) => format!("Version {}, signed by {}", release.version, release.author),
+        None => "Unsigned: changes to it always ask".into(),
+    };
+    parts.push(("signed", line(signed)));
+    if let Some(update) = &row.update {
+        let version = &update.release.version;
+        parts.push(("waiting", line(format!("Version {version} is waiting: {}", update.why))));
+        let named = id.clone();
+        parts.push((
+            "update",
+            action_button("Update", format!("Update {id} to {version}"), move || {
+                Action::UpdateCommandPack { id: named.clone() }
+            }),
+        ));
+    }
+    if let Some(previous) = &row.previous {
+        let named = id.clone();
+        parts.push((
+            "back",
+            action_button("Go back", format!("Take {id} back to {previous}"), move || {
+                Action::GoBackCommandPack { id: named.clone() }
+            }),
+        ));
+    }
+    parts
+}
+
+fn policy_row(current: crate::command_packs::UpdatePolicy) -> SettingsView {
+    let mut parts = vec![(
+        "now",
+        line(format!("Signed updates that ask for nothing new: {}", current.label())),
+    )];
+    for policy in crate::command_packs::UpdatePolicy::ALL {
+        if policy != current {
+            let label = policy.label();
+            parts.push((
+                label,
+                action_button(label, format!("Set updates to {label}"), move || {
+                    Action::SetUpdatePolicy(policy)
+                }),
+            ));
+        }
+    }
+    parts.push((
+        "check",
+        action_button("Check now", "Check command packs for updates".into(), || {
+            Action::CheckCommandPackUpdates
+        }),
+    ));
+    Box::new(el::<_, SettingsState, ()>("div", Keyed::new(parts)).attr("class", "pack-switch-row"))
+}
+
 pub(super) fn view(state: &SettingsState) -> SettingsView {
     let listing = state.live_settings.command_packs();
     if listing.rows.is_empty() && listing.available.is_empty() && listing.held.is_empty() {
@@ -117,6 +174,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                     ("grants", line(format!("Grants: {}", row.grants))),
                     ("digest", line(format!("Checksum: {}", row.digest))),
                 ];
+                parts.extend(update_parts(row));
                 if let Some(failure) = &row.last_failure {
                     parts.push(("failure", line(format!("Last failed reload: {failure}"))));
                 }
@@ -187,6 +245,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
             (
                 el::<_, SettingsState, ()>("div", "Command packs")
                     .attr("class", "list-section-title"),
+                policy_row(listing.policy),
                 el::<_, SettingsState, ()>("div", rows),
                 el::<_, SettingsState, ()>("div", held),
                 el::<_, SettingsState, ()>("div", available),
@@ -199,23 +258,39 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::command_packs::{HeldPack, Level, PackListing, PackRow};
+    use crate::command_packs::{HeldPack, Level, PackListing, PackRow, UpdatePolicy};
+    use command_packs::{PendingUpdate, Release, Version};
 
     #[test]
     fn the_section_shows_level_commands_and_grants_and_queues_actions() {
         let root = tempfile::tempdir().unwrap();
         let live = LiveSettingsHandle::new(&ApplicationSettings::default());
         let mut pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
+        let release = |version| Release {
+            author: "did:key:zAuthor".into(),
+            name: "demo-pack".into(),
+            version,
+        };
         live.publish_command_packs(PackListing {
+            policy: UpdatePolicy::Ask,
             rows: vec![PackRow {
                 id: "demo-pack".into(),
                 name: "Demo pack".into(),
                 level: Level::Conformant,
+                paused: false,
                 digest: "sha256:00".into(),
                 status: "Active".into(),
                 commands: vec!["Demo: fit the view (demo-pack:fit)".into()],
                 grants: "Curation".into(),
                 last_failure: Some("not admitted: bad".into()),
+                release: Some(release(Version::new(1, 1, 0))),
+                update: Some(PendingUpdate {
+                    release: release(Version::new(1, 2, 0)),
+                    digest: "sha256:01".into(),
+                    added: vec!["Destructive".into()],
+                    why: "it asks for more: Destructive".into(),
+                }),
+                previous: Some("1.0.0".into()),
             }],
             available: vec![root.path().join("other")],
             held: vec![HeldPack {
@@ -224,7 +299,7 @@ mod tests {
                 why: "its files changed".into(),
             }],
         });
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let button = |name: &str| taproot::Selector::role("button").with_attr("aria-label", name);
         for name in [
             "Unload demo-pack",
@@ -232,6 +307,9 @@ mod tests {
             "Install other in dev mode",
             "Admit edited again",
             "Forget edited",
+            "Set updates to Apply",
+            "Set updates to Never",
+            "Check command packs for updates",
         ] {
             let found = taproot::matching_estimated_fixture(&*pane.dom_ref(), &button(name));
             assert!(!found.is_empty(), "{name}");
@@ -244,11 +322,19 @@ mod tests {
         let _: Vec<()> = pane
             .runner
             .dispatch_click(level[0], cambium::PointerClick::at((0.0, 0.0)));
+        for name in ["Update demo-pack to 1.2.0", "Take demo-pack back to 1.0.0"] {
+            let found = taproot::matching_estimated_fixture(&*pane.dom_ref(), &button(name));
+            let _: Vec<()> = pane
+                .runner
+                .dispatch_click(found[0], cambium::PointerClick::at((0.0, 0.0)));
+        }
         assert_eq!(
             live.take_actions(),
             [
                 Action::ReloadCommandPack { id: "demo-pack".into() },
                 Action::SetCommandPackLevel { id: "demo-pack".into(), dev: true },
+                Action::UpdateCommandPack { id: "demo-pack".into() },
+                Action::GoBackCommandPack { id: "demo-pack".into() },
             ]
         );
     }

@@ -201,14 +201,7 @@ impl Shell {
             return;
         }
         let session = self.app.session_id;
-        let path = directory.join(pandect::session_graph_store::GRAPH_FILE);
-        let result = runtime.persistence.save_graph_with(
-            &directory,
-            &candidate,
-            || pandect::save_node_facets(&directory, candidate.facets()),
-            |placement| crate::session_graph_file::save_profiled(&path, &candidate, placement),
-        );
-        if let Err(error) = result {
+        if let Err(error) = runtime.persistence.save_graph(&directory, &candidate) {
             self.status_alembic(
                 "Could not retain the public example corpus.",
                 Some(error.to_string()),

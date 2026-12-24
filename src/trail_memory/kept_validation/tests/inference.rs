@@ -8,6 +8,8 @@ use crate::swatch_pane::validation::KeptSchema;
 
 const ARTICLE: &str = "<script type='application/ld+json' id='headline'>{\"@id\":\"urn:article\",\"urn:headline\":\"Study\"}</script>";
 const SCHEMA: &str = "<script type='application/ld+json' id='schema'>{\"@id\":\"urn:headline\",\"http://www.w3.org/2000/01/rdf-schema#subPropertyOf\":{\"@id\":\"urn:title\"}}</script>";
+/// The same as `SCHEMA`, as attributes.
+const MARKED_SCHEMA: &str = "<p id='marked' about='urn:headline' rel='http://www.w3.org/2000/01/rdf-schema#subPropertyOf' resource='urn:title'>A headline is a title.</p>";
 const CREATOR: &str = "<script type='application/ld+json' id='unrelated'>{\"@id\":\"urn:article\",\"urn:creator\":{\"@id\":\"urn:author\"}}</script>";
 const RDF_SCHEMA: &str =
     "<urn:headline> <http://www.w3.org/2000/01/rdf-schema#subPropertyOf> <urn:title> .";
@@ -130,11 +132,11 @@ fn rdfs_kept_findings_pin_schema_bytes_and_capture_blocks_offline() {
     pack(&on, true);
     pack(&off, false);
     std::fs::write(&rdf, RDF_SCHEMA).unwrap();
+    let html = |scripts: &str| {
+        format!("<!doctype html><title>Field notes</title><p>Notes from the survey.</p>{scripts}")
+    };
     let keep = |store: &mut FjallStore, scripts: &str| {
-        let html = format!(
-            "<!doctype html><title>Field notes</title><p>Notes from the survey.</p>{scripts}"
-        );
-        keep_page(session_id, store, &html, fixture_custody())
+        keep_page(session_id, store, &html(scripts), fixture_custody())
     };
     let page = keep(&mut store, ARTICLE);
     let schema_page = keep(&mut store, &format!("{SCHEMA}{CREATOR}"));
@@ -157,30 +159,64 @@ fn rdfs_kept_findings_pin_schema_bytes_and_capture_blocks_offline() {
         },
     );
     let evidence = effect(&selected);
-    assert_eq!(selected.schema_files.len(), 1);
     assert!(
         selected
             .schema_blocks
             .values()
-            .any(|block| block.block.element_id.as_deref() == Some("schema"))
+            .any(|block| block.block.place.element_id.as_deref() == Some("schema"))
     );
     assert!(
         !evidence
             .iter()
             .any(|(_, _, value)| value.contains("<urn:author>"))
     );
+    let by_file = validate(
+        &directory,
+        &page,
+        &store,
+        Shapes::PackWithSchema {
+            path: on.clone(),
+            files: vec![rdf.clone()],
+            kept: vec![],
+        },
+    );
+    let cited: BTreeSet<_> = effect(&by_file).iter().map(|row| row.0).collect();
+    assert_eq!(by_file.schema_files.len(), 1);
+    assert!(by_file.schema_files.is_subset(&cited) && by_file.schema_blocks.is_empty());
+    let marked = keep(&mut store, MARKED_SCHEMA);
+    let by_attributes = validate(
+        &directory,
+        &page,
+        &store,
+        Shapes::PackWithSchema {
+            path: on.clone(),
+            files: vec![],
+            kept: vec![pin(&marked)],
+        },
+    );
+    let ids: Vec<_> = effect(&by_attributes).iter().map(|row| row.0).collect();
+    let (id, block) = by_attributes.schema_blocks.iter().next().unwrap();
+    assert_eq!(by_attributes.schema_blocks.len(), 1);
+    assert!(ids.contains(id) && by_attributes.schema_files.is_empty());
+    assert_eq!(block.block.place.element_id.as_deref(), Some("marked"));
+    assert!(block.block.name.starts_with("RDFa at DOM position "));
+    // The number is one past those of the page's own parts.
+    assert_eq!(*id, order(&html(ARTICLE), "headline") + 1);
+    assert_eq!(by_attributes.blocks.len(), 1);
+
     let selected_id = selected.revisions.last().unwrap().id;
     let revision = selected.projection.revision().clone();
     let scope = selected.projection.inference().unwrap().1;
 
-    let self_schema = keep(&mut store, &format!("{ARTICLE}{SCHEMA}"));
+    let both = format!("{ARTICLE}{SCHEMA}");
+    let self_schema = keep(&mut store, &both);
     let own = validate(&directory, &self_schema, &store, Shapes::Pack(on.clone()));
     let own_evidence = effect(&own);
     for id in ["headline", "schema"] {
         assert!(
             own_evidence
                 .iter()
-                .any(|(block, key, _)| *block == order(&own, id) && key == "Premise")
+                .any(|(block, key, _)| *block == order(&html(&both), id) && key == "Premise")
         );
     }
     assert!(validate(&directory, &self_schema, &store, Shapes::Pack(off)).conforms);

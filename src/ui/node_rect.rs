@@ -7,6 +7,7 @@ pub(crate) fn node_rect(
     w: u32,
     h: u32,
 ) -> Option<(f32, f32, f32, f32)> {
-    let snapshot = build_livery_snapshot(dom, sheet, w, h, TextSystem::new());
+    let dom = &cambium_rootstock::WindowDom::document(dom);
+    let snapshot = LiverySnapshot::new(dom, sheet, (w, h));
     snapshot_node_rect(dom, &snapshot, node, &HashMap::new(), (0.0, 0.0))
 }

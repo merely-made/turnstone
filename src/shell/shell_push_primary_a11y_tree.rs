@@ -546,6 +546,7 @@ impl Shell {
     }
 
     pub(super) fn write_shared_done(&mut self, outcome: &taproot::Outcome) {
+        self.finish_session_saves();
         let mut outcome = outcome.clone();
         self.main_receipt.qualify(&mut outcome);
         if let Err(error) = self

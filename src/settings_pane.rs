@@ -24,6 +24,7 @@ pub struct ChromeSettings {
     theme_mode: Option<String>,
     page_colors: bool,
     reader_colors: pandect::ReaderColors,
+    gpu_map: bool,
     document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
     presentation: Option<tabard::ThemePresentation>,
     light_presentation: Option<tabard::ThemePresentation>,
@@ -94,6 +95,7 @@ impl ChromeSettings {
                 .unwrap_or_default(),
             page_colors: settings.page_colors,
             reader_colors: settings.reader_colors,
+            gpu_map: settings.gpu_map,
             document_palettes: match &resolved {
                 Some(choice) => std::sync::Arc::new(
                     crate::shell_services::DocumentPalettes::resolve(Some(choice))),
@@ -159,6 +161,7 @@ impl ChromeSettings {
         chrome.appearance.ui_zoom = self.ui_zoom();
         chrome.appearance.page_colors = self.page_colors;
         chrome.appearance.reader_colors = self.reader_colors;
+        chrome.appearance.gpu_map = self.gpu_map;
         chrome.appearance.document_palettes = self.document_palettes.clone();
         chrome.appearance.theme_presentation = match &self.light_presentation {
             Some(light) if !chrome.appearance.system_dark => Some(light.clone()),
@@ -291,6 +294,11 @@ impl SettingsPane {
     pub(crate) fn blur_inline(&mut self) {
         self.runner.set_focus(None);
     }
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
+    }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -310,11 +318,9 @@ impl SettingsPane {
             self.layout.bind_inline(layout, mount);
         }
     }
-    pub fn sync(&mut self, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self) {
         self.flush_editor_commands();
         self.runner.update(|state| {
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
             commands::refresh_settings(state);
         });
         self.include_reactive_mutations();
@@ -433,6 +439,7 @@ impl SettingsPane {
 
     pub(crate) fn focus_traverse(&mut self, forward: bool) {
         self.runner.focus_traverse(forward);
+        self.reveal_focus();
     }
 
     pub(crate) fn blur(&mut self) {
@@ -452,6 +459,10 @@ mod tests;
 #[cfg(test)]
 #[path = "settings_pane/identity_tests.rs"]
 mod identity_tests;
+
+#[cfg(test)]
+#[path = "settings_pane/focus_tests.rs"]
+mod focus_tests;
 
 #[cfg(test)]
 #[path = "settings_pane/commands_tests.rs"]

@@ -12,20 +12,24 @@ pub fn issue_install_certificates_for_generation(
     let resource = residency_resource(&hex);
     let mut signed = Vec::new();
     for (cap, mode) in caps {
-        let certificate = root_certificate(
+        let certificates = root_certificates(
             issuer,
             subject,
             cap,
             *mode,
-            resource.clone(),
+            &resource,
             issued_at_ms,
             None,
             0,
             cert_nonce(&hex, cap, generation),
         );
-        match provider.issue_certificate(certificate) {
-            Ok(cert) => signed.push(cert),
-            Err(err) => tracing::warn!(?err, cap = %cap, "failed to sign an install certificate"),
+        for certificate in certificates {
+            match provider.issue_certificate(certificate) {
+                Ok(cert) => signed.push(cert),
+                Err(err) => {
+                    tracing::warn!(?err, cap = %cap, "failed to sign an install certificate");
+                },
+            }
         }
     }
     signed

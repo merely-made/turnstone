@@ -378,10 +378,11 @@ fn a_changed_chrome_cascades_again() {
         2,
         "an edited omnibar re-cascades"
     );
+    assert_eq!(chrome.layout_starts(0), 1, "and keeps its layout");
 }
 
 #[test]
-fn one_mutation_invalidates_every_window_root() {
+fn each_window_lays_out_only_its_own_changes() {
     let mut app = open_omnibar_app();
     let mut chrome = ChromeSurfaces::new();
     let sizes = [(0, 1024.0, 600.0), (1, 800.0, 500.0)];
@@ -399,9 +400,26 @@ fn one_mutation_invalidates_every_window_root() {
     assert_eq!(chrome.layout_rebuilds(0), 2, "the primary re-cascaded");
     assert_eq!(
         chrome.layout_rebuilds(1),
-        2,
-        "the lens re-cascaded too, rather than losing the batch to the primary"
+        1,
+        "a letter typed in the primary leaves the lens alone"
     );
+
+    let probe = layout_dom_api::QualName::new(None, "".into(), "data-probe".into());
+    for projection in &chrome.projections {
+        let root = chrome.runner.window_root(*projection).unwrap();
+        chrome
+            .dom
+            .borrow_mut()
+            .set_attribute(root, probe.clone(), "1");
+    }
+    chrome.scene(0, 1024, 600);
+    chrome.scene(1, 800, 500);
+    assert_eq!(
+        (chrome.layout_rebuilds(0), chrome.layout_rebuilds(1)),
+        (3, 2),
+        "neither window loses its change to the one that is drawn first"
+    );
+    assert_eq!((chrome.layout_starts(0), chrome.layout_starts(1)), (1, 1));
 }
 
 #[test]

@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::panes::PaneId;
 use crate::research_storage::StorageLimits;
 use crate::saved_sources::KeptSource;
-use crate::swatch_pane::{JsonLdScriptSelection, document_base, extract_json_ld_blocks};
+use crate::swatch_pane::document_base;
 use crate::trail_memory::{KeptDocumentRead, SourceCustody};
 
 mod evidence;
@@ -241,9 +241,7 @@ fn check(
     let address = address(document)?;
     let dom = genet_static_dom::StaticDocument::parse(&document.body);
     let base = document_base(&dom, &address);
-    let blocks = extract_json_ld_blocks(&dom, &JsonLdScriptSelection::All)
-        .expect("all-script selection accepts an empty document");
-    let block = blocks
+    let block = gather::extract_json_ld_blocks(&dom)
         .into_iter()
         .find(|block| block.document_order == order)
         .ok_or("That JSON-LD block is absent from this capture.")?;

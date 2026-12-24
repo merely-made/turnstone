@@ -54,6 +54,16 @@ impl App {
         Some((member, node.url().to_string()))
     }
 
+    pub(in super::super) fn member_address(&self, member: Uuid) -> Option<&str> {
+        let graph = self.graph_runtimes.graph_containing_member(member)?;
+        let (_, node) = self
+            .graph_runtimes
+            .canvas(graph)?
+            .graph()
+            .get_node_by_id(member)?;
+        Some(node.url())
+    }
+
     pub(crate) fn focused_can_back(&self) -> bool {
         self.browser_command_target()
             .is_some_and(|(node, _)| self.member_can_back(node))

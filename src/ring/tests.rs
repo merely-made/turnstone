@@ -19,7 +19,8 @@ fn authority_for(rings: &[Ring]) -> DelegationTable {
         .map(|cap| (cap, Mode::Write))
         .collect();
     for cert in crate::denizen::issue_install_certificates(&user, subject(), &caps, 1_000) {
-        table.adopt(cert);
+        let resource = crate::denizen::residency_resource(&subject().to_hex());
+        table.adopt(cert, &resource).unwrap();
     }
     table.set_now(2_000);
     table

@@ -25,8 +25,27 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         PackBody::Scenario(source) => source.as_bytes(),
         PackBody::Component(bytes) => bytes,
     };
+    let updated = match &pending.update_of {
+        Some(update) => {
+            let resident = app
+                .denizens
+                .residents
+                .get(&update.member)
+                .ok_or_else(|| "the participant to update is no longer installed".to_string())?;
+            let (subject, label) = (resident.subject, resident.label.clone());
+            let world = subject.to_hex();
+            save_nested(&app.session_dir(), &world, &resident.nested);
+            let nested = load_nested(&app.session_dir(), &world)
+                .filter(|kept| kept.revision() == resident.nested.revision())
+                .ok_or_else(|| format!("cannot keep the world of {label}"))?;
+            Some((subject, label, nested, updates::keep_previous(app, update.member)?))
+        },
+        None => None,
+    };
     let earlier = Subject::new(*proofs::Hash::of(body).as_bytes());
-    let subject = if app
+    let subject = if let Some((subject, ..)) = &updated {
+        *subject
+    } else if app
         .denizens
         .residents
         .values()
@@ -36,8 +55,14 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     } else {
         pending.subject
     };
-    let revision = crate::resident_admission::revision_of(subject, body)
-        .ok_or_else(|| "the pack does not match its subject".to_string())?;
+    let revision = if updated.is_some() {
+        BodyRevision::of(body)
+    } else {
+        crate::resident_admission::revision_of(subject, body)
+            .ok_or_else(|| "the pack does not match its subject".to_string())?
+    };
+    let asks = asks(&pending);
+    let label = updated.as_ref().map_or(&pending.label, |(_, label, ..)| label).clone();
     let deadband = pending.deadband;
     let hex = subject.to_hex();
 
@@ -50,7 +75,7 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         .expect("the just-visited node exists");
     let _ = app
         .graph_runtimes
-        .set_node_title_for(member, pending.label.clone());
+        .set_node_title_for(member, label.clone());
     let _ = app
         .graph_runtimes
         .set_node_nested_for(member, Some(LogId::new(hex.clone())));
@@ -64,6 +89,15 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             );
         })
         .map_err(|error| format!("cannot store participant binding: {error}"))?;
+    if updated.is_some() {
+        app.graph_runtimes
+            .edit_facets(|facets| {
+                for facet in [SCENARIO_SOURCE_FACET, COMPONENT_FACET] {
+                    facets.remove(&member, &periplus::FacetId::new(facet));
+                }
+            })
+            .map_err(|error| format!("cannot replace the participant body: {error}"))?;
+    }
     match &pending.body {
         PackBody::Scenario(source) => {
             app.graph_runtimes
@@ -79,7 +113,7 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
                 .map_err(|error| format!("participant source facet refused: {error}"))?;
         },
         PackBody::Component(bytes) => {
-            let file = format!("{hex}.wasm");
+            let file = format!("{}.wasm", if updated.is_some() { revision.0.to_hex() } else { hex.clone() });
             let target = component_path(&app.session_dir(), &file);
             let written = (|| -> std::io::Result<()> {
                 if let Some(parent) = target.parent() {
@@ -102,7 +136,7 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
                         .map_err(|error| format!("component reference facet refused: {error}"))?;
                 },
                 Err(err) => {
-                    tracing::warn!(%err, path = ?target, "failed to store the component");
+                    return Err(format!("cannot store the component: {err}"));
                 },
             }
         },
@@ -112,7 +146,7 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             facets.set(
                 member,
                 periplus::FacetId::new("scenario.label"),
-                serde_json::json!(pending.label),
+                serde_json::json!(label),
                 &periplus::AcceptAll,
             )
         })
@@ -152,7 +186,11 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
             (Cap::Scope(scope.clone()), scope)
         });
 
-    let mut nested = GraphLog::with_id(LogId::new(hex.clone()));
+    let (mut nested, previous_version) = match updated {
+        Some((_, _, nested, previous)) => (nested, Some(previous)),
+        None => (GraphLog::with_id(LogId::new(hex.clone())), None),
+    };
+    let updating = previous_version.is_some();
     let app_cap = app_watch.clone().map(Cap::Scope);
     let caps = install_caps(
         &pending.rings,
@@ -183,10 +221,13 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
         issued_at,
         generation,
     );
+    let resource = residency_resource(&hex);
     let mut probe = DelegationTable::new(root.master_public_key().to_bytes());
     probe.set_now(issued_at);
     for cert in certs.iter().cloned() {
-        probe.adopt(cert);
+        probe
+            .adopt(cert, &resource)
+            .map_err(|err| format!("new participant certificate refused: {err:?}"))?;
     }
     if caps
         .iter()
@@ -198,6 +239,14 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     let mut record =
         crate::resident_admission::ResidentAdmissions::active(member, subject, revision);
     record.binding.generation = generation;
+    record.release = pending.release;
+    record.asks = asks;
+    record.previous = previous_version;
+    if updating && let Some(previous) = &previous {
+        // An update does not start a participant the person paused.
+        record.binding.lifecycle = previous.binding.lifecycle;
+        record.skipped = previous.skipped;
+    }
     let mut denied = record.clone();
     denied.binding.lifecycle = Lifecycle::Revoked;
     admissions.insert(member, denied.clone());
@@ -210,15 +259,26 @@ pub fn install(app: &mut App, pending: PendingInstall) -> Result<Uuid, String> {
     save_certs_strict(&app.session_dir(), &hex, &certs)?;
     crate::resident_admission::save(&app.session_dir(), &admissions)?;
     app.denizens.admissions = admissions;
+    if updating {
+        // The new certificates replace the old ones, so a dropped permission is gone.
+        app.denizens.authority.revoke_root_grants(subject);
+        app.watches.remove_subject(subject);
+        app.app_watches.remove_subject(subject);
+        app.time_watches.remove_subject(subject);
+        app.deadbands.remove_subject(subject);
+    }
     app.denizens.authority.set_now(issued_at);
     for cert in certs {
-        app.denizens.authority.adopt(cert);
+        app.denizens
+            .authority
+            .adopt(cert, &resource)
+            .map_err(|err| format!("new participant certificate refused: {err:?}"))?;
     }
     app.denizens.residents.insert(
         member,
         Resident {
             subject,
-            label: pending.label,
+            label,
             nested,
             binding: record.binding,
         },

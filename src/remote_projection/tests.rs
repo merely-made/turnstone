@@ -182,7 +182,8 @@ fn the_endpoint_holds_a_delegation_from_the_profile_identity() {
 
     let mut foreign = DelegationTable::new([9u8; 32]);
     for cert in endpoint.authority.certificates() {
-        foreign.adopt(cert.clone());
+        let resource = cert.certificate.scope.resource.clone();
+        foreign.adopt(cert.clone(), &resource).unwrap();
     }
     foreign.set_now(endpoint.authority.now());
     assert!(

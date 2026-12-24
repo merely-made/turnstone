@@ -11,8 +11,6 @@ use crate::app::App;
 struct FrozenProjectionPaneState {
     frozen: Option<FrozenScene>,
     satisfaction: Option<String>,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type FrozenProjectionPaneView =
@@ -110,13 +108,7 @@ fn wrap(
     Box::new(
         el::<_, FrozenProjectionPaneState, ()>("div", rows)
             .attr("class", "pane")
-            .attr(
-                "style",
-                format!(
-                    "width: {}px; height: {}px;",
-                    state.viewport_w, state.viewport_h
-                ),
-            ),
+            .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -142,8 +134,6 @@ impl FrozenProjectionPane {
         let state = FrozenProjectionPaneState {
             frozen: None,
             satisfaction: None,
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = FrozenProjectionPaneRunner::new_at(
             dom.clone(),
@@ -198,6 +188,11 @@ impl FrozenProjectionPane {
     pub(crate) fn blur_inline(&mut self) {
         self.runner.set_focus(None);
     }
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
+    }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -218,7 +213,7 @@ impl FrozenProjectionPane {
         }
     }
 
-    pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self, app: &App) {
         let graph = app.graph_runtimes.graph();
         let scene = crate::remote_projection::disclose_scene(
             graph,
@@ -244,8 +239,6 @@ impl FrozenProjectionPane {
         self.runner.update(|state| {
             state.frozen = Some(frozen);
             state.satisfaction = satisfaction;
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 

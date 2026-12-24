@@ -51,8 +51,6 @@ impl InspectorPane {
             identity_report: None,
             source_status: "Unavailable: No source member".into(),
             source_unavailable: String::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = InspectorRunner::new_at(
             dom.clone(),
@@ -128,6 +126,12 @@ impl InspectorPane {
         self.runner.set_focus(None);
     }
 
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
+    }
+
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -156,8 +160,6 @@ impl InspectorPane {
         &mut self,
         app: &App,
         pane_id: crate::panes::PaneId,
-        pane_w: f32,
-        pane_h: f32,
         clip_target: Option<&str>,
         clip_offer: Option<uuid::Uuid>,
         clip_status: &str,
@@ -253,8 +255,6 @@ impl InspectorPane {
             state.saved_passage = member
                 .and_then(|m| app.content.facts(m))
                 .is_some_and(|f| f.engine == crate::saved_sources::ENGINE_ID);
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 

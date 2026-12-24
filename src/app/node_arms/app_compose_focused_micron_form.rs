@@ -2,15 +2,7 @@ use super::*;
 
 impl App {
     pub(in super::super) fn compose_focused_micron_form(&mut self) -> Vec<Effect> {
-        let Some(source) = self.graph_runtimes.focused_member() else {
-            return vec![Effect::Redraw];
-        };
-        let Some(url) = self
-            .graph_runtimes
-            .graph()
-            .get_node_by_id(source)
-            .map(|(_, node)| node.url().to_owned())
-        else {
+        let Some((source, url)) = self.browser_command_target() else {
             return vec![Effect::Redraw];
         };
         if !crate::nomadnet::is_micron_address(&url) {
@@ -172,11 +164,8 @@ impl App {
                 if !self.omnibar.text().trim().eq_ignore_ascii_case("send") {
                     return vec![Effect::Redraw];
                 }
-                let source_is_current = self
-                    .graph_runtimes
-                    .graph()
-                    .get_node_by_id(prompt.source)
-                    .is_some_and(|(_, node)| node.url() == prompt.source_url)
+                let source_is_current = self.member_address(prompt.source)
+                    == Some(prompt.source_url.as_str())
                     && self
                         .content
                         .fetched(prompt.source, &prompt.source_url)
@@ -272,14 +261,7 @@ impl App {
         if crate::nomadnet::parse_address(target).is_some() {
             return Some(target.to_owned());
         }
-        let source_url = self
-            .graph_runtimes
-            .graph_containing_member(source)
-            .and_then(|graph| self.graph_runtimes.canvas(graph))
-            .and_then(|canvas| canvas.graph().get_node_by_id(source))?
-            .1
-            .url();
-        let base = crate::nomadnet::parse_address(source_url)?;
+        let base = crate::nomadnet::parse_address(self.member_address(source)?)?;
         let path = target.strip_prefix(':')?;
         if !path.starts_with('/') || path.contains('\0') {
             return None;
@@ -292,16 +274,9 @@ impl App {
         source: Option<Uuid>,
         target: String,
     ) -> Vec<Effect> {
-        let base = source.and_then(|member| {
-            self.graph_runtimes
-                .graph_containing_member(member)
-                .and_then(|graph| self.graph_runtimes.canvas(graph))
-                .and_then(|canvas| canvas.graph().get_node_by_id(member))
-                .map(|(_, node)| node.url().to_string())
-        });
+        let base = source.and_then(|member| self.member_address(member));
         let resolved = url::Url::parse(&target).or_else(|_| {
-            base.as_deref()
-                .ok_or(url::ParseError::RelativeUrlWithoutBase)
+            base.ok_or(url::ParseError::RelativeUrlWithoutBase)
                 .and_then(|base| url::Url::parse(base)?.join(&target))
         });
         let Ok(resolved) = resolved else {

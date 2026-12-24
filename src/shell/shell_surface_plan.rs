@@ -345,9 +345,14 @@ impl Shell {
             surface.rect.w.round().max(1.0) as u32,
             surface.rect.h.round().max(1.0) as u32,
         );
+        let focus = self.renderers.inline_focus(pane);
         for action in self.pane_input_actions(pane, &content, (0.0, 0.0), dims, Some(event)) {
             self.act(action);
         }
+        if self.renderers.inline_focus(pane) != focus {
+            self.renderers.reveal_inline_focus(pane);
+        }
+        self.focus_from_keys = true;
         if let Some(frame) = self
             .outer_frames
             .borrow_mut()
@@ -478,6 +483,29 @@ impl Shell {
             .admissions
             .retain(|(tree, _), _| mounted.contains(tree));
         frame
+    }
+
+    fn a11y_tree_is_read(&self) -> bool {
+        let scripted = self.shared_scenario.is_some()
+            && (self.content_sessions.surface_count() > 0
+                || self.content_sessions.pool.iter().next().is_some());
+        scripted
+            || self
+                .a11y_adapter
+                .iter()
+                .chain(self.lens_windows.values().map(|lens| &lens.a11y))
+                .any(|publisher| publisher.activation_epoch() > 0)
+            || std::env::var_os("TURNSTONE_PROFILE_EAGER_A11Y").is_some()
+    }
+
+    pub(super) fn refresh_a11y_tree(&mut self) {
+        if self.a11y_tree_is_read() {
+            self.push_a11y_tree();
+        } else {
+            self.sync_content_placements();
+            self.drain_surface_accessibility();
+            tracing::debug!(target: "turnstone::shell::render", "native a11y unread");
+        }
     }
 
     pub(super) fn push_a11y_tree(&mut self) {

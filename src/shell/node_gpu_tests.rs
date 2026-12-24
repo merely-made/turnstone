@@ -25,6 +25,24 @@ pub(crate) fn tree_canvas(n: usize) -> Canvas {
 }
 
 #[test]
+fn a_pane_draws_on_the_graphics_card_while_the_setting_is_on() {
+    let Some(handles) = handles() else {
+        eprintln!("no wgpu adapter: skipping the map drawing setting");
+        return;
+    };
+    let mut app = crate::app::App::test_stub();
+    let pane = app.default_graph_pane();
+    app.graph_runtimes.set_node_device(Some(gpu_node_device_for(&handles)));
+    for on in [true, false, true] {
+        let mut chrome = app.shell_chrome_config().clone();
+        chrome.appearance.gpu_map = on;
+        app.set_shell_chrome_config(chrome);
+        app.graph_pane_frame(pane, 800, 600).unwrap();
+        assert_eq!(app.graph_pane_node_target(pane).is_some(), on);
+    }
+}
+
+#[test]
 fn the_node_tier_texture_composes_into_the_scene_raster() {
     use netrender::{ColorLoad, NetrenderOptions, SceneOp, SourceAlpha, external_image_key};
     let Some(handles) = handles() else {
@@ -73,7 +91,14 @@ fn the_node_tier_texture_composes_into_the_scene_raster() {
         let i = ((y as u32).min(h - 1) * w + (x as u32).min(w - 1)) as usize * 4;
         [pixels[i], pixels[i + 1], pixels[i + 2]]
     };
-    let background = at(1.0, 1.0);
+    if let Some(path) = std::env::var_os("TURNSTONE_NODE_TIER_PNG") {
+        image::save_buffer(path, &pixels, w, h, image::ColorType::Rgba8).expect("write png");
+    }
+    let mut seen = std::collections::HashMap::new();
+    for pixel in pixels.chunks_exact(4) {
+        *seen.entry([pixel[0], pixel[1], pixel[2]]).or_insert(0u32) += 1;
+    }
+    let (ground, _) = seen.into_iter().max_by_key(|(_, count)| *count).unwrap();
     let mut checked = 0;
     for (key, _) in canvas.graph().nodes() {
         let Some(body) = canvas.node_billboard(key) else { continue };
@@ -84,12 +109,9 @@ fn the_node_tier_texture_composes_into_the_scene_raster() {
         if canvas.node_body_rect(key).is_none() {
             continue;
         }
-        assert_ne!(at(x, y), background, "node at ({x}, {y}) is on the ground");
+        assert_ne!(at(x, y), ground, "node at ({x}, {y}) is on the ground");
         checked += 1;
     }
     assert!(checked > 20, "{checked} nodes checked");
     println!("composed {checked} nodes; {:?}", canvas.gpu_node_stats());
-    if let Some(path) = std::env::var_os("TURNSTONE_NODE_TIER_PNG") {
-        image::save_buffer(path, &pixels, w, h, image::ColorType::Rgba8).expect("write png");
-    }
 }

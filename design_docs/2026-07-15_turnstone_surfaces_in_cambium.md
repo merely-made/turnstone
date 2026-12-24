@@ -136,7 +136,7 @@ The order follows pull and dependency, not pane-by-pane:
 3. **Gloss** — minimap half DONE 2026-07-17: `graph_canvas_swatch` on the new
    leaf pipeline (`scene_from_dom_with_leaves` — sizes each `<custom-leaf>` from
    its laid-out box, repaints dirty leaves through the pane's `LeafRegistry`,
-   splices at the box). Data via `Canvas::minimap_geometry`; node colour from
+   splices at the box). Data via `Canvas::outline`; node colour from
    mere's palette (NODE_SHEET carries into the minimap); a node click drains a
    Navigate intent -> `OpenAddress`. NOTE the swatch's interaction contract is
    **mirror-then-drain, not action bubbling**: its handlers are `Fn(&mut State,
@@ -212,13 +212,11 @@ carries all three. **The shape is borrowed, not invented:** cambium's
 `frame::relayout` already solved this for the winit host's own document, so
 this is that logic per pane rather than a second design of the same thing.
 
-Rebuild remains the fallback for exactly three cases, and the reasons are worth
-keeping distinct: a structural mutation (adding or removing nodes is the
-relayout-scope path's job, not the attribute invalidator's), a size change, and
-a different stylesheet (a layout's sheets are fixed at construction, because
-rebuilding the Stylist under live rule nodes would dangle them). A rebuild
-carries both scroll planes across, or a list pane would snap to the top every
-time its content refreshed.
+Since 2026-12-23 the panes and the toolbar keep their layout through Cambium's
+`OwnedLayout`, for a change of any kind. A pane fills its tile in percent and joins the
+window's layout when it is created, so opening it or resizing the window lays it out
+once. How that works, and what it costs, is in
+[the large graphs plan](2026-12-23_large_graphs_plan.md).
 
 After: **6.9 ms with the pane open against 7.4 ms without**, and 588 of 589
 frames took the `Unchanged` path with exactly one rebuild, the initial
@@ -231,18 +229,12 @@ fixes that by construction, because paint and pointer now resolve against one
 layout rather than two built moments apart. And `swatch_pane::hover` built a
 layout per pointer move.
 
-**The chrome is the one remaining one-shot site**, and knowingly: it lays out
-through a `SubtreeView` rather than the DOM directly, so retaining its layout
-means keeping that view stable across frames. The chrome card is a handful of
-rows against a pane's hundreds, so it is the cheap site left rather than an
-oversight. The one-shot builders stay for tests and single measurements, each
-now carrying a doc line saying not to paint through them repeatedly.
+The one-shot builders stay for tests and single measurements.
 
 Retention is guarded by count rather than by feel, in `ui::retained_layout_tests`:
-ten identical frames build one layout, a resize reflows once and then settles,
-an attribute batch restyles in place while a new node reflows, and a rebuild
-keeps a scrolled pane where it was. `RetainedLayout::rebuilds()` is the seam
-those read, and it is the number a regression shows up in: retention is not
+ten identical frames build one layout, a change or a new row keeps it, and a
+scrolled pane stays where it was. `RetainedLayout::rebuilds()` counts the layouts
+that started over, and it is the number a regression shows up in: retention is not
 "it looks fast", it is "the second frame did not rebuild."
 
 Frame timing is now a `debug!` in the render loop
@@ -251,6 +243,37 @@ per pane, so the next person to ask why a window feels heavy does not have to
 instrument the frame loop by hand first.
 
 turnstone `675f7f0`, 289 pass.
+
+## Keyboard focus in panes, 2026-12-23
+
+A pane scrolls to the control that takes the focus. Before this, Tab in Settings
+soon put the focus on a control below the edge, and nothing on screen moved.
+
+- Every pane has `reveal_focus`. It moves the pane just far enough to show the
+  focused control, and leaves it alone when the control is already in view.
+  `RetainedLayout::reveal` does this for a pane that scrolls as a whole.
+  `RetainedLayout::reveal_in` does it for the Overview, whose sections scroll by
+  themselves.
+- `Shell::deliver_inline_event` calls it only when a key moved the focus. Typing in
+  a field, or scrolling away from it, does not pull the pane back.
+- A screen reader can ask for the focus too (`src/shell/frame_keys.rs`). It may
+  name a control that is out of view, because the pane then scrolls to it. A click
+  still needs a control in view (`OuterFrame::body_target`).
+
+A ring shows which control has the focus, once a key or a screen reader put it
+there. A press takes the ring away.
+
+- `src/ui/focus_ring.rs` draws it 3 pixels outside the control, in the control's own
+  text colour, and keeps it inside whatever scrolls the control.
+- The Roster marks its focused row itself, so it gets no ring.
+- Panes in a blueprint space draw their own scenes and have no ring yet.
+- Livery has no `:focus-visible` or `outline` on its main. When it does, Cambium's
+  own focus rules can take over from this.
+
+`src/settings_pane/focus_tests.rs` covers a pane with its own window and one that is
+laid out inside the shared window document. On T-PC a scripted run pressed Tab 48
+times in Settings and Shift+Tab 30 times, and every picture showed the pane where
+the focus was, with the ring around the focused control.
 
 ## Forms consumer compatibility, 2026-10-07
 

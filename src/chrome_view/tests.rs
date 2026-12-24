@@ -11,6 +11,8 @@ mod compact_menu_cases;
 
 #[path = "tests/connection_card_cases.rs"]
 mod connection_card_cases;
+#[path = "tests/pointed_cases.rs"]
+mod pointed_cases;
 #[path = "tests/research_wheel_cases.rs"]
 mod research_wheel_cases;
 
@@ -65,6 +67,9 @@ fn long_install_review_app() -> (App, String) {
         rings: crate::denizen::default_rings(),
         watch_url: Some(watch_url.clone()),
         deadband: None,
+        release: None,
+        signature_problem: None,
+        update_of: None,
     });
     app.update(Action::OmnibarOpen { command: true });
     (app, watch_url)

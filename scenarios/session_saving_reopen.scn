@@ -1,0 +1,17 @@
+settle 40
+key escape
+resize 1180 800
+
+assert sessions == 3
+assert session Pages
+assert nodes == 6
+assert focused epsilon.example/last
+capture 01_reopened_with_the_last_page
+
+act Switch to session Other
+settle 30
+assert event session-switched
+assert nodes == 1
+assert focused delta.example/one
+capture 02_the_other_session
+log both sessions came back whole

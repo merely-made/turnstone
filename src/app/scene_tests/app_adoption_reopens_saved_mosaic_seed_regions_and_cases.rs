@@ -369,7 +369,7 @@ fn summoned_arrange_pane_binds_its_graph_and_routes_actual_seed_buttons_and_phys
     );
     let mut renderer = ArrangePane::new();
     for (label, saved) in [("Set seed", true), ("Restore recipe seed", false)] {
-        renderer.sync_for_pane(&app, arrange, 600.0, 800.0);
+        renderer.sync_for_pane(&app, arrange);
         renderer.scene(600, 800, 1.0);
         let selector = taproot::Selector::role("button").containing(label);
         let (x, y) = renderer

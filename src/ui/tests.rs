@@ -110,7 +110,7 @@ fn shared_canonical_roles_and_authored_rules_reach_the_retained_chrome_cascade()
             .snapshot
             .as_ref()
             .unwrap()
-            .styles
+            .styles()
             .computed_style(omni, "background-color")
             .unwrap();
         assert_eq!(actual.replace(' ', ""), expected.replace(' ', ""));
@@ -126,7 +126,7 @@ fn shared_canonical_roles_and_authored_rules_reach_the_retained_chrome_cascade()
             theme_presentation: Some(tabard::ThemePresentation::AuthoredStylesheet(vec![":root { --tabard-color-bg: rgb(17, 34, 51); } .omni { border-color: rgb(61, 71, 81); }".into()])), ..Default::default()
         };
     let _ = retained.scene(&mut dom, &chrome_sheet(&appearance), 800, 600);
-    let styles = &retained.snapshot.as_ref().unwrap().styles;
+    let styles = retained.snapshot.as_ref().unwrap().styles();
     assert_eq!(
         styles
             .computed_style(omni, "background-color")

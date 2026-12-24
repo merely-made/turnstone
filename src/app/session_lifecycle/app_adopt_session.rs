@@ -214,17 +214,22 @@ impl App {
         }) {
             tracing::warn!(%error, "orphaned graph facets could not be pruned");
         }
-        match crate::content_classes::reconcile(&mut self.graph_runtimes) {
-            Ok(changed) if changed > 0 => {
-                tracing::info!(
-                    changed,
-                    "founded built-in content classes on restored nodes"
-                );
-                effects.push(Effect::SaveSession);
+        let classed = match crate::content_classes::reconcile(&mut self.graph_runtimes) {
+            Ok(changed) => {
+                if changed > 0 {
+                    tracing::info!(
+                        changed,
+                        "founded built-in content classes on restored nodes"
+                    );
+                    effects.push(Effect::SaveSession);
+                }
+                Some(self.graph_runtimes.graph().clone())
             },
-            Ok(_) => {},
-            Err(error) => tracing::warn!(%error, "content-class reconciliation failed"),
-        }
+            Err(error) => {
+                tracing::warn!(%error, "content-class reconciliation failed");
+                None
+            },
+        };
         let container = self.container_id();
         let facets = self.graph_runtimes.facets().clone();
         let restored = self
@@ -378,6 +383,11 @@ impl App {
             self.publish_graph_context(pane);
         }
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
+        let active = self.graph_runtimes.active_graph();
+        if let Some(runtime) = self.graph_runtimes.get_mut(active) {
+            runtime.settled =
+                classed.map(|graph| crate::app::Settled::new(graph.into(), self.browser.clone()));
+        }
         self.removed.clear();
         self.content = ContentStates::default();
         self.link_preview = None;

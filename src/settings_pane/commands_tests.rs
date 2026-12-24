@@ -70,7 +70,7 @@ fn unrelated_behaviors_revision_preserves_dirty_toggle_draft_and_apply_succeeds(
         apply_value(state, "behaviors.cascade_budget", SettingValue::Number(9.0));
     });
 
-    first.sync(640.0, 780.0);
+    first.sync();
     assert_eq!(visible_draft(&first).as_deref(), Some("false"));
     assert_eq!(first.settings().cascade_budget, 9);
     apply_toggle(&mut first);
@@ -98,7 +98,7 @@ fn same_domain_aba(first: &mut SettingsPane, second: &mut SettingsPane) {
 fn equal_value_same_domain_aba_keeps_draft_but_apply_conflicts_without_write() {
     let (_root, _live, mut first, mut second) = panes();
     same_domain_aba(&mut first, &mut second);
-    first.sync(640.0, 780.0);
+    first.sync();
     assert_eq!(visible_draft(&first).as_deref(), Some("false"));
     apply_toggle(&mut first);
     assert!(!first.settings().shellbar_hidden);
@@ -121,7 +121,7 @@ fn equal_value_same_domain_aba_keeps_draft_but_apply_conflicts_without_write() {
 fn explicit_discard_and_reload_resets_conflicted_draft_before_next_apply() {
     let (_root, _live, mut first, mut second) = panes();
     same_domain_aba(&mut first, &mut second);
-    first.sync(640.0, 780.0);
+    first.sync();
     assert_eq!(visible_draft(&first).as_deref(), Some("false"));
 
     let session = first
@@ -176,7 +176,7 @@ fn own_zoom_commit_does_not_rebase_visibility_guard_staler_than_that_commit() {
     pane_b.runner.update(|state| {
         apply_value(state, "ui.zoom", SettingValue::Number(1.5));
     });
-    pane_a.sync(640.0, 780.0);
+    pane_a.sync();
     assert_eq!(pane_a.settings().ui_zoom, 1.5);
     assert_eq!(visible_draft(&pane_a).as_deref(), Some("false"));
 

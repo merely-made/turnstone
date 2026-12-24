@@ -205,7 +205,6 @@ fn model_free_owner_enumeration_deduplicates_projection_and_refuses_ambiguous_no
         pandect::graph_placement::PlacementProfile,
     >::writable(directory.clone(), None)
     .unwrap();
-    let graph_file = directory.join(pandect::session_graph_store::GRAPH_FILE);
     let mut candidates = Vec::new();
     for _ in 0..2 {
         let nonce = uuid::Uuid::new_v4();
@@ -253,16 +252,7 @@ fn model_free_owner_enumeration_deduplicates_projection_and_refuses_ambiguous_no
             )
         })
         .unwrap();
-        persistence
-            .save_graph_with(
-                &directory,
-                &graph,
-                || Ok(()),
-                |placement| {
-                    crate::session_graph_file::save_profiled(&graph_file, &graph, placement)
-                },
-            )
-            .unwrap();
+        persistence.save_graph(&directory, &graph).unwrap();
         actor_call(&actor, *session.as_uuid(), generation, |reply| {
             record_actor::Kind::Acknowledge(
                 deposit.clone(),

@@ -217,8 +217,7 @@ impl Shell {
         self.cookie_custody.flush();
         self.refresh_followed_surface_actions();
         self.drain_surface_web_events();
-        self.drain_surface_accessibility();
-        self.push_a11y_tree();
+        self.refresh_a11y_tree();
         self.drain_a11y_actions();
         self.drain_pending_windows(event_loop);
         self.request_redraw();

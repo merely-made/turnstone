@@ -41,9 +41,7 @@ At 100,000 pages the first toolbar sync took 152 ms and the first address bar ke
 132 ms.
 
 "Failed" means Vello's `render_to_texture` returned an error and the harness
-panicked. The cause is not known. The app draws through another call that
-reports the error as `Failure::Raster`; whether the app survives it was not
-checked.
+panicked. The frame had outgrown Vello's buffers (the plan's Finding 11).
 
 ## After, 2026-12-23
 
@@ -64,7 +62,7 @@ checked.
 | Drawing it | 14.1 | 2.3 | 17.2 | 1.5 | 82.1 | 1.6 |
 | Zoomed in, at rest | 0.26 | 0.15 | 0.42 | 0.19 | 3.8 | 1.2 |
 | Zoomed in, panning | 2.1 | 2.0 | 2.3 | 2.0 | 6.3 | 3.5 |
-| Zoomed in, drawing | 6.4 | 1.6 | 8.2 | 1.9 | not counted | 1.7 |
+| Zoomed in, drawing | 6.4 | 1.6 | not counted | 1.9 | not counted | 1.7 |
 | Hit test | 0.017 | 0.019 | 0.20 | 0.21 | 2.2 | 2.1 |
 | Toolbar sync, first | 11.4 | 1.1 | 4.8 | 4.5 | 266 | 47.1 |
 | Toolbar sync | 0.23 | 0.24 | 2.3 | 2.5 | 45.8 | 34.3 |
@@ -86,11 +84,19 @@ checked.
 | Open an address | 0.37 | 0.23 | 2.2 | 2.4 | 27.0 | 21.2 |
 | Frame after opening | 4.4 | 4.5 | 60.2 | 62.9 | 3,991 | 3,966 |
 
-"Not counted": the zoomed-in drawing at 100,000 pages on the default path read
-3 ms and may be of a frame that was refused.
+"Not counted": the zoomed-in drawings at 10,000 and 100,000 pages on the default
+path read 8.2 and 3 ms, but those frames were refused (the plan's Finding 11). The
+picture at 10,000 was still of the whole map. Drawn until it fits, with a load of 9
+to 15, that drawing takes 4.7 ms at 1,000 pages, 5.7 at 3,000 and 5.9 at 10,000.
 
-In an earlier run the whole-map pictures from the two paths looked alike at 1,000
-and 10,000 pages, and so did the zoomed-in ones at 1,000.
+The whole-map pictures from the two paths look alike at 1,000 and 10,000 pages, and
+so do the zoomed-in ones at 1,000.
+
+The switch in the running app: on a Fedora desktop with a Radeon Vega, with 300
+pages beside the Settings pane, it was turned off, on and off again, and the map
+was dragged after each of the first two. Every change showed at once. No pixel of
+the map differed by more than 24 of 255 between the two ways, and the last state
+was in the settings file.
 
 ## The Vello line counter, 2026-12-23
 
@@ -108,6 +114,61 @@ Default path, the same source built with each version of the shaders, load about
 In the same runs a map frame took 0.6 ms at 1,000 pages, 4.5 to 5.4 at 10,000 and
 48 to 57 at 100,000. The pictures of the whole map at 1,000 and 10,000 pages and of
 the zoomed-in map at 1,000 are identical, pixel for pixel, with both versions.
+
+## The parts of a save, 2026-12-23
+
+The same M4 iMac, release build, three links per page, in milliseconds, the
+fastest of 5 (of 2 at 100,000 pages). "Before" is `590125f6` at a load of 9 to 15
+with pages that had no places yet, "after" the change that looks only at edited
+pages, at a load of 7 to 21 with every page placed.
+
+| Part | 1,000 before | after | 10,000 before | after | 100,000 before | after |
+|---|---|---|---|---|---|---|
+| On the live graph, one page edited | 6.5 | 0.20 | 119 | 2.7 | 1,701 | 38 |
+| of it web states and the scene | 0.70 | 0.22 | 8.7 | 2.4 | 185 | 33 |
+| of it page classes | 5.7 | 0.02 | 110 | 0.24 | 1,504 | 4.9 |
+| Whole save | 66 | 51 | 624 | 425 | 15,300 | 8,887 |
+
+A save took the same time on the live graph before, whatever was edited. The rest
+of a whole save only writes. Its parts after the change:
+
+| Part | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|
+| Read the old graph file | 3.3 | 38 | 406 |
+| Build the old graph from it | 9.6 | 126 | 2,281 |
+| Read and lay over the old facts | 2.8 | 54 | 718 |
+| Compare the operations both hold | 3.2 | 73 | 1,662 |
+| Write the facts | 5.6 | 28 | 138 |
+| Write the graph | 17 | 98 | 1,039 |
+
+The graph file is 2.3, 23 and 234 MB as indented JSON, and 1.7, 17 and 173 without
+the indentation.
+
+### Written in the background
+
+The same iMac, release build and links, at a load of 12 to 13, in milliseconds. A
+save is the middle of five, each after one page got a new title.
+
+| Step | Thread | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|---|
+| Prepare a save | interface | 1.4 | 4.8 | 133 |
+| Write it | session-save | 25 | 142 | 1,926 |
+| Prepare the first save | interface | 16 | 220 | 2,039 |
+| Write the first save | session-save | 27 | 136 | 1,722 |
+| Load | opening | 25 | 433 | 6,955 |
+
+The harness makes its graph in memory, so its pages have no class facts and its
+first save works them out for every page. A session opened from disk has them, and
+its first save costs the same as the later ones. Adding many pages at once pays for
+the new pages in the same way.
+
+In the app, on T-PC (Fedora, release build):
+
+- `session_saving.scn`: several saves in a row, a second session and back, with all
+  five pages there. Then a sixth page is opened and the window is closed at once
+  with its own button. `graph.json` held all six.
+- `session_saving_reopen.scn` on the same folder: six pages, the last one in front,
+  and the other session as it was left.
 
 ## Laying out the interface, 2026-12-23
 
@@ -172,6 +233,10 @@ With the Overview open and nothing touched for 12 frames, four of the seven runs
 laid nothing out. In the other three the pages were still settling, and it was
 laid out 3, 6 and 8 times.
 
+Two steps are missing from this table: selecting another page beside the Roster, and
+with three panes open. The script asked for them while the Roster had the focus, and
+nothing was selected.
+
 ### The Overview drawn as one picture
 
 - The same script, map, machine and window. Release build of `2b3e3fc7` with the
@@ -188,6 +253,105 @@ laid out 3, 6 and 8 times.
 At rest nothing was laid out in any of the three. The accessibility tree took
 about 5 ms a frame with the Overview open, the same as with other panes. The other
 panes cost what they did in the table above.
+
+### Layouts kept between changes
+
+- The same map, machine and window. The script was corrected first: it fits the map
+  with `act id:view:fit`, drags it back to where it was, and clicks the map before it
+  selects a page beside the Roster.
+- "Before" is `1eace8d1`, "after" the same with this plan's changes to layout.
+- Four runs of each, in turns, load 4 to 8. Every run ended with `RESULT ok`.
+- Style and layout for one step, in milliseconds, in the fastest of the four.
+
+| Pane | Step | Layouts | Elements | Before | After |
+|---|---|---|---|---|---|
+| Map alone | select another page | 1 | 256 | 33.2 | 4.7 |
+| Map alone | resize the window | 2 | 256 | 41.1 | 23.1 |
+| Address bar | open | 1 | 248 | 31.1 | 3.6 |
+| Address bar | type a letter | 1 | 262 | 39.5 | 6.0 |
+| Address bar | move through suggestions | 1 | 262 | 32.0 | 3.4 |
+| Address bar | close | 1 | 256 | 31.6 | 4.9 |
+| Roster | open | 5 | 280 | 140.5 | 55.8 |
+| Roster | scroll rows | 1.2 | 294 | 37.4 | 8.5 |
+| Roster | select another page | 1 | 256 | 33.7 | 5.0 |
+| Roster | move the divider | 2 | 294 | 74.3 | 55.0 |
+| Roster | show Links | 2 | 357 | 53.0 | 44.0 |
+| Roster | show Table | 2 | 291 | 51.3 | 38.6 |
+| Roster | show Nodes | 1 | 294 | 33.7 | 33.6 |
+| Roster | close | 3 | 256 | 66.7 | 13.7 |
+| Inspect | open | 4 | 284 | 111.8 | 46.4 |
+| Inspect | select another page | 2 | 290 | 60.5 | 14.7 |
+| Inspect | close | 3 | 256 | 67.3 | 13.3 |
+| Overview | open | 3 | 107 | 45.1 | 26.9 |
+| Overview | select another page | 2 | 256 | 56.4 | 11.6 |
+| Overview | close | 2 | 14 | 25.6 | 6.7 |
+| Settings | open | 4 | 485 | 142.0 | 90.9 |
+| Settings | scroll | 0.2 | 485 | 8.8 | 0.5 |
+| Settings | select another page | 1 | 256 | 37.4 | 4.7 |
+| Settings | close | 3 | 256 | 75.5 | 18.6 |
+| Arrange | open | 4 | 1058 | 210.3 | 177.0 |
+| Arrange | select another page | 1 | 256 | 38.6 | 4.3 |
+| Arrange | close | 3 | 256 | 68.1 | 26.1 |
+| Memory | open | 4 | 256 | 77.9 | 16.8 |
+| Memory | select another page | 1 | 256 | 37.8 | 4.4 |
+| Memory | close | 3 | 256 | 66.9 | 9.0 |
+| Tabs | open | 2 | 264 | 56.5 | 7.6 |
+| Tabs | close | 2 | 256 | 58.5 | 6.8 |
+| Search | open | 1 | 248 | 35.1 | 4.9 |
+| Search | type a letter | 1 | 262 | 36.9 | 3.9 |
+| Search | close | 1 | 256 | 38.8 | 6.3 |
+| Three together | open | 13 | 548 | 435.7 | 253.7 |
+| Three together | resize the window | 3 | 488 | 125.8 | 93.4 |
+
+The accessibility tree took 3.3 to 8.5 ms a frame before and nothing after, because
+nothing read it. The paint list took 0.6 to 1.0 ms a frame in both. Moving the
+pointer laid nothing out in either.
+
+### Panes laid out once
+
+- The same script, map, machine and window. "Before" is `847faf39`, "after" the same
+  with panes that join the window's layout when they are created and fill their tiles
+  in percent.
+- Four runs of each, in turns, load 2 to 14. Every run ended with `RESULT ok`. The
+  numbers are from the fastest of the four, in milliseconds.
+- "Slowest frame" is all of the work the interface thread did for the longest frame of
+  the step. The columns before it count style and layout only, for the whole step.
+
+| Pane | Step | Layouts, before | After | Style and layout, before | After | Slowest frame, before | After |
+|---|---|---|---|---|---|---|---|
+| Roster | open | 5 | 4 | 52.3 | 36.6 | 111 | 64 |
+| Roster | move the divider | 2 | 2 | 43.0 | 40.1 | 54 | 56 |
+| Inspect | open | 4 | 3 | 40.3 | 26.8 | 118 | 61 |
+| Settings | open | 4 | 3 | 75.6 | 51.4 | 158 | 92 |
+| Arrange | open | 4 | 3 | 147.6 | 111.2 | 227 | 156 |
+| Memory | open | 4 | 3 | 12.0 | 11.8 | 57 | 35 |
+| Three together | open | 13 | 10 | 225.5 | 163.5 | 144 | 81 |
+| Three together | resize the window | 3 | 2 | 73.6 | 65.0 | 69 | 53 |
+
+The other steps have as many layouts as before and differ by no more than the runs
+do among themselves. `src/outer_frame/inline_pane_tests.rs` opens twelve kinds of
+pane and resizes each one twice, counts the layouts, and checks that the pane covers
+its tile.
+
+### What is under the pointer
+
+- One question to a pane, old search against new. Release build on the M4 iMac, load
+  about 20. Both gave the same answer at every point tried.
+
+| Elements | Before | After |
+|---|---|---|
+| 242 | 2.25 | 0.31 |
+| 1,002 | 46.7 | 1.27 |
+| 4,002 | 1,056 | 6.58 |
+
+### A screen reader that arrives late
+
+- T-PC, a desktop without a screen, a message bus and an accessibility bus of its
+  own, a map of 40 pages.
+- Until something listened, the tree was built 0 times in 340 updates. After
+  `org.a11y.Status` was switched on, every update built it.
+- A client of AT-SPI then listed 36 controls with the map alone, and 157 once
+  Settings had opened.
 
 ## Companion at 500 pages, 2026-12-23
 

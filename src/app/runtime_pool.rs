@@ -21,6 +21,7 @@ pub struct GraphRuntime {
     pub(crate) scene_transition: Option<cartography::canvas::physics_controls::ArrangementTransition>,
     pub(crate) physics_status: Option<String>,
     pub(crate) view: crate::scene_state::ViewState,
+    pub(crate) settled: Option<Settled>,
     origin: Option<crate::host_journal::RuntimeOrigin>,
     pub(crate) persistence:
         crate::session_persistence::SessionPersistence<pandect::graph_placement::PlacementProfile>,
@@ -84,3 +85,6 @@ mod graph_runtime_pool_physics;
 mod impl_deref_for_graph_runtime_pool;
 #[path = "runtime_pool/impl_deref_mut_for_graph_runtime.rs"]
 mod impl_deref_mut_for_graph_runtime;
+#[path = "runtime_pool/settled.rs"]
+mod settled;
+pub(crate) use settled::{Settled, pages_since};

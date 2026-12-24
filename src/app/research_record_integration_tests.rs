@@ -74,18 +74,7 @@ fn model_free_app_authors_saves_reopens_and_queries_a_sourced_property() {
     let runtime = app.graph_runtimes.get(graph_id).unwrap();
     runtime
         .persistence
-        .save_graph_with(
-            &directory,
-            runtime.canvas.graph(),
-            || pandect::save_node_facets(&directory, runtime.canvas.graph().facets()),
-            |placement| {
-                crate::session_graph_file::save_profiled(
-                    &graph_file,
-                    runtime.canvas.graph(),
-                    placement,
-                )
-            },
-        )
+        .save_graph(&directory, runtime.canvas.graph())
         .unwrap();
     let custody = trail_memory::custody_test_fixture::custody();
     let (actor, _) = trail_memory::spawn_trail_for_session(

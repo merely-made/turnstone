@@ -43,7 +43,10 @@ const THEME_MODE_OPTIONS: [(&str, &str); 5] = [
 const READER_COLORS: [(&str, &str); 2] = [("theme", "Theme"), ("warm", "Warm")];
 
 fn appearance_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
-    a.theme != b.theme || a.page_colors != b.page_colors || a.reader_colors != b.reader_colors
+    a.theme != b.theme
+        || a.page_colors != b.page_colors
+        || a.reader_colors != b.reader_colors
+        || a.gpu_map != b.gpu_map
 }
 
 const SHELLBAR_EDGE_OPTIONS: [(&str, &str); 4] = [
@@ -302,6 +305,19 @@ impl ApplicationSettingsProvider {
         }
     }
 
+    fn application_toggle_spec(id: &str, label: &str, on: bool) -> SettingSpec {
+        SettingSpec {
+            id: id.into(),
+            label: label.into(),
+            scope: SettingScope::Application,
+            movement: SettingMovement::LocalOnly,
+            mutability: SettingMutability::Live,
+            security: SettingSecurity::Ordinary,
+            control: SettingControl::Toggle,
+            value: SettingValue::Boolean(on),
+        }
+    }
+
     fn application_choice_spec(
         id: &str,
         label: &str,
@@ -355,16 +371,11 @@ impl SettingsProvider for ApplicationSettingsProvider {
         Self::check_reference(reference)?;
         let mut specs = self.theme_specs();
         specs.extend(vec![
-            SettingSpec {
-                id: "appearance.page_colors".into(),
-                label: "Theme colours on pages without their own".into(),
-                scope: SettingScope::Application,
-                movement: SettingMovement::LocalOnly,
-                mutability: SettingMutability::Live,
-                security: SettingSecurity::Ordinary,
-                control: SettingControl::Toggle,
-                value: SettingValue::Boolean(self.settings.page_colors),
-            },
+            Self::application_toggle_spec(
+                "appearance.page_colors",
+                "Theme colours on pages without their own",
+                self.settings.page_colors,
+            ),
             Self::application_choice_spec(
                 "appearance.reader_colors", "Reader colours",
                 match self.settings.reader_colors {
@@ -372,6 +383,11 @@ impl SettingsProvider for ApplicationSettingsProvider {
                     pandect::ReaderColors::Warm => "warm",
                 },
                 &READER_COLORS, SettingMovement::LocalOnly,
+            ),
+            Self::application_toggle_spec(
+                "appearance.gpu_map",
+                "Draw the map on the graphics card",
+                self.settings.gpu_map,
             ),
             SettingSpec {
                 id: "ui.zoom".into(),
@@ -394,16 +410,11 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 &SHELLBAR_EDGE_OPTIONS,
                 SettingMovement::LocalOnly,
             ),
-            SettingSpec {
-                id: "chrome.shellbar.visible".into(),
-                label: "Show shellbar".into(),
-                scope: SettingScope::Application,
-                movement: SettingMovement::LocalOnly,
-                mutability: SettingMutability::Live,
-                security: SettingSecurity::Ordinary,
-                control: SettingControl::Toggle,
-                value: SettingValue::Boolean(!self.settings.shellbar_hidden),
-            },
+            Self::application_toggle_spec(
+                "chrome.shellbar.visible",
+                "Show shellbar",
+                !self.settings.shellbar_hidden,
+            ),
             SettingSpec {
                 id: "behaviors.cascade_budget".into(),
                 label: "Behavior cascade rounds".into(),
@@ -447,6 +458,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         }
         match (setting_id, value) {
             ("appearance.page_colors", SettingValue::Boolean(on)) => candidate.page_colors = on,
+            ("appearance.gpu_map", SettingValue::Boolean(on)) => candidate.gpu_map = on,
             ("appearance.reader_colors", SettingValue::Text(value)) => {
                 candidate.reader_colors = match value.as_str() {
                     "theme" => pandect::ReaderColors::Theme,
@@ -547,7 +559,10 @@ impl SettingsProvider for ApplicationSettingsProvider {
                     message: format!("expected Text, got {other:?}"),
                 });
             },
-            ("chrome.shellbar.visible" | "appearance.page_colors", other) => {
+            (
+                "chrome.shellbar.visible" | "appearance.page_colors" | "appearance.gpu_map",
+                other,
+            ) => {
                 return Err(SettingsError::InvalidValue {
                     setting_id: setting_id.into(),
                     message: format!("expected Boolean, got {other:?}"),

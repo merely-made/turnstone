@@ -308,6 +308,15 @@ impl App {
             Action::ReloadCommandPack { id } => self.reload_command_pack(id),
             Action::UnloadCommandPack { id } => self.unload_command_pack(id),
             Action::ForgetCommandPack { path } => self.forget_command_pack(path),
+            Action::UpdateCommandPack { id } => self.change_pack(|packs| packs.accept_update(&id)),
+            Action::GoBackCommandPack { id } => self.change_pack(|packs| packs.go_back(&id)),
+            Action::CheckCommandPackUpdates => self.change_pack(|packs| {
+                packs.check_updates();
+                Ok(())
+            }),
+            Action::SetUpdatePolicy(policy) => {
+                self.change_pack(|packs| packs.set_update_policy(policy))
+            },
             Action::SetCommandPackLevel { id, dev } => self.set_command_pack_level(id, dev),
             Action::CopyLocalRendezvous => self.copy_local_rendezvous(),
             Action::SendPlaceMessage { channel, body } => {
@@ -378,6 +387,7 @@ impl App {
                 vec![Effect::Redraw]
             },
             Action::UninstallDenizen { member } => self.uninstall_denizen(member),
+            Action::GoBackDenizen { member } => self.go_back_denizen(member),
             Action::RunDenizen { member } => self.run_denizen(member),
             Action::WriteNote { url, body } => self.write_note(url, body),
             Action::RecoverSession(id) => self.recover_session(id),

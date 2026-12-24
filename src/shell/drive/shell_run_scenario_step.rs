@@ -221,6 +221,7 @@ impl Shell {
                 self.request_redraw();
             },
             Step::RecordGraphScene(name) => {
+                self.finish_session_saves();
                 let pane = self.app.scene_command_pane().ok_or("no graph owner pane")?;
                 let graph = self.app.graph_for_pane(pane).ok_or("graph absent")?;
                 let value = self
@@ -255,6 +256,7 @@ impl Shell {
                 .map_err(|e| e.to_string())?;
             },
             Step::RecordGraphFolds(name, expected) => {
+                self.finish_session_saves();
                 let pane = self.app.graph_command_pane().ok_or("no graph owner pane")?;
                 let graph = self.app.graph_for_pane(pane).ok_or("graph absent")?;
                 let value = self
@@ -419,7 +421,11 @@ impl Shell {
             },
             Step::Press(x, y) => self.deliver_press(*x, *y, MouseButton::Left),
             Step::Release(x, y) => self.deliver_release(*x, *y, MouseButton::Left),
-            Step::Move(x, y) => self.deliver_move(*x, *y),
+            Step::Move(x, y) => {
+                self.point_at(0, (*x, *y));
+                self.deliver_move(*x, *y);
+                self.deliver_hover(*x, *y);
+            },
             Step::Touch(id, phase, x, y, pressure) => {
                 self.deliver_touch_contact(*id, *phase, *x, *y, *pressure, None)
             },

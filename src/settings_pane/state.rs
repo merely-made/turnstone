@@ -56,8 +56,6 @@ pub(super) struct SettingsState {
     pub scroll_y: f64,
     pub status: String,
     pub reload_epoch: u64,
-    pub viewport_w: f32,
-    pub viewport_h: f32,
 }
 
 impl SettingsState {
@@ -127,8 +125,6 @@ impl SettingsState {
             scroll_y: 0.0,
             status,
             reload_epoch: 0,
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         super::source_sync::refresh_settings(&mut state);
         state
@@ -139,8 +135,6 @@ impl SettingsState {
         let live = self.live_settings.clone();
         let owner = live.replace_owner_for_test(provider);
         let mut next = Self::new(owner.provider_snapshot(), live, String::new());
-        next.viewport_w = self.viewport_w;
-        next.viewport_h = self.viewport_h;
         next.reload_epoch = self
             .reload_epoch
             .checked_add(1)

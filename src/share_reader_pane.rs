@@ -16,8 +16,6 @@ struct SharedKnotPaneState {
     snapshot: SharedKnotSnapshot,
     ticket: TextInput,
     local_status: String,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type SharedKnotPaneView = Box<dyn AnyView<SharedKnotPaneState, (), GenetCtx, GenetElement>>;
@@ -109,13 +107,7 @@ fn shared_knot_pane_view(state: &SharedKnotPaneState) -> SharedKnotPaneView {
             ),
         )
         .attr("class", "pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -145,8 +137,6 @@ impl SharedKnotPane {
             snapshot: SharedKnotSnapshot::default(),
             ticket: TextInput::new(String::new()),
             local_status: String::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = SharedKnotPaneRunner::new_at(
             dom.clone(),
@@ -167,14 +157,12 @@ impl SharedKnotPane {
         }
     }
 
-    pub fn sync(&mut self, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self) {
         self.runner.update(|state| {
             if let Some(service) = &state.service {
                 state.snapshot = service.snapshot();
                 state.local_status.clear();
             }
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 
@@ -213,6 +201,11 @@ impl SharedKnotPane {
     }
     pub(crate) fn blur_inline(&mut self) {
         self.runner.set_focus(None);
+    }
+    pub(crate) fn reveal_focus(&mut self) {
+        if let Some(node) = self.runner.focus() {
+            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+        }
     }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
@@ -276,7 +269,7 @@ mod tests {
         let mount = cambium::RetainedMount::new(dom.clone());
         dom.borrow_mut().append_child(document, mount.node());
         let mut pane = SharedKnotPane::new_in(Some(mount), None);
-        pane.sync(640.0, 480.0);
+        pane.sync();
         let layout = Rc::new(RefCell::new(crate::ui::RetainedLayout::new_at(Some(
             document,
         ))));

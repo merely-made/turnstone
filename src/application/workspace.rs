@@ -3,6 +3,7 @@ use crate::panes::{PaneMinimum, PaneMinimums};
 use incipit::application::Refusal;
 use platen::FormeLimits;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SourceView {
@@ -36,11 +37,29 @@ impl Default for OverviewLimits {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Saving {
+    pub busy_percent: usize,
+}
+
+impl Default for Saving {
+    fn default() -> Self {
+        Self { busy_percent: 20 }
+    }
+}
+
+impl Saving {
+    pub fn rest_after(&self, took: Duration) -> Duration {
+        took.mul_f64(100.0 / self.busy_percent as f64 - 1.0)
+    }
+}
+
 pub(super) struct Placement {
     limits: FormeLimits,
     minimums: PaneMinimums,
     source: SourceView,
     overview: OverviewLimits,
+    saving: Saving,
 }
 
 impl Placement {
@@ -49,6 +68,7 @@ impl Placement {
         let mut minimums = PaneMinimums::default();
         let mut source = SourceView::default();
         let mut overview = OverviewLimits::default();
+        let mut saving = Saving::default();
         for (name, value) in settings {
             let bad = || Refusal::Invalid(format!("workspace setting {name}={value}"));
             let limit = match name.as_str() {
@@ -59,6 +79,7 @@ impl Placement {
                 "source.coloured_kib" => &mut source.coloured_kib,
                 "overview.buttons" => &mut overview.buttons,
                 "overview.links" => &mut overview.links,
+                "saving.busy_percent" => &mut saving.busy_percent,
                 "source.wrap" => {
                     source.wrap = value.parse().map_err(|_| bad())?;
                     continue;
@@ -80,11 +101,18 @@ impl Placement {
             }
         }
         limits.validate_config().map_err(Refusal::Invalid)?;
+        let Saving { busy_percent } = saving;
+        if busy_percent > 100 {
+            return Err(Refusal::Invalid(format!(
+                "workspace setting saving.busy_percent={busy_percent}"
+            )));
+        }
         Ok(Self {
             limits,
             minimums,
             source,
             overview,
+            saving,
         })
     }
 
@@ -112,6 +140,8 @@ impl Placement {
         text.push_str(&format!(
             "; Overview: {buttons} page buttons, {links} links drawn"
         ));
+        let Saving { busy_percent } = self.saving;
+        text.push_str(&format!("; saving: at most {busy_percent}% of the time"));
         text
     }
 }
@@ -127,6 +157,10 @@ impl Application {
 
     pub fn overview_limits(&self) -> OverviewLimits {
         self.activation.placement.overview
+    }
+
+    pub fn saving(&self) -> Saving {
+        self.activation.placement.saving
     }
 
     pub(crate) fn authored_minimums(&self) -> &PaneMinimums {
@@ -199,6 +233,7 @@ mod tests {
         assert_eq!(stock.forme_limits(), FormeLimits::default());
         assert_eq!(stock.source_view(), SourceView::default());
         assert_eq!(stock.overview_limits(), OverviewLimits::default());
+        assert_eq!(stock.saving(), Saving::default());
     }
 
     #[test]
@@ -213,6 +248,15 @@ mod tests {
             links: 300,
         };
         assert_eq!(app.overview_limits(), limits);
+    }
+
+    #[test]
+    fn how_busy_saving_may_be_belongs_to_the_selected_project() {
+        let took = Duration::from_millis(100);
+        for (percent, rest) in [("20", 400), ("50", 100), ("100", 0)] {
+            let app = with(&format!(r#""saving.busy_percent" = "{percent}""#)).unwrap();
+            assert_eq!(app.saving().rest_after(took).as_millis(), rest);
+        }
     }
 
     #[test]
@@ -246,6 +290,8 @@ mod tests {
             r#""source.wrap" = "sometimes""#,
             r#""overview.buttons" = "0""#,
             r#""overview.links" = "all""#,
+            r#""saving.busy_percent" = "0""#,
+            r#""saving.busy_percent" = "101""#,
         ] {
             assert!(with(value).is_err(), "{value}");
         }

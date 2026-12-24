@@ -150,20 +150,7 @@ fn reconciled_note_is_live_even_when_helper_ack_commits_then_errors() {
             let writer =
                 crate::session_persistence::SessionPersistence::writable(path.into(), None)
                     .unwrap();
-            writer
-                .save_graph_with(
-                    path,
-                    &saved,
-                    || pandect::save_node_facets(path, saved.facets()),
-                    |placement| {
-                        crate::session_graph_file::save_profiled(
-                            &path.join("graph.json"),
-                            &saved,
-                            placement,
-                        )
-                    },
-                )
-                .unwrap();
+            writer.save_graph(path, &saved).unwrap();
         }
         let recovered = crate::session::try_load_session_graph(path)
             .unwrap()

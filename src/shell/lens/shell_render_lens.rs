@@ -100,7 +100,7 @@ impl Shell {
                         continue;
                     }
                     let content = self.lens_pane_content(ordinal, pid);
-                    let scene = self.pane_scene_by_kind(pid, content.as_ref(), rw, rh);
+                    let scene = self.pane_scene_by_kind(pid, content.as_ref(), rw, rh, None);
                     (scene, wgpu::Color::TRANSPARENT)
                 },
                 crate::surface::SurfaceKind::Content(node) => {
@@ -206,6 +206,7 @@ impl Shell {
                     (slot, lw as f32, lh as f32),
                 ],
             );
+            self.chrome.show_focus(self.focus_from_keys);
             let scene = self.chrome.scene(slot, lw, lh);
             #[cfg(windows)]
             if let Some((bridge, window)) = self.caption_bridges.get(&id) {

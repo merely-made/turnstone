@@ -1,13 +1,11 @@
 use std::{collections::HashMap, hash::Hash};
 
 use genet_livery::{
-    Device, InteractionStates, LiveryLayout, LiveryPaintList, StylePlane, StyleSet, TextSystem,
-    emit_paint_list_with_text_system_scrolled_with_images, layout_with_text_system, resolve_styles,
+    LiveryLayout, LiveryPaintList, StylePlane,
+    emit_paint_list_with_text_system_scrolled_with_images,
 };
 use genet_scripted_dom::{NodeId as DomNodeId, ScriptedDom};
-use layout_dom_api::{
-    AttributeView, LayoutDom, LayoutDomMut, LocalName, Namespace, NodeKind, QualName,
-};
+use layout_dom_api::{LayoutDom, LayoutDomMut, LocalName, Namespace, NodeKind, QualName};
 use cartography::canvas::Canvas;
 use paint_list_api::{DeviceIntSize, PaintCmd, PaintList};
 use paint_list_render::{CompositeLayer, composite_paint_layers};
@@ -41,13 +39,6 @@ pub struct PaneScroll {
     fade: cambium_winit::ScrollbarFade<()>,
 }
 
-struct LiverySnapshot<Id> {
-    styles: StylePlane<Id>,
-    fragments: LiveryLayout<Id>,
-    text: TextSystem,
-    content_extent: (f32, f32),
-}
-
 type NodeRect = (f32, f32, f32, f32);
 
 pub(crate) type InlineLayoutHandle = std::rc::Rc<std::cell::RefCell<RetainedLayout>>;
@@ -56,16 +47,17 @@ pub struct RetainedLayout {
     native_sources: HashMap<u64, Vec<PaintCmd>>,
     native_paint: Option<NativePaintMemo>,
     focus_highlight: Option<DomNodeId>,
+    focus_ring: Option<DomNodeId>,
     inline_scroll_root: Option<DomNodeId>,
     inline_bar: Option<DomNodeId>,
     root: Option<DomNodeId>,
-    mutation_cursor: u64,
+    changes: Changes,
+    pointer: Pointer,
     inline: Option<(std::rc::Weak<std::cell::RefCell<RetainedLayout>>, DomNodeId)>,
-    snapshot: Option<LiverySnapshot<DomNodeId>>,
+    snapshot: Option<LiverySnapshot>,
     size: (u32, u32),
     scale: f32,
     laid_at: f32,
-    sheet: String,
     rebuilds: u32,
     viewport_scroll: (f32, f32),
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
@@ -97,20 +89,16 @@ struct ProjectionKey {
     element_scroll: Vec<(u64, u32, u32)>,
 }
 
-struct SubtreeView<'a, D: LayoutDom> {
-    dom: &'a D,
-    root: D::NodeId,
-}
-
 pub struct RetainedSubtreeLayout {
-    snapshot: Option<LiverySnapshot<DomNodeId>>,
+    snapshot: Option<LiverySnapshot>,
+    changes: Changes,
+    pointer: Pointer,
     size: (u32, u32),
     scale: f32,
     laid_at: f32,
-    sheet: String,
-    dirty: bool,
     rebuilds: u32,
-    mutation_cursor: u64,
+    #[cfg(test)]
+    starts: u32,
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
     focus_ring: Option<DomNodeId>,
 }
@@ -144,6 +132,10 @@ mod scroll_tests;
 #[cfg(test)]
 #[path = "ui/retained_layout_tests.rs"]
 mod retained_layout_tests;
+
+#[cfg(test)]
+#[path = "ui/pointer_tests.rs"]
+mod pointer_tests;
 
 #[cfg(test)]
 #[path = "ui/contributed_projection_tests.rs"]
@@ -228,9 +220,17 @@ use walk_dom::walk_dom;
 #[path = "ui/content_extent.rs"]
 mod content_extent;
 use content_extent::content_extent;
-#[path = "ui/build_livery_snapshot.rs"]
-mod build_livery_snapshot;
-use build_livery_snapshot::build_livery_snapshot;
+#[path = "ui/changes.rs"]
+mod changes;
+use changes::Changes;
+#[path = "ui/pointer.rs"]
+mod pointer;
+use pointer::Pointer;
+#[path = "ui/livery_snapshot.rs"]
+mod livery_snapshot;
+#[cfg(test)]
+pub(crate) use livery_snapshot::count_layouts;
+use livery_snapshot::{LiverySnapshot, Refresh};
 #[path = "ui/paint_snapshot.rs"]
 mod paint_snapshot;
 #[cfg(test)]
@@ -253,7 +253,7 @@ mod intersect_rect;
 use intersect_rect::intersect_rect;
 #[path = "ui/snapshot_visible_rect.rs"]
 mod snapshot_visible_rect;
-use snapshot_visible_rect::snapshot_visible_rect;
+use snapshot_visible_rect::{clipped_view, snapshot_visible_rect};
 #[path = "ui/snapshot_hit_test.rs"]
 mod snapshot_hit_test;
 use snapshot_hit_test::snapshot_hit_test;
@@ -313,8 +313,6 @@ pub(crate) use node_rect::node_rect;
 mod hit_test;
 #[cfg(test)]
 pub(crate) use hit_test::hit_test;
-#[path = "ui/impl_d_layout_dom_layout.rs"]
-mod impl_d_layout_dom_layout;
 #[path = "ui/impl_default_for_retained_subtree_layout.rs"]
 mod impl_default_for_retained_subtree_layout;
 #[path = "ui/retained_subtree_layout_selector_point.rs"]
@@ -322,8 +320,6 @@ mod retained_subtree_layout_selector_point;
 #[cfg(test)]
 #[path = "ui/subtree_node_rect.rs"]
 mod subtree_node_rect;
-#[path = "ui/subtree_view_a_d_new.rs"]
-mod subtree_view_a_d_new;
 #[cfg(test)]
 pub(crate) use subtree_node_rect::subtree_node_rect;
 #[path = "ui/custom_leaf_key.rs"]

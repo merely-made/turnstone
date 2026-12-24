@@ -199,12 +199,17 @@ with theme link, quote and code colours, or **Warm** for Reader’s fixed light
 and dark colours. Changes apply to open tiles. Gemini and Gopher keep their
 site colours.
 
+**Draw the map on the graphics card** is on, and keeps large maps quick. Turn it
+off if the map looks wrong on your computer: the change shows at once. A graphics
+card that cannot draw the map this way uses the other way by itself.
+
 Environment variables:
 
 | Variable | Sets |
 | --- | --- |
 | `TURNSTONE_SCENARIO`, `TURNSTONE_ROOT`, `TURNSTONE_CAPTURE_DIR` | A scenario file to self-drive, the root it runs in (use a fresh one), and where its captures land |
 | `TURNSTONE_GENET_ENGINE` | `bole` or `vano`: the default for pages whose viewer is Auto |
+| `TURNSTONE_GPU_NODES` | `off` keeps the map off the graphics card for one run, whatever the setting says |
 | `TURNSTONE_CLICK_SLOP_PX` | How far a press may move before it becomes a drag (default `4`) |
 | `TURNSTONE_ONTOLOGY_DIR` | A directory holding your `lens.toml` and vocabulary packs |
 | `TURNSTONE_CATALOGUE_LIFETIME_MS` | How long a site advertisement lives (default ten minutes, at most one hour) |

@@ -967,7 +967,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/session/default_turnstone_root.rs`
 - `src/session/encode_rgba_png.rs`
 - `src/session/flat_layout_refusal.rs`
-- `src/session/gc_orphan_image_blobs.rs`
 - `src/session/images_dir.rs`
 - `src/session/impl_from_place_binding_error_for.rs`
 - `src/session/impl_from_serde_json_error_for.rs`
@@ -1008,6 +1007,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/session/try_load_session_graph.rs`
 - `src/session/try_load_session_graph_locked.rs`
 - `src/session/try_save_image_blob.rs`
+- `src/session/unused_images.rs`
 - `src/session/update_place_binding.rs`
 - `src/session/view_intent_path.rs`
 - `src/session_graph_file.rs`
@@ -1440,7 +1440,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/trail_memory/kept_validation/shapes.rs`
 - `src/trail_memory/kept_validation/tests.rs`
 - `src/trail_memory/kept_validation/tests/cross_script.rs`
-- `src/trail_memory/kept_validation/tests/html_manifest.rs`
 - `src/trail_memory/kept_validation/tests/inference.rs`
 - `src/trail_memory/linked_query.rs`
 - `src/trail_memory/linked_query/resident.rs`
@@ -1498,7 +1497,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/accumulated_translation.rs`
 - `src/ui/ancestor_scroll.rs`
 - `src/ui/append_scrollbars.rs`
-- `src/ui/build_livery_snapshot.rs`
 - `src/ui/cambium_sheet.rs`
 - `src/ui/cambium_shell_sheet.rs`
 - `src/ui/card_bottom_margin.rs`
@@ -1521,7 +1519,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/hit_test.rs`
 - `src/ui/hit_test_scrolled.rs`
 - `src/ui/ime_cursor_area_at.rs`
-- `src/ui/impl_d_layout_dom_layout.rs`
 - `src/ui/impl_default_for_pane_scroll.rs`
 - `src/ui/impl_default_for_retained_layout.rs`
 - `src/ui/impl_default_for_retained_subtree_layout.rs`
@@ -1529,6 +1526,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/impl_std_fmt_debug_for_omnibar.rs`
 - `src/ui/intersect_rect.rs`
 - `src/ui/livery_paint_list.rs`
+- `src/ui/livery_snapshot.rs`
 - `src/ui/logical_size.rs`
 - `src/ui/max_node_matches.rs`
 - `src/ui/micron_form_prompt.rs`
@@ -1569,7 +1567,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/ui/snapshot_node_rect.rs`
 - `src/ui/snapshot_visible_rect.rs`
 - `src/ui/subtree_node_rect.rs`
-- `src/ui/subtree_view_a_d_new.rs`
 - `src/ui/suggestion.rs`
 - `src/ui/tests.rs`
 - `src/ui/themed_sheet.rs`

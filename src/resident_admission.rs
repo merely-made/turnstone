@@ -2,10 +2,13 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use command_packs::Release;
 use proofs::{Hash, HashFn};
 use servitor::Subject;
 use servitor::resident::{BodyRevision, Lifecycle, ResidentBinding, ResidentId};
 use uuid::Uuid;
+
+use crate::denizen::Previous;
 
 const VERSION: u32 = 1;
 
@@ -18,6 +21,11 @@ pub struct ResidentAdmissions {
 pub struct ResidentRecord {
     pub binding: ResidentBinding,
     pub skipped: u64,
+    /// Who signed the body the person let in.
+    pub release: Option<Release>,
+    /// What it asked for then.
+    pub asks: Vec<String>,
+    pub previous: Option<Previous>,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -37,6 +45,12 @@ struct DiskResident {
     generation: u64,
     lifecycle: String,
     skipped: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    release: Option<Release>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    asks: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    previous: Option<Previous>,
 }
 
 pub fn path(session_dir: &Path) -> PathBuf {
@@ -117,6 +131,9 @@ pub fn load(session_dir: &Path) -> Result<ResidentAdmissions, String> {
                 ResidentRecord {
                     binding,
                     skipped: item.skipped,
+                    release: item.release,
+                    asks: item.asks,
+                    previous: item.previous,
                 },
             )
             .is_some()
@@ -147,6 +164,9 @@ pub fn save(session_dir: &Path, state: &ResidentAdmissions) -> Result<(), String
                 }
                 .into(),
                 skipped: record.skipped,
+                release: record.release.clone(),
+                asks: record.asks.clone(),
+                previous: record.previous.clone(),
             })
             .collect(),
     };
@@ -192,6 +212,9 @@ impl ResidentAdmissions {
                 lifecycle: Lifecycle::Active,
             },
             skipped: 0,
+            release: None,
+            asks: Vec::new(),
+            previous: None,
         }
     }
 
@@ -205,6 +228,9 @@ impl ResidentAdmissions {
                 lifecycle: Lifecycle::Revoked,
             },
             skipped: 0,
+            release: None,
+            asks: Vec::new(),
+            previous: None,
         }
     }
 }

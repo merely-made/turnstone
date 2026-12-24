@@ -175,7 +175,7 @@ pub fn ring_of(action: &Action) -> Ring {
         WriteNote { .. } | EditRelationship(_) => Ring::Author,
 
         InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
-        | UninstallDenizen { .. } | RunDenizen { .. }
+        | UninstallDenizen { .. } | GoBackDenizen { .. } | RunDenizen { .. }
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)
         | ContentNavigationCommitted { .. } | ContentTitleChanged { .. }
         | ComposeFocusedSmolwebSubmission
@@ -250,6 +250,10 @@ pub fn ring_of(action: &Action) -> Ring {
         | ReloadCommandPack { .. }
         | UnloadCommandPack { .. }
         | ForgetCommandPack { .. }
+        | UpdateCommandPack { .. }
+        | GoBackCommandPack { .. }
+        | CheckCommandPackUpdates
+        | SetUpdatePolicy(_)
         | SetCommandPackLevel { .. }
         | CopyLocalRendezvous
         | CopyText(_)

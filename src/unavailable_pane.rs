@@ -17,12 +17,9 @@ impl<S> UnavailablePane<S> {
             marker: PhantomData,
         }
     }
-    pub fn sync(&mut self, w: f32, h: f32) {
-        self.pane.sync(
-            "Private sharing requires a build with the peers feature.".into(),
-            w as u32,
-            h as u32,
-        );
+    pub fn sync(&mut self) {
+        self.pane
+            .sync("Private sharing requires a build with the peers feature.".into());
     }
     pub fn scene(&mut self, w: u32, h: u32, scale: f32) -> netrender::Scene {
         self.pane.scene(w, h, scale)
@@ -44,6 +41,9 @@ impl<S> UnavailablePane<S> {
     }
     pub fn blur_inline(&mut self) {
         self.pane.blur_inline()
+    }
+    pub fn reveal_focus(&mut self) {
+        self.pane.reveal_focus()
     }
     pub fn inline_accepts_text(&self) -> bool {
         false
@@ -80,7 +80,7 @@ mod tests {
         let mount = cambium::RetainedMount::new(dom);
         let node = mount.node();
         let mut pane = crate::publish_pane::PublishPane::new_in(Some(mount.clone()), None);
-        pane.sync(320.0, 200.0);
+        pane.sync();
         let _ = pane.scene(320, 200, 1.0);
         assert_eq!(pane.inline_mount().unwrap().node(), node);
         assert!(!pane.inline_accepts_text());

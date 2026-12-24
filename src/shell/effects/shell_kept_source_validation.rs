@@ -233,7 +233,7 @@ impl Shell {
             report
                 .blocks
                 .iter()
-                .find(|block| block.document_order == target.order)
+                .find(|block| block.place.order == target.order)
                 .map(|block| (target.source.clone(), report.origin.clone(), block.clone()))
         };
         let historical = report
@@ -245,15 +245,7 @@ impl Shell {
             }
             let (source, origin, block) =
                 block_evidence.ok_or("The supporting source block is unavailable.")?;
-            let order = block.document_order;
-            self.reveal_structured_source(
-                &source,
-                &origin,
-                &source.capture_hash,
-                std::slice::from_ref(&block),
-                order,
-                historical,
-            )
+            self.reveal_structured_source(&source, &origin, &source.capture_hash, block, historical)
         });
         if let Some(view) = self.renderers.gloss.get_mut(&pane) {
             view.record_evidence_open(target.order, result);

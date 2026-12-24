@@ -31,14 +31,7 @@ fn model_free_failed_save_keeps_pending_and_restores_exact_binding_without_losin
     )
     .unwrap();
     let graph_file = directory.join(pandect::session_graph_store::GRAPH_FILE);
-    persistence
-        .save_graph_with(
-            &directory,
-            &graph,
-            || Ok(()),
-            |placement| crate::session_graph_file::save_profiled(&graph_file, &graph, placement),
-        )
-        .unwrap();
+    persistence.save_graph(&directory, &graph).unwrap();
     let definition = PropertyDefinitionV1 {
         id: "fixture.departure".into(),
         revision: "1".into(),
@@ -94,13 +87,11 @@ fn model_free_failed_save_keeps_pending_and_restores_exact_binding_without_losin
         &assertion,
     )
     .unwrap();
-    let failed = persistence.save_graph_with(
-        &directory,
-        &graph,
-        || Err(std::io::Error::other("fixture save failure")),
-        |_| Ok(()),
+    let blocked = crate::session_persistence::BlockedReplacement::new(
+        &pandect::node_facets_path(&directory),
     );
-    assert!(failed.is_err());
+    assert!(persistence.save_graph(&directory, &graph).is_err());
+    blocked.restore();
     assert!(
         matches!(inventory(&mut store, &sealer, session, 100, 1_000_000).unwrap().as_slice(), [RecoveryItem::Property(receipt)] if !receipt.saved && receipt.statement_id.as_deref() == Some(binding.statement_id.as_str()))
     );
@@ -152,14 +143,7 @@ fn model_free_failed_save_keeps_pending_and_restores_exact_binding_without_losin
     )
     .unwrap();
     assert!(owner::bindings(&reopened, false).unwrap().contains(&other));
-    persistence
-        .save_graph_with(
-            &directory,
-            &reopened,
-            || Ok(()),
-            |placement| crate::session_graph_file::save_profiled(&graph_file, &reopened, placement),
-        )
-        .unwrap();
+    persistence.save_graph(&directory, &reopened).unwrap();
     let mut store = open_bounded(&sealed);
     acknowledge(
         &mut store,

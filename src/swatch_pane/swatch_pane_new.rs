@@ -104,6 +104,15 @@ impl SwatchPane {
         self.runner.set_focus(None);
     }
 
+    pub(crate) fn reveal_focus(&mut self) {
+        let dom = self.dom.borrow();
+        if let (Some(sections), Some(node)) =
+            (self.inspection_scroll_root(&dom), self.runner.focus())
+        {
+            self.layout.reveal_in(&dom, sections, node);
+        }
+    }
+
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())
@@ -162,22 +171,20 @@ impl SwatchPane {
             && self.layout.scroll_element(&dom, owner, dy)
     }
 
-    pub(crate) fn reveal_section(&mut self, section: &str) -> bool {
+    pub(crate) fn reveal_section(&mut self, section: &str) -> Option<bool> {
         let dom = self.dom.borrow();
         let sections = dom.all_with_class(self.root(&dom), SECTIONS_CLASS);
-        let Some(owner) = sections.into_iter().next() else {
-            return false;
-        };
+        let owner = sections.into_iter().next()?;
         let namespace = layout_dom_api::Namespace::default();
         let key = "data-section".into();
         let mut pending = vec![owner];
         while let Some(node) = pending.pop() {
             if dom.attribute(node, &namespace, &key) == Some(section) {
-                return self.layout.scroll_element_to(&dom, owner, node);
+                return Some(self.layout.scroll_element_to(&dom, owner, node));
             }
             pending.extend(dom.dom_children(node));
         }
-        false
+        None
     }
 
     pub fn set_sections(&mut self, sections: Vec<crate::sections::SectionProvider>) {

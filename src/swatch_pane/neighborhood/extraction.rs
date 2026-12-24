@@ -2,133 +2,29 @@ use std::collections::BTreeSet;
 
 use genet_static_dom::{StaticDocument, StaticNodeKind};
 use graphshell_host::link_inspection::{ObservationLocator, ObservationSource, OccurrenceText};
-use mere::{ContextCache, acquire::page_claims};
+use graphshell_host::page_markup::PageTree;
+use mere::ContextCache;
+use mere::acquire::markup::{ReadOptions, read};
+use mere::acquire::page_claims::{PageClaims, Syntax};
 use oxrdf::{NamedOrBlankNode, Term};
 use url::Url;
 
 use super::{Claim, MAX_CLAIMS, MAX_HTML_BYTES, Page};
 use crate::content::FetchedDocument;
+use crate::swatch_pane::validation::place_name;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum JsonLdScriptSelection {
-    First,
-    All,
-    Targeted(String),
-}
-
-impl JsonLdScriptSelection {
-    pub(in crate::swatch_pane) fn matches(&self, index: usize, id: Option<&str>) -> bool {
-        match self {
-            Self::First => index == 0,
-            Self::All => true,
-            Self::Targeted(target) => id == Some(target.as_str()),
-        }
-    }
-
-    pub(crate) fn for_html_options(
-        target_fragment: Option<&str>,
-        extract_all_scripts: bool,
-    ) -> Self {
-        if let Some(fragment) = target_fragment {
-            Self::Targeted(crate::download::percent_decode(fragment))
-        } else if extract_all_scripts {
-            Self::All
-        } else {
-            Self::First
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum JsonLdScriptSelectionError {
-    NoMatchingScript,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum JsonLdProcessingStrictness {
-    PreserveDiagnostics,
-    Strict,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum JsonLdHtmlError {
-    NoMatchingScript,
-    InvalidScriptElement { order: u64 },
-    Processing { order: u64, message: String },
-}
-
-pub(crate) struct JsonLdHtmlResult {
-    pub blocks: Vec<gather::EmbeddedJsonLdBlock>,
-    pub claims: page_claims::PageClaims,
-}
-
-pub(crate) fn extract_json_ld_blocks(
+/// What a page states in its scripts and in the attributes of its elements.
+pub(crate) fn read_statements(
     document: &StaticDocument,
-    selection: &JsonLdScriptSelection,
-) -> Result<Vec<gather::EmbeddedJsonLdBlock>, JsonLdScriptSelectionError> {
-    let blocks = gather::extract_json_ld_blocks(document);
-    if matches!(selection, JsonLdScriptSelection::All) {
-        return Ok(blocks);
-    }
-    blocks
-        .into_iter()
-        .enumerate()
-        .find(|(index, block)| selection.matches(*index, block.element_id.as_deref()))
-        .map(|(_, block)| vec![block])
-        .ok_or(JsonLdScriptSelectionError::NoMatchingScript)
-}
-
-pub(crate) fn process_html_json_ld(
-    document: &StaticDocument,
-    base: &Url,
-    selection: &JsonLdScriptSelection,
-    strictness: JsonLdProcessingStrictness,
-) -> Result<JsonLdHtmlResult, JsonLdHtmlError> {
-    let blocks = extract_json_ld_blocks(document, selection)
-        .map_err(|_| JsonLdHtmlError::NoMatchingScript)?;
-    if strictness == JsonLdProcessingStrictness::Strict {
-        if let Some(block) = blocks
-            .iter()
-            .find(|block| matches!(block.parse, gather::JsonLdParseStatus::InvalidJson))
-        {
-            return Err(JsonLdHtmlError::InvalidScriptElement {
-                order: block.document_order,
-            });
-        }
-    }
-    let claims = if strictness == JsonLdProcessingStrictness::Strict
-        && matches!(selection, JsonLdScriptSelection::All)
-    {
-        let mut values = Vec::new();
-        for block in &blocks {
-            let value = serde_json::from_str::<serde_json::Value>(&block.dom_text)
-                .expect("Fleece marked each selected JSON script as valid JSON");
-            if let serde_json::Value::Array(items) = value {
-                values.extend(items);
-            } else {
-                values.push(value);
-            }
-        }
-        let combined = serde_json::to_string(&values)
-            .expect("valid JSON values serialize as one JSON-LD array");
-        let order = blocks.first().map_or(0, |block| block.document_order);
-        page_claims::interpret(
-            &ContextCache::full(),
-            base.as_str(),
-            std::iter::once((order, combined.as_str())),
-        )
-    } else {
-        interpret_blocks(&blocks, base)
-    };
-    if strictness == JsonLdProcessingStrictness::Strict
-        && let Some(diagnostic) = claims.diagnostics.first()
-    {
-        return Err(JsonLdHtmlError::Processing {
-            order: diagnostic.order,
-            message: diagnostic.message.clone(),
-        });
-    }
-    Ok(JsonLdHtmlResult { blocks, claims })
+    address: &Url,
+    options: &ReadOptions,
+) -> PageClaims {
+    read(
+        &PageTree(document),
+        address.as_str(),
+        &ContextCache::full(),
+        options,
+    )
 }
 
 pub(crate) fn document_base(document: &StaticDocument, address: &Url) -> Url {
@@ -174,26 +70,22 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
     let dom = StaticDocument::parse(&document.body);
     let base = document_base(&dom, &address);
     page.label = gather::extract_title(&dom);
-    let extracted = process_html_json_ld(
-        &dom,
-        &base,
-        &JsonLdScriptSelection::All,
-        JsonLdProcessingStrictness::PreserveDiagnostics,
-    )
-    .expect("all-script selection accepts an empty document");
-    let blocks = &extracted.blocks;
-    page.scripts = blocks.iter().map(|block| {
-        super::super::signature::Script {
+    let scripts = gather::extract_json_ld_blocks(&dom);
+    page.scripts = scripts
+        .iter()
+        .map(|block| super::super::signature::Script {
             order: block.document_order,
-            label: block.element_id.clone().filter(|id| !id.is_empty())
-                .unwrap_or_else(|| format!("JSON-LD block {}", block.document_order + 1)),
-        }
-    }).collect();
-    let max_links = if blocks.is_empty() {
-        MAX_CLAIMS
-    } else {
-        MAX_CLAIMS / 2
-    };
+            label: block
+                .element_id
+                .clone()
+                .filter(|id| !id.is_empty())
+                .unwrap_or_else(|| place_name([Syntax::JsonLd], block.document_order)),
+        })
+        .collect();
+    let structured = read_statements(&dom, &address, &ReadOptions::default());
+    let statements = statement_claims(&page.address, hash, &structured);
+    // Links leave room for the statements, up to half.
+    let max_links = MAX_CLAIMS - statements.len().min(MAX_CLAIMS / 2);
     for occurrence in gather::extract_link_occurrences(&dom) {
         if page.claims.len() == max_links {
             page.partial = true;
@@ -207,77 +99,54 @@ pub(super) fn extract(document: &FetchedDocument, hash: &str) -> Page {
             ObservationSource::Response,
         ));
     }
-    page.data = Some(super::super::data_navigation::Document::new(base, extracted.blocks));
-    let structured = extracted.claims;
-    page.partial |= !structured.diagnostics.is_empty();
-    project_structured_claims(&mut page, hash, &structured);
+    page.data = Some(super::super::data_navigation::Document::new(base, scripts));
+    let room = MAX_CLAIMS - page.claims.len();
+    page.partial |= !structured.diagnostics.is_empty() || statements.len() > room;
+    page.claims.extend(statements.into_iter().take(room));
     page.structured = Some(structured);
     page
 }
 
-pub(crate) fn interpret_blocks(
-    blocks: &[gather::EmbeddedJsonLdBlock],
-    base: &Url,
-) -> page_claims::PageClaims {
-    page_claims::interpret(
-        &ContextCache::full(),
-        base.as_str(),
-        blocks
-            .iter()
-            .map(|block| (block.document_order, block.dom_text.as_str())),
-    )
-}
-
-fn project_structured_claims(page: &mut Page, hash: &str, structured: &page_claims::PageClaims) {
+/// The statements that connect two resources. If there are too many, the list ends soon after
+/// `MAX_CLAIMS`.
+fn statement_claims(page: &str, hash: &str, structured: &PageClaims) -> Vec<Claim> {
+    let mut claims = Vec::new();
+    let mut subjects = BTreeSet::new();
     for block in &structured.blocks {
-        if page.claims.len() == MAX_CLAIMS {
-            page.partial = true;
-            break;
-        }
-        let mut subjects = BTreeSet::new();
+        // Each script shows its subjects. Of a page's elements, the first one with a subject does.
+        let script = (block.syntax == Syntax::JsonLd).then_some(block.order);
+        let claim = |from: &str, to: &str, predicate: &str, named_graph| Claim {
+            from: from.into(),
+            to: to.into(),
+            predicate: predicate.into(),
+            source: page.into(),
+            capture: hash.into(),
+            acquisition: ObservationSource::Response,
+            locator: ObservationLocator::Statement {
+                syntax: block.syntax,
+                order: block.order,
+                named_graph,
+            },
+        };
         for quad in &block.quads {
             let (NamedOrBlankNode::NamedNode(from), Term::NamedNode(to)) =
                 (&quad.subject, &quad.object)
             else {
                 continue;
             };
-            if page.claims.len() == MAX_CLAIMS {
-                page.partial = true;
-                break;
+            let (from, to) = (from.as_str(), to.as_str());
+            if from != page && subjects.insert((block.syntax, script, from)) {
+                claims.push(claim(page, from, "Contains statements about", None));
             }
-            if from.as_str() != page.address && subjects.insert(from.as_str().to_owned()) {
-                page.claims.push(Claim {
-                    from: page.address.clone(),
-                    to: from.as_str().into(),
-                    predicate: "Contains statements about".into(),
-                    source: page.address.clone(),
-                    capture: hash.into(),
-                    acquisition: ObservationSource::Response,
-                    locator: ObservationLocator::JsonLd {
-                        order: block.order,
-                        named_graph: None,
-                    },
-                });
+            let named_graph =
+                (!quad.graph_name.is_default_graph()).then(|| quad.graph_name.to_string());
+            claims.push(claim(from, to, quad.predicate.as_str(), named_graph));
+            if claims.len() > MAX_CLAIMS {
+                return claims;
             }
-            if page.claims.len() == MAX_CLAIMS {
-                page.partial = true;
-                break;
-            }
-            page.claims.push(Claim {
-                from: from.as_str().into(),
-                to: to.as_str().into(),
-                predicate: quad.predicate.as_str().into(),
-                source: page.address.clone(),
-                capture: hash.into(),
-                acquisition: ObservationSource::Response,
-                locator: ObservationLocator::JsonLd {
-                    order: block.order,
-                    named_graph: (!quad.graph_name.is_default_graph())
-                        .then(|| quad.graph_name.to_string()),
-                },
-            });
         }
     }
+    claims
 }
 
 pub(super) fn link_claim(

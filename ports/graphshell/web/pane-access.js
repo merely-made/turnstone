@@ -6,7 +6,14 @@ const attributes = ["role", "aria-label", "aria-description", "aria-selected", "
 function project(element) {
   const attrs = Object.fromEntries(attributes
     .filter(name => element.hasAttribute(name)).map(name => [name, element.getAttribute(name)]));
-  const text = element.firstChild?.nodeType === 3 ? element.firstChild.textContent : "";
+  let text = element.firstChild?.nodeType === 3 ? element.firstChild.textContent : "";
+  const kind = element.localName;
+  if (kind === "input" || kind === "textarea") {
+    // A text field of the page's own. Its default value is what the app says it holds.
+    text = element.defaultValue;
+    attrs.role ??= "textbox";
+    if (kind === "textarea") attrs["aria-multiline"] = "true";
+  }
   return { id: element.dataset.node, attrs, text, children: Array.from(element.children, project) };
 }
 
@@ -21,7 +28,7 @@ export function paneAccess(root) {
         current = root.querySelector(region);
         observer.disconnect();
         if (!current) return;
-        observer.observe(current, { attributes: true, attributeFilter: attributes, childList: true,
+        observer.observe(current, { attributes: true, attributeFilter: [...attributes, "value"], childList: true,
           characterData: true, subtree: true });
         last = undefined;
       }

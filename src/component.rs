@@ -118,7 +118,8 @@ mod tests {
         let mut authority = DelegationTable::new(user.master_public_key().to_bytes());
         let caps = vec![(crate::ring::Ring::Navigate.cap().unwrap(), Mode::Write)];
         for cert in crate::denizen::issue_install_certificates(&user, subject(), &caps, 1_000) {
-            authority.adopt(cert);
+            let resource = crate::denizen::residency_resource(&subject().to_hex());
+            authority.adopt(cert, &resource).unwrap();
         }
         authority.set_now(2_000);
         let mut sink = RingSink::new(authority, subject());

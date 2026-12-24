@@ -237,6 +237,14 @@ pub enum Action {
     ForgetCommandPack {
         path: String,
     },
+    UpdateCommandPack {
+        id: String,
+    },
+    GoBackCommandPack {
+        id: String,
+    },
+    CheckCommandPackUpdates,
+    SetUpdatePolicy(command_packs::UpdatePolicy),
     SetCommandPackLevel {
         id: String,
         dev: bool,
@@ -374,6 +382,9 @@ pub enum Action {
     ConfirmInstallDenizen,
     CancelInstallDenizen,
     UninstallDenizen {
+        member: uuid::Uuid,
+    },
+    GoBackDenizen {
         member: uuid::Uuid,
     },
     RunDenizen {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::session_save::SessionSave;
 
 impl App {
     pub(super) fn refuse_session_adoption(
@@ -28,22 +29,23 @@ impl App {
         self.graph_runtimes.suspend_recording(graph);
     }
 
-    pub(crate) fn persist_session_graph(&mut self) -> std::io::Result<()> {
+    pub(crate) fn prepare_session_save(&mut self) -> std::io::Result<SessionSave> {
         let directory = self.session_dir();
         self.graph_runtimes
             .active_persistence()
             .placement_for(&directory)?;
         self.refresh_browser_states();
         self.refresh_facets();
-        crate::content_classes::reconcile(&mut self.graph_runtimes)
-            .map_err(std::io::Error::other)?;
+        let settled = self.settle_graph().map_err(std::io::Error::other)?;
         self.feeds.save(&directory)?;
-        self.persist_owned_graph()
-    }
-
-    pub(crate) fn persist_owned_graph(&self) -> std::io::Result<()> {
         let graph = self.graph_runtimes.active_graph();
-        self.save_loaded_graph_snapshot(graph, &self.session_dir())
+        let runtime = self
+            .graph_runtimes
+            .get_mut(graph)
+            .expect("active graph runtime");
+        let save = SessionSave::graph(&runtime.persistence, directory, settled)?;
+        runtime.scene_save_pending &= !runtime.scene_at_rest();
+        Ok(save)
     }
 
     pub(crate) fn graph_snapshot_save_effect(&self, graph: GraphId) -> Option<Effect> {
@@ -63,76 +65,55 @@ impl App {
             })
     }
 
-    pub(crate) fn persist_bound_graph_snapshot(
+    pub(crate) fn prepare_graph_snapshot(
         &self,
         graph: GraphId,
         runtime: uuid::Uuid,
         session: SessionId,
-    ) -> std::io::Result<()> {
-        self.graph_runtimes
-            .get(graph)
-            .filter(|owner| owner.instance == runtime && owner.session == Some(session))
-            .ok_or_else(|| std::io::Error::other("session graph owner changed before saving"))?;
-        self.save_loaded_graph_snapshot(graph, &session::session_dir(&self.data_root, session))
-    }
-
-    fn save_loaded_graph_snapshot(
-        &self,
-        graph: GraphId,
-        directory: &std::path::Path,
-    ) -> std::io::Result<()> {
+    ) -> std::io::Result<SessionSave> {
         let owner = self
             .graph_runtimes
             .get(graph)
-            .ok_or_else(|| std::io::Error::other("session graph owner is unavailable"))?;
-        let graph = owner.canvas.graph();
-        owner.persistence.save_graph_with(
-            directory,
-            graph,
-            || pandect::save_node_facets(directory, graph.facets()),
-            |placement| {
-                crate::session_graph_file::save_profiled(
-                    &directory.join(pandect::session_graph_store::GRAPH_FILE),
-                    graph,
-                    placement,
-                )
-            },
+            .filter(|owner| owner.instance == runtime && owner.session == Some(session))
+            .ok_or_else(|| std::io::Error::other("session graph owner changed before saving"))?;
+        SessionSave::graph(
+            &owner.persistence,
+            session::session_dir(&self.data_root, session),
+            std::sync::Arc::new(owner.canvas.graph().clone()),
         )
+    }
+
+    pub(crate) fn touch_session_manifest(&mut self) {
+        let id = self.session_id;
+        let derived = self
+            .sessions
+            .get(id)
+            .is_some_and(|m| m.display_name.is_none())
+            .then(|| self.derive_session_name())
+            .flatten();
+        if self.sessions.update(id, |m| {
+            if m.display_name.is_none() {
+                m.display_name = derived;
+            }
+            m.touch();
+        }) {
+            let _ = self.sessions.flush_dirty();
+        }
     }
 
     pub fn refresh_browser_states(&mut self) {
         use crate::content::NodeContent;
-        let present: std::collections::HashSet<uuid::Uuid> = self
-            .graph_runtimes
-            .graph()
-            .nodes()
-            .map(|(_, n)| n.id)
-            .collect();
-        let stale: Vec<uuid::Uuid> = self
-            .browser
+        let graph = self.graph_runtimes.graph();
+        let on = |content: &NodeContent| !matches!(content, NodeContent::Failed(_));
+        self.browser
             .nodes
-            .keys()
-            .copied()
-            .filter(|id| !present.contains(id))
-            .collect();
-        for id in stale {
-            self.browser.remove(id);
+            .retain(|id, _| graph.get_node_key_by_id(*id).is_some());
+        for (id, state) in &mut self.browser.nodes {
+            state.content_on = self.content.get(*id).is_some_and(on);
         }
-        for id in present {
-            let on = matches!(
-                self.content.get(id),
-                Some(
-                    NodeContent::Live
-                        | NodeContent::Requested
-                        | NodeContent::AwaitingInput
-                        | NodeContent::AwaitingCustody
-                        | NodeContent::AwaitingIdentity
-                        | NodeContent::AwaitingTrust
-                        | NodeContent::NoView
-                )
-            );
-            if on || self.browser.get(id).is_some() {
-                self.browser.entry(id).content_on = on;
+        for (id, content) in self.content.states() {
+            if on(content) && graph.get_node_key_by_id(id).is_some() {
+                self.browser.entry(id).content_on = true;
             }
         }
     }

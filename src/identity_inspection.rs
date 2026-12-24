@@ -289,15 +289,13 @@ pub(crate) fn parse_profile(
         let html = std::str::from_utf8(&evidence.body)
             .map_err(|error| format!("WebID profile HTML is not UTF-8: {error}"))?;
         let dom = genet_static_dom::StaticDocument::parse(html);
-        let base = crate::swatch_pane::document_base(&dom, &response_url);
-        let extracted = crate::swatch_pane::process_html_json_ld(
-            &dom,
-            &base,
-            &crate::swatch_pane::JsonLdScriptSelection::All,
-            crate::swatch_pane::JsonLdProcessingStrictness::PreserveDiagnostics,
-        )
-        .map_err(|error| format!("WebID profile HTML extraction failed: {error:?}"))?;
-        KeptPageClaims::new(graph_node, &extracted.claims).dataset()
+        // Sites let visitors add attributes more often than scripts, so only scripts speak for the owner.
+        let options = mere::acquire::markup::ReadOptions {
+            syntaxes: vec![mere::acquire::page_claims::Syntax::JsonLd],
+            ..Default::default()
+        };
+        let claims = crate::swatch_pane::read_statements(&dom, &response_url, &options);
+        KeptPageClaims::new(graph_node, &claims).dataset()
     } else {
         let format = mere::acquire::negotiate::format_for_media_type(&content_type)
             .ok_or_else(|| format!("unsupported WebID profile media type: {content_type}"))?;

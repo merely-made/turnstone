@@ -17,6 +17,7 @@ import sys
 COLOUR = re.compile(r"\x1b\[[0-9;]*m")
 FIELD = re.compile(r"(\w+)=(?:\"([^\"]*)\"|(\S+))")
 FRAME = "native inline prep"
+WHOLE = "native prep profile"
 MARK = "begin app step"
 A11Y = "native a11y primary"
 
@@ -53,7 +54,7 @@ def groups(log):
         if MARK in line and fields(line).get("verb") == "assert":
             if current is not None:
                 yield current
-            current = {"layouts": [], "paints": [], "frames": 0, "a11y": []}
+            current = {"layouts": [], "paints": [], "frames": 0, "a11y": [], "whole": []}
         elif current is None:
             continue
         elif "interface laid out" in line:
@@ -66,6 +67,9 @@ def groups(log):
             current["paints"].append((number(values, "paint_ms"), int(number(values, "commands"))))
         elif FRAME in line:
             current["frames"] += 1
+        elif WHOLE in line:
+            values = fields(line)
+            current["whole"].append(sum(number(values, name) for name in values if name.endswith("_ms")))
         elif A11Y in line:
             current["a11y"].append(number(fields(line), "a11y_primary_ms"))
     if current is not None:
@@ -93,6 +97,8 @@ def report(scenario, log):
                 "worst_ms": max(both, default=0.0),
                 "paint_ms": middle(paint),
                 "a11y_ms": middle(group["a11y"]),
+                "frame_ms": middle(group["whole"]),
+                "worst_frame_ms": max(group["whole"], default=0.0),
                 "each_ms": (sum(both) + sum(paint)) / times,
                 "layout_each_ms": sum(both) / times,
             }
@@ -125,12 +131,13 @@ def main():
     if "--json" in sys.argv:
         print(json.dumps(rows, indent=1))
         return
-    print("| Pane | Step | Times | Frames | Layouts | Nodes | Style | Layout | Worst | Paint | Accessibility | Style and layout per step |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| Pane | Step | Times | Frames | Layouts | Nodes | Style | Layout | Worst | Paint | Accessibility | Whole frame | Slowest frame | Style and layout per step |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for row in rows:
         print(
             "| {pane} | {step} | {times} | {frames} | {layouts} | {nodes} | {style_ms:.2f} | {layout_ms:.2f} "
-            "| {worst_ms:.2f} | {paint_ms:.2f} | {a11y_ms:.2f} | {layout_each_ms:.1f} |".format(**row)
+            "| {worst_ms:.2f} | {paint_ms:.2f} | {a11y_ms:.2f} | {frame_ms:.1f} | {worst_frame_ms:.1f} "
+            "| {layout_each_ms:.1f} |".format(**row)
         )
 
 

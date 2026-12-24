@@ -4,7 +4,7 @@ resize 1280 800
 settle 20
 seed-tree 1000
 settle 240
-act Fit graph
+act id:view:fit
 settle 60
 
 # == Map alone | rest | 1
@@ -22,7 +22,7 @@ move-at 880 820
 settle 3
 move-at 940 860
 settle 3
-# == Map alone | drag the map | 5
+# == Map alone | drag the map | 6
 assert visible
 drag 700 700 760 740
 settle 3
@@ -33,6 +33,8 @@ settle 3
 drag 760 740 700 700
 settle 3
 drag 700 700 760 740
+settle 3
+drag 760 740 700 700
 settle 3
 # == Map alone | select another page | 5
 assert visible
@@ -123,6 +125,8 @@ settle 3
 scroll 1700 700 240
 settle 3
 capture 02_roster_scrolled
+click-at 600 300
+settle 6
 # == Roster | select another page | 5
 assert visible
 select-graph-member only https://tree.example/21
@@ -135,13 +139,15 @@ select-graph-member only https://tree.example/24
 settle 3
 select-graph-member only https://tree.example/25
 settle 3
-# == Roster | drag the map | 3
+# == Roster | drag the map | 4
 assert visible
 drag 700 700 760 740
 settle 3
 drag 760 740 700 700
 settle 3
 drag 700 700 760 740
+settle 3
+drag 760 740 700 700
 settle 3
 # == Roster | move the divider | 4
 assert visible
@@ -226,7 +232,7 @@ capture 06_overview
 # == Overview | rest | 1
 assert visible
 settle 10
-# == Overview | drag the map | 5
+# == Overview | drag the map | 6
 assert visible
 drag 700 700 760 740
 settle 3
@@ -237,6 +243,8 @@ settle 3
 drag 760 740 700 700
 settle 3
 drag 700 700 760 740
+settle 3
+drag 760 740 700 700
 settle 3
 # == Overview | select another page | 5
 assert visible
@@ -411,18 +419,6 @@ settle 6
 act Open Settings pane
 settle 12
 capture 13_three
-# == Roster, Inspect and Settings together | select another page | 5
-assert visible
-select-graph-member only https://tree.example/81
-settle 3
-select-graph-member only https://tree.example/82
-settle 3
-select-graph-member only https://tree.example/83
-settle 3
-select-graph-member only https://tree.example/84
-settle 3
-select-graph-member only https://tree.example/85
-settle 3
 # == Roster, Inspect and Settings together | resize the window | 4
 assert visible
 resize 1281 800

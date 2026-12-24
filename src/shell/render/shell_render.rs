@@ -261,7 +261,7 @@ impl Shell {
                         continue;
                     }
                     let content = self.pane_content(id);
-                    let scene = self.pane_scene_by_kind(id, content.as_ref(), rw, rh);
+                    let scene = self.pane_scene_by_kind(id, content.as_ref(), rw, rh, None);
                     (scene, wgpu::Color::TRANSPARENT)
                 },
                 crate::surface::SurfaceKind::Frame | crate::surface::SurfaceKind::FloatFrame(_) => {
@@ -287,6 +287,7 @@ impl Shell {
                     self.chrome.sync_forme_fields(&self.app, 0, &surfaces);
                     let sync_elapsed = sync_started.elapsed();
                     let chrome_scene_started = std::time::Instant::now();
+                    self.chrome.show_focus(self.focus_from_keys);
                     let scene = self.chrome.scene(0, rw, rh);
                     #[cfg(windows)]
                     if let Some(window) = self.window.as_ref()

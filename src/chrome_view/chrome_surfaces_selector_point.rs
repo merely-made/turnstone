@@ -85,6 +85,7 @@ impl ChromeSurfaces {
             page_list: Default::default(),
             connection_keys: false,
             connection_ring: false,
+            focus_shown: false,
             downloading: Default::default(),
         }
     }
@@ -106,14 +107,16 @@ impl ChromeSurfaces {
         self.layouts.get(slot).map_or(0, |layout| layout.rebuilds())
     }
 
+    #[cfg(test)]
+    pub fn layout_starts(&self, slot: usize) -> u32 {
+        self.layouts.get(slot).map_or(0, |layout| layout.starts())
+    }
+
     pub(super) fn absorb_dom_mutations(&mut self) {
-        let mut mutations = Vec::new();
-        self.dom.borrow_mut().drain_mutations(&mut mutations);
-        if mutations.is_empty() {
-            return;
-        }
+        let mut dom = self.dom.borrow_mut();
         for layout in &mut self.layouts {
-            layout.invalidate();
+            layout.note_changes(&dom);
         }
+        dom.drain_mutations(&mut Vec::new());
     }
 }

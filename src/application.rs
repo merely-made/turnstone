@@ -9,7 +9,7 @@ use std::sync::{
 };
 
 pub use selection::Selection;
-pub use workspace::{OverviewLimits, SourceView};
+pub use workspace::{OverviewLimits, Saving, SourceView};
 
 pub const STOCK: &str = include_str!("../application/turnstone.toml");
 pub const DEFAULT_ENTRY: &str = "start";

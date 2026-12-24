@@ -342,12 +342,14 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 36);
+    assert_eq!(specs.len(), 37);
     assert_eq!(specs[2].id, "appearance.page_colors");
     assert_eq!(specs[2].value, SettingValue::Boolean(true));
     assert_eq!(specs[3].id, "appearance.reader_colors");
     assert_eq!(specs[3].value, SettingValue::Text("theme".into()));
-    let history = &specs[12..21];
+    assert_eq!(specs[4].id, "appearance.gpu_map");
+    assert_eq!(specs[4].value, SettingValue::Boolean(true));
+    let history = &specs[13..22];
     assert_eq!(
         history.iter().map(|spec| spec.id.as_str()).collect::<Vec<_>>(),
         [
@@ -358,9 +360,9 @@ fn application_projection_describes_owner_axes_and_controls() {
     );
     assert!(history.iter().all(|spec| spec.control == SettingControl::Toggle
         && spec.movement == SettingMovement::LocalOnly));
-    assert_eq!(specs[21].id, "device.name");
-    assert!(specs[22..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
-    let omnibar: Vec<&str> = specs[8..12].iter().map(|spec| spec.id.as_str()).collect();
+    assert_eq!(specs[22].id, "device.name");
+    assert!(specs[23..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    let omnibar: Vec<&str> = specs[9..13].iter().map(|spec| spec.id.as_str()).collect();
     assert_eq!(
         omnibar,
         ["omnibar.enter.page", "omnibar.enter.map", "omnibar.search", "omnibar.search.template"]
@@ -374,19 +376,19 @@ fn application_projection_describes_owner_axes_and_controls() {
     assert_eq!(specs[0].movement, SettingMovement::PersonaSynced);
     assert!(matches!(specs[0].control, SettingControl::Choice { .. }));
     assert!(matches!(specs[1].control, SettingControl::Choice { .. }));
-    assert_eq!(specs[4].scope, SettingScope::Application);
+    assert_eq!(specs[5].scope, SettingScope::Application);
     assert_eq!(
-        specs[4].control,
+        specs[5].control,
         SettingControl::Number {
             min: Some(0.5),
             max: Some(3.0),
             step: Some(0.05),
         }
     );
-    assert!(matches!(specs[5].control, SettingControl::Choice { .. }));
-    assert_eq!(specs[6].control, SettingControl::Toggle);
+    assert!(matches!(specs[6].control, SettingControl::Choice { .. }));
+    assert_eq!(specs[7].control, SettingControl::Toggle);
     assert_eq!(
-        specs[7].control,
+        specs[8].control,
         SettingControl::Number {
             min: Some(1.0),
             max: Some(16.0),

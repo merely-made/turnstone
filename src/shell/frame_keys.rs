@@ -328,6 +328,8 @@ impl Shell {
                     if !self.renderers.focus_inline(pane, node) {
                         return false;
                     }
+                    self.renderers.reveal_inline_focus(pane);
+                    self.focus_from_keys = true;
                 },
                 accesskit::Action::Click => {
                     let Some(content) = self.pane_content(pane) else {

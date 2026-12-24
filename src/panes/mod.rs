@@ -50,6 +50,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub const STAGE: &str = "pre-alpha";
 
+pub(crate) const WHOLE_SLOT: &str = "width:100%;height:100%;";
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FrisketId(pub String);
 

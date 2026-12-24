@@ -124,9 +124,13 @@ pub struct Shell {
         any(windows, target_os = "macos", target_os = "linux")
     ))]
     pub(super) servo_recovery: Option<graft_engine::servo::ServoRecoveryHandle>,
+    pub(super) session_saves: session_saves::SessionSaves,
     pub(super) surface_poll_clock: surface_poll::SurfacePollClock,
     pub(super) document_clock: content_pool::DocumentClock,
     pub(super) primary_focused: bool,
+    pub(super) focus_from_keys: bool,
+    pub(super) pointer_over: Option<(u64, (f32, f32))>,
+    pub(super) pointer_moved: bool,
     pub(super) physics_display_rate_last_observed: Option<std::time::Instant>,
     pub(super) surface_find_requests: std::collections::HashMap<uuid::Uuid, (u64, String)>,
     pub(super) page_captures: page_capture::CaptureCorrelation,

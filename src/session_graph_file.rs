@@ -24,7 +24,7 @@ pub(crate) fn save_profiled(
         snapshot: graph.to_snapshot(),
         placement,
     };
-    let bytes = serde_json::to_vec_pretty(&input)
+    let bytes = serde_json::to_vec(&input)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     write_bytes_with_backup(path, &bytes)
 }

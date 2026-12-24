@@ -71,6 +71,9 @@ fn a_deadband_is_strictly_parsed_and_named_in_review() {
         rings: default_rings(),
         watch_url: None,
         deadband: Some(band),
+        release: None,
+        signature_problem: None,
+        update_of: None,
     };
     let review = review_line(&pending);
     assert!(review.contains("change >= 5"), "{review}");
@@ -167,6 +170,92 @@ fn an_install_from_before_sha256_keeps_its_identity_and_grants() {
             app.take_events()
         );
     }
+    let _ = std::fs::remove_dir_all(&app.data_root);
+}
+
+#[test]
+fn a_stored_certificate_for_another_resource_grants_nothing() {
+    use servitor::AuthorityProvider;
+
+    let mut app = App::test_stub();
+    app.data_root = std::env::temp_dir().join(format!("turnstone-resource-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&app.data_root);
+    std::fs::create_dir_all(app.session_dir()).unwrap();
+    let path = app.data_root.join("keeper.lua");
+    std::fs::write(&path, "mere.open('mere://kept/note')").unwrap();
+    let pending = stage_install(&path).unwrap();
+    let subject = pending.subject;
+    let member = install(&mut app, pending).unwrap();
+    let root = app.identity.clone().unwrap();
+    let key = root.master_public_key().to_bytes();
+    let cap = default_rings().into_iter().find_map(|ring| ring.cap()).unwrap();
+    let reopen = |app: &App| {
+        rebuild(
+            app.graph_runtimes.facets(),
+            app.graph_runtimes.graph(),
+            &app.session_dir(),
+            Some(key),
+        )
+    };
+    assert!(reopen(&app).authority.covers(subject, &cap, Mode::Write));
+
+    let elsewhere = root_certificates(
+        key,
+        subject,
+        &cap,
+        Mode::Write,
+        b"projection:elsewhere",
+        1_000,
+        None,
+        0,
+        [1; 32],
+    );
+    let signed: Vec<_> = elsewhere
+        .into_iter()
+        .map(|certificate| root.issue_certificate(certificate).unwrap())
+        .collect();
+    save_certs_strict(&app.session_dir(), &subject.to_hex(), &signed).unwrap();
+    let rebuilt = reopen(&app);
+    assert!(!rebuilt.authority.covers(subject, &cap, Mode::Write));
+    assert!(rebuilt.residents.contains_key(&member), "still listed, without its grants");
+    let _ = std::fs::remove_dir_all(&app.data_root);
+}
+
+#[test]
+fn certificates_stored_before_the_split_still_grant() {
+    use servitor::AuthorityProvider;
+
+    let mut app = App::test_stub();
+    app.data_root = std::env::temp_dir().join(format!("turnstone-presplit-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&app.data_root);
+    std::fs::create_dir_all(app.session_dir()).unwrap();
+    let path = app.data_root.join("keeper.lua");
+    std::fs::write(&path, "mere.open('mere://kept/note')").unwrap();
+    let pending = stage_install(&path).unwrap();
+    let subject = pending.subject;
+    install(&mut app, pending).unwrap();
+    let issued = load_certs(&app.session_dir(), &subject.to_hex());
+    assert!(issued.iter().all(|signed| signed.certificate.scope.actions.len() == 1));
+
+    let root = app.identity.clone().unwrap();
+    let cap = default_rings().into_iter().find_map(|ring| ring.cap()).unwrap();
+    let mut earlier = issued
+        .iter()
+        .find(|signed| signed.certificate.scope.path_prefix == servitor::cap_path(&cap))
+        .unwrap()
+        .certificate
+        .clone();
+    earlier.scope.actions = ["read", "write"].map(String::from).into();
+    let signed = root.issue_certificate(earlier).unwrap();
+    save_certs_strict(&app.session_dir(), &subject.to_hex(), &[signed]).unwrap();
+    let rebuilt = rebuild(
+        app.graph_runtimes.facets(),
+        app.graph_runtimes.graph(),
+        &app.session_dir(),
+        Some(root.master_public_key().to_bytes()),
+    );
+    assert!(rebuilt.authority.covers(subject, &cap, Mode::Read));
+    assert!(rebuilt.authority.covers(subject, &cap, Mode::Write));
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
 

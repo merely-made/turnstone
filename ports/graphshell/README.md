@@ -312,6 +312,18 @@ screen reader can reach: the selected page, the pages it links with, then the
 pages with the most links. The second is how many links are drawn. Beyond it,
 an even sample of them is. Both must be positive.
 
+**Saving.** The native app writes a session in the background, and one setting
+there says how busy that may keep it:
+
+```toml
+"saving.busy_percent" = "20"
+```
+
+It is the largest share of the time spent writing while changes keep coming. At
+20, a save that took 100 ms is followed by a rest of 400 ms, and everything that
+changes in the meantime goes into the next save. It must be from 1 to 100.
+Closing a session or the app always saves at once.
+
 **Embedding preferences.** Pass an optional saved JSON object to
 `Application::load_pane_minimums` before mounting. Its keys are pane IDs
 such as `turnstone.graph`; its values are strings such as `320x180`.

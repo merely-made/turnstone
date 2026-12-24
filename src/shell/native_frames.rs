@@ -1,5 +1,5 @@
 use super::*;
-use genet_render_host::PendingNativeFrame;
+use genet_render_host::{PendingNativeFrame, RasterizeFailure};
 use std::{
     cell::Cell,
     collections::{HashMap, VecDeque},
@@ -38,14 +38,41 @@ pub(super) struct QueuedFrame {
     pub pending: PendingNativeFrame<StagedWindowFrame>,
     pub capture: Option<std::path::PathBuf>,
 }
+const MOST_OUTGROWN_FRAMES: u8 = 8;
+
+fn outgrew_buffers(failure: &RasterizeFailure) -> bool {
+    let RasterizeFailure::ProviderError(error) = failure else {
+        return false;
+    };
+    matches!(
+        **error,
+        netrender::VelloError::AllocationShortfall {
+            line_binding_exceeded: false,
+            ..
+        }
+    )
+}
+
 #[derive(Default)]
 pub(super) struct NativeFrameQueue {
     pending: HashMap<WindowId, QueuedFrame>,
     waiting: VecDeque<WindowId>,
     revision: Cell<u64>,
+    outgrown: HashMap<u64, u8>,
     pub pane_raster: Option<super::native_composition::PaneRaster>,
 }
 impl NativeFrameQueue {
+    pub fn may_draw_again(&mut self, window: u64, failure: &RasterizeFailure) -> bool {
+        if !outgrew_buffers(failure) {
+            return false;
+        }
+        let frames = self.outgrown.entry(window).or_default();
+        *frames = frames.saturating_add(1);
+        *frames <= MOST_OUTGROWN_FRAMES
+    }
+    pub fn drew(&mut self, window: u64) {
+        self.outgrown.remove(&window);
+    }
     pub fn invalidate(&self) {
         self.revision.set(self.revision.get().wrapping_add(1));
     }
@@ -304,6 +331,18 @@ impl Shell {
             },
             Some(result) => result,
         };
+        if let Err(failure) = &result
+            && self
+                .native_frames
+                .may_draw_again(identity.ordinal as u64, failure)
+        {
+            tracing::debug!(target: "turnstone::shell::render", ?failure, "frame drawn again in larger buffers");
+            if let Some(path) = queued.capture.take() {
+                self.keep_capture(identity, path);
+            }
+            self.request_redraw();
+            return (false, false);
+        }
         if result.is_err()
             && let Some(path) = &queued.capture
         {
@@ -336,27 +375,12 @@ impl Shell {
                     } else {
                         self.present_native_lens(staged)
                     };
-                    if !presented && self.native_frame_current(identity) {
+                    if presented {
+                        self.native_frames.drew(identity.ordinal as u64);
+                    } else if self.native_frame_current(identity) {
                         self.app.frame_timings.absorb(timings);
                         if let Some(path) = capture {
-                            let vacant = if identity.ordinal == 0 {
-                                self.pending_capture.is_none()
-                            } else {
-                                self.pending_lens_capture.is_none()
-                            };
-                            if vacant {
-                                if identity.ordinal == 0 {
-                                    self.pending_capture = Some(path);
-                                } else {
-                                    self.pending_lens_capture = Some(path);
-                                    self.pending_lens_capture_window = Some(identity.window);
-                                }
-                            } else {
-                                self.main_receipt.errors.push(format!(
-                                    "native capture {} refused: a later request superseded the skipped presentation",
-                                    path.display()
-                                ));
-                            }
+                            self.keep_capture(identity, path);
                         }
                         self.request_redraw();
                     }
@@ -386,6 +410,25 @@ impl Shell {
         };
         self.request_native_frame_redraws();
         outcome
+    }
+    fn keep_capture(&mut self, identity: Identity, path: std::path::PathBuf) {
+        let primary = identity.ordinal == 0;
+        let held = if primary {
+            &mut self.pending_capture
+        } else {
+            &mut self.pending_lens_capture
+        };
+        if held.is_some() {
+            self.main_receipt.errors.push(format!(
+                "native capture {} refused: a later request superseded the skipped presentation",
+                path.display()
+            ));
+            return;
+        }
+        *held = Some(path);
+        if !primary {
+            self.pending_lens_capture_window = Some(identity.window);
+        }
     }
     pub(super) fn request_native_frame_redraws(&self) {
         for window in self.native_child_windows() {

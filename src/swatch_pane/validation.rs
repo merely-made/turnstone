@@ -4,6 +4,10 @@ use crate::source_capture::SourceCaptureTarget;
 use cambium::{DetailRow, DetailSection, ValidationEvidence, ValidationFinding};
 use mere::acquire::page_claims::PageClaims;
 
+mod source_block;
+pub use source_block::SourceBlock;
+pub(crate) use source_block::{SchemaBlock, diagnostic, place_name};
+
 const MAX_PREVIEW_CLAIMS: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -212,7 +216,8 @@ pub struct FindingView {
 pub struct Report {
     pub id: Uuid,
     pub origin: String,
-    pub blocks: Vec<gather::EmbeddedJsonLdBlock>,
+    /// The parts of the page that the findings rest on.
+    pub blocks: Vec<SourceBlock>,
     pub conforms: bool,
     pub projection: graphshell_host::pinned_shacl::PinnedValidation,
     pub historical: Option<Uuid>,
@@ -223,12 +228,6 @@ pub struct Report {
     pub findings: Vec<FindingView>,
     pub(crate) schema_blocks: std::collections::BTreeMap<u64, SchemaBlock>,
     pub(crate) schema_files: std::collections::BTreeSet<u64>,
-}
-
-pub(crate) struct SchemaBlock {
-    pub source: KeptSource,
-    pub origin: String,
-    pub block: gather::EmbeddedJsonLdBlock,
 }
 
 pub struct RevisionChoice {
@@ -326,13 +325,7 @@ impl State {
         self.diagnostics = structured
             .into_iter()
             .flat_map(|input| &input.diagnostics)
-            .map(|issue| {
-                format!(
-                    "JSON-LD block {}: {}",
-                    issue.order.saturating_add(1),
-                    issue.message
-                )
-            })
+            .map(diagnostic)
             .collect();
         let custody_ready = app.research.is_available();
         self.capture_status = if custody_ready {
@@ -368,7 +361,7 @@ pub(crate) fn claim_preview(claims: &PageClaims) -> Option<DetailSection> {
         .flat_map(|block| {
             block.quads.iter().map(|quad| {
                 DetailRow::new(
-                    format!("Block {}", block.order.saturating_add(1)),
+                    format!("{} at {}", block.syntax, block.order),
                     quad.to_string(),
                 )
             })

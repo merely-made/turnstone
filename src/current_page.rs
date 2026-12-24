@@ -140,7 +140,7 @@ mod tests {
             assert!((a.abs() - 139.).abs() < 0.001 || (b.abs() - 89.).abs() < 0.001);
             assert!(a.abs() <= 139.001 && b.abs() <= 89.001);
             assert!((b.atan2(a) - angle).abs() < 0.001);
-            assert_eq!(angle, dy.atan2(dx));
+            assert!((angle - dy.atan2(dx)).abs() < 0.001);
         }
     }
 }

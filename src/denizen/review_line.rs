@@ -21,8 +21,23 @@ pub fn review_line(pending: &PendingInstall) -> String {
             band.minimum_interval_ms()
         )
     });
+    let signed = match (&pending.release, &pending.signature_problem) {
+        (Some(release), _) => format!(
+            " — version {}, signed by {}",
+            release.version, release.author
+        ),
+        (None, Some(why)) => format!(" — unsigned: {why}"),
+        (None, None) => " — unsigned".to_string(),
+    };
+    let (verb, update) = match &pending.update_of {
+        Some(update) => (
+            "Update",
+            update.why.as_ref().map(|why| format!(" — {why}")).unwrap_or_default(),
+        ),
+        None => ("Install", String::new()),
+    };
     format!(
-        "Install {} ({}) — grants: {}, own world{}{} — Confirm",
+        "{verb} {} ({}) — grants: {}, own world{}{}{signed}{update} — Confirm",
         pending.label,
         pending.body.noun(),
         rings,

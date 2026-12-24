@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::{DetailRow, DetailSection, PinnedValidation, ValidationEvidence, schema};
+use super::{
+    DetailRow, DetailSection, PageClaims, PinnedValidation, ValidationEvidence, schema,
+    source_blocks,
+};
 use crate::swatch_pane::validation::SchemaBlock;
 use mere::dataset::View;
 use oxrdf::{Graph, GraphName, NamedOrBlankNode, Quad, Term, vocab::rdf};
@@ -8,54 +11,74 @@ use oxrdf::{Graph, GraphName, NamedOrBlankNode, Quad, Term, vocab::rdf};
 const SH: &str = "http://www.w3.org/ns/shacl#";
 const SH_PROPERTY: &str = "http://www.w3.org/ns/shacl#property";
 
-#[derive(Default)]
-pub(super) struct Sources {
-    pub blocks: BTreeMap<u64, SchemaBlock>,
-    pub files: BTreeSet<u64>,
-    locations: BTreeMap<(String, Option<u64>), u64>,
+/// Numbers the parts of the schema sources that findings rest on. The numbers follow the places in
+/// the page.
+pub(super) struct Sources<'a> {
+    schemas: &'a [schema::Evidence],
+    first: u64,
+    /// A schema and the place in it, which a file doesn't have.
+    parts: Vec<(usize, Option<u64>)>,
 }
 
-impl Sources {
-    pub fn new(blocks: &[gather::EmbeddedJsonLdBlock], schemas: &[schema::Evidence]) -> Self {
-        let mut result = Self::default();
-        let mut next = blocks
-            .iter()
-            .map(|block| block.document_order)
-            .max()
-            .unwrap_or(0)
-            .saturating_add(1);
-        for schema in schemas {
-            match schema {
-                schema::Evidence::Kept {
-                    source,
-                    origin,
-                    blocks,
-                    claims,
-                } => {
-                    for block in blocks {
-                        result.locations.insert(
-                            (claims.source.to_string(), Some(block.document_order)),
-                            next,
-                        );
-                        result.blocks.insert(
-                            next,
+impl<'a> Sources<'a> {
+    pub fn new(page: &PageClaims, schemas: &'a [schema::Evidence]) -> Self {
+        let last = page.blocks.iter().map(|block| block.order).max();
+        Self {
+            schemas,
+            first: last.unwrap_or(0) + 1,
+            parts: Vec::new(),
+        }
+    }
+
+    fn id(&mut self, schema: usize, order: Option<u64>) -> u64 {
+        let part = (schema, order);
+        let known = self.parts.iter().position(|known| *known == part);
+        self.first
+            + known.unwrap_or_else(|| {
+                self.parts.push(part);
+                self.parts.len() - 1
+            }) as u64
+    }
+
+    pub fn on_the_page(&self, mut ids: BTreeSet<u64>) -> BTreeSet<u64> {
+        ids.split_off(&self.first);
+        ids
+    }
+
+    /// The parts of kept pages, and the numbers of the files.
+    pub fn finish(self) -> (BTreeMap<u64, SchemaBlock>, BTreeSet<u64>) {
+        let (mut blocks, mut files) = (BTreeMap::new(), BTreeSet::new());
+        for (id, (schema, order)) in (self.first..).zip(self.parts) {
+            match (&self.schemas[schema], order) {
+                (
+                    schema::Evidence::Kept {
+                        source,
+                        origin,
+                        page,
+                        claims,
+                    },
+                    Some(order),
+                ) => {
+                    let found = source_blocks(page, &claims.claims, &BTreeSet::from([order]));
+                    blocks.extend(found.into_iter().map(|block| {
+                        let source = source.clone();
+                        let origin = origin.clone();
+                        (
+                            id,
                             SchemaBlock {
-                                source: source.clone(),
-                                origin: origin.clone(),
-                                block: block.clone(),
+                                source,
+                                origin,
+                                block,
                             },
-                        );
-                        next += 1;
-                    }
+                        )
+                    }));
                 },
-                schema::Evidence::File { graph, .. } => {
-                    result.locations.insert((graph.to_string(), None), next);
-                    result.files.insert(next);
-                    next += 1;
+                _ => {
+                    files.insert(id);
                 },
             }
         }
-        result
+        (blocks, files)
     }
 }
 
@@ -64,8 +87,7 @@ pub(super) fn attach(
     projection: &PinnedValidation,
     finding: &mere_shacl::Finding,
     shapes: &Graph,
-    schemas: &[schema::Evidence],
-    sources: &Sources,
+    sources: &mut Sources<'_>,
 ) {
     if !projection.finding_depends_on_inference(finding) {
         return;
@@ -106,32 +128,23 @@ pub(super) fn attach(
                     let GraphName::NamedNode(graph) = &premise.graph_name else {
                         continue;
                     };
-                    let Some(schema) = schemas.iter().find(|schema| match schema {
+                    let schemas = sources.schemas;
+                    let Some(index) = schemas.iter().position(|schema| match schema {
                         schema::Evidence::Kept { claims, .. } => &claims.source == graph,
                         schema::Evidence::File { graph: name, .. } => name == graph,
                     }) else {
                         continue;
                     };
-                    match schema {
+                    match &schemas[index] {
                         schema::Evidence::Kept { claims, .. } => {
                             let ids = block_ids(claims, &premise)
                                 .into_iter()
-                                .filter_map(|order| {
-                                    sources
-                                        .locations
-                                        .get(&(graph.to_string(), Some(order)))
-                                        .copied()
-                                })
+                                .map(|order| sources.id(index, Some(order)))
                                 .collect();
                             ("Schema source block".to_owned(), ids)
                         },
                         schema::Evidence::File { name, digest, .. } => {
-                            let ids = sources
-                                .locations
-                                .get(&(graph.to_string(), None))
-                                .copied()
-                                .into_iter()
-                                .collect();
+                            let ids = vec![sources.id(index, None)];
                             (format!("Retained RDF schema {name} · {digest}"), ids)
                         },
                     }

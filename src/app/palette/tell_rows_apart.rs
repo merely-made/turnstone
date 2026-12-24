@@ -9,7 +9,9 @@ fn subject(action: &Action, runtime_panes: &[String]) -> Option<String> {
             Some(kind.as_str().to_string())
         },
         Action::SwitchSession(id) => Some(short(id.as_uuid().to_string())),
-        Action::RunDenizen { member } | Action::UninstallDenizen { member } => {
+        Action::RunDenizen { member }
+        | Action::UninstallDenizen { member }
+        | Action::GoBackDenizen { member } => {
             Some(short(member.to_string()))
         },
         _ => None,

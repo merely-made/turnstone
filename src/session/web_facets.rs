@@ -1,3 +1,5 @@
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -37,51 +39,71 @@ const WEB_FACETS: [&str; 7] = [
 ];
 
 pub fn write_web_states(store: &mut NodeFacetStore, states: &BrowserNodeStates) {
-    let facets: Vec<FacetId> = WEB_FACETS.iter().map(|id| FacetId::new(*id)).collect();
-    let stale: Vec<Uuid> = store
+    write_web_states_since(store, states, None);
+}
+
+pub fn write_web_states_since(
+    store: &mut NodeFacetStore,
+    states: &BrowserNodeStates,
+    written: Option<(&NodeFacetStore, &BrowserNodeStates)>,
+) {
+    let facets = WEB_FACETS.map(FacetId::new);
+    let origins: BTreeMap<Uuid, (&String, &String)> = states
+        .origin_viewers
         .iter()
-        .filter(|(_, node_facets)| facets.iter().any(|f| node_facets.has(f)))
-        .map(|(id, _)| *id)
+        .map(|(origin, viewer)| (origin_id(origin), (origin, viewer)))
         .collect();
-    for id in stale {
-        for facet in &facets {
-            store.remove(&id, facet);
-        }
-    }
-    for (origin, viewer) in &states.origin_viewers {
-        let _ = store.set(
-            origin_id(origin),
-            FacetId::new(WEB_ORIGIN_VIEWER),
-            json!({"origin": origin, "viewer": viewer}),
-            &AcceptAll,
+    let mut due: BTreeSet<Uuid> = origins.keys().copied().collect();
+    if let Some((facets_then, states_then)) = written {
+        due.extend(store.unshared_nodes(facets_then));
+        due.extend(states_then.origin_viewers.keys().map(|origin| origin_id(origin)));
+        due.extend(states_then.nodes.keys().filter(|id| !states.nodes.contains_key(*id)));
+        due.extend(
+            states
+                .nodes
+                .iter()
+                .filter(|(id, state)| states_then.nodes.get(*id) != Some(*state))
+                .map(|(id, _)| id),
         );
+    } else {
+        due.extend(
+            store
+                .iter()
+                .filter(|(_, held)| facets.iter().any(|facet| held.has(facet)))
+                .map(|(id, _)| id),
+        );
+        due.extend(states.nodes.keys());
     }
-    for (id, state) in &states.nodes {
-        write_web_state(store, *id, state);
+    for id in due {
+        let state = states.nodes.get(&id);
+        for facet in &facets {
+            let value = if facet.as_str() == WEB_ORIGIN_VIEWER {
+                origins
+                    .get(&id)
+                    .map(|(origin, viewer)| json!({"origin": origin, "viewer": viewer}))
+            } else {
+                state.and_then(|state| web_value(state, facet.as_str()))
+            };
+            if store.get(&id, facet) == value.as_ref() {
+                continue;
+            }
+            match value {
+                Some(value) => drop(store.set(id, facet.clone(), value, &AcceptAll)),
+                None => drop(store.remove(&id, facet)),
+            }
+        }
     }
 }
 
-pub fn write_web_state(store: &mut NodeFacetStore, node: Uuid, state: &BrowserNodeState) {
-    let mut set = |id: &str, payload: Value| {
-        let _ = store.set(node, FacetId::new(id), payload, &AcceptAll);
-    };
-    if let Some((x, y)) = state.scroll {
-        set(WEB_SCROLL, json!({ "x": x, "y": y }));
-    }
-    if let Some(draft) = &state.form_draft {
-        set(WEB_FORM_DRAFT, json!(draft));
-    }
-    if let Some(viewer) = &state.viewer_override {
-        set(WEB_VIEWER, json!(viewer));
-    }
-    if state.compat_mode {
-        set(WEB_COMPAT, json!(true));
-    }
-    if state.content_on {
-        set(WEB_CONTENT, json!(true));
-    }
-    if let Some(scale) = state.page_scale {
-        set(WEB_PAGE_SCALE, json!(scale));
+fn web_value(state: &BrowserNodeState, facet: &str) -> Option<Value> {
+    match facet {
+        WEB_SCROLL => state.scroll.map(|(x, y)| json!({ "x": x, "y": y })),
+        WEB_FORM_DRAFT => state.form_draft.as_ref().map(|draft| json!(draft)),
+        WEB_VIEWER => state.viewer_override.as_ref().map(|viewer| json!(viewer)),
+        WEB_COMPAT => state.compat_mode.then(|| json!(true)),
+        WEB_CONTENT => state.content_on.then(|| json!(true)),
+        WEB_PAGE_SCALE => state.page_scale.map(|scale| json!(scale)),
+        _ => None,
     }
 }
 
@@ -189,6 +211,27 @@ mod tests {
             Some(&json!(true)),
             "the web rewrite must not disturb other namespaces"
         );
+    }
+
+    #[test]
+    fn a_later_write_leaves_pages_whose_state_stayed_alone() {
+        let mut store = NodeFacetStore::new();
+        let mut states = sample();
+        write_web_states(&mut store, &states);
+        let (kept, before) = (store.clone(), states.clone());
+        write_web_states_since(&mut store, &states, Some((&kept, &before)));
+        assert!(store.unshared_nodes(&kept).is_empty());
+
+        let (a, b, c) = (Uuid::from_u128(0xa), Uuid::from_u128(0xb), Uuid::from_u128(0xc));
+        states.remove(b);
+        states.entry(c).content_on = true;
+        write_web_states_since(&mut store, &states, Some((&kept, &before)));
+        assert_eq!(read_web_states(&store), states);
+        assert_eq!(store.unshared_nodes(&kept), [&b, &c]);
+
+        store.remove(&a, &FacetId::new(WEB_SCROLL));
+        write_web_states_since(&mut store, &states, Some((&kept, &before)));
+        assert_eq!(read_web_states(&store), states);
     }
 
     #[test]

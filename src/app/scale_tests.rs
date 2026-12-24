@@ -20,6 +20,7 @@ const RASTER: &str = "TURNSTONE_SCALE_RASTER";
 const GPU: &str = "TURNSTONE_SCALE_GPU";
 const SPACING: f32 = 64.0;
 const VIEW: (u32, u32) = (1280, 800);
+const DRAWS_TO_FIT: usize = 8;
 
 fn setting(name: &str, default: usize) -> usize {
     std::env::var(name)
@@ -155,10 +156,31 @@ impl Raster {
                 1.0,
             )
             .map_err(|error| format!("{error:?}"))?;
-        Ok(self
+        let pixels = self
             .renderer
             .wgpu_device
-            .read_rgba8_texture(&self.target, VIEW.0, VIEW.1))
+            .read_rgba8_texture(&self.target, VIEW.0, VIEW.1);
+        match self.renderer.poll_vello_curve_quality() {
+            Ok(_) => Ok(pixels),
+            Err(error) => Err(format!("{error:?}")),
+        }
+    }
+
+    fn draw_until_it_fits(
+        &self,
+        app: &App,
+        pane: crate::panes::PaneId,
+        scene: &netrender::Scene,
+    ) -> Result<Vec<u8>, String> {
+        let mut drawn = self.draw(app, pane, scene);
+        for refused in 1..=DRAWS_TO_FIT {
+            if drawn.is_ok() {
+                break;
+            }
+            println!("scale\trefused drawing\t{refused}");
+            drawn = self.draw(app, pane, scene);
+        }
+        drawn
     }
 }
 
@@ -206,7 +228,7 @@ fn measure_map(bench: &mut Bench, app: &mut App, raster: Option<&Raster>) {
         });
         if let Some(raster) = raster {
             let scene = frame(app);
-            let mut last = raster.draw(app, pane, &scene);
+            let mut last = raster.draw_until_it_fits(app, pane, &scene);
             bench.median(drawn, 5, || {
                 last = raster.draw(app, pane, &scene);
             });
@@ -381,9 +403,24 @@ fn measure(bench: &mut Bench, links: usize, raster: Option<&Raster>) {
         app.update(Action::OmnibarInsert("s".into()));
     });
     app.update(Action::OmnibarClose);
-    if bench.runs("first save") {
-        bench.once("first save", || app.persist_session_graph().unwrap());
-        bench.median("save", 3, || app.persist_session_graph().unwrap());
+    if bench.runs("first save written") {
+        let first = bench.once("first save prepared", || app.prepare_session_save().unwrap());
+        bench.once("first save written", || first.write().unwrap());
+        let (mut prepared, mut written) = (Vec::new(), Vec::new());
+        for round in 0..5 {
+            app.graph_runtimes
+                .set_node_title_for(member, format!("Page renamed {round} times"));
+            let started = Instant::now();
+            let save = app.prepare_session_save().unwrap();
+            prepared.push(started.elapsed());
+            let started = Instant::now();
+            save.write().unwrap();
+            written.push(started.elapsed());
+        }
+        for (label, mut times) in [("save prepared", prepared), ("save written", written)] {
+            times.sort();
+            bench.report(label, times[times.len() / 2], times.len());
+        }
         let path = app
             .session_dir()
             .join(pandect::session_graph_store::GRAPH_FILE);

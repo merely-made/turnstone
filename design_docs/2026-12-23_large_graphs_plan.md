@@ -93,6 +93,50 @@ so pages that move repaint a picture and lay nothing out.
 | `overview.buttons` | 64 | Most pages with a button. |
 | `overview.links` | 4096 | Most links drawn. Past it, an even sample of them is. |
 
+### The interface around the map
+
+A window holds two documents. One has its panes with their tabs and dividers, the
+other its toolbar. Each keeps one layout for as long as the window is open
+(`RetainedLayout` and `RetainedSubtreeLayout` in `src/ui.rs`).
+
+**Layout**
+
+- `LiverySnapshot` (`src/ui/livery_snapshot.rs`) holds Cambium's `OwnedLayout`, the
+  one Cambium's own hosts use. A change styles the elements its rules can reach and
+  lays out the boxes that it moved. A new window size lays everything out, and a
+  new stylesheet styles everything.
+- A pane belongs to the window's layout from the moment it is created
+  (`pane_scene_by_kind`), and fills its tile with `width:100%;height:100%`
+  (`panes::WHOLE_SLOT`). So a pane that opens, and a window that changes size, are
+  laid out once. The Roster's columns and the Overview's picture are still sized in
+  pixels, which takes a second, smaller pass.
+- `Changes` (`src/ui/changes.rs`) collects what a document changed since the layout
+  last looked, leaving out what belongs to another window. A document has one log
+  for all its windows and empties it once a frame. A layout that missed a part of
+  it, or has more than 4,096 changes waiting, starts over.
+- In the library tests every kept layout is compared with a fresh one: the styles,
+  and the place of every element.
+
+**Pointer**
+
+- Livery says what is under the pointer. It follows stacking order, transforms,
+  clips and `pointer-events`.
+- `Pointer` (`src/ui/pointer.rs`) marks that element, so `:hover` rules apply in the
+  panes and the toolbar. It asks again after the pointer, a scroll position or the
+  layout changed. A style that takes its own element from under the pointer stays
+  until the pointer moves, so the two cannot alternate.
+- `Shell::follow_pointer` (`src/shell/pointer_over.rs`) does this once for each round
+  of window events, and not while a drag is going on. The panes get the pointer only
+  where the toolbar does not cover them.
+- An element is also marked as focused (`:focus`): in a pane always, in the toolbar
+  only when a key or a screen reader put the focus there.
+
+**Accessibility tree**
+
+`Shell::refresh_a11y_tree` builds the tree once something reads it: a screen reader,
+a script that has page content to look at, or `TURNSTONE_PROFILE_EAGER_A11Y`. Until
+then it only keeps the places of hosted pages up to date.
+
 ### Snapshot
 
 `observe::snapshot` asks once for layout statistics that leave out the longest
@@ -102,10 +146,79 @@ the graph from every page.
 ### The map
 
 `App::graph_pane_frame` draws through `mere-cartography`. What changed there is
-in the Graphshell plan. Turnstone takes the GPU drawing path only in a build
-with `canvas-gpu-nodes`, and `TURNSTONE_GPU_NODES=off` turns it off in such a
-build. That feature adds drawing alone, with no library a normal build does not
-already have. `canvas-gpu` adds the GPU physics engine on top (Finding 6).
+in the Graphshell plan.
+
+The map is drawn on the GPU path by default. `canvas-gpu-nodes` is a default
+feature: it adds drawing alone, with no library the build did not already have.
+`canvas-gpu` adds the GPU physics engine on top (Finding 6). The other path draws
+the map in these cases:
+
+- **Settings → Draw the map on the graphics card** is off (`appearance.gpu_map`).
+  The app keeps the device and asks the setting in every frame, so the switch
+  shows at once.
+- The device lacks what the drawing needs. `GpuNodeDevice::lacking` names it, and
+  `Shell::bind_node_device` then binds nothing.
+- `TURNSTONE_GPU_NODES=off`, for one run.
+- The map is in a lens window, which only ever used the other path.
+
+### A frame that outgrew its buffers
+
+Vello finds out how much room a frame needed after drawing it. When a buffer was
+too small, the shaders stop, the target keeps its old picture and Vello makes the
+buffer larger for the next frame. The window used to drop such a frame and ask for
+nothing, so the old map stayed until something else moved (Finding 11). Now
+`NativeFrameQueue::may_draw_again` asks for the frame again, up to 8 times in a
+row for one window, and a frame that shows clears the count. A picture that was
+to be saved from that frame waits for the next one.
+
+### Saving
+
+A save has a part that must read the live graph and a part that only writes. The
+first part runs on the interface thread and looks at the pages that changed since
+the last save:
+
+- `Settled` (`src/app/runtime_pool/settled.rs`) holds a copy of the graph and of
+  the browser states as they were when their facts were last written. A graph
+  shares its pages between copies, so `pages_since` finds an edited page by
+  comparing addresses, also after edits that move no input key.
+- `write_web_states_since` writes the scroll position, zoom, form drafts and
+  viewer of the pages whose state or stored facts differ from that copy.
+- `content_classes::reconcile_since` works out the class facts of those pages and
+  writes the ones that differ.
+- `graph_facets::edit_canvas_facets` hands the graph only the pages an edit
+  touched. It makes a trial copy of the graph only when an edit changes linked data
+  properties, the one kind the graph can refuse.
+
+At 10,000 pages this part takes 2.7 ms where it took about 120, and at 100,000 it
+takes 38 where it took about 1,700. With the copy of the graph and the session's own
+files, a save holds the interface thread for 5 ms at 10,000 pages and 133 at
+100,000.
+
+The second part runs on a thread of its own, "session-save":
+
+- `SessionSaves` (`src/shell/session_saves.rs`) writes one save at a time. A save
+  asked for while another is being written waits, and asking again for the same one
+  changes nothing, so a burst of page loads becomes one more save.
+- After each save the thread rests, so that writing takes at most
+  `saving.busy_percent` of the time while changes keep coming (20 by default).
+- `SessionSave` (`src/session_save.rs`) carries a copy of the graph that shares its
+  pages with the live one. Browsing goes on while it is written.
+- Each save takes a number when it is prepared
+  (`SessionPersistence::next_order`). One that is older than what is on disk
+  writes nothing.
+- The facts are written first, then the graph. A failure leaves the graph file as it
+  was, and the lock file still keeps a second process out.
+- A save may not drop a recorded operation of the Alembic. That check compares
+  with the graph this process wrote last, as long as both files are as it left them,
+  and reads them again otherwise. It ends at once when neither graph has coverage
+  limits and the old one has no operation.
+- The writing thread names the image files no page uses any more. The interface
+  thread deletes those that are still unused.
+- `graph.json` is written without indentation, which takes a quarter off its size.
+  Files with indentation still load.
+
+These wait until every save is on disk: closing the app, switching or deleting a
+session, taking a result from the Alembic, and the end of a scripted run.
 
 ### Companion's checkpoints
 
@@ -132,10 +245,11 @@ cannot hold up the rest.
 | `TURNSTONE_SCALE_CEILING_MS` | 20000 | A step stops repeating past this. |
 | `TURNSTONE_SCALE_ONLY` | all | Steps to run, by name. |
 | `TURNSTONE_SCALE_RASTER` | off | `1` also draws the frame on the GPU and times it. |
-| `TURNSTONE_SCALE_GPU` | on in a `canvas-gpu-nodes` build | `0` measures the default path in such a build. |
+| `TURNSTONE_SCALE_GPU` | on | `0` measures the other drawing path. |
 | `TURNSTONE_CAPTURE_DIR` | none | Where to write a picture of the frame. |
 
-"physics step" is one step of the map's forces, run in place. The steps after it
+A drawing that outgrew its buffers is repeated until it fits before it is timed,
+and is never counted. "physics step" is one step of the map's forces, run in place. The steps after it
 hand physics to its own thread, as the app does, so "frame after opening" is what
 the interface waits for.
 
@@ -148,7 +262,9 @@ its time and length.
 1,000 pages: the map alone, the address bar, Roster, Inspect, Overview, Settings,
 Arrange, Memory, Tabs, Search, and three panes together. Each opens, rests, is
 used and closes. `scripts/report_pane_layout.py <scenario> <log>` turns the log
-into a table with one row for each action. It needs the log of a run with
+into a table with one row for each action: how often it laid out, the style and
+layout time of the whole step, and how long the interface thread worked on the
+step's middle and longest frame. It needs the log of a run with
 `RUST_LOG=turnstone::layout=debug,turnstone::shell::render=debug,turnstone::selfdrive=debug`.
 
 ## Findings
@@ -172,12 +288,12 @@ into a table with one row for each action. It needs the log of a run with
    while Servo's storage crates need 0.38, and only one bundled SQLite can be
    linked. GPU drawing had been behind the same feature, so it was split out as
    `canvas-gpu-nodes`.
-7. **2026-12-23.** One step of the map's forces takes about 0.06 seconds at 10,000
-   pages and about 4 at 100,000. Nearly all of it is Seiche's `NodeExclusion`,
-   which compares every page with every other on one thread. A map settles in up
-   to 360 steps, so a large one moves in slow motion and keeps a core busy. The
-   harness used to run that step inside "frame after opening" and read it as a
-   slow frame.
+7. **2026-12-23.** One step of the map's forces took about 0.06 seconds at 10,000
+   pages and about 4 at 100,000. Nearly all of it was Seiche's `NodeExclusion`,
+   which compared every page with every other on one thread. A map settles in up
+   to 360 steps, so a large one moved in slow motion and kept a core busy. Seiche
+   `e63d3ed` compares each page with those near it only. The harness used to run
+   that step inside "frame after opening" and read it as a slow frame.
 8. **2026-12-23.** Most of the time spent drawing the default path went into one
    compute shader of the Vello fork. Every thread that flattened a curve
    reserved its output lines through a retry loop on one shared counter. With one
@@ -194,29 +310,64 @@ into a table with one row for each action. It needs the log of a run with
    it over 2 seconds. Drawn as one picture, it opens in 0.05 seconds, and four
    drags of the map in five lay nothing out. Tables:
    [receipts](archive_docs/receipts/2026-12-23_large_graphs_plan_receipts.md).
+    With the layout kept between changes, selecting a page takes 5 ms where it took
+    33, a letter in the address bar 6 where it took 40, and closing a pane 7 to 26
+    where it took 26 to 76.
 10. **2026-12-23.** Companion stopped for 0.15 to 0.2 seconds once in every
     measured run at 500 pages. Every 1,000 changes a session copies its graph into
     its log, and it did that in one go: it digested the whole history, wrote every
     page's facts out as JSON and hashed the result. Written ahead in pieces, the
     longest frame went from between 107 and 469 ms to between 41 and 59 on a busy
     machine.
+11. **2026-12-23.** The drawings that "failed" in the first table outgrew Vello's
+    buffers, and the harness read a zoomed-in map of 10,000 pages as drawn when its
+    picture was still the whole map. In the app the same thing shows as an old map
+    that stays after a jump, a few frames long, the first time a view needs more
+    room. Found by reading the code and in the harness; it was not seen in the
+    running app.
+12. **2026-12-23.** Finding what a press landed on took 47 ms among 1,000 elements
+    and over a second among 4,000. For each element it searched the document from
+    the top to add up the moves of its parents. Livery's search takes 1.3 and 6.6 ms
+    and gave the same answer at every point tried.
+13. **2026-12-23.** The accessibility tree was built in every frame, 3 to 8 ms on
+    T-PC, also when nothing had ever read it.
+14. **2026-12-23.** No hover style ever showed in the panes or the toolbar, because
+    the pointer's place never reached their styles. The toolbar's icons carry names
+    for hover and focus, and those did not show either. Cambium had a second fault: a
+    hover style reached an element only when the pointer was on the element itself,
+    and not on the text inside it (fixed in `ef962e15`).
+
+15. **2026-12-23.** A pane that opened was laid out twice: by itself first, with a
+    text system that read the system's fonts again, and then in the window. Every new
+    size was laid out twice as well, because a pane wrote its tile's size into its own
+    root after the window had been laid out. Now the frame that opens Settings takes
+    92 ms to prepare where it took 158, Arrange 156 where it took 227, and Inspect 61
+    where it took 118.
 
 ## Open
 
-- **Saving** (done-condition 3): one worker writes the graph file in order, the
-  browser-state and content-class passes read only the pages that changed, and
-  an edit to page facets costs only the pages it touches.
-- **For Mark:** whether the GPU drawing path becomes the default in a normal
-  build. The numbers for both paths are in the receipts.
-- **For Mark:** the graph file could be compact JSON, another format, or be
-  written less often.
-- **For Mark:** Seiche's forces with a limited reach (Finding 7) can compare each
-  page only with those inside it. Tried in a copy of Seiche, a whole step at
-  10,000 pages takes 6.3 ms instead of 44.5, and at 100,000 pages 0.18 seconds
-  instead of 6.1. Pages end in exactly the same places. Seiche is its own
-  repository and is unchanged.
-- Laying out only what changed is Cambium's and Genet's work, in
-  `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md`.
+- **For Mark:** every save writes the whole graph file again, 17 MB for 10,000
+  pages. Another format, or adding only what changed, would cut that. Neither is
+  needed for the interface to keep up.
+- The first save after opening a session still reads the old file back for the
+  operation check, on the writing thread.
+- **For Mark:** drawing the map on the GPU path by default, and Seiche's faster
+  forces on its main, went ahead on the project coordinator's word while Mark was
+  away. Mark has not ruled on either. Each goes back with one change: the default of
+  `gpu_map` in Mere's `ApplicationSettings`, and a revert of Seiche `e63d3ed`.
+- Some steps still lay out for longer than two frames at 1,000 pages: opening
+  Settings (51 ms), Arrange (111) or three panes at once (164), the Roster's other
+  tabs (29 to 33) and its divider (40), and a new window size with three panes open
+  (65). Styling a new element takes about 0.1 ms on T-PC. Livery works out each
+  element's style twice, and a new size styles everything again, also when no rule
+  asks for the size.
+- The first frame that shows the Overview takes 0.1 to 0.4 seconds in all, most of
+  it while the window's picture is drawn (`shared_composition`), not while it is laid
+  out. The frames after it are ordinary. The cause has not been looked for.
+- Once a screen reader listens, the accessibility tree is built in every frame
+  again. It could rest while its inputs are unchanged.
+- The keyboard cannot reach the toolbar's buttons. `F6` is set aside for "Next
+  region" (`src/shell_services/browser_chords.rs`), and nothing answers it yet.
 - The first toolbar sync, the first address bar key and the first Roster links at
   100,000 pages take 0.1 to 0.6 seconds each.
 - Scrolling the Roster takes 9 to 12 ms a step at every size. The cause has not
@@ -226,9 +377,9 @@ into a table with one row for each action. It needs the log of a run with
 - `canvas-gpu` builds again when `cubecl` and Servo agree on a `rusqlite`
   version (Finding 6).
 - Smaller scans that remain: `src/app/navigation_caption.rs`,
-  `src/a11y/project_app_capturing.rs`, `src/session/gc_orphan_image_blobs.rs`,
-  `with_graph_pane` in `src/app/app_shell_chrome_config.rs`, and the set of
-  arranged pages the toolbar builds at every sync.
+  `src/a11y/project_app_capturing.rs`, `with_graph_pane` in
+  `src/app/app_shell_chrome_config.rs`, and the set of arranged pages the toolbar
+  builds at every sync.
 
 ## Progress
 
@@ -241,3 +392,21 @@ into a table with one row for each action. It needs the log of a run with
   (1,787 passed, 15 ignored).
 - 2026-12-23: Companion writes its checkpoints ahead of time, in pieces. The
   layout costs of every pane and the calm table are in the receipts.
+- 2026-12-23: The map is drawn on the graphics card by default, with a switch in
+  Settings. A frame that outgrew its buffers is drawn again. A save looks only at
+  the pages that changed since the last one. The library tests pass on macOS
+  (1,801, with 15 ignored) with Mere `1668ed9b`, Graphshell `65d541eb` and Seiche
+  `e63d3ed`.
+- 2026-12-23: Sessions are written by a thread of their own, and closing the window
+  waits for it. The library tests pass on Linux (1,814, with 15 ignored). On macOS
+  one more test failed, only in an optimised build: `offscreen_direction_...` in
+  `src/current_page.rs` compared two angles exactly. It now allows the same
+  tolerance as the check beside it.
+- 2026-12-23: The panes and the toolbar keep their layout between changes, show what
+  the pointer is over, and build the accessibility tree only for a reader. A ring
+  shows the control that has the keyboard's focus. The library tests pass on macOS
+  (1,831, with 15 ignored), each kept layout compared with a fresh one, on Cambium
+  `ef962e15` and Genet `a24a99b1`.
+- 2026-12-23: A pane that opens, and a window that changes size, are laid out once
+  (Finding 15). The library tests pass on macOS (1,844, with 15 ignored) on Cambium
+  `2eab57ce` and Genet `a24a99b1`.
