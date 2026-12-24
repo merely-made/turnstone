@@ -31,6 +31,7 @@ pub use kept_validation::{Command as ValidationCommand, EvidenceRequest, Validat
 mod sealed_record_receipts;
 mod sealed_records;
 mod sealed_result_receipts;
+pub(crate) mod shared_source;
 mod structured_bounded_store;
 #[cfg(test)]
 #[path = "trail_memory/structured_owner_tests.rs"]
@@ -69,6 +70,7 @@ pub enum TrailCommand {
     },
     ReopenNeighborhood(Box<crate::swatch_pane::NeighborhoodRead>),
     ResearchRecords(record_actor::Command),
+    SharedSource(Box<shared_source::Request>),
     SetCustody(Option<SourceCustody>),
     CustodyReady(std::sync::mpsc::SyncSender<()>),
     LoadSavedSources {
@@ -236,9 +238,9 @@ mod capture_core;
 #[path = "trail_memory/capture_golden_tests.rs"]
 mod capture_golden_tests;
 #[cfg(test)]
-pub(crate) use capture_core::verify_source_document;
-#[cfg(test)]
 pub(crate) use capture_core::capture_source_document_in;
+#[cfg(test)]
+pub(crate) use capture_core::verify_source_document;
 pub(crate) use capture_core::verify_source_document_typed;
 #[path = "trail_memory/stored_page_texts.rs"]
 mod stored_page_texts;

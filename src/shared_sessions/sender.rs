@@ -1,4 +1,5 @@
-use super::clips::{fetch_clip, shown_clips, store_clip};
+use super::clips::{fetch_clip, shown_clips, store_kept};
+use super::sources::Sources;
 use super::{Domain, Exchange, Folders, Found, Outgoing, SharedCopies, exchange, reconcile};
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
 use browsing::Side;
@@ -10,7 +11,7 @@ use pandect::SessionId;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub(crate) const LOOK_EVERY: Duration = Duration::from_secs(3);
 
@@ -24,6 +25,14 @@ pub(crate) enum Command {
         now_ms: u64,
     },
     FetchClip(SessionId, ManifestId),
+    KeepSource {
+        local: SessionId,
+        annotation: String,
+        packed: Vec<u8>,
+        now_ms: u64,
+    },
+    FetchSource(SessionId, String),
+    SettleSource(SessionId, String),
     Look,
 }
 
@@ -32,6 +41,8 @@ pub(crate) enum Report {
     Found(Vec<Found>),
     ClipsWanted(SessionId, Vec<ManifestId>),
     ClipFetched(ManifestId, Result<Vec<u8>, String>),
+    SourcesOutstanding(super::Outstanding),
+    SourceFetched(SessionId, String, Vec<u8>),
     Waiting(String),
 }
 
@@ -56,6 +67,7 @@ struct Work {
     kept: BTreeMap<SessionId, BTreeMap<String, Kept>>,
     asked: HashSet<(SessionId, ManifestId)>,
     fetches: Vec<(SessionId, ManifestId)>,
+    sources: Sources,
 }
 
 impl Sender {
@@ -76,6 +88,7 @@ impl Sender {
             kept: BTreeMap::new(),
             asked: HashSet::new(),
             fetches: Vec::new(),
+            sources: Sources::trying_every(every),
         };
         let (commands, reports) = spawn_named("shared-sessions", wake, move |asks, out| {
             work.run(asks, every, out)
@@ -96,6 +109,8 @@ impl Work {
                 Err(RecvTimeoutError::Disconnected) => return,
             }
             self.fetch(&out);
+            let began = Instant::now();
+            while self.fetch_source(&out) && began.elapsed() < every {}
             match self.turn(&out) {
                 Ok(()) => self.problem = None,
                 Err(reason) => {
@@ -134,6 +149,17 @@ impl Work {
                 now_ms,
             } => self.packed.push((local, id, packed, now_ms)),
             Command::FetchClip(local, id) => self.fetches.push((local, id)),
+            Command::KeepSource {
+                local,
+                annotation,
+                packed,
+                now_ms,
+            } => self
+                .sources
+                .packed
+                .push((local, annotation, packed, now_ms)),
+            Command::FetchSource(local, annotation) => self.sources.fetch(local, annotation),
+            Command::SettleSource(local, annotation) => self.sources.settle(local, annotation),
             Command::Look => {},
         }
     }
@@ -156,11 +182,32 @@ impl Work {
         }
     }
 
+    fn fetch_source(&mut self, out: &Emitter<Report>) -> bool {
+        let Some((local, annotation)) = self.sources.next_fetch() else {
+            return false;
+        };
+        let copies = self.copies.clone();
+        let fetched = self
+            .open()
+            .and_then(|domain| super::sources::fetch(domain, &copies, local, &annotation));
+        match fetched {
+            Ok(packed) => {
+                out.emit(Report::SourceFetched(local, annotation, packed));
+                true
+            },
+            Err(reason) => {
+                tracing::debug!(%reason, "a saved source waits for its device");
+                self.sources.wait();
+                false
+            },
+        }
+    }
+
     fn store_packed(&mut self, out: &Emitter<Report>) {
         for (local, id, packed, now_ms) in std::mem::take(&mut self.packed) {
             let stored = self
                 .open()
-                .and_then(|domain| store_clip(domain, packed, now_ms));
+                .and_then(|domain| store_kept(domain, packed, now_ms));
             match stored {
                 Ok(kept) => {
                     let clips = self.kept.entry(local).or_default();
@@ -170,6 +217,22 @@ impl Work {
                 Err(reason) => {
                     self.asked.remove(&(local, id));
                     out.emit(Report::Waiting(format!("a clip was not shared: {reason}")));
+                },
+            }
+        }
+        for (local, annotation, packed, now_ms) in std::mem::take(&mut self.sources.packed) {
+            let stored = self
+                .open()
+                .and_then(|domain| store_kept(domain, packed, now_ms));
+            match stored {
+                Ok(kept) => {
+                    self.sources.stored(local, annotation, kept);
+                    self.fresh = true;
+                },
+                Err(reason) => {
+                    out.emit(Report::Waiting(format!(
+                        "a source was not shared: {reason}"
+                    )));
                 },
             }
         }
@@ -199,7 +262,8 @@ impl Work {
             .as_deref()
             .ok_or("the shared store is not open")?;
         let now = domain.reached()?;
-        if !self.fresh && self.seen == Some(now) {
+        let again = self.sources.due() && self.latest.is_some();
+        if !self.fresh && !again && self.seen == Some(now) {
             return Ok(());
         }
         let found = reconcile(domain, &self.copies, &self.folders)?;
@@ -208,8 +272,15 @@ impl Work {
         }
         if let Some(mut latest) = self.latest.clone() {
             latest.clips = self.kept.get(&latest.local).cloned().unwrap_or_default();
+            latest.sources = self.sources.kept_in(latest.local);
             let ended = exchange(domain, &self.copies, &latest, self.choice)?;
             self.want_clips(&latest, out)?;
+            let held = self.copies.load(latest.local)?.and_then(|copy| copy.held);
+            if let Some((_, held)) = held
+                && let Some(outstanding) = self.sources.outstanding(&latest, &held)?
+            {
+                out.emit(Report::SourcesOutstanding(outstanding));
+            }
             out.emit(Report::Exchanged(latest.local, ended));
             self.choice = None;
         }

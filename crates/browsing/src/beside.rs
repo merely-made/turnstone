@@ -5,7 +5,7 @@ use mere_records::keyed::Records;
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::records::{BIN, CLIP, Kept, Removed, SESSION, Session};
+use crate::records::{BIN, CLIP, Kept, Removed, SESSION, SOURCE, Session};
 use crate::{DEVICE_FACETS, MAX_VALUE_BYTES, VOCABULARY, size};
 
 pub type Bin = BTreeMap<Uuid, Removed>;
@@ -14,6 +14,7 @@ pub struct Beside {
     pub session: Session,
     pub bin: Option<Bin>,
     pub clips: BTreeMap<String, Kept>,
+    pub sources: BTreeMap<String, Kept>,
 }
 
 impl From<Session> for Beside {
@@ -22,6 +23,7 @@ impl From<Session> for Beside {
             session,
             bin: None,
             clips: BTreeMap::new(),
+            sources: BTreeMap::new(),
         }
     }
 }
@@ -65,11 +67,11 @@ impl Beside {
                 records.0.insert(key, kept);
             }
         }
-        for (clip, kept) in self.clips {
-            records
-                .0
-                .entry(format!("{CLIP}/{clip}"))
-                .or_insert(body(kept)?);
+        for (kind, held) in [(CLIP, self.clips), (SOURCE, self.sources)] {
+            for (id, kept) in held {
+                let named = records.0.entry(format!("{kind}/{id}"));
+                named.or_insert(body(kept)?);
+            }
         }
         Ok(())
     }
@@ -101,6 +103,10 @@ pub fn bin(graph: &Graph) -> Result<Bin, String> {
 
 pub fn clips(graph: &Graph) -> Result<BTreeMap<String, Kept>, String> {
     under(graph, CLIP)
+}
+
+pub fn sources(graph: &Graph) -> Result<BTreeMap<String, Kept>, String> {
+    under(graph, SOURCE)
 }
 
 pub fn with_kept(sent: &Graph, now: &Graph) -> Result<Graph, String> {

@@ -13,6 +13,7 @@ mod bin;
 mod clips;
 mod copies;
 mod sender;
+mod sources;
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +21,7 @@ pub(crate) use bin::{BinChange, changed as bin_changed, held as held_bin};
 pub(crate) use clips::Domain;
 pub(crate) use copies::SharedCopies;
 pub(crate) use sender::{Command, LOOK_EVERY, Report, Sender};
+pub(crate) use sources::Outstanding;
 
 use copies::SharedCopy;
 
@@ -38,6 +40,7 @@ pub(crate) struct Outgoing {
     pub(crate) session: Session,
     pub(crate) bin: Option<Bin>,
     pub(crate) clips: BTreeMap<String, Kept>,
+    pub(crate) sources: BTreeMap<String, Kept>,
 }
 
 impl Outgoing {
@@ -46,6 +49,7 @@ impl Outgoing {
             session: self.session.clone(),
             bin: self.bin.clone(),
             clips: self.clips.clone(),
+            sources: self.sources.clone(),
         };
         outgoing(&self.graph, accepted, beside)
     }

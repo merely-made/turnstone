@@ -100,6 +100,14 @@ impl Shell {
                     self.shared_clip_fetched(id, fetched);
                     Vec::new()
                 },
+                Report::SourcesOutstanding(outstanding) => {
+                    self.sources_outstanding(outstanding);
+                    Vec::new()
+                },
+                Report::SourceFetched(session, annotation, packed) => {
+                    self.keep_fetched_source(session, annotation, packed);
+                    Vec::new()
+                },
                 Report::Waiting(reason) => {
                     tracing::info!(%reason, "sessions wait to be shared");
                     Vec::new()

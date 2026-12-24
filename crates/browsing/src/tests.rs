@@ -210,3 +210,25 @@ fn two_titles_for_one_page_are_asked_about_and_the_choice_is_kept() {
         assert_eq!(title(&met.graph), wanted);
     }
 }
+
+#[test]
+fn sources_saved_on_two_devices_are_all_kept_in_one_order() {
+    let naming = |names: &[&str]| page(&[(SAVED_SOURCES, json!(names))]);
+    let named = |graph: &Graph| {
+        let held = graph.facets().get(&PAGE, &FacetId::new(SAVED_SOURCES));
+        held.cloned().unwrap()
+    };
+    let base = naming(&["m"]);
+    let (ours, theirs) = (naming(&["m", "z", "a", "a"]), naming(&["m", "k", "a"]));
+    for choice in [None, Some(Side::Ours), Some(Side::Theirs)] {
+        for (ours, theirs) in [(&ours, &theirs), (&theirs, &ours)] {
+            let heads = std::slice::from_ref(theirs);
+            let met = settle(Some(&base), ours, heads, &[], choice).unwrap();
+            assert!(met.asks.is_empty());
+            assert_eq!(named(&met.graph), json!(["m", "a", "a", "k", "z"]));
+        }
+    }
+    let heads = std::slice::from_ref(&base);
+    let alone = settle(Some(&base), &ours, heads, &[], None).unwrap();
+    assert_eq!(named(&alone.graph), named(&ours));
+}

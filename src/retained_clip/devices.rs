@@ -68,9 +68,7 @@ pub(super) fn pack(
         clip,
         sizes,
     };
-    let heading = serde_json::to_vec(&heading).map_err(text)?;
-    let length = u32::try_from(heading.len()).map_err(text)?.to_be_bytes();
-    let packed = [length.as_slice(), &heading, &bodies.concat()].concat();
+    let packed = crate::packed::join(&heading, &bodies)?;
     if packed_limit(policy).is_none_or(|limit| packed.len() > limit) {
         return Err("This clip is larger than the configured limit".into());
     }
@@ -102,10 +100,8 @@ pub(super) fn unpack(
     if packed_limit(policy).is_none_or(|limit| packed.len() > limit) {
         return Err("The clip from another device is larger than the configured limit".into());
     }
-    let (length, rest) = packed.split_first_chunk::<4>().ok_or(DAMAGED)?;
-    let length = usize::try_from(u32::from_be_bytes(*length)).map_err(text)?;
-    let (heading, mut rest) = rest.split_at_checked(length).ok_or(DAMAGED)?;
-    let heading: Heading = serde_json::from_slice(heading).map_err(|_| DAMAGED)?;
+    let (heading, bodies) =
+        crate::packed::split(packed, |heading: &Heading| &heading.sizes).ok_or(DAMAGED)?;
     if heading.version != VERSION {
         return Err("The clip comes from a newer Turnstone".into());
     }
@@ -113,17 +109,7 @@ pub(super) fn unpack(
         mut clip,
         private_backing,
     } = heading.clip;
-    if heading.sizes.len() != clip.parts.len() + private_backing.len() {
-        return Err(DAMAGED.into());
-    }
-    let mut bodies = Vec::new();
-    for size in heading.sizes {
-        let size = usize::try_from(size).map_err(text)?;
-        let (body, after) = rest.split_at_checked(size).ok_or(DAMAGED)?;
-        bodies.push(body.to_vec());
-        rest = after;
-    }
-    if !rest.is_empty() {
+    if bodies.len() != clip.parts.len() + private_backing.len() {
         return Err(DAMAGED.into());
     }
     let mut bodies = bodies.into_iter();

@@ -11,6 +11,7 @@ pub enum Update {
     LinkedQuery(Box<crate::linked_queries::Response>),
     NeighborhoodReopened(Box<crate::swatch_pane::NeighborhoodReply>),
     ResearchRecords(crate::research_records::JobResult),
+    SharedSource(Box<crate::trail_memory::shared_source::Reply>),
     ResearchCompareFinished {
         request: crate::research_compare::Request,
         result:

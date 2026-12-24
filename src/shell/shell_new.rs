@@ -404,6 +404,7 @@ impl Shell {
             reader_recovery: Default::default(),
             pending_clip_reads: HashMap::new(),
             shared_clips: Default::default(),
+            shared_sources: Default::default(),
             ready_clip_reads: HashMap::new(),
             neighborhood_passages: HashMap::new(),
             structured_source,

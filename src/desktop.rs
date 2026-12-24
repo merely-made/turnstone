@@ -23,6 +23,7 @@ mod chrome_view;
 pub mod command_packs;
 #[cfg(feature = "wasm")]
 mod component;
+pub mod connection_answer;
 mod content;
 mod content_classes;
 mod content_tags;
@@ -35,7 +36,6 @@ mod denizen;
 mod engine_enablement;
 #[doc(hidden)]
 pub mod engine_pack;
-pub mod connection_answer;
 pub mod focus_card;
 mod forme_context;
 mod map_theme;
@@ -57,6 +57,9 @@ pub mod diagnostic_observations;
 #[cfg(feature = "inference")]
 pub mod distillery_installed_surface;
 pub mod document_find;
+#[cfg(feature = "authoring")]
+mod document_review;
+mod document_versions;
 mod download;
 mod feed;
 mod frame_a11y;
@@ -89,28 +92,26 @@ mod inline_pane;
 mod inspector_controls;
 mod inspector_pane;
 mod inspector_view;
+mod kept_signature;
 #[cfg(feature = "authoring")]
 mod knot_authoring;
 #[cfg(not(feature = "authoring"))]
 #[path = "disabled/knot_authoring.rs"]
 mod knot_authoring;
-mod kept_signature;
-mod document_versions;
-#[cfg(feature = "authoring")]
-mod document_review;
-mod resident_route;
 pub mod knot_document_surface;
 #[cfg(feature = "authoring")]
 mod knot_saved_citations;
 pub mod launch;
+pub(crate) mod let_in;
 pub mod linked_queries;
 mod node_view;
 pub mod nomadnet;
 pub mod observe;
-mod old_form;
 mod offline;
+mod old_form;
 pub(crate) mod outer_frame;
 mod overmap;
+mod packed;
 mod page_source;
 mod page_text;
 pub mod pane_binding;
@@ -145,19 +146,18 @@ mod research_scenario_privacy;
 pub mod research_search;
 pub mod research_storage;
 pub mod resident_admission;
-mod resident_graph;
 pub mod resident_changes;
+mod resident_graph;
+mod resident_route;
 pub mod resident_runs;
 #[cfg(test)]
 mod resident_runs_tests;
 pub mod retained_clip;
 mod ring;
-pub(crate) mod let_in;
 mod roster_view;
 pub mod saved_sources;
 mod scenario;
 mod scene_state;
-mod status_filter;
 #[cfg(test)]
 mod scene_state_tests;
 #[cfg(feature = "lua")]
@@ -171,7 +171,6 @@ mod session;
 mod session_graph_file;
 mod session_persistence;
 mod session_save;
-mod shared_sessions;
 mod settings_pane;
 pub mod settings_provider;
 #[cfg(feature = "peers")]
@@ -184,11 +183,13 @@ mod share_reader_service;
 #[cfg(not(feature = "peers"))]
 #[path = "disabled/share_reader_service.rs"]
 mod share_reader_service;
+mod shared_sessions;
 pub mod shell;
 pub mod shell_services;
 #[cfg(feature = "sky")]
 pub mod sky_surface;
 pub mod source_capture;
+mod status_filter;
 mod surface_controls;
 mod swatch_pane;
 mod trail_memory;

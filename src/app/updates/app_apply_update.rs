@@ -32,6 +32,7 @@ impl App {
         let mut effects = match update {
             Update::KeptSignatureChecked(_) => Vec::new(),
             Update::KeptSourceValidated(_)
+            | Update::SharedSource(_)
             | Update::NeighborhoodReopened(_)
             | Update::KeptIdentityInputsLoaded { .. } => Vec::new(),
             Update::KeptIdentityInspectionFinished(report) => {

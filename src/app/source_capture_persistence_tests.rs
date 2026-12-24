@@ -241,6 +241,8 @@ fn finish_real_process_stage(stage: &str) -> ! {
     std::process::exit(0);
 }
 
+#[path = "source_capture_persistence_tests/a_source_from_another_device_cases.rs"]
+mod a_source_from_another_device_cases;
 #[path = "source_capture_persistence_tests/custody_retirement_clears_fetched_sources_and_rejects_their_cases.rs"]
 mod custody_retirement_clears_fetched_sources_and_rejects_their_cases;
 #[path = "source_capture_persistence_tests/one_of_two_identical_manifest_references_cannot_satisfy_cases.rs"]

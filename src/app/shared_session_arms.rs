@@ -32,6 +32,7 @@ impl App {
             },
             bin: self.known_bin(),
             clips: Default::default(),
+            sources: Default::default(),
         })
     }
 

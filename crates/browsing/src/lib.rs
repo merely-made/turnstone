@@ -29,6 +29,7 @@ pub const DEVICE_FACETS: [&str; 8] = [
     "capture.source-requests/v1",
     "download.response",
 ];
+pub const SAVED_SOURCES: &str = "capture.source-annotations/v1";
 pub const MAX_VALUE_BYTES: usize = 512 * 1024;
 
 fn is_device_facet(facet: &str) -> bool {

@@ -4,11 +4,13 @@ use kernel::graph::revert::Part;
 use kernel::graph::{CapturedDelta, replay_captured_deltas_onto};
 use mere_records::keyed::{Merging, Records};
 
+use periplus::FacetId;
 use serde::Deserialize;
+use std::collections::BTreeSet;
 
 use crate::beside::Beside;
 use crate::records::{SESSION, Session};
-use crate::{Browsing, VOCABULARY, shared_part, validate};
+use crate::{Browsing, SAVED_SOURCES, VOCABULARY, shared_part, validate};
 
 const READING_PLACE: [&str; 2] = ["web.scroll", "web.page_scale"];
 
@@ -31,7 +33,8 @@ fn apart(graph: &Graph) -> Result<(Graph, Records), String> {
 }
 
 pub fn combine(shared: &[Graph], ours: &Graph, theirs: &Graph) -> Result<Combined, String> {
-    let (mut graph, our_records) = apart(ours)?;
+    let (ours_pages, our_records) = apart(ours)?;
+    let mut graph = ours_pages.clone();
     let (their_pages, their_records) = apart(theirs)?;
     let shared = shared.iter().map(apart).collect::<Result<Vec<_>, _>>()?;
     let (pages, records): (Vec<_>, Vec<_>) = shared.into_iter().unzip();
@@ -43,10 +46,42 @@ pub fn combine(shared: &[Graph], ours: &Graph, theirs: &Graph) -> Result<Combine
         .merge(&records, &our_records, &their_records)
         .map_err(|conflict| format!("the saved records differ: {conflict:?}"))?;
     VOCABULARY.write(&mut graph, &merged)?;
-    Ok(Combined {
-        graph,
-        asks: both.asks,
-    })
+    let mut asks = both.asks;
+    let from = [base, &ours_pages, &their_pages];
+    asks.retain(|ask| !every_source(from, &mut graph, &ask.part));
+    Ok(Combined { graph, asks })
+}
+
+fn every_source(from: [&Graph; 3], graph: &mut Graph, part: &Part) -> bool {
+    let Part::Facet(page, facet) = part else {
+        return false;
+    };
+    if facet.as_str() != SAVED_SOURCES {
+        return false;
+    }
+    let facet = FacetId::new(SAVED_SOURCES);
+    let named = from.map(|graph| {
+        let held = graph.facets().get(page, &facet);
+        held.map_or(Ok(Vec::new()), Vec::<String>::deserialize)
+    });
+    let [Ok(mut all), Ok(ours), Ok(theirs)] = named else {
+        return false;
+    };
+    let count = |list: &[String], name: &str| list.iter().filter(|held| *held == name).count();
+    let mentioned: BTreeSet<_> = ours.iter().chain(&theirs).collect();
+    for name in mentioned {
+        let wanted = count(&ours, name).max(count(&theirs, name));
+        for _ in count(&all, name)..wanted {
+            all.push(name.clone());
+        }
+    }
+    let edit = CapturedDelta::ReplaySetNodeFacetById {
+        node_id: page.to_string(),
+        facet: SAVED_SOURCES.into(),
+        value_json: serde_json::json!(all).to_string(),
+    };
+    replay_captured_deltas_onto(graph, vec![edit]);
+    true
 }
 
 pub fn settle(

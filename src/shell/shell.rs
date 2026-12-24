@@ -45,6 +45,7 @@ pub struct Shell {
     pub(super) reader_recovery: super::reader_recovery::ReaderRecovery,
     pub(super) pending_clip_reads: HashMap<uuid::Uuid, super::clip_reading::PendingClipRead>,
     pub(super) shared_clips: super::shared_clips::SharedClips,
+    pub(super) shared_sources: super::shared_sources::SharedSources,
     pub(super) ready_clip_reads: HashMap<uuid::Uuid, (String, inker::EngineDocument)>,
     pub(super) neighborhood_passages: HashMap<crate::panes::PaneId, crate::swatch_pane::Passage>,
     pub(super) structured_source: structured_source::Reader,
@@ -163,8 +164,7 @@ pub struct Shell {
     #[cfg(feature = "authoring")]
     pub(super) clip_signing: Option<Arc<crate::knot_authoring::ClipSigning>>,
     #[cfg(feature = "authoring")]
-    pub(super) shared_clips:
-        HashMap<fetch::FetchRequestId, crate::knot_authoring::SharedClip>,
+    pub(super) shared_clips: HashMap<fetch::FetchRequestId, crate::knot_authoring::SharedClip>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,

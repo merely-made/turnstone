@@ -1,4 +1,5 @@
-use super::clips::{fetch_clip, store_clip};
+use super::clips::{fetch_clip, store_kept};
+use super::sources::{Sources, fetch as fetch_source};
 use super::*;
 use crate::identity::{CUSTODY_APP, app_declaration};
 use crate::session::manifest_store::ManifestStore;
@@ -13,6 +14,7 @@ use ostiary::app_admission::AppId;
 use pandect::GraphSessionManifest;
 use std::path::Path;
 use std::process::Command as Process;
+use std::time::Duration;
 
 mod guest;
 
@@ -141,6 +143,7 @@ struct Device {
     id: SessionId,
     bin: Option<Bin>,
     clips: BTreeMap<String, Kept>,
+    sources: BTreeMap<String, Kept>,
 }
 
 impl Device {
@@ -156,6 +159,7 @@ impl Device {
             id: SessionId::new(),
             bin: Some(Bin::new()),
             clips: BTreeMap::new(),
+            sources: BTreeMap::new(),
             root,
         }
     }
@@ -178,8 +182,8 @@ impl Device {
         found.len()
     }
 
-    fn exchange(&mut self, domain: &Attached, choice: Option<Side>) -> Exchange {
-        let out = Outgoing {
+    fn outgoing(&self) -> Outgoing {
+        Outgoing {
             local: self.id,
             graph: Arc::new(self.live.clone()),
             session: Session {
@@ -190,7 +194,12 @@ impl Device {
             },
             bin: self.bin.clone(),
             clips: self.clips.clone(),
-        };
+            sources: self.sources.clone(),
+        }
+    }
+
+    fn exchange(&mut self, domain: &Attached, choice: Option<Side>) -> Exchange {
+        let out = self.outgoing();
         let ended = super::exchange(domain, &self.copies, &out, choice).unwrap();
         if let Exchange::Arrived { sent, now } = &ended {
             take_in(&mut self.live, sent, now).unwrap();
@@ -243,11 +252,56 @@ fn bins_and_clips(domain: &Attached, here: &mut Device, there: &mut Device) {
     let packed = vec![7; 300_000];
     let wanted = |device: &Device| fetch_clip(domain, &device.copies, device.id, id);
     assert!(wanted(there).unwrap_err().contains("not shared it yet"));
-    let kept = store_clip(domain, packed.clone(), 6).unwrap();
+    let kept = store_kept(domain, packed.clone(), 6).unwrap();
     here.clips.insert(id.0.to_hex(), kept);
     assert!(matches!(here.exchange(domain, None), Exchange::Even));
     assert!(matches!(there.exchange(domain, None), Exchange::Even));
     assert_eq!(wanted(there).unwrap(), packed);
+}
+
+fn saved_sources(domain: &Attached, here: &mut Device, there: &mut Device) {
+    let mut device = [0, 1].map(|_| Sources::trying_every(Duration::ZERO));
+    let [ours, theirs] = &mut device;
+    let named = |byte: u8| {
+        let id = eidetic::ManifestId::of_blob(&[byte]);
+        format!("{}{id}", eidetic::capture::sealed::SEALED_TAG)
+    };
+    let facet = crate::source_capture::SOURCE_CAPTURE_REFERENCES_FACET;
+    let references = serde_json::json!([named(1), named(2), "blake3:an-older-kind"]);
+    here.live = faceted(&here.live, facet, references);
+    here.exchange(domain, None);
+    there.exchange(domain, None);
+    let outstanding = |sources: &mut Sources, device: &mut Device| {
+        device.sources = sources.kept_in(device.id);
+        device.exchange(domain, None);
+        let out = device.outgoing();
+        let (_, held) = device
+            .copies
+            .load(device.id)
+            .unwrap()
+            .unwrap()
+            .held
+            .unwrap();
+        let left = sources.outstanding(&out, &held).unwrap();
+        left.map(|left| (left.unshared.len(), left.shared))
+    };
+    assert_eq!(outstanding(ours, here), Some((2, vec![])));
+    assert_eq!(outstanding(theirs, there), Some((2, vec![])));
+    assert!(theirs.due());
+    let wanted = |device: &Device| fetch_source(domain, &device.copies, device.id, &named(1));
+    assert!(wanted(there).unwrap_err().contains("not shared it yet"));
+
+    let packed = vec![9; 300_000];
+    let kept = store_kept(domain, packed.clone(), 7).unwrap();
+    ours.stored(here.id, named(1), kept);
+    assert_eq!(outstanding(ours, here), Some((1, vec![])));
+    assert_eq!(outstanding(theirs, there), Some((1, vec![named(1)])));
+    assert_eq!(wanted(there).unwrap(), packed);
+    for annotation in [named(1), named(2)] {
+        theirs.settle(there.id, annotation);
+    }
+    assert_eq!(outstanding(theirs, there), None);
+    assert!(!theirs.due());
 }
 
 #[test]
@@ -340,6 +394,7 @@ fn embedded_child() {
     );
 
     bins_and_clips(&domain, &mut here, &mut there);
+    saved_sources(&domain, &mut here, &mut there);
 
     drop(domain);
     drop(first);

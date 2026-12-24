@@ -31,19 +31,26 @@ pub(super) fn run(
     let mut last_to: HashMap<String, PageRef> = HashMap::new();
     while let Ok(command) = commands.recv() {
         match command {
-            TrailCommand::LinkedQuery(job) => out.emit(Update::LinkedQuery(Box::new(linked_query::run(
-                *job.request,
-                &job.bridge,
-                &current_dir,
-                current_capture_generation,
-                custody.as_ref(),
-                sealed_store.as_ref(),
-                &limits,
-            )))),
-            TrailCommand::CheckKeptSignature(request) => out.emit(Update::KeptSignatureChecked(Box::new(request.run(
-                &current_dir, current_capture_generation, custody.as_ref(),
-                sealed_store.as_ref(), &limits,
-            )))),
+            TrailCommand::LinkedQuery(job) => {
+                out.emit(Update::LinkedQuery(Box::new(linked_query::run(
+                    *job.request,
+                    &job.bridge,
+                    &current_dir,
+                    current_capture_generation,
+                    custody.as_ref(),
+                    sealed_store.as_ref(),
+                    &limits,
+                ))))
+            },
+            TrailCommand::CheckKeptSignature(request) => {
+                out.emit(Update::KeptSignatureChecked(Box::new(request.run(
+                    &current_dir,
+                    current_capture_generation,
+                    custody.as_ref(),
+                    sealed_store.as_ref(),
+                    &limits,
+                ))))
+            },
             TrailCommand::ValidateKeptSource(request) => out.emit(request.run(
                 &current_dir,
                 current_capture_generation,
@@ -51,19 +58,25 @@ pub(super) fn run(
                 sealed_store.as_ref(),
                 &limits,
             )),
-            command @ (
-                TrailCommand::InspectKeptIdentity(_) | TrailCommand::StoreKeptIdentityDocument { .. }
-            ) => super::identity::handle_command(
-                command, &current_dir, current_capture_generation, custody.as_ref(),
-                sealed_store.as_ref(), &limits, &out,
-            ),
-            TrailCommand::ReopenNeighborhood(request) => out.emit(Update::NeighborhoodReopened(Box::new(request.run(
+            command @ (TrailCommand::InspectKeptIdentity(_)
+            | TrailCommand::StoreKeptIdentityDocument { .. }) => super::identity::handle_command(
+                command,
                 &current_dir,
                 current_capture_generation,
                 custody.as_ref(),
                 sealed_store.as_ref(),
                 &limits,
-            )))),
+                &out,
+            ),
+            TrailCommand::ReopenNeighborhood(request) => {
+                out.emit(Update::NeighborhoodReopened(Box::new(request.run(
+                    &current_dir,
+                    current_capture_generation,
+                    custody.as_ref(),
+                    sealed_store.as_ref(),
+                    &limits,
+                ))))
+            },
             TrailCommand::ResearchRecords(command) => {
                 if let Some(error) = &sealed_error {
                     record_actor::reject(command, error.clone());
@@ -76,6 +89,16 @@ pub(super) fn run(
                         current_capture_generation,
                     );
                 }
+            },
+            TrailCommand::SharedSource(request) => {
+                let owner = shared_source::Owner {
+                    directory: &current_dir,
+                    generation: current_capture_generation,
+                    custody: custody.as_ref(),
+                    sealed: sealed_store.as_ref(),
+                    limits: &limits,
+                };
+                out.emit(Update::SharedSource(Box::new(request.run(&owner))));
             },
             TrailCommand::SetCustody(binding) => {
                 drop(sealed_store.take());

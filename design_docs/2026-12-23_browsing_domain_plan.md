@@ -1,9 +1,9 @@
 # Browsing sessions in the `browsing` domain
 
-**Status (2026-12-24):** in progress. B1 to B5 are built and tested: two copies
-of a session share it through one test Djinn with the validator installed. In
-B6 the bin and clips are built and tested the same way; saved sources are open.
-B7 is open, and nothing here has been tried on screen or on two real devices.
+**Status (2026-12-24):** in progress. B1 to B6 are built and tested: two copies
+of a session share it, with its bin, clips and saved sources, through one test
+Djinn with the validator installed. B7 is open, and nothing here has been tried
+on screen or on two real devices.
 Mark accepted the domain name and the fresh start on 2026-12-23, with Turnstone
 after Woodshed, Redshank, Hocket and Knot.
 
@@ -32,7 +32,8 @@ in the persona's custody; publishing or sharing a session with other people.
 | Session name, creation, parent | a keyed record in the session's graph |
 | Trash | Djinn's own session record |
 | Recycle bin entries | keyed records beside the graph |
-| Retained clips and saved sources | keyed records, with their bytes stored as bodies fetched on demand |
+| Retained clips | keyed records, with their bytes stored as bodies fetched on demand |
+| Saved sources | the same, fetched in the background while the session is open |
 | Scroll position, page scale, chosen viewer | the graph's facets, so reading resumes on another device |
 | The map's arrangement (`graphshell.saved-scene`), and whether a page is running (`web.content`) | this device only: two open devices would keep overwriting each other's |
 | Unsent form text (`web.form_draft`) | this device only: it can hold passwords and card numbers |
@@ -124,6 +125,29 @@ page says so.
 
 Records this device only passes on, such as clips, move the recorded graph
 forward at once. Otherwise each save would see them as new again.
+
+### Saved sources
+
+A page names each source saved from it by the hash of its annotation record. That
+list travels with the graph. Once a source is saved, Turnstone packs the record,
+the raw response, the decoded body and, for a kept edition, its files, and the
+`source/<hash>` record refers to the package. Only sources sealed by the profile
+are shared; the older unsealed kind stays where it is.
+
+Searching saved sources needs their text on the device, so they are not left
+until someone opens one. While a session is open and the profile unlocked, the
+sources this device lacks are fetched one after another. If the other device
+cannot be reached, Turnstone tries again about once a minute. A session that has
+not been opened here has none of its sources yet.
+
+An arriving source is checked against the hash the page names and sealed for this
+device. The record made on the first device is kept as it is (Eidetic's
+`accept_request`): extracting the text again with another version of Fleece could
+give it a different hash. Turnstone then files it as this device's own saved
+source, so checking, comparing and inspecting it work here too.
+
+When both devices save sources from the same page, the page lists them all.
+Nobody is asked, and neither device's source is dropped.
 
 ### Combining two devices
 

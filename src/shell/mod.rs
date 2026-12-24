@@ -8,10 +8,9 @@ mod appearance_receipt;
 mod builtin_surfaces;
 mod citation_event_history;
 mod clip_actions;
-mod clipboard;
-mod people_actions;
 mod clip_reading;
 mod clip_retaining;
+mod clipboard;
 mod content_pool;
 mod contributed_automation;
 mod controller_input;
@@ -27,13 +26,14 @@ mod fetch_port;
 mod foreign_a11y;
 mod gestures;
 mod hosted;
+mod people_actions;
 pub(crate) use gestures::smolweb_file_mime;
 pub(crate) use hosted::web_link;
 mod hosted_download;
 mod hosted_recovery;
-mod live_views;
 mod identity_inspection;
 mod keys;
+mod live_views;
 mod mod_pages;
 mod native_frames;
 #[cfg(feature = "canvas-gpu-nodes")]
@@ -56,11 +56,12 @@ mod research_notes;
 mod retained_clips;
 mod saved_reader_quotes;
 mod saved_sources;
+#[cfg(all(feature = "scry", windows))]
+mod scry;
 mod session_saves;
 mod shared_clips;
 mod shared_sessions;
-#[cfg(all(feature = "scry", windows))]
-mod scry;
+mod shared_sources;
 pub(crate) mod structured_source;
 mod text_input;
 #[cfg(all(

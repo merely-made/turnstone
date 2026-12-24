@@ -65,7 +65,9 @@ impl Shell {
                     continue;
                 },
                 #[cfg(feature = "authoring")]
-                FetchUpdate::ErrorPage(answer) if self.shared_clips.contains_key(&answer.request) => {
+                FetchUpdate::ErrorPage(answer)
+                    if self.shared_clips.contains_key(&answer.request) =>
+                {
                     self.take_shared_clip_answer(answer.request, None);
                     continue;
                 },
@@ -149,6 +151,10 @@ impl Shell {
                         pane.accept_neighborhood_read(*reply);
                         self.request_redraw();
                     }
+                    continue;
+                },
+                crate::action::Update::SharedSource(reply) => {
+                    self.shared_source_answered(*reply);
                     continue;
                 },
                 crate::action::Update::KeptIdentityInputsLoaded { request, result } => {
