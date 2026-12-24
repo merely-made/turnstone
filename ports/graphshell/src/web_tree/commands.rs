@@ -158,6 +158,9 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
 }
 
 pub(super) fn open(page: &mut TreePage, request: Request) {
+    if cfg!(feature = "page-controls") {
+        return;
+    }
     if page.shared.selection_locked() {
         return;
     }
@@ -308,6 +311,9 @@ pub(super) fn run(page: &mut TreePage, id: &str) {
 }
 
 pub(super) fn shortcut(page: &mut TreePage, event: &cambium::KeyEvent) -> bool {
+    if cfg!(feature = "page-controls") {
+        return false;
+    }
     let invoke = matches!(event.key, Key::Named(NamedKey::F10)) && event.mods.shift
         || matches!(&event.key, Key::Character(k) if k.eq_ignore_ascii_case("k"))
             && (event.mods.ctrl || event.mods.meta);

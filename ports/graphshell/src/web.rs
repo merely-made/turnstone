@@ -145,6 +145,9 @@ pub fn mount(root: web_sys::Element) -> Result<(), JsValue> {
 
 #[wasm_bindgen]
 pub fn validate_scenario(text: &str) -> Result<(), JsValue> {
+    if cfg!(feature = "without-scenarios") {
+        return Err(JsValue::from_str("this viewer was built without scenarios"));
+    }
     taproot::Scenario::parse(text)
         .map(|_| ())
         .map_err(|error| JsValue::from_str(&error.to_string()))

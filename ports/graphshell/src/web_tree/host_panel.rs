@@ -4,6 +4,20 @@ pub(super) fn active(page: &TreePage) -> bool {
     page.presenter.is_some() && page.root.get_attribute("data-panel").as_deref() == Some("host")
 }
 
+pub(super) fn graph_only(graph: Child, (width, height): (u32, u32)) -> Child {
+    Box::new(
+        el(
+            "main",
+            el("div", el("div", graph).attr("class", "tree-graph")).attr("class", "tree-body"),
+        )
+        .attr("class", "tree-presenter tree-browsing")
+        .attr(
+            "style",
+            format!("position:relative;width:{width}px;height:{height}px;"),
+        ),
+    )
+}
+
 pub(super) fn hold_flags(shared: &Shared) {
     let root = &shared.root;
     let territory = root.get_attribute("data-territory").as_deref() != Some("off");
@@ -50,6 +64,14 @@ pub(super) fn publish(page: &TreePage) {
         return;
     };
     let root = &page.root;
+    let layout = page.physics.layout_id.as_str();
+    if root.get_attribute("data-layout").as_deref() != Some(layout) {
+        let _ = root.set_attribute("data-layout", layout);
+    }
+    let paused = page.shared.canvas.borrow().physics_paused().to_string();
+    if root.get_attribute("data-paused").as_deref() != Some(paused.as_str()) {
+        let _ = root.set_attribute("data-paused", &paused);
+    }
     if root.get_attribute("data-selected").as_deref() == Some(selected.as_str())
         && root.get_attribute("data-inspected").unwrap_or_default() == inspected
     {
@@ -75,6 +97,10 @@ enum Request {
     Clear,
     Fit,
     FitSelection,
+    Zoom(f32),
+    Layout(String),
+    Restore,
+    Pause(bool),
 }
 
 fn parse(text: &str) -> Result<Request, String> {
@@ -87,6 +113,12 @@ fn parse(text: &str) -> Result<Request, String> {
         ("clear", 0) => Ok(Request::Clear),
         ("fit", 0) => Ok(Request::Fit),
         ("fit-selection", 0) => Ok(Request::FitSelection),
+        ("zoom-in", 0) => Ok(Request::Zoom(ZOOM_STEP)),
+        ("zoom-out", 0) => Ok(Request::Zoom(-ZOOM_STEP)),
+        ("layout", 1) => Ok(Request::Layout(ids[0].clone())),
+        ("restore", 0) => Ok(Request::Restore),
+        ("pause", 0) => Ok(Request::Pause(true)),
+        ("play", 0) => Ok(Request::Pause(false)),
         _ => Err(format!("Unsupported host request: {text}")),
     }
 }
@@ -106,12 +138,21 @@ pub(super) fn apply(page: &mut TreePage, text: &str) {
             return;
         },
     };
-    let fit = match request {
+    if let Request::Layout(id) = &request {
+        if let Err(error) = page.arrange(id) {
+            let _ = page.root.set_attribute("data-host-request-error", &error);
+        }
+        return;
+    }
+    let command = match request {
         Request::Fit => Some(CanvasCommand::FitVisible),
         Request::FitSelection => Some(CanvasCommand::FitSelection),
+        Request::Zoom(delta) => Some(CanvasCommand::Zoom { delta }),
+        Request::Restore => Some(CanvasCommand::RestoreArrangement),
+        Request::Pause(paused) => Some(CanvasCommand::SetPhysicsPaused(paused)),
         _ => None,
     };
-    if let Some(command) = fit {
+    if let Some(command) = command {
         command.apply(&mut *page.shared.canvas.borrow_mut(), page.shared.size.get());
         page.shared.dirty.set(true);
         return;
@@ -131,7 +172,7 @@ pub(super) fn apply(page: &mut TreePage, text: &str) {
             pane.model.clear();
             Ok(())
         },
-        Request::Fit | Request::FitSelection => Ok(()),
+        _ => Ok(()),
     };
     if let Err(error) = outcome {
         let _ = page.root.set_attribute("data-host-request-error", &error);
@@ -154,6 +195,17 @@ mod tests {
         assert_eq!(parse(" clear "), Ok(Request::Clear));
         assert_eq!(parse("fit"), Ok(Request::Fit));
         assert_eq!(parse("fit-selection"), Ok(Request::FitSelection));
+        assert_eq!(parse("zoom-in"), Ok(Request::Zoom(ZOOM_STEP)));
+        assert_eq!(parse("zoom-out"), Ok(Request::Zoom(-ZOOM_STEP)));
+        assert_eq!(
+            parse("layout grid.default"),
+            Ok(Request::Layout("grid.default".into()))
+        );
+        assert_eq!(parse("restore"), Ok(Request::Restore));
+        assert_eq!(parse("pause"), Ok(Request::Pause(true)));
+        assert_eq!(parse("play"), Ok(Request::Pause(false)));
+        assert!(parse("layout").is_err());
+        assert!(parse("zoom-in 2").is_err());
         assert!(parse("inspect").is_err());
         assert!(parse("inspect a b").is_err());
         assert!(parse("fit now").is_err());

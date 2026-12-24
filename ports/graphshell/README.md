@@ -499,6 +499,13 @@ engine) and runs its physics in that Worker by default (`physics-worker-default`
 engine-linked artifacts as an explicit opt-in, where `?physics=inline` runs the
 engine in the page; `data-physics-backend` on the element says which a page has;
 see T7, step 3.
+The published viewer draws only the graph. `page-controls` leaves out the canvas
+toolbar, command dialog, inspector and physics lab; the page draws the options
+and asks for changes through `data-host-request` (`select`, `inspect`, `clear`,
+`fit`, `fit-selection`, `zoom-in`, `zoom-out`, `layout <id>`, `restore`, `pause`,
+`play`), reading `data-selected`, `data-inspected`, `data-layout` and
+`data-paused`. `without-scenarios` leaves out the scripted test driver. Both are
+off in every other build.
 The report remains available when the gate refuses a package. `--target-dir`
 can keep a delivery lane's build artifacts isolated; `--offline` requires the
 locked dependencies to be available locally.

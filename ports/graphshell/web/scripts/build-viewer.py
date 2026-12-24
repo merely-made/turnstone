@@ -25,7 +25,7 @@ CAPS = {"wasm": 3670016, "glue": 20480, "mount": 8192, "history": 131072,
         "physics": 655360}
 ARTIFACTS = {
     "webgl2": ["presentation-webgl2", "without-table-layout",
-               "physics-worker-default"],
+               "physics-worker-default", "page-controls", "without-scenarios"],
 }
 WEBGPU_COMPARISON = {
     "webgpu": ["presentation-webgpu", "without-table-layout", "physics-worker-default"],

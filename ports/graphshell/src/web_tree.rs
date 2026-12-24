@@ -794,6 +794,9 @@ fn view(page: &TreePage) -> Child {
     let shared_workspace = false;
     let docked = !shared_workspace && !document_active && tools_docked(page);
     let graph = map_view(page);
+    if cfg!(feature = "page-controls") {
+        return host_panel::graph_only(graph, page.size);
+    }
     #[cfg(feature = "product")]
     let workbench = if page.forme.as_ref().and_then(|pane| detach::read_size(&pane.stage)).is_some() {
         None
@@ -2490,7 +2493,8 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 timing.poll();
             });
             TREE.with(|tree| {
-                if let Some(tree) = tree.borrow_mut().as_mut()
+                if !cfg!(feature = "without-scenarios")
+                    && let Some(tree) = tree.borrow_mut().as_mut()
                     && let Some(lane) = tree.lane.as_mut()
                 {
                     lane.after_frame(ctx);
@@ -2511,7 +2515,9 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
             if let Some(slot) = product::focused_command_text(runner) {
                 return Some(slot);
             }
-            if let Some(slot) = commands::focused_text(runner) {
+            if !cfg!(feature = "page-controls")
+                && let Some(slot) = commands::focused_text(runner)
+            {
                 return Some(slot);
             }
             #[cfg(feature = "product")]
@@ -2544,6 +2550,9 @@ pub(crate) fn run(text: &str) -> Result<(), String> {
     let shared = TREE
         .with(|tree| tree.borrow().as_ref().map(|tree| tree.shared.clone()))
         .ok_or("the tree has not booted")?;
+    if cfg!(feature = "without-scenarios") {
+        return Err("this viewer was built without scenarios".to_string());
+    }
     let lane = Lane::new(
         TreeLane {
             shared,

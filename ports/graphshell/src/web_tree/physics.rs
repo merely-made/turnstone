@@ -31,6 +31,7 @@ pub(super) struct PhysicsPanel {
     pub(super) layout_id: String,
     pub(super) status: String,
     pub(super) transition: Option<ArrangementTransition>,
+    fit_after_move: bool,
     pub(super) law_start: Option<LawStart>,
     form: PhysicsForm,
     readback: Readback,
@@ -95,6 +96,7 @@ impl PhysicsPanel {
             layout_id: layout_id.to_string(),
             status: String::new(),
             transition: None,
+            fit_after_move: false,
             law_start: None,
             form,
             readback: Readback::of(canvas),
@@ -317,6 +319,31 @@ impl PhysicsPanel {
 }
 
 impl TreePage {
+    pub(super) fn arrange(&mut self, id: &str) -> Result<(), String> {
+        let selected = arrangement_choices()
+            .position(|(choice, _)| choice == id)
+            .ok_or_else(|| format!("Unknown layout: {id}"))?;
+        self.physics.arrangement.selected = selected;
+        self.apply_arrangement();
+        self.shared
+            .canvas
+            .borrow_mut()
+            .set_physics_paused(id != physics_controls::FREE_ARRANGEMENT);
+        self.physics.fit_after_move = true;
+        self.fit_settled_arrangement();
+        Ok(())
+    }
+
+    fn fit_settled_arrangement(&mut self) {
+        if self.physics.transition.is_none() && std::mem::take(&mut self.physics.fit_after_move) {
+            CanvasCommand::FitVisible.apply(
+                &mut *self.shared.canvas.borrow_mut(),
+                self.shared.size.get(),
+            );
+            self.shared.dirty.set(true);
+        }
+    }
+
     fn apply_arrangement(&mut self) {
         let Some((id, _)) = arrangement_choices().nth(self.physics.arrangement.selected) else {
             return;
@@ -411,7 +438,9 @@ impl TreePage {
                 self.physics.status = status;
             }
         }
+        drop(canvas);
         self.shared.dirty.set(true);
+        self.fit_settled_arrangement();
     }
 
     pub(super) fn reapply_arrangement(&mut self) {
