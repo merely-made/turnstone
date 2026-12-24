@@ -421,8 +421,8 @@ async fn run(
     }
 }
 
-async fn refresh(
-    host: &knot::KnotPublishHost<muniment::RedbBackend>,
+async fn refresh<B: muniment::Backend + Clone>(
+    host: &knot::KnotPublishHost<B>,
     snapshot: &Arc<Mutex<PublishSnapshot>>,
     selected_by_source: &BTreeMap<String, PublicationId>,
 ) {
