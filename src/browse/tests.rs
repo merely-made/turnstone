@@ -389,6 +389,7 @@ fn superseding_and_stopping_cancel_only_the_named_request() {
             url: url.into(),
             owner_url: url.into(),
             identity: None,
+            visit: fetch::Visit::Reload,
         },
         &mut pending,
     );
@@ -396,7 +397,11 @@ fn superseding_and_stopping_cancel_only_the_named_request() {
         commands.as_slice(),
         [
             FetchCommand::CancelPage { request: 12 },
-            FetchCommand::Page { request: 13, .. }
+            FetchCommand::Page {
+                request: 13,
+                visit: fetch::Visit::Reload,
+                ..
+            }
         ]
     ));
     assert!(pending.page(12).is_none());

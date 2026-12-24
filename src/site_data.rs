@@ -1,0 +1,140 @@
+use std::path::Path;
+
+use fetch::{NetworkWatch, PageCache, Stores};
+
+const FOLDER: &str = "page-cache";
+const MB: u64 = 1 << 20;
+
+pub const DEFAULT_MB: u32 = (PageCache::DEFAULT_LIMIT / MB) as u32;
+pub const MOST_MB: u32 = 2_000;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub cookies: usize,
+    pub cache: CacheUse,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CacheUse {
+    #[default]
+    Unavailable,
+    Off,
+    On {
+        used_mb: u64,
+        limit_mb: u32,
+    },
+}
+
+impl std::fmt::Display for Held {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Cookies: {}. ", self.cookies)?;
+        match self.cache {
+            CacheUse::Unavailable => f.write_str("Page cache: unavailable."),
+            CacheUse::Off => f.write_str("Page cache: off."),
+            CacheUse::On { used_mb, limit_mb } => {
+                write!(f, "Page cache: {used_mb} MB of {limit_mb} MB used.")
+            },
+        }
+    }
+}
+
+pub struct SiteData {
+    cache: Option<PageCache>,
+    stores: Stores,
+    limit_mb: u32,
+    _watch: Option<NetworkWatch>,
+}
+
+impl SiteData {
+    pub fn open(data_root: &Path, limit_mb: u32) -> Self {
+        let cache = PageCache::open(&data_root.join(FOLDER), u64::from(limit_mb) * MB)
+            .inspect_err(|error| tracing::warn!(%error, "the page cache could not be opened"))
+            .ok();
+        let stores = cache
+            .as_ref()
+            .map_or_else(|| fetch::session_stores().clone(), PageCache::stores);
+        let followed = stores.clone();
+        let watch = NetworkWatch::start(move || followed.network_changed())
+            .inspect_err(|error| tracing::warn!(%error, "network changes go unnoticed"))
+            .ok();
+        Self {
+            cache,
+            stores,
+            limit_mb,
+            _watch: watch,
+        }
+    }
+
+    pub fn stores(&self) -> &Stores {
+        &self.stores
+    }
+
+    pub fn set_limit_mb(&mut self, limit_mb: u32) {
+        if limit_mb == self.limit_mb {
+            return;
+        }
+        self.limit_mb = limit_mb;
+        if let Some(cache) = &self.cache {
+            cache.set_limit(u64::from(limit_mb) * MB);
+        }
+    }
+
+    pub fn held(&self) -> Held {
+        Held {
+            cookies: fetch::session_jar().len(),
+            cache: match &self.cache {
+                None => CacheUse::Unavailable,
+                Some(_) if self.limit_mb == 0 => CacheUse::Off,
+                Some(cache) => CacheUse::On {
+                    used_mb: cache.bytes().div_ceil(MB),
+                    limit_mb: self.limit_mb,
+                },
+            },
+        }
+    }
+
+    pub fn clear(&self) {
+        self.stores.clear();
+    }
+
+    pub fn save(&self) {
+        if let Some(Err(error)) = self.cache.as_ref().map(PageCache::save) {
+            tracing::warn!(%error, "the page cache could not be saved");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_size_follows_the_setting_and_zero_turns_the_cache_off() {
+        let root = tempfile::tempdir().unwrap();
+        let mut data = SiteData::open(root.path(), DEFAULT_MB);
+        assert_eq!(
+            data.held().cache,
+            CacheUse::On {
+                used_mb: 0,
+                limit_mb: 320
+            }
+        );
+        assert!(data.stores().cache.enabled());
+        data.set_limit_mb(0);
+        assert_eq!(data.held().cache, CacheUse::Off);
+        assert!(!data.stores().cache.enabled());
+        data.set_limit_mb(40);
+        assert!(data.stores().cache.enabled());
+        assert!(data.held().to_string().ends_with("Page cache: 0 MB of 40 MB used."));
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_opened_leaves_browsing_without_a_cache() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::write(root.path().join(FOLDER), b"in the way").unwrap();
+        let data = SiteData::open(root.path(), DEFAULT_MB);
+        assert_eq!(data.held().cache, CacheUse::Unavailable);
+        assert!(!data.stores().cache.enabled());
+        data.save();
+    }
+}

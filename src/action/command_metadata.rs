@@ -58,6 +58,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::InviteToPlace { .. }
         | Action::InviteToPlaceWithPrekey { .. }
         | Action::RevokePlaceMember { .. }
+        | Action::ClearSiteData
         | Action::JoinPlaceFile { .. }
         | Action::JoinPlace(..)
         | Action::LeavePlace
@@ -248,7 +249,10 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
     };
     let destructive = matches!(
         action,
-        Action::DeleteFocusedNode | Action::EmptyRecycleBin | Action::CloseSession
+        Action::DeleteFocusedNode
+            | Action::EmptyRecycleBin
+            | Action::ClearSiteData
+            | Action::CloseSession
     );
     (effect, destructive)
 }

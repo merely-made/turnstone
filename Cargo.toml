@@ -73,7 +73,7 @@ mere = { git = "https://github.com/merely-made/mere.git", branch = "main", featu
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
-fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "peer-editions"] }
+fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "network-watch", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 bytes = "1"
 pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["genet", "image-decode", "cue"] }

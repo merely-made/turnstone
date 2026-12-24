@@ -228,7 +228,8 @@ impl App {
         if crate::browse::is_fetchable(url)
             && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
         {
-            let fetch = self.fetch_page_effect(node, url.to_string(), url.to_string());
+            let visit = fetch::Visit::Open;
+            let fetch = self.fetch_page_effect(node, url.to_string(), url.to_string(), visit);
             if let Some(index) = effects.iter().position(|effect| {
                 matches!(effect, Effect::SpawnContent { node: actual, url: actual_url }
                     if *actual == node && actual_url == url)

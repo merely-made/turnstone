@@ -62,6 +62,7 @@ mod session_saves;
 mod shared_clips;
 mod shared_sessions;
 mod shared_sources;
+mod site_data;
 pub(crate) mod structured_source;
 mod text_input;
 #[cfg(all(

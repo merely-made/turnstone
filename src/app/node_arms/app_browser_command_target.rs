@@ -313,7 +313,12 @@ impl App {
             .push(AppEvent::NodeRecovered(record.url.clone()));
         let mut effects = vec![Effect::SaveSession, Effect::Redraw];
         if crate::browse::is_fetchable(&record.url) {
-            effects.push(self.fetch_page_effect(member, record.url.clone(), record.url.clone()));
+            effects.push(self.fetch_page_effect(
+                member,
+                record.url.clone(),
+                record.url.clone(),
+                fetch::Visit::Open,
+            ));
         }
         effects
     }

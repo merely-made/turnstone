@@ -225,6 +225,7 @@ impl AppEvent {
             AppEvent::BinFailed(error) => format!("bin-failed {error}"),
             AppEvent::RecallFailed(error) => format!("recall-failed {error}"),
             AppEvent::RecycleBinEmptied(n) => format!("recycle-bin-emptied {n}"),
+            AppEvent::SiteDataCleared => "site-data-cleared".into(),
             AppEvent::CollectionEdited { what, name, pages } => {
                 format!("collection-{what} {pages} {name}")
             },

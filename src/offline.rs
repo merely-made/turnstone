@@ -32,7 +32,7 @@ pub fn spawn(
                             result: Err(fetch::FetchFailure::Failed(reason)),
                         })
                     },
-                    FetchCommand::Subresource(url) => {
+                    FetchCommand::Subresource { url, .. } => {
                         FetchUpdate::Subresource(fetch::SubresourceOutcome {
                             url,
                             result: Err(reason),

@@ -26,13 +26,15 @@ const BEHAVIORS: &str = "behaviors";
 const THEME_CATALOG: &str = "theme-catalog";
 const HISTORY: &str = "document-history";
 const DEVICE: &str = "device";
-const DOMAINS: [&str; 6] = [
+const SITE_DATA: &str = "site-data";
+const DOMAINS: [&str; 7] = [
     APPEARANCE,
     SHELL_CHROME,
     BEHAVIORS,
     THEME_CATALOG,
     HISTORY,
     DEVICE,
+    SITE_DATA,
 ];
 
 #[derive(Clone)]
@@ -152,6 +154,7 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
         THEME_CATALOG => Some(4),
         HISTORY => Some(5),
         DEVICE => Some(6),
+        SITE_DATA => Some(7),
         _ => None,
     }
 }
@@ -497,6 +500,8 @@ fn domain_for_setting(setting_id: &str) -> Option<&'static str> {
         Some(HISTORY)
     } else if setting_id.starts_with("device.") {
         Some(DEVICE)
+    } else if setting_id.starts_with("cache.") {
+        Some(SITE_DATA)
     } else {
         None
     }
@@ -511,6 +516,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
         (BEHAVIORS, cached.cascade_budget != durable.cascade_budget),
         (HISTORY, cached.document_history != durable.document_history),
         (DEVICE, cached.device_label != durable.device_label),
+        (SITE_DATA, cached.page_cache_mb != durable.page_cache_mb),
     ];
     let mut updates = Vec::new();
     for (domain, differs) in changed {

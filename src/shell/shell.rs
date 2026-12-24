@@ -16,6 +16,7 @@ pub struct Shell {
     pub(super) gemini_trust: Arc<crate::gemini_trust::GeminiTrustStore>,
     pub(super) fetch_rx: Receiver<FetchUpdate>,
     pub(super) cookie_custody: crate::cookie_custody::CookieCustody,
+    pub(super) site_data: crate::site_data::SiteData,
     pub(super) nomadnet_handle: armillary::demand::DemandActor<FetchCommand, FetchUpdate>,
     pub(super) nomadnet_rx: armillary::demand::DemandUpdates<FetchCommand, FetchUpdate>,
     pub(super) micron_submission_handle:

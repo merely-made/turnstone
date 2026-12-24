@@ -342,14 +342,15 @@ fn application_projection_describes_owner_axes_and_controls() {
         .describe(&SettingsRef(APPLICATION_REFERENCE.into()))
         .unwrap();
 
-    assert_eq!(specs.len(), 37);
+    assert_eq!(specs.len(), 38);
     assert_eq!(specs[2].id, "appearance.page_colors");
     assert_eq!(specs[2].value, SettingValue::Boolean(true));
     assert_eq!(specs[3].id, "appearance.reader_colors");
     assert_eq!(specs[3].value, SettingValue::Text("theme".into()));
     assert_eq!(specs[4].id, "appearance.gpu_map");
     assert_eq!(specs[4].value, SettingValue::Boolean(true));
-    let history = &specs[13..22];
+    assert_eq!(specs[13].id, "cache.size_mb");
+    let history = &specs[14..23];
     assert_eq!(
         history.iter().map(|spec| spec.id.as_str()).collect::<Vec<_>>(),
         [
@@ -360,8 +361,8 @@ fn application_projection_describes_owner_axes_and_controls() {
     );
     assert!(history.iter().all(|spec| spec.control == SettingControl::Toggle
         && spec.movement == SettingMovement::LocalOnly));
-    assert_eq!(specs[22].id, "device.name");
-    assert!(specs[23..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert_eq!(specs[23].id, "device.name");
+    assert!(specs[24..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
     let omnibar: Vec<&str> = specs[9..13].iter().map(|spec| spec.id.as_str()).collect();
     assert_eq!(
         omnibar,

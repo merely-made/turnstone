@@ -226,6 +226,13 @@ site colours.
 off if the map looks wrong on your computer: the change shows at once. A graphics
 card that cannot draw the map this way uses the other way by itself.
 
+**Page cache size in MB** is how much Turnstone keeps on disk of the web pages you
+visit, so a second visit is quicker and loads less. It starts at 320. Set it to 0 to
+turn the cache off and empty it. What one site loaded is never used for another site.
+**Clear cookies and page cache** empties both, and signs you out of websites. Pages in
+a system web view keep their own cookies and cache. **Reload** always asks the site
+again; Back and Forward show the kept copy when there is one.
+
 Environment variables:
 
 | Variable | Sets |

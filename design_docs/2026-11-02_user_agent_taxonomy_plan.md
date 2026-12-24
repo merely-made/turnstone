@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-23):** D27 rules a page cache on disk. O24 holds the work, not started.
+**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach.
 
 ## Rulings in force
 
@@ -232,11 +232,20 @@ Proxy appears only in launch and policy code; offline is explicit policy in `src
 
 #### O24. Page cache
 
-Livery's page fetches keep nothing: `session_stores` in Graphshell's `mere-fetch` passes `NoHttpCache` and a store that forgets HTTP/3 offers (`host/crates/system/fetch/src/cookies.rs:33`), so every visit fetches the page and all its images again. `netfetcher`'s `InMemoryHttpCache` (`components/netfetcher/src/cache.rs:40`) has no size limit, keys on method and address alone and skips every response that carries `Vary`. Inker's document lanes use it as it is (`crates/system/document-lanes/src/remote.rs:52`). The hosted engines run their own network stacks (O14), so this cache does not serve them.
+Built (**Ruled:** D27). Genet's `netfetcher` holds the rules (RFC 9111) and the stores, and its [page cache plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-23_page_cache_plan.md) the design. Here:
 
-**Owner:** Genet (`netfetcher`: the visited site in the key, a limit with eviction, `Vary`, a store on disk); Graphshell (`mere-fetch`: one cache and one store of HTTP/3 offers per profile); Inker (the same cache for its lanes); Turnstone (setting and clear button). **Ruled:** D27.
+- **The stores.** `SiteData` (`src/site_data.rs`) opens Graphshell's `fetch::PageCache` in the profile's `page-cache` folder and lends its stores to every fetch: page loads, favicons, feeds, images and styles, and the built-in engine through Inker's `RemoteFetcher::with_context`. When the folder can't be opened, browsing goes on without a cache and Settings says "Page cache: unavailable."
+- **The visit decides.** `fetch::Visit` goes with every page load. Opening an address takes a kept answer while it is fresh. Reload asks the site again. Back and Forward take what is kept, however old. View source takes the kept answer too, and asks again when it already shows one.
+- **Settings.** `cache.size_mb` (0 to 2,000, 320 by default, 0 turns the cache off), a line with the cookies and megabytes held, and the button. The size is in `pandect`'s `ApplicationSettings::page_cache_mb`, which stays out of the file until it is set.
+- **The button** (`Action::ClearSiteData`, also in the palette) empties cookies, the cache, the list of HTTPS-only sites and the HTTP/3 offers.
+- **HTTP/3 offers** last as long as the site states. `fetch::NetworkWatch` drops them on a network change, except those a site asks to keep.
 
-**Done when:** a second visit after a restart takes fresh responses from disk and asks the site only about stale ones; one image used by two visited sites is fetched for each; a response with `Vary` is reused only when the named request headers match; `no-store` responses never reach the disk; the cache stays under the limit set in Settings; the button empties the profile's cache, cookies and HTTP/3 offers; an offer is used for the time the site states (24 hours when it states none, RFC 7838) and dropped on a network change unless the site asks to keep it. Like cookies, the cache stays on its device (D20).
+Not reached:
+
+- The hosted engines run their own network stacks (O14). The button doesn't empty their cookies and caches, and the pane says so. O10 and O13 hold it.
+- Images and styles from another site than the visited one get and set no cookies, as before. `netfetcher` can allow it (`FetchContext::third_party_cookies`); as a setting it belongs to O10.
+- The scripted Genet engine shares the cache but gets no session cookies, until a script can no longer read another site's stylesheet (Genet's plan, Open).
+- There is no private window. D27 rules memory only for one.
 
 ### Device
 
@@ -388,6 +397,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 ## Progress
 
 - 2026-12-24: O2 built, with the shared part in Graphshell.
+- 2026-12-24: O24 built. Page loads are asked for compressed, share HTTP/3 connections and carry the session's cookies to their own site's images and styles, which they didn't before.
 - 2026-12-23: D27 and O24 recorded. Nothing is built.
 - 2026-12-13: D26. On the compass, a single left or right chevron steps
   within the page history. An accent double chevron follows Trail; hover or

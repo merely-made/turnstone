@@ -377,6 +377,7 @@ pub enum Action {
     DeleteFocusedNode,
     RecoverDeletedNode(uuid::Uuid),
     EmptyRecycleBin,
+    ClearSiteData,
     InstallDenizen {
         path: String,
     },

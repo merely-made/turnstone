@@ -269,7 +269,7 @@ impl App {
         self.focus = FocusTarget::Graph(self.default_graph_pane());
 
         vec![
-            self.fetch_page_effect(input.node, request_url, owner_url),
+            self.fetch_page_effect(input.node, request_url, owner_url, fetch::Visit::Open),
             Effect::SaveSession,
             Effect::Redraw,
         ]

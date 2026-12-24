@@ -9,6 +9,7 @@ pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<
             url,
             owner_url,
             identity,
+            visit,
         } => {
             let mut commands = Vec::with_capacity(2);
             if let Some(old) = supersedes {
@@ -20,6 +21,7 @@ pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<
                 request: *request,
                 url: clip_file_url(owner_url).unwrap_or_else(|| url.clone()),
                 identity: identity.clone(),
+                visit: *visit,
             });
             commands
         },
@@ -38,6 +40,7 @@ pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<
                 request,
                 url: url.clone(),
                 identity: identity.clone(),
+                visit: fetch::Visit::Open,
             }]
         },
         Effect::FetchFavicon {
@@ -50,6 +53,7 @@ pub fn fetch_commands_for(effect: &Effect, pending: &mut PendingFetches) -> Vec<
             vec![FetchCommand::Favicon {
                 request,
                 url: url.clone(),
+                page: owner_url.clone(),
             }]
         },
         Effect::SubmitSmolweb {

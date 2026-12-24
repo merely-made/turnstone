@@ -36,10 +36,12 @@ impl Shell {
         );
         #[cfg(feature = "authoring")]
         self.bind_document_showing(node);
-        for url in subresources.into_iter().flatten() {
-            if self.pending_fetches.note_subresource(&url, node) {
-                self.fetch_handle
-                    .command(fetch::FetchCommand::Subresource(url));
+        for subresource in subresources.into_iter().flatten() {
+            if self.pending_fetches.note_subresource(&subresource, node) {
+                self.fetch_handle.command(fetch::FetchCommand::Subresource {
+                    url: subresource,
+                    page: url.to_owned(),
+                });
             }
         }
         Update::ContentSpawned {
@@ -311,7 +313,12 @@ impl Shell {
                         return;
                     }
                     if !self.pending_fetches.page_in_flight(&url, node, &url) {
-                        let fetch = self.app.fetch_page_effect(node, url.clone(), url.clone());
+                        let fetch = self.app.fetch_page_effect(
+                            node,
+                            url.clone(),
+                            url.clone(),
+                            fetch::Visit::Open,
+                        );
                         for command in browse::fetch_commands_for(&fetch, &mut self.pending_fetches)
                         {
                             self.command_fetch(command);
@@ -428,8 +435,10 @@ impl Shell {
                 let facts = document_facts(engine, session);
                 for subresource in session.subresources() {
                     if self.pending_fetches.note_subresource(&subresource, node) {
-                        self.fetch_handle
-                            .command(fetch::FetchCommand::Subresource(subresource));
+                        self.fetch_handle.command(fetch::FetchCommand::Subresource {
+                            url: subresource,
+                            page: url.clone(),
+                        });
                     }
                 }
                 if let Some(host) = self.host.as_ref() {

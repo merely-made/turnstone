@@ -68,8 +68,12 @@ impl App {
                 return vec![Effect::CloseContent { node: input.node }, Effect::Redraw];
             },
         };
-        let fetch =
-            self.fetch_page_effect(input.node, input.identity_url.clone(), input.requested_url);
+        let fetch = self.fetch_page_effect(
+            input.node,
+            input.identity_url.clone(),
+            input.requested_url,
+            fetch::Visit::Open,
+        );
         if !matches!(
             &fetch,
             Effect::FetchPage {
@@ -332,7 +336,8 @@ impl App {
             effects.extend(self.begin_smolweb_submission(Some(node), url));
         } else {
             if crate::browse::is_fetchable(&url) {
-                effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+                let visit = fetch::Visit::Open;
+                effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
             }
             if replaced {
                 effects.extend(self.respawn_content(node, url));
@@ -524,7 +529,8 @@ impl App {
         let mut effects = self.invalidate_document_find_for(node);
         effects.push(Effect::SaveSession);
         if crate::browse::is_fetchable(&url) {
-            effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+            let visit = fetch::Visit::Return;
+            effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
         }
         if content_on {
             self.content.note_requested(node);

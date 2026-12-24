@@ -204,6 +204,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenResidentGraphPrompt
         | OpenThemeWorkshop
         | OpenAlembicWorkshop
+        | ClearSiteData
         | ChoosePermission { .. }
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)

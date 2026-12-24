@@ -101,8 +101,13 @@ fn gemini_identity_is_confirmed_once_and_reused_only_for_its_capsule() {
     ));
     assert_eq!(app.graph_runtimes.focused_url(), Some(owner));
 
-    let same_capsule =
-        app.fetch_page_effect(node, "gemini://capsule.test/again".into(), owner.into());
+    let visit = fetch::Visit::Open;
+    let same_capsule = app.fetch_page_effect(
+        node,
+        "gemini://capsule.test/again".into(),
+        owner.into(),
+        visit,
+    );
     assert!(matches!(
         same_capsule,
         Effect::FetchPage {
@@ -114,6 +119,7 @@ fn gemini_identity_is_confirmed_once_and_reused_only_for_its_capsule() {
         node,
         "gemini://other.test/".into(),
         "gemini://other.test/".into(),
+        visit,
     );
     assert!(matches!(
         other_capsule,

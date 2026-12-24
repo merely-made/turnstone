@@ -30,6 +30,7 @@ struct LiveSettingsState {
     command_packs: crate::command_packs::PackListing,
     let_in: crate::let_in::Listing,
     mod_projects: crate::mod_projects::ProjectListing,
+    site_data: crate::site_data::Held,
     owner: Option<SharedApplicationSettingsOwner>,
 }
 
@@ -45,6 +46,7 @@ impl LiveSettingsHandle {
             command_packs: Default::default(),
             let_in: Default::default(),
             mod_projects: Default::default(),
+            site_data: Default::default(),
             owner: None,
         })))
     }
@@ -141,6 +143,14 @@ impl LiveSettingsHandle {
 
     pub(crate) fn let_in(&self) -> crate::let_in::Listing {
         self.0.borrow().let_in.clone()
+    }
+
+    pub(crate) fn publish_site_data(&self, next: crate::site_data::Held) -> bool {
+        std::mem::replace(&mut self.0.borrow_mut().site_data, next) != next
+    }
+
+    pub(crate) fn site_data(&self) -> crate::site_data::Held {
+        self.0.borrow().site_data
     }
 
     pub(crate) fn publish_mod_projects(&self, next: crate::mod_projects::ProjectListing) -> bool {

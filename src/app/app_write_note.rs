@@ -401,6 +401,7 @@ impl App {
             Action::DeleteFocusedNode => self.delete_focused_node(),
             Action::RecoverDeletedNode(id) => self.recover_deleted_node(id),
             Action::EmptyRecycleBin => self.empty_recycle_bin(),
+            Action::ClearSiteData => vec![Effect::ClearSiteData, Effect::Redraw],
             Action::NewWindow => self.new_window(),
             Action::FloatActivePane => self.float_active_pane(),
             Action::DockActivePane => self.dock_active_pane(),

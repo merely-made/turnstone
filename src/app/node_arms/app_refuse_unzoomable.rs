@@ -109,7 +109,8 @@ impl App {
         self.content.forget_fetched(node);
         let mut effects = find_effects;
         if crate::browse::is_fetchable(&url) {
-            effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+            let visit = fetch::Visit::Reload;
+            effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
         }
         effects.extend(self.respawn_content(node, url));
         effects.push(Effect::Redraw);

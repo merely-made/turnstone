@@ -31,6 +31,7 @@ impl Shell {
         } else {
             fetch_port::FetchPort::network(
                 self.fetch_wake.clone(),
+                self.site_data.stores(),
                 self.client_limits,
                 &self.smolweb_pack,
             )
@@ -320,8 +321,9 @@ impl Shell {
     }
 
     pub(super) fn poll_live_settings(&mut self) -> bool {
-        self.app
-            .apply_chrome_settings_snapshot(&self.live_settings.snapshot())
+        let settings = self.live_settings.snapshot();
+        self.site_data.set_limit_mb(settings.page_cache_mb());
+        self.app.apply_chrome_settings_snapshot(&settings)
     }
 
     pub(super) fn act(&mut self, action: Action) {

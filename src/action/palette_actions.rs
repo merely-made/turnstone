@@ -128,6 +128,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Reopen closed tile", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),
         ("Empty recycle bin", Action::EmptyRecycleBin),
+        ("Clear cookies and page cache", Action::ClearSiteData),
         ("Close pane", Action::CloseActivePane),
         ("Maximize pane", Action::ToggleMaximizePane),
         ("New session", Action::NewSession),

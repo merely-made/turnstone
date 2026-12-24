@@ -41,6 +41,7 @@ pub enum Effect {
         url: String,
         owner_url: String,
         identity: Option<fetch::GeminiClientIdentity>,
+        visit: fetch::Visit,
     },
     CancelPage {
         request: fetch::FetchRequestId,
@@ -299,6 +300,7 @@ pub enum Effect {
         record: RemovedRecord,
     },
     EmptyRecycleBin,
+    ClearSiteData,
     RecallQuery {
         query: String,
     },

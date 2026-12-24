@@ -412,6 +412,7 @@ impl Shell {
                 | Effect::RecordDeleted { .. }
                 | Effect::ChooseSessionVersion { .. }
                 | Effect::EmptyRecycleBin
+                | Effect::ClearSiteData
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
                 | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),

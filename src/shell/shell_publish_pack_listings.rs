@@ -13,7 +13,8 @@ impl Shell {
         let mods_changed = mods.is_some_and(|l| self.live_settings.publish_mod_projects(l));
         let let_in_changed =
             self.live_settings.publish_let_in(crate::let_in::listing(&self.app));
-        if packs_changed || let_in_changed || mods_changed || kinds_changed {
+        let held_changed = self.live_settings.publish_site_data(self.site_data.held());
+        if packs_changed || let_in_changed || mods_changed || kinds_changed || held_changed {
             self.request_redraw();
         }
     }

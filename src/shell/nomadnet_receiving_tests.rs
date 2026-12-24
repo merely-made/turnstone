@@ -36,6 +36,7 @@ fn request_from(
                 request,
                 url,
                 identity,
+                ..
             } => {
                 assert_eq!(url, address);
                 assert!(

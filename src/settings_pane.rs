@@ -40,6 +40,7 @@ pub struct ChromeSettings {
     omnibar_search: Option<String>,
     omnibar_search_template: Option<String>,
     browser_chords: crate::shell_services::BrowserChords,
+    page_cache_mb: u32,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -115,6 +116,9 @@ impl ChromeSettings {
             omnibar_search: settings.omnibar_search.clone(),
             omnibar_search_template: settings.omnibar_search_template.clone(),
             browser_chords: crate::shell_services::BrowserChords::with_stored(&settings.key_chords),
+            page_cache_mb: settings
+                .page_cache_mb
+                .unwrap_or(crate::site_data::DEFAULT_MB),
         }
     }
 
@@ -124,6 +128,10 @@ impl ChromeSettings {
 
     pub fn cascade_budget(&self) -> u32 {
         self.cascade_budget
+    }
+
+    pub fn page_cache_mb(&self) -> u32 {
+        self.page_cache_mb
     }
 
     pub fn theme_id(&self) -> Option<&str> {

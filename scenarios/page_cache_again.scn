@@ -1,0 +1,35 @@
+settle 30
+key escape
+resize 1180 800
+
+open ${CACHE_SITE}/kept.html
+settle 90
+assert content-live
+assert snap browser-current ~ Kept page
+capture page_cache_again
+
+act Reload
+settle 90
+assert snap browser-current ~ Kept page
+
+key ctrl+l
+settle 4
+type ${CACHE_SITE}/private.html
+key enter
+settle 90
+assert snap browser-current ~ Private page
+act Back
+settle 60
+assert snap browser-current ~ Kept page
+
+act id:pane:settings
+settle 40
+capture page_cache_settings
+act Clear cookies and page cache
+settle 20
+assert event site-data-cleared
+capture page_cache_cleared
+
+act Reload
+settle 90
+capture page_cache_asked_again

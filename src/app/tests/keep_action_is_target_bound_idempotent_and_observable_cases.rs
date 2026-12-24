@@ -274,6 +274,41 @@ fn back_forward_and_reload_flow_through_the_spine() {
     assert!(described.iter().any(|e| e.starts_with("reloaded ")));
 }
 
+fn visits(app: &mut App, action: Action) -> Vec<fetch::Visit> {
+    app.update(action)
+        .into_iter()
+        .filter_map(|effect| match effect {
+            Effect::FetchPage { visit, .. } => Some(visit),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn reload_asks_the_site_and_history_takes_what_is_kept() {
+    let mut app = App::test_stub();
+    let open = Action::OpenAddress("https://example.com/a".into());
+    assert_eq!(visits(&mut app, open), [fetch::Visit::Open]);
+    let member = app.graph_runtimes.focused_member().unwrap();
+    app.update(Action::ContentNavigationCommitted {
+        member,
+        url: "https://example.com/b".into(),
+    });
+    for (action, visit) in [
+        (Action::NavBack, fetch::Visit::Return),
+        (Action::NavForward, fetch::Visit::Return),
+        (Action::Reload, fetch::Visit::Reload),
+    ] {
+        assert_eq!(visits(&mut app, action), [visit]);
+    }
+}
+
+#[test]
+fn clearing_site_data_is_the_shells_work() {
+    let effects = App::test_stub().update(Action::ClearSiteData);
+    assert!(effects.contains(&Effect::ClearSiteData), "{effects:?}");
+}
+
 #[test]
 fn stop_cancels_only_the_focused_request_and_rejects_its_late_answer() {
     let mut app = App::test_stub();
