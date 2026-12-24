@@ -103,21 +103,7 @@ pub(super) fn rasterize(
         let raster_done = std::time::Instant::now();
         raster.update_graph(core, &left);
         let copy_ms = raster_done.elapsed().as_secs_f64() * 1000.0;
-        if tracing::enabled!(target: "turnstone::shell::render", tracing::Level::DEBUG)
-            && let Some(timings) = core.renderer().last_frame_timings()
-        {
-            let ms = |span| timings.span(span).unwrap_or_default().as_secs_f64() * 1000.0;
-            tracing::debug!(target: "turnstone::shell::render", batch = batch.batch_id(),
-                left_raster_ms = (raster_done - raster_started).as_secs_f64() * 1000.0,
-                copy_ms, renderer_ms = timings.total.as_secs_f64() * 1000.0,
-                cropped_ops = cropped.ops.len(),
-                image_refresh_ms = ms("refresh_image_data"),
-                tile_invalidate_ms = ms("tile_invalidate"),
-                tile_rebuild_ms = ms("dirty_tile_rebuild"),
-                master_compose_ms = ms("master_compose"),
-                vello_render_ms = ms("vello_render"),
-                "native cropped raster profile");
-        }
+        report(core, batch, cropped, raster_done - raster_started, copy_ms);
         return Ok(RasterizedFrame {
             texture: raster.pixels.clone(),
             view: raster.view.clone(),
@@ -126,7 +112,9 @@ pub(super) fn rasterize(
             reference,
         });
     }
+    let raster_started = std::time::Instant::now();
     let (texture, view) = draw(id, &scene, size.0)?;
+    report(core, batch, &scene, raster_started.elapsed(), 0.0);
     let pane_raster = plan.map(|plan| plan.retain(core, &texture));
     Ok(RasterizedFrame {
         texture,
@@ -135,6 +123,29 @@ pub(super) fn rasterize(
         width: size.0,
         reference: None,
     })
+}
+
+fn report(
+    core: &RenderCore,
+    batch: &NativeFrameSubmission,
+    scene: &Scene,
+    raster: std::time::Duration,
+    copy_ms: f64,
+) {
+    if !tracing::enabled!(target: "turnstone::shell::render", tracing::Level::DEBUG) {
+        return;
+    }
+    let Some(timings) = core.renderer().last_frame_timings() else {
+        return;
+    };
+    let ms = |span| timings.span(span).unwrap_or_default().as_secs_f64() * 1000.0;
+    tracing::debug!(target: "turnstone::shell::render", batch = batch.batch_id(),
+        width = scene.viewport_width, raster_ms = raster.as_secs_f64() * 1000.0, copy_ms,
+        renderer_ms = timings.total.as_secs_f64() * 1000.0, ops = scene.ops.len(),
+        image_refresh_ms = ms("refresh_image_data"), whole_scene_ms = ms("whole_scene"),
+        tile_invalidate_ms = ms("tile_invalidate"), tile_rebuild_ms = ms("dirty_tile_rebuild"),
+        master_compose_ms = ms("master_compose"), vello_render_ms = ms("vello_render"),
+        "native raster profile");
 }
 
 #[derive(Clone)]

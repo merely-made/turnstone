@@ -254,6 +254,38 @@ fn measure_map(bench: &mut Bench, app: &mut App, raster: Option<&Raster>) {
     }
 }
 
+fn measure_overview(bench: &mut Bench, app: &App, raster: Option<&Raster>) {
+    let mut overview = crate::swatch_pane::SwatchPane::new(crate::swatch_pane::GLOSS_MINIMAP);
+    let (width, height) = (VIEW.0 as f32, VIEW.1 as f32);
+    let scene = bench.once("first overview", || {
+        overview.sync(app, width, height);
+        overview.scene(VIEW.0, VIEW.1, 1.0)
+    });
+    bench.median("overview", 5, || {
+        overview.sync(app, width, height);
+        std::hint::black_box(overview.scene(VIEW.0, VIEW.1, 1.0));
+    });
+    let Some(raster) = raster else {
+        return;
+    };
+    let pane = app.default_graph_pane();
+    for round in 0..12 {
+        let mut scene = scene.clone();
+        scene.push_rect(0.0, 0.0, width, height, [0.0, 0.0, 0.0, 0.004 * (1 + round % 2) as f32]);
+        let started = Instant::now();
+        let drawn = raster.draw(app, pane, &scene).is_ok();
+        let took = started.elapsed().as_secs_f64() * 1000.0;
+        let spans = raster.renderer.last_frame_timings().map_or(String::new(), |timings| {
+            timings
+                .spans
+                .iter()
+                .map(|span| format!("{}={:.2} ", span.name, span.duration.as_secs_f64() * 1000.0))
+                .collect()
+        });
+        println!("scale\t{}\toverview drawing {round}\t{took:.2}\t{drawn}\t{} ops\t{spans}", bench.nodes, scene.ops.len());
+    }
+}
+
 struct Bench {
     nodes: usize,
     ceiling: Duration,
@@ -385,6 +417,9 @@ fn measure(bench: &mut Bench, links: usize, raster: Option<&Raster>) {
             roster.sync(&app, pane, 480.0, 800.0);
         });
         bench.median("roster links", 5, || roster.sync(&app, pane, 480.0, 800.0));
+    }
+    if bench.runs("first overview") {
+        measure_overview(bench, &app, raster);
     }
     bench.median("observe", 3, || {
         std::hint::black_box(crate::observe::snapshot(&app));
