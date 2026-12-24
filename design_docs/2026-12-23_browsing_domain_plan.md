@@ -1,0 +1,125 @@
+# Browsing sessions in the `browsing` domain
+
+**Status (2026-12-24):** in progress. B1, B2 and B4 are built and tested in
+Graphshell. B3's rules are built and tested, and its validator compiles but no
+Djinn has installed it yet. B5 is being written. Mark accepted the domain name
+and the fresh start on 2026-12-23, with Turnstone after Woodshed, Redshank,
+Hocket and Knot.
+
+**For:** a person's browsing sessions follow them to every paired device through
+Djinn. It carries out the Turnstone row of Mere's
+[domain adoption plan](https://github.com/merely-made/mere/blob/main/design_docs/mere_docs/implementation_strategy/2026-11-05_domain_adoption_plan.md)
+under its D1, D2, D6 and D7.
+
+**Not here:** the save worker, which the
+[large graphs plan](2026-12-23_large_graphs_plan.md) carries; cookies, which stay
+in the persona's custody; publishing or sharing a session with other people.
+
+## Today
+
+- A session is a folder, `sessions/<uuid>/`. `graph.json` holds the graph and
+  `facets.json` its facets. `manifest.json` holds the name, dates and parentage.
+- Panes, lens windows, the workbench, the projection score, image bytes, the
+  recycle bin and saved sources are separate files or stores in that folder.
+- A lock file gives one process the right to write a session.
+
+## What moves and what stays
+
+| Data | Where it goes |
+|---|---|
+| Session graph: pages, links, visits, notes, tags, saved scenes | the session's graph in `browsing` |
+| Session name, creation, parent | a keyed record in the session's graph |
+| Trash | Djinn's own session record |
+| Recycle bin entries | keyed records beside the graph |
+| Retained clips and saved sources | keyed records, with their bytes stored as bodies fetched on demand |
+| Scroll position, page scale, chosen viewer | the graph's facets, so reading resumes on another device |
+| Unsent form text (`web.form_draft`) | this device only: it can hold passwords and card numbers |
+| Cookies, Gemini identities, resident runs, place bindings | this device or persona custody, as now |
+| Panes, lens windows, workbench, layout placement | this device only (D7) |
+| Page images and bodies over budget | this device only; the page is fetched again |
+
+## Design
+
+### One Djinn session for each Turnstone session
+
+Only sessions started after this lands are shared. Session folders that already
+exist stay as they are, on the device that holds them.
+
+Turnstone's own session id stays the local folder name. `shared-session.json` in
+that folder records which `browsing` session it belongs to, with the graph Djinn
+last accepted. A new device lists the sessions
+in the domain and makes a local folder when the person opens one.
+
+### The local folder stays as a working copy
+
+`graph.json` and `facets.json` keep being written first, by the same code. After
+a save lands on disk the difference goes to Djinn. If Djinn is closed or locked, work continues and the
+difference is sent when it returns.
+
+### Saving sends the difference between two graphs
+
+`difference(held, wanted)` in Graphshell's graph crate returns the edits that
+turn one graph into the other. Visits needed an edit kind of their own,
+`ReplaySetNodeTrails`. Turnstone applies them to a copy and compares it
+with the graph it meant to save. A mismatch is an error and sends nothing.
+
+This reads two finished graphs, so it needs neither the behavior journal's
+recorder nor the live graph. The save worker can hand over the same snapshot it
+writes to disk.
+
+### Large saves
+
+Djinn folds each synced operation once and keeps the result, because replaying
+the whole log on every request grew with the session's age. A save over 240 KB
+is cut into batches, only where the graph passes the validator. An operation
+grows about 3.7 times on the wire and sync refuses a message over 1 MB, so a
+larger batch would never arrive. A single value over about 280 KB still cannot
+be cut; it needs Murm's message limit raised. While one waits to be sent,
+nothing else in that domain syncs between the two devices.
+
+### Combining two devices
+
+Both sides' edits are taken against the graph they last shared.
+
+- Edits to different pages, links or fields are all kept.
+- A page removed on one device and changed on the other stays, with the change.
+- Visits from both devices are kept and ordered by time.
+- When both changed the same field to different values, the later visit or edit
+  time decides where there is one. Otherwise the person is asked, with the same
+  question the other applications use, and nothing is sent until they answer.
+- When the session was trashed elsewhere, the local copy stays and stops sending.
+
+### The validator
+
+`browsing` gets its own validator, so Djinn stops serving it generically. It
+accepts a graph that restores whole and refuses:
+
+- a facet that belongs to one device or to custody (unsent form text, cookies);
+- embedded page or image bytes over the budget;
+- a clip or bin record whose shape or reference is wrong.
+
+An unknown facet is kept: other applications and later versions may add facets.
+
+## Work
+
+- **B1. Difference between two graphs**, in Graphshell. Done when applying it to
+  the first graph gives the second for every kind of edit, and an unchanged
+  graph gives none.
+- **B2. Combining graphs**, in Graphshell. Done when the rules above hold in
+  either order on both devices.
+- **B3. The `browsing` crate and validator**, here. Done when Djinn installs it
+  and refuses each case above.
+- **B4. Several sessions in `domain-store`**: list, create, rename, trash and
+  open by id. Done when two sessions are edited without touching each other.
+- **B5. Turnstone saves and opens through it**, after the save worker lands.
+  Done when sessions survive a restart, work continues with Djinn closed, and
+  existing session folders are byte-identical before and after.
+- **B6. Bin, clips and saved sources.** Done when a clip kept on one device opens
+  on the other after a fetch.
+- **B7. Two devices.** Done when a session edited on both, once apart and once
+  together, ends the same on each.
+
+## Open questions
+
+- Whether browsing history should have a retention limit once it is on every
+  device.

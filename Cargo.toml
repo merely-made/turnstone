@@ -1,8 +1,8 @@
 [workspace]
-members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
+members = [".", "crates/browsing", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
     "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
-exclude = ["vendor/cubecl-metal", "vendor/mozjs-icu-collator",
+exclude = ["authority-guest", "vendor/cubecl-metal", "vendor/mozjs-icu-collator",
     "ports/graphshell/web"]
 
 [package]
