@@ -2,6 +2,7 @@ use crate::place::catalogue::CatalogueAction as SiteAction;
 use servitor::{AuthorityProvider, Cap, Mode, Subject};
 
 use crate::action::Action;
+use crate::app::collections::Command as Collect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
@@ -132,6 +133,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::BrowseSites {..})
         | FocusCard(_)
         | ShowConnection(_)
+        | Collection(Collect::Ask(_) | Collect::Select { .. })
         | Scope(_)
         | SelectScopeMere(_)
         | Reading(_)
@@ -172,9 +174,10 @@ pub fn ring_of(action: &Action) -> Ring {
         | ResyncPlace
         | SetPlaceCollection(_) => Ring::Place,
 
-        WriteNote { .. } | EditRelationship(_) => Ring::Author,
+        WriteNote { .. } | EditRelationship(_) | Collection(_) => Ring::Author,
 
-        InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
+        KeepSessionVersion(_)
+        | InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
         | UninstallDenizen { .. } | GoBackDenizen { .. } | RunDenizen { .. }
         | SetLetInPaused { .. } | UndoLetInChanges { .. }
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)
@@ -382,6 +385,10 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
     fn member(payload: &str) -> Result<uuid::Uuid, EnvelopeError> {
         id(payload, "member")
     }
+    fn pages(payload: &str) -> Result<Vec<uuid::Uuid>, EnvelopeError> {
+        serde_json::from_value(field(payload, "pages")?)
+            .map_err(|e| EnvelopeError::Malformed(format!("field `pages`: {e}")))
+    }
 
     Ok(match name {
         "open-address" => Action::OpenAddress(string(payload, "url")?),
@@ -448,6 +455,25 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "run-denizen" => Action::RunDenizen {
             member: member(payload)?,
         },
+        "new-collection" => Action::Collection(Collect::Create {
+            name: string(payload, "name")?,
+            pages: pages(payload)?,
+        }),
+        "add-to-collection" => Action::Collection(Collect::Add {
+            collection: id(payload, "collection")?,
+            pages: pages(payload)?,
+        }),
+        "remove-from-collection" => Action::Collection(Collect::Remove {
+            collection: id(payload, "collection")?,
+            pages: pages(payload)?,
+        }),
+        "rename-collection" => Action::Collection(Collect::Rename {
+            collection: id(payload, "collection")?,
+            name: string(payload, "name")?,
+        }),
+        "select-collection" => Action::Collection(Collect::Select {
+            collection: id(payload, "collection")?,
+        }),
         other => return Err(EnvelopeError::Unknown(other.to_string())),
     })
 }

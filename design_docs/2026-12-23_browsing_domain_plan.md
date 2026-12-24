@@ -1,10 +1,10 @@
 # Browsing sessions in the `browsing` domain
 
-**Status (2026-12-24):** in progress. B1, B2 and B4 are built and tested in
-Graphshell. B3's rules are built and tested, and its validator compiles but no
-Djinn has installed it yet. B5 is being written. Mark accepted the domain name
-and the fresh start on 2026-12-23, with Turnstone after Woodshed, Redshank,
-Hocket and Knot.
+**Status (2026-12-24):** in progress. B1 to B5 are built and tested: two copies
+of a session share it through one test Djinn with the validator installed. B6 and
+B7 are open, and nothing here has been tried on screen or on two real devices.
+Mark accepted the domain name and the fresh start on 2026-12-23, with Turnstone
+after Woodshed, Redshank, Hocket and Knot.
 
 **For:** a person's browsing sessions follow them to every paired device through
 Djinn. It carries out the Turnstone row of Mere's
@@ -27,12 +27,13 @@ in the persona's custody; publishing or sharing a session with other people.
 
 | Data | Where it goes |
 |---|---|
-| Session graph: pages, links, visits, notes, tags, saved scenes | the session's graph in `browsing` |
+| Session graph: pages, links, visits, notes, tags | the session's graph in `browsing` |
 | Session name, creation, parent | a keyed record in the session's graph |
 | Trash | Djinn's own session record |
 | Recycle bin entries | keyed records beside the graph |
 | Retained clips and saved sources | keyed records, with their bytes stored as bodies fetched on demand |
 | Scroll position, page scale, chosen viewer | the graph's facets, so reading resumes on another device |
+| The map's arrangement (`graphshell.saved-scene`), and whether a page is running (`web.content`) | this device only: two open devices would keep overwriting each other's |
 | Unsent form text (`web.form_draft`) | this device only: it can hold passwords and card numbers |
 | Cookies, Gemini identities, resident runs, place bindings | this device or persona custody, as now |
 | Panes, lens windows, workbench, layout placement | this device only (D7) |
@@ -45,16 +46,32 @@ in the persona's custody; publishing or sharing a session with other people.
 Only sessions started after this lands are shared. Session folders that already
 exist stay as they are, on the device that holds them.
 
-Turnstone's own session id stays the local folder name. `shared-session.json` in
-that folder records which `browsing` session it belongs to, with the graph Djinn
-last accepted. A new device lists the sessions
-in the domain and makes a local folder when the person opens one.
+Turnstone's own session id stays the local folder name.
+`shared-sessions/<id>.json`, beside `sessions/`, records which `browsing` session
+it belongs to, with the last graph both sides hold. New and forked sessions get
+that file when they are made; a session without one is never sent. A device that
+finds a session it does not have makes a folder for it, under the same id, and
+lists it like any other.
+
+The recorded graph only moves forward to one this device has saved. When changes
+arrive, it stays at what was sent until the next save includes them, so a crash
+in between cannot make another device's work look deleted here.
 
 ### The local folder stays as a working copy
 
 `graph.json` and `facets.json` keep being written first, by the same code. After
-a save lands on disk the difference goes to Djinn. If Djinn is closed or locked, work continues and the
-difference is sent when it returns.
+a save lands on disk the same graph goes to a sender thread, which sends the
+difference to Djinn. If Djinn is closed or locked, work continues and the
+difference is sent when it returns. Turnstone never starts a store of its own
+for this: it uses a running Djinn or waits.
+
+Turnstone now declares Djinn's `reservoir` route, which lists the domains by name
+and makes one that is missing. A changed declaration needs the owner's yes, so
+Djinn asks again the first time.
+
+The sender looks for changes every three seconds. It is off when
+`TURNSTONE_ROOT` points somewhere else, so a test run never reaches a person's
+own sessions.
 
 ### Saving sends the difference between two graphs
 
@@ -87,7 +104,9 @@ Both sides' edits are taken against the graph they last shared.
 - When both changed the same field to different values, the later visit or edit
   time decides where there is one. Otherwise the person is asked, with the same
   question the other applications use, and nothing is sent until they answer.
+  Scroll position and page scale never ask: this device keeps its own.
 - When the session was trashed elsewhere, the local copy stays and stops sending.
+  Closing or restoring a session here does the same in Djinn, once it is open.
 
 ### The validator
 
@@ -121,5 +140,9 @@ An unknown facet is kept: other applications and later versions may add facets.
 
 ## Open questions
 
+- A setting to keep new sessions on this device. `ApplicationSettings` lives in
+  Mere's `pandect`, so it needs a change there.
+- A crash between starting a session in Djinn and recording it here leaves a
+  second copy of that session in the list.
 - Whether browsing history should have a retention limit once it is on every
   device.

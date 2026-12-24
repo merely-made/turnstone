@@ -23,6 +23,19 @@ fn link_urls(blocks: &[Block]) -> Vec<String> {
         .collect()
 }
 
+fn headings(view: &EngineDocument) -> Vec<&str> {
+    view.blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Heading { level: 2, spans } => match spans.as_slice() {
+                [InlineSpan::Text(text)] => Some(text.as_str()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
 #[test]
 fn a_node_view_names_the_node_and_lists_its_links_both_ways() {
     let mut graph = Graph::new();
@@ -54,22 +67,56 @@ fn a_node_view_names_the_node_and_lists_its_links_both_ways() {
         view.title.as_deref(),
         Some(graph.node_display_label(notes).as_str())
     );
-    let headings: Vec<String> = view
-        .blocks
-        .iter()
-        .filter_map(|block| match block {
-            Block::Heading { level: 2, spans } => match spans.as_slice() {
-                [InlineSpan::Text(text)] => Some(text.clone()),
-                _ => None,
-            },
-            _ => None,
-        })
-        .collect();
-    assert_eq!(headings, ["Links out (1)", "Links in (1)"]);
+    assert_eq!(headings(&view), ["Links out (1)", "Links in (1)"]);
     assert_eq!(link_urls(&view.blocks), ["mere://radio-map", "mere://maps"]);
 
     let lonely = document(&graph, radios, "mere://radio-map");
     assert_eq!(link_urls(&lonely.blocks), ["mere://field-notes"]);
+}
+
+#[test]
+fn a_collection_lists_its_pages_first_and_once() {
+    let mut graph = Graph::new();
+    let page =
+        |graph: &mut Graph, url: &str| add_node(graph, None, url.into(), PortablePoint::zero());
+    let (tides, radios) = (
+        page(&mut graph, "https://tides.test/"),
+        page(&mut graph, "https://radios.test/"),
+    );
+    let reading = collections::create(&mut graph, uuid::Uuid::from_u128(9), "To read").unwrap();
+    let address = graph.get_node(reading).unwrap().url().to_owned();
+    let empty = document(&graph, reading, &address);
+    assert_eq!(
+        headings(&empty),
+        ["Pages (0)", "Links out (0)", "Links in (0)"]
+    );
+    assert!(collections::add(&mut graph, reading, tides));
+    assert!(collections::add(&mut graph, reading, radios));
+    let _ = assert_relation(
+        &mut graph,
+        reading,
+        tides,
+        RelationClaim::of(core_ids::REL_CITES),
+    );
+
+    let view = document(&graph, reading, &address);
+    assert_eq!(view.title.as_deref(), Some("To read"));
+    assert_eq!(
+        headings(&view),
+        ["Pages (2)", "Links out (1)", "Links in (0)"]
+    );
+    assert_eq!(
+        link_urls(&view.blocks),
+        [
+            "https://radios.test/",
+            "https://tides.test/",
+            "https://tides.test/"
+        ]
+    );
+    assert_eq!(
+        headings(&document(&graph, radios, "https://radios.test/")),
+        ["Links out (0)", "Links in (1)"]
+    );
 }
 
 #[test]

@@ -55,6 +55,8 @@ impl Shell {
                     self.trail_handle
                         .command(crate::trail_memory::TrailCommand::Release(trail_ack));
                 }
+                self.look_at_shared_sessions();
+                self.save_shared_session();
                 self.run_effects(fx);
                 self.request_redraw();
             },
@@ -90,6 +92,8 @@ impl Shell {
                     self.trail_handle
                         .command(crate::trail_memory::TrailCommand::Release(trail_ack));
                 }
+                self.look_at_shared_sessions();
+                self.save_shared_session();
                 self.run_effects(fx);
                 self.request_redraw();
             },

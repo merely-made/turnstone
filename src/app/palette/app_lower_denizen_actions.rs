@@ -275,6 +275,11 @@ impl App {
                 },
             )
         }));
+        if self.shared_difference.is_some() {
+            rows.extend(crate::trail_pane::VERSIONS.map(|(label, side)| {
+                (label.to_string(), Action::KeepSessionVersion(side))
+            }));
+        }
         rows.extend(self.place_founding_actions());
         rows.extend(self.place_member_actions());
         rows.extend(self.place_collection_actions());
@@ -283,6 +288,7 @@ impl App {
         {
             rows.push(("Keep page".to_string(), Action::KeepNode { member }));
         }
+        rows.extend(self.collection_rows());
         if self.browser_command_target().is_some_and(|(member, _)| {
             matches!(
                 self.content.get(member),

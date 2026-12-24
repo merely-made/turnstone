@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::collections::{Command, Question};
 use crate::surface::FocusTarget;
 use uuid::Uuid;
 
@@ -26,6 +27,9 @@ impl App {
     }
 
     pub(in super::super) fn focus_after_omnibar(&self) -> FocusTarget {
+        if let crate::ui::OmnibarMode::Collections { back_to, .. } = &self.omnibar.mode {
+            return *back_to;
+        }
         self.omnibar.context.as_ref().map_or_else(
             || FocusTarget::Graph(self.default_graph_pane()),
             |context| context.focus,
@@ -188,7 +192,8 @@ fn map_rank(action: &Action, node: bool) -> Option<usize> {
         Action::KeepNode { .. } if node => 1,
         Action::FoldSelection if node => 2,
         Action::DeleteFocusedNode if node => 3,
-        Action::ShowConnection(_) => 4,
+        Action::Collection(Command::Ask(Question::Add(_))) if node => 4,
+        Action::ShowConnection(_) => 5,
         Action::FitView => 10,
         Action::ToggleIsometric => 11,
         Action::OrbitBy(delta) if *delta < 0.0 => 12,
@@ -281,6 +286,7 @@ mod tests {
                 label(Action::DeleteFocusedNode),
             ]
         );
+        assert_eq!(rows[4], "Add to collection…");
         assert!(rows.contains(&label(Action::FitView)));
         app.update(Action::OmnibarInsert("orbit".into()));
         assert_eq!(labels(&app)[..2], [label(Action::OrbitBy(-0.15)), label(Action::OrbitBy(0.15))]);

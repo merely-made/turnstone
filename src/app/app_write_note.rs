@@ -393,6 +393,7 @@ impl App {
             Action::RunDenizen { member } => self.run_denizen(member),
             Action::WriteNote { url, body } => self.write_note(url, body),
             Action::RecoverSession(id) => self.recover_session(id),
+            Action::KeepSessionVersion(side) => self.choose_session_version(side),
             Action::CloseSession => self.close_session(),
             Action::BeginRenameSession => self.request_sheet(crate::app::sheet::Prompt::Rename),
             Action::AnswerSheet { id, text } => self.answer_sheet(id, text),
@@ -448,6 +449,7 @@ impl App {
             Action::NavigateRelationship(target) => self.navigate_relationship(target),
             Action::RevealRelationship(target) => self.reveal_relationship(target),
             Action::EditRelationship(edit) => self.edit_relationship(edit),
+            Action::Collection(command) => self.collection_command(command),
             Action::SetPaneBinding(intent) => self.apply_pane_binding(intent),
             Action::SetSettingsPaneRecord((pane, admission, request_id, config, view)) => {
                 self.set_settings_pane_record(pane, admission, request_id, config, view)

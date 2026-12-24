@@ -1,5 +1,6 @@
 use kernel::graph::Graph;
 use kernel::graph::difference::{self, Ask};
+use kernel::graph::revert::Part;
 use kernel::graph::{CapturedDelta, replay_captured_deltas_onto};
 use mere_records::keyed::{Merging, Records};
 
@@ -7,6 +8,8 @@ use serde::Deserialize;
 
 use crate::records::{SESSION, Session};
 use crate::{Browsing, VOCABULARY, shared_part, validate};
+
+const READING_PLACE: [&str; 2] = ["web.scroll", "web.page_scale"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
@@ -65,9 +68,9 @@ pub fn settle(
         _ => combine(accepted, ours, &theirs)?,
     };
     both.asks.extend(asks);
-    if choice.is_some() {
-        both.asks.clear();
-    }
+    let settled = |part: &Part| matches!(part, Part::Facet(_, facet) if READING_PLACE.contains(&facet.as_str()));
+    both.asks
+        .retain(|ask| choice.is_none() && !settled(&ask.part));
     validate(&both.graph)?;
     Ok(both)
 }

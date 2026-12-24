@@ -120,6 +120,31 @@ fn decoded_envelopes_classify_across_all_grantable_rings() {
         ("open-address", r#"{"url": "https://a"}"#, Ring::Navigate),
         ("new-window", "", Ring::Panes),
         ("fit-view", "", Ring::Dispatch),
+        (
+            "new-collection",
+            r#"{"name": "To read", "pages": ["00000000-0000-0000-0000-000000000001"]}"#,
+            Ring::Author,
+        ),
+        (
+            "add-to-collection",
+            r#"{"collection": "00000000-0000-0000-0000-000000000002", "pages": []}"#,
+            Ring::Author,
+        ),
+        (
+            "remove-from-collection",
+            r#"{"collection": "00000000-0000-0000-0000-000000000002", "pages": []}"#,
+            Ring::Author,
+        ),
+        (
+            "rename-collection",
+            r#"{"collection": "00000000-0000-0000-0000-000000000002", "name": "Read"}"#,
+            Ring::Author,
+        ),
+        (
+            "select-collection",
+            r#"{"collection": "00000000-0000-0000-0000-000000000002"}"#,
+            Ring::Dispatch,
+        ),
         ("close-session", "", Ring::Session),
         (
             "run-denizen",

@@ -76,6 +76,7 @@ impl App {
             pane_context: crate::panes::ContextIndex::default(),
             omnibar: OmnibarState::default(),
             sheet: None,
+            shared_difference: None,
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),
             document_find: crate::document_find::DocumentFindState::default(),

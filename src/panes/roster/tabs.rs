@@ -95,9 +95,10 @@ impl<B> RosterState<B> {
             },
             RosterTab::Subgraphs => {
                 let r = row(&self.rows.subgraphs, at);
-                match col {
-                    0 => Cell::text(r.name.as_str()),
-                    1 => Cell::text(r.source.as_str()),
+                match (col, &r.opens) {
+                    (0, Some((member, url))) => Cell::link(&r.name, *member, url),
+                    (0, None) => Cell::text(r.name.as_str()),
+                    (1, _) => Cell::text(r.source.as_str()),
                     _ => Cell::text(r.count.map(|n| n.to_string()).unwrap_or_default()),
                 }
             },

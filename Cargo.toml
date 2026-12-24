@@ -52,6 +52,8 @@ uuid = { version = "1", features = ["js", "serde", "v4"] }
 graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+browsing = { path = "crates/browsing", version = "0.1.0" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
 murm-sync = { version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main", optional = true }
@@ -203,7 +205,9 @@ knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
 graphshell-host = { workspace = true, features = ["test-signer"] }
 graphshell-mcp = { path = "crates/graphshell/graphshell-mcp" }
-mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
+mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["in-process-custody", "test-fixtures"] }
+catchment = { git = "https://github.com/merely-made/mere.git", branch = "main" }
+eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main", features = ["pack-signing"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [target.'cfg(unix)'.dev-dependencies]

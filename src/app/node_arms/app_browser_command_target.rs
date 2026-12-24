@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::collections;
 
 impl App {
     pub(crate) fn web_page_member(&self) -> Option<Uuid> {
@@ -156,10 +157,14 @@ impl App {
             let graph = self.graph_runtimes.graph();
             let (key, node) = graph.get_node_by_id(m)?;
             let title = node.title.trim();
-            let facets = self.graph_runtimes.facets().facets_of(&m).map(|f| {
+            let held = self.graph_runtimes.facets().facets_of(&m);
+            let links = collections::kept_collection_links(graph, key)
+                .map(|links| (collections::KEPT_LINKS.to_owned(), links));
+            let facets = (held.is_some() || links.is_some()).then(|| {
+                let held = held.into_iter().flat_map(|facets| facets.iter());
                 serde_json::Value::Object(
-                    f.iter()
-                        .map(|(id, value)| (id.as_str().to_string(), value.clone()))
+                    held.map(|(id, value)| (id.as_str().to_string(), value.clone()))
+                        .chain(links)
                         .collect(),
                 )
             });
@@ -259,6 +264,10 @@ impl App {
         ) = crate::denizen::load_watches(&self.session_dir());
         if let Some(serde_json::Value::Object(map)) = &record.facets {
             for (facet_id, value) in map {
+                if facet_id == collections::KEPT_LINKS {
+                    self.restore_collection_links(member, value);
+                    continue;
+                }
                 if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
                     facets.set(
                         member,

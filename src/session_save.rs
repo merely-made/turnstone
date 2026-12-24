@@ -52,6 +52,13 @@ impl SessionSave {
         &self.directory
     }
 
+    pub(crate) fn written_graph(&self) -> Option<Arc<Graph>> {
+        match &self.contents {
+            Contents::Graph(graph) => Some(graph.clone()),
+            Contents::Facets(_) => None,
+        }
+    }
+
     pub(crate) fn write(self) -> io::Result<Vec<String>> {
         let Self {
             persistence,
