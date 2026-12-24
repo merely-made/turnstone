@@ -215,7 +215,9 @@ pub(super) fn editor_deadline(
     use winit::event_loop::ControlFlow;
     match idle {
         IdlePolicy::Wait => ControlFlow::WaitUntil(current),
-        IdlePolicy::Animate(delay) => ControlFlow::WaitUntil(current.min(now + delay)),
+        IdlePolicy::Animate(delay) | IdlePolicy::WakeAfter(delay) => {
+            ControlFlow::WaitUntil(current.min(now + delay))
+        },
         IdlePolicy::A11yWake => ControlFlow::Poll,
     }
 }
@@ -304,6 +306,14 @@ mod tests {
                 IdlePolicy::Animate(std::time::Duration::from_millis(50))
             ),
             winit::event_loop::ControlFlow::WaitUntil(browser)
+        );
+        assert_eq!(
+            editor_deadline(
+                browser,
+                now,
+                IdlePolicy::WakeAfter(std::time::Duration::from_millis(5))
+            ),
+            winit::event_loop::ControlFlow::WaitUntil(now + std::time::Duration::from_millis(5))
         );
         assert_eq!(
             editor_deadline(browser, now, IdlePolicy::A11yWake),
