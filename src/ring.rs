@@ -176,6 +176,7 @@ pub fn ring_of(action: &Action) -> Ring {
 
         InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
         | UninstallDenizen { .. } | GoBackDenizen { .. } | RunDenizen { .. }
+        | SetLetInPaused { .. } | UndoLetInChanges { .. }
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)
         | ContentNavigationCommitted { .. } | ContentTitleChanged { .. }
         | ComposeFocusedSmolwebSubmission

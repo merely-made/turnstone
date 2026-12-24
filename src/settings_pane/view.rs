@@ -4,6 +4,8 @@ use super::*;
 mod pack_controls;
 #[path = "command_pack_controls.rs"]
 mod command_pack_controls;
+#[path = "let_in_controls.rs"]
+mod let_in_controls;
 #[path = "mod_project_controls.rs"]
 mod mod_project_controls;
 
@@ -51,7 +53,7 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
                 pack_controls::view(state),
                 (crate::status_filter::view("Filter pack status", &state.pack_filter, &state.pack_status,
                     |s: &mut SettingsState| &mut s.pack_filter),
-                command_pack_controls::view(state)),
+                let_in_controls::view(state), command_pack_controls::view(state)),
                 mod_project_controls::view(state),
                 el::<_, SettingsState, ()>("div", Keyed::new(vec![(state.reload_epoch, body)])),
                 status_note::<SettingsState, ()>(

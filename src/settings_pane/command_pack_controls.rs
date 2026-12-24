@@ -1,7 +1,9 @@
 use super::*;
+use super::let_in_controls;
 use crate::action::Action;
+use crate::let_in::LetIn;
 
-fn action_button(
+pub(super) fn action_button(
     label: &'static str,
     aria: String,
     action: impl Fn() -> Action + 'static,
@@ -18,7 +20,7 @@ fn action_button(
     )
 }
 
-fn line(text: String) -> SettingsView {
+pub(super) fn line(text: String) -> SettingsView {
     Box::new(el::<_, SettingsState, ()>("div", text).attr("class", "list-row muted"))
 }
 
@@ -120,13 +122,17 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
     if listing.rows.is_empty() && listing.available.is_empty() && listing.held.is_empty() {
         return Box::new(el::<_, SettingsState, ()>("div", ()));
     }
+    let let_in = state.live_settings.let_in();
     let rows = Keyed::new(
         listing
             .rows
             .iter()
             .map(|row| {
                 let (id, dev) = (row.id.clone(), row.level.other() == crate::command_packs::Level::Dev);
-                let buttons = Keyed::new(vec![
+                let who = LetIn::Pack(id.clone());
+                let changes = let_in.packs.get(&id).cloned().unwrap_or_default();
+                let mut buttons = vec![
+                    ("pause", let_in_controls::pause_button(&who, &id, row.paused)),
                     (
                         "reload",
                         action_button("Reload", format!("Reload {id}"), {
@@ -136,7 +142,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                     ),
                     (
                         "unload",
-                        action_button("Unload", format!("Unload {id}"), {
+                        action_button("Remove", format!("Remove {id}"), {
                             let id = id.clone();
                             move || Action::UnloadCommandPack { id: id.clone() }
                         }),
@@ -159,28 +165,32 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                             },
                         ),
                     ),
-                ]);
+                ];
+                if let Some(undo) = let_in_controls::undo_button(&who, &id, &changes) {
+                    buttons.insert(1, ("undo", undo));
+                }
                 let mut parts = vec![
                     (
                         "name",
                         line(format!(
-                            "{} \u{2014} {} \u{2014} {}",
+                            "{} \u{2014} Command pack \u{2014} {} \u{2014} {}",
                             row.id,
                             row.level.label(),
-                            row.status
+                            if row.paused { "Paused" } else { row.status.as_str() }
                         )),
                     ),
                     ("commands", line(format!("Commands: {}", row.commands.join("; ")))),
-                    ("grants", line(format!("Grants: {}", row.grants))),
+                    ("grants", line(format!("May: {}", row.grants))),
                     ("digest", line(format!("Checksum: {}", row.digest))),
                 ];
                 parts.extend(update_parts(row));
+                parts.push(("changed", line(changes.line())));
                 if let Some(failure) = &row.last_failure {
                     parts.push(("failure", line(format!("Last failed reload: {failure}"))));
                 }
                 parts.push((
                     "actions",
-                    Box::new(el::<_, SettingsState, ()>("div", buttons)) as SettingsView,
+                    Box::new(el::<_, SettingsState, ()>("div", Keyed::new(buttons))) as SettingsView,
                 ));
                 (
                     row.id.clone(),
@@ -243,12 +253,10 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
         el::<_, SettingsState, ()>(
             "section",
             (
-                el::<_, SettingsState, ()>("div", "Command packs")
-                    .attr("class", "list-section-title"),
-                policy_row(listing.policy),
                 el::<_, SettingsState, ()>("div", rows),
                 el::<_, SettingsState, ()>("div", held),
                 el::<_, SettingsState, ()>("div", available),
+                policy_row(listing.policy),
             ),
         )
         .attr("aria-label", "Command packs"),
@@ -302,7 +310,8 @@ mod tests {
         pane.sync();
         let button = |name: &str| taproot::Selector::role("button").with_attr("aria-label", name);
         for name in [
-            "Unload demo-pack",
+            "Remove demo-pack",
+            "Pause demo-pack",
             "Install other",
             "Install other in dev mode",
             "Admit edited again",

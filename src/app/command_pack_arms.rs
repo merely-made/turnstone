@@ -73,6 +73,7 @@ impl App {
         let author =
             mere::model::author::Author::script(run.pack.clone(), run.digest()).via("turnstone");
         let before = self.journal_high_water();
+        let map = self.graph_runtimes.graph().clone();
         let as_pack = crate::host_journal::AuthorRestore::enter(self.journal.clone(), author);
         let effects = self.dispatch_pack_requests(&id, &run.invocations, &packs);
         drop(as_pack);
@@ -83,7 +84,7 @@ impl App {
                 RunOutcome {
                     target: Some(format!("session:{}", self.session_id.as_uuid())),
                     changed: crate::behaviors::changed_nodes(self, before, &run.pack),
-                    receipt: None,
+                    receipt: crate::let_in::receipt(self, &map, before, &run.pack),
                 },
             );
         }
@@ -350,5 +351,46 @@ mod tests {
         assert_eq!(run.digest, digest);
         assert_eq!(again.kept_pack(&run.digest).unwrap().files()["fit.lua"], script.as_bytes());
         assert_eq!(again.listing().held.len(), 1);
+    }
+
+    #[test]
+    fn a_paused_pack_leaves_the_menus_and_its_changes_can_be_undone() {
+        use crate::let_in::LetIn;
+        let dir = tempfile::tempdir().unwrap();
+        let root = copy_fixture(dir.path());
+        let mut app = App::test_stub();
+        app.update(Action::OpenAddress("https://example.com/start".into()));
+        let node = app.graph_runtimes.focused_member().unwrap();
+        let catalog = app.command_catalog();
+        let delete = catalog
+            .set
+            .commands()
+            .iter()
+            .map(|command| command.id.clone())
+            .find(|id| catalog.action(id) == Some(&Action::DeleteFocusedNode))
+            .unwrap();
+        std::fs::write(root.join("fit.lua"), format!("command({delete:?}, \"\")\n")).unwrap();
+        let manifest = std::fs::read_to_string(root.join("mod.toml")).unwrap();
+        let wide = r#"["Curation", "DomainTruth", "ExternalEffect"]"#;
+        std::fs::write(root.join("mod.toml"), manifest.replace(r#"["Curation"]"#, wide)).unwrap();
+        let host = crate::command_packs::open(dir.path());
+        host.install(&root, Level::Conformant).unwrap();
+        app.packs = Some(std::sync::Arc::new(host));
+        let run = Action::RunPackCommand { id: "demo-pack:fit".into() };
+        let who = LetIn::Pack("demo-pack".into());
+
+        app.update(Action::SetLetInPaused { who: who.clone(), paused: true });
+        assert!(app.command_catalog().set.get("demo-pack:fit").is_none());
+        app.update(run.clone());
+        assert!(app.graph_runtimes.graph().get_node_by_id(node).is_some());
+
+        app.update(Action::SetLetInPaused { who: who.clone(), paused: false });
+        app.update(run);
+        assert!(app.graph_runtimes.graph().get_node_by_id(node).is_none());
+        assert_eq!(crate::let_in::listing(&app).packs["demo-pack"].undoable, 1);
+        app.update(Action::UndoLetInChanges { who });
+        assert!(app.graph_runtimes.graph().get_node_by_id(node).is_some());
+        let changes = &crate::let_in::listing(&app).packs["demo-pack"];
+        assert_eq!((changes.undoable, changes.undone), (0, 1));
     }
 }

@@ -103,6 +103,12 @@ impl App {
                 format!("Uninstall {}", resident.label),
                 Action::UninstallDenizen { member: *member },
             ));
+            let who = crate::let_in::LetIn::Resident(*member);
+            let paused = resident.binding.lifecycle == servitor::resident::Lifecycle::Paused;
+            rows.push((
+                format!("{} {}", if paused { "Resume" } else { "Pause" }, resident.label),
+                Action::SetLetInPaused { who, paused: !paused },
+            ));
             let record = self.denizens.admissions.get(*member);
             if let Some(previous) = record.and_then(|record| record.previous.as_ref()) {
                 let version = previous.release.as_ref().map_or_else(

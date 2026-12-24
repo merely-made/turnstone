@@ -28,6 +28,7 @@ struct LiveSettingsState {
     pack_settings: PackSettings,
     pack_edits: Vec<PackEdit>,
     command_packs: crate::command_packs::PackListing,
+    let_in: crate::let_in::Listing,
     mod_projects: crate::mod_projects::ProjectListing,
     owner: Option<SharedApplicationSettingsOwner>,
 }
@@ -42,6 +43,7 @@ impl LiveSettingsHandle {
             pack_settings: PackSettings::default(),
             pack_edits: Vec::new(),
             command_packs: Default::default(),
+            let_in: Default::default(),
             mod_projects: Default::default(),
             owner: None,
         })))
@@ -128,6 +130,17 @@ impl LiveSettingsHandle {
         }
         state.command_packs = next;
         true
+    }
+
+    pub(crate) fn publish_let_in(&self, next: crate::let_in::Listing) -> bool {
+        let mut state = self.0.borrow_mut();
+        let changed = state.let_in != next;
+        state.let_in = next;
+        changed
+    }
+
+    pub(crate) fn let_in(&self) -> crate::let_in::Listing {
+        self.0.borrow().let_in.clone()
     }
 
     pub(crate) fn publish_mod_projects(&self, next: crate::mod_projects::ProjectListing) -> bool {

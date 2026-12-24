@@ -84,6 +84,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ConfirmInstallDenizen
         | Action::UninstallDenizen { .. }
         | Action::GoBackDenizen { .. }
+        | Action::SetLetInPaused { .. }
+        | Action::UndoLetInChanges { .. }
         | Action::RunDenizen { .. } => EffectClass::ExternalEffect,
         Action::OpenThemeWorkshop
         | Action::OpenAlembicWorkshop

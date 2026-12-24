@@ -11,7 +11,9 @@ impl Shell {
         };
         let packs_changed = packs.is_some_and(|l| self.live_settings.publish_command_packs(l));
         let mods_changed = mods.is_some_and(|l| self.live_settings.publish_mod_projects(l));
-        if packs_changed || mods_changed || kinds_changed {
+        let let_in_changed =
+            self.live_settings.publish_let_in(crate::let_in::listing(&self.app));
+        if packs_changed || let_in_changed || mods_changed || kinds_changed {
             self.request_redraw();
         }
     }

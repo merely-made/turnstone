@@ -388,6 +388,8 @@ impl App {
             },
             Action::UninstallDenizen { member } => self.uninstall_denizen(member),
             Action::GoBackDenizen { member } => self.go_back_denizen(member),
+            Action::SetLetInPaused { who, paused } => self.set_let_in_paused(who, paused),
+            Action::UndoLetInChanges { who } => self.undo_let_in_changes(&who),
             Action::RunDenizen { member } => self.run_denizen(member),
             Action::WriteNote { url, body } => self.write_note(url, body),
             Action::RecoverSession(id) => self.recover_session(id),
