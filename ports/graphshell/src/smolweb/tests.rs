@@ -394,3 +394,40 @@ fn gopher_menus_and_text_are_kept_and_shown_with_links() {
         assert_eq!(body, "Caf\u{e9}\r\n");
     });
 }
+
+#[test]
+fn micron_pages_are_kept_and_shown_with_links_to_their_node() {
+    const NODE: &str = "7fc8950ec4e50695be76eddc8e539ee8";
+    let address = format!("{NODE}:/page/index.mu");
+    assert!(reads(&address) && !reads(NODE) && !reads(&format!("{NODE}:page")));
+    let mut plan = ReadPlan::new(&format!("{address}#top"), &services(), None).unwrap();
+    assert!(matches!(plan.start(), Step::Ask(_)));
+    assert_eq!(ReadRequest::decode(&plan.body()).unwrap().url, address);
+
+    let page = b">Moss garden\n`[The bins`:/page/bins.mu]\nName `<name`>\n";
+    pollster::block_on(async {
+        let (mut host, store) = host();
+        let mut read = read("text/micron; charset=utf-8", page);
+        read.answer.head.requested_url = address.clone();
+        read.answer.head.final_url = address.clone();
+        read.answer.head.gateway_saw_certificate = None;
+        let id = keep_read(&mut host, &store, &read, None, PERSONA, 5_000)
+            .await
+            .unwrap();
+        let (_, node) = host.graph().get_node_by_id(id).unwrap();
+        assert_eq!(node.url(), address);
+        assert_eq!(node.title, "Moss garden");
+        assert_eq!(node.media_type.as_deref(), Some("text/micron"));
+        let kept = load_read(&store, &address).await.unwrap().unwrap();
+        assert_eq!(kept.original().unwrap(), page);
+        let lines = kept.route.lines().join(" ");
+        assert!(lines.contains("Reticulum encrypted"), "{lines}");
+
+        let shown = shown_micron(&address, "", node.body.as_ref().unwrap().as_bytes()).unwrap();
+        assert!(
+            shown.contains(&format!("\"{NODE}:/page/bins.mu\"")),
+            "{shown}"
+        );
+        assert!(!shown.contains("Submit"), "{shown}");
+    });
+}

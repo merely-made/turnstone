@@ -1,5 +1,5 @@
 use page_load::wire::{
-    Answer, MAX_URL_BYTES, Outcome, READ_PATH, ReadRequest, RefusalReason, WireLimits,
+    Answer, MAX_URL_BYTES, Outcome, READ_PATH, ReadRequest, RefusalReason, WireLimits, nomadnet,
 };
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -12,7 +12,7 @@ pub use keep::{
 pub(crate) use keep::created_here_only;
 
 mod show;
-pub use show::{shown_document, shown_markdown, shown_menu};
+pub use show::{shown_document, shown_markdown, shown_menu, shown_micron};
 
 pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
 const MAX_SERVICES: usize = 32;
@@ -148,12 +148,27 @@ impl Services {
 }
 
 pub fn reads(address: &str) -> bool {
-    Url::parse(address)
-        .is_ok_and(|url| matches!(url.scheme(), "gemini" | "gopher") && url.host_str().is_some())
+    is_nomadnet(address)
+        || Url::parse(address)
+            .is_ok_and(|url| matches!(url.scheme(), "gemini" | "gopher") && url.host_str().is_some())
 }
 
 pub(crate) fn is_gopher(address: &str) -> bool {
     address.starts_with("gopher:")
+}
+
+pub(crate) fn is_nomadnet(address: &str) -> bool {
+    nomadnet(address).is_some()
+}
+
+/// The address without the part that names a place inside the page.
+fn bare(address: &str) -> Result<String, url::ParseError> {
+    if is_nomadnet(address) {
+        return Ok(address.split('#').next().unwrap_or(address).to_owned());
+    }
+    let mut url = Url::parse(address)?;
+    url.set_fragment(None);
+    Ok(url.into())
 }
 
 fn answer(url: &mut Url, text: &str) -> Result<(), String> {
@@ -208,10 +223,9 @@ pub struct ReadPlan {
 
 impl ReadPlan {
     pub fn new(address: &str, services: &Services, last: Option<&str>) -> Result<Self, String> {
-        let mut url = Url::parse(address).map_err(|error| error.to_string())?;
-        url.set_fragment(None);
-        if !reads(url.as_str()) || url.as_str().len() > MAX_URL_BYTES {
-            return Err(format!("{address} is not a Gemini or Gopher address"));
+        let address = bare(address).map_err(|error| error.to_string())?;
+        if !reads(&address) || address.len() > MAX_URL_BYTES {
+            return Err(format!("{address} is not a Gemini, Gopher or NomadNet address"));
         }
         let mut gateways = services.gateways.clone();
         let own = usize::from(gateways.first().is_some_and(Gateway::is_this_device));
@@ -221,7 +235,7 @@ impl ReadPlan {
             ..WireLimits::default()
         };
         Ok(Self {
-            request: ReadRequest::new(url.as_str(), &limits),
+            request: ReadRequest::new(address, &limits),
             limits,
             waiting: gateways.into_iter(),
             asked: None,

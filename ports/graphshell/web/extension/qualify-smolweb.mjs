@@ -7,7 +7,7 @@ import { TEXT, click, enter, launch, openWorkspace, shows, sleep, until } from "
 
 const [name, packagePath, outPath, gatewayPath, binary] = process.argv.slice(2);
 if (!["chromium", "firefox"].includes(name) || !packagePath || !outPath || !gatewayPath) {
-  console.error("usage: qualify-smolweb.mjs chromium|firefox PACKAGE_DIR NEW_OUT_DIR GATEWAY_BINARY [BROWSER_BINARY]");
+  console.error("usage: qualify-smolweb.mjs chromium|firefox PACKAGE_DIR NEW_OUT_DIR GATEWAY_BINARY [BROWSER_BINARY]\nMICRON_NODE names the smolweb-gateway example micron_node, to read Micron pages too");
   process.exit(2);
 }
 const out = resolve(outPath);
@@ -68,8 +68,12 @@ burrow = await listening(gopher);
 const free = listenPlain();
 const gatewayPort = await listening(free);
 await new Promise((done) => free.close(done));
+const node = process.env.MICRON_NODE && spawn(resolve(process.env.MICRON_NODE), { stdio: ["ignore", "pipe", "inherit"] });
+const [micron, network] = node
+  ? await new Promise((done) => node.stdout.once("data", (line) => done(line.toString().trim().split(" ")))) : [];
 const settings = join(out, "gateway.toml");
-writeFileSync(settings, `listen = "127.0.0.1:${gatewayPort}"\nallow_private_networks = true\n`);
+writeFileSync(settings, `listen = "127.0.0.1:${gatewayPort}"\nallow_private_networks = true\n${
+  network ? `reticulum = "${network}"\n` : ""}`);
 const gateway = spawn(resolve(gatewayPath), [settings], { stdio: "ignore" });
 
 const broken = listenPlain((socket) => socket.destroy());
@@ -120,7 +124,7 @@ async function first(browser) {
   receipt.version = await browser.version();
   const graph = await workspace(browser);
   await enter(browser, graph, `${base}/start`, "Read here");
-  await shows(browser, graph, "cannot read Gemini or Gopher pages by itself");
+  await shows(browser, graph, "cannot read Gemini, Gopher or Micron pages by itself");
   check(asked.length === 0, "with the bundled list nothing is asked for, and the reason is shown");
   const refused = await save(browser, graph, LIST.replace("http://127.0.0.1", "http://example.com"));
   check(refused.startsWith("Not saved"), "a gateway without https is refused", refused);
@@ -177,6 +181,15 @@ async function first(browser) {
   await enter(browser, graph, "setts", "Send this answer");
   await shows(browser, graph, "Three setts found.");
   check(asked.includes("gopher /find\tsetts"), "a Gopher search asks for words and sends them", asked);
+
+  if (micron) {
+    await enter(browser, graph, `${micron}:/page/index.mu`, "Read here");
+    await shows(browser, graph, "Kettle on, door open.");
+    await shot(browser, graph, "07-micron");
+    await follow(browser, graph, "The guest book");
+    await shows(browser, graph, "Nobody has signed yet.");
+    check(true, "a Micron page opens, and a link to its node");
+  }
 }
 
 async function second(browser) {
@@ -194,6 +207,12 @@ async function second(browser) {
   await enter(browser, graph, "Badger", `localhost:${burrow}`);
   await shows(browser, graph, "Badgers dig at dusk.");
   check(asked.length === before, "a Gopher page reopens with its site gone");
+  if (micron) {
+    await enter(browser, graph, "Tea house", micron.slice(0, 8));
+    await shows(browser, graph, "Kettle on, door open.");
+    await shows(browser, graph, "Reticulum encrypted this page");
+    check(true, "a Micron page reopens with its node gone, and says how it came");
+  }
 }
 
 let browser = await launch(name, profile, binary || undefined);
@@ -201,6 +220,7 @@ try {
   await first(browser);
   await browser.quit();
   gateway.kill();
+  node?.kill();
   site.close();
   gopher.close();
   browser = await launch(name, profile, binary || undefined);
@@ -217,6 +237,7 @@ try {
   await Promise.race([browser.quit(), sleep(15_000)]);
   browser.kill();
   gateway.kill();
+  node?.kill();
   site.close();
   gopher.close();
   broken.close();

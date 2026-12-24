@@ -96,7 +96,7 @@ handler: an accepted HTTP(S) open becomes `tabs.create` in this browser. Graph
 ids, inline data and browser-internal schemes are not copied as links; other
 schemes are not opened.
 
-## Gemini and Gopher pages
+## Gemini, Gopher and Micron pages
 
 A browser cannot open these sites itself, so something else reads them for it:
 
@@ -116,6 +116,13 @@ A browser cannot open these sites itself, so something else reads them for it:
   the friend's own limits (`friend_reading` in its settings).
 
 Each kept page records which of the two read it.
+
+A Micron page is opened by its NomadNet address, the node's 32 hexadecimal
+characters and a path, such as `<node>:/page/index.mu`. Reading one needs a
+Reticulum connection at the gateway (`reticulum` in its settings) or in Djinn
+(`reticulum_address`). Neither has a default, and one without it is passed over.
+Links to the same node work. Form fields and request links are shown as text, and
+nothing is sent to the node. A friend's permission covers Gemini only.
 
 ## Links made for named people
 

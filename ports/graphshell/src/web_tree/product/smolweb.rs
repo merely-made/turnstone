@@ -127,7 +127,7 @@ pub fn check_smolweb_services(text: &str) -> Option<String> {
 
 fn gave_no_answer(skipped: &[Skipped]) -> String {
     if skipped.is_empty() {
-        return "This browser cannot read Gemini or Gopher pages by itself. Under “Gemini, Gopher and \
+        return "This browser cannot read Gemini, Gopher or Micron pages by itself. Under “Gemini, Gopher, Micron and \
                 signed clips” in the settings, choose “Read through this computer” if it runs Mere's \
                 service, Djinn, use a friend's computer, or add a gateway's \
                 address."
