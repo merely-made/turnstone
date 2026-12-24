@@ -18,7 +18,11 @@ pub const VOCABULARY: Vocabulary = Vocabulary {
     body: "https://mere.computer/ns/browsing#record",
 };
 
-pub const DEVICE_FACETS: [&str; 4] = [
+pub const DEVICE_FACETS: [&str; 8] = [
+    "graphshell.saved-scene/v2",
+    "graphshell.saved-scene/v3",
+    "graphshell.saved-scene/v4",
+    "web.content",
     "web.form_draft",
     "web.cookies",
     "capture.source-requests/v1",

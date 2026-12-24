@@ -65,6 +65,7 @@ impl App {
             pane_context: crate::panes::ContextIndex::default(),
             omnibar: OmnibarState::default(),
             sheet: None,
+            shared_difference: None,
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),
             document_find: crate::document_find::DocumentFindState::default(),
@@ -249,6 +250,7 @@ impl App {
         if let Err(err) = sessions.flush_dirty() {
             tracing::warn!(%err, "failed to write the new session's manifest");
         }
+        share_from_now(data_root, id);
         id
     }
 
@@ -272,5 +274,11 @@ impl App {
                 false
             },
         }
+    }
+}
+
+pub(super) fn share_from_now(data_root: &std::path::Path, id: crate::panes::SessionId) {
+    if let Err(error) = crate::shared_sessions::SharedCopies::under(data_root).start(id) {
+        tracing::warn!(%error, "a new session will stay on this device");
     }
 }

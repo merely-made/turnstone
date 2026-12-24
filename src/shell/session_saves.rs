@@ -1,10 +1,12 @@
 use super::*;
 use crate::panes::{GraphId, SessionId};
 use crate::session_save::SessionSave;
+use kernel::graph::Graph;
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
 use std::collections::VecDeque;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -23,6 +25,7 @@ type Written = io::Result<Vec<String>>;
 
 struct Finished {
     save: Save,
+    graph: Option<Arc<Graph>>,
     directory: PathBuf,
     took: Duration,
     written: Written,
@@ -31,7 +34,7 @@ struct Finished {
 #[derive(Default)]
 pub(super) struct SessionSaves {
     worker: Option<(ActorHandle<SessionSave>, Receiver<(Duration, Written)>)>,
-    running: Option<(Save, PathBuf)>,
+    running: Option<(Save, PathBuf, Option<Arc<Graph>>)>,
     waiting: VecDeque<Save>,
     rests_until: Option<Instant>,
 }
@@ -68,7 +71,7 @@ impl SessionSaves {
     }
 
     fn start(&mut self, save: Save, job: SessionSave, wake: Wake) {
-        self.running = Some((save, job.directory().to_path_buf()));
+        self.running = Some((save, job.directory().to_path_buf(), job.written_graph()));
         self.worker
             .get_or_insert_with(|| spawn_named("session-save", wake, write_each))
             .0
@@ -91,7 +94,7 @@ impl SessionSaves {
     }
 
     fn finish(&mut self, report: Option<(Duration, Written)>) -> Option<Finished> {
-        let (save, directory) = self.running.take()?;
+        let (save, directory, graph) = self.running.take()?;
         let (took, written) = report.unwrap_or_else(|| {
             self.worker = None;
             let stopped = io::Error::other("the save thread stopped");
@@ -99,6 +102,7 @@ impl SessionSaves {
         });
         Some(Finished {
             save,
+            graph,
             directory,
             took,
             written,
@@ -201,6 +205,7 @@ impl Shell {
     fn session_save_finished(&mut self, finished: Finished) {
         let Finished {
             save,
+            graph,
             directory,
             took,
             written,
@@ -210,6 +215,11 @@ impl Shell {
         let ended = written.and_then(|unused| match save {
             Save::Session => {
                 self.save_session_layouts(&directory, &unused);
+                if directory == self.app.session_dir()
+                    && let Some(graph) = graph
+                {
+                    self.send_saved_session(self.app.session_id, graph);
+                }
                 Ok(())
             },
             Save::Scene(graph) => self.app.save_scene_view(graph),

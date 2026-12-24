@@ -3,6 +3,7 @@ use super::*;
 impl App {
     pub fn adopt_session(&mut self, id: crate::panes::SessionId) -> Vec<Effect> {
         self.sheet = None;
+        self.shared_difference = None;
         self.clear_private_research();
         self.research.invalidate_projection();
         self.behavior_binding = None;

@@ -403,6 +403,7 @@ pub enum Action {
         body: String,
     },
     RecoverSession(crate::panes::SessionId),
+    KeepSessionVersion(browsing::Side),
     WorkbenchActivate(uuid::Uuid),
     DuplicateView,
     ViewSource,

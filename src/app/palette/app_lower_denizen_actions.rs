@@ -275,6 +275,11 @@ impl App {
                 },
             )
         }));
+        if self.shared_difference.is_some() {
+            rows.extend(crate::trail_pane::VERSIONS.map(|(label, side)| {
+                (label.to_string(), Action::KeepSessionVersion(side))
+            }));
+        }
         rows.extend(self.place_founding_actions());
         rows.extend(self.place_member_actions());
         rows.extend(self.place_collection_actions());

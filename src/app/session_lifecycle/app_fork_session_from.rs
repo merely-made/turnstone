@@ -209,6 +209,7 @@ impl App {
             self.sessions.remove(fork_id);
             return Vec::new();
         }
+        super::app_boot::share_from_now(&self.data_root, fork_id);
         self.events.push(AppEvent::SessionForked);
         vec![Effect::SwitchSession { id: fork_id }]
     }

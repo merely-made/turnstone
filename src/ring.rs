@@ -176,7 +176,8 @@ pub fn ring_of(action: &Action) -> Ring {
 
         WriteNote { .. } | EditRelationship(_) | Collection(_) => Ring::Author,
 
-        InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
+        KeepSessionVersion(_)
+        | InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
         | UninstallDenizen { .. } | GoBackDenizen { .. } | RunDenizen { .. }
         | SetLetInPaused { .. } | UndoLetInChanges { .. }
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)

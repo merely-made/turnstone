@@ -291,6 +291,10 @@ pub enum Effect {
     SwitchSession {
         id: crate::panes::SessionId,
     },
+    ChooseSessionVersion {
+        session: crate::panes::SessionId,
+        side: browsing::Side,
+    },
     RecordDeleted {
         record: RemovedRecord,
     },

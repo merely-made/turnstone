@@ -410,6 +410,7 @@ impl Shell {
                 | Effect::StoreImage { .. }
                 | Effect::StoreDownload { .. }
                 | Effect::RecordDeleted { .. }
+                | Effect::ChooseSessionVersion { .. }
                 | Effect::EmptyRecycleBin
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }

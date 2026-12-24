@@ -26,6 +26,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
             | Collect::Remove { .. }
             | Collect::Rename { .. },
         )
+        | Action::KeepSessionVersion(..)
         | Action::RecoverSession(..) => EffectClass::DomainTruth,
         Action::OpenAddress(..)
         | Action::FollowContentLink { .. }

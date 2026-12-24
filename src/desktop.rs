@@ -171,6 +171,7 @@ mod session;
 mod session_graph_file;
 mod session_persistence;
 mod session_save;
+mod shared_sessions;
 mod settings_pane;
 pub mod settings_provider;
 #[cfg(feature = "peers")]

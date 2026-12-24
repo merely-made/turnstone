@@ -26,6 +26,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
             NamePattern::exact(ostiary::app_admission::APP_IDENTITY_ROUTE),
             NamePattern::exact("knot"),
             NamePattern::prefix("mere/"),
+            NamePattern::exact("reservoir"),
             NamePattern::prefix("coop/"),
             NamePattern::exact(INFERENCE_ASK_ROUTE),
         ],
@@ -268,13 +269,20 @@ mod tests {
         use ostiary::app_admission::AppRouteId;
         let declaration = app_declaration();
         assert!(declaration.validate().is_ok());
-        for route in ["custody", "identity", "knot", "inference.ask"] {
+        for route in [
+            "custody",
+            "identity",
+            "knot",
+            "inference.ask",
+            "reservoir",
+            "mere/browsing",
+        ] {
             assert!(
                 declaration.declares_route(&AppRouteId::new(route).unwrap()),
                 "{route}"
             );
         }
-        assert!(!declaration.declares_route(&AppRouteId::new("reservoir").unwrap()));
+        assert!(!declaration.declares_route(&AppRouteId::new("ambient/mere/browsing").unwrap()));
         assert!(
             declaration.custody.epoch.is_empty(),
             "Turnstone asks for no epoch keys"

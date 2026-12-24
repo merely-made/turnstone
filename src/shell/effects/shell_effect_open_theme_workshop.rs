@@ -314,6 +314,9 @@ impl Shell {
                         bytes,
                     });
             },
+            Effect::ChooseSessionVersion { session, side } => {
+                self.choose_shared_version(session, side);
+            },
             Effect::RecordDeleted { record } => {
                 self.bin_handle
                     .command(crate::recycle::BinCommand::Record(record));

@@ -393,6 +393,7 @@ impl App {
             Action::RunDenizen { member } => self.run_denizen(member),
             Action::WriteNote { url, body } => self.write_note(url, body),
             Action::RecoverSession(id) => self.recover_session(id),
+            Action::KeepSessionVersion(side) => self.choose_session_version(side),
             Action::CloseSession => self.close_session(),
             Action::BeginRenameSession => self.request_sheet(crate::app::sheet::Prompt::Rename),
             Action::AnswerSheet { id, text } => self.answer_sheet(id, text),
