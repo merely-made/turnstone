@@ -307,6 +307,13 @@ impl SettingsPane {
             self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
         }
     }
+    pub(crate) fn reveal_section(&mut self, section: &str) -> Option<bool> {
+        let dom = self.dom.borrow();
+        let mount = self.mount.as_ref().map(cambium::RetainedMount::node);
+        let from = mount.unwrap_or_else(|| dom.document());
+        let node = crate::ui::section_in(&dom, from, section)?;
+        Some(self.layout.bring_to_top(&dom, node, &mut self.scroll))
+    }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout
             .editable_focus(&self.dom.borrow(), self.runner.focus())

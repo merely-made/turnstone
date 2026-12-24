@@ -89,7 +89,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
             (
                 el::<_, SettingsState, ()>("div", "What you've let in")
                     .attr("class", "list-section-title"),
-                line("Undo covers changes to the map. Pages it opened elsewhere, files and messages stay as they are.".into()),
+                super::site_data_controls::note("Undo covers changes to the map. Pages it opened elsewhere, files and messages stay as they are.".into()),
                 el::<_, SettingsState, ()>("div", Keyed::new(rows)),
             ),
         )

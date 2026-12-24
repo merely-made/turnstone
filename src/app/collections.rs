@@ -343,35 +343,41 @@ impl App {
         vec![Effect::Redraw]
     }
 
+    pub(super) fn edit_map(
+        &mut self,
+        graph: GraphId,
+        edit: impl FnOnce(&mut Graph) -> bool,
+    ) -> Option<Effect> {
+        let persistence = &self.graph_runtimes.get(graph)?.persistence;
+        if matches!(persistence, SessionPersistence::Refused { .. }) {
+            return None;
+        }
+        let save = self.graph_snapshot_save_effect(graph)?;
+        let ingest = |canvas: &mut Canvas| canvas.ingest_graph(edit);
+        let edited = match self.graph_pane_for_navigation(graph) {
+            Some(pane) => self.with_graph_pane(pane, ingest),
+            None => self.graph_runtimes.canvas_mut(graph).map(ingest),
+        };
+        edited?.then_some(save)
+    }
+
     fn edit_collection(
         &mut self,
         page: Option<Uuid>,
         what: &'static str,
         edit: impl FnOnce(&mut Graph) -> Option<(NodeKey, usize)>,
     ) -> Vec<Effect> {
-        let place = self.collection_graph(page).and_then(|graph| {
-            let persistence = &self.graph_runtimes.get(graph)?.persistence;
-            let refused = matches!(persistence, SessionPersistence::Refused { .. });
-            let save = self.graph_snapshot_save_effect(graph)?;
-            (!refused).then_some((graph, save))
-        });
+        let graph = self.collection_graph(page);
         let mut done = None;
-        let edit = |canvas: &mut Canvas| {
-            canvas.ingest_graph(|graph| {
+        let saved = graph.and_then(|graph| {
+            self.edit_map(graph, |graph| {
                 done = edit(graph).and_then(|(page, count)| {
                     let node = graph.get_node(page)?;
                     let (id, url) = (node.id, node.url().to_owned());
                     Some((id, url, graph.node_display_label(page), count))
                 });
                 done.is_some()
-            });
-        };
-        let saved = place.map(|(graph, save)| {
-            match self.graph_pane_for_navigation(graph) {
-                Some(pane) => self.with_graph_pane(pane, edit),
-                None => self.graph_runtimes.canvas_mut(graph).map(edit),
-            };
-            save
+            })
         });
         let (Some(save), Some((id, url, name, pages))) = (saved, done) else {
             self.events.push(AppEvent::InteractionMissed {

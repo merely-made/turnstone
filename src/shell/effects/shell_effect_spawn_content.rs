@@ -190,7 +190,7 @@ impl Shell {
                 } else {
                     clip.as_ref()
                         .map(|_| crate::retained_clip::ENGINE_ID.to_string())
-                        .or_else(|| self.app.page_or_origin_viewer(node, &url))
+                        .or_else(|| self.app.page_or_site_viewer(node, &url))
                         .or_else(|| {
                             crate::browse::clip_file_url(&url)
                                 .map(|_| inker::routing::ENGINE_NEMATIC_MARKDOWN.to_string())

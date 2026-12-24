@@ -1,5 +1,6 @@
 use super::Action;
 use crate::app::collections::Command as Collect;
+use crate::app::sites::Command as Site;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
@@ -20,6 +21,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RecoverDeletedNode(..)
         | Action::EmptyRecycleBin
         | Action::WriteNote { .. }
+        | Action::Site(Site::PutOnMap(..))
         | Action::Collection(
             Collect::Create { .. }
             | Collect::Add { .. }
@@ -58,6 +60,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::InviteToPlace { .. }
         | Action::InviteToPlaceWithPrekey { .. }
         | Action::RevokePlaceMember { .. }
+        | Action::Site(Site::Forget(..) | Site::Profile(..))
         | Action::ClearSiteData
         | Action::JoinPlaceFile { .. }
         | Action::JoinPlace(..)
@@ -124,7 +127,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::DockActivePane
         | Action::ReturnActivePaneToPrimary
         | Action::SetViewerOverride { .. }
-        | Action::SetOriginViewer { .. }
+        | Action::Site(Site::List | Site::Show(..) | Site::OpenWith { .. } | Site::Zoom { .. })
+        | Action::Site(Site::NewWindows { .. })
         | Action::ReseedLayout
         | Action::ResetToSeed
         | Action::SetSeed
@@ -252,6 +256,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         Action::DeleteFocusedNode
             | Action::EmptyRecycleBin
             | Action::ClearSiteData
+            | Action::Site(Site::Forget(..))
             | Action::CloseSession
     );
     (effect, destructive)

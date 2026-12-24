@@ -169,7 +169,7 @@ impl App {
             return rows;
         }
         let mut rows = self.session_actions();
-        self.origin_viewer_rows(&mut rows);
+        self.site_rows(&mut rows);
         rows.extend(
             self.connect_selected()
                 .map(|action| ("Show how these connect".to_string(), action)),

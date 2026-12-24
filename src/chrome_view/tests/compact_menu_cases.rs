@@ -178,10 +178,10 @@ fn escape_from_a_nested_menu_returns_focus_to_the_toolbar_control() {
     chrome.click(0, x, y, 360, 600);
     chrome.sync(&app, &[(0, 360.0, 600.0)]);
     assert_eq!(chrome.runner.state().menu, Some(ChromeMenu::ConnectionReport));
-    let close = highlighted(&chrome);
+    let first = highlighted(&chrome);
     assert_eq!(
-        attribute(&chrome, close, "aria-label").as_deref(),
-        Some("Close connection report")
+        attribute(&chrome, first, "aria-label").as_deref(),
+        Some("Site settings for https://example.test")
     );
     chrome.menu_key("escape");
     assert!(!chrome.has_menu());

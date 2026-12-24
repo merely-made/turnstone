@@ -3,6 +3,7 @@ use servitor::{AuthorityProvider, Cap, Mode, Subject};
 
 use crate::action::Action;
 use crate::app::collections::Command as Collect;
+use crate::app::sites::Command as Website;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
@@ -92,7 +93,9 @@ pub fn ring_of(action: &Action) -> Ring {
         | KeepNode { .. }
         | KeepLink { .. }
         | SetViewerOverride { .. }
-        | SetOriginViewer { .. }
+        | Site(
+            Website::List | Website::Show(_) | Website::OpenWith { .. } | Website::Zoom { .. },
+        )
         | ResetToSeed
         | SetSeed
         | RestoreRecipeSeed
@@ -174,7 +177,9 @@ pub fn ring_of(action: &Action) -> Ring {
         | ResyncPlace
         | SetPlaceCollection(_) => Ring::Place,
 
-        WriteNote { .. } | EditRelationship(_) | Collection(_) => Ring::Author,
+        WriteNote { .. } | EditRelationship(_) | Collection(_) | Site(Website::PutOnMap(_)) => {
+            Ring::Author
+        },
 
         KeepSessionVersion(_)
         | InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
@@ -205,6 +210,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenThemeWorkshop
         | OpenAlembicWorkshop
         | ClearSiteData
+        | Site(Website::NewWindows { .. } | Website::Forget(_) | Website::Profile(_))
         | ChoosePermission { .. }
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)

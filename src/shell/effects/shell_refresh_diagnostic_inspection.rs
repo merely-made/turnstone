@@ -413,6 +413,7 @@ impl Shell {
                 | Effect::ChooseSessionVersion { .. }
                 | Effect::EmptyRecycleBin
                 | Effect::ClearSiteData
+                | Effect::EditProfile(..)
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
                 | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),

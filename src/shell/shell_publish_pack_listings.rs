@@ -14,7 +14,9 @@ impl Shell {
         let let_in_changed =
             self.live_settings.publish_let_in(crate::let_in::listing(&self.app));
         let held_changed = self.live_settings.publish_site_data(self.site_data.held());
-        if packs_changed || let_in_changed || mods_changed || kinds_changed || held_changed {
+        let sites_changed = self.publish_sites();
+        let pages_changed = held_changed || sites_changed;
+        if packs_changed || let_in_changed || mods_changed || kinds_changed || pages_changed {
             self.request_redraw();
         }
     }

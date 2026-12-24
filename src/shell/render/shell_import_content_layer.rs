@@ -1,4 +1,5 @@
 use super::*;
+use crate::session::site_settings::NewWindows;
 
 impl Shell {
     #[cfg(any(
@@ -357,7 +358,20 @@ impl Shell {
                         url: url.clone(),
                     });
                 self.run_effects(Vec::new());
-                self.offer_hosted_link(node, None, Some(url));
+                match self.app.new_windows(node) {
+                    NewWindows::Ask => self.offer_hosted_link(node, None, Some(url)),
+                    NewWindows::Open if super::super::hosted::web_link(&url) => {
+                        self.act(Action::FollowContentLink {
+                            source: self.app.surface_document(node),
+                            url,
+                            new_surface: true,
+                        });
+                    },
+                    NewWindows::Open | NewWindows::Block => {},
+                }
+            },
+            inker::WebSurfaceEvent::CookiesCompleted { id, result } => {
+                self.hosted_cookies_arrived(node, id, result);
             },
             inker::WebSurfaceEvent::PageDragStarted {
                 data_transfer,

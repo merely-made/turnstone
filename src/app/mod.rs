@@ -15,6 +15,8 @@ use crate::surface::FocusTarget;
 use crate::{browse, session};
 
 pub(crate) mod collections;
+pub(crate) mod sites;
+pub(crate) use node_arms::next_page_zoom;
 mod command_pack_arms;
 mod let_in_arms;
 mod contributed_pane_arms;
@@ -182,6 +184,7 @@ pub struct App {
     pub trash: Vec<pandect::GraphSessionManifest>,
     pub(crate) next_pane_id: u64,
     section_reveal: Option<(crate::panes::PaneId, &'static str)>,
+    shown_site: Option<String>,
     events: Vec<AppEvent>,
     knot_documents: Vec<crate::observe::KnotDocumentFacts>,
 }
@@ -236,7 +239,6 @@ pub(crate) use app_graph_pane_frame::node_texture_key;
 mod app_shell_chrome_config;
 #[path = "app_write_note.rs"]
 mod app_write_note;
-mod origin_viewer;
 
 mod catalogue;
 

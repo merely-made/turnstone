@@ -364,9 +364,19 @@ impl App {
 
     pub(in super::super) fn commit_content_navigation(
         &mut self,
-        member: Uuid,
+        node: Uuid,
         url: String,
     ) -> Vec<Effect> {
+        let before = self.page_scale(node);
+        let mut effects = self.note_content_address(node, url);
+        let scale = self.page_scale(node);
+        if scale != before {
+            effects.push(Effect::ScaleContent { node, scale });
+        }
+        effects
+    }
+
+    fn note_content_address(&mut self, member: Uuid, url: String) -> Vec<Effect> {
         if crate::shell::practice_audio::blocks_content_navigation(&url) {
             return Vec::new();
         }

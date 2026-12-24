@@ -233,6 +233,20 @@ turn the cache off and empty it. What one site loaded is never used for another 
 a system web view keep their own cookies and cache. **Reload** always asks the site
 again; Back and Forward show the kept copy when there is one.
 
+**Sites** shows what Turnstone keeps for a website and how its pages open. Pick a site
+from the list or type its address. **Site settings…** in the Connection report opens the
+same place for the page you are on, and so does the command list. There you can choose:
+
+- the engine its pages open with, and their zoom. A page's own choice comes first.
+- what happens when its pages ask for a new window: ask you, open it, or block it.
+- whether it may use the camera, microphone, location, notifications and the clipboard.
+- which of its cookies stay. Each has a button to remove it.
+
+**Forget this site** clears all of that and the page copies kept for it, and signs you out
+there. Its pages stay on the Map. **Put on the map** gives the site a page of its own that
+lists its pages on that map. Engine, zoom and new windows belong to the map you set them
+on. Permissions and cookies count everywhere, and cookies are shared by a whole domain.
+
 Environment variables:
 
 | Variable | Sets |

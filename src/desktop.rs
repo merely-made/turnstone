@@ -48,6 +48,7 @@ mod mod_viewer;
 pub mod reading_view;
 pub mod scope_navigation;
 pub mod site_data;
+mod sites;
 
 mod answer_source_contract;
 mod authoring_address;

@@ -125,7 +125,11 @@ mod tests {
         assert!(!data.stores().cache.enabled());
         data.set_limit_mb(40);
         assert!(data.stores().cache.enabled());
-        assert!(data.held().to_string().ends_with("Page cache: 0 MB of 40 MB used."));
+        assert!(
+            data.held()
+                .to_string()
+                .ends_with("Page cache: 0 MB of 40 MB used.")
+        );
     }
 
     #[test]

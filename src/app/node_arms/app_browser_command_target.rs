@@ -371,25 +371,14 @@ impl App {
     }
 
     pub(crate) fn requested_page_scale(&self, member: Uuid) -> f32 {
-        let session = self.focused_surface_session(member);
-        if let Some(view) = self.content.live_views.get(&session) {
-            return view.scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT);
-        }
-        self.browser
-            .get(member)
-            .and_then(|state| state.page_scale)
-            .unwrap_or(super::super::PAGE_ZOOM_DEFAULT)
+        self.page_scale(self.focused_surface_session(member))
     }
 
     pub(in super::super) fn page_zoom_in(&mut self, member: Uuid) -> Vec<Effect> {
         if !self.refuse_unzoomable(member) {
             return vec![Effect::Redraw];
         }
-        match PAGE_ZOOM_LADDER
-            .iter()
-            .copied()
-            .find(|rung| *rung > self.requested_page_scale(member) + PAGE_ZOOM_RUNG_EPSILON)
-        {
+        match next_page_zoom(self.requested_page_scale(member), true) {
             Some(rung) => self.set_page_scale(member, Some(rung)),
             None => {
                 self.note_page_zoom_refusal("already at the ladder's largest scale");
@@ -402,12 +391,7 @@ impl App {
         if !self.refuse_unzoomable(member) {
             return vec![Effect::Redraw];
         }
-        match PAGE_ZOOM_LADDER
-            .iter()
-            .copied()
-            .rev()
-            .find(|rung| *rung < self.requested_page_scale(member) - PAGE_ZOOM_RUNG_EPSILON)
-        {
+        match next_page_zoom(self.requested_page_scale(member), false) {
             Some(rung) => self.set_page_scale(member, Some(rung)),
             None => {
                 self.note_page_zoom_refusal("already at the ladder's smallest scale");
@@ -430,14 +414,15 @@ impl App {
         } else {
             self.browser.entry(member).page_scale = scale;
         }
+        let scale = self.page_scale(session);
         self.events.push(AppEvent::PageZoomChanged {
             node: member,
-            percent: super::super::page_zoom_percent(scale),
+            percent: super::super::page_zoom_percent(Some(scale)),
         });
         vec![
             Effect::ScaleContent {
                 node: session,
-                scale: scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT),
+                scale,
             },
             Effect::SaveSession,
             Effect::Redraw,

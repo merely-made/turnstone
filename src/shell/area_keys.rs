@@ -65,6 +65,7 @@ fn opened_kind(intent: &ChromeIntent) -> Option<String> {
     match intent {
         ChromeIntent::Tool(kind) => Some(kind.clone()),
         ChromeIntent::Downloads => Some(kind::GLOSS.to_owned()),
+        ChromeIntent::SiteSettings(_) => Some(kind::SETTINGS.to_owned()),
         ChromeIntent::ResourceNeighborhood => Some(kind::RESOURCE_NEIGHBORHOOD.to_owned()),
         _ => None,
     }

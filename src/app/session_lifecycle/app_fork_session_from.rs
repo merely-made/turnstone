@@ -222,10 +222,18 @@ impl App {
     }
 
     pub(crate) fn derive_session_name(&self) -> Option<String> {
+        let made_here = [
+            incipit::collections::ADDRESS_PREFIX,
+            crate::app::sites::ADDRESS_PREFIX,
+        ];
         let graph = self.graph_runtimes.graph();
         let key = graph
             .nodes()
-            .filter(|(_, node)| !node.url().starts_with(incipit::collections::ADDRESS_PREFIX))
+            .filter(|(_, node)| {
+                !made_here
+                    .iter()
+                    .any(|prefix| node.url().starts_with(prefix))
+            })
             .filter_map(|(key, node)| graph.node_last_visited(key).map(|at| (at, key, node)))
             .max_by_key(|(at, _, node)| (*at, node.id))
             .map(|(_, key, _)| key)?;

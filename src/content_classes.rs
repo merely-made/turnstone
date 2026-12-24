@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 pub(crate) const WEB_PAGE_CLASS: &str = "turnstone.web-page";
 pub(crate) const NOTE_CLASS: &str = "turnstone.note";
 pub(crate) const DOWNLOAD_CLASS: &str = "turnstone.download";
+pub(crate) const SITE_CLASS: &str = "turnstone.site";
 pub(crate) const WEB_PAGE_FACET: &str = "web.page";
 pub(crate) use knot_versions::note::FACET as NOTE_DOCUMENT_FACET;
 pub(crate) const DOWNLOAD_FACET: &str = "download.response";
@@ -117,6 +118,7 @@ impl BuiltinContentClasses {
         registry.register(
             ContentClass::new(incipit::collections::COLLECTION_CLASS, []).with_label("Collection"),
         );
+        registry.register(ContentClass::new(SITE_CLASS, []).with_label("Site"));
         Self {
             registry,
             validator,

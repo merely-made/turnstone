@@ -352,17 +352,34 @@ fn application_projection_describes_owner_axes_and_controls() {
     assert_eq!(specs[13].id, "cache.size_mb");
     let history = &specs[14..23];
     assert_eq!(
-        history.iter().map(|spec| spec.id.as_str()).collect::<Vec<_>>(),
+        history
+            .iter()
+            .map(|spec| spec.id.as_str())
+            .collect::<Vec<_>>(),
         [
-            "history.save", "history.macro", "history.batch", "history.close",
-            "history.citations", "history.verification", "history.computations",
-            "history.includes", "history.lookups",
+            "history.save",
+            "history.macro",
+            "history.batch",
+            "history.close",
+            "history.citations",
+            "history.verification",
+            "history.computations",
+            "history.includes",
+            "history.lookups",
         ]
     );
-    assert!(history.iter().all(|spec| spec.control == SettingControl::Toggle
-        && spec.movement == SettingMovement::LocalOnly));
+    assert!(
+        history
+            .iter()
+            .all(|spec| spec.control == SettingControl::Toggle
+                && spec.movement == SettingMovement::LocalOnly)
+    );
     assert_eq!(specs[23].id, "device.name");
-    assert!(specs[24..].iter().all(|spec| spec.id.starts_with("chords.browser.")));
+    assert!(
+        specs[24..]
+            .iter()
+            .all(|spec| spec.id.starts_with("chords.browser."))
+    );
     let omnibar: Vec<&str> = specs[9..13].iter().map(|spec| spec.id.as_str()).collect();
     assert_eq!(
         omnibar,

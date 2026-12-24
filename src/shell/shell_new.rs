@@ -385,6 +385,8 @@ impl Shell {
             fetch_rx,
             cookie_custody,
             site_data,
+            sites: None,
+            hosted_cookies: Default::default(),
             nomadnet_handle,
             nomadnet_rx,
             micron_submission_handle,

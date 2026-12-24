@@ -106,7 +106,7 @@ impl PendingUserAgentDecision {
     }
 }
 
-fn permission_label(descriptor: &PermissionDescriptor) -> String {
+pub(crate) fn permission_label(descriptor: &PermissionDescriptor) -> String {
     match descriptor {
         PermissionDescriptor::Camera => "camera".into(),
         PermissionDescriptor::Microphone => "microphone".into(),

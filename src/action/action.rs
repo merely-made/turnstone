@@ -129,11 +129,7 @@ pub enum Action {
         member: uuid::Uuid,
         viewer: Option<String>,
     },
-    SetOriginViewer {
-        member: uuid::Uuid,
-        origin: String,
-        viewer: Option<String>,
-    },
+    Site(crate::app::sites::Command),
     ReseedLayout,
     ResetToSeed,
     SetSeed,

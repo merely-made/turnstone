@@ -35,6 +35,7 @@ pub enum ChromeIntent {
     ActivateView(uuid::Uuid),
     EditRelationship(crate::relationship_navigation::RelationshipEdit),
     RevealMember(uuid::Uuid),
+    SiteSettings(String),
     Layout(crate::chrome_layout::ChromeLayout),
     AllPanes,
     Territory,
@@ -298,6 +299,8 @@ struct NavigationGeometry {
     navigation_top: f32,
     height: f32,
 }
+#[path = "chrome_view/connection_report.rs"]
+mod connection_report;
 #[path = "chrome_view/navigation_menu.rs"]
 mod navigation_menu;
 use navigation_menu::append_navigation_menu;

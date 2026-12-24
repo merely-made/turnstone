@@ -407,8 +407,7 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             (
                 "Requested page zoom".to_string(),
                 crate::app::page_zoom_display(
-                    node.and_then(|n| app.browser.get(n))
-                        .and_then(|state| state.page_scale),
+                    node.map(|page| app.page_scale(page)),
                     node.and_then(|n| app.content.page_zoom(n))
                         .map(|zoom| zoom.applied),
                 ),

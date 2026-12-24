@@ -78,9 +78,11 @@ impl App {
             arrived.content_on = here.is_some_and(|here| here.content_on);
             self.browser.nodes.insert(page, arrived);
         }
-        for (origin, viewer) in after.origin_viewers {
-            if before.origin_viewers.get(&origin) != Some(&viewer) {
-                self.browser.origin_viewers.insert(origin, viewer);
+        for origin in before.sites.keys().chain(after.sites.keys()) {
+            let arrived = after.sites.get(origin);
+            if before.sites.get(origin) != arrived {
+                let arrived = arrived.cloned().unwrap_or_default();
+                self.browser.edit_site(origin, |site| *site = arrived);
             }
         }
         let (was, name) = (browsing::about(sent)?, browsing::about(now)?);

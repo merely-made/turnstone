@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach.
+**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine.
 
 ## Rulings in force
 
@@ -178,7 +178,21 @@ Added 2026-12-09 from the browser anatomy gap review (Chrome and Firefox against
 
 #### O10. Site record
 
-Per-site state is split: permissions by canonical origin in `src/web_policy.rs`, origin engine preference in `src/app/origin_viewer.rs`, per-node zoom facets, engine profile directories, and the cookie jar under the profile data root (`src/cookie_custody.rs`). Genet already implements IndexedDB (`genet/components/genet-idb`), `window.localStorage` with a host `StorageProvider` seam (`genet/components/script-runtime-api/platform.rs:372`, `lib.rs:2473`), and `genet/components/netfetcher/src/cookie_jar.rs`; Inker defines `Cookie`, `CookieCapabilities`, `WebSurfaceEvent::CookiesCompleted` and `CookieStoreChanged` (`inker/crates/inker/inker/src/surface_engine/events.rs:50-111`, wired in `weld-engine` and `scrying-engine`). Turnstone does not yet join or project them. Absorbs O8(iii), cookie and storage inspection.
+Built for everything an engine reports or lets us change today (**Ruled:** D5, D8). Absorbs O8(iii), cookie inspection.
+
+- **The surface** is the section Sites in Settings (`src/settings_pane/site_controls.rs`): a list of the sites something is kept for, and one record at a time. `Action::Site` (`src/app/sites.rs`) opens and changes it, from the Connection report and the palette too. `src/sites.rs` gathers the list and the record from what the app and the shell hold.
+- **A map keeps** the engine, the zoom and the rule for new windows. They are facets on the origin's fixed id (`web.origin_viewer`, `web.origin_zoom`, `web.origin_new_windows` in `src/session/web_facets.rs`), so they go along when a session is shared (D20). A page's own engine and zoom come first. Changing a site's zoom or engine reaches its open pages at once.
+- **The profile keeps** permissions (`src/web_policy/sites.rs`), cookies, the page cache, the list of HTTPS-only sites and the HTTP/3 offers. All but the permissions go by registrable domain, because cookies do. The record names the domain when it is wider than the site.
+- **The origin node** (D5) is optional. "Put on the map" adds it: class `turnstone.site`, address `mere://site/<origin>`, and a page that lists the site's pages on that map. The settings need no node.
+- **Hosted engines** keep their own cookies. The shell asks each one through a page open in it (`src/shell/sites.rs`) and lists what it answers. One that has no open page, or can't list cookies, is named in the record. A cookie's value stays in the shell: the record holds names, domains, paths and dates.
+- **Forget this site** clears the map's settings, the permissions and saved sign-ins, and for the whole domain the cookies, cached pages, HTTPS-only entries and HTTP/3 offers. The site's pages stay.
+
+Left:
+
+- Autoplay (O17) and the content-blocking switch (O14) join the record when an engine can follow them.
+- No engine reports what pages store by themselves, and the record says so. Genet has a host seam for it (`StorageProvider` in `genet/components/script-runtime-api/platform.rs`); Turnstone gives its engines none.
+- A hosted engine's cached pages, storage and own permissions can't be cleared per site: Inker has no call for that (O13).
+- Forgetting a site leaves the settings other maps keep for it.
 
 **Owner:** Turnstone (origin node class and surface); Genet (durable `StorageProvider` and IDB enumeration); Inker (cookie and storage enumeration through adapters); engine (storage APIs). **Ruled:** D5 (an origin node with facets), D8 (origin engine preference below page override).
 
@@ -242,7 +256,7 @@ Built (**Ruled:** D27). Genet's `netfetcher` holds the rules (RFC 9111) and the 
 
 Not reached:
 
-- The hosted engines run their own network stacks (O14). The button doesn't empty their cookies and caches, and the pane says so. O10 and O13 hold it.
+- The hosted engines run their own network stacks (O14). The button doesn't empty their cookies and caches, and the pane says so. O10 reaches their cookies site by site, O13 holds the rest.
 - Images and styles from another site than the visited one get and set no cookies, as before. `netfetcher` can allow it (`FetchContext::third_party_cookies`); as a setting it belongs to O10.
 - The scripted Genet engine shares the cache but gets no session cookies, until a script can no longer read another site's stylesheet (Genet's plan, Open).
 - There is no private window. D27 rules memory only for one.
@@ -343,6 +357,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 - 2026-12-12: The ordinary Livery route stays unchanged. `web.origin_viewer`
   is keyed by canonical origin on a deterministic facet subject. It is not
   yet the joint permission, storage and site-management view in O10.
+  (Built 2026-12-24.)
 - 2026-12-12: Weld and Scry both suppress native child creation in their
   current adapters. The shell can offer a web link, not recover the opener
   from a URL. Modified links need intent carried by the link event itself.
@@ -396,6 +411,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-24: O10 built, except autoplay, content blocking and page storage.
 - 2026-12-24: O2 built, with the shared part in Graphshell.
 - 2026-12-24: O24 built. Page loads are asked for compressed, share HTTP/3 connections and carry the session's cookies to their own site's images and styles, which they didn't before.
 - 2026-12-23: D27 and O24 recorded. Nothing is built.

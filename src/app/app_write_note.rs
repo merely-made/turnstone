@@ -413,11 +413,7 @@ impl App {
                 Some(member) => self.fork_session_from(member),
                 None => Vec::new(),
             },
-            Action::SetOriginViewer {
-                member,
-                origin,
-                viewer,
-            } => self.set_origin_viewer(member, origin, viewer),
+            Action::Site(command) => self.site_command(command),
             Action::SetViewerOverride { member, viewer } => {
                 self.set_viewer_override(member, viewer)
             },

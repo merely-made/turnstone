@@ -6,10 +6,12 @@ use inker::{
 use kernel::graph::{Graph, NodeKey, RelationRef};
 use netrender::Scene;
 
+use crate::session::web_facets::web_origin;
 use crate::shell::routing::ENGINE_GRAPHSHELL_INTERNAL;
 use mere::profile::core::ids;
 
 pub(crate) const CONTENT_TYPE: &str = "text/plain; profile=node-view";
+const MOST_PAGES: usize = 500;
 
 impl crate::app::App {
     pub(crate) fn node_view(&self, node: uuid::Uuid, address: &str) -> Option<EngineDocument> {
@@ -46,6 +48,21 @@ pub(crate) fn document(graph: &Graph, key: NodeKey, address: &str) -> EngineDocu
         let pages = collections::members(graph, key).into_iter();
         let pages = pages.filter_map(|page| link(graph, page, Vec::new()));
         blocks.extend(links("Pages", pages.collect()));
+    }
+    if let Some(origin) = address.strip_prefix(crate::app::sites::ADDRESS_PREFIX) {
+        let pages = graph.nodes();
+        let pages = pages.filter(|(_, node)| web_origin(node.url()).as_deref() == Some(origin));
+        let mut pages: Vec<_> = pages.map(|(page, _)| page).collect();
+        let more = pages.len().saturating_sub(MOST_PAGES);
+        pages.truncate(MOST_PAGES);
+        let pages = pages.into_iter();
+        let pages = pages.filter_map(|page| link(graph, page, Vec::new()));
+        blocks.extend(links("Pages on this map", pages.collect()));
+        if more > 0 {
+            blocks.push(Block::Paragraph {
+                spans: vec![InlineSpan::Text(format!("And {more} more"))],
+            });
+        }
     }
     let outgoing = graph.projected_outgoing_relations(key);
     let outgoing = outgoing.filter_map(|(other, _, relation)| {

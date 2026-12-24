@@ -142,7 +142,6 @@ SPDX-License-Identifier: MPL-2.0
 - `src/app/node_arms/smolweb_query_url.rs`
 - `src/app/node_arms/tests.rs`
 - `src/app/omnibar_arms/tests.rs`
-- `src/app/origin_viewer.rs`
 - `src/app/outer_workspace_arms.rs`
 - `src/app/page_zoom_display.rs`
 - `src/app/page_zoom_percent.rs`
@@ -228,6 +227,8 @@ SPDX-License-Identifier: MPL-2.0
 - `src/app/session_persistence_tests/old_session_forms_are_refused_by_name_cases.rs`
 - `src/app/session_persistence_tests/refused_session_lease_clears_the_departed_sessions_live_cases.rs`
 - `src/app/settings_pane_record.rs`
+- `src/app/sites.rs`
+- `src/app/sites/tests.rs`
 - `src/app/source_capture_arms.rs`
 - `src/app/source_capture_arms/app_await_source_capture_revalidation.rs`
 - `src/app/source_capture_arms/app_recover_source_capture.rs`

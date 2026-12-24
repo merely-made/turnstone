@@ -396,13 +396,7 @@ impl Shell {
                 .with_field("browser-current-content", state)
                 .with_field(
                     "browser-page-zoom-requested",
-                    crate::app::page_zoom_percent(
-                        self.app
-                            .browser
-                            .get(member)
-                            .and_then(|state| state.page_scale),
-                    )
-                    .to_string(),
+                    crate::app::page_zoom_percent(Some(self.app.page_scale(member))).to_string(),
                 );
             if let Some(facts) = self.app.content.facts(member) {
                 out = out

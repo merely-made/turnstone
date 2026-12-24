@@ -328,6 +328,7 @@ impl Shell {
                 self.bin_handle.command(crate::recycle::BinCommand::Empty);
             },
             Effect::ClearSiteData => self.clear_site_data(),
+            Effect::EditProfile(edit) => self.edit_profile(edit),
             Effect::RecallQuery { query } => {
                 let sources = recall_sources(&self.app);
                 let config = crate::trail_memory::RecallConfig::default();

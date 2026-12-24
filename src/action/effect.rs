@@ -301,6 +301,7 @@ pub enum Effect {
     },
     EmptyRecycleBin,
     ClearSiteData,
+    EditProfile(crate::app::sites::ProfileEdit),
     RecallQuery {
         query: String,
     },

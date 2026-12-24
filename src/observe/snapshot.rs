@@ -10,9 +10,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             url,
             caption,
             kept: app.node_is_kept(member),
-            page_zoom_percent: crate::app::page_zoom_percent(
-                app.browser.get(member).and_then(|state| state.page_scale),
-            ),
+            page_zoom_percent: crate::app::page_zoom_percent(Some(app.page_scale(member))),
             applied_page_zoom_percent: app
                 .content
                 .page_zoom(member)

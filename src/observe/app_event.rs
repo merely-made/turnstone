@@ -203,6 +203,10 @@ pub enum AppEvent {
     PaneSectionMoved(String),
     RecycleBinEmptied(usize),
     SiteDataCleared,
+    SiteEdited {
+        what: &'static str,
+        origin: String,
+    },
     CollectionEdited {
         what: &'static str,
         name: String,

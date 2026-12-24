@@ -82,9 +82,7 @@ pub fn viewer_for_index(options: &[ViewerOption], index: usize) -> Option<Option
 
 pub fn capabilities(app: &App, member: Option<uuid::Uuid>) -> Vec<String> {
     let requested_zoom = crate::app::page_zoom_display(
-        member
-            .and_then(|member| app.browser.get(member))
-            .and_then(|state| state.page_scale),
+        member.map(|member| app.page_scale(member)),
         member
             .and_then(|member| app.content.page_zoom(member))
             .map(|zoom| zoom.applied),
