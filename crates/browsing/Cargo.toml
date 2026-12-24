@@ -1,0 +1,19 @@
+[package]
+name = "browsing"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+rust-version = "1.97.1"
+publish = false
+description = "What a browsing session shares between a person's devices: its graph, its name, and its bin, clips and saved sources as records."
+
+[dependencies]
+kernel = { package = "incipit-graph", version = "0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+mere-records = { version = "0.1.0", git = "https://github.com/merely-made/mere.git", branch = "main" }
+periplus = { version = "0.1", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["serde"] }
+
+[lints]
+workspace = true

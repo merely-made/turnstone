@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use mere::ContextCache;
-use mere::identity::proof::{ProofOptions, verify_eddsa_rdfc_2022};
+use mere::identity::proof::{self, ProofOptions, Suite};
 use muniment::FjallStore;
 use serde_json::Value;
 use url::{Origin, Url};
@@ -10,9 +10,9 @@ use uuid::Uuid;
 use crate::panes::PaneId;
 use crate::research_storage::StorageLimits;
 use crate::saved_sources::KeptSource;
-use crate::swatch_pane::document_base;
 use crate::trail_memory::{KeptDocumentRead, SourceCustody};
 
+mod claims;
 mod evidence;
 mod inputs;
 #[cfg(test)]
@@ -61,7 +61,9 @@ pub(crate) struct Report {
     pub origin: Option<String>,
     pub controller: String,
     pub method: String,
+    pub suite: Suite,
     pub issuer: Option<String>,
+    pub notes: Vec<String>,
     pub evidence: String,
     pub remembered: bool,
     #[cfg(feature = "authoring")]
@@ -184,14 +186,16 @@ impl Request {
             &replay
         };
         let cache = contexts.cache();
-        let mut report = check(document, self.target.order, &controller, &cache)?;
+        let now_ms = crate::denizen::now_ms();
+        let mut report = check(document, self.target.order, &controller, &cache, now_ms)?;
         if !custody.remains_current(epoch) {
             return Err(Failure::Refused(
                 "Profile custody changed during the signature check.".into(),
             ));
         }
+        // Knot files every receipt under the name of this suite.
         #[cfg(feature = "authoring")]
-        {
+        if report.suite == Suite::EddsaRdfc2022 {
             report.receipt = Some(crate::document_versions::signatures::Receipt {
                 page: eidetic::Hash::of(document.body.as_bytes()),
                 address: address.to_string(),
@@ -201,10 +205,7 @@ impl Request {
                 method: report.method.clone(),
                 issuer: report.issuer.clone(),
                 contexts: serde_json::to_value(contexts).map_err(|e| e.to_string())?,
-                checked_at_ms: std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis() as u64,
+                checked_at_ms: now_ms,
             });
         }
         let context_revision = cache.revision().to_hex();
@@ -237,49 +238,30 @@ fn check(
     order: u64,
     controller: &Controller,
     contexts: &ContextCache,
+    now_ms: u64,
 ) -> Result<Report, String> {
     let address = address(document)?;
     let dom = genet_static_dom::StaticDocument::parse(&document.body);
-    let base = document_base(&dom, &address);
     let block = gather::extract_json_ld_blocks(&dom)
         .into_iter()
         .find(|block| block.document_order == order)
         .ok_or("That JSON-LD block is absent from this capture.")?;
-    let mut options = ProofOptions::assertion(&controller.expected);
-    options.base_iri = Some(base.as_str());
-    let controller_document: Value =
-        serde_json::from_str(&controller.json).map_err(|e| e.to_string())?;
-    let checked = verify_eddsa_rdfc_2022(
-        block.dom_text.as_bytes(),
-        &controller_document,
-        contexts,
-        &options,
-    )
-    .map_err(|error| error.to_string())?;
-    let dataset =
-        mere::parse_nquads(&checked.document_nquads, None).map_err(|error| error.to_string())?;
-    let mut issuers = dataset
-        .quads(mere::dataset::View::Live)
-        .filter_map(|quad| {
-            if quad.predicate.as_str() == "https://www.w3.org/2018/credentials#issuer"
-                && let oxrdf::Term::NamedNode(issuer) = quad.object
-            {
-                Some(issuer.into_string())
-            } else {
-                None
-            }
-        })
-        .collect::<std::collections::BTreeSet<_>>();
-    let issuer = if issuers.len() == 1 {
-        issuers.pop_first()
-    } else {
-        None
+    let controllers: [Value; 1] =
+        [serde_json::from_str(&controller.json).map_err(|error| error.to_string())?];
+    let options = ProofOptions {
+        now_ms: Some(now_ms),
+        ..ProofOptions::assertion(&controller.expected)
     };
+    let verified = proof::verify(block.dom_text.as_bytes(), &controllers, contexts, &options)
+        .map_err(|error| error.to_string())?;
+    let proof = &verified.proofs[0];
     Ok(Report {
         origin: source_origin(&address),
-        controller: checked.controller,
-        method: checked.verification_method,
-        issuer,
+        controller: proof.controller.clone(),
+        method: proof.verification_method.clone(),
+        suite: proof.suite,
+        issuer: claims::issuer(&proof.document, contexts),
+        notes: claims::notes(&verified, now_ms),
         evidence: String::new(),
         remembered: false,
         #[cfg(feature = "authoring")]

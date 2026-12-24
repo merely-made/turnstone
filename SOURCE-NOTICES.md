@@ -1982,6 +1982,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/inspector_pane/tests.rs`
 - `src/inspector_view.rs`
 - `src/kept_signature.rs`
+- `src/kept_signature/claims.rs`
 - `src/kept_signature/evidence.rs`
 - `src/kept_signature/inputs.rs`
 - `src/kept_signature/tests.rs`

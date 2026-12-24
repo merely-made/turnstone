@@ -54,6 +54,10 @@ pub fn touched_ids(delta: &CapturedDelta) -> Vec<&str> {
             parent_id,
         } => vec![child_id.as_str(), parent_id.as_str()],
 
+        D::ReplaySetNodeTrails { trails } => {
+            trails.iter().map(|trail| trail.node_id.as_str()).collect()
+        },
+
         D::ReplaySetImportRecords { .. }
         | D::ReplayAddField { .. }
         | D::ReplayRetireFieldById { .. }

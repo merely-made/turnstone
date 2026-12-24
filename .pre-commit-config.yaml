@@ -1,4 +1,4 @@
-# house hooks --bans . --bans ports/graphshell/web --bans support/graphshell-coop/relay_server --patches --clippy-base '--workspace --all-targets' --clippy '--all-targets -p graphshell --features graphshell/query-views'
+# house hooks --bans . --bans ports/graphshell/web --bans support/graphshell-coop/relay_server --bans authority-guest --patches --clippy-base '--workspace --all-targets' --clippy '--all-targets -p graphshell --features graphshell/query-views'
 fail_fast: true
 default_install_hook_types: [pre-commit, post-commit, pre-push]
 default_stages: [pre-commit]
@@ -44,6 +44,12 @@ repos:
       - id: convergence-support-graphshell-coop-relay_server
         name: convergence support/graphshell-coop/relay_server
         entry: house convergence --manifest support/graphshell-coop/relay_server/Cargo.toml
+        language: system
+        files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
+        pass_filenames: false
+      - id: convergence-authority-guest
+        name: convergence authority-guest
+        entry: house convergence --manifest authority-guest/Cargo.toml
         language: system
         files: '(^|/)(Cargo\.toml|rust-toolchain(\.toml)?|deny\.toml|duplicates\.toml|\.pre-commit-config\.yaml|\.cargo/.*|[^/]+\.rs)$'
         pass_filenames: false
