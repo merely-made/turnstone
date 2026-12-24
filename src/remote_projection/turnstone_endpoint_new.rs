@@ -31,25 +31,27 @@ impl TurnstoneEndpoint {
 
         let now = crate::denizen::now_ms();
         let resource = format!("projection:{}", session.0).into_bytes();
-        let certificate = root_certificate(
+        let certificates = root_certificates(
             IdentityProvider::master_public_key(root.as_ref()).to_bytes(),
             subject,
             &layout,
             Mode::Write,
-            resource.clone(),
+            &resource,
             now,
             None,
             0,
             *blake3::hash(salt.as_bytes()).as_bytes(),
         );
-        let signed = root
-            .issue_certificate(certificate)
-            .map_err(|error| format!("failed to sign the endpoint delegation: {error:?}"))?;
         let mut authority =
             DelegationTable::new(IdentityProvider::master_public_key(root.as_ref()).to_bytes());
-        authority
-            .adopt(signed, &resource)
-            .map_err(|error| format!("endpoint delegation refused: {error:?}"))?;
+        for certificate in certificates {
+            let signed = root
+                .issue_certificate(certificate)
+                .map_err(|error| format!("failed to sign the endpoint delegation: {error:?}"))?;
+            authority
+                .adopt(signed, &resource)
+                .map_err(|error| format!("endpoint delegation refused: {error:?}"))?;
+        }
         authority.set_now(now);
 
         Ok(Self {

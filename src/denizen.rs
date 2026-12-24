@@ -5,7 +5,7 @@ use periplus::{Container, GraphLog, Relation};
 use identity::IdentityProvider;
 use insigne::delegation::SignedDelegationCertificate;
 use muniment::{Journal, LogId};
-use servitor::delegation::{DelegationTable, root_certificate};
+use servitor::delegation::{DelegationTable, root_certificates};
 use servitor::resident::{BodyRevision, Lifecycle, ResidentBinding};
 use servitor::{Cap, Gate, Grant, Mode, Subject};
 use uuid::Uuid;

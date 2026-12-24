@@ -19,7 +19,7 @@ use mere::model::author::Author;
 use mere::model::coverage::CoverageNote;
 use sceno::{Arrangement, Score, Spiral};
 use scenotime::{Revision, SceneEpoch, SceneSnapshot};
-use servitor::delegation::{DelegationTable, root_certificate};
+use servitor::delegation::{DelegationTable, root_certificates};
 use servitor::{Cap, Gate, Grant, Mode, ScopePath, Subject};
 
 use crate::action::Action;
