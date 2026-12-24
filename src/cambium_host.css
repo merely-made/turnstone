@@ -25,6 +25,9 @@
 .grid-row-odd { background-color: var(--turnstone-grid-row-odd-background); }
 .tablist { background-color: var(--turnstone-tablist-background); }
 .wb-body { background-color: var(--turnstone-wb-body-background); }
+.wb-refused { display: flex; flex-direction: column; gap: var(--turnstone-pane-control-gap); padding-left: var(--turnstone-wb-body-padding); border-left: 3px solid var(--turnstone-setting-danger-border); color: var(--turnstone-detail-value-text); }
+.wb-refused-heading { color: var(--turnstone-setting-apply-text); font-weight: bold; }
+.wb-refused-controls { display: flex; flex-wrap: wrap; gap: var(--turnstone-pane-control-gap); }
 .graph-canvas-swatch { background-color: var(--turnstone-graph-canvas-swatch-background); }
 .grid-row-selected { background-color: var(--turnstone-grid-row-selected-background); }
 .grid-cell { color: var(--turnstone-grid-cell-text); }

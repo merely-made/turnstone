@@ -19,6 +19,7 @@ mod chords;
 mod device;
 pub(crate) use device::NAME_FIRST;
 mod document_history;
+mod filter_lists;
 mod omnibar;
 mod page_cache;
 #[cfg(test)]

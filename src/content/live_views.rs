@@ -407,6 +407,13 @@ impl App {
         self.send_live_control(view, control)
     }
 
+    pub(crate) fn step_closed_page(&mut self, view: Uuid, back: bool) -> Option<Vec<Effect>> {
+        let (from, target) = self.reading.pages.owners.get(&view)?.step(view, back)?;
+        self.content
+            .begin_surface_traversal(view, from, target.clone(), back);
+        Some(self.commit_live_page(view, target))
+    }
+
     pub(crate) fn missing_native_step(&mut self, view: Uuid, back: bool) -> Option<String> {
         let page = self.reading.pages.owners.get_mut(&view)?;
         let step = self.content.surface_traversals.get(&view)?;

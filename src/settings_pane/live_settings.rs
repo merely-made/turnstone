@@ -31,6 +31,7 @@ struct LiveSettingsState {
     let_in: crate::let_in::Listing,
     mod_projects: crate::mod_projects::ProjectListing,
     site_data: crate::site_data::Held,
+    filter_lists: Option<Rc<crate::filter_lists::Listing>>,
     sites: Rc<crate::sites::Listing>,
     owner: Option<SharedApplicationSettingsOwner>,
 }
@@ -48,6 +49,7 @@ impl LiveSettingsHandle {
             let_in: Default::default(),
             mod_projects: Default::default(),
             site_data: Default::default(),
+            filter_lists: None,
             sites: Default::default(),
             owner: None,
         })))
@@ -153,6 +155,14 @@ impl LiveSettingsHandle {
 
     pub(crate) fn site_data(&self) -> crate::site_data::Held {
         self.0.borrow().site_data
+    }
+
+    pub(crate) fn publish_filter_lists(&self, next: crate::filter_lists::Listing) {
+        self.0.borrow_mut().filter_lists = Some(Rc::new(next));
+    }
+
+    pub(crate) fn filter_lists(&self) -> Option<Rc<crate::filter_lists::Listing>> {
+        self.0.borrow().filter_lists.clone()
     }
 
     pub(crate) fn publish_sites(&self, next: crate::sites::Listing) {

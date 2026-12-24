@@ -389,6 +389,7 @@ impl Shell {
                     crate::content::NodeContent::Requested => "requested",
                     crate::content::NodeContent::AwaitingCustody => "awaiting-custody",
                     crate::content::NodeContent::Failed(_) => "failed",
+                    crate::content::NodeContent::Refused(_) => "refused",
                     _ => "awaiting-input",
                 });
             out = out

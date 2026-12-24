@@ -384,13 +384,13 @@ impl ChromeSurfaces {
             {
                 state.menu = None;
             }
-            state.connection_report = if state.menu == Some(ChromeMenu::ConnectionReport) {
-                session.zip(address.as_deref()).map_or_else(Vec::new, |(member, url)| {
-                    app.content.connection_report(member, url)
-                })
-            } else {
-                Vec::new()
-            };
+            let reported = session
+                .zip(address.as_deref())
+                .filter(|_| state.menu == Some(ChromeMenu::ConnectionReport));
+            state.connection_report =
+                reported.map_or_else(Vec::new, |(member, url)| app.connection_report(member, url));
+            state.site_filtering =
+                reported.and_then(|(member, url)| app.site_filtering(member, url));
             state.focused_node = focused;
             state.focused_kept = focused_kept;
             state.fetching = fetching;

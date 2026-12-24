@@ -40,9 +40,7 @@ pub(in super::super) fn dispatch_primary_chrome_press(
         crate::chrome_view::ChromeIntent::ActivateView(view) => Action::WorkbenchActivate(view),
         crate::chrome_view::ChromeIntent::EditRelationship(edit) => Action::EditRelationship(edit),
         crate::chrome_view::ChromeIntent::RevealMember(member) => Action::RevealGraphMember(member),
-        crate::chrome_view::ChromeIntent::SiteSettings(origin) => {
-            Action::Site(crate::app::sites::Command::Show(Some(origin)))
-        },
+        crate::chrome_view::ChromeIntent::Site(command) => Action::Site(command),
         crate::chrome_view::ChromeIntent::Layout(layout) => Action::SetChromeLayout(layout),
         crate::chrome_view::ChromeIntent::FitGraph => {
             dispatch_primary_action_press(host, Action::FocusMap);

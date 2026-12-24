@@ -19,6 +19,7 @@ pub const WEB_PAGE_SCALE: &str = "web.page_scale";
 pub const WEB_ORIGIN_VIEWER: &str = "web.origin_viewer";
 pub const WEB_ORIGIN_ZOOM: &str = "web.origin_zoom";
 pub const WEB_ORIGIN_NEW_WINDOWS: &str = "web.origin_new_windows";
+pub const WEB_ORIGIN_FILTERING: &str = "web.origin_filtering";
 
 pub(crate) fn web_origin(address: &str) -> Option<String> {
     let url = url::Url::parse(address).ok()?;
@@ -32,11 +33,17 @@ pub(crate) fn origin_id(origin: &str) -> Uuid {
     uuid::Builder::from_custom_bytes(bytes).into_uuid()
 }
 
-const ORIGIN_FACETS: [&str; 3] = [WEB_ORIGIN_VIEWER, WEB_ORIGIN_ZOOM, WEB_ORIGIN_NEW_WINDOWS];
-const WEB_FACETS: [&str; 9] = [
+const ORIGIN_FACETS: [&str; 4] = [
     WEB_ORIGIN_VIEWER,
     WEB_ORIGIN_ZOOM,
     WEB_ORIGIN_NEW_WINDOWS,
+    WEB_ORIGIN_FILTERING,
+];
+const WEB_FACETS: [&str; 10] = [
+    WEB_ORIGIN_VIEWER,
+    WEB_ORIGIN_ZOOM,
+    WEB_ORIGIN_NEW_WINDOWS,
+    WEB_ORIGIN_FILTERING,
     WEB_SCROLL,
     WEB_FORM_DRAFT,
     WEB_VIEWER,
@@ -114,12 +121,13 @@ fn site_value(origin: &str, settings: &SiteSettings, facet: &str) -> Option<Valu
         WEB_ORIGIN_NEW_WINDOWS if settings.new_windows != NewWindows::Ask => {
             ("policy", json!(settings.new_windows))
         },
+        WEB_ORIGIN_FILTERING if settings.unfiltered => ("on", json!(false)),
         _ => return None,
     };
     Some(json!({"origin": origin, name: value}))
 }
 
-fn read_site(id: Uuid, held: [Option<&Value>; 3]) -> Option<(String, SiteSettings)> {
+fn read_site(id: Uuid, held: [Option<&Value>; 4]) -> Option<(String, SiteSettings)> {
     let origin = held
         .iter()
         .flatten()
@@ -127,7 +135,7 @@ fn read_site(id: Uuid, held: [Option<&Value>; 3]) -> Option<(String, SiteSetting
     if web_origin(origin).as_deref() != Some(origin) || id != origin_id(origin) {
         return None;
     }
-    let [viewer, zoom, new_windows] = held;
+    let [viewer, zoom, new_windows, filtering] = held;
     let viewer = viewer.and_then(|value| value["viewer"].as_str());
     let zoom = zoom.and_then(|value| value["scale"].as_f64());
     let policy = new_windows.and_then(|value| NewWindows::deserialize(&value["policy"]).ok());
@@ -139,6 +147,7 @@ fn read_site(id: Uuid, held: [Option<&Value>; 3]) -> Option<(String, SiteSetting
             .map(|scale| scale as f32)
             .filter(|scale| scale.is_finite() && *scale > 0.0),
         new_windows: policy.unwrap_or_default(),
+        unfiltered: filtering.is_some_and(|value| value["on"] == false),
     };
     (settings.set() > 0).then(|| (origin.to_owned(), settings))
 }

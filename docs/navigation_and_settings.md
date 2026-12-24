@@ -106,12 +106,35 @@ same place for the page you are on, and so does the command list. There you can 
 - the engine its pages open with, and their zoom. A page's own choice comes first.
 - what happens when its pages ask for a new window: ask you, open it, or block it.
 - whether it may use the camera, microphone, location, notifications and the clipboard.
+- whether filter lists check its pages. Dangerous sites are stopped all the same.
 - which of its cookies stay. Each has a button to remove it.
 
 **Forget this site** clears all of that and the page copies kept for it, and signs you out
 there. Its pages stay on the Map. **Put on the map** gives the site a page of its own that
-lists its pages on that map. Engine, zoom and new windows belong to the map you set them
-on. Permissions and cookies count everywhere, and cookies are shared by a whole domain.
+lists its pages on that map. Engine, zoom, new windows and filter lists belong to the map
+you set them on. Permissions and cookies count everywhere, and cookies are shared by a
+whole domain.
+
+## Filter lists
+
+**Filter lists** in Settings checks what pages load against lists of addresses, on your
+computer. There are two kinds:
+
+- **Dangerous sites** is on. When a page is on one of its lists, Turnstone doesn't open it
+  and shows the list and the rule instead. **Go back** returns to the page before. **Open
+  it anyway** opens it, and other pages of the same host, until you close Turnstone.
+- **Ads and trackers** is off. Turned on, pages load without the pictures, frames and
+  other files those lists name.
+
+**Choose lists** shows the lists of a kind. Turn single ones on or off, or add your own by
+its address: EasyList, uBlock and hosts files work. **Off** beside a kind turns off all its
+lists; **On** turns on the usual ones and the ones you added. Turnstone downloads the lists you
+turned on and asks for new versions when they expire. **Keep lists up to date** turns that
+off, **Check now** asks at once.
+
+The **Connection report** counts what was blocked on a page and turns the lists off for its
+site; the Inspector pane names every blocked address. Pages in a system web view load
+without filter lists, except that dangerous pages are stopped there too.
 
 ## Environment variables
 

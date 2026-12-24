@@ -244,7 +244,12 @@ impl Shell {
         event: inker::WebSurfaceEvent,
     ) {
         match event {
-            inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { .. }) => {
+            inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { url }) => {
+                let refused = self.app.refuse_listed(node, &url);
+                if !refused.is_empty() {
+                    self.run_effects(refused);
+                    return;
+                }
                 if let Some(state) = self.content_sessions.hosted.get_mut(&node) {
                     state.navigation_started();
                 }

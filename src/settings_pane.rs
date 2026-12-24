@@ -41,6 +41,7 @@ pub struct ChromeSettings {
     omnibar_search_template: Option<String>,
     browser_chords: crate::shell_services::BrowserChords,
     page_cache_mb: u32,
+    filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -119,6 +120,7 @@ impl ChromeSettings {
             page_cache_mb: settings
                 .page_cache_mb
                 .unwrap_or(crate::site_data::DEFAULT_MB),
+            filter_lists: crate::filter_lists::Choices::of(settings).into(),
         }
     }
 
@@ -132,6 +134,10 @@ impl ChromeSettings {
 
     pub fn page_cache_mb(&self) -> u32 {
         self.page_cache_mb
+    }
+
+    pub fn filter_lists(&self) -> &std::sync::Arc<crate::filter_lists::Choices> {
+        &self.filter_lists
     }
 
     pub fn theme_id(&self) -> Option<&str> {

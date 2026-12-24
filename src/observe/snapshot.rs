@@ -30,6 +30,7 @@ pub fn snapshot(app: &App) -> Snapshot {
                 NodeContent::AwaitingIdentity => "awaiting-identity".to_string(),
                 NodeContent::AwaitingTrust => "awaiting-trust".to_string(),
                 NodeContent::Failed(err) => format!("failed: {err}"),
+                NodeContent::Refused(refusal) => format!("refused: {}", refusal.address),
                 NodeContent::NoView => "no-view".to_string(),
             };
             Some((n.id, state))

@@ -374,6 +374,9 @@ pub enum Action {
     RecoverDeletedNode(uuid::Uuid),
     EmptyRecycleBin,
     ClearSiteData,
+    FilterLists(crate::filter_lists::Command),
+    OpenRefused(uuid::Uuid),
+    LeaveRefused(uuid::Uuid),
     InstallDenizen {
         path: String,
     },

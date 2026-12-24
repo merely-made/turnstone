@@ -36,7 +36,16 @@ pub enum NodeContent {
     AwaitingIdentity,
     AwaitingTrust,
     Failed(String),
+    Refused(Refusal),
     NoView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Refusal {
+    pub address: String,
+    pub rule: String,
+    pub list: Option<String>,
+    pub link_followed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

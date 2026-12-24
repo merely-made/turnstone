@@ -36,6 +36,7 @@ mod denizen;
 mod engine_enablement;
 #[doc(hidden)]
 pub mod engine_pack;
+pub mod filter_lists;
 pub mod focus_card;
 mod forme_context;
 mod map_theme;

@@ -282,6 +282,11 @@ impl Shell {
                     ContentSpawnDispatch::PendingBrowser => return,
                     ContentSpawnDispatch::Browser => {
                         let url = self.app.live_restart(node, node).unwrap_or(url);
+                        let refused = self.app.refuse_listed(node, &url);
+                        if !refused.is_empty() {
+                            self.run_effects(refused);
+                            return;
+                        }
                         let update = self.spawn_browser_surface(
                             crate::shell::live_views::SurfaceOwner::member(node),
                             &url,

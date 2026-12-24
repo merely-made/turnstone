@@ -413,6 +413,7 @@ impl Shell {
                 | Effect::ChooseSessionVersion { .. }
                 | Effect::EmptyRecycleBin
                 | Effect::ClearSiteData
+                | Effect::FilterLists(..)
                 | Effect::EditProfile(..)
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }

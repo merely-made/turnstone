@@ -24,6 +24,8 @@ The trust mark (`src/browse/trust_mark.rs`) is scheme-only. Genet's `netfetcher`
 
 Since 2026-12-23 Graphshell's `session_stores()` (`graphshell/host/crates/system/fetch/src/cookies.rs`), which Turnstone's page actor and blocking handle both clone, remembers HSTS hosts in `netfetcher::InMemoryHsts`. It is process memory only: it ends when the app closes and is not kept per profile.
 
+D1 is built since 2026-12-24 on O14 of the [taxonomy](2026-11-02_user_agent_taxonomy_plan.md): uBlock's badware risks and URLhaus are on from the start, Settings has the switch and takes other addresses, and a page they name shows Turnstone's warning instead of loading. The lists aren't bundled, so the first start is unprotected until they have arrived.
+
 **Owner:** engine and Genet (`netfetcher` TLS validation, durable HSTS store and preload data, mixed-content blocking); Inker (forward certificate-error and mixed-content events); Turnstone (trust mark, certificate and badware warning pages, per-origin exceptions, captive-portal detection, D1 badware list settings). **Ruled:** D1.
 
 **Done when:** the trust mark reflects certificate validity, mixed content and HSTS state rather than scheme alone; Genet's `HstsStore` persists per profile and includes preload coverage; a certificate error on any engine shows a Turnstone error page whose exception is per origin, stored as a facet on the origin node ([taxonomy](2026-11-02_user_agent_taxonomy_plan.md) O10, D5) and revocable there; whole-list badware and phishing protection runs locally on O14's matcher (D1, enabled by default with an off switch and configurable list URLs) and blocks matches behind an explicit Turnstone warning page; a captive portal is detected and offered in its own pane.
@@ -50,5 +52,6 @@ No updater exists, and on 2026-12-04 `dramatis:custody D13` (`long-runs D90`) de
 
 ## Progress
 
+- 2026-12-24: D1 built with O14 of the taxonomy. The rest of R1 and R2 are open.
 - 2026-12-10: plan created from taxonomy O11 and O21 (user-agent-taxonomy D7).
 - 2026-12-12: D1 to D3 recorded (R3 F1 and F2 plus the D90/D13 updater boundary), and R1/R2 owners reconciled against `genet`, `inker` and `dramatis`.

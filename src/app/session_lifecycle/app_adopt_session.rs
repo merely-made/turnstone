@@ -384,6 +384,7 @@ impl App {
             self.publish_graph_context(pane);
         }
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
+        self.spare_sites();
         let active = self.graph_runtimes.active_graph();
         if let Some(runtime) = self.graph_runtimes.get_mut(active) {
             runtime.settled =

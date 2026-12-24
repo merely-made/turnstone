@@ -72,6 +72,13 @@ impl Shell {
                     continue;
                 },
                 #[cfg(feature = "authoring")]
+                FetchUpdate::RefusedPage(answer)
+                    if self.shared_clips.contains_key(&answer.request) =>
+                {
+                    self.take_shared_clip_answer(answer.request, None);
+                    continue;
+                },
+                #[cfg(feature = "authoring")]
                 FetchUpdate::PageProgress(progress)
                     if self.shared_clips.contains_key(&progress.request) =>
                 {
@@ -120,6 +127,7 @@ impl Shell {
         self.service_private_custody();
         let started = std::time::Instant::now();
         self.drain_fetch_updates();
+        self.follow_filter_lists();
         while let Ok(update) = self.bin_rx.try_recv() {
             let effects = self.app.apply_update(update);
             self.run_effects(effects);

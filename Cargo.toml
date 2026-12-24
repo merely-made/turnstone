@@ -73,7 +73,7 @@ mere = { git = "https://github.com/merely-made/mere.git", branch = "main", featu
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
-fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "network-watch", "peer-editions"] }
+fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["filter-lists", "kept-page", "network-watch", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 bytes = "1"
 pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["genet", "image-decode", "cue"] }
@@ -198,6 +198,7 @@ control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+filter-lists = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
 accesskit_consumer = ">=0.39.1"

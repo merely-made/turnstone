@@ -1,6 +1,7 @@
 use super::Action;
 use crate::app::collections::Command as Collect;
 use crate::app::sites::Command as Site;
+use crate::filter_lists::Command as Lists;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
@@ -62,6 +63,16 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RevokePlaceMember { .. }
         | Action::Site(Site::Forget(..) | Site::Profile(..))
         | Action::ClearSiteData
+        | Action::FilterLists(
+            Lists::Use { .. }
+            | Lists::UseKind { .. }
+            | Lists::Add { .. }
+            | Lists::Remove(..)
+            | Lists::Update(..)
+            | Lists::CheckNow,
+        )
+        | Action::OpenRefused(..)
+        | Action::LeaveRefused(..)
         | Action::JoinPlaceFile { .. }
         | Action::JoinPlace(..)
         | Action::LeavePlace
@@ -128,7 +139,8 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::ReturnActivePaneToPrimary
         | Action::SetViewerOverride { .. }
         | Action::Site(Site::List | Site::Show(..) | Site::OpenWith { .. } | Site::Zoom { .. })
-        | Action::Site(Site::NewWindows { .. })
+        | Action::Site(Site::NewWindows { .. } | Site::Filtering { .. })
+        | Action::FilterLists(Lists::Show)
         | Action::ReseedLayout
         | Action::ResetToSeed
         | Action::SetSeed

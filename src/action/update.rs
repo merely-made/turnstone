@@ -101,6 +101,12 @@ pub enum Update {
         node: uuid::Uuid,
         url: String,
     },
+    PageRefused {
+        request: fetch::FetchRequestId,
+        node: uuid::Uuid,
+        url: String,
+        refused: String,
+    },
     FaviconFetched {
         node: uuid::Uuid,
         owner_url: String,

@@ -30,6 +30,10 @@ pub enum Command {
         origin: String,
         policy: NewWindows,
     },
+    Filtering {
+        origin: String,
+        on: bool,
+    },
     PutOnMap(String),
     Forget(String),
     Profile(ProfileEdit),
@@ -55,6 +59,7 @@ struct OpenPage {
     address: String,
     viewer: Option<String>,
     scale: f32,
+    unfiltered: bool,
 }
 
 fn web_engine(id: &str) -> bool {
@@ -97,7 +102,7 @@ impl App {
             })
     }
 
-    fn content_address(&self, session: Uuid) -> Option<&str> {
+    pub(super) fn content_address(&self, session: Uuid) -> Option<&str> {
         self.member_address(self.surface_document(session))
             .or_else(|| Some(self.content.live_views.get(&session)?.address.as_str()))
     }
@@ -165,6 +170,15 @@ impl App {
                 Action::SetViewerOverride { member, viewer },
             ));
         }
+        if self.filter_lists.any_on() {
+            let on = site.is_some_and(|site| site.unfiltered);
+            let label = match on {
+                true => format!("Turn filter lists on: {origin}"),
+                false => format!("Turn filter lists off: {origin}"),
+            };
+            let origin = origin.clone();
+            rows.push((label, Action::Site(Command::Filtering { origin, on })));
+        }
         rows.push((
             format!("Site settings: {origin}"),
             Action::Site(Command::Show(Some(origin))),
@@ -175,7 +189,7 @@ impl App {
         match command {
             Command::List => {
                 self.shown_site = None;
-                self.reveal_sites();
+                self.reveal_settings(SECTION);
                 vec![Effect::Redraw]
             },
             Command::Show(origin) => self.show_site(origin),
@@ -192,6 +206,9 @@ impl App {
             Command::NewWindows { origin, policy } => {
                 self.change_site(&origin, "new-windows", |site| site.new_windows = policy)
             },
+            Command::Filtering { origin, on } => {
+                self.change_site(&origin, "filtering", |site| site.unfiltered = !on)
+            },
             Command::PutOnMap(origin) => self.put_site_on_map(&origin),
             Command::Forget(origin) => {
                 let mut effects =
@@ -203,12 +220,23 @@ impl App {
         }
     }
 
-    fn reveal_sites(&mut self) {
+    fn reveal_settings(&mut self, section: &'static str) {
         let settings = |content: &PaneContent| content.kind_id().as_str() == kind::SETTINGS;
         self.section_reveal = self
             .active_pane
             .filter(|pane| self.pane_content(*pane).is_some_and(settings))
-            .map(|pane| (pane, SECTION));
+            .map(|pane| (pane, section));
+    }
+
+    pub(super) fn show_settings(&mut self, section: &'static str) -> Vec<Effect> {
+        self.reveal_settings(section);
+        let mut effects = Vec::new();
+        if self.section_reveal.is_none() {
+            effects.extend(self.summon_pane(PaneKindId::new(kind::SETTINGS)));
+            self.reveal_settings(section);
+        }
+        effects.push(Effect::Redraw);
+        effects
     }
 
     fn show_site(&mut self, origin: Option<String>) -> Vec<Effect> {
@@ -220,21 +248,17 @@ impl App {
             return vec![Effect::Redraw];
         };
         self.shown_site = Some(origin);
-        self.reveal_sites();
-        let mut effects = Vec::new();
-        if self.section_reveal.is_none() {
-            effects.extend(self.summon_pane(PaneKindId::new(kind::SETTINGS)));
-            self.reveal_sites();
-        }
-        effects.push(Effect::Redraw);
-        effects
+        self.show_settings(SECTION)
     }
 
     fn open_pages(&self, origin: &str) -> Vec<OpenPage> {
         let open = self.content.states().filter(|(_, state)| {
             matches!(
                 state,
-                NodeContent::Live | NodeContent::Requested | NodeContent::Failed(_)
+                NodeContent::Live
+                    | NodeContent::Requested
+                    | NodeContent::Failed(_)
+                    | NodeContent::Refused(_)
             )
         });
         open.filter_map(|(session, _)| {
@@ -244,6 +268,7 @@ impl App {
                 address: address.to_owned(),
                 viewer: self.page_or_site_viewer(session, address),
                 scale: self.page_scale(session),
+                unfiltered: self.unfiltered_site(address),
             })
         })
         .collect()
@@ -260,12 +285,17 @@ impl App {
         };
         let before = self.open_pages(&origin);
         self.browser.edit_site(&origin, edit);
+        self.spare_sites();
         let mut effects = Vec::new();
         for (was, now) in before.into_iter().zip(self.open_pages(&origin)) {
             let node = now.session;
-            if was.viewer != now.viewer && !self.content.live_views.contains_key(&node) {
+            let own = !self.content.live_views.contains_key(&node);
+            if own && was.viewer != now.viewer {
                 let viewer = now.viewer.unwrap_or_else(|| "auto".to_owned());
                 self.events.push(AppEvent::ViewerChanged { node, viewer });
+                effects.extend(self.respawn_content(node, now.address));
+            } else if own && was.unfiltered != now.unfiltered && !self.node_uses_web_surface(node) {
+                self.content.forget_fetched(node);
                 effects.extend(self.respawn_content(node, now.address));
             } else if was.scale != now.scale {
                 let scale = now.scale;

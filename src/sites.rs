@@ -103,6 +103,7 @@ impl Kept {
                         NewWindows::Open => Some("opens new windows".to_owned()),
                         NewWindows::Block => Some("blocks new windows".to_owned()),
                     });
+                    facts.extend(site.unfiltered.then(|| "no filter lists".to_owned()));
                 }
                 let answers = self
                     .permissions
@@ -250,7 +251,7 @@ fn counted(count: usize, noun: &str) -> Option<String> {
     (count > 0).then(|| format!("{count} {noun}{plural}"))
 }
 
-fn shortened(text: &str) -> String {
+pub(crate) fn shortened(text: &str) -> String {
     match text.char_indices().nth(LONGEST) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),

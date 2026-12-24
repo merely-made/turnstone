@@ -381,6 +381,46 @@ fn long_failure_hint_wraps_inside_the_document_body() {
 }
 
 #[test]
+fn a_refused_page_says_why_and_offers_two_ways_on() {
+    let mut app = App::test_stub();
+    app.update(Action::OpenAddress("mere://refused".into()));
+    app.update(Action::OpenInWorkbench);
+    let member = app.graph_runtimes.focused_member().unwrap();
+    let refusal = Refusal {
+        address: "https://bad.test/page".into(),
+        rule: "||bad.test^".into(),
+        list: Some("Made up dangers".into()),
+        link_followed: true,
+    };
+    app.content.note_refused(member, refusal);
+    let mut pane = pane_over(&app, 800.0, 600.0);
+    let text = {
+        let dom = pane.dom.borrow();
+        let warning = dom.all_with_class(dom.document(), "wb-refused")[0];
+        dom.outer_html(warning)
+    };
+    for part in [
+        "dangerous sites",
+        "https://bad.test/page",
+        "Made up dangers",
+        "||bad.test^",
+    ] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    for (name, action) in [
+        ("Go back", Action::LeaveRefused(member)),
+        ("Open it anyway", Action::OpenRefused(member)),
+    ] {
+        let button = taproot::Selector::role("button")
+            .on_surface("workbench")
+            .containing(name);
+        let (x, y) = pane.selector_point(&button).unwrap().unwrap();
+        pane.click(x, y, 800, 600);
+        assert_eq!(pane.take_read_actions(), [action]);
+    }
+}
+
+#[test]
 fn tall_failure_hint_scrolls_within_its_body_and_clamps() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://failure".into()));

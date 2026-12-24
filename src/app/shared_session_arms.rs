@@ -85,6 +85,7 @@ impl App {
                 self.browser.edit_site(origin, |site| *site = arrived);
             }
         }
+        self.spare_sites();
         let (was, name) = (browsing::about(sent)?, browsing::about(now)?);
         let (was, name) = (
             was.and_then(|held| held.name),

@@ -152,7 +152,7 @@ impl Shell {
             if self.content_sessions.contains_key(&view)
                 || matches!(
                     self.app.content.get(view),
-                    Some(NodeContent::Failed(_) | NodeContent::Requested)
+                    Some(NodeContent::Failed(_) | NodeContent::Refused(_) | NodeContent::Requested)
                 )
                 || !self.app.live_view_open(member, view)
             {

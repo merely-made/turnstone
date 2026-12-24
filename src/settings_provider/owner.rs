@@ -15,10 +15,11 @@ use surface_api::settings::{
     SettingsUnavailable, SettingsValidationFailure,
 };
 use pandect::ApplicationSettings;
-use tabard::theme::choice::ThemeChoice;
 use workbench::SettingsRef;
 
 use super::{APPLICATION_REFERENCE, ApplicationSettingsProvider};
+
+mod typed;
 
 const APPEARANCE: &str = "appearance-choice";
 const SHELL_CHROME: &str = "shell-chrome";
@@ -27,7 +28,8 @@ const THEME_CATALOG: &str = "theme-catalog";
 const HISTORY: &str = "document-history";
 const DEVICE: &str = "device";
 const SITE_DATA: &str = "site-data";
-const DOMAINS: [&str; 7] = [
+const FILTER_LISTS: &str = "filter-lists";
+const DOMAINS: [&str; 8] = [
     APPEARANCE,
     SHELL_CHROME,
     BEHAVIORS,
@@ -35,6 +37,7 @@ const DOMAINS: [&str; 7] = [
     HISTORY,
     DEVICE,
     SITE_DATA,
+    FILTER_LISTS,
 ];
 
 #[derive(Clone)]
@@ -155,6 +158,7 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
         HISTORY => Some(5),
         DEVICE => Some(6),
         SITE_DATA => Some(7),
+        FILTER_LISTS => Some(8),
         _ => None,
     }
 }
@@ -221,31 +225,6 @@ impl SharedApplicationSettingsOwner {
             state.revisions.insert(THEME_CATALOG.into(), next);
             state.advance_revision(THEME_CATALOG, next, None, None);
         }
-        Ok(())
-    }
-
-    pub fn apply_theme_choice(&self, choice: ThemeChoice) -> Result<(), SettingsError> {
-        let mut state = self.inner.borrow_mut();
-        observe_durable_settings(&mut state)?;
-        let next = next_revision(&state, APPEARANCE)?;
-        let (update_id, requested) = state.request(APPEARANCE);
-        if let Err(error) = state.provider.apply_theme_choice(choice) {
-            state.emit(
-                diagnostic_kind_for_error(&error),
-                update_id,
-                state.revisions.get(APPEARANCE).copied(),
-                requested.map(|reference| (CauseRelation::TriggeredBy, reference)),
-            );
-            return Err(error);
-        }
-        state.revisions.insert(APPEARANCE.into(), next);
-        let committed = state.emit(
-            DiagnosticKind::SettingsCommitted,
-            update_id,
-            Some(next),
-            requested.map(|reference| (CauseRelation::CommittedBy, reference)),
-        );
-        state.advance_revision(APPEARANCE, next, update_id, committed);
         Ok(())
     }
 }
@@ -517,6 +496,7 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
         (HISTORY, cached.document_history != durable.document_history),
         (DEVICE, cached.device_label != durable.device_label),
         (SITE_DATA, cached.page_cache_mb != durable.page_cache_mb),
+        (FILTER_LISTS, super::filter_lists::differs(cached, &durable)),
     ];
     let mut updates = Vec::new();
     for (domain, differs) in changed {

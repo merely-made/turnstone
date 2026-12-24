@@ -41,6 +41,7 @@ impl App {
         if engine_changed {
             self.engine_enablement = settings.engine_enablement.clone();
         }
+        self.filter_lists = settings.filter_lists().clone();
 
         let mut chrome = self.shell_chrome_config().clone();
         settings.apply_to(&mut chrome);

@@ -1,0 +1,69 @@
+[badware]
+on = true
+
+[[badware.list]]
+name = "uBlock badware risks"
+about = "Sites that do harm"
+address = "https://ublockorigin.github.io/uAssets/filters/badware.txt"
+usual = true
+
+[[badware.list]]
+name = "URLhaus"
+about = "Sites that spread malware at the moment"
+address = "https://malware-filter.gitlab.io/urlhaus-filter/urlhaus-filter-agh-online.txt"
+usual = true
+
+[[badware.list]]
+name = "Phishing URLs"
+about = "Sites that pose as another one"
+address = "https://malware-filter.gitlab.io/phishing-filter/phishing-filter-agh.txt"
+
+[content]
+on = false
+
+[[content.list]]
+name = "EasyList"
+about = "Ads"
+address = "https://ublockorigin.github.io/uAssets/thirdparties/easylist.txt"
+usual = true
+
+[[content.list]]
+name = "EasyPrivacy"
+about = "Trackers"
+address = "https://ublockorigin.github.io/uAssets/thirdparties/easyprivacy.txt"
+usual = true
+
+[[content.list]]
+name = "uBlock ads"
+about = "Ads that EasyList leaves"
+address = "https://ublockorigin.github.io/uAssets/filters/filters.txt"
+usual = true
+
+[[content.list]]
+name = "uBlock privacy"
+about = "Trackers that EasyPrivacy leaves"
+address = "https://ublockorigin.github.io/uAssets/filters/privacy.txt"
+usual = true
+
+[[content.list]]
+name = "uBlock quick fixes"
+about = "Repairs to the other lists between their updates"
+address = "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt"
+usual = true
+
+[[content.list]]
+name = "uBlock unbreak"
+about = "Exceptions for pages the other lists would break"
+address = "https://ublockorigin.github.io/uAssets/filters/unbreak.txt"
+usual = true
+
+[[content.list]]
+name = "Peter Lowe's list"
+about = "Ad and tracking servers"
+address = "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext"
+usual = true
+
+[[content.list]]
+name = "Tracking parameters"
+about = "Takes tracking codes off addresses"
+address = "https://ublockorigin.github.io/uAssets/filters/privacy-removeparam.txt"

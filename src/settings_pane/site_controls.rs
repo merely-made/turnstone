@@ -1,5 +1,6 @@
 use inker::PermissionState;
 
+use super::choice_controls::{self, group, on_off};
 use super::site_data_controls::note;
 use super::*;
 use crate::action::Action;
@@ -104,6 +105,14 @@ fn record(site: &Record, first_cookie: usize) -> Vec<SettingsView> {
                     press(label, &name, chosen, Some(command))
                 })
                 .into(),
+        ),
+        group(
+            "Filter lists",
+            on_off("Filter lists", Some(!site.settings.unfiltered), |on| {
+                let origin = origin();
+                Action::Site(Command::Filtering { origin, on })
+            })
+            .into(),
         ),
     ];
     for (permission, held) in &site.permissions {
@@ -246,42 +255,10 @@ fn capitalized(words: &str) -> String {
     first.chain(letters).collect()
 }
 
-fn group(label: &str, controls: Vec<SettingsView>) -> SettingsView {
-    let row = |rows| el::<_, SettingsState, ()>("div", rows).attr("class", "pack-switch-row");
-    if label.is_empty() {
-        return Box::new(row((None, controls)));
-    }
-    let title = el::<_, SettingsState, ()>("div", label.to_owned());
-    let title = Some(title.attr("class", "pack-switch-label"));
-    Box::new(
-        row((title, controls))
-            .attr("role", "group")
-            .attr("aria-label", label.to_owned()),
-    )
-}
-
 #[cfg(test)]
 #[path = "site_controls_tests.rs"]
 mod tests;
 
 fn press(label: &str, name: &str, pressed: Option<bool>, command: Option<Command>) -> SettingsView {
-    let disabled = command.is_none();
-    let control = button(
-        label,
-        move |state: &mut SettingsState, _: cambium::PointerClick| {
-            if let Some(command) = &command {
-                state
-                    .live_settings
-                    .request_action(Action::Site(command.clone()));
-            }
-        },
-    )
-    .attr("aria-label", name.to_owned())
-    .attr("aria-disabled", if disabled { "true" } else { "false" })
-    .attr("class", "setting-apply pack-switch");
-    match pressed {
-        Some(true) => Box::new(control.attr("aria-pressed", "true")),
-        Some(false) => Box::new(control.attr("aria-pressed", "false")),
-        None => Box::new(control),
-    }
+    choice_controls::press(label, name, pressed, command.map(Action::Site))
 }

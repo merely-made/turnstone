@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::sites::Command;
 use crate::content::PAGE_ORIGIN;
 
 pub(super) fn rows(state: &ChromeState) -> Vec<ChromeView> {
@@ -13,8 +14,24 @@ pub(super) fn rows(state: &ChromeState) -> Vec<ChromeView> {
     }
     let report = &state.connection_report;
     if let Some((_, origin)) = report.iter().find(|(key, _)| key == PAGE_ORIGIN) {
+        if let Some(on) = state.site_filtering {
+            let label = match on {
+                true => "Turn filter lists off here",
+                false => "Turn filter lists on here",
+            };
+            let command = Command::Filtering {
+                origin: origin.clone(),
+                on: !on,
+            };
+            let name = format!("{label}: {origin}");
+            rows.push(browser_control(
+                label,
+                &name,
+                Some(ChromeIntent::Site(command)),
+            ));
+        }
         let name = format!("Site settings for {origin}");
-        let intent = ChromeIntent::SiteSettings(origin.clone());
+        let intent = ChromeIntent::Site(Command::Show(Some(origin.clone())));
         rows.push(browser_control("Site settings…", &name, Some(intent)));
     }
     rows.push(cambium::shell_control(

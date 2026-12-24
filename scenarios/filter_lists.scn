@@ -1,0 +1,90 @@
+settle 30
+key escape
+resize 1180 800
+
+open ${LIST_SITE}/news.html
+settle 90
+act Toggle live content
+settle 60
+assert content-live
+assert snap browser-current ~ Local news
+capture without_lists
+
+act Choose filter lists
+settle 60
+assert event pane-summoned
+click surface:settings .setting-apply @aria-label=Ads and trackers: choose lists
+settle 20
+capture lists_to_choose
+scroll 1800 1000 900
+settle 20
+click surface:settings role:textbox @aria-label=Address of another list
+settle 10
+type ${LIST_SITE}/ads.txt
+settle 10
+capture list_typed
+click surface:settings .setting-apply Add list
+settle 60
+assert event filter-lists-changed
+capture list_added
+
+act Read page
+settle 20
+act Reload
+settle 90
+click surface:chrome role:button @aria-label=Connection report
+settle 20
+capture with_lists
+click surface:chrome role:button @aria-label=Turn filter lists off here: ${LIST_SITE}
+settle 90
+assert event site-filtering ${LIST_SITE}
+capture site_without_lists
+act Turn filter lists on: ${LIST_SITE}
+settle 90
+act Open Inspector pane
+settle 40
+scroll 2000 1000 1500
+settle 20
+capture blocked_requests
+
+act Choose filter lists
+settle 60
+click surface:settings .setting-apply @aria-label=Dangerous sites: choose lists
+settle 20
+click surface:settings role:textbox @aria-label=Address of another list
+settle 10
+type ${LIST_SITE}/dangers.txt
+settle 10
+click surface:settings .setting-apply Add list
+settle 60
+capture dangers_added
+
+key ctrl+l
+settle 4
+type ${LIST_SITE}/trap.html
+key enter
+settle 90
+assert snap browser-current-content == refused
+capture warning
+click surface:workbench role:button Go back
+settle 90
+assert snap browser-current ~ Local news
+capture gone_back
+key ctrl+l
+settle 4
+type ${LIST_SITE}/trap.html
+key enter
+settle 90
+assert a11y Open it anyway
+click surface:workbench role:button Open it anyway
+settle 90
+assert snap browser-current ~ The trap
+assert content-live
+capture opened_anyway
+
+act New session
+settle 60
+open ${OTHER_SITE}/trap.html
+settle 120
+assert snap browser-current-content == refused
+capture warning_beside_map

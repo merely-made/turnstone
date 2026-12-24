@@ -64,6 +64,7 @@ impl ChromeSurfaces {
             address: None,
             trust: None,
             connection_report: Vec::new(),
+            site_filtering: None,
             page_note: None,
             downloading: 0,
             link_preview: None,

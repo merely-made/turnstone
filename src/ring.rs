@@ -210,7 +210,15 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenThemeWorkshop
         | OpenAlembicWorkshop
         | ClearSiteData
-        | Site(Website::NewWindows { .. } | Website::Forget(_) | Website::Profile(_))
+        | FilterLists(_)
+        | OpenRefused(_)
+        | LeaveRefused(_)
+        | Site(
+            Website::NewWindows { .. }
+            | Website::Filtering { .. }
+            | Website::Forget(_)
+            | Website::Profile(_),
+        )
         | ChoosePermission { .. }
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)

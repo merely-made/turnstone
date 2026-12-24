@@ -1,5 +1,6 @@
 use super::Shell;
 use super::frame_keys::HeaderFocus;
+use crate::app::sites::Command;
 use crate::chrome_view::{AreaKey, ChromeArea, ChromeIntent};
 use crate::panes::kind;
 use crate::surface::FocusTarget;
@@ -65,7 +66,7 @@ fn opened_kind(intent: &ChromeIntent) -> Option<String> {
     match intent {
         ChromeIntent::Tool(kind) => Some(kind.clone()),
         ChromeIntent::Downloads => Some(kind::GLOSS.to_owned()),
-        ChromeIntent::SiteSettings(_) => Some(kind::SETTINGS.to_owned()),
+        ChromeIntent::Site(Command::Show(_)) => Some(kind::SETTINGS.to_owned()),
         ChromeIntent::ResourceNeighborhood => Some(kind::RESOURCE_NEIGHBORHOOD.to_owned()),
         _ => None,
     }

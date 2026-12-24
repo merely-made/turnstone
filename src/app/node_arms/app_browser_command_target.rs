@@ -341,6 +341,7 @@ impl App {
                 crate::content::NodeContent::Live
                     | crate::content::NodeContent::Requested
                     | crate::content::NodeContent::Failed(_)
+                    | crate::content::NodeContent::Refused(_)
             )
         ) && let Some(url) = self
             .graph_runtimes

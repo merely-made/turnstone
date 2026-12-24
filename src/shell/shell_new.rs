@@ -81,10 +81,7 @@ impl Shell {
             nomadnet_fetch::spawn_submissions(Arc::clone(&actor_wake));
         let cookie_custody = crate::cookie_custody::CookieCustody::open(&app.data_root)
             .expect("Turnstone could not open its cookie store");
-        let site_data = crate::site_data::SiteData::open(
-            &app.data_root,
-            live_settings.snapshot().page_cache_mb(),
-        );
+        let site_data = site_data::open(&mut app, &live_settings, &actor_wake);
         let stores = site_data.stores();
         let smolweb_pack = crate::engine_pack::SmolwebPack::new(&app.data_root);
         smolweb_pack.bind_session(

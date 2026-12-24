@@ -29,6 +29,8 @@ pub struct SiteSettings {
     pub zoom: Option<f32>,
     #[serde(default)]
     pub new_windows: NewWindows,
+    #[serde(default)]
+    pub unfiltered: bool,
 }
 
 impl SiteSettings {
@@ -36,5 +38,6 @@ impl SiteSettings {
         usize::from(self.viewer.is_some())
             + usize::from(self.zoom.is_some())
             + usize::from(self.new_windows != NewWindows::Ask)
+            + usize::from(self.unfiltered)
     }
 }

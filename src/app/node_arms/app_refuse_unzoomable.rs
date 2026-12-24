@@ -87,7 +87,10 @@ impl App {
         if session != node
             && matches!(
                 self.content.get(session),
-                Some(crate::content::NodeContent::Failed(_))
+                Some(
+                    crate::content::NodeContent::Failed(_)
+                        | crate::content::NodeContent::Refused(_)
+                )
             )
         {
             self.content.note_closed(session);
@@ -131,6 +134,7 @@ impl App {
                 crate::content::NodeContent::Live
                     | crate::content::NodeContent::Requested
                     | crate::content::NodeContent::Failed(_)
+                    | crate::content::NodeContent::Refused(_)
             )
         ) {
             return Vec::new();

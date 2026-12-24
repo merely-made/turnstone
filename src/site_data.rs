@@ -1,8 +1,12 @@
 use std::path::Path;
+use std::sync::Arc;
 
-use fetch::{NetworkWatch, PageCache, Stores};
+use fetch::{ListFilter, NetworkWatch, PageCache, Stores};
+
+use crate::filter_lists::{Choices, Listing, Lists};
 
 const FOLDER: &str = "page-cache";
+const LISTS: &str = "filter-lists";
 const MB: u64 = 1 << 20;
 
 pub const DEFAULT_MB: u32 = (PageCache::DEFAULT_LIMIT / MB) as u32;
@@ -40,25 +44,38 @@ impl std::fmt::Display for Held {
 
 pub struct SiteData {
     cache: Option<PageCache>,
+    lists: Option<Lists>,
     stores: Stores,
     limit_mb: u32,
     _watch: Option<NetworkWatch>,
 }
 
 impl SiteData {
-    pub fn open(data_root: &Path, limit_mb: u32) -> Self {
+    pub fn open(
+        data_root: &Path,
+        limit_mb: u32,
+        choices: &Arc<Choices>,
+        wake: armillary::Wake,
+    ) -> Self {
         let cache = PageCache::open(&data_root.join(FOLDER), u64::from(limit_mb) * MB)
             .inspect_err(|error| tracing::warn!(%error, "the page cache could not be opened"))
             .ok();
-        let stores = cache
+        let mut stores = cache
             .as_ref()
             .map_or_else(|| fetch::session_stores().clone(), PageCache::stores);
+        let lists = Lists::open(&data_root.join(LISTS), &stores, choices.clone(), wake)
+            .inspect_err(|error| tracing::warn!(%error, "filter lists are unavailable"))
+            .ok();
+        if let Some(lists) = &lists {
+            stores.filter = lists.filter().clone();
+        }
         let followed = stores.clone();
         let watch = NetworkWatch::start(move || followed.network_changed())
             .inspect_err(|error| tracing::warn!(%error, "network changes go unnoticed"))
             .ok();
         Self {
             cache,
+            lists,
             stores,
             limit_mb,
             _watch: watch,
@@ -77,6 +94,27 @@ impl SiteData {
         if let Some(cache) = &self.cache {
             cache.set_limit(u64::from(limit_mb) * MB);
         }
+    }
+
+    pub fn filter(&self) -> Arc<ListFilter> {
+        let lists = self.lists.as_ref();
+        lists.map_or_else(Default::default, |lists| lists.filter().clone())
+    }
+
+    pub fn follow_lists(&mut self, choices: &Arc<Choices>) {
+        if let Some(lists) = &mut self.lists {
+            lists.follow(choices);
+        }
+    }
+
+    pub fn check_lists(&self) {
+        if let Some(lists) = &self.lists {
+            lists.check_now();
+        }
+    }
+
+    pub fn list_news(&self) -> Option<Listing> {
+        self.lists.as_ref()?.news()
     }
 
     pub fn held(&self) -> Held {
@@ -108,10 +146,14 @@ impl SiteData {
 mod tests {
     use super::*;
 
+    fn open(root: &Path) -> SiteData {
+        SiteData::open(root, DEFAULT_MB, &Arc::default(), Arc::new(|| {}))
+    }
+
     #[test]
     fn the_size_follows_the_setting_and_zero_turns_the_cache_off() {
         let root = tempfile::tempdir().unwrap();
-        let mut data = SiteData::open(root.path(), DEFAULT_MB);
+        let mut data = open(root.path());
         assert_eq!(
             data.held().cache,
             CacheUse::On {
@@ -136,9 +178,26 @@ mod tests {
     fn a_folder_that_cannot_be_opened_leaves_browsing_without_a_cache() {
         let root = tempfile::tempdir().unwrap();
         std::fs::write(root.path().join(FOLDER), b"in the way").unwrap();
-        let data = SiteData::open(root.path(), DEFAULT_MB);
+        std::fs::write(root.path().join(LISTS), b"in the way").unwrap();
+        let data = open(root.path());
         assert_eq!(data.held().cache, CacheUse::Unavailable);
         assert!(!data.stores().cache.enabled());
+        assert_eq!(data.list_news(), None);
         data.save();
+    }
+
+    #[test]
+    fn the_listing_is_handed_out_when_something_changed() {
+        let root = tempfile::tempdir().unwrap();
+        let mut data = open(root.path());
+        assert!(data.list_news().is_some());
+        let choices = Arc::new(Choices {
+            update: true,
+            ..Default::default()
+        });
+        data.follow_lists(&choices);
+        assert_eq!(data.list_news().unwrap().choices, choices);
+        data.follow_lists(&Arc::new(Choices::clone(&choices)));
+        assert_eq!(data.list_news(), None);
     }
 }

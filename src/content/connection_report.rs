@@ -39,6 +39,7 @@ impl ContentStates {
             Some(NodeContent::AwaitingCustody) => "Awaiting profile unlock",
             Some(NodeContent::AwaitingInput) => "Awaiting input",
             Some(NodeContent::Failed(_)) => "Failed",
+            Some(NodeContent::Refused(_)) => "Stopped by a filter list",
             Some(NodeContent::NoView) => "No page view",
             _ => match phase {
                 Some(PageFetchPhase::Requested | PageFetchPhase::Loading { .. }) => "Loading",

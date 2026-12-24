@@ -402,6 +402,12 @@ impl App {
             Action::RecoverDeletedNode(id) => self.recover_deleted_node(id),
             Action::EmptyRecycleBin => self.empty_recycle_bin(),
             Action::ClearSiteData => vec![Effect::ClearSiteData, Effect::Redraw],
+            Action::FilterLists(crate::filter_lists::Command::Show) => {
+                self.show_settings(crate::filter_lists::SECTION)
+            },
+            Action::FilterLists(command) => vec![Effect::FilterLists(command), Effect::Redraw],
+            Action::OpenRefused(node) => self.open_refused(node),
+            Action::LeaveRefused(node) => self.leave_refused(node),
             Action::NewWindow => self.new_window(),
             Action::FloatActivePane => self.float_active_pane(),
             Action::DockActivePane => self.dock_active_pane(),
