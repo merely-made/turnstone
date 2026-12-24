@@ -6,7 +6,7 @@ fn retained_semantics_bounds_and_pointer_visibility_share_ancestor_clips() {
     let document = dom.document();
     dom.set_inner_html(
         document,
-        r#"<div class="clip"><button>Clipped control</button></div>"#,
+        r#"<main><div class="clip"><button>Clipped control</button></div></main>"#,
     );
     let sheet = ".clip { position:absolute; left:20px; top:20px; width:80px; height:40px; border:4px solid red; overflow:hidden; transform:translate(10px,5px); } button { position:absolute; left:30px; top:30px; width:80px; height:30px; padding:0; border:0; }";
     let mut layout = RetainedLayout::new();
