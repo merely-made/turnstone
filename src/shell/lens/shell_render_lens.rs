@@ -100,7 +100,7 @@ impl Shell {
                         continue;
                     }
                     let content = self.lens_pane_content(ordinal, pid);
-                    let scene = self.pane_scene_by_kind(pid, content.as_ref(), rw, rh);
+                    let scene = self.pane_scene_by_kind(pid, content.as_ref(), rw, rh, None);
                     (scene, wgpu::Color::TRANSPARENT)
                 },
                 crate::surface::SurfaceKind::Content(node) => {

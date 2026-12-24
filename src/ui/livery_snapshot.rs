@@ -21,6 +21,18 @@ pub(super) enum Refresh {
     StartedOver,
 }
 
+#[cfg(test)]
+thread_local! {
+    static LAYOUTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn count_layouts<R>(work: impl FnOnce() -> R) -> (R, usize) {
+    LAYOUTS.with(|count| count.set(0));
+    let result = work();
+    (result, LAYOUTS.with(std::cell::Cell::get))
+}
+
 struct WorkUnderWay;
 
 impl Drop for WorkUnderWay {
@@ -36,6 +48,8 @@ fn lay_out(dom: &WindowDom<'_>, sheet: &str, (w, h): (u32, u32)) -> OwnedLayout 
 }
 
 fn report(dom: &WindowDom<'_>, work: LayoutUpdate) {
+    #[cfg(test)]
+    LAYOUTS.with(|count| count.set(count.get() + 1));
     crate::reactive_render::completed(DiagnosticKind::RendererStyleCompleted);
     crate::reactive_render::completed(DiagnosticKind::RendererLayoutCompleted);
     tracing::debug!(

@@ -78,8 +78,6 @@ struct InspectorState {
     identity_report: Option<crate::identity_inspection::Report>,
     source_status: String,
     source_unavailable: String,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type InspectorView = Box<dyn AnyView<InspectorState, InspectorIntent, GenetCtx, GenetElement>>;

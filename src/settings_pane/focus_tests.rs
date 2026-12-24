@@ -15,7 +15,7 @@ fn tops(pane: &SettingsPane) -> (f32, f32) {
 fn tab_scrolls_to_the_control_that_takes_the_focus() {
     let root = tempfile::tempdir().unwrap();
     let mut pane = SettingsPane::new(root.path().to_path_buf());
-    pane.sync(WIDTH as f32, HEIGHT as f32);
+    pane.sync();
     let _ = pane.scene(WIDTH, HEIGHT, 1.0);
     for (forward, steps) in [(true, STEPS), (false, STEPS - 1)] {
         for _ in 0..steps {
@@ -47,7 +47,7 @@ fn a_pane_inside_the_window_scrolls_to_the_focus_too() {
         dom.append_child(host, mount.node());
         host
     };
-    pane.sync(WIDTH as f32, HEIGHT as f32);
+    pane.sync();
     let shared = Rc::new(RefCell::new(crate::ui::RetainedLayout::new_at(Some(host))));
     pane.bind_inline(&shared);
     let sheet = crate::ui::cambium_sheet(&ShellChromeConfig::default().appearance);

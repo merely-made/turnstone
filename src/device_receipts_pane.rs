@@ -14,8 +14,6 @@ struct DeviceReceiptsPaneState {
     service: Option<Arc<DeviceReceiptsService>>,
     snapshot: DeviceReceiptsSnapshot,
     local_status: String,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type DeviceReceiptsPaneView = Box<dyn AnyView<DeviceReceiptsPaneState, (), GenetCtx, GenetElement>>;
@@ -93,13 +91,7 @@ fn device_receipts_pane_view(state: &DeviceReceiptsPaneState) -> DeviceReceiptsP
             ),
         )
         .attr("class", "pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -129,8 +121,6 @@ impl DeviceReceiptsPane {
             service,
             snapshot: DeviceReceiptsSnapshot::default(),
             local_status: String::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = DeviceReceiptsPaneRunner::new_at(
             dom.clone(),
@@ -209,14 +199,12 @@ impl DeviceReceiptsPane {
         self.scroll.bars_visible()
     }
 
-    pub fn sync(&mut self, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self) {
         self.runner.update(|state| {
             if let Some(service) = &state.service {
                 state.snapshot = service.snapshot();
                 state.local_status.clear();
             }
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 

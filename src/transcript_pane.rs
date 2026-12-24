@@ -29,8 +29,6 @@ struct TranscriptRow {
 
 struct TranscriptState {
     rows: Vec<TranscriptRow>,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type TranscriptView =
@@ -113,13 +111,7 @@ fn transcript_pane_view(state: &TranscriptState) -> TranscriptView {
     Box::new(
         el::<_, TranscriptState, TranscriptPaneAction>("div", list)
             .attr("class", "pane")
-            .attr(
-                "style",
-                format!(
-                    "width: {}px; height: {}px;",
-                    state.viewport_w, state.viewport_h
-                ),
-            ),
+            .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -144,8 +136,6 @@ impl TranscriptPane {
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = TranscriptState {
             rows: Vec::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = TranscriptRunner::new_at(
             dom.clone(),
@@ -216,12 +206,10 @@ impl TranscriptPane {
         }
     }
 
-    pub fn sync(&mut self, transcript: &ShellTranscript, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self, transcript: &ShellTranscript) {
         let rows = rows_from(transcript);
         self.runner.update(|state| {
             state.rows = rows;
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 
@@ -309,7 +297,7 @@ mod tests {
 
     fn synced(transcript: &ShellTranscript) -> TranscriptPane {
         let mut pane = TranscriptPane::new();
-        pane.sync(transcript, 512.0, 600.0);
+        pane.sync(transcript);
         let _ = pane.scene(512, 600, 1.0);
         pane
     }

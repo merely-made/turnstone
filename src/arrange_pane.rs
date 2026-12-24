@@ -75,8 +75,6 @@ struct ArrangeState {
     choice: Choice,
     form: PhysicsForm,
     form_note: String,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type ArrangeView = Box<dyn AnyView<ArrangeState, ArrangeIntent, GenetCtx, GenetElement>>;

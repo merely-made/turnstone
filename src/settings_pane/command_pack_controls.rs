@@ -298,7 +298,7 @@ mod tests {
                 why: "its files changed".into(),
             }],
         });
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let button = |name: &str| taproot::Selector::role("button").with_attr("aria-label", name);
         for name in [
             "Unload demo-pack",

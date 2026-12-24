@@ -363,7 +363,7 @@ fn painted_settings_targets_drive_physical_edit_and_apply_at_wide_and_narrow_siz
                 .with_theme_library(root.path().join("themes.json")),
             );
         });
-        pane.sync(width as f32, height as f32);
+        pane.sync();
         let _ = pane.scene(width, height, 1.0);
         let edit = taproot::Selector::class("setting-apply")
             .with_attr("data-action", "edit-themes")

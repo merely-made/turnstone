@@ -213,7 +213,9 @@ carries all three. **The shape is borrowed, not invented:** cambium's
 this is that logic per pane rather than a second design of the same thing.
 
 Since 2026-12-23 the panes and the toolbar keep their layout through Cambium's
-`OwnedLayout`, for a change of any kind. How that works, and what it costs, is in
+`OwnedLayout`, for a change of any kind. A pane fills its tile in percent and joins the
+window's layout when it is created, so opening it or resizing the window lays it out
+once. How that works, and what it costs, is in
 [the large graphs plan](2026-12-23_large_graphs_plan.md).
 
 After: **6.9 ms with the pane open against 7.4 ms without**, and 588 of 589

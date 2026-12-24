@@ -35,7 +35,7 @@ fn linked_app(count: u128) -> (App, uuid::Uuid) {
 
 fn synced(app: &App) -> InspectorPane {
     let mut pane = InspectorPane::new();
-    pane.sync(app, app.default_graph_pane(), 420.0, 1600.0, None, None, "");
+    pane.sync(app, app.default_graph_pane(), None, None, "");
     let _ = pane.scene(420, 1600, 1.0);
     pane
 }

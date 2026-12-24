@@ -217,6 +217,7 @@ impl Shell {
         content: Option<&PaneContent>,
         rw: u32,
         rh: u32,
+        inline: Option<&crate::ui::InlineLayoutHandle>,
     ) -> Scene {
         let scale = self.app.pane_layout_scale(pane_id);
         let (pw, ph) = (rw as f32 / scale, rh as f32 / scale);
@@ -253,17 +254,26 @@ impl Shell {
         }
         let dom = self.renderers.dom.clone();
         let mount = || Some(cambium::RetainedMount::new(dom.clone()));
+        macro_rules! open {
+            ($pane:expr) => {{
+                let mut pane = $pane;
+                if let Some(layout) = inline {
+                    pane.bind_inline(layout);
+                }
+                pane
+            }};
+        }
         match content {
             Some(PaneContent::Trail | PaneContent::Comms) => {
                 let pane = self
                     .renderers
                     .trail
                     .entry(pane_id)
-                    .or_insert_with(|| crate::trail_pane::TrailPane::new_in(mount()));
+                    .or_insert_with(|| open!(crate::trail_pane::TrailPane::new_in(mount())));
                 if matches!(content, Some(PaneContent::Comms)) {
-                    pane.sync_places(&self.app, pane_id, pw, ph);
+                    pane.sync_places(&self.app, pane_id);
                 } else {
-                    pane.sync(&self.app, pw, ph);
+                    pane.sync(&self.app);
                 }
                 pane.scene(rw, rh, scale)
             },
@@ -277,7 +287,7 @@ impl Shell {
                     .renderers
                     .roster
                     .entry(pane_id)
-                    .or_insert_with(|| crate::cambium_pane::RosterGrid::new_in(mount()));
+                    .or_insert_with(|| open!(crate::cambium_pane::RosterGrid::new_in(mount())));
                 grid.sync(&self.app, pane_id, pw, ph);
                 grid.show_focus(owns_focus);
                 grid.scene(rw, rh, scale)
@@ -285,22 +295,24 @@ impl Shell {
             Some(PaneContent::Gloss(cfg)) => {
                 let providers = crate::sections::resolve(&cfg.sections);
                 let pane = self.renderers.gloss.entry(pane_id).or_insert_with(|| {
-                    crate::swatch_pane::SwatchPane::new_in(
+                    open!(crate::swatch_pane::SwatchPane::new_in(
                         mount(),
                         crate::swatch_pane::GLOSS_MINIMAP,
-                    )
+                    ))
                 });
                 pane.set_sections(providers);
                 pane.sync(&self.app, pw, ph);
-                let wants_frame = pane.wants_frame();
-                let scene = pane.scene(rw, rh, scale);
-                let scene = match self.app.section_reveal(pane_id) {
-                    Some(section) if pane.reveal_section(section) => {
+                let mut wants_frame = pane.wants_frame();
+                let mut scene = pane.scene(rw, rh, scale);
+                let section = self.app.section_reveal(pane_id);
+                match section.and_then(|section| pane.reveal_section(section)) {
+                    Some(true) => {
                         self.app.clear_section_reveal();
-                        pane.scene(rw, rh, scale)
+                        scene = pane.scene(rw, rh, scale);
                     },
-                    _ => scene,
-                };
+                    Some(false) => wants_frame = true,
+                    None => {},
+                }
                 if wants_frame {
                     self.request_redraw();
                 }
@@ -310,10 +322,10 @@ impl Shell {
                 if kind.as_str() == crate::panes::kind::RESOURCE_NEIGHBORHOOD =>
             {
                 let pane = self.renderers.gloss.entry(pane_id).or_insert_with(|| {
-                    crate::swatch_pane::SwatchPane::new_in(
+                    open!(crate::swatch_pane::SwatchPane::new_in(
                         mount(),
                         crate::swatch_pane::RESOURCE_NEIGHBORHOOD,
-                    )
+                    ))
                 });
                 let reads = pane.sync_neighborhood(
                     &self.app,
@@ -340,7 +352,7 @@ impl Shell {
                     .renderers
                     .inspector
                     .entry(pane_id)
-                    .or_insert_with(|| crate::inspector_pane::InspectorPane::new_in(mount()))
+                    .or_insert_with(|| open!(crate::inspector_pane::InspectorPane::new_in(mount())))
                     .admission();
                 let (clip_target, clip_offer, clip_status) =
                     self.research_clip_offer(pane_id, admission);
@@ -348,8 +360,6 @@ impl Shell {
                 pane.sync(
                     &self.app,
                     pane_id,
-                    pw,
-                    ph,
                     clip_target.as_deref(),
                     clip_offer,
                     &clip_status,
@@ -357,32 +367,27 @@ impl Shell {
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Workbench) => {
-                let pane = self
-                    .renderers
-                    .workbench
-                    .entry(pane_id)
-                    .or_insert_with(|| crate::workbench_pane::WorkbenchPane::new_in(mount()));
+                let pane = self.renderers.workbench.entry(pane_id).or_insert_with(|| {
+                    open!(crate::workbench_pane::WorkbenchPane::new_in(mount()))
+                });
                 pane.sync(&self.app, pane_id, rw as f32, rh as f32);
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::TRANSCRIPT =>
             {
-                let pane = self
-                    .renderers
-                    .transcript
-                    .entry(pane_id)
-                    .or_insert_with(|| crate::transcript_pane::TranscriptPane::new_in(mount()));
-                pane.sync(self.app.shell_transcript(), pw, ph);
+                let pane = self.renderers.transcript.entry(pane_id).or_insert_with(|| {
+                    open!(crate::transcript_pane::TranscriptPane::new_in(mount()))
+                });
+                pane.sync(self.app.shell_transcript());
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind)) if kind.as_str() == crate::panes::kind::ARRANGE => {
-                let pane = self
-                    .renderers
-                    .arrange
-                    .entry(pane_id)
-                    .or_insert_with(|| crate::arrange_pane::ArrangePane::new_in(mount()));
-                pane.sync_for_pane(&self.app, pane_id, pw, ph);
+                let pane =
+                    self.renderers.arrange.entry(pane_id).or_insert_with(|| {
+                        open!(crate::arrange_pane::ArrangePane::new_in(mount()))
+                    });
+                pane.sync_for_pane(&self.app, pane_id);
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
@@ -390,24 +395,23 @@ impl Shell {
             {
                 let live_settings = self.live_settings.clone();
                 let pane = self.renderers.settings.entry(pane_id).or_insert_with(|| {
-                    crate::settings_pane::SettingsPane::new_in(
+                    open!(crate::settings_pane::SettingsPane::new_in(
                         mount(),
                         self.app.data_root.clone(),
                         Some(live_settings),
-                    )
+                    ))
                 });
-                pane.sync_for_pane(&self.app, pane_id, pw, ph);
+                pane.sync_for_pane(&self.app, pane_id);
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::PUBLISHING =>
             {
                 let service = self.publish_service.clone();
-                let pane =
-                    self.renderers.publish.entry(pane_id).or_insert_with(|| {
-                        crate::publish_pane::PublishPane::new_in(mount(), service)
-                    });
-                pane.sync(pw, ph);
+                let pane = self.renderers.publish.entry(pane_id).or_insert_with(|| {
+                    open!(crate::publish_pane::PublishPane::new_in(mount(), service))
+                });
+                pane.sync();
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
@@ -419,9 +423,12 @@ impl Shell {
                     .shared_knot
                     .entry(pane_id)
                     .or_insert_with(|| {
-                        crate::share_reader_pane::SharedKnotPane::new_in(mount(), service)
+                        open!(crate::share_reader_pane::SharedKnotPane::new_in(
+                            mount(),
+                            service
+                        ))
                     });
-                pane.sync(pw, ph);
+                pane.sync();
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
@@ -433,9 +440,12 @@ impl Shell {
                     .device_receipts
                     .entry(pane_id)
                     .or_insert_with(|| {
-                        crate::device_receipts_pane::DeviceReceiptsPane::new_in(mount(), service)
+                        open!(crate::device_receipts_pane::DeviceReceiptsPane::new_in(
+                            mount(),
+                            service,
+                        ))
                     });
-                pane.sync(pw, ph);
+                pane.sync();
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Registered(kind))
@@ -446,18 +456,20 @@ impl Shell {
                     .frozen_projection
                     .entry(pane_id)
                     .or_insert_with(|| {
-                        crate::frozen_projection_pane::FrozenProjectionPane::new_in(mount())
+                        open!(crate::frozen_projection_pane::FrozenProjectionPane::new_in(
+                            mount()
+                        ))
                     });
-                pane.sync(&self.app, pw, ph);
+                pane.sync(&self.app);
                 pane.scene(rw, rh, scale)
             },
             Some(PaneContent::Overmap(cfg)) => {
                 let providers = crate::sections::resolve(&cfg.sections);
                 let pane = self.renderers.overmap.entry(pane_id).or_insert_with(|| {
-                    crate::swatch_pane::SwatchPane::new_in(
+                    open!(crate::swatch_pane::SwatchPane::new_in(
                         mount(),
                         crate::swatch_pane::OVERMAP_LINEAGE,
-                    )
+                    ))
                 });
                 pane.set_sections(providers);
                 pane.sync(&self.app, pw, ph);
@@ -477,8 +489,8 @@ impl Shell {
                     .renderers
                     .placeholder
                     .entry(pane_id)
-                    .or_insert_with(|| crate::inline_pane::InlinePane::new(dom.clone()));
-                pane.sync(label, lw, lh);
+                    .or_insert_with(|| open!(crate::inline_pane::InlinePane::new(dom.clone())));
+                pane.sync(label);
                 pane.scene(rw, rh, scale)
             },
         }

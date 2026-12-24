@@ -16,7 +16,7 @@ fn panes_share_the_same_provider_owner_and_sync_other_committed_values() {
         1.1,
         "a cached pane refreshes at its next sync"
     );
-    first.sync(640.0, 780.0);
+    first.sync();
     assert_eq!(first.settings().ui_zoom, 1.8);
     assert_eq!(second.settings().ui_zoom, 1.8);
     assert_eq!(live.owner().unwrap().data_root(), root.path().to_path_buf());

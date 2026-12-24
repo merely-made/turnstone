@@ -31,7 +31,7 @@ fn connected_pane(
     live: &LiveSettingsHandle,
 ) -> SettingsPane {
     let mut pane = SettingsPane::with_live_settings(root.to_path_buf(), Some(live.clone()));
-    pane.sync_for_pane(app, pane_id, 640.0, 780.0);
+    pane.sync_for_pane(app, pane_id);
     pane
 }
 
@@ -190,7 +190,7 @@ fn real_rows_keep_same_setting_draft_across_external_write_until_apply_conflicts
     );
     assert!(second.runner.state().provider.settings().shellbar_hidden);
 
-    first.sync(640.0, 780.0);
+    first.sync();
     let draft = first.runner.state().rows[&key].session.snapshot();
     assert!(draft.dirty, "refresh must retain the original row's draft");
     assert_eq!(draft.draft_value, SettingValue::Boolean(false));
@@ -228,7 +228,7 @@ fn conflict_use_current_discards_only_after_explicit_row_action() {
     toggle_draft_off(&mut first, &key.0);
     toggle_draft_off(&mut second, &key.0);
     apply(&mut second, &key.0);
-    first.sync(640.0, 780.0);
+    first.sync();
     apply(&mut first, &key.0);
     assert_eq!(
         first.runner.state().rows[&key].session.snapshot().phase,
@@ -264,7 +264,7 @@ fn conflict_review_does_not_retry_until_apply_my_edit_is_dispatched() {
     toggle_draft_off(&mut first, &key.0);
     toggle_draft_off(&mut second, &key.0);
     apply(&mut second, &key.0);
-    first.sync(640.0, 780.0);
+    first.sync();
     apply(&mut first, &key.0);
     assert_eq!(
         first.runner.state().rows[&key].session.snapshot().phase,

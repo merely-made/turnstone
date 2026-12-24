@@ -33,8 +33,6 @@ struct TrailState {
     sheet: Option<crate::app::sheet::Sheet>,
     draft: cambium::TextInput,
     sections: Vec<(String, Vec<TrailRow>)>,
-    viewport_w: f32,
-    viewport_h: f32,
 }
 
 type TrailView = Box<dyn AnyView<TrailState, TrailPaneAction, GenetCtx, GenetElement>>;
@@ -178,13 +176,7 @@ fn trail_pane_view(state: &TrailState) -> TrailView {
     Box::new(
         el::<_, TrailState, TrailPaneAction>("div", list)
             .attr("class", "pane")
-            .attr(
-                "style",
-                format!(
-                    "width: {}px; height: {}px;",
-                    state.viewport_w, state.viewport_h
-                ),
-            ),
+            .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 
@@ -212,8 +204,6 @@ impl TrailPane {
             sheet: None,
             draft: cambium::TextInput::new(""),
             sections: Vec::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = TrailRunner::new_at(
             dom.clone(),
@@ -297,16 +287,8 @@ impl TrailPane {
         }
     }
 
-    pub(crate) fn sync_places(
-        &mut self,
-        app: &App,
-        pane: crate::panes::PaneId,
-        pane_w: f32,
-        pane_h: f32,
-    ) {
+    pub(crate) fn sync_places(&mut self, app: &App, pane: crate::panes::PaneId) {
         self.runner.update(|state| {
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
             let sheet = app.sheet.filter(|sheet| sheet.pane == pane);
             if state.sheet != sheet {
                 state.sheet = sheet;
@@ -331,12 +313,10 @@ impl TrailPane {
         });
     }
 
-    pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self, app: &App) {
         let sections = sectioned(trail_rows(app));
         self.runner.update(|state| {
             state.sections = sections;
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 
@@ -428,8 +408,6 @@ mod tests {
                     }],
                 ),
             ];
-            state.viewport_w = 400.0;
-            state.viewport_h = 600.0;
         });
         let _ = pane.scene(400, 600, 1.0);
         pane

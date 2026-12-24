@@ -228,6 +228,8 @@ mod pointer;
 use pointer::Pointer;
 #[path = "ui/livery_snapshot.rs"]
 mod livery_snapshot;
+#[cfg(test)]
+pub(crate) use livery_snapshot::count_layouts;
 use livery_snapshot::{LiverySnapshot, Refresh};
 #[path = "ui/paint_snapshot.rs"]
 mod paint_snapshot;

@@ -2,8 +2,6 @@ use cambium::{AnyView, GenetAppRunner, GenetCtx, GenetElement};
 use genet_scripted_dom::NodeId;
 struct State {
     label: String,
-    width: u32,
-    height: u32,
 }
 type View = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
 type Runner = GenetAppRunner<State, fn(&State) -> View, View>;
@@ -14,8 +12,8 @@ fn view(state: &State) -> View {
             .attr(
                 "style",
                 format!(
-                    "width:{}px;height:{}px;padding:12px;",
-                    state.width, state.height
+                    "{}box-sizing:border-box;padding:12px;",
+                    crate::panes::WHOLE_SLOT
                 ),
             ),
     )
@@ -39,8 +37,6 @@ impl InlinePane {
             view as fn(&State) -> View,
             State {
                 label: String::new(),
-                width: 1,
-                height: 1,
             },
         );
         Self {
@@ -50,12 +46,8 @@ impl InlinePane {
             runner,
         }
     }
-    pub fn sync(&mut self, label: String, width: u32, height: u32) {
-        self.runner.update(|s| {
-            s.label = label;
-            s.width = width;
-            s.height = height;
-        });
+    pub fn sync(&mut self, label: String) {
+        self.runner.update(|s| s.label = label);
     }
     pub(crate) fn scene(&mut self, width: u32, height: u32, scale: f32) -> netrender::Scene {
         self.layout.set_scale(scale);

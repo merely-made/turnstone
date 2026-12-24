@@ -208,12 +208,6 @@ pub fn view<B: 'static, A: cambium::Action + 'static>(
     Box::new(
         el::<_, RosterState<B>, A>("div", (binding, strip, body))
             .attr("class", "pane roster-pane")
-            .attr(
-                "style",
-                format!(
-                    "width: {}px; height: {}px;",
-                    state.viewport_w, state.viewport_h
-                ),
-            ),
+            .attr("style", super::WHOLE_SLOT),
     )
 }

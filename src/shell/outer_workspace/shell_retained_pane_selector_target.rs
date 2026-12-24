@@ -253,6 +253,7 @@ impl Shell {
                 content.as_ref(),
                 surface.rect.w.round().max(1.0) as u32,
                 surface.rect.h.round().max(1.0) as u32,
+                Some(&layout),
             );
             self.renderers.bind_inline(pane, &layout);
         }

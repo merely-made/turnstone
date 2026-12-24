@@ -131,12 +131,6 @@ pub(super) fn arrange_view(state: &ArrangeState) -> ArrangeView {
             ),
         )
         .attr("class", "pane arrange-pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }

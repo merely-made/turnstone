@@ -69,6 +69,10 @@ mod native_aperture_tests;
 #[path = "outer_frame/prepare_work_tests.rs"]
 mod prepare_work_tests;
 
+#[cfg(test)]
+#[path = "outer_frame/inline_pane_tests.rs"]
+mod inline_pane_tests;
+
 #[path = "outer_frame/impl_default_for_outer_frame.rs"]
 mod impl_default_for_outer_frame;
 #[path = "outer_frame/impl_drop_for_outer_frame.rs"]

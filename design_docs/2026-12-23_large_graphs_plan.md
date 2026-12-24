@@ -105,6 +105,11 @@ other its toolbar. Each keeps one layout for as long as the window is open
   one Cambium's own hosts use. A change styles the elements its rules can reach and
   lays out the boxes that it moved. A new window size lays everything out, and a
   new stylesheet styles everything.
+- A pane belongs to the window's layout from the moment it is created
+  (`pane_scene_by_kind`), and fills its tile with `width:100%;height:100%`
+  (`panes::WHOLE_SLOT`). So a pane that opens, and a window that changes size, are
+  laid out once. The Roster's columns and the Overview's picture are still sized in
+  pixels, which takes a second, smaller pass.
 - `Changes` (`src/ui/changes.rs`) collects what a document changed since the layout
   last looked, leaving out what belongs to another window. A document has one log
   for all its windows and empties it once a frame. A layout that missed a part of
@@ -257,7 +262,9 @@ its time and length.
 1,000 pages: the map alone, the address bar, Roster, Inspect, Overview, Settings,
 Arrange, Memory, Tabs, Search, and three panes together. Each opens, rests, is
 used and closes. `scripts/report_pane_layout.py <scenario> <log>` turns the log
-into a table with one row for each action. It needs the log of a run with
+into a table with one row for each action: how often it laid out, the style and
+layout time of the whole step, and how long the interface thread worked on the
+step's middle and longest frame. It needs the log of a run with
 `RUST_LOG=turnstone::layout=debug,turnstone::shell::render=debug,turnstone::selfdrive=debug`.
 
 ## Findings
@@ -330,6 +337,13 @@ into a table with one row for each action. It needs the log of a run with
     hover style reached an element only when the pointer was on the element itself,
     and not on the text inside it (fixed in `ef962e15`).
 
+15. **2026-12-23.** A pane that opened was laid out twice: by itself first, with a
+    text system that read the system's fonts again, and then in the window. Every new
+    size was laid out twice as well, because a pane wrote its tile's size into its own
+    root after the window had been laid out. Now the frame that opens Settings takes
+    92 ms to prepare where it took 158, Arrange 156 where it took 227, and Inspect 61
+    where it took 118.
+
 ## Open
 
 - **For Mark:** every save writes the whole graph file again, 17 MB for 10,000
@@ -342,10 +356,14 @@ into a table with one row for each action. It needs the log of a run with
   away. Mark has not ruled on either. Each goes back with one change: the default of
   `gpu_map` in Mere's `ApplicationSettings`, and a revert of Seiche `e63d3ed`.
 - Some steps still lay out for longer than two frames at 1,000 pages: opening
-  Settings (91 ms), Arrange (177) or three panes at once (254), the Roster's other
-  tabs (34 to 44) and its divider (55). Styling a new element takes about 0.1 ms on
-  T-PC, a new size lays everything out, and a pane that opens is laid out 4 or 5
-  times.
+  Settings (51 ms), Arrange (111) or three panes at once (164), the Roster's other
+  tabs (29 to 33) and its divider (40), and a new window size with three panes open
+  (65). Styling a new element takes about 0.1 ms on T-PC. Livery works out each
+  element's style twice, and a new size styles everything again, also when no rule
+  asks for the size.
+- The first frame that shows the Overview takes 0.1 to 0.4 seconds in all, most of
+  it while the window's picture is drawn (`shared_composition`), not while it is laid
+  out. The frames after it are ordinary. The cause has not been looked for.
 - Once a screen reader listens, the accessibility tree is built in every frame
   again. It could rest while its inputs are unchanged.
 - The keyboard cannot reach the toolbar's buttons. `F6` is set aside for "Next
@@ -389,3 +407,6 @@ into a table with one row for each action. It needs the log of a run with
   shows the control that has the keyboard's focus. The library tests pass on macOS
   (1,831, with 15 ignored), each kept layout compared with a fresh one, on Cambium
   `ef962e15` and Genet `a24a99b1`.
+- 2026-12-23: A pane that opens, and a window that changes size, are laid out once
+  (Finding 15). The library tests pass on macOS (1,844, with 15 ignored) on Cambium
+  `2eab57ce` and Genet `a24a99b1`.

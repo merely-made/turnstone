@@ -516,12 +516,6 @@ pub(super) fn inspector_pane_view(state: &InspectorState) -> InspectorView {
             ),
         )
         .attr("class", "pane cambium-shell-panel")
-        .attr(
-            "style",
-            format!(
-                "width:{}px;height:{}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }

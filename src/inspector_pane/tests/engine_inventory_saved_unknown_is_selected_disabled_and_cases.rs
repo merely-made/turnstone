@@ -11,15 +11,7 @@ fn engine_inventory_saved_unknown_is_selected_disabled_and_refuses_click() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        2000.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -80,15 +72,7 @@ fn engine_inventory_human_label_keeps_engine_id_scenario_target() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        2000.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -147,7 +131,7 @@ fn narrow_inspector_probe_selects_registered_scry_for_followed_b_after_a() {
                 detail: "Windows Scry is built; construction occurs on selection".into(),
             };
             app.browser.entry(a).viewer_override = Some("scrying.web".into());
-            pane.sync(&app, inspector, 256.0, 570.0, None, None, "unconfigured");
+            pane.sync(&app, inspector, None, None, "unconfigured");
             pane.runner.update(|state| {
                 state.viewer_expanded = true;
                 state.research_expanded = true;
@@ -175,7 +159,7 @@ fn narrow_inspector_probe_selects_registered_scry_for_followed_b_after_a() {
                 capabilities: crate::content::DocumentCapabilityFacts::default(),
             }),
         );
-        pane.sync(&app, inspector, 251.0, 570.0, None, None, "unconfigured");
+        pane.sync(&app, inspector, None, None, "unconfigured");
         pane.runner.update(|state| {
             state.viewer_expanded = true;
             state.research_expanded = true;
@@ -250,7 +234,7 @@ fn narrow_inspector_probe_selects_registered_scry_for_followed_b_after_a() {
         );
         let (scroll_x, scroll_y) = pane.scroll.offset();
         pane.scroll_by(-scroll_x, -scroll_y);
-        pane.sync(&app, inspector, 251.0, 100.0, None, None, "unconfigured");
+        pane.sync(&app, inspector, None, None, "unconfigured");
         pane.runner.update(|state| {
             state.viewer_expanded = true;
             state.research_expanded = true;
@@ -292,15 +276,7 @@ fn engine_inventory_resync_discards_focus_request_when_rows_change() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        2000.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -315,15 +291,7 @@ fn engine_inventory_resync_discards_focus_request_when_rows_change() {
         .availability = crate::content::EngineAvailability::OnDemand {
         detail: "runtime was configured after the earlier inventory".into(),
     };
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        2000.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -400,7 +368,7 @@ fn source_binding_disclosure_is_hit_testable_at_narrow_width_and_emits_exact_pin
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(&app, owner, 251.0, 600.0, None, None, "unconfigured");
+    pane.sync(&app, owner, None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -434,7 +402,7 @@ fn source_binding_disclosure_is_hit_testable_at_narrow_width_and_emits_exact_pin
         }
     ));
     app.update(Action::SetPaneBinding(*intent));
-    pane.sync(&app, owner, 251.0, 600.0, None, None, "unconfigured");
+    pane.sync(&app, owner, None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -447,15 +415,7 @@ fn inspector_starts_with_a_compact_viewer_and_one_capability_table() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("https://example.test/quiet".into()));
     let mut pane = InspectorPane::new();
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.,
-        600.,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     let _ = pane.scene(400, 600, 1.0);
     assert!(!pane.runner.state().viewer_expanded);
     assert!(!pane.runner.state().research_expanded);
@@ -524,15 +484,7 @@ fn live_shared_report_reaches_the_inspector_and_dies_with_the_receiver() {
     assert!(rows.contains(&"Zoom: partial: effective zoom read-back".into()));
     assert!(rows.contains(&"Ime: unavailable: not wired by this binding".into()));
     let mut pane = InspectorPane::new();
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.,
-        600.,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     assert!(
         content_lines(&pane)
             .iter()

@@ -288,7 +288,7 @@ fn installed_trace_links_owner_input_flush_mutation_livery_and_submitted_frame()
         let mut cursor = observations.cursor();
         let directory = tempfile::tempdir().unwrap();
         let mut pane = SettingsPane::new(directory.path().to_path_buf());
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let _initial_scene = pane.scene(640, 780, 1.0);
         let startup = observations.read(&mut cursor, MAX_TEST_RECORDS).unwrap();
         let mut records = trace_records(&startup);
@@ -303,7 +303,7 @@ fn installed_trace_links_owner_input_flush_mutation_livery_and_submitted_frame()
             pane.settings().shellbar_hidden,
             "actual Apply persists the toggle"
         );
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let _scene = pane.scene(640, 780, 1.0);
         frame.submitted(1);
         drop(frame);
@@ -478,7 +478,7 @@ fn unrelated_behavior_revision_skips_the_unchanged_shell_row() {
         let mut cursor = observations.cursor();
         let directory = tempfile::tempdir().unwrap();
         let mut pane = SettingsPane::new(directory.path().to_path_buf());
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let _initial_scene = pane.scene(640, 780, 1.0);
         let startup = observations.read(&mut cursor, MAX_TEST_RECORDS).unwrap();
         let _ = trace_records(&startup);
@@ -490,7 +490,7 @@ fn unrelated_behavior_revision_skips_the_unchanged_shell_row() {
         pane.runner.update(|state| {
             apply_value(state, "behaviors.cascade_budget", SettingValue::Number(9.0));
         });
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let _scene = pane.scene(640, 780, 1.0);
         frame.submitted(2);
         drop(frame);
@@ -535,7 +535,7 @@ fn disconnected_trace_sink_does_not_change_an_actual_apply_result() {
     tracing::subscriber::with_default(subscriber, || {
         let directory = tempfile::tempdir().unwrap();
         let mut pane = SettingsPane::new(directory.path().to_path_buf());
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let _scene = pane.scene(640, 780, 1.0);
         dispatch(&mut pane, "toggle", "chrome.shellbar.visible");
         dispatch(&mut pane, "setting-apply", "chrome.shellbar.visible");

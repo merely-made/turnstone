@@ -15,8 +15,6 @@ fn synced_sections_reach_the_dom() {
         state.clip_target = Some("file:///notes/field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.clip_status = "ready".into();
-        state.viewport_w = 400.0;
-        state.viewport_h = 600.0;
     });
     let dom = pane.dom.borrow();
     let rows = dom.all_with_class(dom.document(), "detail-row");
@@ -41,8 +39,6 @@ fn clip_button_bubbles_a_typed_inspector_intent() {
     pane.runner.update(|state| {
         state.clip_target = Some("file:///notes/field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
-        state.viewport_w = 400.0;
-        state.viewport_h = 600.0;
     });
     pane.runner.update(|state| {
         state.viewer_expanded = true;
@@ -82,8 +78,6 @@ fn probe_resolved_clip_button_reaches_the_pane_at_receipt_size() {
         state.clip_target = Some("clip_target_receipt.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
         state.clip_status = "ready".into();
-        state.viewport_w = 509.0;
-        state.viewport_h = 576.0;
     });
     pane.runner.update(|state| {
         state.viewer_expanded = true;
@@ -121,15 +115,7 @@ fn picking_a_viewer_reports_the_intent_and_mirrors_back() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -160,15 +146,7 @@ fn picking_a_viewer_reports_the_intent_and_mirrors_back() {
         member,
         viewer: Some("genet.livery".to_string()),
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -240,15 +218,7 @@ fn focused_document_capabilities_sit_beside_the_viewer_picker() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -290,15 +260,7 @@ fn the_requested_page_zoom_is_mirrored_beside_the_capability() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -310,15 +272,7 @@ fn the_requested_page_zoom_is_mirrored_beside_the_capability() {
     );
 
     app.update(Action::PageZoomOut { member: node });
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -340,15 +294,7 @@ fn the_requested_page_zoom_is_mirrored_beside_the_capability() {
             max: 5.0,
         },
     );
-    pane.sync(
-        &app,
-        app.default_graph_pane(),
-        400.0,
-        600.0,
-        None,
-        None,
-        "unconfigured",
-    );
+    pane.sync(&app, app.default_graph_pane(), None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -381,7 +327,7 @@ fn viewer_controls_write_the_followed_member_instead_of_the_runtime_cursor() {
         state.viewer_expanded = true;
         state.research_expanded = true;
     });
-    pane.sync(&app, id, 400.0, 600.0, None, None, "unconfigured");
+    pane.sync(&app, id, None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -432,7 +378,7 @@ fn viewer_controls_write_the_followed_member_instead_of_the_runtime_cursor() {
             .and_then(|state| state.viewer_override.as_deref())
             .is_none()
     );
-    pane.sync(&app, id, 400.0, 600.0, None, None, "unconfigured");
+    pane.sync(&app, id, None, None, "unconfigured");
     pane.runner.update(|state| {
         state.viewer_expanded = true;
         state.research_expanded = true;
@@ -488,8 +434,6 @@ fn long_inspector_value_wraps_and_later_controls_remain_reachable() {
         state.research_expanded = true;
         state.clip_target = Some("field.djot".into());
         state.clip_offer = Some(uuid::Uuid::nil());
-        state.viewport_w = 400.0;
-        state.viewport_h = 300.0;
     });
     pane.scene(400, 300, 1.0);
     {
@@ -544,8 +488,6 @@ fn empty_secondary_rows_collapse_behind_show_empty_fields_toggle() {
                 ("Mime hint".into(), "none".into()),
             ],
         }];
-        state.viewport_w = 400.0;
-        state.viewport_h = 600.0;
     });
     pane.scene(400, 600, 1.0);
     assert_eq!(

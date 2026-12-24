@@ -261,7 +261,7 @@ impl Shell {
                         continue;
                     }
                     let content = self.pane_content(id);
-                    let scene = self.pane_scene_by_kind(id, content.as_ref(), rw, rh);
+                    let scene = self.pane_scene_by_kind(id, content.as_ref(), rw, rh, None);
                     (scene, wgpu::Color::TRANSPARENT)
                 },
                 crate::surface::SurfaceKind::Frame | crate::surface::SurfaceKind::FloatFrame(_) => {

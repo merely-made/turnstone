@@ -165,7 +165,7 @@ mod tests {
             .unwrap()
             .capability;
         live.publish_pack_settings(settings);
-        pane.sync(640.0, 780.0);
+        pane.sync();
 
         let node = taproot::matching_estimated_fixture(&*pane.dom_ref(), &session_markdown)[0];
         pane.runner.set_focus(Some(node));
@@ -198,7 +198,7 @@ mod tests {
             pack.edit(edit).unwrap();
         }
         live.publish_pack_settings(pack.settings());
-        pane.sync(640.0, 780.0);
+        pane.sync();
         let pressed = |name| {
             !taproot::matching_estimated_fixture(
                 &*pane.dom_ref(),

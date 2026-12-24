@@ -54,7 +54,7 @@ fn followed_rename_empty_title_is_sized_focusable_and_submits_text() {
     assert_eq!(followed_source, source);
 
     let mut pane = InspectorPane::new();
-    pane.sync(&app, inspector, 480.0, 720.0, None, None, "unconfigured");
+    pane.sync(&app, inspector, None, None, "unconfigured");
     pane.scene(480, 720, 1.0);
     let offer = taproot::Selector::role("button")
         .with_attr("data-inspector-action-offer", "rename")

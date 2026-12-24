@@ -95,7 +95,7 @@ fn real_row_move_collapse_and_reveal_preserve_control_session_and_external_confl
     let external_key = shellbar_row_key(&external);
     toggle_draft_off(&mut external, &external_key.0);
     apply(&mut external, &external_key.0);
-    pane.sync(640.0, 780.0);
+    pane.sync();
     assert!(
         !pane
             .runner
@@ -252,7 +252,7 @@ fn destination_first_whole_pane_move_preserves_live_row_and_applies_once() {
     assert_eq!(dom.borrow().parent(mount.node()), Some(destination));
     host_a.update(|state| state.attached = false);
     dom.borrow_mut().collect([]);
-    pane.sync(640.0, 780.0);
+    pane.sync();
 
     assert_eq!(dom.borrow().parent(mount.node()), Some(destination));
     assert_eq!(instance_root(&pane, &key.0), row);
@@ -308,7 +308,7 @@ fn failed_save_echo_is_adopted_and_arrangement_remains_retryable() {
 
     pane.arrangement_saved(request, Err("injected frame write failure".into()));
     assert!(pane.runner.state().editor.unsaved);
-    pane.sync_for_pane(&app, pane_id, 640.0, 780.0);
+    pane.sync_for_pane(&app, pane_id);
 
     assert_eq!(pane.runner.state().pending_record, None);
     assert_eq!(pane.runner.state().loaded_record, Some(captured.clone()));
@@ -355,7 +355,7 @@ fn successful_save_ack_then_sync_keeps_newer_local_group_edit_unsaved() {
     click_action(&mut pane, "add-group", "");
     let newer = pane.current_record().unwrap();
     assert_ne!(newer, saved);
-    pane.sync_for_pane(&app, pane_id, 640.0, 780.0);
+    pane.sync_for_pane(&app, pane_id);
 
     assert_eq!(pane.runner.state().loaded_record, Some(saved.clone()));
     assert_eq!(pane.runner.state().saved_record, Some(saved));
@@ -435,7 +435,7 @@ fn adjusting_a_reviewed_draft_still_requires_and_admits_the_explicit_retry() {
     toggle_draft_off(&mut first, &key.0);
     toggle_draft_off(&mut second, &key.0);
     apply(&mut second, &key.0);
-    first.sync(640.0, 780.0);
+    first.sync();
     apply(&mut first, &key.0);
     let review = control(&first, "setting-review-mine", &key.0);
     click_node(&mut first, review);

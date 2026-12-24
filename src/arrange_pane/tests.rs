@@ -274,7 +274,7 @@ fn minimum_changes_route_from_arrange_to_profile_storage_without_editing_the_lay
     app.project
         .load_pane_minimums(Ok(Some(r#"{"turnstone.graph":"373x139"}"#.into())));
     let mut pane = ArrangePane::new();
-    pane.sync(&app, 320.0, 700.0);
+    pane.sync(&app);
     let click = |pane: &mut ArrangePane, label: &str| {
         let selector = taproot::Selector::class("setting-apply").containing(label);
         let node = taproot::matching_estimated_fixture(&*pane.dom.borrow(), &selector)[0];

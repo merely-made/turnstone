@@ -64,13 +64,7 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
             ),
         )
         .attr("class", "pane settings-pane")
-        .attr(
-            "style",
-            format!(
-                "width: {}px; height: {}px;",
-                state.viewport_w, state.viewport_h
-            ),
-        ),
+        .attr("style", crate::panes::WHOLE_SLOT),
     )
 }
 

@@ -307,6 +307,32 @@ The accessibility tree took 3.3 to 8.5 ms a frame before and nothing after, beca
 nothing read it. The paint list took 0.6 to 1.0 ms a frame in both. Moving the
 pointer laid nothing out in either.
 
+### Panes laid out once
+
+- The same script, map, machine and window. "Before" is `847faf39`, "after" the same
+  with panes that join the window's layout when they are created and fill their tiles
+  in percent.
+- Four runs of each, in turns, load 2 to 14. Every run ended with `RESULT ok`. The
+  numbers are from the fastest of the four, in milliseconds.
+- "Slowest frame" is all of the work the interface thread did for the longest frame of
+  the step. The columns before it count style and layout only, for the whole step.
+
+| Pane | Step | Layouts, before | After | Style and layout, before | After | Slowest frame, before | After |
+|---|---|---|---|---|---|---|---|
+| Roster | open | 5 | 4 | 52.3 | 36.6 | 111 | 64 |
+| Roster | move the divider | 2 | 2 | 43.0 | 40.1 | 54 | 56 |
+| Inspect | open | 4 | 3 | 40.3 | 26.8 | 118 | 61 |
+| Settings | open | 4 | 3 | 75.6 | 51.4 | 158 | 92 |
+| Arrange | open | 4 | 3 | 147.6 | 111.2 | 227 | 156 |
+| Memory | open | 4 | 3 | 12.0 | 11.8 | 57 | 35 |
+| Three together | open | 13 | 10 | 225.5 | 163.5 | 144 | 81 |
+| Three together | resize the window | 3 | 2 | 73.6 | 65.0 | 69 | 53 |
+
+The other steps have as many layouts as before and differ by no more than the runs
+do among themselves. `src/outer_frame/inline_pane_tests.rs` opens twelve kinds of
+pane and resizes each one twice, counts the layouts, and checks that the pane covers
+its tile.
+
 ### What is under the pointer
 
 - One question to a pane, old search against new. Release build on the M4 iMac, load

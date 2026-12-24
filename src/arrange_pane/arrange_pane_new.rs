@@ -25,8 +25,6 @@ impl ArrangePane {
             },
             form: PhysicsForm::default(),
             form_note: String::new(),
-            viewport_w: 0.0,
-            viewport_h: 0.0,
         };
         let runner = ArrangeRunner::new_at(
             dom.clone(),
@@ -108,25 +106,15 @@ impl ArrangePane {
     }
 
     #[cfg(test)]
-    pub fn sync(&mut self, app: &App, pane_w: f32, pane_h: f32) {
-        self.sync_choice(Choice::of(app), pane_w, pane_h);
+    pub fn sync(&mut self, app: &App) {
+        self.sync_choice(Choice::of(app));
     }
 
-    pub(crate) fn sync_for_pane(
-        &mut self,
-        app: &App,
-        pane: crate::panes::PaneId,
-        pane_w: f32,
-        pane_h: f32,
-    ) {
-        self.sync_choice(
-            Choice::for_graph(app, app.graph_for_pane(pane)),
-            pane_w,
-            pane_h,
-        );
+    pub(crate) fn sync_for_pane(&mut self, app: &App, pane: crate::panes::PaneId) {
+        self.sync_choice(Choice::for_graph(app, app.graph_for_pane(pane)));
     }
 
-    pub(super) fn sync_choice(&mut self, choice: Choice, pane_w: f32, pane_h: f32) {
+    pub(super) fn sync_choice(&mut self, choice: Choice) {
         let state = self.runner.state();
         let mut form = state.form.clone();
         if !state.choice.readback.same_composition(&choice.readback) {
@@ -137,9 +125,7 @@ impl ArrangePane {
         form.follow_physics(&choice.readback);
         let reuse = std::env::var_os("TURNSTONE_PROFILE_BYPASS_FRAME_PREP").is_none()
             && state.choice == choice
-            && state.form == form
-            && state.viewport_w == pane_w
-            && state.viewport_h == pane_h;
+            && state.form == form;
         tracing::debug!(target: "turnstone::shell::render", arrange_reused = u8::from(reuse),
             "native arrange prep");
         if reuse {
@@ -148,8 +134,6 @@ impl ArrangePane {
         self.runner.update(|state| {
             state.form = form;
             state.choice = choice;
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
         });
     }
 

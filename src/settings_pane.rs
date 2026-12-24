@@ -318,11 +318,9 @@ impl SettingsPane {
             self.layout.bind_inline(layout, mount);
         }
     }
-    pub fn sync(&mut self, pane_w: f32, pane_h: f32) {
+    pub fn sync(&mut self) {
         self.flush_editor_commands();
         self.runner.update(|state| {
-            state.viewport_w = pane_w;
-            state.viewport_h = pane_h;
             commands::refresh_settings(state);
         });
         self.include_reactive_mutations();
