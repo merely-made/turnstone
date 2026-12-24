@@ -45,7 +45,7 @@ export async function people({ binary, djinn, custodian, pagePath, outPath }) {
     throw new Error(`timed out waiting for ${what}`);
   };
 
-  async function startIdentity(person = "", { grants = [], graphs = false } = {}) {
+  async function startIdentity(person = "", { grants = [], graphs = false, reticulum } = {}) {
     const root = join(outPath, `identity${person}`);
     const env = {};
     for (const name of ["SystemRoot", "SystemDrive", "windir", "PATH", "ComSpec", "NUMBER_OF_PROCESSORS"]) {
@@ -105,6 +105,7 @@ export async function people({ binary, djinn, custodian, pagePath, outPath }) {
       return keys.out.includes("\n") && JSON.parse(keys.out.split("\n")[0]);
     });
     writeFileSync(join(root, "local", "Graphshell", "settings", "clipper.json"), JSON.stringify({ applications, device_label: `Bench${person}`,
+      ...(reticulum && { reticulum_address: reticulum }),
       ...(graphs && { reservoir: { enabled: true, persona: owner } }) }));
     const events = join(root, "events.jsonl");
     const resident = start(djinn, ["--dir", join(root, "vault"), "--profile", "clipper",
