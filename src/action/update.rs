@@ -173,6 +173,9 @@ pub enum Update {
     BinListed {
         records: Vec<RemovedRecord>,
     },
+    BinReady {
+        directory: std::path::PathBuf,
+    },
     BinFailed {
         error: String,
     },

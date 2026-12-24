@@ -6,6 +6,7 @@ use mere_records::keyed::{Merging, Records};
 
 use serde::Deserialize;
 
+use crate::beside::Beside;
 use crate::records::{SESSION, Session};
 use crate::{Browsing, VOCABULARY, shared_part, validate};
 
@@ -85,18 +86,18 @@ pub fn about(graph: &Graph) -> Result<Option<Session>, String> {
 pub fn outgoing(
     graph: &Graph,
     accepted: Option<&Graph>,
-    mut session: Session,
+    beside: impl Into<Beside>,
 ) -> Result<Graph, String> {
+    let mut beside = beside.into();
     let mut shared = shared_part(graph)?;
     let mut records =
         accepted.map_or_else(|| Ok(Records::default()), |held| VOCABULARY.read(held))?;
     if let Some(held) = accepted.map(about).transpose()?.flatten()
-        && held.name == session.name
+        && held.name == beside.session.name
     {
-        session.changed_at_ms = held.changed_at_ms;
+        beside.session.changed_at_ms = held.changed_at_ms;
     }
-    let body = serde_json::to_value(session).map_err(|error| error.to_string())?;
-    records.0.insert(SESSION.into(), body);
+    beside.onto(&mut records)?;
     VOCABULARY.write(&mut shared, &records)?;
     Ok(shared)
 }

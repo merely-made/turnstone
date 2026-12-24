@@ -1,17 +1,23 @@
-use browsing::records::Session;
+use browsing::beside::{Beside, Bin, with_kept, without_bin};
+use browsing::records::{Kept, Session};
 use browsing::{Side, incoming, outgoing, settle};
 use domain_store::SessionDomain;
 use kernel::graph::difference::difference;
 use kernel::graph::{Graph, replay_captured_deltas_onto};
 use pandect::SessionId;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
+mod bin;
+mod clips;
 mod copies;
 mod sender;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use bin::{BinChange, changed as bin_changed, held as held_bin};
+pub(crate) use clips::Domain;
 pub(crate) use copies::SharedCopies;
 pub(crate) use sender::{Command, LOOK_EVERY, Report, Sender};
 
@@ -30,6 +36,30 @@ pub(crate) struct Outgoing {
     pub(crate) local: SessionId,
     pub(crate) graph: Arc<Graph>,
     pub(crate) session: Session,
+    pub(crate) bin: Option<Bin>,
+    pub(crate) clips: BTreeMap<String, Kept>,
+}
+
+impl Outgoing {
+    fn over(&self, accepted: Option<&Graph>) -> Result<Graph, String> {
+        let beside = Beside {
+            session: self.session.clone(),
+            bin: self.bin.clone(),
+            clips: self.clips.clone(),
+        };
+        outgoing(&self.graph, accepted, beside)
+    }
+
+    fn is_even(&self, sent: &Graph, now: &Graph) -> Result<bool, String> {
+        if difference(sent, now).edits.is_empty() {
+            return Ok(true);
+        }
+        let blind = self.bin.is_none();
+        Ok(blind
+            && difference(&without_bin(sent)?, &without_bin(now)?)
+                .edits
+                .is_empty())
+    }
 }
 
 pub(crate) fn exchange(
@@ -42,13 +72,13 @@ pub(crate) fn exchange(
         return Ok(Exchange::Local);
     };
     let Some((shared, accepted)) = copy.held.take() else {
-        let sent = outgoing(&out.graph, None, out.session.clone())?;
+        let sent = out.over(None)?;
         browsing::validate(&sent)?;
         copy.held = Some(domain.begin(edits_to(&Graph::new(), &sent)?)?);
         copies.save(out.local, &copy)?;
         return Ok(Exchange::Even);
     };
-    let sent = outgoing(&out.graph, Some(&accepted), out.session.clone())?;
+    let sent = out.over(Some(&accepted))?;
     let listed = domain.sessions()?;
     let known = listed.iter().find(|listed| listed.id == shared);
     if known.is_none_or(|known| known.trashed) {
@@ -73,8 +103,9 @@ pub(crate) fn exchange(
         return Ok(Exchange::Differs(asked));
     }
     let now = saved?;
-    let even = difference(&sent, &now).edits.is_empty();
-    copy.held = Some((shared, if even { now.clone() } else { sent.clone() }));
+    let sent = with_kept(&sent, &now)?;
+    let even = out.is_even(&sent, &now)?;
+    copy.held = Some((shared, sent.clone()));
     copies.save(out.local, &copy)?;
     Ok(match even {
         true => Exchange::Even,
@@ -97,7 +128,9 @@ impl Folders {
     }
 
     fn trashed(&self, id: SessionId) -> bool {
-        let trash = self.sessions.join(crate::session::manifest_store::TRASH_DIR);
+        let trash = self
+            .sessions
+            .join(crate::session::manifest_store::TRASH_DIR);
         self.manifest(&trash, id)
     }
 

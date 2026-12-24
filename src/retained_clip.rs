@@ -53,6 +53,7 @@ fn read_store(
 }
 #[cfg(test)]
 mod custody_tests;
+mod devices;
 mod export;
 #[cfg(test)]
 mod owner_overlap_tests;

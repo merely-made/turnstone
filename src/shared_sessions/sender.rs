@@ -1,8 +1,13 @@
-use super::{Exchange, Folders, Found, Outgoing, SharedCopies, exchange, reconcile};
+use super::clips::{fetch_clip, shown_clips, store_clip};
+use super::{Domain, Exchange, Folders, Found, Outgoing, SharedCopies, exchange, reconcile};
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
 use browsing::Side;
-use domain_store::{Seen, SessionDomain};
+use browsing::beside::clips;
+use browsing::records::Kept;
+use domain_store::Seen;
+use eidetic::ManifestId;
 use pandect::SessionId;
+use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
@@ -12,16 +17,25 @@ pub(crate) const LOOK_EVERY: Duration = Duration::from_secs(3);
 pub(crate) enum Command {
     Send(Outgoing),
     Choose(SessionId, Side),
+    KeepClip {
+        local: SessionId,
+        id: ManifestId,
+        packed: Vec<u8>,
+        now_ms: u64,
+    },
+    FetchClip(SessionId, ManifestId),
     Look,
 }
 
 pub(crate) enum Report {
     Exchanged(SessionId, Exchange),
     Found(Vec<Found>),
+    ClipsWanted(SessionId, Vec<ManifestId>),
+    ClipFetched(ManifestId, Result<Vec<u8>, String>),
     Waiting(String),
 }
 
-pub(crate) type Open = Box<dyn FnMut() -> Result<Box<dyn SessionDomain>, String> + Send>;
+pub(crate) type Open = Box<dyn FnMut() -> Result<Box<dyn Domain>, String> + Send>;
 
 pub(crate) struct Sender {
     pub(crate) commands: ActorHandle<Command>,
@@ -30,7 +44,7 @@ pub(crate) struct Sender {
 
 struct Work {
     open: Open,
-    domain: Option<Box<dyn SessionDomain>>,
+    domain: Option<Box<dyn Domain>>,
     copies: SharedCopies,
     folders: Folders,
     latest: Option<Outgoing>,
@@ -38,6 +52,10 @@ struct Work {
     seen: Option<Seen>,
     fresh: bool,
     problem: Option<String>,
+    packed: Vec<(SessionId, ManifestId, Vec<u8>, u64)>,
+    kept: BTreeMap<SessionId, BTreeMap<String, Kept>>,
+    asked: HashSet<(SessionId, ManifestId)>,
+    fetches: Vec<(SessionId, ManifestId)>,
 }
 
 impl Sender {
@@ -54,6 +72,10 @@ impl Sender {
             seen: None,
             fresh: true,
             problem: None,
+            packed: Vec::new(),
+            kept: BTreeMap::new(),
+            asked: HashSet::new(),
+            fetches: Vec::new(),
         };
         let (commands, reports) = spawn_named("shared-sessions", wake, move |asks, out| {
             work.run(asks, every, out)
@@ -73,6 +95,7 @@ impl Work {
                 Err(RecvTimeoutError::Timeout) => {},
                 Err(RecvTimeoutError::Disconnected) => return,
             }
+            self.fetch(&out);
             match self.turn(&out) {
                 Ok(()) => self.problem = None,
                 Err(reason) => {
@@ -104,14 +127,73 @@ impl Work {
                     self.choice = Some(side);
                 }
             },
+            Command::KeepClip {
+                local,
+                id,
+                packed,
+                now_ms,
+            } => self.packed.push((local, id, packed, now_ms)),
+            Command::FetchClip(local, id) => self.fetches.push((local, id)),
             Command::Look => {},
         }
     }
 
-    fn turn(&mut self, out: &Emitter<Report>) -> Result<(), String> {
+    fn open(&mut self) -> Result<&dyn Domain, String> {
         if self.domain.is_none() {
             self.domain = Some((self.open)()?);
         }
+        let domain = self.domain.as_deref();
+        domain.ok_or_else(|| "the shared store is not open".into())
+    }
+
+    fn fetch(&mut self, out: &Emitter<Report>) {
+        for (local, id) in std::mem::take(&mut self.fetches) {
+            let copies = self.copies.clone();
+            let fetched = self
+                .open()
+                .and_then(|domain| fetch_clip(domain, &copies, local, id));
+            out.emit(Report::ClipFetched(id, fetched));
+        }
+    }
+
+    fn store_packed(&mut self, out: &Emitter<Report>) {
+        for (local, id, packed, now_ms) in std::mem::take(&mut self.packed) {
+            let stored = self
+                .open()
+                .and_then(|domain| store_clip(domain, packed, now_ms));
+            match stored {
+                Ok(kept) => {
+                    let clips = self.kept.entry(local).or_default();
+                    clips.insert(id.0.to_hex(), kept);
+                    self.fresh = true;
+                },
+                Err(reason) => {
+                    self.asked.remove(&(local, id));
+                    out.emit(Report::Waiting(format!("a clip was not shared: {reason}")));
+                },
+            }
+        }
+    }
+
+    fn want_clips(&mut self, latest: &Outgoing, out: &Emitter<Report>) -> Result<(), String> {
+        let Some((_, held)) = self.copies.load(latest.local)?.and_then(|copy| copy.held) else {
+            return Ok(());
+        };
+        let known = clips(&held)?;
+        let wanted: Vec<_> = shown_clips(&latest.graph)
+            .into_iter()
+            .filter(|id| !known.contains_key(&id.0.to_hex()))
+            .filter(|id| self.asked.insert((latest.local, *id)))
+            .collect();
+        if !wanted.is_empty() {
+            out.emit(Report::ClipsWanted(latest.local, wanted));
+        }
+        Ok(())
+    }
+
+    fn turn(&mut self, out: &Emitter<Report>) -> Result<(), String> {
+        self.open()?;
+        self.store_packed(out);
         let domain = self
             .domain
             .as_deref()
@@ -124,8 +206,10 @@ impl Work {
         if !found.is_empty() {
             out.emit(Report::Found(found));
         }
-        if let Some(latest) = &self.latest {
-            let ended = exchange(domain, &self.copies, latest, self.choice)?;
+        if let Some(mut latest) = self.latest.clone() {
+            latest.clips = self.kept.get(&latest.local).cloned().unwrap_or_default();
+            let ended = exchange(domain, &self.copies, &latest, self.choice)?;
+            self.want_clips(&latest, out)?;
             out.emit(Report::Exchanged(latest.local, ended));
             self.choice = None;
         }

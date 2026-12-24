@@ -129,6 +129,7 @@ impl App {
             lens_blueprints: Vec::new(),
             roster_tab: 0,
             removed: Vec::new(),
+            removed_in: None,
             recall: Vec::new(),
             recall_query: String::new(),
             page_search: Default::default(),

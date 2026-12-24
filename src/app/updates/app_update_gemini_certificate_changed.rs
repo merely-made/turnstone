@@ -205,7 +205,12 @@ impl App {
             },
             Update::BinListed { records } => {
                 self.removed = records;
+                self.removed_in = None;
                 vec![Effect::Redraw]
+            },
+            Update::BinReady { directory } => {
+                self.removed_in = Some(directory);
+                self.share_bin()
             },
             Update::BinFailed { error } => {
                 tracing::warn!(%error, "recycle bin failed");

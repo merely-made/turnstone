@@ -1,8 +1,9 @@
 # Browsing sessions in the `browsing` domain
 
 **Status (2026-12-24):** in progress. B1 to B5 are built and tested: two copies
-of a session share it through one test Djinn with the validator installed. B6 and
-B7 are open, and nothing here has been tried on screen or on two real devices.
+of a session share it through one test Djinn with the validator installed. In
+B6 the bin and clips are built and tested the same way; saved sources are open.
+B7 is open, and nothing here has been tried on screen or on two real devices.
 Mark accepted the domain name and the fresh start on 2026-12-23, with Turnstone
 after Woodshed, Redshank, Hocket and Knot.
 
@@ -69,6 +70,13 @@ Turnstone now declares Djinn's `reservoir` route, which lists the domains by nam
 and makes one that is missing. A changed declaration needs the owner's yes, so
 Djinn asks again the first time.
 
+The validator declares causal history, which is what makes Djinn sync the domain.
+The first version (`1ba0bb08`) did not, so its sessions stayed on one device.
+Djinn opens a synced domain only when its owner has turned on personal sync with
+encryption and named the device. Until then sessions wait here and reading
+carries on. A device that already took the first version starts the synced store
+empty. Sessions it had shared stay in their folders and stop sending.
+
 The sender looks for changes every three seconds. It is off when
 `TURNSTONE_ROOT` points somewhere else, so a test run never reaches a person's
 own sessions.
@@ -93,6 +101,29 @@ grows about 3.7 times on the wire and sync refuses a message over 1 MB, so a
 larger batch would never arrive. A single value over about 280 KB still cannot
 be cut; it needs Murm's message limit raised. While one waits to be sent,
 nothing else in that domain syncs between the two devices.
+
+### The recycle bin
+
+There is one bin for a session on all its devices. Each entry is a `bin/<page>`
+record holding the page's latest removal, so removing, emptying and the 30-day
+limit all reach the other devices. The device's own bin store stays the working
+copy. A bin that has not been read yet sends nothing, so opening a session never
+looks like emptying its bin. Facets that belong to a device, or are too large,
+are left out of the record. A removed page that held a nested world comes back on
+another device without that world's contents, because its archive is not shared.
+
+### Clips
+
+A clip's page travels with the graph and names the clip by its hash. After a save,
+Turnstone packs each clip the shared copy lacks: its record, its parts and the
+private source behind them. Djinn stores the package as a body and the
+`clip/<hash>` record refers to it. When a clip is not on this device, opening its
+page fetches the package, rebuilds the clip, checks that it has the hash the page
+names, and seals it for this device. If the other device cannot be reached, the
+page says so.
+
+Records this device only passes on, such as clips, move the recorded graph
+forward at once. Otherwise each save would see them as new again.
 
 ### Combining two devices
 

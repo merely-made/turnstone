@@ -150,6 +150,7 @@ pub struct App {
     pub(crate) lens_blueprints: Vec<Option<SpaceBlueprint>>,
     pub roster_tab: usize,
     pub removed: Vec<crate::action::RemovedRecord>,
+    pub(crate) removed_in: Option<std::path::PathBuf>,
     pub recall: Vec<crate::action::RecallHit>,
     pub recall_query: String,
     pub(crate) page_search: crate::ui::PageSearch,

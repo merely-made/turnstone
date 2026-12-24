@@ -44,6 +44,7 @@ pub struct Shell {
     pub(super) pending_clip_retains: HashMap<uuid::Uuid, super::clip_retaining::PendingClipRetain>,
     pub(super) reader_recovery: super::reader_recovery::ReaderRecovery,
     pub(super) pending_clip_reads: HashMap<uuid::Uuid, super::clip_reading::PendingClipRead>,
+    pub(super) shared_clips: super::shared_clips::SharedClips,
     pub(super) ready_clip_reads: HashMap<uuid::Uuid, (String, inker::EngineDocument)>,
     pub(super) neighborhood_passages: HashMap<crate::panes::PaneId, crate::swatch_pane::Passage>,
     pub(super) structured_source: structured_source::Reader,

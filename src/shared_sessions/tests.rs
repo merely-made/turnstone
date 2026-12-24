@@ -1,6 +1,8 @@
+use super::clips::{fetch_clip, store_clip};
 use super::*;
 use crate::identity::{CUSTODY_APP, app_declaration};
 use crate::session::manifest_store::ManifestStore;
+use browsing::records::Removed;
 use browsing::{Browsing, DOMAIN, VOCABULARY};
 use domain_store::{Attached, DomainUse, Embedded, Resident, SESSION};
 use identity::PersonaId;
@@ -9,7 +11,6 @@ use mere_resident::embedded_reservoir::{ReservoirAttachment, ReservoirAttachment
 use mere_resident::test_custody;
 use ostiary::app_admission::AppId;
 use pandect::GraphSessionManifest;
-use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command as Process;
 
@@ -51,6 +52,17 @@ fn embed(resident: &Resident, persona: PersonaId) -> Embedded {
             .map_err(|error| error.to_string())
     })
     .unwrap()
+}
+
+fn syncing() {
+    use mere_resident::settings::{default_app_dir, settings_path};
+    let settings = settings_path(&default_app_dir(), &identity::ProfileId("browsing".into()));
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(
+        settings,
+        r#"{"device_label":"test","sync":{"graph":"browsing-test","encrypted":true}}"#,
+    )
+    .unwrap();
 }
 
 fn attach(resident: &Resident) -> Attached {
@@ -127,6 +139,8 @@ struct Device {
     manifests: ManifestStore,
     live: Graph,
     id: SessionId,
+    bin: Option<Bin>,
+    clips: BTreeMap<String, Kept>,
 }
 
 impl Device {
@@ -140,6 +154,8 @@ impl Device {
             manifests: ManifestStore::with_root(sessions),
             live: Graph::new(),
             id: SessionId::new(),
+            bin: Some(Bin::new()),
+            clips: BTreeMap::new(),
             root,
         }
     }
@@ -172,15 +188,66 @@ impl Device {
                 changed_at_ms: 1,
                 parent: None,
             },
+            bin: self.bin.clone(),
+            clips: self.clips.clone(),
         };
         let ended = super::exchange(domain, &self.copies, &out, choice).unwrap();
         if let Exchange::Arrived { sent, now } = &ended {
             take_in(&mut self.live, sent, now).unwrap();
+            let change = bin_changed(sent, now).unwrap();
+            if let Some(bin) = &mut self.bin {
+                bin.retain(|page, _| !change.gone.contains(page));
+                bin.extend(held_bin(&change.added));
+            }
             let next = self.exchange(domain, None);
             assert!(matches!(next, Exchange::Even), "the next save settles it");
         }
         ended
     }
+}
+
+fn bins_and_clips(domain: &Attached, here: &mut Device, there: &mut Device) {
+    let removed = Removed {
+        url: "https://gone.test/".into(),
+        title: None,
+        tags: Vec::new(),
+        changed_at_ms: 5,
+        nested: None,
+        facets: Some(serde_json::json!({ "web.form_draft": "secret", "note.body": "kept" })),
+    };
+    let page = uuid::Uuid::from_u128(9);
+    here.bin.as_mut().unwrap().insert(page, removed);
+    here.exchange(domain, None);
+    let seen = there.bin.take();
+    let blind = there.exchange(domain, None);
+    assert!(
+        matches!(blind, Exchange::Even),
+        "a bin not read yet says nothing"
+    );
+    there.bin = seen;
+    there.exchange(domain, None);
+    let arrived = &there.bin.as_ref().unwrap()[&page];
+    assert_eq!(
+        arrived.facets,
+        Some(serde_json::json!({ "note.body": "kept" }))
+    );
+    there.bin = Some(Bin::new());
+    assert!(matches!(there.exchange(domain, None), Exchange::Even));
+    here.exchange(domain, None);
+    assert!(
+        here.bin.as_ref().unwrap().is_empty(),
+        "emptied there, empty here"
+    );
+
+    let id = eidetic::ManifestId::from_hash(eidetic::Hash::of(b"the clip"));
+    let packed = vec![7; 300_000];
+    let wanted = |device: &Device| fetch_clip(domain, &device.copies, device.id, id);
+    assert!(wanted(there).unwrap_err().contains("not shared it yet"));
+    let kept = store_clip(domain, packed.clone(), 6).unwrap();
+    here.clips.insert(id.0.to_hex(), kept);
+    assert!(matches!(here.exchange(domain, None), Exchange::Even));
+    assert!(matches!(there.exchange(domain, None), Exchange::Even));
+    assert_eq!(wanted(there).unwrap(), packed);
 }
 
 #[test]
@@ -208,6 +275,7 @@ fn embedded_child() {
     let persona =
         test_custody::start_wallet(&resident.shared_root, SEED, "Synthetic reader").unwrap();
     guest::install(&resident.shared_root, persona);
+    syncing();
     let first = embed(&resident, persona);
     let domain = attach(&resident);
 
@@ -270,6 +338,8 @@ fn embedded_child() {
         (title(&here.live), title(&there.live)),
         ("There".into(), "There".into())
     );
+
+    bins_and_clips(&domain, &mut here, &mut there);
 
     drop(domain);
     drop(first);

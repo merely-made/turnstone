@@ -72,6 +72,7 @@ impl App {
             | Update::ContentFailed { .. }
             | Update::ContentNoView { .. }
             | Update::BinListed { .. }
+            | Update::BinReady { .. }
             | Update::BinFailed { .. }
             | Update::RecallHits { .. }
             | Update::RecallFailed { .. }

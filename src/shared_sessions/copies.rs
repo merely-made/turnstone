@@ -126,6 +126,7 @@ impl SharedCopies {
             Some(pandect::graph_placement::PlacementProfile::RecordedStrataV1),
             lease,
         );
+        let graph = browsing::beside::without_bin(&graph)?;
         writer.save_graph(&directory, &graph).map_err(err)?;
         let copy = SharedCopy {
             held: Some((id, graph)),

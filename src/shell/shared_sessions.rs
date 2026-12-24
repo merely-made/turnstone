@@ -1,6 +1,8 @@
 use super::Shell;
 use super::session_saves::Save;
-use crate::shared_sessions::{Command, Exchange, LOOK_EVERY, Report, Sender, SharedCopies};
+use crate::shared_sessions::{
+    BinChange, Command, Exchange, LOOK_EVERY, Report, Sender, SharedCopies, bin_changed,
+};
 use browsing::{Browsing, DOMAIN, VOCABULARY};
 use domain_store::{Attached, DomainUse};
 use kernel::graph::Graph;
@@ -59,14 +61,17 @@ impl Shell {
     }
 
     pub(super) fn pump_shared_sessions(&mut self) {
+        self.pump_shared_clips();
         let Some(sender) = &self.shared_sessions else {
             return;
         };
-        for report in sender.reports.try_iter().collect::<Vec<_>>() {
+        let reports = sender.reports.try_iter().collect::<Vec<_>>();
+        for report in reports {
             let effects = match report {
                 Report::Found(found) => self.app.add_found_sessions(found),
                 Report::Exchanged(local, Exchange::Arrived { sent, now }) => {
                     self.app.shared_difference = None;
+                    self.take_in_bin(local, &sent, &now);
                     match self.app.take_in_session(local, &sent, &now) {
                         Ok(effects) => effects,
                         Err(reason) => self.shared_session_waits("take-in-session", reason),
@@ -87,12 +92,36 @@ impl Shell {
                     "share-session",
                     "it was closed on another device; this copy stays here".into(),
                 ),
+                Report::ClipsWanted(session, clips) => {
+                    self.want_shared_clips(session, clips);
+                    Vec::new()
+                },
+                Report::ClipFetched(id, fetched) => {
+                    self.shared_clip_fetched(id, fetched);
+                    Vec::new()
+                },
                 Report::Waiting(reason) => {
                     tracing::info!(%reason, "sessions wait to be shared");
                     Vec::new()
                 },
             };
             self.run_effects(effects);
+        }
+    }
+
+    fn take_in_bin(&mut self, local: SessionId, sent: &Graph, now: &Graph) {
+        if local != self.app.session_id {
+            return;
+        }
+        match bin_changed(sent, now) {
+            Ok(change) if change == BinChange::default() => {},
+            Ok(change) => {
+                self.app.removed_in = None;
+                let bin = crate::recycle::bin_dir(&self.app.session_dir());
+                let change = crate::recycle::BinCommand::TakeIn(bin, change);
+                self.bin_handle.command(change);
+            },
+            Err(reason) => tracing::warn!(%reason, "the other device's bin could not be read"),
         }
     }
 

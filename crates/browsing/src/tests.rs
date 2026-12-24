@@ -104,6 +104,49 @@ fn the_later_change_to_one_record_wins_in_either_order() {
     }
 }
 
+#[test]
+fn the_bin_is_shared_without_what_belongs_to_a_device_or_is_too_large() {
+    let session = |at| records::Session {
+        name: None,
+        created_at_ms: 1,
+        changed_at_ms: at,
+        parent: None,
+    };
+    let removed = |facets| records::Removed {
+        url: "https://a.test/".into(),
+        title: None,
+        tags: Vec::new(),
+        changed_at_ms: 2,
+        nested: None,
+        facets: Some(facets),
+    };
+    let sent = |accepted: Option<&Graph>, bin: Option<beside::Bin>| {
+        let beside = beside::Beside {
+            bin,
+            ..session(1).into()
+        };
+        let sent = outgoing(&page(&[]), accepted, beside).unwrap();
+        validate(&sent).unwrap();
+        sent
+    };
+    let facets = json!({ "web.cookies": "x", "big": "x".repeat(MAX_VALUE_BYTES), "note": 1 });
+    let many: serde_json::Map<_, _> = (0..9)
+        .map(|n| (format!("part{n}"), json!("x".repeat(MAX_VALUE_BYTES / 5))))
+        .collect();
+    let many = removed(Value::Object(many));
+    let bin = beside::Bin::from([(PAGE, removed(facets)), (Uuid::from_u128(2), many)]);
+    let first = sent(None, Some(bin));
+    let held = beside::bin(&first).unwrap();
+    assert_eq!(held[&PAGE].facets, Some(json!({ "note": 1 })));
+    assert_eq!(held[&Uuid::from_u128(2)].facets, None);
+    assert_eq!(beside::bin(&sent(Some(&first), None)).unwrap(), held);
+    let emptied = sent(Some(&first), Some(beside::Bin::new()));
+    assert!(beside::bin(&emptied).unwrap().is_empty());
+    let without = beside::without_bin(&first).unwrap();
+    assert!(beside::bin(&without).unwrap().is_empty());
+    assert!(about(&without).unwrap().is_some());
+}
+
 fn titled(graph: &Graph, title: &str) -> Graph {
     let mut graph = graph.clone();
     let edit = CapturedDelta::ReplaySetNodeTitleById {

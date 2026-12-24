@@ -22,6 +22,7 @@ impl App {
         self.browser = Default::default();
         self.content = ContentStates::default();
         self.removed.clear();
+        self.removed_in = None;
         self.resident_runs = Default::default();
         self.resident_changes = None;
         self.resident_run_error = Some(error.clone());

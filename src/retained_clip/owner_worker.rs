@@ -342,6 +342,9 @@ fn directory_identity(path: &Path) -> Result<(u64, u64), String> {
 #[path = "owner_ops.rs"]
 mod ops;
 pub(crate) use ops::{OwnedNative, PreparedExport};
+#[path = "owner_devices.rs"]
+mod devices;
+pub(crate) use devices::Custody;
 #[cfg(test)]
 #[path = "owner_worker_tests.rs"]
 mod tests;

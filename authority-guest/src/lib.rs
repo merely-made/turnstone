@@ -1,10 +1,10 @@
 wit_bindgen::generate!({
     path: "wit",
-    world: "authority-guest",
+    world: "causal-authority-guest",
 });
 
 use ::kernel::graph::{Graph, NodeFacetStore};
-use exports::mere::script::domain_authority::{Claim, Guest};
+use exports::mere::script::domain_authority::{Claim, Guest as Authority};
 use serde::Deserialize;
 
 const GRAPH_FORMAT: &str = "mere.graph-snapshot-and-facets/json";
@@ -29,6 +29,10 @@ fn restore(candidate: &[u8]) -> Result<Graph, String> {
 struct Browsing;
 
 impl Guest for Browsing {
+    fn causal_history() {}
+}
+
+impl Authority for Browsing {
     fn describe() -> Claim {
         Claim {
             domain: browsing::DOMAIN.into(),

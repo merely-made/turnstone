@@ -390,6 +390,7 @@ impl App {
                 classed.map(|graph| crate::app::Settled::new(graph.into(), self.browser.clone()));
         }
         self.removed.clear();
+        self.removed_in = None;
         self.content = ContentStates::default();
         self.link_preview = None;
         for (_, node) in self.graph_runtimes.graph().nodes() {

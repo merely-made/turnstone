@@ -4,10 +4,13 @@ use std::sync::mpsc::Receiver;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use armillary::{ActorHandle, Emitter, Wake, spawn_named};
-use eidetic::{DeletedNode, Store, clear_deleted, list_deleted, record_deleted};
+use eidetic::{
+    DeletedNode, Store, clear_deleted, list_deleted, purge_deleted, record_deleted,
+};
 use muniment::FjallStore;
 
 use crate::action::{RemovedRecord, Update};
+use crate::shared_sessions::BinChange;
 
 const RETENTION_DAYS: u64 = 30;
 const DAY_MS: u64 = 86_400_000;
@@ -15,6 +18,7 @@ const DAY_MS: u64 = 86_400_000;
 pub enum BinCommand {
     Record(RemovedRecord),
     Reopen(PathBuf),
+    TakeIn(PathBuf, BinChange),
     Empty,
     Release(std::sync::mpsc::SyncSender<()>),
 }
@@ -80,16 +84,41 @@ fn retire_then_list(store: &mut dyn Store, bin_dir: &Path, out: &Emitter<Update>
             }
         }
     }
-    emit_list(store, out);
+    emit_list(store, bin_dir, out);
 }
 
-fn emit_list(store: &mut dyn Store, out: &Emitter<Update>) {
+fn take_in(store: &mut dyn Store, bin_dir: &Path, change: BinChange) -> Result<(), String> {
+    let held = pollster::block_on(list_deleted(store)).map_err(|error| error.to_string())?;
+    for page in change.gone {
+        let page = page.to_string();
+        let replaced = change.added.iter().any(|added| added.node_id.to_string() == page);
+        let worlds = held.iter().filter(|held| held.node_id == page && !replaced);
+        for world in worlds.filter_map(|held| held.nested.as_ref()) {
+            if let Some(session_dir) = bin_dir.parent() {
+                crate::denizen::purge_archived_world(session_dir, world);
+            }
+        }
+        pollster::block_on(purge_deleted(store, &page)).map_err(|error| error.to_string())?;
+    }
+    for record in change.added {
+        let record = to_deleted(&record, None);
+        if !held.contains(&record) {
+            pollster::block_on(record_deleted(store, &record)).map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn emit_list(store: &mut dyn Store, bin_dir: &Path, out: &Emitter<Update>) {
     match pollster::block_on(list_deleted(store)) {
         Ok(deleted) => {
             let mut records: Vec<RemovedRecord> =
                 deleted.into_iter().filter_map(to_record).collect();
             records.sort_by_key(|r| std::cmp::Reverse(r.deleted_at_ms));
             out.emit(Update::BinListed { records });
+            out.emit(Update::BinReady {
+                directory: bin_dir.to_path_buf(),
+            });
         },
         Err(err) => out.emit(Update::BinFailed {
             error: format!("list: {err}"),
@@ -135,7 +164,7 @@ pub(crate) fn spawn_bin_for_session(
                             });
                             continue;
                         }
-                        emit_list(store, &out);
+                        emit_list(store, &current_dir, &out);
                     },
                     BinCommand::Empty => {
                         let Some(store) = store.as_mut() else {
@@ -160,7 +189,18 @@ pub(crate) fn spawn_bin_for_session(
                             });
                             continue;
                         }
-                        emit_list(store, &out);
+                        emit_list(store, &current_dir, &out);
+                    },
+                    BinCommand::TakeIn(dir, change) => {
+                        let Some(store) = store.as_mut().filter(|_| dir == current_dir) else {
+                            continue;
+                        };
+                        if let Err(error) = take_in(store, &current_dir, change) {
+                            out.emit(Update::BinFailed {
+                                error: format!("take in: {error}"),
+                            });
+                        }
+                        emit_list(store, &current_dir, &out);
                     },
                     BinCommand::Release(ack) => {
                         store = None;

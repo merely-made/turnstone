@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod beside;
 pub mod combine;
 pub mod records;
 

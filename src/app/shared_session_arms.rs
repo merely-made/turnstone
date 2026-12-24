@@ -1,7 +1,7 @@
 use super::App;
 use crate::action::Effect;
 use crate::observe::AppEvent;
-use crate::shared_sessions::{Found, Outgoing, take_in};
+use crate::shared_sessions::{Found, Outgoing, SharedCopies, held_bin, take_in};
 use browsing::Side;
 use browsing::records::Session;
 use kernel::graph::Graph;
@@ -30,7 +30,23 @@ impl App {
                     .as_ref()
                     .map(|from| *from.session.as_uuid()),
             },
+            bin: self.known_bin(),
+            clips: Default::default(),
         })
+    }
+
+    fn known_bin(&self) -> Option<browsing::beside::Bin> {
+        let here = crate::recycle::bin_dir(&self.session_dir());
+        (self.removed_in.as_ref() == Some(&here)).then(|| held_bin(&self.removed))
+    }
+
+    pub(super) fn share_bin(&self) -> Vec<Effect> {
+        let shared = SharedCopies::under(&self.data_root).has(self.session_id);
+        if shared && self.known_bin().is_some() && !self.session_load_refused() {
+            vec![Effect::SaveSession, Effect::Redraw]
+        } else {
+            vec![Effect::Redraw]
+        }
     }
 
     pub(crate) fn take_in_session(
