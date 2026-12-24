@@ -212,6 +212,10 @@ pub enum AppEvent {
         requests: usize,
     },
     PackRefused(String),
+    LetInRefused(String),
+    LetInUndone {
+        kept: usize,
+    },
     ModProjectStep {
         step: &'static str,
         id: String,

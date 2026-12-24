@@ -15,6 +15,7 @@ use crate::surface::FocusTarget;
 use crate::{browse, session};
 
 mod command_pack_arms;
+mod let_in_arms;
 mod contributed_pane_arms;
 mod document_find_arms;
 mod fold_arms;

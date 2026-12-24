@@ -384,6 +384,13 @@ pub enum Action {
     UninstallDenizen {
         member: uuid::Uuid,
     },
+    SetLetInPaused {
+        who: crate::let_in::LetIn,
+        paused: bool,
+    },
+    UndoLetInChanges {
+        who: crate::let_in::LetIn,
+    },
     GoBackDenizen {
         member: uuid::Uuid,
     },

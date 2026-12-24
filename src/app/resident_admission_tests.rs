@@ -305,3 +305,39 @@ fn revoking_only_the_watch_scope_refuses_the_wake_but_keeps_base_authority() {
     }));
     let _ = std::fs::remove_dir_all(&app.data_root);
 }
+
+#[cfg(feature = "lua")]
+#[test]
+fn undoing_a_script_after_a_restart_takes_back_what_it_did_and_keeps_later_changes() {
+    use crate::let_in::LetIn;
+    let (mut app, member) =
+        installed_app("undo", "mere.open('mere://made') mere.open('mere://mine')");
+    app.update(Action::RunDenizen { member });
+    let page = |app: &App, url: &str| {
+        app.graph_runtimes.graph().get_node_by_url(url).map(|(key, node)| (key, node.id))
+    };
+    assert!(page(&app, "mere://made").is_some(), "{:?}", app.take_events());
+    let (mine, _) = page(&app, "mere://mine").unwrap();
+    app.graph_runtimes.active_canvas_mut().ingest_graph(|graph| {
+        graph.insert_node_tags(mine, vec!["keep".into()]);
+        true
+    });
+
+    let session = app.session_dir();
+    app.resident_changes = Some(crate::resident_changes::open(&session));
+    let row = crate::let_in::listing(&app).residents.remove(0);
+    assert_eq!((row.changes.runs, row.changes.undoable), (1, 1), "{row:?}");
+    assert!(row.checksum.starts_with("sha256:"));
+
+    app.update(Action::UninstallDenizen { member });
+    let (who, _, _) = crate::let_in::listing(&app).removed.remove(0);
+    assert!(matches!(who, LetIn::Removed(_)));
+    app.update(Action::UndoLetInChanges { who });
+    assert!(page(&app, "mere://made").is_none());
+    assert!(page(&app, "mere://mine").is_some());
+    assert!(app.take_events().iter().any(|event| {
+        matches!(event, AppEvent::LetInUndone { kept } if *kept > 0)
+    }));
+    assert!(crate::let_in::listing(&app).removed.is_empty(), "it is undone once");
+    let _ = std::fs::remove_dir_all(&app.data_root);
+}

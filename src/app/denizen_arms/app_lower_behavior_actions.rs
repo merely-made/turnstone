@@ -143,6 +143,7 @@ impl App {
             Ok(journal) => journal.high_water(),
             Err(poisoned) => poisoned.into_inner().high_water(),
         };
+        let map = self.graph_runtimes.graph().clone();
         let lowering_origin = self.behavior_execution_origin();
         let lowering_started = Instant::now();
         let changed_by = label.clone();
@@ -192,11 +193,13 @@ impl App {
         let changed = crate::behaviors::changed_nodes(self, before, &subject.to_hex());
         if !changed.is_empty() {
             let session = self.session_dir();
+            let receipt = crate::let_in::receipt(self, &map, before, &subject.to_hex());
             let log = self
                 .resident_changes
                 .get_or_insert_with(|| crate::resident_changes::open(&session));
-            let run =
+            let mut run =
                 crate::resident_changes::run(changed_by, subject.to_hex(), revision, changed);
+            run.receipt = receipt;
             if let Err(error) = log.push(run) {
                 tracing::warn!(%error, "a participant's changes were not saved");
             }

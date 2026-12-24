@@ -11,7 +11,8 @@ fn subject(action: &Action, runtime_panes: &[String]) -> Option<String> {
         Action::SwitchSession(id) => Some(short(id.as_uuid().to_string())),
         Action::RunDenizen { member }
         | Action::UninstallDenizen { member }
-        | Action::GoBackDenizen { member } => {
+        | Action::GoBackDenizen { member }
+        | Action::SetLetInPaused { who: crate::let_in::LetIn::Resident(member), .. } => {
             Some(short(member.to_string()))
         },
         _ => None,

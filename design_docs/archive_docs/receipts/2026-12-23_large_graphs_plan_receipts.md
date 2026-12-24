@@ -333,6 +333,31 @@ do among themselves. `src/outer_frame/inline_pane_tests.rs` opens twelve kinds o
 pane and resizes each one twice, counts the layouts, and checks that the pane covers
 its tile.
 
+### The Overview's first drawing
+
+- T-PC (Radeon Vega, RADV), release build, a window of 2560 by 1600 device pixels.
+  "Before" is `9c3d559c` with Netrender `903d0baa`, "after" is `e2a34a14` with Netrender
+  `64cc83d9`. Besides the renderer they differ by two commits, about certificates and
+  about data in pages.
+- The renderer's time for the first drawing after the Overview opened, in
+  milliseconds. At 1,000 pages there were six runs of each, in turns, load 3 to 7. At
+  the larger sizes there was one.
+
+| Pages | Before | After |
+|---|---|---|
+| 1,000 | 125, 128, 496, 996, 1162, 1346 | 3.2, 3.7, 4.7, 5.0, 6.5, 50.2 |
+| 1,000, opened again | 11 to 23 | 2.8 to 6.5 |
+| 10,000 | refused: 23,896,706 lines, the limit is 16,777,216 | 126.9, of which Vello 117.5 |
+| 100,000 | not run | 142.9, of which Vello 104.4 |
+
+In the refused run the window kept showing the map without the Overview, and the run
+could not take a picture. After the change every run ended with `RESULT ok`, and the
+pictures at 10,000 and 100,000 pages show dots, links and a ring around the selected
+page.
+
+The pane script, two runs of each in turns, load 3 to 7: the slowest frame while the
+Overview opens took 125 and 158 ms before, and 54 and 93 after.
+
 ### What is under the pointer
 
 - One question to a pane, old search against new. Release build on the M4 iMac, load

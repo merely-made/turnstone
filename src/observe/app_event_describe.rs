@@ -234,6 +234,8 @@ impl AppEvent {
                 format!("command-{} {label}", if *kept { "kept" } else { "dropped" })
             },
             AppEvent::PackRan { id, requests } => format!("pack-ran {id} {requests}"),
+            AppEvent::LetInRefused(reason) => format!("let-in-refused {reason}"),
+            AppEvent::LetInUndone { kept } => format!("let-in-undone kept={kept}"),
             AppEvent::PackRefused(reason) => format!("pack-refused {reason}"),
             AppEvent::ModProjectStep { step, id, outcome } => {
                 format!("mod-{step} {id} {outcome}")

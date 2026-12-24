@@ -152,6 +152,7 @@ pub mod resident_runs;
 mod resident_runs_tests;
 pub mod retained_clip;
 mod ring;
+pub(crate) mod let_in;
 mod roster_view;
 pub mod saved_sources;
 mod scenario;
