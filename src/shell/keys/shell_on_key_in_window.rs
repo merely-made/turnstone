@@ -47,7 +47,9 @@ impl Shell {
         stroke: KeyStroke<'_>,
     ) {
         let key = stroke.key;
+        let in_area = slot == 0 && self.chrome.area().is_some();
         let peek_keys = slot == 0
+            && !in_area
             && !self.app.omnibar.open
             && !self.app.user_agent_decision.is_open()
             && self.chrome.focus_cards_visible()
@@ -59,6 +61,7 @@ impl Shell {
                 .as_ref()
                 .is_some_and(|t| self.app.valid_focus_card(t));
         if slot == 0
+            && !in_area
             && self.chrome.connection_has_keys()
             && self.deliver_connection_key(key, peek_keys)
         {
@@ -92,12 +95,13 @@ impl Shell {
                 WinitKey::Named(WinitNamedKey::ArrowDown) => Some("down"),
                 WinitKey::Named(WinitNamedKey::ArrowLeft) => Some("left"),
                 WinitKey::Named(WinitNamedKey::ArrowRight) => Some("right"),
+                WinitKey::Named(WinitNamedKey::Home) => Some("home"),
+                WinitKey::Named(WinitNamedKey::End) => Some("end"),
+                WinitKey::Character(text) if text.as_str() == " " => Some("enter"),
                 _ => None,
             };
             if let Some(intents) = menu_key.and_then(|key| self.chrome.menu_key(key)) {
-                for intent in intents {
-                    super::super::input::dispatch_primary_chrome_press(self, Some(intent));
-                }
+                self.deliver_chrome_keys(intents);
                 self.request_redraw();
                 return;
             }

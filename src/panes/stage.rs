@@ -262,7 +262,7 @@ pub const CAMBIUM_SHEET: &str = include_str!(concat!(env!("OUT_DIR"), "/cambium_
 pub fn frame_rules(zoom: f32) -> String {
     format!(
         "\
-        .frisket-tabbar {{ background:var(--tabard-color-surface); border-bottom:1px solid var(--tabard-color-surface-2); box-sizing:border-box; height:auto; flex-basis:auto; min-height:{:.2}px; padding:{:.2}px {:.2}px 0; }}\n\
+        .frisket-tabbar {{ background:var(--tabard-color-surface); border-bottom:1px solid var(--tabard-color-surface-2); box-sizing:border-box; height:auto; flex-basis:auto; min-height:{:.2}px; overflow:hidden; padding:{:.2}px {:.2}px 0; }}\n\
         .frisket-tab {{ box-sizing:border-box;max-width:{:.2}px; color:var(--tabard-color-text); background:var(--tabard-color-surface-2); padding:{:.2}px {:.2}px; font-size:{:.2}px; line-height:1.2; }}\n\
         .frisket-tab.active {{ color:var(--tabard-color-text-header); background:var(--tabard-color-bg); }}\n\
         .frisket-tabbar[data-main-view-header=true] {{ display:none; }}\n\

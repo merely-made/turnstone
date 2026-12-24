@@ -181,6 +181,8 @@ pub struct ChromeSurfaces {
     connection_keys: bool,
     /// Shown from the first key, or when the card takes the focus by itself.
     connection_ring: bool,
+    area: Option<ChromeArea>,
+    area_at: usize,
     focus_shown: bool,
     downloading: crate::sections::PageRead<usize>,
 }
@@ -299,8 +301,11 @@ struct NavigationGeometry {
 #[path = "chrome_view/navigation_menu.rs"]
 mod navigation_menu;
 use navigation_menu::append_navigation_menu;
+#[path = "chrome_view/areas.rs"]
+mod areas;
 #[path = "chrome_view/pointed.rs"]
 mod pointed;
+pub(crate) use areas::{AreaKey, ChromeArea};
 
 #[path = "chrome_view/retained_accessibility.rs"]
 mod retained_accessibility;

@@ -174,6 +174,15 @@ and `TURNSTONE_CAPTURE_DIR` for the frames.
 
 The compass sits before the address. A single Back or Forward chevron steps through the page's history; a colored double chevron follows the Trail. Hover or focus a button to see its name.
 
+**F6** takes the keyboard from the page to the toolbar, then to the activity rail,
+the reading tiles and the pane tabs, and back to the page. **Shift+F6** goes the
+other way round. In each of them **Tab** and the arrow keys move from button to
+button, **Enter** or **Space** presses one, and **Escape** returns to the page. A
+pane that you open this way takes the keyboard, so **Tab** goes to its first
+control. The down arrow opens a button's menu. In a menu with two columns the up
+and down arrows stay in a column, and left and right go through all of it.
+**Ctrl+F6** goes straight to the pane tabs.
+
 Select **ⓘ** beside the address to open the **Connection report**. On a
 narrow bar, choose **Panes → Connection report**. The Inspector shows the
 same details for the page it follows. For a completed HTTP document, compare

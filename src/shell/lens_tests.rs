@@ -472,6 +472,7 @@ fn header_return_focus_preserves_primary_and_lens_actual_appearance() {
     let owner = super::super::frame_keys::HeaderFocus {
         slot: 0,
         session: *app.session_id.as_uuid(),
+        area: None,
         return_pane: app.active_pane,
         return_focus: crate::surface::FocusTarget::Content {
             node,
@@ -491,6 +492,7 @@ fn header_return_focus_preserves_primary_and_lens_actual_appearance() {
     let mut owner = super::super::frame_keys::HeaderFocus {
         slot: 1,
         session: *app.session_id.as_uuid(),
+        area: None,
         return_pane: app.active_pane,
         return_focus: crate::surface::FocusTarget::Content {
             node,

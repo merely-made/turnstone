@@ -46,7 +46,6 @@ pub(crate) fn stylesheet(
         palette.css_custom_properties(),
         crate::panes::frame_rules(zoom),
     );
-    sheet.push_str("[data-frame-focus=true]{outline:2px solid var(--tabard-color-primary);outline-offset:-2px;}\n");
     sheet.push_str(&typography.css_custom_properties());
     sheet.push_str(&typography.role_css(FontRole::Interface, INTERFACE));
     if !interface_font_properties.is_empty() {

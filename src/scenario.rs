@@ -220,6 +220,8 @@ pub enum EditKey {
     Find,
     KeepCommand,
     FrameFocus,
+    NextArea,
+    PreviousArea,
     FrameClose,
     ReopenReading,
     BackTab,

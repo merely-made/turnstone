@@ -9,6 +9,8 @@ mod connection_report;
 #[path = "tests/compact_menu_cases.rs"]
 mod compact_menu_cases;
 
+#[path = "tests/area_cases.rs"]
+mod area_cases;
 #[path = "tests/connection_card_cases.rs"]
 mod connection_card_cases;
 #[path = "tests/pointed_cases.rs"]

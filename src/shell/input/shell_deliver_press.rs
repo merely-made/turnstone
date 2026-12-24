@@ -3,6 +3,9 @@ use super::*;
 impl Shell {
     pub(in super::super) fn deliver_press(&mut self, x: f32, y: f32, button: MouseButton) {
         self.focus_from_keys = false;
+        if self.chrome.area().is_some() {
+            self.leave_frame_focus();
+        }
         self.surface_pointer_buttons.0 |= surface_button_mask(button).0;
         self.window_mouse_input(
             0,

@@ -258,16 +258,6 @@ impl FrameControls {
     pub(super) fn apply_focus(&mut self) {
         let node = self.focus_node();
         self.runner.set_focus(node);
-        let mut dom = self.dom.borrow_mut();
-        for n in nodes(&dom, self.root()) {
-            if Some(n) == node {
-                if attr(&dom, n, "data-frame-focus").as_deref() != Some("true") {
-                    dom.set_attribute(n, qual("data-frame-focus"), "true");
-                }
-            } else if attr(&dom, n, "data-frame-focus").is_some() {
-                dom.remove_attribute(n, qual("data-frame-focus"));
-            }
-        }
     }
 
     pub(super) fn events(&mut self) -> Vec<WorkspaceEvent> {

@@ -77,6 +77,7 @@ pub(crate) mod weld;
 use render::{capture_composed, decode_sprite};
 mod lens;
 use lens::LensWindow;
+mod area_keys;
 mod frame_keys;
 mod input;
 mod native_composition;

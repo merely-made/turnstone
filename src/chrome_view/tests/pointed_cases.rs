@@ -48,8 +48,9 @@ fn a_toolbar_button_shows_its_name_when_the_keys_give_it_the_focus() {
         dom.all_with_class(root, "toolbar-command")[0]
     };
     chrome.runner.set_focus(chrome.projections[0], Some(button));
-    assert_eq!(names_shown(&mut chrome), 0);
     chrome.show_focus(true);
+    assert_eq!(names_shown(&mut chrome), 0, "a press alone shows no name");
+    assert!(chrome.enter_area(ChromeArea::Toolbar, Some(button)));
     assert_eq!(names_shown(&mut chrome), 1);
     chrome.show_focus(false);
     assert_eq!(names_shown(&mut chrome), 0);

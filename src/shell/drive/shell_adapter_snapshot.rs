@@ -196,6 +196,17 @@ impl Shell {
                     .map(|f| f.slot.to_string())
                     .unwrap_or_else(|| "none".into()),
             )
+            .with_field(
+                "key-area",
+                self.held_area(self.outer_focus.as_ref().map_or(0, |held| held.slot))
+                    .name(),
+            )
+            .with_field(
+                "key-control",
+                self.chrome
+                    .area_control_name()
+                    .unwrap_or_else(|| "none".into()),
+            )
             .with_field("a11y-lens-windows", self.lens_windows.len().to_string())
             .with_field(
                 "frame-control",

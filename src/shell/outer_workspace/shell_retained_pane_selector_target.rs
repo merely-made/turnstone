@@ -298,19 +298,20 @@ impl Shell {
             },
             _ => None,
         };
+        let area = self.held_area(slot);
         let mut frames = self.outer_frames.borrow_mut();
         let frame = frames.get_mut(&slot).unwrap();
         frame.body_focus = focused_pane.and_then(|pane| self.renderers.inline_focus(pane));
-        let highlight = focused_pane
+        let focused = area.holder(frame.body_focus, frame.controls.focus_node());
+        let row = focused_pane
             .and_then(|pane| self.renderers.roster.get(&pane))
             .and_then(|grid| grid.focus_highlight());
-        let ring = frame
-            .body_focus
-            .filter(|_| self.focus_from_keys && highlight.is_none());
+        let highlight = area.holder(row, None);
+        let ring = focused.filter(|_| self.focus_from_keys && highlight.is_none());
         let mut layout = frame.layout.borrow_mut();
         layout.set_focus_highlight(highlight);
         layout.set_focus_ring(ring);
-        layout.set_focused(frame.body_focus);
+        layout.set_focused(focused);
         drop(layout);
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
         tracing::debug!(target: "turnstone::shell::render", slot,

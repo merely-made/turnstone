@@ -31,6 +31,22 @@ impl ChromeSurfaces {
             .collect()
     }
 
+    fn menu_column(&self, targets: &[(usize, NodeId)], at: usize) -> Vec<usize> {
+        let shown = || {
+            let root = self.runner.window_root(self.projections[0])?;
+            let dom = self.dom.borrow();
+            let place = |row: &(usize, NodeId)| self.layouts[0].placed_rect(&dom, root, row.1);
+            let places: Vec<_> = targets.iter().map(place).collect::<Option<_>>()?;
+            let middle = places[at].0 + places[at].2 / 2.0;
+            let shares = |row: &usize| {
+                let (left, _, width, _) = places[*row];
+                (left..left + width).contains(&middle)
+            };
+            Some((0..places.len()).filter(shares).collect())
+        };
+        shown().unwrap_or_else(|| (0..targets.len()).collect())
+    }
+
     pub(super) fn settle_menu(&mut self) {
         let targets = self.menu_targets();
         let selected = self.runner.state().menu_selected;
@@ -42,6 +58,57 @@ impl ChromeSurfaces {
         if let Some(row) = row.filter(|row| *row != selected) {
             self.runner.update(|state| state.menu_selected = row);
         }
+    }
+
+    pub(super) fn settle_menu_keys(&mut self) {
+        self.settle_menu();
+        if !self.has_menu() {
+            return self.settle_area();
+        }
+        let selected = self.runner.state().menu_selected;
+        let row = self
+            .menu_targets()
+            .into_iter()
+            .find(|(row, _)| *row == selected)
+            .map(|(_, control)| control);
+        self.give_focus(row);
+    }
+
+    fn mark_focused_row(&mut self) {
+        let marked = self.runner.state().menu_selected;
+        let row = self
+            .focused_control()
+            .and_then(|focused| self.menu_row_of(focused));
+        if let Some(row) = row.filter(|row| *row != marked) {
+            self.runner.update(|state| state.menu_selected = row);
+        }
+    }
+
+    pub(super) fn settle_shown_menu(&mut self) {
+        let left = self.area.is_some()
+            && self
+                .focused_control()
+                .is_some_and(|focused| !self.is_in_menu(focused));
+        if left {
+            self.dismiss_menu();
+            return;
+        }
+        self.mark_focused_row();
+        self.settle_menu();
+    }
+
+    pub(super) fn is_in_menu(&self, node: NodeId) -> bool {
+        self.menu_node().is_some_and(|menu| self.within(menu, node))
+    }
+
+    pub(super) fn menu_row_of(&self, node: NodeId) -> Option<usize> {
+        let entries = {
+            let dom = self.dom.borrow();
+            dom.all_with_class(self.menu_node()?, "chrome-menu-entry")
+        };
+        entries
+            .into_iter()
+            .position(|entry| self.within(entry, node))
     }
 
     pub(super) fn menu_offset(&self) -> f32 {
@@ -79,7 +146,7 @@ impl ChromeSurfaces {
 
     pub(super) fn note_menu_opener(&mut self, had_menu: bool) {
         if !had_menu && self.has_menu() {
-            self.menu_opener = self.runner.focus(self.projections[0]);
+            self.menu_opener = self.focused_control();
         }
     }
 
@@ -100,14 +167,20 @@ impl ChromeSurfaces {
         let projection = self.projections[0];
         if key == "escape" {
             self.dismiss_menu();
-            if let Some(opener) = self.menu_opener.take() {
-                self.runner.set_focus(projection, Some(opener));
+            let opener = self.menu_opener.take();
+            if opener.is_some() {
+                self.give_focus(opener);
             }
+            self.settle_area();
             return Some(Vec::new());
         }
-        if !matches!(key, "up" | "down" | "left" | "right" | "enter") {
+        if !matches!(
+            key,
+            "up" | "down" | "left" | "right" | "home" | "end" | "enter"
+        ) {
             return None;
         }
+        self.mark_focused_row();
         self.settle_menu();
         let targets = self.menu_targets();
         if targets.is_empty() {
@@ -129,16 +202,22 @@ impl ChromeSurfaces {
             if intents.iter().any(closes_navigation_menu) {
                 self.dismiss_menu();
             }
-            self.settle_menu();
         } else {
-            let next = if matches!(key, "up" | "left") {
-                (at + targets.len() - 1) % targets.len()
-            } else {
-                (at + 1) % targets.len()
+            let line = match key {
+                "up" | "down" => self.menu_column(&targets, at),
+                _ => (0..targets.len()).collect(),
             };
-            let row = targets[next].0;
+            let place = line.iter().position(|row| *row == at).unwrap_or_default();
+            let next = match key {
+                "home" => 0,
+                "end" => line.len() - 1,
+                "up" | "left" => (place + line.len() - 1) % line.len(),
+                _ => (place + 1) % line.len(),
+            };
+            let row = targets[line[next]].0;
             self.runner.update(|state| state.menu_selected = row);
         }
+        self.settle_menu_keys();
         self.hold_menu(offset, true);
         Some(intents)
     }

@@ -36,6 +36,8 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 "tab" => Step::Key(EditKey::Tab),
                 "shift+tab" => Step::Key(EditKey::BackTab),
                 "ctrl+f6" => Step::Key(EditKey::FrameFocus),
+                "f6" => Step::Key(EditKey::NextArea),
+                "shift+f6" => Step::Key(EditKey::PreviousArea),
                 "ctrl+w" => Step::Key(EditKey::FrameClose),
                 "primary+shift+t" => Step::Key(EditKey::ReopenReading),
                 "backspace" => Step::Key(EditKey::Backspace),
@@ -62,7 +64,7 @@ pub fn parse(body: &str) -> Result<Vec<Step>, String> {
                 _ => match rest.strip_prefix("ctrl+").map(str::as_bytes) {
                     Some([letter @ b'a'..=b'z']) => Step::Key(EditKey::Ctrl(*letter as char)),
                     _ => return err(
-                        "key wants enter|escape|tab|backspace|delete|up|down|left|right|home|end|pagedown|pageup|space|f5|shift+right|shift+left|shift+enter|shift+tab|ctrl+<letter>|ctrl+tab|ctrl+shift+tab|ctrl+f6|primary+shift+t",
+                        "key wants enter|escape|tab|backspace|delete|up|down|left|right|home|end|pagedown|pageup|space|f5|shift+right|shift+left|shift+enter|shift+tab|ctrl+<letter>|ctrl+tab|ctrl+shift+tab|f6|shift+f6|ctrl+f6|primary+shift+t",
                     ),
                 },
             },

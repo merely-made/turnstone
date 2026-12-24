@@ -40,7 +40,7 @@ const KEPT: [(&str, &str); 8] = [
     ("ctrl+f", "Find in page"),
     ("ctrl+shift+t", "Reopen tile"),
     ("f6", "Next region"),
-    ("ctrl+f6", "Next region"),
+    ("ctrl+f6", "Pane tabs"),
     ("ctrl+=", "Zoom in"),
     ("ctrl+-", "Zoom out"),
     ("ctrl+0", "Reset zoom"),

@@ -10,7 +10,9 @@ impl ChromeSurfaces {
     }
 
     pub(super) fn shown_focus(&self, slot: usize) -> Option<genet_scripted_dom::NodeId> {
-        self.focused(slot).filter(|_| self.focus_shown)
+        let node = self.focused(slot).filter(|_| self.focus_shown)?;
+        let pressed_only = slot == 0 && self.area.is_none() && self.area_of(node).is_some();
+        (!pressed_only).then_some(node)
     }
 
     pub(crate) fn point_at(

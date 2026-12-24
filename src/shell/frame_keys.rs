@@ -11,6 +11,7 @@ use workbench::{TileEvent, WorkspaceEvent};
 pub(super) struct HeaderFocus {
     pub slot: usize,
     pub session: uuid::Uuid,
+    pub(super) area: Option<crate::chrome_view::ChromeArea>,
     pub(super) return_focus: FocusTarget,
     pub(super) return_pane: Option<PaneId>,
 }
@@ -72,14 +73,13 @@ impl Shell {
     }
     pub(super) fn retire_frame_focus(&mut self, window: u64) {
         if let Some(owner) = retire_header_focus(&mut self.outer_focus, window) {
-            if let Some(frame) = self.outer_frames.borrow_mut().get_mut(&owner.slot) {
-                frame.focus_control(None);
-            }
+            self.clear_header_focus(&owner);
             self.request_redraw();
         }
     }
 
     pub(super) fn enter_frame_focus(&mut self, slot: usize, control: Option<Control>) -> bool {
+        self.focus_from_keys |= control.is_none();
         let target = control.or_else(|| {
             self.outer_frames.borrow().get(&slot).and_then(|frame| {
                 frame.controls.order().into_iter().filter(|c|frame.visible_control(c))
@@ -96,43 +96,14 @@ impl Shell {
         {
             return false;
         }
-        if self
-            .outer_focus
-            .as_ref()
-            .is_none_or(|f| f.slot != slot || f.session != *self.app.session_id.as_uuid())
-        {
-            if let Some(old) = self.outer_focus.take() {
-                if let Some(frame) = self.outer_frames.borrow_mut().get_mut(&old.slot) {
-                    frame.focus_control(None);
-                }
-            }
-            self.outer_focus = Some(HeaderFocus {
-                slot,
-                session: *self.app.session_id.as_uuid(),
-                return_focus: self.app.focus,
-                return_pane: self.app.active_pane,
-            });
-        }
-
-        if slot == 0 {
-            if let Some(window) = &self.window {
-                window.set_ime_allowed(false);
-            }
-        } else {
-            if let Some(lens) = self.lens_windows.values().find(|l| l.ordinal + 1 == slot) {
-                lens.window.set_ime_allowed(false);
-            }
-        }
-        self.request_redraw();
+        self.hold_header_focus(slot, None);
         true
     }
     pub(super) fn leave_frame_focus(&mut self) {
         let Some(owner) = self.outer_focus.take() else {
             return;
         };
-        if let Some(frame) = self.outer_frames.borrow_mut().get_mut(&owner.slot) {
-            frame.focus_control(None);
-        }
+        self.clear_header_focus(&owner);
         if owner.session == *self.app.session_id.as_uuid() {
             let active = self
                 .app
@@ -220,8 +191,12 @@ impl Shell {
         {
             return false;
         }
-        if self.ctrl && matches!(key, Key::Named(NamedKey::F6)) {
-            if self.outer_focus.as_ref().is_some_and(|f| f.slot == slot) {
+        if matches!(key, Key::Named(NamedKey::F6)) && !self.alt && !self.meta {
+            if !self.ctrl {
+                self.next_area(slot, size, !self.shift);
+                return true;
+            }
+            if self.held_area(slot) == super::area_keys::Area::Tabs {
                 self.leave_frame_focus();
                 return true;
             }
@@ -232,6 +207,13 @@ impl Shell {
         }
         if self.outer_focus.as_ref().is_none_or(|f| f.slot != slot) {
             return false;
+        }
+        if self
+            .outer_focus
+            .as_ref()
+            .is_some_and(|held| held.area.is_some())
+        {
+            return self.deliver_area_key(key);
         }
         if self.ctrl
             && matches!(key,Key::Character(s) if s.eq_ignore_ascii_case("l")||s.eq_ignore_ascii_case("k"))
@@ -258,6 +240,7 @@ impl Shell {
             .get_mut(&slot)
             .unwrap()
             .key(event);
+        self.focus_from_keys = true;
         self.apply_frame_events(slot, events, true);
         self.prepare_outer(slot, size);
         if exit {
@@ -369,6 +352,7 @@ impl Shell {
         if !self.enter_frame_focus(slot, Some(route.control.clone())) {
             return false;
         }
+        self.focus_from_keys |= action == accesskit::Action::Focus;
         self.apply_frame_events(slot, events, true);
         self.prepare_outer(slot, size);
         self.request_redraw();
@@ -387,6 +371,7 @@ mod tests {
         let mut owner = Some(HeaderFocus {
             slot: 2,
             session: *app.session_id.as_uuid(),
+            area: None,
             return_focus: app.focus,
             return_pane: app.active_pane,
         });
