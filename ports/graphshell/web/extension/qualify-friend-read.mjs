@@ -27,7 +27,7 @@ const made = spawnSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", 
 if (made.status !== 0) throw new Error(String(made.stderr));
 const PAGES = {
   "/moss": "20 text/gemini\r\n# Moss garden\n\nQuiet stones and slow water.\n",
-  "/long": `20 text/gemini\r\n# Long page\n\n${`A line of the garden notes.${" Moss, stone and water.".repeat(11)}\n`.repeat(45)}`,
+  "/long": `20 text/gemini\r\n# Long page\n\n${`A line of the garden notes.${" Moss, stone and water.".repeat(11)}\n`.repeat(2_000)}`,
   "/ferns": "20 text/gemini\r\n# Fern notes\n\nFronds uncurl in spring.\n",
 };
 const asked = [];
@@ -115,7 +115,7 @@ try {
   await enter(browser, graph, `${base}/long`, "Read here");
   await shows(browser, graph, "A line of the garden notes");
   receipt.longPageMs = Date.now() - began;
-  check(true, "a long page arrives");
+  check(true, "a page of half a megabyte arrives");
 
   writeFileSync(join(out, "withdraw"), "");
   await sleep(1000);
