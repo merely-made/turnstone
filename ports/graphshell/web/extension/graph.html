@@ -104,6 +104,16 @@
         <button id="smolweb-device" type="button">Read through this computer</button>
         <button id="smolweb-reset" type="button">Use the bundled list</button>
       </div>
+      <p>A friend who runs Mere's service can read Gemini pages for you. Save a request and send it to them. They answer
+        with a permission file, which has an end date and which they can withdraw. Their computer sees which Gemini pages
+        you open. The relay between you carries the pages but cannot read them.</p>
+      <label for="friend-name">What your friend should call this browser</label>
+      <input id="friend-name" type="text" maxlength="80" autocomplete="off">
+      <div class="button-row">
+        <button id="friend-request" type="button">Save a request for a friend</button>
+      </div>
+      <label for="friend-permission">Open the permission file they send back</label>
+      <input id="friend-permission" type="file" accept=".json,application/json">
     </details>
 
     <details id="page-panel" class="extension-panel" hidden>

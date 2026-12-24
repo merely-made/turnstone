@@ -24,10 +24,12 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-keep-content.py` | Headed Chrome qualification of kept page text on a fixture profile: a local test server, the control and its permission, loaded pages, a goal that only page bodies match, and a cold reopen |
 | `qualify-page-links.mjs`, `browser-harness.mjs` | Headed Chrome and Firefox qualification of kept page links on a fixture profile: a local test server, the toolbar or menu action, repeated links, exclusions, and a cold offline reopen |
 | `qualify-refusals.mjs` | Headed Chrome and Firefox refusals: a private window's page, a declined and an accepted permission prompt (Firefox), and the clipboard while the workspace is in the background (Chrome) |
+| `qualify-friend-read.mjs` | Headed Chrome and Firefox qualification of Gemini pages read through a friend's Djinn, on a fixture profile with a local relay and site: the request, wrong and changed permission files, two pages, and withdrawal. Takes Graphshell's built `mere-resident` tests |
 | `qualify-smolweb.mjs` | Headed Chrome and Firefox qualification of Gemini and Gopher pages on a fixture profile: local sites read through a failing and a working gateway, links, questions, refusals, Stop, search, and a cold offline reopen. Takes the built `smolweb-gateway` binary from Graphshell |
 | `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
 | `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, words signed here and opened in Turnstone, and Djinn stopping. The words are put in place by the script, because it cannot press the page menu. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
 | `qualify-kept-elsewhere.mjs` | Headed Chrome and Firefox qualification of keeping an open clip on a paired computer, then opening its link from there in a second browser profile with its site gone. Needs the `mere-resident` library tests built in Graphshell, which hold the two paired test computers. |
+| `../extension-friend.js`, `../friend-reader/` | Gemini pages read through a friend's Djinn: this browser's key, the request file, the permission files friends send back, and the wasm that reaches them through a relay. The wasm loads only when it is used |
 | `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
 | `prepare-extension.ps1`, `prepare-extension.sh` | Assemble one unpacked extension directory |
@@ -104,6 +106,14 @@ A browser cannot open these sites itself, so something else reads them for it:
   messaging registration, to read the page. It puts `device:` first in the list
   of gateways, and the page then says no gateway was used. Djinn reads public
   addresses only, eight at a time.
+- **A friend's computer.** For a browser with no Djinn. **Save a request for a
+  friend** makes a file with this browser's public key. The friend opens it in
+  their Mere window, under **Reading for friends**, and sends back a permission:
+  a Dramatis certificate for one action, `fetch` on `/gemini`, for that key and
+  that computer, with an end date. The two meet at the friend's relay, which
+  carries the pages but cannot read them. The friend's Djinn checks the
+  permission on every read, so withdrawing it takes effect at once, and applies
+  the friend's own limits (`friend_reading` in its settings).
 
 Each kept page records which of the two read it.
 
@@ -313,7 +323,9 @@ performs the reversible standard-agent cutover; it requires the expected live
 fingerprint and preserves the previous Personae task.
 
 Generate the Wasm bundle from the default build of `ports/graphshell/web`, and
-the physics Worker from its `graphshell-physics-worker` member, then prepare an
+the physics Worker from its `graphshell-physics-worker` member and the friend
+reader from `graphshell-friend-reader` (`cargo build --release`, with clang for
+its C code), then prepare an
 unpacked extension directory. The Companion runs its graph physics in that
 Worker, so drawing does not wait for it.
 
@@ -322,6 +334,10 @@ wasm-bindgen /path/to/graphshell_web.wasm --target web \
   --out-dir ../pkg --out-name graphshell_web
 wasm-bindgen /path/to/graphshell_physics.wasm --target web \
   --out-dir ../pkg/physics --out-name graphshell_physics
+wasm-bindgen /path/to/graphshell_friend.wasm --target web \
+  --out-dir ../pkg/friend --out-name graphshell_friend
+wasm-opt -Os --all-features ../pkg/friend/graphshell_friend_bg.wasm \
+  -o ../pkg/friend/graphshell_friend_bg.wasm
 ./prepare-extension.ps1 -Browser chromium -Destination ./dist/chromium
 ./prepare-extension.ps1 -Browser firefox -Destination ./dist/firefox
 ```

@@ -1,0 +1,19 @@
+[package]
+rust-version = "1.97.1"
+name = "graphshell-friend-reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Reads Gemini pages through a friend's Djinn from inside a browser. Its own wasm, loaded only when a friend is asked."
+
+[lib]
+name = "graphshell_friend"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+friend-reads = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+iroh = { version = "1.0.3", default-features = false, features = ["tls-ring"] }
+js-sys = "0.3"
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "0.4"

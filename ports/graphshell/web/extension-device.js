@@ -1,3 +1,5 @@
+import { readThroughFriend } from "./extension-friend.js";
+
 const HOST = "org.mere.graphshell";
 const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
 const SIGN_WAIT_MS = 30_000;
@@ -153,6 +155,7 @@ function converse(question, maxBytes, signal, api, waitMs = 0) {
 globalThis.graphshellDevice = {
   read: (request, maxBytes, signal) => readThroughDevice(JSON.parse(request), maxBytes, signal),
   unlock: (lock, maxBytes, signal) => unlockThroughDevice(lock, maxBytes, signal),
+  friend: (question, maxBytes, signal) => readThroughFriend(question, maxBytes, signal),
   sign: (clip, maxBytes, signal) => signThroughDevice(clip, maxBytes, signal),
   keep: (clip, maxBytes, signal) => keepThroughDevice(clip, maxBytes, signal),
   held: (address, maxBytes, signal) => heldThroughDevice(address, maxBytes, signal),

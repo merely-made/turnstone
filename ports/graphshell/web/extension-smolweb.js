@@ -1,4 +1,5 @@
 import { reachDevice } from "./extension-device.js";
+import { forgetPermissionsNotIn, keepPermission, readingRequest } from "./extension-friend.js";
 
 const node = (id) => document.querySelector(id);
 const SERVICES_KEY = "graphshell.smolweb.services.v1";
@@ -10,12 +11,25 @@ endpoint = "device:"
 `;
 const listsDevice = (list) => /^\s*endpoint\s*=\s*"device:"\s*$/m.test(list);
 
-/** Puts this computer first. Keys with no table of their own must stay above every table. */
+/** Puts this computer first. */
 export function withDevice(list) {
+  return withFirst(list, DEVICE);
+}
+
+/** Puts a friend's computer after this one and before everything else. */
+export function withFriend(list, { id, from }) {
+  const friend = `[[gateways]]\nname = ${JSON.stringify(from)}\noperator = "a friend"\nendpoint = "friend:${id}"\n`;
+  if (list.includes(`friend:${id}`)) return list;
+  if (!listsDevice(list)) return withFirst(list, friend);
+  return list.replace(/^(\s*endpoint\s*=\s*"device:"\s*)$/m, (line) => `${line.trimEnd()}\n\n${friend}`);
+}
+
+/** Keys with no table of their own must stay above every table. */
+function withFirst(list, gateway) {
   const lines = list.replace(/^\s*gateways\s*=\s*\[\s*\]\s*$/m, "").trim().split("\n");
   const table = lines.findIndex((line) => /^\s*\[/.test(line));
   const at = table < 0 ? lines.length : table;
-  return [...lines.slice(0, at), DEVICE, ...lines.slice(at)].join("\n").trim() + "\n";
+  return [...lines.slice(0, at), gateway, ...lines.slice(at)].join("\n").trim() + "\n";
 }
 
 async function bundled() {
@@ -45,6 +59,7 @@ export async function prepareSmolweb() {
       return;
     }
     localStorage.setItem(SERVICES_KEY, list);
+    forgetPermissionsNotIn(list);
     text.value = list;
     device.disabled = listsDevice(list);
     status.textContent = saved;
@@ -64,8 +79,39 @@ export async function prepareSmolweb() {
     }
     await save(withDevice(text.value), "This computer now reads Gemini and Gopher pages first. Remove it from the list to stop.");
   });
+  const refused = (error) => {
+    status.dataset.state = "failed";
+    status.textContent = `Not done · ${error.message}`;
+  };
+  node("#friend-request").addEventListener("click", async () => {
+    try {
+      const file = await readingRequest(node("#friend-name").value);
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([file], { type: "application/json" }));
+      link.download = "gemini-reading-request.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      status.dataset.state = "ready";
+      status.textContent = "Saved. Give the file to your friend, then open the file they send back.";
+    } catch (error) {
+      refused(error);
+    }
+  });
+  node("#friend-permission").addEventListener("change", async ({ target }) => {
+    const [file] = target.files;
+    if (!file) return;
+    try {
+      const friend = await keepPermission(await file.text());
+      const until = new Date(friend.ends).toLocaleDateString();
+      await save(withFriend(text.value, friend), `${friend.from} now reads Gemini pages for you, until ${until}.`);
+    } catch (error) {
+      refused(error);
+    }
+    target.value = "";
+  });
   node("#smolweb-reset").addEventListener("click", () => {
     localStorage.removeItem(SERVICES_KEY);
+    forgetPermissionsNotIn("");
     status.dataset.state = "ready";
     show();
   });

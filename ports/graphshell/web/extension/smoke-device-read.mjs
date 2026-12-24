@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {
   heldThroughDevice, keepThroughDevice, reachDevice, readThroughDevice, signThroughDevice, unlockThroughDevice,
 } from "../extension-device.js";
-import { withDevice } from "../extension-smolweb.js";
+import { forgetPermissionsNotIn, keepPermission, readThroughFriend } from "../extension-friend.js";
+import { withDevice, withFriend } from "../extension-smolweb.js";
 
 function listeners() {
   const held = [];
@@ -158,5 +159,46 @@ await assert.rejects(readThroughDevice(request, 100, undefined, { runtime: {} })
   assert.equal(withDevice("gateways = []\n"), own);
   assert.equal(withDevice(`clip_hosts = []\n${other}`), `clip_hosts = []\n${own}\n${other}`);
   assert.equal(withDevice(`clip_hosts = []\ngateways = []\n`), `clip_hosts = []\n${own}`);
+}
+
+{
+  const own = '[[gateways]]\nname = "This computer"\noperator = "you"\nendpoint = "device:"\n';
+  const bea = { id: "ab", from: 'Bea "B"' };
+  const friend = '[[gateways]]\nname = "Bea \\"B\\""\noperator = "a friend"\nendpoint = "friend:ab"\n';
+  assert.equal(withFriend("gateways = []\n", bea), friend);
+  assert.equal(withFriend(own, bea).trim(), `${own}\n${friend}`.trim());
+  assert.equal(withFriend(friend, bea), friend);
+}
+
+{
+  const held = new Map();
+  const storage = { getItem: (key) => held.get(key) ?? null, setItem: (key, value) => held.set(key, value) };
+  const used = [];
+  const load = async () => ({
+    check_permission: (secret, file) => {
+      used.push(secret);
+      if (file.length === 0) throw new Error("not a permission");
+      return { id: "ab", from: "Bea", ends_at_ms: 5 };
+    },
+    read_through_friend: async (secret, file, request, maxBytes) => {
+      used.push(secret);
+      return [new TextDecoder().decode(file), ...request, maxBytes];
+    },
+  });
+  await assert.rejects(keepPermission("", storage, load), /not a permission/);
+  assert.deepEqual(await keepPermission("file", storage, load), { id: "ab", from: "Bea", ends: 5 });
+  const question = { permission: "ab", request: [1, 2] };
+  assert.deepEqual(await readThroughFriend(question, 9, undefined, storage, load), ["file", 1, 2, 9]);
+  assert.equal(used[0].length, 32);
+  assert.deepEqual(used[0], used[2]);
+  const stuck = async () => ({ read_through_friend: () => new Promise(() => {}) });
+  const stop = new AbortController();
+  const waiting = readThroughFriend(question, 9, stop.signal, storage, stuck);
+  stop.abort();
+  await assert.rejects(waiting, /stopped/);
+  forgetPermissionsNotIn("friend:ab", storage);
+  assert.equal((await readThroughFriend(question, 9, undefined, storage, load)).length, 4);
+  forgetPermissionsNotIn("", storage);
+  await assert.rejects(readThroughFriend(question, 9, undefined, storage, load), /no longer has/);
 }
 console.log("device read smoke passed");

@@ -6,7 +6,7 @@ edition = "2024"
 publish = false
 
 [workspace]
-members = ["physics-worker", "clip-page"]
+members = ["physics-worker", "clip-page", "friend-reader"]
 
 [lib]
 name = "graphshell_web"

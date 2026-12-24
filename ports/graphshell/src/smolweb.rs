@@ -17,6 +17,8 @@ pub use show::{shown_document, shown_markdown, shown_menu};
 pub const MAX_PAGE_BYTES: usize = 1024 * 1024;
 const MAX_SERVICES: usize = 32;
 pub const THIS_DEVICE: &str = "device:";
+const FRIEND: &str = "friend:";
+const PERMISSION_ID_CHARS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -77,6 +79,11 @@ impl Gateway {
         self.endpoint == THIS_DEVICE
     }
 
+    /// The permission to use, when a friend's computer reads.
+    pub fn friend(&self) -> Option<&str> {
+        self.endpoint.strip_prefix(FRIEND)
+    }
+
     pub fn read_url(&self) -> Result<String, String> {
         Ok(format!("{}{READ_PATH}", self.base_url()?.trim_end_matches('/')))
     }
@@ -112,8 +119,18 @@ impl Services {
             plain_address(page)?;
         }
         for gateway in &services.gateways {
-            if !gateway.is_this_device() {
-                gateway.read_url()?;
+            match gateway.friend() {
+                Some(id) => {
+                    if id.len() != PERMISSION_ID_CHARS
+                        || !id.bytes().all(|byte| byte.is_ascii_hexdigit())
+                    {
+                        return Err(format!("{} names no permission", gateway.endpoint));
+                    }
+                },
+                None if gateway.is_this_device() => {},
+                None => {
+                    gateway.read_url()?;
+                },
             }
         }
         for host in &services.clip_hosts {

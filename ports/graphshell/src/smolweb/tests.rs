@@ -164,6 +164,28 @@ fn this_computer_reads_first_when_listed_first_and_says_no_gateway_was_used() {
 }
 
 #[test]
+fn a_friends_computer_is_named_by_the_permission_it_gave() {
+    let listed = |id: &str| {
+        let gateway = Gateway {
+            name: "Bea's desktop".into(),
+            operator: "a friend".into(),
+            endpoint: format!("friend:{id}"),
+        };
+        let services = Services {
+            gateways: vec![gateway],
+            ..Services::default()
+        };
+        Services::parse(&services.to_text().unwrap())
+    };
+    let id = "ab".repeat(32);
+    let gateway = listed(&id).unwrap().gateways.remove(0);
+    assert_eq!(gateway.friend(), Some(id.as_str()));
+    assert!(!gateway.is_this_device());
+    assert!(listed("ab").is_err());
+    assert!(listed(&"zz".repeat(32)).is_err());
+}
+
+#[test]
 fn only_gateway_faults_move_on_to_another_gateway() {
     let busy = Outcome::GatewayRefused {
         reason: RefusalReason::Busy,
