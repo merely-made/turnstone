@@ -465,27 +465,7 @@ pub(super) fn append_navigation_menu(
                     },
                 ));
             },
-            ChromeMenu::ConnectionReport => {
-                rows.push(Box::new(
-                    el("div", "Connection report").attr("class", "connection-heading"),
-                ));
-                for (key, value) in &state.connection_report {
-                    rows.push(Box::new(
-                        el("div", (
-                            el("span", key.clone()).attr("class", "connection-key"),
-                            el("span", value.clone()).attr("class", "connection-value"),
-                        )).attr("class", "connection-row"),
-                    ));
-                }
-                rows.push(cambium::shell_control(
-                    "Close".to_owned(),
-                    "Close connection report",
-                    Default::default(),
-                    |state: &mut ChromeState, _: PointerClick| {
-                        super::menu_button::toggle_menu(state, ChromeMenu::ConnectionReport)
-                    },
-                ));
-            },
+            ChromeMenu::ConnectionReport => rows.extend(super::connection_report::rows(state)),
             ChromeMenu::Documents => {
                 rows.push(browser_button(
                     "Reveal current page in Map",

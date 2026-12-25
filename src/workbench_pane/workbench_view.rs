@@ -38,7 +38,8 @@ pub(super) fn workbench_view(state: &WorkbenchState) -> WbView {
         );
         let body_h = cell.body.h;
         let hint = el::<_, WorkbenchState, ()>("div", cell.hint.clone()).attr("class", "wb-hint");
-        let body = el::<_, WorkbenchState, ()>("div", hint)
+        let refused = cell.refused.as_ref().map(refused_page::view);
+        let body = el::<_, WorkbenchState, ()>("div", (hint, refused))
             .attr("class", "wb-body")
             .attr(
                 "data-native-role",

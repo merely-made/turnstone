@@ -19,7 +19,7 @@ mod asking;
 mod signing;
 use asking::{
     fetch, fetch_clip, has_device, held_through_device, keep_through_device, read_through_device,
-    sign_through_device, unlock_through_device,
+    read_through_friend, sign_through_device, unlock_through_device,
 };
 
 const SERVICES_KEY: &str = "graphshell.smolweb.services.v1";
@@ -127,9 +127,10 @@ pub fn check_smolweb_services(text: &str) -> Option<String> {
 
 fn gave_no_answer(skipped: &[Skipped]) -> String {
     if skipped.is_empty() {
-        return "This browser cannot read Gemini or Gopher pages by itself. Under “Gemini, Gopher and \
+        return "This browser cannot read Gemini, Gopher or Micron pages by itself. Under “Gemini, Gopher, Micron and \
                 signed clips” in the settings, choose “Read through this computer” if it runs Mere's \
-                service, Djinn, or add a gateway's address."
+                service, Djinn, use a friend's computer, or add a gateway's \
+                address."
             .into();
     }
     let reasons: Vec<_> = skipped
@@ -269,7 +270,8 @@ impl SavedProduct {
     ) {
         match step {
             Step::Ask(gateway) => {
-                let route = if gateway.is_this_device() {
+                let friend = gateway.friend().map(str::to_owned);
+                let route = if gateway.is_this_device() || friend.is_some() {
                     Ok(None)
                 } else {
                     gateway.read_url().map(Some)
@@ -291,9 +293,12 @@ impl SavedProduct {
                 let (body, limit, signal) = (plan.body(), plan.max_answer_bytes(), abort.signal());
                 let inbox = self.smolweb.inbox.clone();
                 self.spawn_storage_task(async move {
-                    let reply = match url {
-                        Some(url) => fetch(&url, Some(&body), limit, &signal).await,
-                        None => read_through_device(&body, limit, &signal).await,
+                    let reply = match (url, friend) {
+                        (Some(url), _) => fetch(&url, Some(&body), limit, &signal).await,
+                        (None, Some(friend)) => {
+                            read_through_friend(&friend, &body, limit, &signal).await
+                        },
+                        (None, None) => read_through_device(&body, limit, &signal).await,
                     };
                     let reply = reply.unwrap_or_else(Reply::Unreachable);
                     inbox

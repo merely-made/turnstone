@@ -195,6 +195,11 @@ impl HeldContent {
                 "application/vnd.mere.document+json".to_string(),
             ),
             #[cfg(feature = "smolweb")]
+            "text/micron" => (
+                crate::smolweb::shown_micron(&self.address, &self.title, &self.bytes)?,
+                "application/vnd.mere.document+json".to_string(),
+            ),
+            #[cfg(feature = "smolweb")]
             "text/markdown" => (
                 crate::smolweb::shown_markdown(&self.address, &self.title, &self.bytes)?,
                 "application/vnd.mere.document+json".to_string(),

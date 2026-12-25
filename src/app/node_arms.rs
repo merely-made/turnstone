@@ -15,6 +15,15 @@ const PAGE_ZOOM_LADDER: [f32; 17] = [
 
 const PAGE_ZOOM_RUNG_EPSILON: f32 = 1e-4;
 
+pub(crate) fn next_page_zoom(from: f32, larger: bool) -> Option<f32> {
+    let mut rungs = PAGE_ZOOM_LADDER.into_iter();
+    if larger {
+        rungs.find(|rung| *rung > from + PAGE_ZOOM_RUNG_EPSILON)
+    } else {
+        rungs.rfind(|rung| *rung < from - PAGE_ZOOM_RUNG_EPSILON)
+    }
+}
+
 #[cfg(test)]
 #[path = "node_arms/tests.rs"]
 mod tests;

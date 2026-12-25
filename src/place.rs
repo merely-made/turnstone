@@ -96,6 +96,8 @@ const ELIDE_TAIL: usize = 8;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OfflinePlaceSnapshot {
     pub personae_root: [u8; 32],
+    pub founder: [u8; 32],
+    pub name: String,
     pub graph_digest: String,
     pub chat_digest: String,
     pub sync: Option<PlaceSyncSnapshot>,

@@ -5,6 +5,8 @@ Cargo.lock
 **/.cargo/local/
 **/.cargo/config.local.toml
 /target-*/
+/authority-guest/target/
+/authority-guest/wit/
 
 scenarios/fixtures/document_a11y/__pycache__/
 /scripts/__pycache__/

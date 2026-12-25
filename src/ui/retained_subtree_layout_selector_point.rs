@@ -17,6 +17,21 @@ impl RetainedSubtreeLayout {
         )
     }
 
+    pub(crate) fn placed_rect(
+        &self,
+        dom: &ScriptedDom,
+        root: DomNodeId,
+        node: DomNodeId,
+    ) -> Option<NodeRect> {
+        snapshot_node_rect(
+            &cambium_rootstock::WindowDom::new(dom, root),
+            self.snapshot.as_ref()?,
+            node,
+            &self.element_scroll,
+            (0.0, 0.0),
+        )
+    }
+
     #[cfg(windows)]
     pub(crate) fn frame_control_rect(
         &self,

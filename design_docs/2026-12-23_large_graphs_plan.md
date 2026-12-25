@@ -291,12 +291,13 @@ step's middle and longest frame. It needs the log of a run with
    reads the old graph file back, and writes the whole file as indented JSON,
    about 24 MB for 10,000 pages. About 90 places ask for a save, page loads and
    icons among them.
-6. **2026-12-23.** `canvas-gpu` does not build. Cargo resolves the `cubecl` crates
+6. **2026-12-23.** `canvas-gpu` did not build. Cargo resolved the `cubecl` crates
    the GPU physics needs at `0.12.0-pre.3` with two macro crates at `pre.4`, and
-   the rest cannot follow: `cubecl-environment` `pre.4` needs `rusqlite` 0.41,
+   the rest could not follow: `cubecl-environment` `pre.4` needs `rusqlite` 0.41,
    while Servo's storage crates need 0.38, and only one bundled SQLite can be
    linked. GPU drawing had been behind the same feature, so it was split out as
-   `canvas-gpu-nodes`.
+   `canvas-gpu-nodes`. Later that day `57c312a8` vendored `cubecl-metal` without
+   its SQLite, and `canvas-gpu` compiles again. Nobody has run it since.
 7. **2026-12-23.** One step of the map's forces took about 0.06 seconds at 10,000
    pages and about 4 at 100,000. Nearly all of it was Seiche's `NodeExclusion`,
    which compared every page with every other on one thread. A map settles in up
@@ -387,16 +388,13 @@ step's middle and longest frame. It needs the log of a run with
   to 17 ms.
 - Once a screen reader listens, the accessibility tree is built in every frame
   again. It could rest while its inputs are unchanged.
-- The keyboard cannot reach the toolbar's buttons. `F6` is set aside for "Next
-  region" (`src/shell_services/browser_chords.rs`), and nothing answers it yet.
 - The first toolbar sync, the first address bar key and the first Roster links at
   100,000 pages take 0.1 to 0.6 seconds each.
 - Scrolling the Roster takes 9 to 12 ms a step at every size. The cause has not
   been looked for.
 - Companion draws the whole window at every refresh, also when nothing moves
   (`wants_frame` in `ports/graphshell/src/web_tree/rest.rs`).
-- `canvas-gpu` builds again when `cubecl` and Servo agree on a `rusqlite`
-  version (Finding 6).
+- `canvas-gpu` compiles since `57c312a8` but has not been run since (Finding 6).
 - Smaller scans that remain: `src/app/navigation_caption.rs`,
   `src/a11y/project_app_capturing.rs`, `with_graph_pane` in
   `src/app/app_shell_chrome_config.rs`, and the set of arranged pages the toolbar
@@ -434,3 +432,7 @@ step's middle and longest frame. It needs the log of a run with
 - 2026-12-23: The Overview is drawn at 10,000 and 100,000 pages in a window of 2560 by
   1600 pixels (Finding 16), on Netrender `64cc83d9`. Seen in the app on T-PC. The scale
   test times its first drawings.
+- 2026-12-24: F6 takes the keyboard round the window's areas, and every button there is in
+  the accessibility tree
+  ([Turnstone's surfaces in Cambium](2026-07-15_turnstone_surfaces_in_cambium.md)). The
+  Open item about it is gone.

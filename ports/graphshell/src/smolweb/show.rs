@@ -38,6 +38,25 @@ pub fn shown_menu(address: &str, title: &str, bytes: &[u8]) -> Result<String, St
     serde_json::to_string(&document).map_err(|error| error.to_string())
 }
 
+/// Form fields and request links stay as text: nothing is sent to a node from here.
+pub fn shown_micron(address: &str, title: &str, bytes: &[u8]) -> Result<String, String> {
+    let document = rendered(
+        &nematic::MicronEngine::new(),
+        "text/micron",
+        address,
+        title,
+        bytes,
+    )?;
+    serde_json::to_string(&document).map_err(|error| error.to_string())
+}
+
+pub(super) fn micron_title(address: &str, text: &str) -> Option<String> {
+    nematic::MicronEngine::new()
+        .render(&EngineInput::new(address, text))
+        .ok()?
+        .title
+}
+
 pub fn shown_markdown(address: &str, title: &str, bytes: &[u8]) -> Result<String, String> {
     let document = rendered(
         &nematic::markdown::MarkdownEngine::new(),

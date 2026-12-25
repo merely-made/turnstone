@@ -275,6 +275,41 @@ laid out inside the shared window document. On T-PC a scripted run pressed Tab 4
 times in Settings and Shift+Tab 30 times, and every picture showed the pane where
 the focus was, with the ring around the focused control.
 
+## The keyboard's way through the window, 2026-12-24
+
+Tab stayed inside the pane or page that had the focus, so the toolbar, the activity
+rail and the reading tiles could only be pressed with a pointer. F6 now goes round the
+window's areas: the page, the toolbar, the rail, the tiles, the pane tabs, and the page
+again. Shift+F6 goes back. An area that is not shown, or has nothing to press, is left
+out. A second window has only its pane tabs.
+
+- `ChromeArea` (`src/chrome_view/areas.rs`) names the three areas that the chrome draws
+  and finds their controls in document order. The Mere button counts to the toolbar.
+  The window's own buttons are left out, since the system has keys for those.
+- `Area` (`src/shell/area_keys.rs`) holds the round. `HeaderFocus` in
+  `src/shell/frame_keys.rs` remembers which area has the keys and what had them before,
+  as it already did for the pane tabs. Escape gives them back.
+- A press by key does what a click does. The keys then stay in the area, unless the
+  button shows another place, opens the address bar or a card, or opens a pane. A pane
+  opened by key takes the focus. One opened by a click leaves it where it was, as
+  before.
+- A chord goes through as if the area were not there: Ctrl+L from the toolbar edits the
+  address. Letters typed in an area do nothing.
+- When the control with the keys goes away, its neighbour gets them. When a menu
+  closes, the button that opened it does.
+- The mark round a control shows only in the area that has the keys (`Area::holder`).
+  The pane tabs show it too. They had asked for an `outline`, which Genet does not
+  paint yet, so they showed nothing. The tab bar clips, which keeps the mark clear of
+  the toolbar that lies over its upper edge.
+- Inside a menu the focus follows the marked row, so a screen reader reads it out. The
+  Panes menu has two columns: up and down stay in one, by the rows' places on screen,
+  and left and right go through every row.
+
+The accessibility tree holds every button of the three areas and of the cards, the
+compass and the breadcrumbs among them. It reports the chrome's focus only while the
+keys are there. The tree used to hold a made-up "Toggle" button for each pane too. Those
+remain only for panes that the rail does not show.
+
 ## Forms consumer compatibility, 2026-10-07
 
 **Status, 2026-10-08:** mechanical compatibility qualifies on the existing public

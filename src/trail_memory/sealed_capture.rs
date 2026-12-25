@@ -27,6 +27,25 @@ pub(super) fn capture_request(
     .map_err(Into::into)
 }
 
+pub(super) fn accept(
+    store: &mut dyn eidetic::Store,
+    sealer: &dyn PayloadSealer,
+    request: &CaptureRequest,
+    document: &eidetic::capture::FetchedDocument,
+    record: &gather::FleeceAnnotationRecord,
+) -> Result<StoredSourceDocument, HostError> {
+    pollster::block_on(sealed::accept_request(
+        store,
+        sealer,
+        &FleeceAnnotator,
+        &request.into(),
+        document,
+        record,
+    ))
+    .map(Into::into)
+    .map_err(Into::into)
+}
+
 pub(super) fn verify(
     store: &mut dyn eidetic::Store,
     sealer: &dyn PayloadSealer,

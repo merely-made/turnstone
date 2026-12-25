@@ -36,10 +36,12 @@ impl Shell {
         );
         #[cfg(feature = "authoring")]
         self.bind_document_showing(node);
-        for url in subresources.into_iter().flatten() {
-            if self.pending_fetches.note_subresource(&url, node) {
-                self.fetch_handle
-                    .command(fetch::FetchCommand::Subresource(url));
+        for subresource in subresources.into_iter().flatten() {
+            if self.pending_fetches.note_subresource(&subresource, node) {
+                self.fetch_handle.command(fetch::FetchCommand::Subresource {
+                    url: subresource,
+                    page: url.to_owned(),
+                });
             }
         }
         Update::ContentSpawned {
@@ -188,7 +190,7 @@ impl Shell {
                 } else {
                     clip.as_ref()
                         .map(|_| crate::retained_clip::ENGINE_ID.to_string())
-                        .or_else(|| self.app.page_or_origin_viewer(node, &url))
+                        .or_else(|| self.app.page_or_site_viewer(node, &url))
                         .or_else(|| {
                             crate::browse::clip_file_url(&url)
                                 .map(|_| inker::routing::ENGINE_NEMATIC_MARKDOWN.to_string())
@@ -280,6 +282,11 @@ impl Shell {
                     ContentSpawnDispatch::PendingBrowser => return,
                     ContentSpawnDispatch::Browser => {
                         let url = self.app.live_restart(node, node).unwrap_or(url);
+                        let refused = self.app.refuse_listed(node, &url);
+                        if !refused.is_empty() {
+                            self.run_effects(refused);
+                            return;
+                        }
                         let update = self.spawn_browser_surface(
                             crate::shell::live_views::SurfaceOwner::member(node),
                             &url,
@@ -311,7 +318,12 @@ impl Shell {
                         return;
                     }
                     if !self.pending_fetches.page_in_flight(&url, node, &url) {
-                        let fetch = self.app.fetch_page_effect(node, url.clone(), url.clone());
+                        let fetch = self.app.fetch_page_effect(
+                            node,
+                            url.clone(),
+                            url.clone(),
+                            fetch::Visit::Open,
+                        );
                         for command in browse::fetch_commands_for(&fetch, &mut self.pending_fetches)
                         {
                             self.command_fetch(command);
@@ -428,8 +440,10 @@ impl Shell {
                 let facts = document_facts(engine, session);
                 for subresource in session.subresources() {
                     if self.pending_fetches.note_subresource(&subresource, node) {
-                        self.fetch_handle
-                            .command(fetch::FetchCommand::Subresource(subresource));
+                        self.fetch_handle.command(fetch::FetchCommand::Subresource {
+                            url: subresource,
+                            page: url.clone(),
+                        });
                     }
                 }
                 if let Some(host) = self.host.as_ref() {

@@ -187,8 +187,13 @@ fn inspector_sections_for_context(
     if let Some((_, node)) = focused {
         sections.push(InspectorSection {
             title: "Connection report".into(),
-            rows: app.content.connection_report(node.id, node.url()),
+            rows: app.connection_report(node.id, node.url()),
         });
+        let rows = app.blocked_requests(node.id, node.url());
+        sections.extend((!rows.is_empty()).then(|| InspectorSection {
+            title: "Blocked requests".into(),
+            rows,
+        }));
     }
     if let Some(member) = focused.map(|(_, node)| node.id)
         && let Some(rows) = feed_rows(app, member)
@@ -360,6 +365,7 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             Some(NodeContent::AwaitingIdentity) => "awaiting client identity".to_string(),
             Some(NodeContent::AwaitingTrust) => "awaiting certificate decision".to_string(),
             Some(NodeContent::Failed(err)) => format!("failed: {}", truncate(err, 120)),
+            Some(NodeContent::Refused(_)) => "stopped by a filter list".to_string(),
             Some(NodeContent::NoView) => "no page view".to_string(),
             None => "none".to_string(),
         },
@@ -407,8 +413,7 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             (
                 "Requested page zoom".to_string(),
                 crate::app::page_zoom_display(
-                    node.and_then(|n| app.browser.get(n))
-                        .and_then(|state| state.page_scale),
+                    node.map(|page| app.page_scale(page)),
                     node.and_then(|n| app.content.page_zoom(n))
                         .map(|zoom| zoom.applied),
                 ),

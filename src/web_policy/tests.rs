@@ -74,6 +74,63 @@ fn grant_and_denial_are_origin_descriptor_scoped() {
 }
 
 #[test]
+fn a_site_s_answers_can_be_changed_and_forgotten() {
+    let path = temporary_policy_path("site");
+    let storage = || ProfileStorage::Persistent(path.clone());
+    let registry = PermissionRegistry::load("default", storage()).unwrap();
+    let mut service = WebPolicyService::new(registry, Duration::from_secs(5));
+    let (one, two) = ("https://secure.example", "https://two.example");
+    let camera = PermissionDescriptor::Camera;
+    service
+        .set_permission(one, &camera, PermissionState::Denied)
+        .unwrap();
+    let midi = PermissionDescriptor::Midi { sysex: false };
+    service
+        .set_permission(one, &midi, PermissionState::Granted)
+        .unwrap();
+    service
+        .set_permission(two, &camera, PermissionState::Granted)
+        .unwrap();
+    service
+        .set_permission(one, &midi, PermissionState::Prompt)
+        .unwrap();
+    let held = |service: &WebPolicyService| {
+        let all = service.registry().all();
+        all.map(|(origin, _, state)| (origin.to_owned(), state))
+            .collect::<Vec<_>>()
+    };
+    let denied = (one.to_owned(), PermissionState::Denied);
+    let granted = (two.to_owned(), PermissionState::Granted);
+    assert_eq!(held(&service), [denied, granted.clone()]);
+
+    let login = challenge(1).protection_space;
+    let proxy = HttpProtectionSpace {
+        is_proxy: Some(true),
+        ..login.clone()
+    };
+    for space in [&login, &proxy] {
+        let credentials = HttpCredentials {
+            username: "reader".into(),
+            password: "secret".into(),
+        };
+        service.credentials_mut().insert(space.clone(), credentials);
+    }
+    service
+        .forget_site("https://secure.example/any/page")
+        .unwrap();
+    assert_eq!(held(&service), [granted.clone()]);
+    assert!(service.credentials_mut().get(&login).is_none());
+    assert!(
+        service.credentials_mut().get(&proxy).is_some(),
+        "a proxy is not the site"
+    );
+
+    let registry = PermissionRegistry::load("default", storage()).unwrap();
+    let service = WebPolicyService::new(registry, Duration::from_secs(5));
+    assert_eq!(held(&service), [granted], "the file follows");
+}
+
+#[test]
 fn dismissal_is_not_a_retained_denial() {
     let node = Uuid::new_v4();
     let now = Instant::now();

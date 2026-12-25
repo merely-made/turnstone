@@ -52,7 +52,7 @@ pub(super) fn key_chord(key: &WinitKey, ctrl: bool, alt: bool, shift: bool) -> O
 }
 
 impl Shell {
-    pub(super) fn browser_command(&self, key: &WinitKey) -> Option<BrowserCommand> {
+    pub(in super::super) fn browser_command(&self, key: &WinitKey) -> Option<BrowserCommand> {
         let chord = key_chord(key, self.ctrl, self.alt, self.shift)?;
         self.app.shell_chrome_config().browser_chords.command_for(chord)
     }

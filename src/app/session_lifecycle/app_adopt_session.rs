@@ -3,6 +3,7 @@ use super::*;
 impl App {
     pub fn adopt_session(&mut self, id: crate::panes::SessionId) -> Vec<Effect> {
         self.sheet = None;
+        self.shared_difference = None;
         self.clear_private_research();
         self.research.invalidate_projection();
         self.behavior_binding = None;
@@ -383,12 +384,14 @@ impl App {
             self.publish_graph_context(pane);
         }
         self.browser = crate::session::web_facets::read_web_states(self.graph_runtimes.facets());
+        self.spare_sites();
         let active = self.graph_runtimes.active_graph();
         if let Some(runtime) = self.graph_runtimes.get_mut(active) {
             runtime.settled =
                 classed.map(|graph| crate::app::Settled::new(graph.into(), self.browser.clone()));
         }
         self.removed.clear();
+        self.removed_in = None;
         self.content = ContentStates::default();
         self.link_preview = None;
         for (_, node) in self.graph_runtimes.graph().nodes() {

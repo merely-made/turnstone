@@ -60,6 +60,7 @@ pub struct SubgraphRow {
     pub(crate) name: String,
     pub(crate) source: String,
     pub(crate) count: Option<usize>,
+    pub(crate) opens: Option<(Uuid, String)>,
 }
 
 #[derive(Clone, Copy)]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::session::site_settings::NewWindows;
 
 impl Shell {
     #[cfg(any(
@@ -243,7 +244,12 @@ impl Shell {
         event: inker::WebSurfaceEvent,
     ) {
         match event {
-            inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { .. }) => {
+            inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { url }) => {
+                let refused = self.app.refuse_listed(node, &url);
+                if !refused.is_empty() {
+                    self.run_effects(refused);
+                    return;
+                }
                 if let Some(state) = self.content_sessions.hosted.get_mut(&node) {
                     state.navigation_started();
                 }
@@ -357,7 +363,20 @@ impl Shell {
                         url: url.clone(),
                     });
                 self.run_effects(Vec::new());
-                self.offer_hosted_link(node, None, Some(url));
+                match self.app.new_windows(node) {
+                    NewWindows::Ask => self.offer_hosted_link(node, None, Some(url)),
+                    NewWindows::Open if super::super::hosted::web_link(&url) => {
+                        self.act(Action::FollowContentLink {
+                            source: self.app.surface_document(node),
+                            url,
+                            new_surface: true,
+                        });
+                    },
+                    NewWindows::Open | NewWindows::Block => {},
+                }
+            },
+            inker::WebSurfaceEvent::CookiesCompleted { id, result } => {
+                self.hosted_cookies_arrived(node, id, result);
             },
             inker::WebSurfaceEvent::PageDragStarted {
                 data_transfer,

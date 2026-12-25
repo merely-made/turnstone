@@ -154,6 +154,8 @@ mod authentication_summary;
 mod credential_provider_insert;
 #[path = "web_policy/impl_from_http_protection_space_for.rs"]
 mod impl_from_http_protection_space_for;
+#[path = "web_policy/sites.rs"]
+mod sites;
 #[path = "web_policy/web_policy_service_new.rs"]
 mod web_policy_service_new;
 use authentication_summary::authentication_summary;

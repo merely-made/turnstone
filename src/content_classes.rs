@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 pub(crate) const WEB_PAGE_CLASS: &str = "turnstone.web-page";
 pub(crate) const NOTE_CLASS: &str = "turnstone.note";
 pub(crate) const DOWNLOAD_CLASS: &str = "turnstone.download";
+pub(crate) const SITE_CLASS: &str = "turnstone.site";
 pub(crate) const WEB_PAGE_FACET: &str = "web.page";
 pub(crate) use knot_versions::note::FACET as NOTE_DOCUMENT_FACET;
 pub(crate) const DOWNLOAD_FACET: &str = "download.response";
@@ -114,6 +115,10 @@ impl BuiltinContentClasses {
             )
             .with_label("Download"),
         );
+        registry.register(
+            ContentClass::new(incipit::collections::COLLECTION_CLASS, []).with_label("Collection"),
+        );
+        registry.register(ContentClass::new(SITE_CLASS, []).with_label("Site"));
         Self {
             registry,
             validator,
@@ -134,6 +139,12 @@ enum BuiltinClass {
     Download,
 }
 
+fn given_elsewhere(class: Option<&Value>) -> bool {
+    class.and_then(Value::as_str).is_some_and(|class| {
+        !class.is_empty() && ![WEB_PAGE_CLASS, NOTE_CLASS, DOWNLOAD_CLASS].contains(&class)
+    })
+}
+
 fn classify(node: &Node, is_download: bool) -> Option<BuiltinClass> {
     let url = node.url();
     if is_download {
@@ -152,6 +163,9 @@ fn class_values(
     held: Option<&NodeFacets>,
     ids: &[FacetId; 4],
 ) -> Option<[Option<Value>; 4]> {
+    if given_elsewhere(held.and_then(|facets| facets.get(&ids[0]))) {
+        return None;
+    }
     let download = held.and_then(|facets| facets.get(&ids[3]));
     Some(match classify(node, download.is_some())? {
         BuiltinClass::WebPage => {

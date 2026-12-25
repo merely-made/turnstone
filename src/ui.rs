@@ -220,6 +220,9 @@ use walk_dom::walk_dom;
 #[path = "ui/content_extent.rs"]
 mod content_extent;
 use content_extent::content_extent;
+#[path = "ui/section.rs"]
+mod section;
+pub(crate) use section::section_in;
 #[path = "ui/changes.rs"]
 mod changes;
 use changes::Changes;

@@ -5,13 +5,15 @@ use document_session_api::engine_ids::{
     ENGINE_GENET_LIVERY, ENGINE_GENET_READER, ENGINE_GENET_SCRIPTED, ENGINE_GENET_SCRIPTED_NOVA,
 };
 
+pub(crate) const PAGE_ORIGIN: &str = "Page origin";
+
 impl ContentStates {
     pub(crate) fn connection_report(&self, node: Uuid, address: &str) -> Vec<(String, String)> {
         let mut rows = Vec::new();
         let mut add = |key: &str, value: &str| rows.push((key.to_owned(), value.to_owned()));
         let requested = web_origin(address);
         if let Some(origin) = &requested {
-            add("Page origin", origin);
+            add(PAGE_ORIGIN, origin);
         } else if let Ok(url) = url::Url::parse(address) {
             add("Address scheme", url.scheme());
         }
@@ -37,6 +39,7 @@ impl ContentStates {
             Some(NodeContent::AwaitingCustody) => "Awaiting profile unlock",
             Some(NodeContent::AwaitingInput) => "Awaiting input",
             Some(NodeContent::Failed(_)) => "Failed",
+            Some(NodeContent::Refused(_)) => "Stopped by a filter list",
             Some(NodeContent::NoView) => "No page view",
             _ => match phase {
                 Some(PageFetchPhase::Requested | PageFetchPhase::Loading { .. }) => "Loading",

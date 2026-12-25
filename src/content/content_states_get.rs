@@ -403,6 +403,11 @@ impl ContentStates {
         }
     }
 
+    pub fn note_refused(&mut self, node: Uuid, refusal: Refusal) {
+        self.note_failed(node, String::new());
+        self.states.insert(node, NodeContent::Refused(refusal));
+    }
+
     pub fn note_closed(&mut self, node: Uuid) {
         self.states.remove(&node);
         self.facts.remove(&node);

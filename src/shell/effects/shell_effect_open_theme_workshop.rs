@@ -15,7 +15,10 @@ impl Shell {
                 seen,
             } => match self.gemini_trust.accept_change(&target, &pinned, &seen) {
                 Ok(()) => {
-                    let fetch = self.app.fetch_page_effect(node, fetch_url, owner_url);
+                    let visit = fetch::Visit::Open;
+                    let fetch = self
+                        .app
+                        .fetch_page_effect(node, fetch_url, owner_url, visit);
                     for command in browse::fetch_commands_for(&fetch, &mut self.pending_fetches) {
                         self.command_fetch(command);
                     }
@@ -314,6 +317,9 @@ impl Shell {
                         bytes,
                     });
             },
+            Effect::ChooseSessionVersion { session, side } => {
+                self.choose_shared_version(session, side);
+            },
             Effect::RecordDeleted { record } => {
                 self.bin_handle
                     .command(crate::recycle::BinCommand::Record(record));
@@ -321,6 +327,9 @@ impl Shell {
             Effect::EmptyRecycleBin => {
                 self.bin_handle.command(crate::recycle::BinCommand::Empty);
             },
+            Effect::ClearSiteData => self.clear_site_data(),
+            Effect::FilterLists(command) => self.change_filter_lists(&command),
+            Effect::EditProfile(edit) => self.edit_profile(edit),
             Effect::RecallQuery { query } => {
                 let sources = recall_sources(&self.app);
                 let config = crate::trail_memory::RecallConfig::default();

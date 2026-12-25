@@ -14,6 +14,10 @@ use crate::observe::AppEvent;
 use crate::surface::FocusTarget;
 use crate::{browse, session};
 
+pub(crate) mod collections;
+mod filtering;
+pub(crate) mod sites;
+pub(crate) use node_arms::next_page_zoom;
 mod command_pack_arms;
 mod let_in_arms;
 mod contributed_pane_arms;
@@ -94,6 +98,9 @@ pub struct App {
     pub pane_context: ContextIndex,
     pub omnibar: OmnibarState,
     pub(crate) sheet: Option<sheet::Sheet>,
+    pub(crate) shared_difference: Option<crate::panes::SessionId>,
+    pub(crate) communities: Vec<crate::communities::Listed>,
+    pub(crate) community_news: Vec<(crate::communities::Event, crate::place::PlaceId)>,
     pub reading: crate::reading_view::ReadingState,
     pub(crate) command_choices: cambium::CommandChoices,
     pub document_find: crate::document_find::DocumentFindState,
@@ -139,6 +146,8 @@ pub struct App {
     pub history: backstep::nav::History,
     pub active_pane: Option<PaneId>,
     pub browser: crate::session::browser_node_state::BrowserNodeStates,
+    pub(crate) filter: std::sync::Arc<fetch::ListFilter>,
+    filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
     physics_refusal: Option<(GraphId, cartography::canvas::OverlayRefusal)>,
     pub maximized: Option<PaneId>,
     pub window_count: usize,
@@ -148,6 +157,7 @@ pub struct App {
     pub(crate) lens_blueprints: Vec<Option<SpaceBlueprint>>,
     pub roster_tab: usize,
     pub removed: Vec<crate::action::RemovedRecord>,
+    pub(crate) removed_in: Option<std::path::PathBuf>,
     pub recall: Vec<crate::action::RecallHit>,
     pub recall_query: String,
     pub(crate) page_search: crate::ui::PageSearch,
@@ -179,6 +189,7 @@ pub struct App {
     pub trash: Vec<pandect::GraphSessionManifest>,
     pub(crate) next_pane_id: u64,
     section_reveal: Option<(crate::panes::PaneId, &'static str)>,
+    shown_site: Option<String>,
     events: Vec<AppEvent>,
     knot_documents: Vec<crate::observe::KnotDocumentFacts>,
 }
@@ -195,6 +206,8 @@ mod palette;
 mod pane_arms;
 mod redshank_arms;
 mod session_lifecycle;
+mod community_arms;
+mod shared_session_arms;
 #[cfg(test)]
 mod session_persistence_tests;
 #[cfg(test)]
@@ -232,7 +245,6 @@ pub(crate) use app_graph_pane_frame::node_texture_key;
 mod app_shell_chrome_config;
 #[path = "app_write_note.rs"]
 mod app_write_note;
-mod origin_viewer;
 
 mod catalogue;
 

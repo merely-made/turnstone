@@ -456,9 +456,13 @@ impl Shell {
                 })
                 .flatten();
             if let Some(intents) = intents {
-                for intent in intents {
-                    super::input::dispatch_primary_chrome_press(self, Some(intent));
+                if request.action == accesskit::Action::Focus
+                    && let Some(area) = self.chrome.area()
+                {
+                    self.hold_header_focus(0, Some(area));
+                    self.focus_from_keys = true;
                 }
+                self.deliver_chrome_keys(intents);
                 self.request_redraw();
             } else {
                 self.app.note(crate::observe::AppEvent::InteractionMissed {

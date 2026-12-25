@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-23):** D27 rules a page cache on disk. O24 holds the work, not started.
+**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built for the pages Turnstone fetches itself; O14 names the hosted engines and the other paths it doesn't reach.
 
 ## Rulings in force
 
@@ -114,9 +114,19 @@ Exact bytes from a hosted engine stay with [the page capture plan](2026-08-28_pa
 
 ### O2. U4: bookmark taxonomy
 
-A named collection class and membership UX over existing nodes; keep/discard stays the athanor's (L135-139). No collection or bookmark class exists (`src/content_classes.rs:17-19`; the `collection` hits in `src/place/captured_collection.rs` are a different concept). The Fleece/Eidetic/Muniment adoption does not close it (L77-82).
+Built 2026-12-24. A bookmark folder is a named collection: an ordinary page of the graph with the class `graphshell.collection`, and a membership relation to each of its pages. Keep and discard stay the athanor's (L135-139), and `src/place/captured_collection.rs` is a different concept.
 
-**Done when:** a user can curate a named collection and it is a pack-expressible structure, not a privileged store (L138-139).
+- **What it is.** `incipit::collections` in Graphshell holds the structure ([its section in the Roster document](https://github.com/merely-made/graphshell/blob/main/design_docs/graphshell_docs/design/2026-06-07_graph_roster_and_frame_taxonomy.md#21-named-collections-2026-12-24)): address `mere://collection/<id>`, class facet, title, and `containment.collection-member` from the collection to the page. There is no store beside the graph, so saving and queries need nothing new. A page can be in several collections, and a collection can hold collections, never itself.
+- **Asking for it.** "Add to collection…" is in the Map's context ring and the command list, for the selected pages or the page being read. "Remove from collection…", "Rename collection…", "Select the pages in …" and "New empty collection…" are in the command list. The first three ask in the address bar (`OmnibarMode::Collections`), which lists the collections that fit and offers the typed name as a new one. Enter does nothing until there is a row to choose.
+- **Where it shows.** On the Map as a page with its links; in the Roster's Subgraphs tab, first and by name, where a press opens it; and on its own page, which lists its pages and follows an edit while it is open. "Page connections" can edit a membership like any other link.
+- **From a script or a pack.** The actions `new-collection` (`name`, `pages`), `add-to-collection` and `remove-from-collection` (`collection`, `pages`) and `rename-collection` (`collection`, `name`) are in the Author ring, `select-collection` in Dispatch. A pack can also write the same page and relations into the graph itself: a page that contains others counts as a collection without the class, so a pack can define siblings.
+- **Classes.** The host used to make every `mere://` page a note again. It now leaves a class alone that it doesn't own (`given_elsewhere` in `src/content_classes.rs`).
+- **Scopes.** A behavior that watches a collection wakes for the pages in it (`src/behaviors/ancestry_scopes.rs`). Derived URL containment runs from the page to its container and membership from the collection to the page, so the two are read in opposite directions there.
+- **Delete and recover.** The recycle bin keeps the members and holders of a deleted page beside its facets, so a recovered collection holds the pages that are still on the Map, and a recovered page returns to its collections.
+
+Left: importing and exporting bookmark files of other browsers.
+
+**Done when:** a user can curate a named collection and it is a pack-expressible structure, not a privileged store (L138-139). The walkthrough is `scenarios/collections.scn`.
 
 ### O3. B1 residual gates (Windows Scry)
 
@@ -168,7 +178,21 @@ Added 2026-12-09 from the browser anatomy gap review (Chrome and Firefox against
 
 #### O10. Site record
 
-Per-site state is split: permissions by canonical origin in `src/web_policy.rs`, origin engine preference in `src/app/origin_viewer.rs`, per-node zoom facets, engine profile directories, and the cookie jar under the profile data root (`src/cookie_custody.rs`). Genet already implements IndexedDB (`genet/components/genet-idb`), `window.localStorage` with a host `StorageProvider` seam (`genet/components/script-runtime-api/platform.rs:372`, `lib.rs:2473`), and `genet/components/netfetcher/src/cookie_jar.rs`; Inker defines `Cookie`, `CookieCapabilities`, `WebSurfaceEvent::CookiesCompleted` and `CookieStoreChanged` (`inker/crates/inker/inker/src/surface_engine/events.rs:50-111`, wired in `weld-engine` and `scrying-engine`). Turnstone does not yet join or project them. Absorbs O8(iii), cookie and storage inspection.
+Built for everything an engine reports or lets us change today (**Ruled:** D5, D8). Absorbs O8(iii), cookie inspection.
+
+- **The surface** is the section Sites in Settings (`src/settings_pane/site_controls.rs`): a list of the sites something is kept for, and one record at a time. `Action::Site` (`src/app/sites.rs`) opens and changes it, from the Connection report and the palette too. `src/sites.rs` gathers the list and the record from what the app and the shell hold.
+- **A map keeps** the engine, the zoom, the rule for new windows and the switch for filter lists. They are facets on the origin's fixed id (`web.origin_viewer`, `web.origin_zoom`, `web.origin_new_windows`, `web.origin_filtering` in `src/session/web_facets.rs`), so they go along when a session is shared (D20). A page's own engine and zoom come first. Changing a site's zoom, engine or filter lists reaches its open pages at once.
+- **The profile keeps** permissions (`src/web_policy/sites.rs`), cookies, the page cache, the list of HTTPS-only sites and the HTTP/3 offers. All but the permissions go by registrable domain, because cookies do. The record names the domain when it is wider than the site.
+- **The origin node** (D5) is optional. "Put on the map" adds it: class `turnstone.site`, address `mere://site/<origin>`, and a page that lists the site's pages on that map. The settings need no node.
+- **Hosted engines** keep their own cookies. The shell asks each one through a page open in it (`src/shell/sites.rs`) and lists what it answers. One that has no open page, or can't list cookies, is named in the record. A cookie's value stays in the shell: the record holds names, domains, paths and dates.
+- **Forget this site** clears the map's settings, the permissions and saved sign-ins, and for the whole domain the cookies, cached pages, HTTPS-only entries and HTTP/3 offers. The site's pages stay.
+
+Left:
+
+- Autoplay (O17) joins the record when an engine can follow it.
+- No engine reports what pages store by themselves, and the record says so. Genet has a host seam for it (`StorageProvider` in `genet/components/script-runtime-api/platform.rs`); Turnstone gives its engines none.
+- A hosted engine's cached pages, storage and own permissions can't be cleared per site: Inker has no call for that (O13).
+- Forgetting a site leaves the settings other maps keep for it.
 
 **Owner:** Turnstone (origin node class and surface); Genet (durable `StorageProvider` and IDB enumeration); Inker (cookie and storage enumeration through adapters); engine (storage APIs). **Ruled:** D5 (an origin node with facets), D8 (origin engine preference below page override).
 
@@ -198,7 +222,22 @@ Today Livery (`src/cookie_custody.rs:29`) and Servo (`src/shell/servo.rs:52`, 20
 
 #### O14. Content blocking
 
-Only Genet fetches run through `genet/components/netfetcher`; Weld, Scry and Servo run their own network stacks. `command-packs` lives in `graphshell` (`Cargo.toml:452`), and X0 does not expose WebExtension APIs. Under D21, content blocking adapts an established Rust EasyList/uBlock-syntax matcher wired into `netfetcher` and into Inker's engine-adapter request-interception and content-rule hooks, ruling WebExtension compatibility out.
+Built for the pages Turnstone fetches itself (**Ruled:** D21, and D1 of the [release hardening plan](2026-12-10_release_hardening_plan.md) for lists of dangerous sites). Genet's `filter-lists` crate wraps the matcher, Brave's `adblock`, and its [plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-24_filter_lists_plan.md) holds the design. Graphshell's `fetch::FilterLists` keeps the lists on disk, reads their `!#include` parts and asks for each again when it expires. Here:
+
+- **Which lists.** `application/filter_lists.toml` names the lists on offer, by address. Nothing is bundled. The two lists of dangerous sites D1 names (uBlock's badware risks and URLhaus) are on from the start; one against phishing and those against ads and trackers are offered but off, because no ruling sets a default for them. A person can add any list by its address. `ApplicationSettings::filter_lists` (`pandect`) holds only what differs from the offer, and `src/filter_lists.rs` joins the two.
+- **Settings** has the section Filter lists (`src/settings_pane/filter_list_controls.rs`): each kind on or off, single lists behind "Choose lists", the rules and the last check of each, updates on or off, "Check now".
+- **One filter for every fetch.** `SiteData` puts it in the stores of O24, so page loads, images, styles, frames, favicons, feeds and view source all pass it. The first requests of a run wait up to three seconds for the kept lists.
+- **A dangerous page isn't asked for.** Its tile shows `NodeContent::Refused` (`src/app/filtering.rs`, `src/workbench_pane/refused_page.rs`): the address, the list, the rule, "Go back" and "Open it anyway", which counts for that host until Turnstone closes. "Go back" follows the page's own history (a page that a hosted engine left for a dangerous one opens again), and only without one the toolbar's Back. With the map alone in view, where no tile could show the warning, one opens for it. An ad list never stops a page itself, only what the page loads.
+- **What was blocked.** The Connection report counts it, and the Inspector lists each address with the list and the rule that named it.
+- **Off for a site** is `web.origin_filtering` on the map, from the site record, the Connection report or the palette. The site's open pages load again. Dangerous sites are stopped all the same.
+
+Not reached:
+
+- **Weld, Scry and Servo** send their own requests, and Inker has no hook for them. Turnstone checks only which page such an engine opens or goes to, against the lists of dangerous sites; a page it goes to by itself can have started before it is closed. The Connection report and Settings say that filter lists aren't used there. What each engine offers: WKWebView takes a list of rules as JSON, which `scrying` can already hand over; WebKitGTK and WPE take the same JSON, WebView2 and CEF ask about each request and Servo about each resource, but `scrying`, `welding` and `grafting` pass none of that on yet. The JSON is Genet's plan, Phase 3.
+- Scripts of mod projects (`src/mod_projects/network.rs`) and the certificate check of an identity (`src/identity_inspection.rs`) fetch outside these stores.
+- A frame that goes to another page by itself is judged like a page, so only by the lists of dangerous sites (Genet's plan, Open).
+- The space of a blocked picture or frame stays (Genet's plan, Phase 4).
+- On the first start with a list, pages load unfiltered until it has arrived.
 
 **Owner:** Turnstone (filter-list settings, per-pane blocked view, O10 toggle); Genet (`netfetcher` hook); Inker (adapter interception and rule-list hooks); engine. **Ruled:** D21.
 
@@ -222,11 +261,20 @@ Proxy appears only in launch and policy code; offline is explicit policy in `src
 
 #### O24. Page cache
 
-Livery's page fetches keep nothing: `session_stores` in Graphshell's `mere-fetch` passes `NoHttpCache` and a store that forgets HTTP/3 offers (`host/crates/system/fetch/src/cookies.rs:33`), so every visit fetches the page and all its images again. `netfetcher`'s `InMemoryHttpCache` (`components/netfetcher/src/cache.rs:40`) has no size limit, keys on method and address alone and skips every response that carries `Vary`. Inker's document lanes use it as it is (`crates/system/document-lanes/src/remote.rs:52`). The hosted engines run their own network stacks (O14), so this cache does not serve them.
+Built (**Ruled:** D27). Genet's `netfetcher` holds the rules (RFC 9111) and the stores, and its [page cache plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-23_page_cache_plan.md) the design. Here:
 
-**Owner:** Genet (`netfetcher`: the visited site in the key, a limit with eviction, `Vary`, a store on disk); Graphshell (`mere-fetch`: one cache and one store of HTTP/3 offers per profile); Inker (the same cache for its lanes); Turnstone (setting and clear button). **Ruled:** D27.
+- **The stores.** `SiteData` (`src/site_data.rs`) opens Graphshell's `fetch::PageCache` in the profile's `page-cache` folder and lends its stores to every fetch: page loads, favicons, feeds, images and styles, and the built-in engine through Inker's `RemoteFetcher::with_context`. When the folder can't be opened, browsing goes on without a cache and Settings says "Page cache: unavailable."
+- **The visit decides.** `fetch::Visit` goes with every page load. Opening an address takes a kept answer while it is fresh. Reload asks the site again. Back and Forward take what is kept, however old. View source takes the kept answer too, and asks again when it already shows one.
+- **Settings.** `cache.size_mb` (0 to 2,000, 320 by default, 0 turns the cache off), a line with the cookies and megabytes held, and the button. The size is in `pandect`'s `ApplicationSettings::page_cache_mb`, which stays out of the file until it is set.
+- **The button** (`Action::ClearSiteData`, also in the palette) empties cookies, the cache, the list of HTTPS-only sites and the HTTP/3 offers.
+- **HTTP/3 offers** last as long as the site states. `fetch::NetworkWatch` drops them on a network change, except those a site asks to keep.
 
-**Done when:** a second visit after a restart takes fresh responses from disk and asks the site only about stale ones; one image used by two visited sites is fetched for each; a response with `Vary` is reused only when the named request headers match; `no-store` responses never reach the disk; the cache stays under the limit set in Settings; the button empties the profile's cache, cookies and HTTP/3 offers; an offer is used for the time the site states (24 hours when it states none, RFC 7838) and dropped on a network change unless the site asks to keep it. Like cookies, the cache stays on its device (D20).
+Not reached:
+
+- The hosted engines run their own network stacks. The button doesn't empty their cookies and caches, and the pane says so. O10 reaches their cookies site by site, O13 holds the rest.
+- Images and styles from another site than the visited one get and set no cookies, as before. `netfetcher` can allow it (`FetchContext::third_party_cookies`); as a setting it belongs to O10.
+- The scripted Genet engine shares the cache but gets no session cookies, until a script can no longer read another site's stylesheet (Genet's plan, Open).
+- There is no private window. D27 rules memory only for one.
 
 ### Device
 
@@ -324,6 +372,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 - 2026-12-12: The ordinary Livery route stays unchanged. `web.origin_viewer`
   is keyed by canonical origin on a deterministic facet subject. It is not
   yet the joint permission, storage and site-management view in O10.
+  (Built 2026-12-24.)
 - 2026-12-12: Weld and Scry both suppress native child creation in their
   current adapters. The shell can offer a web link, not recover the opener
   from a URL. Modified links need intent carried by the link event itself.
@@ -377,6 +426,10 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-24: O14 built for the pages Turnstone fetches itself, with the switch per site in O10 and D1's warning page from the [release hardening plan](2026-12-10_release_hardening_plan.md). The hosted engines' own requests are left.
+- 2026-12-24: O10 built, except autoplay, content blocking and page storage.
+- 2026-12-24: O2 built, with the shared part in Graphshell.
+- 2026-12-24: O24 built. Page loads are asked for compressed, share HTTP/3 connections and carry the session's cookies to their own site's images and styles, which they didn't before.
 - 2026-12-23: D27 and O24 recorded. Nothing is built.
 - 2026-12-13: D26. On the compass, a single left or right chevron steps
   within the page history. An accent double chevron follows Trail; hover or

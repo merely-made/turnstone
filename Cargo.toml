@@ -1,8 +1,8 @@
 [workspace]
-members = [".", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
+members = [".", "crates/browsing", "crates/turnstone-ontology", "sandbox_bootstrap_win", "ports/pelt", "ports/smolweb-pack", "ports/tabard/desktop",
     "ports/graphshell",
     "ports/graphshell/blocks", "crates/graphshell/graphshell-mcp"]
-exclude = ["vendor/cubecl-metal", "vendor/mozjs-icu-collator",
+exclude = ["authority-guest", "vendor/cubecl-metal", "vendor/mozjs-icu-collator",
     "ports/graphshell/web"]
 
 [package]
@@ -52,6 +52,9 @@ uuid = { version = "1", features = ["js", "serde", "v4"] }
 graphshell-host = { workspace = true, features = ["link-inspection"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+browsing = { path = "crates/browsing", version = "0.1.0" }
+domain-store = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+community-list = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 turnstone-ontology = { path = "crates/turnstone-ontology" }
 murm-sync = { version = ">=0.0.1", git = "https://github.com/merely-made/murm.git", branch = "main", optional = true }
@@ -71,7 +74,7 @@ mere = { git = "https://github.com/merely-made/mere.git", branch = "main", featu
 mere-shacl = { git = "https://github.com/merely-made/mere.git", branch = "main" }
 oxrdf = "0.3"
 cartography = { package = "mere-cartography", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["canvas", "physics-engine", "image-decode"] }
-fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["kept-page", "peer-editions"] }
+fetch = { package = "mere-fetch", git = "https://github.com/merely-made/graphshell.git", branch = "main", features = ["filter-lists", "kept-page", "network-watch", "peer-editions"] }
 netfetcher = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 bytes = "1"
 pelt-core = { git = "https://github.com/merely-made/cambium.git", branch = "main", features = ["genet", "image-decode", "cue"] }
@@ -196,6 +199,7 @@ control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+filter-lists = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", features = ["estimated-probe-fixtures"] }
 accesskit_consumer = ">=0.39.1"
@@ -203,7 +207,10 @@ knot-versions = { git = "https://github.com/merely-made/knot-editor.git", branch
 mien = { git = "https://github.com/merely-made/gemot.git", branch = "main" }
 graphshell-host = { workspace = true, features = ["test-signer"] }
 graphshell-mcp = { path = "crates/graphshell/graphshell-mcp" }
-mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
+mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["in-process-custody", "test-fixtures"] }
+dramatis-resident = { git = "https://github.com/merely-made/dramatis.git", branch = "main" }
+catchment = { git = "https://github.com/merely-made/mere.git", branch = "main" }
+eidetic = { git = "https://github.com/merely-made/eidetic.git", branch = "main", features = ["pack-signing"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [target.'cfg(unix)'.dev-dependencies]

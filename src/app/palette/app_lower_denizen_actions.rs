@@ -169,7 +169,7 @@ impl App {
             return rows;
         }
         let mut rows = self.session_actions();
-        self.origin_viewer_rows(&mut rows);
+        self.site_rows(&mut rows);
         rows.extend(
             self.connect_selected()
                 .map(|action| ("Show how these connect".to_string(), action)),
@@ -275,14 +275,21 @@ impl App {
                 },
             )
         }));
+        if self.shared_difference.is_some() {
+            rows.extend(crate::trail_pane::VERSIONS.map(|(label, side)| {
+                (label.to_string(), Action::KeepSessionVersion(side))
+            }));
+        }
         rows.extend(self.place_founding_actions());
         rows.extend(self.place_member_actions());
+        rows.extend(self.community_actions());
         rows.extend(self.place_collection_actions());
         if let Some(member) = self.graph_runtimes.focused_member()
             && !self.node_is_kept(member)
         {
             rows.push(("Keep page".to_string(), Action::KeepNode { member }));
         }
+        rows.extend(self.collection_rows());
         if self.browser_command_target().is_some_and(|(member, _)| {
             matches!(
                 self.content.get(member),

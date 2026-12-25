@@ -154,9 +154,11 @@ pub(super) fn controls(state: &State, source: &KeptSource) -> Vec<SwatchView> {
                     report.controller
                 )));
                 rows.push(detail(format!("Verification method · {}", report.method)));
+                rows.push(detail(format!("Cryptosuite · {}", report.suite.name())));
                 if let Some(issuer) = &report.issuer {
                     rows.push(detail(format!("Issuer claim · {issuer}")));
                 }
+                rows.extend(report.notes.iter().cloned().map(detail));
                 if report.origin.is_some() {
                     if report.remembered {
                         rows.push(note("Controller remembered for this source origin."));

@@ -192,6 +192,7 @@ impl Shell {
                 });
             match document {
                 Ok(document) => {
+                    self.shared_clip_was_read(pending.id);
                     self.ready_clip_reads
                         .insert(node, (pending.url.clone(), document));
                     self.run_effects(vec![crate::action::Effect::SpawnContent {
@@ -200,6 +201,9 @@ impl Shell {
                     }]);
                 },
                 Err(error) => {
+                    if self.fetch_shared_clip(node, &pending) {
+                        continue;
+                    }
                     let effects = self
                         .app
                         .apply_update(crate::action::Update::ContentFailed { node, error });

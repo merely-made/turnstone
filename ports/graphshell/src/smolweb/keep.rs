@@ -10,10 +10,9 @@ use muniment::Backend;
 use page_load::wire::Outcome;
 use periplus::FacetId;
 use serde::{Deserialize, Serialize};
-use url::Url;
 use uuid::Uuid;
 
-use super::{GatewayRead, Skipped, is_gopher};
+use super::{GatewayRead, Skipped, bare, is_gopher, is_nomadnet, show};
 use crate::capture::{CaptureBackend, CaptureBatch, CaptureError};
 use crate::product::ProductHost;
 
@@ -77,7 +76,7 @@ impl ReadRoute {
         let mime = parts.next().unwrap_or_default().to_ascii_lowercase();
         if !matches!(
             mime.as_str(),
-            "text/gemini" | "text/plain" | "application/gopher-menu"
+            "text/gemini" | "text/plain" | "text/micron" | "application/gopher-menu"
         ) {
             return Err(invalid(format!("{mime} cannot be shown here yet")));
         }
@@ -127,6 +126,10 @@ impl ReadRoute {
             Some(certificate) => format!(
                 "{reader} saw site certificate {certificate}. This browser did not check it."
             ),
+            None if is_nomadnet(&self.requested_url) => format!(
+                "Reticulum encrypted this page between {} and the node.",
+                reader.to_lowercase()
+            ),
             None if is_gopher(&self.requested_url) => {
                 format!(
                     "Gopher has no encryption. Anyone between {} and the site could have \
@@ -168,12 +171,6 @@ fn record_key(address: &str) -> String {
     format!("{RECORD_PREFIX}{}", Hash::of(address.as_bytes()).to_hex())
 }
 
-fn bare(address: &str) -> Result<String, CaptureError> {
-    let mut url = Url::parse(address).map_err(invalid)?;
-    url.set_fragment(None);
-    Ok(url.into())
-}
-
 impl KeptRead {
     pub fn original(&self) -> Result<Vec<u8>, CaptureError> {
         let bytes = STANDARD.decode(&self.bytes).map_err(invalid)?;
@@ -197,7 +194,7 @@ pub async fn load_read<B: Backend>(
     store: &B,
     address: &str,
 ) -> Result<Option<KeptRead>, CaptureError> {
-    let address = bare(address)?;
+    let address = bare(address).map_err(invalid)?;
     store
         .get(&record_key(&address))
         .await
@@ -246,7 +243,7 @@ pub async fn keep_read<B: CaptureBackend>(
     let mime = route.readable()?;
     let record = KeptRead {
         schema: SCHEMA.into(),
-        url: bare(&read.answer.head.final_url)?,
+        url: bare(&read.answer.head.final_url).map_err(invalid)?,
         route,
         capture: Hash::of(&read.answer.body).to_hex(),
         bytes: STANDARD.encode(&read.answer.body),
@@ -305,9 +302,13 @@ fn project<B: Backend>(
         .graph()
         .get_node_key_by_id(member)
         .ok_or_else(|| invalid("the page's object is missing"))?;
-    let heading = title(&text)
-        .filter(|_| !is_gopher(&record.url))
-        .map(str::to_owned);
+    let heading = if is_nomadnet(&record.url) {
+        show::micron_title(&record.url, &text)
+    } else {
+        title(&text)
+            .filter(|_| !is_gopher(&record.url))
+            .map(str::to_owned)
+    };
     let origin = from
         .filter(|from| *from != member)
         .and_then(|from| host.graph().get_node_key_by_id(from));
@@ -390,7 +391,7 @@ pub async fn forget_read<B: CaptureBackend>(
     persona: &str,
     saved_at_secs: u64,
 ) -> Result<bool, CaptureError> {
-    let address = bare(address)?;
+    let address = bare(address).map_err(invalid)?;
     let key = record_key(&address);
     let Some(held) = store.get(&key).await.map_err(store_error)? else {
         return Ok(false);

@@ -187,6 +187,23 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
         FetchUpdate::ErrorPage(answer) => {
             page_answer(answer.request, Ok(answer.page), Some(answer.status), pending)
         },
+        FetchUpdate::RefusedPage(answer) => {
+            if pending
+                .page(answer.request)
+                .is_some_and(|page| page.kind == PendingPageKind::Page)
+            {
+                let page = pending.take_page(answer.request)?;
+                return Some(Update::PageRefused {
+                    request: answer.request,
+                    node: page.node,
+                    url: page.owner_url,
+                    refused: answer.refused,
+                });
+            }
+            let why = format!("{} is on a filter list", answer.refused);
+            let refused = Err(fetch::FetchFailure::Failed(why));
+            page_answer(answer.request, refused, None, pending)
+        },
         FetchUpdate::Favicon(outcome) => {
             let Some(pending_favicon) = pending.take_favicon(outcome.request) else {
                 tracing::warn!(

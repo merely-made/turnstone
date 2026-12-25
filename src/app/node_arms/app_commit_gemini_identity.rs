@@ -68,8 +68,12 @@ impl App {
                 return vec![Effect::CloseContent { node: input.node }, Effect::Redraw];
             },
         };
-        let fetch =
-            self.fetch_page_effect(input.node, input.identity_url.clone(), input.requested_url);
+        let fetch = self.fetch_page_effect(
+            input.node,
+            input.identity_url.clone(),
+            input.requested_url,
+            fetch::Visit::Open,
+        );
         if !matches!(
             &fetch,
             Effect::FetchPage {
@@ -332,7 +336,8 @@ impl App {
             effects.extend(self.begin_smolweb_submission(Some(node), url));
         } else {
             if crate::browse::is_fetchable(&url) {
-                effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+                let visit = fetch::Visit::Open;
+                effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
             }
             if replaced {
                 effects.extend(self.respawn_content(node, url));
@@ -359,9 +364,19 @@ impl App {
 
     pub(in super::super) fn commit_content_navigation(
         &mut self,
-        member: Uuid,
+        node: Uuid,
         url: String,
     ) -> Vec<Effect> {
+        let before = self.page_scale(node);
+        let mut effects = self.note_content_address(node, url);
+        let scale = self.page_scale(node);
+        if scale != before {
+            effects.push(Effect::ScaleContent { node, scale });
+        }
+        effects
+    }
+
+    fn note_content_address(&mut self, member: Uuid, url: String) -> Vec<Effect> {
         if crate::shell::practice_audio::blocks_content_navigation(&url) {
             return Vec::new();
         }
@@ -494,7 +509,10 @@ impl App {
             effects.push(Effect::Redraw);
             return effects;
         }
+        self.step_page(node, back)
+    }
 
+    pub(in super::super) fn step_page(&mut self, node: Uuid, back: bool) -> Vec<Effect> {
         let Some(graph) = self.graph_runtimes.graph_containing_member(node) else {
             return vec![Effect::Redraw];
         };
@@ -517,20 +535,13 @@ impl App {
         }
         self.link_preview = None;
         self.content.forget_fetched(node);
-        let content_on = matches!(
-            self.content.get(node),
-            Some(crate::content::NodeContent::Live | crate::content::NodeContent::Requested)
-        );
         let mut effects = self.invalidate_document_find_for(node);
         effects.push(Effect::SaveSession);
         if crate::browse::is_fetchable(&url) {
-            effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+            let visit = fetch::Visit::Return;
+            effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
         }
-        if content_on {
-            self.content.note_requested(node);
-            effects.push(Effect::CloseContent { node });
-            effects.push(Effect::SpawnContent { node, url });
-        }
+        effects.extend(self.respawn_content(node, url));
         effects.push(Effect::Redraw);
         effects
     }

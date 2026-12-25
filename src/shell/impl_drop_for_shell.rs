@@ -7,6 +7,7 @@ impl Drop for Shell {
         }
         self.fetch_handle
             .close_and_join(std::time::Duration::from_millis(1500));
+        self.site_data.save();
         self.retire_all_page_drags();
         self.close_native_frame_workers();
         self.clip_owner.close();

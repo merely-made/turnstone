@@ -16,6 +16,9 @@ pub struct Shell {
     pub(super) gemini_trust: Arc<crate::gemini_trust::GeminiTrustStore>,
     pub(super) fetch_rx: Receiver<FetchUpdate>,
     pub(super) cookie_custody: crate::cookie_custody::CookieCustody,
+    pub(super) site_data: crate::site_data::SiteData,
+    pub(super) sites: Option<crate::sites::Kept>,
+    pub(super) hosted_cookies: super::sites::HostedCookies,
     pub(super) nomadnet_handle: armillary::demand::DemandActor<FetchCommand, FetchUpdate>,
     pub(super) nomadnet_rx: armillary::demand::DemandUpdates<FetchCommand, FetchUpdate>,
     pub(super) micron_submission_handle:
@@ -44,6 +47,8 @@ pub struct Shell {
     pub(super) pending_clip_retains: HashMap<uuid::Uuid, super::clip_retaining::PendingClipRetain>,
     pub(super) reader_recovery: super::reader_recovery::ReaderRecovery,
     pub(super) pending_clip_reads: HashMap<uuid::Uuid, super::clip_reading::PendingClipRead>,
+    pub(super) shared_clips: super::shared_clips::SharedClips,
+    pub(super) shared_sources: super::shared_sources::SharedSources,
     pub(super) ready_clip_reads: HashMap<uuid::Uuid, (String, inker::EngineDocument)>,
     pub(super) neighborhood_passages: HashMap<crate::panes::PaneId, crate::swatch_pane::Passage>,
     pub(super) structured_source: structured_source::Reader,
@@ -125,6 +130,9 @@ pub struct Shell {
     ))]
     pub(super) servo_recovery: Option<graft_engine::servo::ServoRecoveryHandle>,
     pub(super) session_saves: session_saves::SessionSaves,
+    pub(super) shared_sessions: Option<crate::shared_sessions::Sender>,
+    pub(super) communities: Option<crate::communities::Keeper>,
+    pub(super) last_note: Option<crate::communities::Note>,
     pub(super) surface_poll_clock: surface_poll::SurfacePollClock,
     pub(super) document_clock: content_pool::DocumentClock,
     pub(super) primary_focused: bool,
@@ -161,8 +169,7 @@ pub struct Shell {
     #[cfg(feature = "authoring")]
     pub(super) clip_signing: Option<Arc<crate::knot_authoring::ClipSigning>>,
     #[cfg(feature = "authoring")]
-    pub(super) shared_clips:
-        HashMap<fetch::FetchRequestId, crate::knot_authoring::SharedClip>,
+    pub(super) shared_clips: HashMap<fetch::FetchRequestId, crate::knot_authoring::SharedClip>,
     pub(super) knot_notes_root: Option<std::path::PathBuf>,
     pub(super) knot_evidence_root: Option<std::path::PathBuf>,
     pub(super) clip_offers: HashMap<crate::panes::PaneId, research_notes::ClipOffer>,

@@ -28,7 +28,13 @@ struct Places {
     filter: cambium::TextInput,
 }
 
+pub(crate) const VERSIONS: [(&str, browsing::Side); 2] = [
+    ("Keep this device's version", browsing::Side::Ours),
+    ("Use the other device's version", browsing::Side::Theirs),
+];
+
 struct TrailState {
+    differs: bool,
     places: Option<Places>,
     sheet: Option<crate::app::sheet::Sheet>,
     draft: cambium::TextInput,
@@ -136,9 +142,44 @@ fn sheet_view(sheet: crate::app::sheet::Sheet) -> TrailView {
     )
 }
 
+fn versions_view() -> TrailView {
+    let choices: Vec<TrailView> = VERSIONS
+        .into_iter()
+        .map(|(label, side)| -> TrailView {
+            Box::new(cambium::on_click(
+                el("button", label).attr("class", "places-command"),
+                move |_: &mut TrailState, _: PointerClick| {
+                    TrailPaneAction::Place(Box::new(crate::action::Action::KeepSessionVersion(
+                        side,
+                    )))
+                },
+            ))
+        })
+        .collect();
+    Box::new(
+        el(
+            "section",
+            (
+                el(
+                    "div",
+                    "Another device changed the same parts of this session. \
+                     Until you choose, this device's changes stay here.",
+                )
+                .attr("class", "pane-prompt"),
+                el("div", choices).attr("class", "places-actions"),
+            ),
+        )
+        .attr("class", "pane places-pane")
+        .attr("role", "status"),
+    )
+}
+
 fn trail_pane_view(state: &TrailState) -> TrailView {
     if let Some(sheet) = state.sheet {
         return sheet_view(sheet);
+    }
+    if state.differs {
+        return versions_view();
     }
     if let Some(places) = &state.places {
         return places_view(places);
@@ -200,6 +241,7 @@ impl TrailPane {
             .map(cambium::RetainedMount::dom)
             .unwrap_or_else(|| Rc::new(RefCell::new(ScriptedDom::new())));
         let state = TrailState {
+            differs: false,
             places: None,
             sheet: None,
             draft: cambium::TextInput::new(""),
@@ -289,6 +331,7 @@ impl TrailPane {
 
     pub(crate) fn sync_places(&mut self, app: &App, pane: crate::panes::PaneId) {
         self.runner.update(|state| {
+            state.differs = app.shared_difference.is_some();
             let sheet = app.sheet.filter(|sheet| sheet.pane == pane);
             if state.sheet != sheet {
                 state.sheet = sheet;
@@ -308,7 +351,7 @@ impl TrailPane {
             }
             if let Some(places) = &mut state.places {
                 places.joined = app.place.binding().is_some();
-                places.status = app.place.status_lines();
+                places.status = app.place_lines();
             }
         });
     }

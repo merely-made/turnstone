@@ -209,6 +209,9 @@ impl AppEvent {
             AppEvent::SessionLoadRefused { error } => format!("session-load-refused {error}"),
             AppEvent::SessionClosed => "session-closed".to_string(),
             AppEvent::SessionForked => "session-forked".to_string(),
+            AppEvent::SessionFound(label) => format!("session-found {label}"),
+            AppEvent::SessionChangesArrived => "session-changes-arrived".to_string(),
+            AppEvent::SessionDiffers => "session-differs".to_string(),
             AppEvent::SessionRecovered(label) => format!("session-recovered {label}"),
             AppEvent::DenizenStaged(label) => format!("denizen-staged {label}"),
             AppEvent::DenizenInstalled(label) => format!("denizen-installed {label}"),
@@ -222,6 +225,12 @@ impl AppEvent {
             AppEvent::BinFailed(error) => format!("bin-failed {error}"),
             AppEvent::RecallFailed(error) => format!("recall-failed {error}"),
             AppEvent::RecycleBinEmptied(n) => format!("recycle-bin-emptied {n}"),
+            AppEvent::SiteDataCleared => "site-data-cleared".into(),
+            AppEvent::FilterLists(what) => format!("filter-lists-{what}"),
+            AppEvent::SiteEdited { what, origin } => format!("site-{what} {origin}"),
+            AppEvent::CollectionEdited { what, name, pages } => {
+                format!("collection-{what} {pages} {name}")
+            },
             AppEvent::PaneSectionToggled { section, added } => {
                 let verb = if *added { "added" } else { "removed" };
                 format!("pane-section-{verb} {section}")

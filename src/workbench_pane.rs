@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use cambium::{
     AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, PointerClick, TabBar, TabItem,
-    TabStrip, arrangement, el, placed_with, tab_bar_view,
+    TabStrip, arrangement, button, el, placed_with, tab_bar_view,
 };
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::LayoutDom;
@@ -11,7 +11,7 @@ use sprigging::Placement;
 use uuid::Uuid;
 
 use crate::app::App;
-use crate::content::NodeContent;
+use crate::content::{NodeContent, Refusal};
 use crate::surface::Rect;
 use crate::workbench_tiling::WorkbenchTiling;
 
@@ -27,12 +27,20 @@ struct CellView {
     strip: TabStrip,
     synced_active: usize,
     hint: String,
+    refused: Option<Refused>,
     toolbar: Rect,
     target: Option<crate::reading_view::ReadTarget>,
     preferences: tabard::ReadingPreferences,
     text_controls: bool,
     find_enabled: bool,
     find: cambium::ReadFind,
+}
+
+#[derive(Clone, PartialEq)]
+struct Refused {
+    node: Uuid,
+    refusal: Refusal,
+    back: bool,
 }
 
 struct WorkbenchState {
@@ -69,6 +77,8 @@ mod workbench_view;
 use workbench_view::workbench_view;
 #[path = "workbench_pane/reading_toolbar.rs"]
 mod reading_toolbar;
+#[path = "workbench_pane/refused_page.rs"]
+mod refused_page;
 use reading_toolbar::reading_toolbar;
 #[path = "workbench_pane/workbench_pane_new.rs"]
 mod workbench_pane_new;

@@ -2,6 +2,13 @@ use super::*;
 
 impl App {
     pub(in super::super) fn commit_omnibar(&mut self) -> Vec<Effect> {
+        if matches!(
+            self.omnibar.mode,
+            crate::ui::OmnibarMode::Collections { .. }
+        ) && self.omnibar.selection().is_none()
+        {
+            return vec![Effect::Redraw];
+        }
         if let crate::ui::OmnibarMode::MicronForm(prompt) = self.omnibar.mode.clone() {
             return self.commit_micron_form(prompt);
         }
@@ -262,7 +269,7 @@ impl App {
         self.focus = FocusTarget::Graph(self.default_graph_pane());
 
         vec![
-            self.fetch_page_effect(input.node, request_url, owner_url),
+            self.fetch_page_effect(input.node, request_url, owner_url, fetch::Visit::Open),
             Effect::SaveSession,
             Effect::Redraw,
         ]

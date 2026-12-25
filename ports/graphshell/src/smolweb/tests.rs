@@ -164,6 +164,28 @@ fn this_computer_reads_first_when_listed_first_and_says_no_gateway_was_used() {
 }
 
 #[test]
+fn a_friends_computer_is_named_by_the_permission_it_gave() {
+    let listed = |id: &str| {
+        let gateway = Gateway {
+            name: "Bea's desktop".into(),
+            operator: "a friend".into(),
+            endpoint: format!("friend:{id}"),
+        };
+        let services = Services {
+            gateways: vec![gateway],
+            ..Services::default()
+        };
+        Services::parse(&services.to_text().unwrap())
+    };
+    let id = "ab".repeat(32);
+    let gateway = listed(&id).unwrap().gateways.remove(0);
+    assert_eq!(gateway.friend(), Some(id.as_str()));
+    assert!(!gateway.is_this_device());
+    assert!(listed("ab").is_err());
+    assert!(listed(&"zz".repeat(32)).is_err());
+}
+
+#[test]
 fn only_gateway_faults_move_on_to_another_gateway() {
     let busy = Outcome::GatewayRefused {
         reason: RefusalReason::Busy,
@@ -370,5 +392,42 @@ fn gopher_menus_and_text_are_kept_and_shown_with_links() {
         let address = "gopher://garden.example/0/notes";
         let (_, body) = open(address, "text/plain", b"Caf\xe9\r\n.\r\n").await;
         assert_eq!(body, "Caf\u{e9}\r\n");
+    });
+}
+
+#[test]
+fn micron_pages_are_kept_and_shown_with_links_to_their_node() {
+    const NODE: &str = "7fc8950ec4e50695be76eddc8e539ee8";
+    let address = format!("{NODE}:/page/index.mu");
+    assert!(reads(&address) && !reads(NODE) && !reads(&format!("{NODE}:page")));
+    let mut plan = ReadPlan::new(&format!("{address}#top"), &services(), None).unwrap();
+    assert!(matches!(plan.start(), Step::Ask(_)));
+    assert_eq!(ReadRequest::decode(&plan.body()).unwrap().url, address);
+
+    let page = b">Moss garden\n`[The bins`:/page/bins.mu]\nName `<name`>\n";
+    pollster::block_on(async {
+        let (mut host, store) = host();
+        let mut read = read("text/micron; charset=utf-8", page);
+        read.answer.head.requested_url = address.clone();
+        read.answer.head.final_url = address.clone();
+        read.answer.head.gateway_saw_certificate = None;
+        let id = keep_read(&mut host, &store, &read, None, PERSONA, 5_000)
+            .await
+            .unwrap();
+        let (_, node) = host.graph().get_node_by_id(id).unwrap();
+        assert_eq!(node.url(), address);
+        assert_eq!(node.title, "Moss garden");
+        assert_eq!(node.media_type.as_deref(), Some("text/micron"));
+        let kept = load_read(&store, &address).await.unwrap().unwrap();
+        assert_eq!(kept.original().unwrap(), page);
+        let lines = kept.route.lines().join(" ");
+        assert!(lines.contains("Reticulum encrypted"), "{lines}");
+
+        let shown = shown_micron(&address, "", node.body.as_ref().unwrap().as_bytes()).unwrap();
+        assert!(
+            shown.contains(&format!("\"{NODE}:/page/bins.mu\"")),
+            "{shown}"
+        );
+        assert!(!shown.contains("Submit"), "{shown}");
     });
 }

@@ -109,6 +109,12 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Tear out pane", Action::TearOutActivePane),
         ("Return pane to primary", Action::ReturnActivePaneToPrimary),
         ("Fork from node", Action::ForkFocusedNode),
+        (
+            crate::app::collections::NEW,
+            Action::Collection(crate::app::collections::Command::Ask(
+                crate::app::collections::Question::Name,
+            )),
+        ),
         ("Open in tile", Action::OpenInWorkbench),
         ("Read page", Action::SetWorkspaceMap(false)),
         ("Switch to Map", Action::FocusMap),
@@ -122,6 +128,15 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Reopen closed tile", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),
         ("Empty recycle bin", Action::EmptyRecycleBin),
+        ("Clear cookies and page cache", Action::ClearSiteData),
+        (
+            "Choose filter lists",
+            Action::FilterLists(crate::filter_lists::Command::Show),
+        ),
+        (
+            "Check filter lists now",
+            Action::FilterLists(crate::filter_lists::Command::CheckNow),
+        ),
         ("Close pane", Action::CloseActivePane),
         ("Maximize pane", Action::ToggleMaximizePane),
         ("New session", Action::NewSession),

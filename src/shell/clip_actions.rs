@@ -248,6 +248,7 @@ impl Shell {
             request,
             url,
             identity: None,
+            visit: fetch::Visit::Reload,
         });
         if !asked {
             self.take_shared_clip_answer(request, None);

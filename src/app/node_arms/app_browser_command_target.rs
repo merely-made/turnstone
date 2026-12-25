@@ -1,4 +1,5 @@
 use super::*;
+use crate::app::collections;
 
 impl App {
     pub(crate) fn web_page_member(&self) -> Option<Uuid> {
@@ -156,10 +157,14 @@ impl App {
             let graph = self.graph_runtimes.graph();
             let (key, node) = graph.get_node_by_id(m)?;
             let title = node.title.trim();
-            let facets = self.graph_runtimes.facets().facets_of(&m).map(|f| {
+            let held = self.graph_runtimes.facets().facets_of(&m);
+            let links = collections::kept_collection_links(graph, key)
+                .map(|links| (collections::KEPT_LINKS.to_owned(), links));
+            let facets = (held.is_some() || links.is_some()).then(|| {
+                let held = held.into_iter().flat_map(|facets| facets.iter());
                 serde_json::Value::Object(
-                    f.iter()
-                        .map(|(id, value)| (id.as_str().to_string(), value.clone()))
+                    held.map(|(id, value)| (id.as_str().to_string(), value.clone()))
+                        .chain(links)
                         .collect(),
                 )
             });
@@ -259,6 +264,10 @@ impl App {
         ) = crate::denizen::load_watches(&self.session_dir());
         if let Some(serde_json::Value::Object(map)) = &record.facets {
             for (facet_id, value) in map {
+                if facet_id == collections::KEPT_LINKS {
+                    self.restore_collection_links(member, value);
+                    continue;
+                }
                 if let Err(error) = self.graph_runtimes.edit_facets(|facets| {
                     facets.set(
                         member,
@@ -304,7 +313,12 @@ impl App {
             .push(AppEvent::NodeRecovered(record.url.clone()));
         let mut effects = vec![Effect::SaveSession, Effect::Redraw];
         if crate::browse::is_fetchable(&record.url) {
-            effects.push(self.fetch_page_effect(member, record.url.clone(), record.url.clone()));
+            effects.push(self.fetch_page_effect(
+                member,
+                record.url.clone(),
+                record.url.clone(),
+                fetch::Visit::Open,
+            ));
         }
         effects
     }
@@ -327,6 +341,7 @@ impl App {
                 crate::content::NodeContent::Live
                     | crate::content::NodeContent::Requested
                     | crate::content::NodeContent::Failed(_)
+                    | crate::content::NodeContent::Refused(_)
             )
         ) && let Some(url) = self
             .graph_runtimes
@@ -357,25 +372,14 @@ impl App {
     }
 
     pub(crate) fn requested_page_scale(&self, member: Uuid) -> f32 {
-        let session = self.focused_surface_session(member);
-        if let Some(view) = self.content.live_views.get(&session) {
-            return view.scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT);
-        }
-        self.browser
-            .get(member)
-            .and_then(|state| state.page_scale)
-            .unwrap_or(super::super::PAGE_ZOOM_DEFAULT)
+        self.page_scale(self.focused_surface_session(member))
     }
 
     pub(in super::super) fn page_zoom_in(&mut self, member: Uuid) -> Vec<Effect> {
         if !self.refuse_unzoomable(member) {
             return vec![Effect::Redraw];
         }
-        match PAGE_ZOOM_LADDER
-            .iter()
-            .copied()
-            .find(|rung| *rung > self.requested_page_scale(member) + PAGE_ZOOM_RUNG_EPSILON)
-        {
+        match next_page_zoom(self.requested_page_scale(member), true) {
             Some(rung) => self.set_page_scale(member, Some(rung)),
             None => {
                 self.note_page_zoom_refusal("already at the ladder's largest scale");
@@ -388,12 +392,7 @@ impl App {
         if !self.refuse_unzoomable(member) {
             return vec![Effect::Redraw];
         }
-        match PAGE_ZOOM_LADDER
-            .iter()
-            .copied()
-            .rev()
-            .find(|rung| *rung < self.requested_page_scale(member) - PAGE_ZOOM_RUNG_EPSILON)
-        {
+        match next_page_zoom(self.requested_page_scale(member), false) {
             Some(rung) => self.set_page_scale(member, Some(rung)),
             None => {
                 self.note_page_zoom_refusal("already at the ladder's smallest scale");
@@ -416,14 +415,15 @@ impl App {
         } else {
             self.browser.entry(member).page_scale = scale;
         }
+        let scale = self.page_scale(session);
         self.events.push(AppEvent::PageZoomChanged {
             node: member,
-            percent: super::super::page_zoom_percent(scale),
+            percent: super::super::page_zoom_percent(Some(scale)),
         });
         vec![
             Effect::ScaleContent {
                 node: session,
-                scale: scale.unwrap_or(super::super::PAGE_ZOOM_DEFAULT),
+                scale,
             },
             Effect::SaveSession,
             Effect::Redraw,

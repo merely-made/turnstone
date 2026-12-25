@@ -167,6 +167,9 @@ impl Shell {
             EditKey::Escape => (WinitKey::Named(WinitNamedKey::Escape), false),
             EditKey::Tab | EditKey::BackTab => (WinitKey::Named(WinitNamedKey::Tab), false),
             EditKey::FrameFocus => (WinitKey::Named(WinitNamedKey::F6), true),
+            EditKey::NextArea | EditKey::PreviousArea => {
+                (WinitKey::Named(WinitNamedKey::F6), false)
+            },
             EditKey::FrameClose => (WinitKey::Character("w".into()), true),
             EditKey::ReopenReading => (WinitKey::Character("T".into()), !cfg!(target_os = "macos")),
             EditKey::Backspace => (WinitKey::Named(WinitNamedKey::Backspace), false),
@@ -206,6 +209,7 @@ impl Shell {
                 | EditKey::ShiftEnter
                 | EditKey::ReopenReading
                 | EditKey::PreviousTile
+                | EditKey::PreviousArea
         );
         self.ctrl |= ctrl;
         let text = match &winit_key {

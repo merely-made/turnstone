@@ -1,268 +1,115 @@
 # turnstone
 
-Turnstone is a local-first browser for shared, addressable places where people
-talk, author, publish, and bring other webs into view. Its canvas relates
-people, conversations, shared places, documents, services, and remote
-resources in one durable graph. HTTP and the smolweb protocols are resource
-and exchange lanes within that peer web rather than the product's boundary.
+Turnstone is an experimental local-first web browser that maps pages, notes,
+conversations, shared places, and small-web resources into one persistent
+graph rather than a row of tabs. HTTP, Gemini, Gopher, Spartan, Scroll, and
+NomadNet sit beside local documents and peer exchange inside the same canvas
+and tiled Workbench.
 
-Turnstone composes the Merely family.
-[Mere](https://github.com/merely-made/mere) is the linked-data engine that
-holds the graph. [Graphshell](https://github.com/merely-made/graphshell) is
-the host toolkit: Cambium views, the canvas, the Workbench and the Pelt
-document surface. [Genet](https://github.com/merely-made/genet) lays out and
-paints local and remote content. Murm supplies invited exchange; Gemot governs
-durable moots; the Commons profile supplies shared graph and channel
-convergence; and Knot owns authored documents.
+Turnstone is the browser project the rest of the Merely stack grew out of:
+[Mere](https://github.com/merely-made/mere) holds the linked-data graph,
+[Graphshell](https://github.com/merely-made/graphshell) and
+[Cambium](https://github.com/merely-made/cambium) supply the host runtime and
+GUI toolkit, [Scenograph](https://github.com/merely-made/scenograph) and
+[Seiche](https://github.com/merely-made/seiche) drive scenes and spatial
+layout, [Inker](https://github.com/merely-made/inker) and
+[Genet](https://github.com/merely-made/genet) lay out and paint documents,
+[Murm](https://github.com/merely-made/murm) and
+[Gemot](https://github.com/merely-made/gemot) carry peer places, and
+[Knot Editor](https://github.com/merely-made/knot-editor) owns authored
+documents.
 
 <p align="center">
   <img src="assets/screenshots/tour.gif" alt="A nine-step tour of Turnstone: sample meres on the graph canvas, typing an address, the page joining the graph as a linked node, the page opened in the Workbench, a Gemini capsule and a Gopher menu tiled beside it, the Inspector, the Trail, and the command palette" width="900"><br>
   <sub>A short tour: type an address, watch the page join the graph, then read web, Gemini and Gopher side by side.</sub>
 </p>
 
-Be disclaimed: I use AI to develop this entire stack, as a tool, carefully, and with review.
+## Status
+
+Experimental reference browser host; active plans and open gates live in
+[`design_docs/DOC_README.md`](design_docs/DOC_README.md).
+
+- **Working today:** graph canvas (pan, zoom, isometric view, layout
+  strategies); omnibar (find, go, actions); native `genet.livery`, Reader, and
+  smolweb document lanes plus optional hosted browser engines (`scripted-webgl`,
+  `weld`, `scry`, `servo`) with per-origin and per-page selection; retargeting
+  Roster, Trail, Gloss, Overview, and Inspector panes; platen-tiled Workbench
+  with multi-window tear-out; multi-session switching and restore; and invited
+  Places composing Personae, Gemot, and live Knot document projections.
+- **Workspace packages:** root `turnstone` binary, `turnstone-ontology`,
+  `graphshell-mcp`, `ports/graphshell` (`graphshell`, `graphshell-blocks`,
+  `graphshell-web`), `ports/pelt`, `ports/smolweb-pack`, `ports/tabard/desktop`,
+  and `sandbox_bootstrap_win`.
 
 ## Build and run
 
-Windows native builds need the MSVC C++ build tools, Windows SDK, CMake and
-Ninja. A build with `weld` downloads CEF's matching binary distribution when needed;
-set `CEF_PATH` to an existing matching distribution to reuse it. This is a native
-SDK input, separate from Cargo's source redirects.
+Windows builds need the MSVC C++ build tools, Windows SDK, CMake, and Ninja.
+Family dependencies resolve from git on `main`; `Cargo.lock` is untracked and
+recorded per commit as a git note (`house resolved show <commit>`).
 
 ```sh
-cargo run     # the turnstone window
+cargo run     # launch Turnstone with native Genet and smolweb lanes
 cargo test    # unit tests
 ```
 
-Turnstone takes Mere, Graphshell, Genet, Knot and the other family
-repositories as git dependencies on their `main` branches; a plain
-`cargo build` fetches them. Git ignores the generated `Cargo.lock`, which
-records the revisions this checkout resolved. Each commit's resolved graph is
-recorded in a Git note: `house resolved show <commit>`.
+Optional browser/script engines and resident services are feature-selected at
+build time (`full-services` enables all eight services without enabling foreign
+browser engines):
 
-The default build uses Genet for the native UI and document lanes. Additional
-engines are selected with `servo`, `weld`, `scry`, `nomadnet`, `wasm`, or
-`lua`. Desktop mods already use Wasmtime. Selecting `wasm` adds the
-participant host. Invited graphs use Graphshell's co-op transport by default.
-Foreign browser processes are constructed when a card selects that
-engine, after the host device exists.
+| Engine feature | Adds | Service feature | Admits on first demand |
+| --- | --- | --- | --- |
+| `scripted-webgl` | Genet JS (Bole or Vano) + WebGL | `audio` | Redshank native media and voice backend |
+| `weld` | Off-screen CEF / Chromium (`CEF_PATH`) | `authoring` | Knot local/resident document engine |
+| `scry` | System webview (WebView2 on Windows) | `peers` | Places and private document sharing (`+ authoring`) |
+| `servo` | Upstream Servo via Graft (`scripts/build_servo_windows.py`) | `inference` | Resident answer client and Distillery surface |
+| `nomadnet` | NomadNet over Reticulum via Retinue | `workshop` | Athanor workshop surface and worker |
+| `wasm` | Wasmtime participant host | `sky` | Analytical Sky pane (`cleromancy-sky`) |
+| `lua` | Didgeridoo Lua control scripts | `diagnostics`, `endpoint-process` | Device-receipt pane; subprocess endpoint adapter |
 
-| Feature | Engine |
-| --- | --- |
-| `scripted-webgl` | Genet's scripted HTML routes on Bole or Vano, with WebGL |
-| `weld` | Bundled Chromium (CEF) in an off-screen tile, on Windows and macOS |
-| `scry` | The Windows system webview (WebView2) |
-| `servo` | Upstream Servo views, imported through Graft |
-| `nomadnet` | NomadNet pages over Reticulum, through Retinue |
-| `wasm` | Wasm participants on Wasmtime |
-| `lua` | Lua control scripts on Didgeridoo |
-
-Services are also explicit build selections:
-
-| Feature | Admitted service | First demand |
-| --- | --- | --- |
-| `audio` | Redshank native decoder/device backend | Loading media or starting a voice preview |
-| `authoring` | Knot's local/resident endpoint engine | Opening a document or inserting a clip |
-| `peers` | Places and private document sharing; includes `authoring` | Opening a place or showing/using a sharing pane |
-| `inference` | Resident answer client and installed Distillery surface | Mounting an answer surface |
-| `workshop` | Alembic native workshop and worker | Opening the workshop |
-| `sky` | Analytical Sky pane | Mounting its surface or applying a calculation |
-| `diagnostics` | Resident device-receipt reader | Showing or refreshing its pane |
-| `endpoint-process` | Explicit subprocess endpoint adapter | Opening a document through that endpoint |
-
-`cargo run --release --features audio,authoring` composes those two services;
-`full-services` admits all eight. It does not enable the optional engines.
-
-### Browsing with a hosted engine
-
-For Servo on Windows, run the build helper from the repository root:
-
-```powershell
-python scripts/build_servo_windows.py                       # Servo
-python scripts/build_servo_windows.py --features weld,scry  # all three browsers
-```
-
-Add `--release` for a release build. The helper builds `turnstone.exe`,
-then copies `libEGL.dll` and `libGLESv2.dll` from that Cargo invocation's
-`mozangle` output beside the executable. Run it again after updating Servo
-or if Inspector reports missing ANGLE files. Plain `cargo build` does not
-stage those DLLs. Weld recognizes a CEF distribution beside the executable.
-If CEF ships a different ANGLE pair, keep CEF in a separate directory and
-set `TURNSTONE_CEF_PATH` to it for direct development launches.
-
-Ordinary HTML opens with Livery. For a site that needs scripts, focus its
-page and search the palette for **Always open**. Pick an available engine
-for that origin. The choice follows the session across restarts and covers
-other paths on the same scheme, host and port. Subdomains have their own
-choices. **Forget** removes the site choice. A page viewer chosen in the
-Inspector still wins. **Use site default for this page** clears that override.
-If a remembered site engine is unavailable, automatic routing applies.
-
-Right-click a link to **Keep link on Map** or **Open link in a new tile**.
-Where the engine supplies a link and its click modifiers, Shift-click keeps it
-and Ctrl-click opens it in a tile. A new-window request carrying only a web
-address offers these actions on the focused page. Opening that address does
-not preserve a popup's JavaScript opener or sign-in state.
-
-When Scry says **server or proxy**, check the requesting host and port
-before signing in. Turnstone asks each time and does not remember that login.
-
-Weld and Scry use the configured Downloads folder. Check Downloads for
-the transfer's status, bytes and destination or failure. The page stays open.
-An interrupted result means Turnstone lost contact before the engine reported
-an outcome. After device loss or a page process crash, focus the affected
-page and use **Reload** to reopen it. Unsaved form state may be lost.
-
-## Status
-
-Working reference host.
-
-What runs today: the graph canvas (pan / zoom / isometric, deterministic
-layout strategies); a summonable omnibar (find / go / actions lanes);
-back, forward, reload; clean-room `genet.livery`, Reader and native smolweb
-document lanes, plus optional hosted engines, with site and page viewer
-choices; retargeting panes (Roster, Trail, Gloss and Inspector) and a
-platen-tiled Workbench; multi-window lenses with identity-preserving pane and
-tile tear-out; and multi-session (`sessions/<id>/` with a switcher and
-restart restore). Dated scenario receipts record their exact native behavior
-and accessibility scope; broader human accessibility acceptance remains open.
-
-Read projections use the shared Cambium toolbar for text size, column width,
-and Find. Text and measure choices persist per pane and reading access;
-search text, match position and display density are temporary. Native chrome
-resolves logical sizes for each window's display, independently of the reading
-surface and the saved UI zoom.
-
-The live place port composes Personae, Gemot and shared graph/chat convergence.
-Recorded native place scenarios cover shared addresses, reader write refusal,
-reconnect and a founder-held Knot document edited through its projection.
-That document path depends on its holder being online. The exact scope is in
-the [place port plan](design_docs/archive_docs/2026-11-02/2026-07-28_turnstone_place_port_plan.md).
-
-The live plan is `design_docs/2026-11-02_architecture_plan.md` (cut from `design_docs/archive_docs/2026-11-02/2026-07-10_turnstone_architecture_plan.md`); the
-founding brief is `design_docs/2026-07-08_turnstone_founding.md`.
+Run local source-size and dependency boundary checks with
+`python scripts/check_boundaries.py` and `prek run --all-files`.
 
 ## Screenshots
 
 <p align="center">
   <img src="assets/screenshots/canvas.png" alt="Turnstone's graph canvas holding three sample meres, alpha, beta and gamma, with their documents drawn as pictograph tiles under the Cambium chrome" width="900"><br>
-  <sub>Three sample meres on the graph canvas. Each tile is a document; the chrome carries navigation, Keep, and the pane menus.</sub>
+  <sub>Three sample meres on the graph canvas.</sub>
 </p>
 
 <p align="center">
   <img src="assets/screenshots/overview.png" alt="Turnstone graph canvas beside its Overview pane, a minimap of the whole graph with the focused node ringed" width="900"><br>
-  <sub>The Overview pane keeps the graph's whole shape in view while the canvas stays on the focused node.</sub>
+  <sub>The Overview pane beside the focused canvas node.</sub>
 </p>
 
 <p align="center">
   <img src="assets/screenshots/workbench-split.png" alt="Turnstone Workbench with three tiles side by side: the merelyllc.com home page, the Project Gemini capsule and the Floodgap Gopher menu, each in its own palette" width="900"><br>
-  <sub>The Workbench tiles graph nodes as live documents: a web page, a Gemini capsule and a Gopher menu, each through its own document lane.</sub>
+  <sub>A web page, a Gemini capsule, and a Gopher menu tiled side by side in the Workbench.</sub>
 </p>
 
 <p align="center">
   <img src="assets/screenshots/inspector.png" alt="Turnstone Inspector pane beside three Workbench tiles, listing the focused Gopher node's title, address, viewer and engine" width="900"><br>
-  <sub>The Inspector follows the active pane: the node's record, its viewer, and the engine that drew it.</sub>
+  <sub>The Inspector following the active Workbench tile.</sub>
 </p>
 
-The canvas and Overview images come from `scenarios/readme_screenshots.scn`,
-which runs offline. The tour, the Workbench image and the Inspector image come
-from `scenarios/readme_live_screenshots.scn`, which needs the network. Run
-either with `TURNSTONE_SCENARIO` set to the file, a fresh `TURNSTONE_ROOT`,
-and `TURNSTONE_CAPTURE_DIR` for the frames.
-
-## Using the navigation bar
-
-The compass sits before the address. A single Back or Forward chevron steps through the page's history; a colored double chevron follows the Trail. Hover or focus a button to see its name.
-
-Select **ⓘ** beside the address to open the **Connection report**. On a
-narrow bar, choose **Panes → Connection report**. The Inspector shows the
-same details for the page it follows. For a completed HTTP document, compare
-the page and response origins to see whether they differ. The report covers
-the main document. Hosted viewers manage their own connections.
-
-Web search stays off until you choose a provider. For results that work
-without page scripts, choose **DuckDuckGo HTML (no JavaScript)** under
-**Settings → Web search**.
-
-When the window narrows, open **⋯ (Panes)** for actions that left the bar, including Reload or Stop. Use **Toolbar at bottom** or **Toolbar at top** there to move the row. If the address becomes a magnifier, select it or press **Ctrl+L** to edit in the wider address card. A warning **!** means the current page is not encrypted. Resizing keeps the edit and selection.
-
-## Settings
-
-In Settings, **Theme colours on pages without their own** uses the current theme’s
-surface and text for bare web pages and standalone plain text. Turn it off for
-white paper and black text. A page that supplies a text colour, background
-colour or background image on the root or body keeps its own styling. A page
-can still choose a light or dark colour scheme.
-
-**Reader colours** is independent. Choose **Theme** for the same paper and ink
-with theme link, quote and code colours, or **Warm** for Reader’s fixed light
-and dark colours. Changes apply to open tiles. Gemini and Gopher keep their
-site colours.
-
-**Draw the map on the graphics card** is on, and keeps large maps quick. Turn it
-off if the map looks wrong on your computer: the change shows at once. A graphics
-card that cannot draw the map this way uses the other way by itself.
-
-Environment variables:
-
-| Variable | Sets |
-| --- | --- |
-| `TURNSTONE_SCENARIO`, `TURNSTONE_ROOT`, `TURNSTONE_CAPTURE_DIR` | A scenario file to self-drive, the root it runs in (use a fresh one), and where its captures land |
-| `TURNSTONE_GENET_ENGINE` | `bole` or `vano`: the default for pages whose viewer is Auto |
-| `TURNSTONE_GPU_NODES` | `off` keeps the map off the graphics card for one run, whatever the setting says |
-| `TURNSTONE_CLICK_SLOP_PX` | How far a press may move before it becomes a drag (default `4`) |
-| `TURNSTONE_ONTOLOGY_DIR` | A directory holding your `lens.toml` and vocabulary packs |
-| `TURNSTONE_CATALOGUE_LIFETIME_MS` | How long a site advertisement lives (default ten minutes, at most one hour) |
-| `GRAPHSHELL_APP_ENDPOINT` | The Djinn endpoint the answer pane connects to |
-| `CEF_PATH` | An existing CEF distribution for `weld` builds |
-
-`TURNSTONE_CLICK_SLOP_PX` sets how far a contributed-pane mouse press may
-move before it becomes a drag. The value is a finite, nonnegative number of
-physical window pixels, default `4`; invalid values use the default. Set it
-before starting Turnstone. A release must still hit the pressed target, and
-Cancel always prevents a click.
+Reproduce offline screenshots with `scenarios/readme_screenshots.scn` and live
+network screenshots with `scenarios/readme_live_screenshots.scn` via
+`TURNSTONE_SCENARIO`, a fresh `TURNSTONE_ROOT`, and `TURNSTONE_CAPTURE_DIR`.
 
 ## Guides
 
-- [Practising with Woodshed](docs/practice_handoff.md): mark a phrase in local
-  media or on a web page and send it to Woodshed.
-- [Engines and services](docs/engines_and_services.md): what each optional
-  engine and service needs, NomadNet and place routes, and the browser
-  supplier status.
-- [Retained answers](docs/retained_answers.md): asking a model about text kept
-  from the current session.
-- [Discovered sites](docs/discovered_sites.md): advertising and browsing site
-  descriptions inside a place.
-- [Local document history](design_docs/2026-12-01_graphshell_synthesis_plan.md#using-local-document-history):
-  compare, restore and export a kept Markdown or Djot version.
-- [Reviewing a proposed edit](design_docs/2026-12-01_graphshell_synthesis_plan.md#reviewing-a-proposed-edit):
-  grant review, decide on a paired device and apply to the owning draft.
-- [Kept versions in a Place](design_docs/2026-07-28_turnstone_peer_web_reframe.md#kept-versions-in-a-place):
-  review, share, open and withdraw a protected document version.
-- [Ontology packs and linked records](docs/ontology_packs.md): lenses,
-  listening notes and saved linked queries.
-- [Development](docs/development.md): sibling checkouts, source-size and
-  dependency gates.
-
-## History
-
-Turnstone obviated mere's former `meerkat` crate on
-2026-07-18: the behavioral deletion matrix went green and meerkat left mere's
-tree, so the browser host now lives here as its own binary over the `mere`
-library.
+- [Navigation, hosted engines, and settings](docs/navigation_and_settings.md):
+  per-site engines, Windows Servo/CEF staging, toolbar controls, theme rules,
+  and environment variables.
+- [Engines and services](docs/engines_and_services.md): optional engine/service
+  requirements, NomadNet and Place routes, and supplier status.
+- [Practising with Woodshed](docs/practice_handoff.md), [Retained answers](docs/retained_answers.md),
+  [Discovered sites](docs/discovered_sites.md), and [Ontology packs](docs/ontology_packs.md).
+- [Development](docs/development.md) and [`design_docs/DOC_README.md`](design_docs/DOC_README.md).
 
 ## License
 
-MPL-2.0 (see LICENSE).
+MPL-2.0 ([`LICENSE`](LICENSE)).
 
-## Local checks
+---
 
-Run `python scripts/check_boundaries.py` for the 600-line source check, its
-regression tests, and the Linux and Windows dependency checks. The command
-uses the local Cargo cache. See [Development](docs/development.md#local-checks)
-for checking one configuration.
-
-Enable the commit checks with `prek install --allow-missing-config`; run
-`prek run --all-files` alongside the existing local gates. Check definitions
-live in `.pre-commit-config.yaml`, with source-size exclusions and exceptions
-in `line-ceiling.toml`. Shared house style and rollout: `mere/design_docs/mere_docs/implementation_strategy/2026-10-30_house_style_plan.md`.
+*This readme is periodically refreshed with an automated workflow. I edit as needed but take it with a grain of salt!*

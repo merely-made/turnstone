@@ -10,12 +10,13 @@ pub(crate) enum FetchPort {
 impl FetchPort {
     pub(super) fn network(
         wake: armillary::Wake,
+        stores: &fetch::Stores,
         limits: crate::client_limits::BrowserClientLimits,
         pack: &crate::engine_pack::SmolwebPack,
     ) -> Result<(Self, std::sync::mpsc::Receiver<fetch::FetchUpdate>), String> {
         let (actor, updates) = fetch::spawn_fetcher_with_hop_admission(
             wake,
-            fetch::session_stores().clone(),
+            stores.clone(),
             limits.fetch,
             limits.admission,
             Some(pack.hop_admission()),

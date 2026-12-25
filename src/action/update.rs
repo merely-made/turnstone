@@ -11,6 +11,7 @@ pub enum Update {
     LinkedQuery(Box<crate::linked_queries::Response>),
     NeighborhoodReopened(Box<crate::swatch_pane::NeighborhoodReply>),
     ResearchRecords(crate::research_records::JobResult),
+    SharedSource(Box<crate::trail_memory::shared_source::Reply>),
     ResearchCompareFinished {
         request: crate::research_compare::Request,
         result:
@@ -100,6 +101,12 @@ pub enum Update {
         node: uuid::Uuid,
         url: String,
     },
+    PageRefused {
+        request: fetch::FetchRequestId,
+        node: uuid::Uuid,
+        url: String,
+        refused: String,
+    },
     FaviconFetched {
         node: uuid::Uuid,
         owner_url: String,
@@ -172,6 +179,9 @@ pub enum Update {
     },
     BinListed {
         records: Vec<RemovedRecord>,
+    },
+    BinReady {
+        directory: std::path::PathBuf,
     },
     BinFailed {
         error: String,

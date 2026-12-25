@@ -110,6 +110,7 @@ impl App {
         if !self.source_capture_inventory_admitted(&request) {
             return vec![];
         }
+        let newly = self.attach_arrived_source(&request, &stored);
         let valid = self.saved_capture_owner(&request, Some(&stored)).is_ok();
         let id = request.id;
         if valid && request.session == self.session_id {
@@ -126,10 +127,37 @@ impl App {
                 },
             );
             self.capture_progress(id, "revalidated-saved", None);
-            vec![Effect::Redraw]
+            match newly {
+                true => vec![Effect::SaveSession, Effect::Redraw],
+                false => vec![Effect::Redraw],
+            }
         } else {
             self.recover_source_capture(request, Some(stored))
         }
+    }
+
+    fn attach_arrived_source(
+        &mut self,
+        request: &CaptureRequest,
+        stored: &StoredSourceDocument,
+    ) -> bool {
+        let arrival = crate::trail_memory::shared_source::arrival_id(
+            request.session,
+            request.node,
+            &stored.annotation_manifest,
+        );
+        let runtime = self.graph_runtimes.get_mut(request.graph);
+        let Some(runtime) = runtime.filter(|_| request.id == arrival) else {
+            return false;
+        };
+        if source_capture::attached(runtime.canvas.graph().facets(), request).is_some() {
+            return false;
+        }
+        crate::graph_facets::edit_canvas_facets(&mut runtime.canvas, |facets| {
+            source_capture::attach_arrival(facets, request, stored)
+        })
+        .flatten()
+        .is_ok()
     }
 
     pub(super) fn capture_failed(&mut self, id: uuid::Uuid, error: String) {

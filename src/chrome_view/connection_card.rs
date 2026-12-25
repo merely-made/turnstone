@@ -3,7 +3,7 @@ use crate::connection_answer::Command;
 use genet_scripted_dom::NodeId;
 use graphshell_host::connection_answer::{ConnectionCommand, ConnectionPanel, connection_panel};
 
-const DECK: &str = "chrome-focus-cards";
+pub(super) const DECK: &str = "chrome-focus-cards";
 /// Below this the card leaves out how many links each route has.
 const NARROW: f32 = 300.0;
 
@@ -72,7 +72,7 @@ impl ChromeSurfaces {
         if was_open && !open {
             self.connection_keys = false;
             let opener = self.menu_opener.take();
-            self.runner.set_focus(self.projections[0], opener);
+            self.give_focus(opener);
         }
     }
 
@@ -88,7 +88,7 @@ impl ChromeSurfaces {
         dom.all_with_class(root, DECK).into_iter().next()
     }
 
-    fn within(&self, owner: NodeId, node: NodeId) -> bool {
+    pub(super) fn within(&self, owner: NodeId, node: NodeId) -> bool {
         let dom = self.dom.borrow();
         std::iter::successors(Some(node), |node| dom.parent(*node)).any(|node| node == owner)
     }

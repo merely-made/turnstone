@@ -127,6 +127,24 @@ pub(super) async fn read_through_device(
     Ok(Reply::Bytes { status: 200, bytes })
 }
 
+/// Reads with a permission a friend gave this browser.
+pub(super) async fn read_through_friend(
+    permission: &str,
+    request: &[u8],
+    max_bytes: usize,
+    signal: &web_sys::AbortSignal,
+) -> Result<Reply, String> {
+    let question = js_sys::Object::new();
+    let set = |name: &str, value: &wasm_bindgen::JsValue| {
+        js_sys::Reflect::set(&question, &name.into(), value).map_err(js_error)
+    };
+    set("permission", &permission.into())?;
+    set("request", &js_sys::Uint8Array::from(request))?;
+    let max_bytes = (max_bytes as f64).into();
+    let bytes = ask_device("friend", [&question, &max_bytes, signal]).await?;
+    Ok(Reply::Bytes { status: 200, bytes })
+}
+
 pub(super) async fn sign_through_device(
     clip: &str,
     max_bytes: usize,

@@ -191,6 +191,7 @@ impl crate::app::App {
         node: uuid::Uuid,
         url: String,
         owner_url: String,
+        visit: fetch::Visit,
     ) -> crate::action::Effect {
         let request = fetch::next_fetch_request_id();
         let supersedes = self.content.begin_fetch(node, request);
@@ -208,6 +209,7 @@ impl crate::app::App {
             url,
             owner_url,
             identity,
+            visit,
         }
     }
 }

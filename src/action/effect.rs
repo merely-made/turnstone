@@ -41,6 +41,7 @@ pub enum Effect {
         url: String,
         owner_url: String,
         identity: Option<fetch::GeminiClientIdentity>,
+        visit: fetch::Visit,
     },
     CancelPage {
         request: fetch::FetchRequestId,
@@ -291,10 +292,17 @@ pub enum Effect {
     SwitchSession {
         id: crate::panes::SessionId,
     },
+    ChooseSessionVersion {
+        session: crate::panes::SessionId,
+        side: browsing::Side,
+    },
     RecordDeleted {
         record: RemovedRecord,
     },
     EmptyRecycleBin,
+    ClearSiteData,
+    FilterLists(crate::filter_lists::Command),
+    EditProfile(crate::app::sites::ProfileEdit),
     RecallQuery {
         query: String,
     },

@@ -18,6 +18,10 @@ esac
 
 script_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 web_root=$(CDPATH= cd -- "$script_root/.." && pwd)
+if [ ! -f "$web_root/pkg/friend/graphshell_friend_bg.wasm" ]; then
+  echo "build the friend reader into $web_root/pkg/friend first; see README.md" >&2
+  exit 1
+fi
 if [ ! -f "$web_root/pkg/physics/graphshell_physics_bg.wasm" ]; then
   echo "build the physics Worker into $web_root/pkg/physics first; see README.md" >&2
   exit 1
@@ -52,6 +56,7 @@ cp "$web_root/extension-keep.js" "$destination_path/extension-keep.js"
 cp "$web_root/extension-pages.js" "$destination_path/extension-pages.js"
 cp "$web_root/extension-smolweb.js" "$destination_path/extension-smolweb.js"
 cp "$web_root/extension-device.js" "$destination_path/extension-device.js"
+cp "$web_root/extension-friend.js" "$destination_path/extension-friend.js"
 cp "$script_root/smolweb-services.toml" "$destination_path/smolweb-services.toml"
 mkdir -p "$destination_path/pkg"
 cp -R "$web_root/pkg/." "$destination_path/pkg/"

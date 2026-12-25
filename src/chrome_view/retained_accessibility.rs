@@ -23,20 +23,14 @@ impl ChromeSurfaces {
             self.runner.state().menu,
             Some(ChromeMenu::Panes | ChromeMenu::Connections | ChromeMenu::ConnectionReport)
         );
-        let focus = self.runner.focus(projection);
+        let focus = self
+            .runner
+            .focus(projection)
+            .filter(|node| self.has_keys_at(*node));
+        let published = self.published_controls(root, menu_open);
         let sheet = crate::ui::chrome_sheet(&self.appearance);
         let scale = self.window_scale(0);
         let dom = self.dom.borrow();
-        let toolbar_nodes: std::collections::HashSet<_> = ["toolbar-command", "address-pill", "mere-title-button"]
-            .iter().flat_map(|class| dom.all_with_class(root, class)).collect();
-        let menu_nodes: std::collections::HashSet<_> = if menu_open {
-            dom.all_with_class(root, "chrome-menu")
-                .into_iter()
-                .flat_map(|menu| dom.all_with_class(menu, "shell-control"))
-                .collect()
-        } else {
-            Default::default()
-        };
         let layout = &mut self.layouts[0];
         layout.set_scale(scale);
         let Some((nodes, map, generation)) =
@@ -48,14 +42,15 @@ impl ChromeSurfaces {
             .into_iter()
             .filter_map(|(id, mut node)| {
                 let source = *map.get(&id)?;
-                let toolbar = toolbar_nodes.contains(&source);
-                if !(toolbar || menu_nodes.contains(&source))
-                    || node.role() != accesskit::Role::Button
-                    || node.bounds().is_none()
+                let in_menu = *published.get(&source)?;
+                if !matches!(
+                    node.role(),
+                    accesskit::Role::Button | accesskit::Role::RadioButton
+                ) || node.bounds().is_none()
                 {
                     return None;
                 }
-                if !toolbar && self.runner.state().menu == Some(ChromeMenu::ConnectionReport) {
+                if in_menu && self.runner.state().menu == Some(ChromeMenu::ConnectionReport) {
                     let summary = self.runner.state().connection_report.iter()
                         .map(|(key, value)| format!("{key}: {value}"))
                         .collect::<Vec<_>>().join(". ");
@@ -76,6 +71,30 @@ impl ChromeSurfaces {
                 Some((id, node, source, generation, focus == Some(source)))
             })
             .collect()
+    }
+
+    fn published_controls(
+        &self,
+        root: genet_scripted_dom::NodeId,
+        menu_open: bool,
+    ) -> std::collections::HashMap<genet_scripted_dom::NodeId, bool> {
+        let dom = self.dom.borrow();
+        let mut published = std::collections::HashMap::new();
+        let areas = ChromeArea::ALL.into_iter().flat_map(ChromeArea::classes);
+        for class in areas.chain([&connection_card::DECK]) {
+            let mut pending = dom.all_with_class(root, class);
+            while let Some(node) = pending.pop() {
+                published.insert(node, false);
+                pending.extend(dom.dom_children(node));
+            }
+        }
+        if menu_open {
+            for menu in dom.all_with_class(root, "chrome-menu") {
+                let controls = dom.all_with_class(menu, "shell-control");
+                published.extend(controls.into_iter().map(|node| (node, true)));
+            }
+        }
+        published
     }
 
     pub(crate) fn accessibility_action(
@@ -101,7 +120,7 @@ impl ChromeSurfaces {
         let projection = *self.projections.first()?;
         match action {
             accesskit::Action::Focus => {
-                self.runner.set_focus(projection, Some(node));
+                self.focus_for_reader(node);
                 Some(Vec::new())
             },
             accesskit::Action::Click | accesskit::Action::Expand | accesskit::Action::Collapse => {
@@ -118,7 +137,7 @@ impl ChromeSurfaces {
                     self.dismiss_menu();
                 }
                 self.note_menu_opener(had_menu);
-                self.settle_menu();
+                self.settle_menu_keys();
                 Some(intents)
             },
             _ => None,

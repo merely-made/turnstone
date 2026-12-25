@@ -154,7 +154,7 @@ impl ChromeSurfaces {
         }
         if slot == 0 {
             self.note_menu_opener(had_menu);
-            self.settle_menu();
+            self.settle_menu_keys();
         }
         intents
     }

@@ -2,6 +2,8 @@ use crate::place::catalogue::CatalogueAction as SiteAction;
 use servitor::{AuthorityProvider, Cap, Mode, Subject};
 
 use crate::action::Action;
+use crate::app::collections::Command as Collect;
+use crate::app::sites::Command as Website;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ring {
@@ -91,7 +93,9 @@ pub fn ring_of(action: &Action) -> Ring {
         | KeepNode { .. }
         | KeepLink { .. }
         | SetViewerOverride { .. }
-        | SetOriginViewer { .. }
+        | Site(
+            Website::List | Website::Show(_) | Website::OpenWith { .. } | Website::Zoom { .. },
+        )
         | ResetToSeed
         | SetSeed
         | RestoreRecipeSeed
@@ -132,6 +136,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::BrowseSites {..})
         | FocusCard(_)
         | ShowConnection(_)
+        | Collection(Collect::Ask(_) | Collect::Select { .. })
         | Scope(_)
         | SelectScopeMere(_)
         | Reading(_)
@@ -172,9 +177,12 @@ pub fn ring_of(action: &Action) -> Ring {
         | ResyncPlace
         | SetPlaceCollection(_) => Ring::Place,
 
-        WriteNote { .. } | EditRelationship(_) => Ring::Author,
+        WriteNote { .. } | EditRelationship(_) | Collection(_) | Site(Website::PutOnMap(_)) => {
+            Ring::Author
+        },
 
-        InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
+        KeepSessionVersion(_)
+        | InstallDenizen { .. } | ConfirmInstallDenizen | CancelInstallDenizen
         | UninstallDenizen { .. } | GoBackDenizen { .. } | RunDenizen { .. }
         | SetLetInPaused { .. } | UndoLetInChanges { .. }
         | RepeatShellEntry(_) | OpenShellEntryTarget(_)
@@ -201,6 +209,16 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenResidentGraphPrompt
         | OpenThemeWorkshop
         | OpenAlembicWorkshop
+        | ClearSiteData
+        | FilterLists(_)
+        | OpenRefused(_)
+        | LeaveRefused(_)
+        | Site(
+            Website::NewWindows { .. }
+            | Website::Filtering { .. }
+            | Website::Forget(_)
+            | Website::Profile(_),
+        )
         | ChoosePermission { .. }
         | FocusAuthenticationField(_)
         | InsertAuthentication(_)
@@ -241,6 +259,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::CommitSiteAdvertisement {..})
         | RevokePlaceMember { .. }
         | LeavePlace
+        | ForgetCommunity(_)
         | ReconnectPlace
         | RejoinPlace
         | ShowPlaceStatus
@@ -298,6 +317,7 @@ pub fn emit_allowed(
             Action::BeginSendPlaceMessage => "opening the place message prompt",
             Action::RevokePlaceMember { .. } => "revoking a place member",
             Action::LeavePlace => "leaving a place",
+            Action::ForgetCommunity(_) => "taking a community off your list",
             Action::ReconnectPlace => "reconnecting a place",
             Action::RejoinPlace => "rejoining a left place",
             Action::ShowPlaceStatus => "inspecting place status",
@@ -382,6 +402,10 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
     fn member(payload: &str) -> Result<uuid::Uuid, EnvelopeError> {
         id(payload, "member")
     }
+    fn pages(payload: &str) -> Result<Vec<uuid::Uuid>, EnvelopeError> {
+        serde_json::from_value(field(payload, "pages")?)
+            .map_err(|e| EnvelopeError::Malformed(format!("field `pages`: {e}")))
+    }
 
     Ok(match name {
         "open-address" => Action::OpenAddress(string(payload, "url")?),
@@ -448,6 +472,25 @@ pub fn decode_envelope(name: &str, payload: &str) -> Result<Action, EnvelopeErro
         "run-denizen" => Action::RunDenizen {
             member: member(payload)?,
         },
+        "new-collection" => Action::Collection(Collect::Create {
+            name: string(payload, "name")?,
+            pages: pages(payload)?,
+        }),
+        "add-to-collection" => Action::Collection(Collect::Add {
+            collection: id(payload, "collection")?,
+            pages: pages(payload)?,
+        }),
+        "remove-from-collection" => Action::Collection(Collect::Remove {
+            collection: id(payload, "collection")?,
+            pages: pages(payload)?,
+        }),
+        "rename-collection" => Action::Collection(Collect::Rename {
+            collection: id(payload, "collection")?,
+            name: string(payload, "name")?,
+        }),
+        "select-collection" => Action::Collection(Collect::Select {
+            collection: id(payload, "collection")?,
+        }),
         other => return Err(EnvelopeError::Unknown(other.to_string())),
     })
 }

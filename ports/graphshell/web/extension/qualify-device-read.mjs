@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -9,6 +10,7 @@ const [name, packagePath, outPath, turnstone, djinn, custodian, pagePath, addres
 if (!["chromium", "firefox"].includes(name) || !pagePath) {
   console.error("usage: qualify-device-read.mjs chromium|firefox PACKAGE_DIR NEW_OUT_DIR TURNSTONE DJINN COOP_FIXTURE_CUSTODIAN CLIP_PAGE_DIR [PUBLIC_ADDRESS WORDS_ON_IT]");
   console.error("The browser must have the native host registered. The read goes to a public site.");
+  console.error("MICRON_NODE names the smolweb-gateway example micron_node, to read a Micron page too.");
   process.exit(2);
 }
 const out = resolve(outPath);
@@ -23,6 +25,9 @@ const check = (condition, label, detail) => {
 const test = await people({ binary: resolve(turnstone), djinn: resolve(djinn), custodian: resolve(custodian),
   pagePath: resolve(pagePath), outPath: join(out, "people") });
 process.env.GRAPHSHELL_DEVICE_ENDPOINT = test.endpoint("browser");
+const node = process.env.MICRON_NODE && spawn(resolve(process.env.MICRON_NODE), { stdio: ["ignore", "pipe", "inherit"] });
+const [micron, reticulum] = node
+  ? await new Promise((done) => node.stdout.once("data", (line) => done(line.toString().trim().split(" ")))) : [];
 
 let browser;
 let graph;
@@ -79,7 +84,7 @@ try {
   check(true, "without the service the button says why", await add("Not added"));
   await shot("01-not-running");
 
-  const identity = await test.startIdentity();
+  const identity = await test.startIdentity("", { reticulum });
   await add("This computer now reads");
   await shot("02-added");
   await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = false`);
@@ -95,6 +100,17 @@ try {
   await enter(browser, graph, "gemini://localhost/", "Read here");
   await shows(browser, graph, "private network");
   check(true, "an address inside this network is refused");
+
+  if (micron) {
+    await enter(browser, graph, `${micron}:/page/index.mu`, "Read here");
+    await shows(browser, graph, "Kettle on, door open.");
+    await sleep(1500);
+    const said = "Reticulum encrypted this page between this computer and the node.";
+    if (!(await browser.evaluate(graph, TEXT)).includes(said)) await click(browser, graph, "Inspector");
+    await shows(browser, graph, said);
+    check(true, "a Micron page is read through this computer");
+    await shot("04-micron");
+  }
 
   const [mine, theirs] = await sharedByAFriend();
   await enter(browser, graph, theirs, "Open this signed folder");
@@ -160,6 +176,7 @@ try {
 } finally {
   await Promise.race([browser?.quit(), sleep(15_000)]);
   browser?.kill();
+  node?.kill();
   test.stop();
   writeFileSync(join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
   await sleep(1000);

@@ -210,9 +210,11 @@ pub use save_workbench::save_workbench;
 #[path = "session/load_workbench.rs"]
 mod load_workbench;
 pub use load_workbench::load_workbench;
-#[path = "session/manifest_store.rs"]
-pub mod manifest_store;
 #[path = "session/browser_node_state.rs"]
 pub mod browser_node_state;
+#[path = "session/manifest_store.rs"]
+pub mod manifest_store;
+#[path = "session/site_settings.rs"]
+pub mod site_settings;
 #[path = "session/web_facets.rs"]
 pub mod web_facets;

@@ -1,0 +1,38 @@
+settle 30
+key escape
+resize 1280 800
+seed-tree 24
+settle 60
+act id:view:fit
+settle 20
+select-graph-member only https://tree.example/3
+settle 6
+click surface:chrome role:button @aria-label=Connection report
+settle 20
+capture site-record-way-in
+click surface:chrome role:button @aria-label=Site settings for https://tree.example
+settle 80
+assert event pane-summoned
+capture site-record
+click surface:settings .setting-apply @aria-label=Larger zoom
+settle 20
+assert event site-zoom https://tree.example
+click surface:settings .setting-apply @aria-label=New windows: Block them
+settle 20
+assert event site-new-windows https://tree.example
+click surface:settings .setting-apply @aria-label=Block: camera
+settle 20
+assert event site-permission https://tree.example
+click surface:settings .setting-apply @aria-label=Put on the map
+settle 60
+assert event site-on-map https://tree.example
+capture site-record-changed
+click surface:settings .setting-apply @aria-label=Show all sites
+settle 20
+capture site-record-list
+act Site settings: https://tree.example
+settle 40
+click surface:settings .setting-apply @data-action=forget-site
+settle 20
+assert event site-forgotten https://tree.example
+capture site-record-forgotten

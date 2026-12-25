@@ -5,6 +5,9 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::site_settings::SiteSettings;
+use super::web_facets::web_origin;
+
 const OLD_FILE: &str = "browser_nodes.json";
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -39,7 +42,7 @@ pub struct BrowserNodeStates {
     #[serde(default)]
     pub nodes: BTreeMap<Uuid, BrowserNodeState>,
     #[serde(default)]
-    pub(crate) origin_viewers: BTreeMap<String, String>,
+    pub(crate) sites: BTreeMap<String, SiteSettings>,
 }
 
 impl BrowserNodeStates {
@@ -59,8 +62,23 @@ impl BrowserNodeStates {
         self.nodes.remove(&node_id)
     }
 
+    pub fn site_of(&self, address: &str) -> Option<&SiteSettings> {
+        if self.sites.is_empty() {
+            return None;
+        }
+        self.sites.get(&web_origin(address)?)
+    }
+
+    pub(crate) fn edit_site(&mut self, origin: &str, edit: impl FnOnce(&mut SiteSettings)) {
+        let mut settings = self.sites.remove(origin).unwrap_or_default();
+        edit(&mut settings);
+        if settings.set() > 0 {
+            self.sites.insert(origin.to_owned(), settings);
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.origin_viewers.is_empty() && self.nodes.values().all(BrowserNodeState::is_empty)
+        self.sites.is_empty() && self.nodes.values().all(BrowserNodeState::is_empty)
     }
 }
 
@@ -100,5 +118,22 @@ mod tests {
         let mut states = BrowserNodeStates::new();
         states.entry(Uuid::from_u128(0xa)).compat_mode = true;
         assert!(states.get(Uuid::from_u128(0xdead)).is_none());
+    }
+
+    #[test]
+    fn a_site_is_found_by_any_of_its_addresses_until_nothing_is_set() {
+        let mut states = BrowserNodeStates::new();
+        states.edit_site("https://example.test", |site| site.zoom = Some(1.5));
+        let zoom = |states: &BrowserNodeStates, address| states.site_of(address)?.zoom;
+        assert_eq!(zoom(&states, "https://EXAMPLE.test:443/a?b#c"), Some(1.5));
+        for other in [
+            "http://example.test/",
+            "https://www.example.test/",
+            "mere://notes/1",
+        ] {
+            assert_eq!(zoom(&states, other), None);
+        }
+        states.edit_site("https://example.test", |site| site.zoom = None);
+        assert!(states.is_empty());
     }
 }

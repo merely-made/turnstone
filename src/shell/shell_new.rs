@@ -81,7 +81,8 @@ impl Shell {
             nomadnet_fetch::spawn_submissions(Arc::clone(&actor_wake));
         let cookie_custody = crate::cookie_custody::CookieCustody::open(&app.data_root)
             .expect("Turnstone could not open its cookie store");
-        let stores = fetch::session_stores().clone();
+        let site_data = site_data::open(&mut app, &live_settings, &actor_wake);
+        let stores = site_data.stores();
         let smolweb_pack = crate::engine_pack::SmolwebPack::new(&app.data_root);
         smolweb_pack.bind_session(
             (!app.session_load_refused())
@@ -94,14 +95,14 @@ impl Shell {
         let (fetch_handle, fetch_rx) = if network_offline {
             fetch_port::FetchPort::offline(actor_wake.clone(), offline_attempts.clone())
         } else {
-            fetch_port::FetchPort::network(actor_wake.clone(), client_limits, &smolweb_pack)
+            fetch_port::FetchPort::network(actor_wake.clone(), stores, client_limits, &smolweb_pack)
                 .expect("Turnstone could not start its fetch actor")
         };
         let blocking_fetch: Arc<dyn fetch::Fetch> = if network_offline {
             Arc::new(crate::offline::NoNetwork(offline_attempts.clone()))
         } else {
             Arc::new(
-                fetch::NetFetch::new(&stores).expect("Turnstone could not build its fetch handle"),
+                fetch::NetFetch::new(stores).expect("Turnstone could not build its fetch handle"),
             )
         };
 
@@ -207,6 +208,7 @@ impl Shell {
         let scripted_webgl = Some(scripted_webgl::ScriptedWebGl::default());
         let mut content_engines = content_engines_with_client_limits(
             client_limits,
+            stores,
             #[cfg(feature = "scripted-webgl")]
             scripted_webgl.as_ref(),
             #[cfg(feature = "scripted-webgl")]
@@ -360,12 +362,18 @@ impl Shell {
             let _ = native_proxy.send_event(crate::shell::ShellEvent::NativeFrameReady);
         });
         let seen_clips = app.data_root.join("seen-clips");
+        let shared_sessions =
+            super::shared_sessions::start(&app.data_root, Arc::clone(&actor_wake));
+        let communities = super::communities::start(&app.data_root, Arc::clone(&actor_wake));
         let mut shell = Self {
             app,
             live_settings,
             proxy,
             actor_wake_pending: false,
             session_saves: Default::default(),
+            shared_sessions,
+            communities,
+            last_note: None,
             native_frames: Default::default(),
             native_frame_wake,
             fetch_handle,
@@ -376,6 +384,9 @@ impl Shell {
             gemini_trust,
             fetch_rx,
             cookie_custody,
+            site_data,
+            sites: None,
+            hosted_cookies: Default::default(),
             nomadnet_handle,
             nomadnet_rx,
             micron_submission_handle,
@@ -400,6 +411,8 @@ impl Shell {
             pending_clip_retains: HashMap::new(),
             reader_recovery: Default::default(),
             pending_clip_reads: HashMap::new(),
+            shared_clips: Default::default(),
+            shared_sources: Default::default(),
             ready_clip_reads: HashMap::new(),
             neighborhood_passages: HashMap::new(),
             structured_source,
@@ -571,6 +584,8 @@ impl Shell {
         };
         shell.publish_engine_inventory();
         shell.run_effects(boot_effects);
+        shell.look_at_shared_sessions();
+        shell.save_shared_session();
         if open_guest {
             use crate::graph_coop::guest;
             shell.act(crate::action::Action::OmnibarClose);

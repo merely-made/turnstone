@@ -2,9 +2,17 @@ use super::*;
 
 pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::Action)> {
     use crate::action::Action;
-    if !app.shell_chrome_config().projects_shellbar() {
+    use crate::panes::{RailCommand, activity_entries};
+    let chrome = app.shell_chrome_config();
+    if !chrome.projects_shellbar() {
         return Vec::new();
     }
+    let on_rail = |pane: &str| {
+        chrome.layout.activity_rail
+            && activity_entries(&app.project)
+                .iter()
+                .any(|entry| matches!(entry.command, RailCommand::Pane(id) if id == pane))
+    };
     let mut actions = vec![
         (
             "turnstone/chrome/read".into(),
@@ -29,7 +37,9 @@ pub(super) fn toolbar_actions(app: &App) -> Vec<(String, String, crate::action::
         ) {
             continue;
         }
-        if let Some(definition) = crate::panes::pane_definition(kind.as_str()) {
+        if let Some(definition) =
+            crate::panes::pane_definition(kind.as_str()).filter(|_| !on_rail(kind.as_str()))
+        {
             actions.push((
                 format!("turnstone/chrome/panes/{}", definition.id),
                 format!("Toggle {} pane", definition.display_name),

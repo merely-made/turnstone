@@ -1,0 +1,23 @@
+settle 30
+key escape
+resize 1180 800
+
+open ${CACHE_SITE}/kept.html
+settle 90
+act Toggle live content
+settle 60
+assert content-live
+assert snap browser-current ~ Kept page
+capture page_cache_first
+
+key ctrl+l
+settle 4
+type ${CACHE_SITE}/private.html
+key enter
+settle 90
+assert snap browser-current ~ Private page
+
+act Back
+settle 60
+assert snap browser-current ~ Kept page
+log back shows the kept copy

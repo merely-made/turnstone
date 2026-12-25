@@ -65,7 +65,16 @@ impl Shell {
                     continue;
                 },
                 #[cfg(feature = "authoring")]
-                FetchUpdate::ErrorPage(answer) if self.shared_clips.contains_key(&answer.request) => {
+                FetchUpdate::ErrorPage(answer)
+                    if self.shared_clips.contains_key(&answer.request) =>
+                {
+                    self.take_shared_clip_answer(answer.request, None);
+                    continue;
+                },
+                #[cfg(feature = "authoring")]
+                FetchUpdate::RefusedPage(answer)
+                    if self.shared_clips.contains_key(&answer.request) =>
+                {
                     self.take_shared_clip_answer(answer.request, None);
                     continue;
                 },
@@ -118,6 +127,7 @@ impl Shell {
         self.service_private_custody();
         let started = std::time::Instant::now();
         self.drain_fetch_updates();
+        self.follow_filter_lists();
         while let Ok(update) = self.bin_rx.try_recv() {
             let effects = self.app.apply_update(update);
             self.run_effects(effects);
@@ -149,6 +159,10 @@ impl Shell {
                         pane.accept_neighborhood_read(*reply);
                         self.request_redraw();
                     }
+                    continue;
+                },
+                crate::action::Update::SharedSource(reply) => {
+                    self.shared_source_answered(*reply);
                     continue;
                 },
                 crate::action::Update::KeptIdentityInputsLoaded { request, result } => {

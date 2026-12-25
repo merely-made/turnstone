@@ -10,9 +10,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             url,
             caption,
             kept: app.node_is_kept(member),
-            page_zoom_percent: crate::app::page_zoom_percent(
-                app.browser.get(member).and_then(|state| state.page_scale),
-            ),
+            page_zoom_percent: crate::app::page_zoom_percent(Some(app.page_scale(member))),
             applied_page_zoom_percent: app
                 .content
                 .page_zoom(member)
@@ -32,6 +30,7 @@ pub fn snapshot(app: &App) -> Snapshot {
                 NodeContent::AwaitingIdentity => "awaiting-identity".to_string(),
                 NodeContent::AwaitingTrust => "awaiting-trust".to_string(),
                 NodeContent::Failed(err) => format!("failed: {err}"),
+                NodeContent::Refused(refusal) => format!("refused: {}", refusal.address),
                 NodeContent::NoView => "no-view".to_string(),
             };
             Some((n.id, state))
@@ -139,7 +138,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             .and_then(|pane| app.graph_for_pane(pane))
             .and_then(|graph| app.graph_runtimes.canvas(graph))
             .unwrap_or(&app.graph_runtimes)),
-        place_status: app.place.status_lines(),
+        place_status: app.place_lines(),
         place: place_facts(app),
         focused,
         omnibar: OmnibarView {

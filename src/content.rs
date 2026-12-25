@@ -36,7 +36,16 @@ pub enum NodeContent {
     AwaitingIdentity,
     AwaitingTrust,
     Failed(String),
+    Refused(Refusal),
     NoView,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Refusal {
+    pub address: String,
+    pub rule: String,
+    pub list: Option<String>,
+    pub link_followed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -151,6 +160,7 @@ pub use engine_label::engine_label;
 mod capability_status_is_available;
 #[path = "content/connection_report.rs"]
 mod connection_report;
+pub(crate) use connection_report::PAGE_ORIGIN;
 #[path = "content/content_states_get.rs"]
 mod content_states_get;
 #[path = "content/impl_default_for_document_capability_facts.rs"]

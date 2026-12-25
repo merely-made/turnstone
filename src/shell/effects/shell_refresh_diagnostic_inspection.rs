@@ -410,7 +410,11 @@ impl Shell {
                 | Effect::StoreImage { .. }
                 | Effect::StoreDownload { .. }
                 | Effect::RecordDeleted { .. }
+                | Effect::ChooseSessionVersion { .. }
                 | Effect::EmptyRecycleBin
+                | Effect::ClearSiteData
+                | Effect::FilterLists(..)
+                | Effect::EditProfile(..)
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }
                 | Effect::ModProjectPage(..) => self.effect_open_theme_workshop(effect),

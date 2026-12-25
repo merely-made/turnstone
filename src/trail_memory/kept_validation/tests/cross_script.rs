@@ -85,6 +85,8 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
         assert_eq!(evidence.id, order(PAGE, "score"));
         Some(serde_json::json!({
             "component": component.as_str(),
+            "message": finding.message,
+            "severity": finding.severity,
             "focus": focus.to_string(),
             "path": score.as_str(),
             "value": score_value.to_string(),
@@ -92,22 +94,10 @@ fn checked_report(report: &Report, score_value: &oxrdf::Literal) -> serde_json::
             "order": evidence.id,
         }))
     };
-    let report_quads: Vec<_> = report
-        .projection
-        .report()
-        .dataset
-        .iter()
-        .map(oxrdf::QuadRef::into_owned)
-        .collect();
-    let canonical_report =
-        mere::formats::canon::canonicalize_quads(&report_quads, &Default::default())
-            .unwrap()
-            .nquads;
-    assert!(canonical_report.contains("<http://www.w3.org/ns/shacl#conforms>"));
     let revision = report.projection.revision();
     serde_json::json!({
         "session": revision.session.as_uuid(), "cursor": revision.cursor.0, "digest": revision.digest,
-        "node": focus.to_string(), "blocks": sources, "report": canonical_report, "finding": finding,
+        "node": focus.to_string(), "blocks": sources, "conforms": report.conforms, "finding": finding,
     })
 }
 

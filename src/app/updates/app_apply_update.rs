@@ -32,6 +32,7 @@ impl App {
         let mut effects = match update {
             Update::KeptSignatureChecked(_) => Vec::new(),
             Update::KeptSourceValidated(_)
+            | Update::SharedSource(_)
             | Update::NeighborhoodReopened(_)
             | Update::KeptIdentityInputsLoaded { .. } => Vec::new(),
             Update::KeptIdentityInspectionFinished(report) => {
@@ -45,6 +46,12 @@ impl App {
             Update::ResearchSearchFinished { request, result } => {
                 self.research_search_finished(request, result.map_err(|e| e.to_string()))
             },
+            Update::PageRefused {
+                request,
+                node,
+                url,
+                refused,
+            } => self.page_refused(request, node, &url, refused),
             Update::PageSourceFetched { node, url, result } => {
                 self.source_fetched(node, &url, result)
             },
@@ -72,6 +79,7 @@ impl App {
             | Update::ContentFailed { .. }
             | Update::ContentNoView { .. }
             | Update::BinListed { .. }
+            | Update::BinReady { .. }
             | Update::BinFailed { .. }
             | Update::RecallHits { .. }
             | Update::RecallFailed { .. }

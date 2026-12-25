@@ -205,7 +205,12 @@ impl App {
             },
             Update::BinListed { records } => {
                 self.removed = records;
+                self.removed_in = None;
                 vec![Effect::Redraw]
+            },
+            Update::BinReady { directory } => {
+                self.removed_in = Some(directory);
+                self.share_bin()
             },
             Update::BinFailed { error } => {
                 tracing::warn!(%error, "recycle bin failed");
@@ -325,6 +330,7 @@ impl App {
                 }
                 self.place = match result {
                     Ok((binding, snapshot)) => {
+                        self.community_news.push((crate::communities::Event::Joined, binding.moot));
                         self.reconcile_shared_graph(&snapshot.shared);
                         crate::place::PlaceState::Offline {
                             binding,

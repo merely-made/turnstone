@@ -35,6 +35,7 @@ pub enum ChromeIntent {
     ActivateView(uuid::Uuid),
     EditRelationship(crate::relationship_navigation::RelationshipEdit),
     RevealMember(uuid::Uuid),
+    Site(crate::app::sites::Command),
     Layout(crate::chrome_layout::ChromeLayout),
     AllPanes,
     Territory,
@@ -141,6 +142,7 @@ struct ChromeState {
     address: Option<String>,
     trust: Option<crate::browse::TrustMark>,
     connection_report: Vec<(String, String)>,
+    site_filtering: Option<bool>,
     page_note: Option<String>,
     downloading: usize,
     link_preview: Option<String>,
@@ -181,6 +183,8 @@ pub struct ChromeSurfaces {
     connection_keys: bool,
     /// Shown from the first key, or when the card takes the focus by itself.
     connection_ring: bool,
+    area: Option<ChromeArea>,
+    area_at: usize,
     focus_shown: bool,
     downloading: crate::sections::PageRead<usize>,
 }
@@ -296,11 +300,16 @@ struct NavigationGeometry {
     navigation_top: f32,
     height: f32,
 }
+#[path = "chrome_view/connection_report.rs"]
+mod connection_report;
 #[path = "chrome_view/navigation_menu.rs"]
 mod navigation_menu;
 use navigation_menu::append_navigation_menu;
+#[path = "chrome_view/areas.rs"]
+mod areas;
 #[path = "chrome_view/pointed.rs"]
 mod pointed;
+pub(crate) use areas::{AreaKey, ChromeArea};
 
 #[path = "chrome_view/retained_accessibility.rs"]
 mod retained_accessibility;

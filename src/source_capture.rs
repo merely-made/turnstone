@@ -160,14 +160,19 @@ fn attachment_records(
         None => Vec::new(),
     };
     let mut ids = std::collections::HashSet::new();
-    let mut references = series.iter();
+    let mut unclaimed: Vec<_> = series.iter().collect();
     for record in &records {
         if matches!(record, CaptureAttachment::Legacy { request, stored } if request.node != node || stored.annotation_manifest.starts_with("sealed-v1:"))
             || matches!(record, CaptureAttachment::Sealed { stored, .. } if !stored.annotation_manifest.starts_with("sealed-v1:"))
             || !ids.insert(record.request_id())
-            || !references.any(|reference| *reference == record.stored().annotation_manifest)
         {
-            return Err("capture request ledger and ordered references disagree".into());
+            return Err("capture request ledger and references disagree".into());
+        }
+        let claimed = unclaimed
+            .iter()
+            .position(|reference| **reference == record.stored().annotation_manifest);
+        if claimed.map(|at| unclaimed.swap_remove(at)).is_none() {
+            return Err("capture request ledger and references disagree".into());
         }
     }
     Ok(records)
@@ -231,7 +236,33 @@ pub(crate) fn attach_reference(
     Ok(())
 }
 
-pub const SOURCE_CAPTURE_REFERENCES_FACET: &str = "capture.source-annotations/v1";
+pub(crate) fn attach_arrival(
+    facets: &mut pandect::NodeFacetStore,
+    request: &CaptureRequest,
+    stored: &crate::action::StoredSourceDocument,
+) -> Result<(), String> {
+    let node = request.node;
+    let mut held = attachment_records(facets, node)?;
+    if held.iter().any(|entry| entry.request_id() == request.id) {
+        return Err("this source is attached already".into());
+    }
+    held.push(CaptureAttachment::Sealed {
+        version: SealedAttachmentVersion::V1,
+        request_id: request.id,
+        request_digest: request_digest(request),
+        stored: stored.clone(),
+    });
+    let mut attached = facets.clone();
+    let key = FacetId::new(ATTACHMENTS_FACET);
+    attached
+        .set(node, key, serde_json::json!(held), &AcceptAll)
+        .map_err(|error| error.to_string())?;
+    attachment_records(&attached, node)?;
+    *facets = attached;
+    Ok(())
+}
+
+pub const SOURCE_CAPTURE_REFERENCES_FACET: &str = browsing::SAVED_SOURCES;
 
 pub fn references(facets: &pandect::NodeFacetStore, node: uuid::Uuid) -> Vec<String> {
     facets
@@ -299,6 +330,42 @@ mod tests {
         changed.url = "https://other.invalid".into();
         assert_eq!(attached(&facets, &changed), None);
         assert!(attach_reference(&mut facets, node, &changed, &stored).is_err());
+    }
+
+    #[test]
+    fn a_source_from_another_device_attaches_only_to_a_page_that_names_it() {
+        let node = uuid::Uuid::new_v4();
+        let mut facets = pandect::NodeFacetStore::new();
+        let stored = |name: &str| crate::action::StoredSourceDocument {
+            raw_manifest: "blake3:raw".into(),
+            annotation_manifest: format!("sealed-v1:blake3:{name}"),
+        };
+        let request = || CaptureRequest {
+            id: uuid::Uuid::new_v4(),
+            session: crate::panes::SessionId::new(),
+            graph: crate::panes::GraphId::new(),
+            node,
+            url: "https://example.test/".into(),
+            source: None,
+            keep: true,
+        };
+        let named = ["first", "second", "third"];
+        for name in named {
+            append_reference(&mut facets, node, stored(name).annotation_manifest).unwrap();
+        }
+        let requests = named.map(|name| (request(), stored(name)));
+        for at in [1, 2, 0] {
+            let (request, stored) = &requests[at];
+            attach_arrival(&mut facets, request, stored).unwrap();
+            assert_eq!(attached(&facets, request).as_ref(), Some(stored));
+            assert!(attach_arrival(&mut facets, request, stored).is_err());
+        }
+        assert!(attach_arrival(&mut facets, &request(), &stored("unnamed")).is_err());
+        assert_eq!(
+            references(&facets, node).len(),
+            3,
+            "the shared list is untouched"
+        );
     }
 
     #[test]

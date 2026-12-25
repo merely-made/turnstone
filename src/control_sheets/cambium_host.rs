@@ -87,5 +87,11 @@ pub const CAMBIUM_HOST: ControlSheet = ControlSheet {
         Color "slider-track-background" [] => "var(--tabard-color-text-dim)";
         Color "slider-thumb-background" [] => "var(--tabard-color-primary)";
         Color "slider-thumb-border" [] => "var(--tabard-color-text-dim)";
+        Length "slider-track-width" [] => "16em";
+        Length "slider-track-height" [] => "8px";
+        Length "slider-track-margin" [] => "8px";
+        Length "slider-thumb-size" [] => "16px";
+        Length "slider-thumb-margin" [] => "-4px 0 0 -8px";
+        Length "setting-input-width" [] => "32em";
     ],
 };

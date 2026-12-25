@@ -298,6 +298,7 @@ impl App {
             },
             Action::JoinPlace(invite) => self.join_place(invite),
             Action::LeavePlace => self.leave_place(),
+            Action::ForgetCommunity(moot) => self.forget_community(moot),
             Action::ReconnectPlace => self.reconnect_place(),
             Action::RejoinPlace => self.rejoin_place(),
             Action::ShowPlaceStatus => self.open_place_status(),
@@ -393,6 +394,7 @@ impl App {
             Action::RunDenizen { member } => self.run_denizen(member),
             Action::WriteNote { url, body } => self.write_note(url, body),
             Action::RecoverSession(id) => self.recover_session(id),
+            Action::KeepSessionVersion(side) => self.choose_session_version(side),
             Action::CloseSession => self.close_session(),
             Action::BeginRenameSession => self.request_sheet(crate::app::sheet::Prompt::Rename),
             Action::AnswerSheet { id, text } => self.answer_sheet(id, text),
@@ -400,6 +402,13 @@ impl App {
             Action::DeleteFocusedNode => self.delete_focused_node(),
             Action::RecoverDeletedNode(id) => self.recover_deleted_node(id),
             Action::EmptyRecycleBin => self.empty_recycle_bin(),
+            Action::ClearSiteData => vec![Effect::ClearSiteData, Effect::Redraw],
+            Action::FilterLists(crate::filter_lists::Command::Show) => {
+                self.show_settings(crate::filter_lists::SECTION)
+            },
+            Action::FilterLists(command) => vec![Effect::FilterLists(command), Effect::Redraw],
+            Action::OpenRefused(node) => self.open_refused(node),
+            Action::LeaveRefused(node) => self.leave_refused(node),
             Action::NewWindow => self.new_window(),
             Action::FloatActivePane => self.float_active_pane(),
             Action::DockActivePane => self.dock_active_pane(),
@@ -411,11 +420,7 @@ impl App {
                 Some(member) => self.fork_session_from(member),
                 None => Vec::new(),
             },
-            Action::SetOriginViewer {
-                member,
-                origin,
-                viewer,
-            } => self.set_origin_viewer(member, origin, viewer),
+            Action::Site(command) => self.site_command(command),
             Action::SetViewerOverride { member, viewer } => {
                 self.set_viewer_override(member, viewer)
             },
@@ -448,6 +453,7 @@ impl App {
             Action::NavigateRelationship(target) => self.navigate_relationship(target),
             Action::RevealRelationship(target) => self.reveal_relationship(target),
             Action::EditRelationship(edit) => self.edit_relationship(edit),
+            Action::Collection(command) => self.collection_command(command),
             Action::SetPaneBinding(intent) => self.apply_pane_binding(intent),
             Action::SetSettingsPaneRecord((pane, admission, request_id, config, view)) => {
                 self.set_settings_pane_record(pane, admission, request_id, config, view)

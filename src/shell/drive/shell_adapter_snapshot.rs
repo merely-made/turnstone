@@ -196,6 +196,17 @@ impl Shell {
                     .map(|f| f.slot.to_string())
                     .unwrap_or_else(|| "none".into()),
             )
+            .with_field(
+                "key-area",
+                self.held_area(self.outer_focus.as_ref().map_or(0, |held| held.slot))
+                    .name(),
+            )
+            .with_field(
+                "key-control",
+                self.chrome
+                    .area_control_name()
+                    .unwrap_or_else(|| "none".into()),
+            )
             .with_field("a11y-lens-windows", self.lens_windows.len().to_string())
             .with_field(
                 "frame-control",
@@ -378,6 +389,7 @@ impl Shell {
                     crate::content::NodeContent::Requested => "requested",
                     crate::content::NodeContent::AwaitingCustody => "awaiting-custody",
                     crate::content::NodeContent::Failed(_) => "failed",
+                    crate::content::NodeContent::Refused(_) => "refused",
                     _ => "awaiting-input",
                 });
             out = out
@@ -385,13 +397,7 @@ impl Shell {
                 .with_field("browser-current-content", state)
                 .with_field(
                     "browser-page-zoom-requested",
-                    crate::app::page_zoom_percent(
-                        self.app
-                            .browser
-                            .get(member)
-                            .and_then(|state| state.page_scale),
-                    )
-                    .to_string(),
+                    crate::app::page_zoom_percent(Some(self.app.page_scale(member))).to_string(),
                 );
             if let Some(facts) = self.app.content.facts(member) {
                 out = out

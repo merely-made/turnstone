@@ -90,7 +90,7 @@ impl Shell {
             self.outer_focus.as_ref(),
             self.input_window,
             self.app.session_id.as_uuid(),
-        ) || (self.ctrl && matches!(key, WinitKey::Named(WinitNamedKey::F6)))
+        ) || (matches!(key, WinitKey::Named(WinitNamedKey::F6)) && !self.alt && !self.meta)
         {
             return false;
         }

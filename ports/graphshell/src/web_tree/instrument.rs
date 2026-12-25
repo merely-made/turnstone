@@ -20,8 +20,6 @@ pub(super) struct State {
 }
 
 pub(super) const SHEET: &str = r#"
-/* The browser renderer refuses a rounded shadow, and the whole frame with it. */
-.radio.selected .radio-indicator { box-shadow:none; }
 /* Genet paints neither outline nor :focus-visible here. */
 .connection-answer .radio, .connection-answer .shell-control, .connection-page, .connection-more { border:2px solid transparent; }
 .connection-page, .connection-more { margin:0 -2px; }

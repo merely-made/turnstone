@@ -1,0 +1,76 @@
+settle 30
+key escape
+resize 1280 800
+seed-tree 40
+settle 60
+assert snap key-area == page
+key f6
+settle 4
+assert snap key-area == toolbar
+capture areas-toolbar
+key tab
+key tab
+settle 4
+capture areas-toolbar-moved
+key end
+key shift+tab
+settle 4
+assert snap key-control == Panes
+key down
+settle 4
+capture areas-menu
+key down
+settle 4
+key down
+settle 4
+capture areas-menu-moved
+key escape
+settle 4
+assert snap key-area == toolbar
+assert snap key-control == Panes
+key f6
+settle 4
+assert snap key-area == rail
+assert snap key-control == Map
+key down
+key down
+settle 4
+assert snap key-control == Roster
+capture areas-rail
+key f6
+settle 4
+assert snap key-area == page
+key shift+f6
+settle 4
+assert snap key-area == rail
+key end
+settle 4
+assert snap key-control == Fit graph
+key shift+tab
+settle 4
+assert snap key-control == Settings
+key enter
+settle 60
+assert snap key-area == page
+assert focus pane
+key tab
+settle 4
+capture areas-settings
+key shift+f6
+settle 4
+assert snap key-area == tabs
+capture areas-tabs
+key f6
+settle 4
+assert snap key-area == page
+assert focus pane
+key f6
+settle 4
+assert snap key-area == toolbar
+key ctrl+l
+settle 10
+assert snap key-area == page
+capture areas-address
+key escape
+settle 4
+assert snap key-area == page

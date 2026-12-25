@@ -20,8 +20,10 @@ impl App {
         self.redshank = self.redshank.suspended();
         self.redshank_members.clear();
         self.browser = Default::default();
+        self.spare_sites();
         self.content = ContentStates::default();
         self.removed.clear();
+        self.removed_in = None;
         self.resident_runs = Default::default();
         self.resident_changes = None;
         self.resident_run_error = Some(error.clone());
@@ -104,7 +106,9 @@ impl App {
     pub fn refresh_browser_states(&mut self) {
         use crate::content::NodeContent;
         let graph = self.graph_runtimes.graph();
-        let on = |content: &NodeContent| !matches!(content, NodeContent::Failed(_));
+        let on = |content: &NodeContent| {
+            !matches!(content, NodeContent::Failed(_) | NodeContent::Refused(_))
+        };
         self.browser
             .nodes
             .retain(|id, _| graph.get_node_key_by_id(*id).is_some());

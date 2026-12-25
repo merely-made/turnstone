@@ -19,7 +19,9 @@ mod chords;
 mod device;
 pub(crate) use device::NAME_FIRST;
 mod document_history;
+mod filter_lists;
 mod omnibar;
+mod page_cache;
 #[cfg(test)]
 #[path = "settings_provider/receiving_tests.rs"]
 mod receiving_tests;
@@ -431,6 +433,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
             },
         ]);
         specs.extend(self.omnibar_specs());
+        specs.extend(self.page_cache_specs());
         specs.extend(self.document_specs());
         specs.extend(self.device_specs());
         specs.extend(self.chord_specs());
@@ -447,6 +450,7 @@ impl SettingsProvider for ApplicationSettingsProvider {
         let mut candidate = self.current_write_base()?;
 
         if let Some(result) = Self::apply_omnibar(&mut candidate, setting_id, &value)
+            .or_else(|| Self::apply_page_cache(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_document(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_device(&mut candidate, setting_id, &value))
             .or_else(|| Self::apply_chord(&mut candidate, setting_id, &value))

@@ -305,9 +305,9 @@ fn panes_menu_dispatches_real_tools_and_keyboard_uses_the_same_retained_buttons(
     );
     assert!(chrome.has_menu());
     let first = chrome.runner.state().tools[0].0.clone();
-    chrome.menu_key("down");
-    chrome.menu_key("down");
-    chrome.menu_key("down");
+    for _ in 0..3 {
+        chrome.menu_key("right");
+    }
     assert_eq!(
         chrome.menu_key("enter").unwrap(),
         vec![ChromeIntent::Tool(first)]

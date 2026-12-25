@@ -55,7 +55,7 @@ pub(crate) fn load(path: &Path) -> io::Result<Option<Graph>> {
         .transpose()
 }
 
-fn write_bytes_with_backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn write_bytes_with_backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
     static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(parent)?;

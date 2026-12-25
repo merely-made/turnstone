@@ -227,6 +227,13 @@ fn inline_component_station_fixture_uses_supported_grammar() {
         [Step::KeyWindow(1, EditKey::FrameFocus)]
     ));
     assert!(matches!(
+        parse("key f6\nkey shift+f6").unwrap().as_slice(),
+        [
+            Step::Key(EditKey::NextArea),
+            Step::Key(EditKey::PreviousArea)
+        ]
+    ));
+    assert!(matches!(
         parse("click-content-window 1 600 250").unwrap().as_slice(),
         [Step::ClickContentWindow(1, x, y)] if *x == 600.0 && *y == 250.0
     ));

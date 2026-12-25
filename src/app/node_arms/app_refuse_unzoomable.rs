@@ -87,7 +87,10 @@ impl App {
         if session != node
             && matches!(
                 self.content.get(session),
-                Some(crate::content::NodeContent::Failed(_))
+                Some(
+                    crate::content::NodeContent::Failed(_)
+                        | crate::content::NodeContent::Refused(_)
+                )
             )
         {
             self.content.note_closed(session);
@@ -109,7 +112,8 @@ impl App {
         self.content.forget_fetched(node);
         let mut effects = find_effects;
         if crate::browse::is_fetchable(&url) {
-            effects.push(self.fetch_page_effect(node, url.clone(), url.clone()));
+            let visit = fetch::Visit::Reload;
+            effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
         }
         effects.extend(self.respawn_content(node, url));
         effects.push(Effect::Redraw);
@@ -130,6 +134,7 @@ impl App {
                 crate::content::NodeContent::Live
                     | crate::content::NodeContent::Requested
                     | crate::content::NodeContent::Failed(_)
+                    | crate::content::NodeContent::Refused(_)
             )
         ) {
             return Vec::new();

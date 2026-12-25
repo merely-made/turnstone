@@ -8,6 +8,8 @@ pub fn ancestry_scopes(graph: &Graph, id: &str) -> Vec<ScopePath> {
         return ScopePath::parse(id).into_iter().collect();
     };
 
+    let membership =
+        kernel::workspace::iri(mere::profile::core::ids::REL_CONTAINMENT_COLLECTION_MEMBER);
     let mut paths: Vec<Vec<String>> = Vec::new();
     let mut frontier: Vec<(Vec<String>, kernel::graph::NodeKey, HashSet<String>)> = {
         let mut seen = HashSet::new();
@@ -19,11 +21,13 @@ pub fn ancestry_scopes(graph: &Graph, id: &str) -> Vec<ScopePath> {
         let mut containers: Vec<_> = graph
             .projected_outgoing_relations(at)
             .filter(|(_, _, payload)| {
-                !payload
+                payload
                     .held_predicates(mere::profile::core::ids::FAMILY_CONTAINMENT)
-                    .is_empty()
+                    .iter()
+                    .any(|predicate| *predicate != membership)
             })
             .map(|(container, _, _)| container)
+            .chain(incipit::collections::holders(graph, at))
             .collect();
         containers.sort_unstable_by_key(|key| graph.get_node(*key).map(|node| node.id));
         containers.dedup();

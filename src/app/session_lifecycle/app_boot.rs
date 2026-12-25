@@ -65,6 +65,9 @@ impl App {
             pane_context: crate::panes::ContextIndex::default(),
             omnibar: OmnibarState::default(),
             sheet: None,
+            shared_difference: None,
+            communities: Vec::new(),
+            community_news: Vec::new(),
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),
             document_find: crate::document_find::DocumentFindState::default(),
@@ -108,6 +111,8 @@ impl App {
             history: backstep::nav::History::new(String::new()),
             active_pane: None,
             browser: crate::session::browser_node_state::BrowserNodeStates::new(),
+            filter: Default::default(),
+            filter_lists: Default::default(),
             physics_refusal: None,
             maximized: None,
             window_count: 1,
@@ -117,6 +122,7 @@ impl App {
             lens_blueprints: Vec::new(),
             roster_tab: 0,
             removed: Vec::new(),
+            removed_in: None,
             trash: Vec::new(),
             recall: Vec::new(),
             recall_query: String::new(),
@@ -145,6 +151,7 @@ impl App {
             behavior_refusal: None,
             next_pane_id: 1,
             section_reveal: None,
+            shown_site: None,
             events: Vec::new(),
             knot_documents: Vec::new(),
         };
@@ -226,7 +233,8 @@ impl App {
         if crate::browse::is_fetchable(url)
             && let Some(node) = self.graph_runtimes.graph().get_node(key).map(|n| n.id)
         {
-            let fetch = self.fetch_page_effect(node, url.to_string(), url.to_string());
+            let visit = fetch::Visit::Open;
+            let fetch = self.fetch_page_effect(node, url.to_string(), url.to_string(), visit);
             if let Some(index) = effects.iter().position(|effect| {
                 matches!(effect, Effect::SpawnContent { node: actual, url: actual_url }
                     if *actual == node && actual_url == url)
@@ -249,6 +257,7 @@ impl App {
         if let Err(err) = sessions.flush_dirty() {
             tracing::warn!(%err, "failed to write the new session's manifest");
         }
+        share_from_now(data_root, id);
         id
     }
 
@@ -272,5 +281,11 @@ impl App {
                 false
             },
         }
+    }
+}
+
+pub(super) fn share_from_now(data_root: &std::path::Path, id: crate::panes::SessionId) {
+    if let Err(error) = crate::shared_sessions::SharedCopies::under(data_root).start(id) {
+        tracing::warn!(%error, "a new session will stay on this device");
     }
 }

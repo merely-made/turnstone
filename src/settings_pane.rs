@@ -40,6 +40,8 @@ pub struct ChromeSettings {
     omnibar_search: Option<String>,
     omnibar_search_template: Option<String>,
     browser_chords: crate::shell_services::BrowserChords,
+    page_cache_mb: u32,
+    filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -115,6 +117,10 @@ impl ChromeSettings {
             omnibar_search: settings.omnibar_search.clone(),
             omnibar_search_template: settings.omnibar_search_template.clone(),
             browser_chords: crate::shell_services::BrowserChords::with_stored(&settings.key_chords),
+            page_cache_mb: settings
+                .page_cache_mb
+                .unwrap_or(crate::site_data::DEFAULT_MB),
+            filter_lists: crate::filter_lists::Choices::of(settings).into(),
         }
     }
 
@@ -124,6 +130,14 @@ impl ChromeSettings {
 
     pub fn cascade_budget(&self) -> u32 {
         self.cascade_budget
+    }
+
+    pub fn page_cache_mb(&self) -> u32 {
+        self.page_cache_mb
+    }
+
+    pub fn filter_lists(&self) -> &std::sync::Arc<crate::filter_lists::Choices> {
+        &self.filter_lists
     }
 
     pub fn theme_id(&self) -> Option<&str> {
@@ -298,6 +312,13 @@ impl SettingsPane {
         if let Some(node) = self.runner.focus() {
             self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
         }
+    }
+    pub(crate) fn reveal_section(&mut self, section: &str) -> Option<bool> {
+        let dom = self.dom.borrow();
+        let mount = self.mount.as_ref().map(cambium::RetainedMount::node);
+        let from = mount.unwrap_or_else(|| dom.document());
+        let node = crate::ui::section_in(&dom, from, section)?;
+        Some(self.layout.bring_to_top(&dom, node, &mut self.scroll))
     }
     pub(crate) fn inline_accepts_text(&self) -> bool {
         self.layout

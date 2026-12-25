@@ -34,6 +34,12 @@ impl Shell {
                 None
             });
         let request = fetch::next_fetch_request_id();
+        let seen = self
+            .app
+            .content
+            .source_copies
+            .get(&member)
+            .is_some_and(|copy| copy.address == address);
         self.pending_fetches
             .note_source(request, address, member, identity.is_some());
         self.app.content.source_copies.insert(
@@ -47,6 +53,11 @@ impl Shell {
             request,
             url: crate::browse::clip_file_url(address).unwrap_or_else(|| address.to_owned()),
             identity,
+            visit: if seen {
+                fetch::Visit::Reload
+            } else {
+                fetch::Visit::Return
+            },
         });
     }
 

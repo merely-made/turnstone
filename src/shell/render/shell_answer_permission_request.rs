@@ -402,7 +402,17 @@ impl Shell {
                     ))
                 });
                 pane.sync_for_pane(&self.app, pane_id);
-                pane.scene(rw, rh, scale)
+                let mut scene = pane.scene(rw, rh, scale);
+                let section = self.app.section_reveal(pane_id);
+                match section.and_then(|section| pane.reveal_section(section)) {
+                    Some(true) => {
+                        self.app.clear_section_reveal();
+                        scene = pane.scene(rw, rh, scale);
+                    },
+                    Some(false) => self.request_redraw(),
+                    None => {},
+                }
+                scene
             },
             Some(PaneContent::Registered(kind))
                 if kind.as_str() == crate::panes::kind::PUBLISHING =>

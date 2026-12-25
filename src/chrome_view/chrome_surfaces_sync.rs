@@ -384,13 +384,13 @@ impl ChromeSurfaces {
             {
                 state.menu = None;
             }
-            state.connection_report = if state.menu == Some(ChromeMenu::ConnectionReport) {
-                session.zip(address.as_deref()).map_or_else(Vec::new, |(member, url)| {
-                    app.content.connection_report(member, url)
-                })
-            } else {
-                Vec::new()
-            };
+            let reported = session
+                .zip(address.as_deref())
+                .filter(|_| state.menu == Some(ChromeMenu::ConnectionReport));
+            state.connection_report =
+                reported.map_or_else(Vec::new, |(member, url)| app.connection_report(member, url));
+            state.site_filtering =
+                reported.and_then(|(member, url)| app.site_filtering(member, url));
             state.focused_node = focused;
             state.focused_kept = focused_kept;
             state.fetching = fetching;
@@ -409,6 +409,7 @@ impl ChromeSurfaces {
             state.connection.settle_focus(visible);
         });
         self.settle_connection(asked);
+        self.settle_area();
         self.card_leaves = sprigging::LeafRegistry::new();
         for card in &self.runner.state().focus_cards {
             if let Some(swatch) = &card.swatch {
@@ -424,7 +425,7 @@ impl ChromeSurfaces {
             }
         }
         self.appearance = chrome.appearance.clone();
-        self.settle_menu();
+        self.settle_shown_menu();
         self.hold_menu(menu_offset, false);
         self.absorb_dom_mutations();
     }
@@ -488,7 +489,7 @@ impl ChromeSurfaces {
         };
         let sheet = crate::ui::chrome_sheet(&self.appearance);
         let scale = self.window_scale(slot);
-        let ring = self.connection_ring().filter(|_| slot == 0);
+        let ring = self.area_ring().filter(|_| slot == 0);
         let focused = self.shown_focus(slot);
         let dom = self.dom.borrow();
         let Some(layout) = self.layouts.get_mut(slot) else {
