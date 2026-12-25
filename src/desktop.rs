@@ -186,6 +186,7 @@ mod share_reader_service;
 #[cfg(not(feature = "peers"))]
 #[path = "disabled/share_reader_service.rs"]
 mod share_reader_service;
+mod communities;
 mod shared_sessions;
 pub mod shell;
 pub mod shell_services;

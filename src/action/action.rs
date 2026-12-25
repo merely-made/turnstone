@@ -214,6 +214,7 @@ pub enum Action {
     BeginSendPlaceMessage,
     JoinPlace(Box<crate::place::invite::PlaceInviteV1>),
     LeavePlace,
+    ForgetCommunity(crate::place::PlaceId),
     ReconnectPlace,
     RejoinPlace,
     ShowPlaceStatus,

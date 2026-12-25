@@ -99,6 +99,8 @@ pub struct App {
     pub omnibar: OmnibarState,
     pub(crate) sheet: Option<sheet::Sheet>,
     pub(crate) shared_difference: Option<crate::panes::SessionId>,
+    pub(crate) communities: Vec<crate::communities::Listed>,
+    pub(crate) community_news: Vec<(crate::communities::Event, crate::place::PlaceId)>,
     pub reading: crate::reading_view::ReadingState,
     pub(crate) command_choices: cambium::CommandChoices,
     pub document_find: crate::document_find::DocumentFindState,
@@ -204,6 +206,7 @@ mod palette;
 mod pane_arms;
 mod redshank_arms;
 mod session_lifecycle;
+mod community_arms;
 mod shared_session_arms;
 #[cfg(test)]
 mod session_persistence_tests;

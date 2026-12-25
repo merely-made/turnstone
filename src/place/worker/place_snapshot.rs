@@ -172,6 +172,12 @@ pub(super) fn place_snapshot(
     let (catalogues,catalogue_error)=match catalogue::refresh(open,at_ms) {Ok(rows)=>(rows,None),Err(e)=>(Vec::new(),Some(e))};
     Ok(OfflinePlaceSnapshot {
         personae_root: open.subject,
+        founder: moot_snapshot.governance.founder,
+        name: chat_projection
+            .channels
+            .get(&open.binding.default_channel)
+            .map(|channel| channel.title.clone())
+            .unwrap_or_default(),
         graph_digest: projection_digest(b"turnstone.place.graph-digest.v1", &shared),
         chat_digest: projection_digest(
             b"turnstone.place.chat-digest.v1",

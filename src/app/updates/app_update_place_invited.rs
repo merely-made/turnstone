@@ -1,4 +1,5 @@
 use super::*;
+use crate::communities::Event;
 
 impl App {
     pub(super) fn update_place_invited(&mut self, update: Update) -> Vec<Effect> {
@@ -34,6 +35,7 @@ impl App {
                 }
                 self.place = match result {
                     Ok((binding, snapshot)) => {
+                        self.community_news.push((Event::Joined, binding.moot));
                         self.reconcile_shared_graph(&snapshot.shared);
                         crate::place::PlaceState::Offline {
                             binding,

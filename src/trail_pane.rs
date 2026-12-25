@@ -351,7 +351,7 @@ impl TrailPane {
             }
             if let Some(places) = &mut state.places {
                 places.joined = app.place.binding().is_some();
-                places.status = app.place.status_lines();
+                places.status = app.place_lines();
             }
         });
     }

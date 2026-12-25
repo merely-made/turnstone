@@ -138,7 +138,7 @@ pub fn snapshot(app: &App) -> Snapshot {
             .and_then(|pane| app.graph_for_pane(pane))
             .and_then(|graph| app.graph_runtimes.canvas(graph))
             .unwrap_or(&app.graph_runtimes)),
-        place_status: app.place.status_lines(),
+        place_status: app.place_lines(),
         place: place_facts(app),
         focused,
         omnibar: OmnibarView {

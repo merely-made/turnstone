@@ -109,6 +109,7 @@ impl ApplicationHandler for Shell {
             editor_idle
         };
         self.pump_shared_sessions();
+        self.pump_communities();
         self.pump_session_saves();
         let deadline = self
             .session_saves

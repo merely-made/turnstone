@@ -298,6 +298,7 @@ impl App {
             },
             Action::JoinPlace(invite) => self.join_place(invite),
             Action::LeavePlace => self.leave_place(),
+            Action::ForgetCommunity(moot) => self.forget_community(moot),
             Action::ReconnectPlace => self.reconnect_place(),
             Action::RejoinPlace => self.rejoin_place(),
             Action::ShowPlaceStatus => self.open_place_status(),

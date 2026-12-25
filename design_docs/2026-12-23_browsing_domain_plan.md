@@ -97,11 +97,13 @@ writes to disk.
 
 Djinn folds each synced operation once and keeps the result, because replaying
 the whole log on every request grew with the session's age. A save over 240 KB
-is cut into batches, only where the graph passes the validator. An operation
-grows about 3.7 times on the wire and sync refuses a message over 1 MB, so a
-larger batch would never arrive. A single value over about 280 KB still cannot
-be cut; it needs Murm's message limit raised. While one waits to be sent,
-nothing else in that domain syncs between the two devices.
+is cut into batches, only where the graph passes the validator. Batches are that
+small because sync refused a message over 1 MB, and a change grew about 3.7
+times on the wire. Since 2026-12-25 Djinn accepts messages up to 4 MB (Graphshell
+78789d6e), so a single value over about 280 KB, which cannot be cut, no longer
+stops a domain from syncing; a 512 KB one is tested. Both devices need that
+Djinn. Djinn still checks a whole session at each save, and refuses one that
+passes 16 MB.
 
 ### The recycle bin
 

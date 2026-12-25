@@ -69,7 +69,7 @@ fn catalog_file(dir: &Path) -> PathBuf {
             let path = entry.unwrap().path();
             if path.is_dir() {
                 waiting.push(path);
-            } else {
+            } else if path.ends_with(CATALOG) {
                 return path;
             }
         }

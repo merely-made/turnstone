@@ -282,6 +282,7 @@ impl App {
         }
         rows.extend(self.place_founding_actions());
         rows.extend(self.place_member_actions());
+        rows.extend(self.community_actions());
         rows.extend(self.place_collection_actions());
         if let Some(member) = self.graph_runtimes.focused_member()
             && !self.node_is_kept(member)

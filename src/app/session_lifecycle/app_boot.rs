@@ -66,6 +66,8 @@ impl App {
             omnibar: OmnibarState::default(),
             sheet: None,
             shared_difference: None,
+            communities: Vec::new(),
+            community_news: Vec::new(),
             reading: Default::default(),
             command_choices: cambium::CommandChoices::default(),
             document_find: crate::document_find::DocumentFindState::default(),

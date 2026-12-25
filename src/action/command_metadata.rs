@@ -76,6 +76,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::JoinPlaceFile { .. }
         | Action::JoinPlace(..)
         | Action::LeavePlace
+        | Action::ForgetCommunity(_)
         | Action::ReconnectPlace
         | Action::RejoinPlace
         | Action::CopyLocalRendezvous

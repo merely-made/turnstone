@@ -131,6 +131,8 @@ pub struct Shell {
     pub(super) servo_recovery: Option<graft_engine::servo::ServoRecoveryHandle>,
     pub(super) session_saves: session_saves::SessionSaves,
     pub(super) shared_sessions: Option<crate::shared_sessions::Sender>,
+    pub(super) communities: Option<crate::communities::Keeper>,
+    pub(super) last_note: Option<crate::communities::Note>,
     pub(super) surface_poll_clock: surface_poll::SurfacePollClock,
     pub(super) document_clock: content_pool::DocumentClock,
     pub(super) primary_focused: bool,

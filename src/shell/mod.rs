@@ -60,6 +60,7 @@ mod saved_sources;
 mod scry;
 mod session_saves;
 mod shared_clips;
+mod communities;
 mod shared_sessions;
 mod shared_sources;
 mod site_data;

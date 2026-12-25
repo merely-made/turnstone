@@ -364,6 +364,7 @@ impl Shell {
         let seen_clips = app.data_root.join("seen-clips");
         let shared_sessions =
             super::shared_sessions::start(&app.data_root, Arc::clone(&actor_wake));
+        let communities = super::communities::start(&app.data_root, Arc::clone(&actor_wake));
         let mut shell = Self {
             app,
             live_settings,
@@ -371,6 +372,8 @@ impl Shell {
             actor_wake_pending: false,
             session_saves: Default::default(),
             shared_sessions,
+            communities,
+            last_note: None,
             native_frames: Default::default(),
             native_frame_wake,
             fetch_handle,

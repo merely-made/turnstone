@@ -330,6 +330,7 @@ impl App {
                 }
                 self.place = match result {
                     Ok((binding, snapshot)) => {
+                        self.community_news.push((crate::communities::Event::Joined, binding.moot));
                         self.reconcile_shared_graph(&snapshot.shared);
                         crate::place::PlaceState::Offline {
                             binding,

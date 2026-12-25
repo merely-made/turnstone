@@ -155,6 +155,8 @@ impl App {
             binding: binding.clone(),
             generation,
         };
+        self.community_news
+            .push((crate::communities::Event::Joined, binding.moot));
         vec![
             Effect::ClearPlaceLeftMark {
                 session: self.session_id,
@@ -203,7 +205,11 @@ impl App {
         match result {
             Ok(_) => {
                 self.place = match self.place.binding().cloned() {
-                    Some(binding) => crate::place::PlaceState::Left { binding, retained },
+                    Some(binding) => {
+                        let left = (crate::communities::Event::Left, binding.moot);
+                        self.community_news.push(left);
+                        crate::place::PlaceState::Left { binding, retained }
+                    },
                     None => crate::place::PlaceState::Personal,
                 };
                 vec![Effect::Redraw]

@@ -259,6 +259,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | Catalogue(SiteAction::CommitSiteAdvertisement {..})
         | RevokePlaceMember { .. }
         | LeavePlace
+        | ForgetCommunity(_)
         | ReconnectPlace
         | RejoinPlace
         | ShowPlaceStatus
@@ -316,6 +317,7 @@ pub fn emit_allowed(
             Action::BeginSendPlaceMessage => "opening the place message prompt",
             Action::RevokePlaceMember { .. } => "revoking a place member",
             Action::LeavePlace => "leaving a place",
+            Action::ForgetCommunity(_) => "taking a community off your list",
             Action::ReconnectPlace => "reconnecting a place",
             Action::RejoinPlace => "rejoining a left place",
             Action::ShowPlaceStatus => "inspecting place status",
