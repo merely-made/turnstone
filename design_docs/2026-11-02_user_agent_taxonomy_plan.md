@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built for the pages Turnstone fetches itself; O14 names the hosted engines and the other paths it doesn't reach.
+**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach.
 
 ## Rulings in force
 
@@ -222,7 +222,7 @@ Today Livery (`src/cookie_custody.rs:29`) and Servo (`src/shell/servo.rs:52`, 20
 
 #### O14. Content blocking
 
-Built for the pages Turnstone fetches itself (**Ruled:** D21, and D1 of the [release hardening plan](2026-12-10_release_hardening_plan.md) for lists of dangerous sites). Genet's `filter-lists` crate wraps the matcher, Brave's `adblock`, and its [plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-24_filter_lists_plan.md) holds the design. Graphshell's `fetch::FilterLists` keeps the lists on disk, reads their `!#include` parts and asks for each again when it expires. Here:
+Built (**Ruled:** D21, and D1 of the [release hardening plan](2026-12-10_release_hardening_plan.md) for lists of dangerous sites). Genet's `filter-lists` crate wraps the matcher, Brave's `adblock`, and its [plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-24_filter_lists_plan.md) holds the design. Graphshell's `fetch::FilterLists` keeps the lists on disk, reads their `!#include` parts and asks for each again when it expires. Here:
 
 - **Which lists.** `application/filter_lists.toml` names the lists on offer, by address. Nothing is bundled. The two lists of dangerous sites D1 names (uBlock's badware risks and URLhaus) are on from the start; one against phishing and those against ads and trackers are offered but off, because no ruling sets a default for them. A person can add any list by its address. `ApplicationSettings::filter_lists` (`pandect`) holds only what differs from the offer, and `src/filter_lists.rs` joins the two.
 - **Settings** has the section Filter lists (`src/settings_pane/filter_list_controls.rs`): each kind on or off, single lists behind "Choose lists", the rules and the last check of each, updates on or off, "Check now".
@@ -230,10 +230,12 @@ Built for the pages Turnstone fetches itself (**Ruled:** D21, and D1 of the [rel
 - **A dangerous page isn't asked for.** Its tile shows `NodeContent::Refused` (`src/app/filtering.rs`, `src/workbench_pane/refused_page.rs`): the address, the list, the rule, "Go back" and "Open it anyway", which counts for that host until Turnstone closes. "Go back" follows the page's own history (a page that a hosted engine left for a dangerous one opens again), and only without one the toolbar's Back. With the map alone in view, where no tile could show the warning, one opens for it. An ad list never stops a page itself, only what the page loads.
 - **What was blocked.** The Connection report counts it, and the Inspector lists each address with the list and the rule that named it.
 - **Off for a site** is `web.origin_filtering` on the map, from the site record, the Connection report or the palette. The site's open pages load again. Dangerous sites are stopped all the same.
+- **Weld, Scry and Servo ask before each request.** `wgpu-weld`, `wgpu-scry` and `wgpu-graft` put it to a host's function, Inker carries that function in `SurfaceSpawnRequest::request_filter`, and `src/shell/page_requests.rs` answers from the same filter, so counts, the Inspector, the switch per site and "Open it anyway" work there too. A dangerous page is stopped before it loads and its tile shows the warning. The Inspector's "Request filter" says what an engine loads without asking.
 
 Not reached:
 
-- **Weld, Scry and Servo** send their own requests, and Inker has no hook for them. Turnstone checks only which page such an engine opens or goes to, against the lists of dangerous sites; a page it goes to by itself can have started before it is closed. The Connection report and Settings say that filter lists aren't used there. What each engine offers: WKWebView takes a list of rules as JSON, which `scrying` can already hand over; WebKitGTK and WPE take the same JSON, WebView2 and CEF ask about each request and Servo about each resource, but `scrying`, `welding` and `grafting` pass none of that on yet. The JSON is Genet's plan, Phase 3.
+- **What the hosted engines load without asking:** web sockets in WebView2 and CEF, a shared worker's own requests in WebView2, and in Servo the address a redirect leads to. A page that Servo opens through a redirect is checked once it is there.
+- **WKWebView, WebKitGTK and WPE**, which `scrying` has and Turnstone doesn't use yet, never ask. They take a list of rules as JSON (Genet's plan, Phase 3).
 - Scripts of mod projects (`src/mod_projects/network.rs`) and the certificate check of an identity (`src/identity_inspection.rs`) fetch outside these stores.
 - A frame that goes to another page by itself is judged like a page, so only by the lists of dangerous sites (Genet's plan, Open).
 - The space of a blocked picture or frame stays (Genet's plan, Phase 4).
@@ -426,6 +428,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-25: O14 reaches Weld, Scry and Servo.
 - 2026-12-24: O14 built for the pages Turnstone fetches itself, with the switch per site in O10 and D1's warning page from the [release hardening plan](2026-12-10_release_hardening_plan.md). The hosted engines' own requests are left.
 - 2026-12-24: O10 built, except autoplay, content blocking and page storage.
 - 2026-12-24: O2 built, with the shared part in Graphshell.

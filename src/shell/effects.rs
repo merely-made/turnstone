@@ -98,7 +98,7 @@ mod app_find_model;
 pub(super) use app_find_model::app_find_model;
 #[path = "effects/app_document_capabilities.rs"]
 mod app_document_capabilities;
-pub(super) use app_document_capabilities::app_document_capabilities;
+pub(super) use app_document_capabilities::{app_document_capabilities, app_surface_capabilities};
 #[path = "effects/document_facts.rs"]
 mod document_facts;
 pub(super) use document_facts::document_facts;

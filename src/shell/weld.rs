@@ -106,6 +106,8 @@ fn weld_surface_config(
     let [red, green, blue, _] = SurfaceSettings::default().background_color;
     surface.background_color = Some([red, green, blue]);
     surface.user_data_dir = Some(PathBuf::from(&request.profile.user_data_dir));
+    let filter = request.request_filter.as_ref();
+    surface.request_filter = filter.map(weld_engine::map_request_filter);
     surface
 }
 

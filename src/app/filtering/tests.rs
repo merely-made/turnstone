@@ -9,7 +9,7 @@ use pandect::ApplicationSettings;
 use super::*;
 use crate::app::sites::Command;
 use crate::browse::{PendingFetches, update_from_fetch};
-use crate::content::{ContentFacts, ContentLane};
+use crate::content::{CapabilityStatus, ContentFacts, ContentLane, DocumentCapabilityFacts};
 use crate::settings_pane::ChromeSettings;
 
 const PAGE: &str = "https://example.test/a";
@@ -57,6 +57,23 @@ fn live(app: &mut App, page: Uuid, engine: &str, lane: ContentLane) {
         capabilities: Default::default(),
     };
     app.content.note_live(page, Some(facts));
+}
+
+fn live_and_asking(app: &mut App, page: Uuid) {
+    live(app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
+    let mut facts = app.content.facts(page).unwrap().clone();
+    facts.capabilities = DocumentCapabilityFacts {
+        request_filter: CapabilityStatus::Partial {
+            detail: "web sockets are not asked about".into(),
+        },
+        ..Default::default()
+    };
+    app.content.note_live(page, Some(facts));
+}
+
+fn reload(node: Uuid) -> Effect {
+    let control = ContentControl::Reload;
+    Effect::ControlContent { node, control }
 }
 
 fn passes(app: &App, url: &str) -> bool {
@@ -119,6 +136,7 @@ fn a_page_on_a_list_of_dangerous_sites_shows_why_and_opens_only_when_asked() {
     assert_eq!(refusal.list.as_deref(), Some("Made up dangers"));
     assert_eq!(refusal.rule, "||bad.test^");
     assert!(!refusal.link_followed);
+    assert_eq!(fact(&app, page), "Stopped this page");
     let again = answer_refused(&mut app, page, request);
     assert!(again.is_empty(), "the answer was taken");
 
@@ -171,7 +189,7 @@ fn a_link_to_a_dangerous_page_leaves_the_page_it_was_on_to_go_back_to() {
     let page = open(&mut app, PAGE);
     let hosted = |app: &mut App| {
         live(app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
-        assert!(!app.refuse_listed(page, BAD).is_empty());
+        assert!(!app.refuse_followed(page, BAD).is_empty());
         assert!(refused(app, page).link_followed);
     };
     hosted(&mut app);
@@ -185,6 +203,24 @@ fn a_link_to_a_dangerous_page_leaves_the_page_it_was_on_to_go_back_to() {
 }
 
 #[test]
+fn a_page_that_leads_straight_to_a_dangerous_one_is_not_opened_again_by_going_back() {
+    let mut app = filtered();
+    let page = open(&mut app, PAGE);
+    let detour = "https://example.test/detour";
+    app.open_address_in_tile(page, detour.into());
+    live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
+    assert!(!app.refuse_listed(page, BAD).is_empty());
+    assert!(!refused(&app, page).link_followed);
+    let effects = app.update(Action::LeaveRefused(page));
+    assert!(spawns(&effects, page, PAGE), "{effects:?}");
+    app.nav_forward();
+    live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
+    app.refuse_listed(page, BAD);
+    let effects = app.update(Action::OpenRefused(page));
+    assert!(spawns(&effects, page, detour), "{effects:?}");
+}
+
+#[test]
 fn a_second_view_goes_back_along_its_own_history() {
     let mut app = filtered();
     let page = open(&mut app, PAGE);
@@ -194,7 +230,7 @@ fn a_second_view_goes_back_along_its_own_history() {
     let view = app.focused_read_target().unwrap().id();
     assert_ne!(view, page);
     live(&mut app, view, ENGINE_SCRYING_WEB, ContentLane::Surface);
-    app.refuse_listed(view, BAD);
+    app.refuse_followed(view, BAD);
     assert!(refused(&app, view).link_followed);
     app.update(Action::OpenRefused(view));
     assert_eq!(app.content.get(view), None, "the view is opened anew");
@@ -244,19 +280,56 @@ fn a_site_without_the_lists_loads_its_open_pages_again() {
     );
     assert!(!passes(&app, "https://ads.test/picture.png"));
     assert_eq!(app.site_filtering(page, PAGE), Some(true));
-    let switch = |on| {
-        let origin = SITE.to_owned();
-        Action::Site(Command::Filtering { origin, on })
-    };
-    let effects = app.update(switch(false));
+    let effects = app.update(site_lists(false));
     assert!(spawns(&effects, page, PAGE));
     assert!(!effects.contains(&Effect::CloseContent { node: elsewhere }));
     assert!(passes(&app, "https://ads.test/picture.png"));
     assert!(!passes(&app, "https://bad.test/picture.png"));
     assert!(fact(&app, page).starts_with("Off for this site"));
-    app.update(switch(true));
+    app.update(site_lists(true));
     assert!(!passes(&app, "https://ads.test/picture.png"));
     assert!(app.browser.sites.is_empty());
+}
+
+fn site_lists(on: bool) -> Action {
+    let origin = SITE.to_owned();
+    Action::Site(Command::Filtering { origin, on })
+}
+
+#[test]
+fn a_web_view_that_asks_about_its_requests_loads_its_page_again() {
+    let mut app = filtered();
+    let page = open(&mut app, PAGE);
+    live_and_asking(&mut app, page);
+    assert_eq!(app.site_filtering(page, PAGE), Some(true));
+    let effects = app.update(site_lists(false));
+    assert!(effects.contains(&reload(page)), "{effects:?}");
+    assert!(!spawns(&effects, page, PAGE));
+    assert!(fact(&app, page).starts_with("Off for this site"));
+    live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
+    let effects = app.update(site_lists(true));
+    assert!(!effects.contains(&reload(page)), "{effects:?}");
+    assert!(!spawns(&effects, page, PAGE));
+}
+
+#[test]
+fn a_second_view_in_a_web_view_loads_again_by_itself() {
+    let mut app = filtered();
+    let page = open(&mut app, PAGE);
+    app.update(Action::ReadGraphMember(page));
+    live_and_asking(&mut app, page);
+    app.update(Action::DuplicateView);
+    let view = app.focused_read_target().unwrap().id();
+    live_and_asking(&mut app, view);
+    let effects = app.update(site_lists(false));
+    for session in [page, view] {
+        assert!(effects.contains(&reload(session)), "{effects:?}");
+    }
+    app.content.note_closed(view);
+    app.content.note_requested(view);
+    let effects = app.update(site_lists(true));
+    assert!(effects.contains(&reload(page)), "{effects:?}");
+    assert!(!spawns(&effects, view, PAGE), "{effects:?}");
 }
 
 #[test]
@@ -283,6 +356,8 @@ fn the_reports_say_what_was_blocked_on_a_page() {
             .iter()
             .any(|section| section.title == "Blocked requests")
     );
+    live_and_asking(&mut app, page);
+    assert_eq!(fact(&app, page), "2 of 3 requests blocked");
     live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
     assert_eq!(app.site_filtering(page, PAGE), None);
     assert!(fact(&app, page).starts_with("Not used by this viewer"));
@@ -301,7 +376,8 @@ fn open_pages_are_stopped_when_a_list_names_them_or_a_link_leads_there() {
     assert_eq!(app.content.get(page), Some(&NodeContent::Live));
     assert!(!refused(&app, other).link_followed);
     assert!(app.refuse_listed_pages().is_empty());
-    assert!(!app.refuse_listed(page, "https://bad.test/next").is_empty());
+    let next = "https://bad.test/next";
+    assert!(!app.refuse_followed(page, next).is_empty());
     assert!(refused(&app, page).link_followed);
 }
 

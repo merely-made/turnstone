@@ -228,6 +228,7 @@ impl Shell {
             #[cfg(all(feature = "scry", windows))]
             self.scry_frame_importers.remove(&node);
 
+            let stopped = super::super::page_requests::StoppedPage::default();
             let spawn = SurfaceSpawnRequest {
                 url: url.to_owned(),
                 width: self.width.max(1),
@@ -236,6 +237,7 @@ impl Shell {
                     user_data_dir: profile.to_string_lossy().into_owned(),
                 },
                 fence_handle: None,
+                request_filter: Some(self.page_request_filter(&stopped)),
             };
             let spawn_registered = || {
                 self.surface_engines
@@ -276,7 +278,7 @@ impl Shell {
             }
             let capabilities = producer
                 .as_web_surface()
-                .map(|web| app_document_capabilities(web.document_capabilities()))
+                .map(|web| app_surface_capabilities(web))
                 .unwrap_or_default();
             replay_page_scale(&mut self.app, node, producer.as_mut());
             let route = pelt_core::PeltRoute {
@@ -321,6 +323,11 @@ impl Shell {
                 self.content_sessions
                     .insert_live_view(owner.member, node, content);
             }
+            self.content_sessions
+                .hosted
+                .entry(node)
+                .or_default()
+                .stopped = stopped;
             self.activate_surface_accessibility(node, false);
             self.page_captures.register_surface(node);
             tracing::info!(%node, %url, engine = %decision.engine_id, "surface content live");

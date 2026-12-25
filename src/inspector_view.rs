@@ -428,6 +428,8 @@ fn content_rows(app: &App, node: Option<uuid::Uuid>) -> Vec<(String, String)> {
             ),
         ]);
     }
+    let request_filter = facts.capabilities.request_filter.describe();
+    rows.push(("Request filter".to_string(), request_filter));
     if let Some(lineage) = &facts.lineage {
         rows.push((
             "Extraction lineage".to_string(),

@@ -186,6 +186,7 @@ pub fn snapshot(app: &App) -> Snapshot {
                 page_zoom: facts.capabilities.page_zoom.describe(),
                 page_capture: facts.capabilities.page_capture.describe(),
                 navigation: facts.capabilities.navigation.describe(),
+                request_filter: facts.capabilities.request_filter.describe(),
             }),
         engine_inventory: app.engine_inventory.clone(),
         viewer_choices: crate::inspector_controls::viewer_options(app,

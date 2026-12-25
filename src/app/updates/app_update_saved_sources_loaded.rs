@@ -210,6 +210,7 @@ impl App {
                                 effects.push(Effect::CloseContent { node });
                             }
                         },
+                        None if live_content && hosted => {},
                         None if live_content && !respawn_http_document => {
                             effects.push(Effect::UpdateContent { node, url });
                         },

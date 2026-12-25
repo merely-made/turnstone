@@ -301,7 +301,8 @@ impl Shell {
                 .with_field("document-find-capability", capabilities.find_in_page)
                 .with_field("page-zoom-capability", capabilities.page_zoom)
                 .with_field("page-capture-capability", capabilities.page_capture)
-                .with_field("navigation-capability", capabilities.navigation);
+                .with_field("navigation-capability", capabilities.navigation)
+                .with_field("request-filter-capability", capabilities.request_filter);
         }
         if let Some(node) = snap.focused.as_ref() {
             out = out.with_field("page-zoom-requested", node.page_zoom_percent.to_string());

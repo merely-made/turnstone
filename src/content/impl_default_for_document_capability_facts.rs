@@ -10,6 +10,7 @@ impl Default for DocumentCapabilityFacts {
             page_zoom: unavailable("page zoom"),
             page_capture: unavailable("page capture"),
             navigation: unavailable("navigation"),
+            request_filter: unavailable("request filter"),
         }
     }
 }

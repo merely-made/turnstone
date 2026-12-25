@@ -1,0 +1,97 @@
+settle 30
+key escape
+resize 1180 800
+
+open ${LIST_SITE}/news.html
+settle 90
+act Open in tile
+settle 60
+act Always open with ${HOSTED_LABEL}: ${LIST_SITE}
+settle 300
+assert snap browser-current-engine == ${HOSTED_ENGINE}
+assert snap browser-current-content == live
+assert snap browser-current ~ Local news
+capture without_lists
+
+act Choose filter lists
+settle 60
+click surface:settings .setting-apply @aria-label=Ads and trackers: choose lists
+settle 20
+scroll 1800 1000 900
+settle 20
+click surface:settings role:textbox @aria-label=Address of another list
+settle 10
+type ${LIST_SITE}/ads.txt
+settle 10
+click surface:settings .setting-apply Add list
+settle 60
+assert event filter-lists-changed
+
+act Read page
+settle 20
+act Reload
+settle 200
+click surface:chrome role:button @aria-label=Connection report
+settle 20
+capture with_lists
+click surface:chrome role:button @aria-label=Turn filter lists off here: ${LIST_SITE}
+settle 200
+assert event site-filtering ${LIST_SITE}
+capture site_without_lists
+act Turn filter lists on: ${LIST_SITE}
+settle 200
+act Open Inspector pane
+settle 40
+assert row Request filter: partial
+capture inspector
+scroll 2000 1000 4400
+settle 20
+capture blocked_requests
+
+act Choose filter lists
+settle 60
+click surface:settings .setting-apply @aria-label=Dangerous sites: choose lists
+settle 20
+click surface:settings role:textbox @aria-label=Address of another list
+settle 10
+type ${LIST_SITE}/dangers.txt
+settle 10
+click surface:settings .setting-apply Add list
+settle 60
+
+key ctrl+l
+settle 4
+type ${LIST_SITE}/moves.html
+key enter
+settle 500
+assert snap browser-current-content == refused
+capture warning_after_link
+click surface:workbench role:button Go back
+settle 400
+assert snap browser-current-content == live
+assert snap browser-current ~ A page that moves on
+capture gone_back
+
+key ctrl+l
+settle 4
+type ${LIST_SITE}/detour
+key enter
+settle 300
+assert snap browser-current-content == refused
+capture warning_after_redirect
+click surface:workbench role:button Go back
+settle 300
+assert snap browser-current-content == live
+assert snap browser-current ~ A page that moves on
+
+key ctrl+l
+settle 4
+type ${LIST_SITE}/detour
+key enter
+settle 300
+assert a11y Open it anyway
+click surface:workbench role:button Open it anyway
+settle 300
+assert snap browser-current-content == live
+assert snap browser-current ~ The trap
+capture opened_anyway

@@ -60,6 +60,10 @@ key shift+f6
 settle 4
 assert snap key-area == tabs
 capture areas-tabs
+key shift+tab
+settle 4
+assert snap key-area == tabs
+capture areas-divider
 key f6
 settle 4
 assert snap key-area == page

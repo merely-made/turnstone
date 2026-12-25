@@ -67,6 +67,7 @@ impl ServoCueHost {
                     .into_owned(),
             },
             fence_handle: None,
+            request_filter: None,
         };
         let producer = Box::new(GraftProducer::new(
             self.factory.build(&request).map_err(backend)?,

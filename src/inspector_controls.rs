@@ -127,6 +127,10 @@ pub fn capabilities(app: &App, member: Option<uuid::Uuid>) -> Vec<String> {
                     "Navigation controls: {}",
                     facts.capabilities.navigation.describe()
                 ),
+                format!(
+                    "Request filter: {}",
+                    facts.capabilities.request_filter.describe()
+                ),
             ]
         })
         .unwrap_or_else(|| vec!["No live document capabilities".to_string()]);

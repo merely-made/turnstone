@@ -51,6 +51,9 @@ fn snapshot_projects_focused_document_capabilities() {
                     detail: "visible viewport only".into(),
                 },
                 navigation: CapabilityStatus::Supported,
+                request_filter: CapabilityStatus::Partial {
+                    detail: "web sockets are not asked about".into(),
+                },
             },
         }),
     );
@@ -65,6 +68,10 @@ fn snapshot_projects_focused_document_capabilities() {
     );
     assert_eq!(capabilities.page_capture, "partial: visible viewport only");
     assert_eq!(capabilities.navigation, "supported");
+    assert_eq!(
+        capabilities.request_filter,
+        "partial: web sockets are not asked about"
+    );
 }
 
 #[test]

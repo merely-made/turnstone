@@ -113,6 +113,7 @@ impl Shell {
 
     pub(in super::super) fn drain_surface_web_events(&mut self) {
         const MAX_EVENTS_PER_SURFACE: usize = 256;
+        self.refuse_stopped_pages();
         let mut pending = Vec::new();
         let shared = self
             .content_sessions
@@ -245,9 +246,7 @@ impl Shell {
     ) {
         match event {
             inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Started { url }) => {
-                let refused = self.app.refuse_listed(node, &url);
-                if !refused.is_empty() {
-                    self.run_effects(refused);
+                if self.stop_listed_page(node, &url) {
                     return;
                 }
                 if let Some(state) = self.content_sessions.hosted.get_mut(&node) {
@@ -267,6 +266,12 @@ impl Shell {
             },
             inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Committed { url })
             | inker::WebSurfaceEvent::AddressChanged { url } => {
+                if self.stop_listed_page(node, &url) {
+                    return;
+                }
+                if let Some(state) = self.content_sessions.hosted.get_mut(&node) {
+                    state.shown |= !url.starts_with("about:");
+                }
                 self.act(Action::ContentNavigationCommitted { member: node, url });
             },
             inker::WebSurfaceEvent::Navigation(inker::NavigationEvent::Finished {

@@ -6,7 +6,8 @@ use url::Url;
 use uuid::Uuid;
 
 use super::*;
-use crate::content::{NodeContent, Refusal};
+use crate::action::ContentControl;
+use crate::content::{ContentLane, NodeContent, Refusal};
 
 pub(crate) const FACT: &str = "Filter lists";
 const SHOWN: usize = 40;
@@ -29,9 +30,30 @@ impl App {
         site.is_some_and(|site| site.unfiltered)
     }
 
+    fn follows_lists(&self, member: Uuid) -> bool {
+        self.content.facts(member).is_none_or(|facts| {
+            facts.lane == ContentLane::Document || facts.capabilities.request_filter.is_available()
+        })
+    }
+
     pub(crate) fn site_filtering(&self, member: Uuid, address: &str) -> Option<bool> {
-        let filtered = self.filter_lists.any_on() && !self.node_uses_web_surface(member);
+        let filtered = self.filter_lists.any_on() && self.follows_lists(member);
         filtered.then(|| !self.unfiltered_site(address))
+    }
+
+    pub(super) fn load_with_other_lists(&mut self, session: Uuid, address: String) -> Vec<Effect> {
+        if self.node_uses_web_surface(session) {
+            if !self.follows_lists(session) {
+                return Vec::new();
+            }
+            self.content.take_surface_traversal(session);
+            return self.send_live_control(session, ContentControl::Reload);
+        }
+        if self.content.live_views.contains_key(&session) {
+            return Vec::new();
+        }
+        self.content.forget_fetched(session);
+        self.respawn_content(session, address)
     }
 
     pub(crate) fn connection_report(&self, member: Uuid, address: &str) -> Vec<(String, String)> {
@@ -43,6 +65,9 @@ impl App {
     }
 
     fn filtering_fact(&self, member: Uuid, address: &str, page: &Url) -> String {
+        if matches!(self.content.get(member), Some(NodeContent::Refused(_))) {
+            return "Stopped this page".to_owned();
+        }
         match self.site_filtering(member, address) {
             None if self.filter_lists.any_on() => {
                 "Not used by this viewer, except to stop dangerous pages".to_owned()
@@ -96,13 +121,23 @@ impl App {
     }
 
     pub(crate) fn refuse_listed(&mut self, node: Uuid, address: &str) -> Vec<Effect> {
-        let listed = Url::parse(address).is_ok_and(|url| self.filter.warning(&url).is_some());
+        match self.listed(address) {
+            true => self.refuse(node, address.to_owned(), false),
+            false => Vec::new(),
+        }
+    }
+
+    pub(crate) fn refuse_followed(&mut self, node: Uuid, address: &str) -> Vec<Effect> {
         let own = self.content_address(node);
         let link_followed = own.is_some_and(|own| !same_page(own, address));
-        match listed {
+        match self.listed(address) {
             true => self.refuse(node, address.to_owned(), link_followed),
             false => Vec::new(),
         }
+    }
+
+    fn listed(&self, address: &str) -> bool {
+        Url::parse(address).is_ok_and(|url| self.filter.warning(&url).is_some())
     }
 
     pub(crate) fn refuse_listed_pages(&mut self) -> Vec<Effect> {
@@ -240,7 +275,8 @@ fn kind(destination: Destination) -> &'static str {
         Destination::Style => "Style sheet",
         Destination::Font => "Font",
         Destination::Audio | Destination::Video => "Sound or video",
-        Destination::Empty | Destination::Json | Destination::Text => "Data",
+        Destination::Empty | Destination::Json => "Data",
+        Destination::Text => "Other",
     }
 }
 

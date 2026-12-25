@@ -30,7 +30,7 @@ fn rows(listing: &Listing, state: &SettingsState) -> Vec<SettingsView> {
     rows.extend(kind(listing, state, Purpose::Badware));
     rows.extend(kind(listing, state, Purpose::Content));
     rows.push(note(
-        "Pages in a system web view load without these lists. Dangerous pages are stopped there too."
+        "Pages in a web view follow these lists too. The Inspector names what a web view loads without asking."
             .into(),
     ));
     let mut updates: Vec<_> = on_off(

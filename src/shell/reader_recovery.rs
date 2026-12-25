@@ -216,6 +216,7 @@ mod tests {
                     page_zoom: CapabilityStatus::Supported,
                     page_capture: CapabilityStatus::Supported,
                     navigation: CapabilityStatus::Supported,
+                    request_filter: CapabilityStatus::Supported,
                 },
             }),
         );

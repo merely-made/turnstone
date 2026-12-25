@@ -43,7 +43,7 @@ act Turn filter lists on: ${LIST_SITE}
 settle 90
 act Open Inspector pane
 settle 40
-scroll 2000 1000 1500
+scroll 2000 1000 4700
 settle 20
 capture blocked_requests
 
@@ -76,7 +76,15 @@ type ${LIST_SITE}/trap.html
 key enter
 settle 90
 assert a11y Open it anyway
-click surface:workbench role:button Open it anyway
+key tab
+settle 4
+key tab
+settle 4
+key tab
+settle 4
+key tab
+settle 4
+key enter
 settle 90
 assert snap browser-current ~ The trap
 assert content-live

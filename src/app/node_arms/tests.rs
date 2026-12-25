@@ -222,6 +222,34 @@ fn committed_content_navigation_grows_the_same_members_lineage() {
     assert!(effects.contains(&Effect::SaveSession));
 }
 
+#[test]
+fn a_web_view_loads_a_typed_page_once() {
+    let mut app = App::test_stub();
+    let url = "https://example.com/once";
+    let opened = app.update(Action::OpenAddress(url.into()));
+    let node = app.graph_runtimes.focused_member().unwrap();
+    let request = opened.iter().find_map(|effect| match effect {
+        Effect::FetchPage { request, .. } => Some(*request),
+        _ => None,
+    });
+    note_zoomable(&mut app, node);
+    let effects = app.apply_update(crate::action::Update::PageFetched {
+        request: request.unwrap(),
+        node,
+        url: url.into(),
+        result: Ok(crate::action::FetchedPage::text(
+            Some("text/html".into()),
+            "<title>Once</title>",
+        )),
+    });
+    assert!(!effects.iter().any(|effect| matches!(
+        effect,
+        Effect::SpawnContent { .. } | Effect::UpdateContent { .. } | Effect::CloseContent { .. }
+    )));
+    let graph = app.graph_runtimes.graph();
+    assert_eq!(graph.get_node_by_id(node).unwrap().1.title, "Once");
+}
+
 fn note_zoomable(app: &mut App, member: uuid::Uuid) {
     app.content.note_live(
         member,

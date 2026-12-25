@@ -6,6 +6,8 @@ use uuid::Uuid;
 #[derive(Default)]
 pub(super) struct HostState {
     pub(super) downloads: std::collections::HashMap<u64, super::hosted_download::Transfer>,
+    pub(super) stopped: super::page_requests::StoppedPage,
+    pub(super) shown: bool,
     visible: Option<bool>,
     windows: Vec<u64>,
     direct: bool,

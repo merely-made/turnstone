@@ -76,6 +76,7 @@ pub struct DocumentCapabilityFacts {
     pub page_zoom: CapabilityStatus,
     pub page_capture: CapabilityStatus,
     pub navigation: CapabilityStatus,
+    pub request_filter: CapabilityStatus,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

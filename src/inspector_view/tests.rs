@@ -141,6 +141,7 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
         navigation: CapabilityStatus::Partial {
             detail: "the host owns document lineage, policy, and refetch".into(),
         },
+        request_filter: CapabilityStatus::Supported,
     };
     app.content.note_live(
         node,
@@ -154,6 +155,7 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
     );
     let lines = inspector_lines(&app);
     assert!(lines.iter().any(|line| line == "Find in page: supported"));
+    assert!(lines.iter().any(|line| line == "Request filter: supported"));
     assert!(lines.iter().any(|line| line == "Page zoom: supported"));
     assert!(lines.iter().any(|line| {
         line == "Page capture: unavailable: Livery sessions do not capture rendered pages"
@@ -194,6 +196,9 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
                     reason: "Turnstone has not projected Weld snapshots yet".into(),
                 },
                 navigation: CapabilityStatus::Supported,
+                request_filter: CapabilityStatus::Partial {
+                    detail: "web sockets are not asked about".into(),
+                },
             },
         }),
     );
@@ -211,6 +216,11 @@ fn livery_and_weld_capability_limits_are_presented_honestly() {
     assert!(lines.iter().any(|line| {
         line == "Page capture: unavailable: Turnstone has not projected Weld snapshots yet"
     }));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line == "Request filter: partial: web sockets are not asked about")
+    );
 
     assert!(lines.iter().any(|line| line == "Requested page zoom: 100%"));
     let node = app.graph_runtimes.focused_member().unwrap();

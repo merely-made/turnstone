@@ -294,9 +294,8 @@ impl App {
                 let viewer = now.viewer.unwrap_or_else(|| "auto".to_owned());
                 self.events.push(AppEvent::ViewerChanged { node, viewer });
                 effects.extend(self.respawn_content(node, now.address));
-            } else if own && was.unfiltered != now.unfiltered && !self.node_uses_web_surface(node) {
-                self.content.forget_fetched(node);
-                effects.extend(self.respawn_content(node, now.address));
+            } else if was.unfiltered != now.unfiltered {
+                effects.extend(self.load_with_other_lists(node, now.address));
             } else if was.scale != now.scale {
                 let scale = now.scale;
                 effects.push(Effect::ScaleContent { node, scale });

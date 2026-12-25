@@ -4,4 +4,5 @@ pub struct DocumentCapabilitiesView {
     pub page_zoom: String,
     pub page_capture: String,
     pub navigation: String,
+    pub request_filter: String,
 }

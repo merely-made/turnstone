@@ -29,8 +29,12 @@ impl TurnstoneScryFactory {
         )
         .with_download_dir(&self.download_dir)
         .with_dx12_fence_synchronizer(fence.clone());
-        let producer = unsafe { PlatformWebSurfaceProducer::new_attached(&root, config) }
+        let mut producer = unsafe { PlatformWebSurfaceProducer::new_attached(&root, config) }
             .map_err(|error| spawn_error("construct WebView2 capture producer", error))?;
+        let filter = request.request_filter.as_ref();
+        producer
+            .set_request_filter(filter.map(scrying_engine::translation::map_request_filter))
+            .map_err(|error| spawn_error("check the page's requests", error))?;
         Ok((producer, fence))
     }
 }

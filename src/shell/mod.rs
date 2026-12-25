@@ -309,6 +309,7 @@ use window_recovery::WindowRecovery;
 mod event_proxy;
 #[path = "host_file_drag.rs"]
 mod host_file_drag;
+mod page_requests;
 pub use event_proxy::ShellEventProxy;
 mod page_drag;
 use host_file_drag::HostFileDrag;

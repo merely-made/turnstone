@@ -133,8 +133,10 @@ turned on and asks for new versions when they expire. **Keep lists up to date** 
 off, **Check now** asks at once.
 
 The **Connection report** counts what was blocked on a page and turns the lists off for its
-site; the Inspector pane names every blocked address. Pages in a system web view load
-without filter lists, except that dangerous pages are stopped there too.
+site; the Inspector pane names every blocked address. Pages in a web view (WebView2, CEF
+or Servo) follow the same lists. A few things such an engine loads without asking
+Turnstone, and **Request filter** in the Inspector names them: web sockets in WebView2 and
+CEF, a shared worker's requests in WebView2, and in Servo the address a redirect leads to.
 
 ## Environment variables
 
