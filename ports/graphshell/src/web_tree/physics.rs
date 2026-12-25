@@ -1,6 +1,6 @@
 use super::*;
 use cambium::{
-    SelectState, TextInput, button, checkbox, checkbox_disabled, disclosure, lens, select,
+    SelectState, TextInput, button, checkbox, checkbox_with, disclosure, lens, select,
     text_field_typed,
 };
 use cartography::canvas::physics_controls::{
@@ -553,9 +553,7 @@ fn field_view(field: Field) -> Child {
                     "label",
                     (
                         lens(
-                            move |checked: &mut bool| {
-                                checkbox(*checked).attr("aria-label", caption.clone())
-                            },
+                            move |checked: &mut bool| checkbox(caption.clone(), *checked),
                             move |page: &mut TreePage| page.physics.tick_mut(id),
                         ),
                         el("span", shown),
@@ -640,9 +638,7 @@ fn overlay_group(page: &TreePage) -> Child {
                     (
                         lens(
                             move |checked: &mut bool| {
-                                checkbox(*checked)
-                                    .attr("aria-label", *label)
-                                    .attr("data-overlay", overlay.id())
+                                checkbox(*label, *checked).attr("data-overlay", overlay.id())
                             },
                             move |page: &mut TreePage| &mut page.physics.overlays[index],
                         ),
@@ -655,9 +651,9 @@ fn overlay_group(page: &TreePage) -> Child {
                         el(
                             "label",
                             (
-                                checkbox_disabled(false)
+                                checkbox_with(*label, false, |_: &mut TreePage, _| ())
+                                    .disabled(true)
                                     .attr("data-overlay", overlay.id())
-                                    .attr("aria-label", *label)
                                     .attr("aria-describedby", "tools-overlay-note"),
                                 el("span", *label),
                             ),

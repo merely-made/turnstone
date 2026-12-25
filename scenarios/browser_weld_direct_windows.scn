@@ -73,7 +73,7 @@ settle 40
 assert snap browser-current ~ text=bravo
 assert snap browser-current ~ clicks=1
 capture 01b_independent_weld_input
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 click-at 180 80
 settle 20
@@ -99,7 +99,7 @@ assert snap browser-page-zoom-requested == 100
 act Toggle live content
 settle 80
 assert snap host-surface-producers == 1
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 20
 click-at 700 80
 settle 20

@@ -102,12 +102,7 @@ impl ApplicationHandler for Shell {
             .chain(std::iter::once(self.engine_pack_poll))
             .min()
             .unwrap_or_else(|| now + std::time::Duration::from_secs(60));
-        let editor_idle = self.service_theme_editor(event_loop);
-        let editor_idle = if matches!(alembic_idle, cambium_rootstock::IdlePolicy::A11yWake) {
-            cambium_rootstock::IdlePolicy::A11yWake
-        } else {
-            editor_idle
-        };
+        let editor_idle = self.service_theme_editor(event_loop).sooner(alembic_idle);
         self.pump_shared_sessions();
         self.pump_communities();
         self.pump_session_saves();

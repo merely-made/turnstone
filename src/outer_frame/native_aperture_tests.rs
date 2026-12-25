@@ -227,9 +227,6 @@ fn the_final_floating_canvas_keeps_one_actual_native_aperture() {
         (0.0, 0.0, 1180.0, 800.0),
         "all-floating stations keep the actual window root viewport"
     );
-    assert_eq!(translated.box_shadow_masks.len(), 1);
-    let mask = &translated.box_shadow_masks[0];
-    assert!(mask.dim > 0 && mask.blur_radius_px > 0.0);
     let scene: serde_json::Value = serde_json::from_str(&translated.scene.snapshot_json()).unwrap();
     let ops = scene["ops"].as_array().unwrap();
     assert!(
@@ -245,8 +242,8 @@ fn the_final_floating_canvas_keeps_one_actual_native_aperture() {
     );
     assert!(
         ops.iter()
-            .any(|op| op["Image"]["key"].as_u64() == Some(mask.key)),
-        "the actual mask resource stays paired with its scene image"
+            .any(|op| op["BoxShadow"]["std_dev"].as_f64() == Some(9.0)),
+        "the renderer draws the float's shadow, blurred by half its 18 px"
     );
     assert!(
         ops.iter().any(|op| op["PushLayer"]["alpha"]

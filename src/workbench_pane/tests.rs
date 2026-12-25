@@ -149,7 +149,7 @@ fn all_document_tab_edges_keep_painted_hits_and_native_apertures_aligned() {
         for (name, member) in [("alpha", a), ("beta", b)] {
             let point = pane
                 .selector_point(
-                    &taproot::Selector::class("tab")
+                    &taproot::Selector::class("tab-main")
                         .containing(name)
                         .on_surface("workbench"),
                 )
@@ -178,7 +178,7 @@ fn long_page_titles_cannot_claim_the_siblings_tab() {
     for (member, name) in [(a, "Scry A"), (b, "Scry B")] {
         let point = pane
             .selector_point(
-                &taproot::Selector::class("tab")
+                &taproot::Selector::class("tab-main")
                     .containing(name)
                     .on_surface("workbench"),
             )
@@ -246,7 +246,7 @@ fn tabs_after_a_hidden_singleton_still_resolve_to_their_actual_members() {
     for (name, member) in [("beta", b), ("gamma", c)] {
         let (x, y) = pane
             .selector_point(
-                &taproot::Selector::class("tab")
+                &taproot::Selector::class("tab-main")
                     .on_surface("workbench")
                     .containing(name),
             )
@@ -278,7 +278,7 @@ fn selector_resolution_waits_for_current_paint() {
     });
     let mut pane = WorkbenchPane::new();
     pane.sync(&app, app.default_graph_pane(), 800.0, 600.0);
-    let selector = taproot::Selector::class("tab").containing("alpha");
+    let selector = taproot::Selector::class("tab-main").containing("alpha");
     let rect = [0.0, 0.0, 800.0, 600.0];
     assert_eq!(
         pane.resolve(&selector, rect),
@@ -310,14 +310,14 @@ fn a_tab_point_resolves_to_its_member() {
     let pane = pane_over(&app, 800.0, 600.0);
     let (ax, ay) = pane
         .resolve(
-            &taproot::Selector::class("tab").containing("alpha"),
+            &taproot::Selector::class("tab-main").containing("alpha"),
             [0.0, 0.0, 800.0, 600.0],
         )
         .unwrap();
     assert_eq!(pane.tab_at(ax, ay, 800, 600), Some(a));
     let (bx, by) = pane
         .resolve(
-            &taproot::Selector::class("tab").containing("beta"),
+            &taproot::Selector::class("tab-main").containing("beta"),
             [0.0, 0.0, 800.0, 600.0],
         )
         .unwrap();
@@ -340,7 +340,7 @@ fn clicking_an_inactive_tab_reports_activation() {
     assert_eq!(pane.tiling().cells.len(), 1);
     let (x, y) = pane
         .resolve(
-            &taproot::Selector::class("tab").containing("alpha"),
+            &taproot::Selector::class("tab-main").containing("alpha"),
             [0.0, 0.0, 800.0, 600.0],
         )
         .expect("alpha's tab is drawn in the stack");

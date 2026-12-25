@@ -42,7 +42,7 @@ assert snap browser-current-engine ~ genet
 assert snap host-cue-frames >= 1
 record-idle 06_mixed_retained
 capture 06_mixed_retained
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 25
 assert snap browser-current-engine == graft.servo
 assert snap browser-current ~ /page-a.html

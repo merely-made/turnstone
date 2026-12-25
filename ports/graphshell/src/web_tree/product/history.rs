@@ -370,9 +370,7 @@ pub(in crate::web_tree) fn section(page: &TreePage) -> Child {
             )));
         }
         children.push(Box::new(lens(
-            |checked: &mut bool| {
-                checkbox(*checked).attr("aria-label", "Remove captured object too")
-            },
+            |checked: &mut bool| checkbox("Remove captured object too", *checked).with_text(),
             |page: &mut TreePage| {
                 &mut page
                     .product

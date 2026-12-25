@@ -15,7 +15,7 @@ assert snap host-scry-producers == 2
 assert snap host-scry-imported-pages == 2
 capture 01_restored_two_pages
 record-idle restored
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 60
 assert snap browser-current ~ /page-a.html
 assert snap browser-current-content == live
@@ -31,7 +31,7 @@ assert snap browser-current ~ Scry A | text=alpha | clicks=0 | stored=A-retained
 assert snap browser-current ~ scry_A=A-retained
 capture 02_restored_a_profile
 act Close pane
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 60
 assert snap browser-current ~ /page-b.html
 assert snap browser-current-content == live

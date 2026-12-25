@@ -194,9 +194,7 @@ pub(in crate::web_tree) fn section(page: &TreePage) -> Child {
             |page: &mut TreePage| &mut page.product.as_mut().expect("scene").scenes.scope,
         )));
         children.push(Box::new(lens(
-            |checked: &mut bool| {
-                checkbox(*checked).attr("aria-label", "Include local file locations")
-            },
+            |checked: &mut bool| checkbox("Include local file locations", *checked).with_text(),
             |page: &mut TreePage| {
                 &mut page
                     .product

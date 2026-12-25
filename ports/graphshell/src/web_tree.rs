@@ -112,6 +112,7 @@ const SHEET: &str = "\
     .select-box { background:var(--tabard-color-surface-2, #263640); border:1px solid var(--tabard-color-border-strong, #637581); padding:2px 8px; } \
     .select-list { background:var(--tabard-color-surface-2, #17232b); border:1px solid var(--tabard-color-border-strong, #637581); z-index:20; width:262px; } \
     .select-option { padding:1px 8px; } \
+    .select-option.highlighted { background:var(--tabard-color-surface-hover, #35505c); box-shadow:inset 3px 0 0 var(--tabard-color-primary, #79a9be); } \
     .tree-product { position:absolute;top:8px;left:12px;max-width:360px;max-height:90%;overflow-y:auto;z-index:5; } \
     .tree-product-workbench { position:static;flex:0 0 auto;max-width:none;max-height:140px;padding:4px 12px; } \
     .tree-product p { margin:4px 0; } \

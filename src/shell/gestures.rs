@@ -74,8 +74,8 @@ impl Shell {
             }
             let rect = [s.rect.x, s.rect.y, s.rect.w, s.rect.h];
             let pane = self.renderers.workbench.get(&id)?;
-            let a = pane.resolve(&taproot::Selector::class("tab").containing(from), rect)?;
-            let b = pane.resolve(&taproot::Selector::class("tab").containing(onto), rect)?;
+            let a = pane.resolve(&taproot::Selector::class("tab-main").containing(from), rect)?;
+            let b = pane.resolve(&taproot::Selector::class("tab-main").containing(onto), rect)?;
             let release = match edge {
                 None => b,
                 Some(edge) => {
@@ -120,7 +120,7 @@ impl Shell {
             }
             let rect = [s.rect.x, s.rect.y, s.rect.w, s.rect.h];
             let pane = self.renderers.workbench.get(&id)?;
-            pane.resolve(&taproot::Selector::class("tab").containing(from), rect)
+            pane.resolve(&taproot::Selector::class("tab-main").containing(from), rect)
         });
         let release = plan
             .iter()

@@ -9,6 +9,8 @@ key Escape
 settle 1
 key ArrowDown
 settle 1
+key ArrowDown
+settle 1
 key Enter
 settle 1
 assert snap panel-law == charge.barnes-hut

@@ -65,7 +65,7 @@ assert maximized
 capture 01_two_scry_pages
 record-idle two-pages
 
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 10
 click-at ${SCRY_A_INPUT_X} ${SCRY_A_INPUT_Y}
 assert focus content
@@ -79,7 +79,7 @@ key enter
 settle 30
 assert snap browser-current ~ Scry A | text=alpha | clicks=2 | stored=A-retained
 
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 10
 click-at ${SCRY_B_INPUT_X} ${SCRY_B_INPUT_Y}
 assert focus content
@@ -102,7 +102,7 @@ assert snap browser-current ~ Scry B | text=bravo | clicks=0 | stored=B-retained
 assert snap browser-current ~ scry_B=B-retained
 capture 02b_b_reloaded
 
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 assert snap browser-current ~ scroll=0,0 | scrolled=no
 assert snap browser-current ~ wheels=0
@@ -111,7 +111,7 @@ settle 80
 assert snap browser-current ~ scrolled=yes
 assert snap browser-current ~ wheels=1
 capture 02c_a_wheel
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 20
 assert snap browser-current ~ scroll=0,0 | scrolled=no
 assert snap browser-current ~ wheels=0
@@ -120,7 +120,7 @@ settle 80
 assert snap browser-current ~ scrolled=yes
 assert snap browser-current ~ wheels=1
 capture 02d_b_wheel
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 assert snap browser-current ~ scrolled=yes
 assert snap browser-current ~ wheels=1
@@ -128,7 +128,7 @@ scroll ${SCRY_A_INPUT_X} ${SCRY_A_INPUT_Y} 600
 settle 160
 assert snap browser-current ~ scroll=0,0 | scrolled=no
 assert snap browser-current ~ wheels=2
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 20
 assert snap browser-current ~ scrolled=yes
 assert snap browser-current ~ wheels=1
@@ -158,10 +158,10 @@ assert wb-cells == 2
 capture 04_resized_two_pages
 record-idle resized
 
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 assert snap browser-current ~ /page-a.html
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 act Open Inspector pane
 settle 10
@@ -190,23 +190,23 @@ assert snap browser-current ~ Scry A | text=alpha | clicks=0 | stored=A-retained
 assert snap browser-current ~ scry_A=A-retained
 act Close pane
 settle 30
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 10
 assert wb-cells == 2
 capture 06_a_scry_reconstructed
 record-idle reconstructed
 
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 assert snap browser-current ~ /page-a.html
 assert snap browser-current-content == live
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 act Toggle live content
 settle 30
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 assert snap browser-current ~ /page-b.html
 assert snap browser-current-content == live
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 20
 act Toggle live content
 settle 30
@@ -215,7 +215,7 @@ assert snap host-surface-producers == 0
 assert snap host-scry-producers == 0
 capture 07_both_closed
 record-idle closed
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 assert snap browser-current ~ /page-b.html
 act Toggle live content
 settle 160
@@ -225,7 +225,7 @@ assert snap host-scry-producers == 1
 assert snap host-scry-imported-pages == 1
 assert snap browser-current ~ Scry B | text=bravo | clicks=0 | stored=B-retained
 assert snap browser-current ~ scry_B=B-retained
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 assert snap browser-current ~ /page-a.html
 act Toggle live content
 settle 160

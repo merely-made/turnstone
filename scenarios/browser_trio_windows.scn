@@ -98,22 +98,22 @@ assert maximized
 capture 01_four_simultaneous_native_pages
 record-idle four-native-pages
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 20
 assert snap browser-current-engine == graft.servo
 assert snap browser-current-content == live
 assert snap browser-current ~ Servo A
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 settle 20
 assert snap browser-current-engine == graft.servo
 assert snap browser-current-content == live
 assert snap browser-current ~ Servo B
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 20
 assert snap browser-current-engine == scrying.web
 assert snap browser-current-content == live
 assert snap browser-current ~ Scry A
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 20
 assert snap browser-current-engine == weld.chromium
 assert snap browser-current-content == live
@@ -133,14 +133,14 @@ assert snap host-scry-producers == 1
 capture 02_four_pages_after_resize
 record-idle mixed-resized
 
-click surface:workbench .tab Scry B
+click surface:workbench .tab-main Scry B
 settle 10
 assert snap browser-current-engine == weld.chromium
 act Toggle live content
 settle 60
 assert snap host-surface-producers == 3
 assert snap host-servo-views == 2
-click surface:workbench .tab Scry A
+click surface:workbench .tab-main Scry A
 settle 10
 assert snap browser-current-engine == scrying.web
 act Toggle live content
@@ -149,14 +149,14 @@ assert snap host-surface-producers == 2
 assert snap host-servo-views == 2
 assert snap host-scry-producers == 0
 assert snap host-scry-imported-pages == 0
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 10
 assert snap browser-current-engine == graft.servo
 act Toggle live content
 settle 60
 assert snap host-surface-producers == 1
 assert snap host-servo-views == 1
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 settle 10
 assert snap browser-current-engine == graft.servo
 act Toggle live content

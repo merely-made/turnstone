@@ -49,7 +49,7 @@ settle 60
 capture 01_two_upstream_servo_pages
 record-idle two-servo-pages
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 10
 click surface:content role:textbox Actual page A input
 type alpx
@@ -67,7 +67,7 @@ assert snap browser-current-engine == graft.servo
 assert snap browser-current-content == live
 capture 02_a_native_input_and_navigation
 
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 settle 10
 assert snap browser-current ~ /page-b.html
 click surface:content role:textbox Actual page B input
@@ -94,7 +94,7 @@ assert snap host-servo-views == 2
 capture 04_resize_and_orientation
 record-idle servo-resized
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 20
 act Open Inspector pane
 settle 10
@@ -119,13 +119,13 @@ settle 20
 capture 06_a_servo_reconstructed
 record-idle servo-reconstructed
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 10
 act Toggle live content
 settle 60
 assert snap host-surface-producers == 1
 assert snap host-servo-views == 1
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 settle 10
 act Toggle live content
 settle 60
@@ -134,14 +134,14 @@ assert snap host-servo-views == 0
 capture 07_both_servo_views_closed
 record-idle servo-closed
 
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 act Toggle live content
 settle 160
 assert snap host-surface-producers == 1
 assert snap host-servo-views == 1
 assert snap browser-current-engine == graft.servo
 assert snap browser-current ~ Servo B | result=bravo | clicks=1
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 act Toggle live content
 settle 160
 assert snap host-surface-producers == 2
@@ -151,10 +151,10 @@ assert snap browser-current ~ Servo A | result=alpha | clicks=1
 capture 08_reopened_in_same_servo_process
 record-idle servo-reopened
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 act Toggle live content
 settle 60
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 act Toggle live content
 settle 60
 assert snap host-surface-producers == 0

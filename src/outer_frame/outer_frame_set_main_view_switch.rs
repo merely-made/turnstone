@@ -304,7 +304,7 @@ impl OuterFrame {
             }
             let mut selected = None;
             for node in layout.matching_nodes(&dom, selector) {
-                let Some(control) = self.controls.control_at(node) else {
+                let Some(control) = self.controls.control_found(node) else {
                     continue;
                 };
                 if matches!(control, Control::Body { .. }) {

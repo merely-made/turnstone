@@ -48,7 +48,7 @@ capture 01_two_native_semantic_forests
 record-idle a11y-two-pages
 settle 900
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 settle 10
 click surface:content role:textbox Actual native text input
 type alpha
@@ -66,7 +66,7 @@ assert snap host-foreign-a11y-text ~ DOM-only A result alpha
 assert snap host-foreign-a11y-text ~ DOM-only B initial
 record-idle semantics-a-navigation
 
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 settle 10
 click surface:content role:textbox Actual native text input
 type bravo
@@ -80,14 +80,14 @@ assert snap host-foreign-a11y-text ~ DOM-only B result bravo
 capture 02_independent_semantic_navigation
 record-idle semantics-b-navigation
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 act Toggle live content
 settle 60
 assert snap host-servo-views == 1
 assert snap host-foreign-a11y-surfaces == 1
 assert snap host-foreign-a11y-trees == 2
 record-idle semantics-a-closed
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 act Toggle live content
 settle 60
 assert snap host-servo-views == 0
@@ -98,7 +98,7 @@ record-idle semantics-all-closed
 
 act Toggle live content
 settle 160
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 act Toggle live content
 settle 160
 assert snap host-servo-views == 2
@@ -109,10 +109,10 @@ assert snap host-foreign-a11y-text ~ DOM-only B result bravo
 capture 03_reopened_semantic_forests
 record-idle semantics-reopened
 
-click surface:workbench .tab Servo A
+click surface:workbench .tab-main Servo A
 act Toggle live content
 settle 60
-click surface:workbench .tab Servo B
+click surface:workbench .tab-main Servo B
 act Toggle live content
 settle 60
 assert snap host-servo-views == 0

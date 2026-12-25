@@ -213,7 +213,7 @@ impl FrameControls {
         if has_class(&dom, node, "frisket-close") {
             return cambium::close_target(&*dom, node).map(Control::Close);
         }
-        if has_class(&dom, node, "frisket-tab") {
+        if attr(&dom, node, "role").as_deref() == Some("tab") {
             return cambium::tab_target(&*dom, node).map(Control::Tab);
         }
         let target = cambium::divider_target(&*dom, node)?;
@@ -221,6 +221,17 @@ impl FrameControls {
             return None;
         }
         self.divider(&target.path, target.index)
+    }
+
+    /// The control of a node that a selector found. A tab is found by the box around it and its
+    /// close button.
+    pub fn control_found(&self, node: NodeId) -> Option<Control> {
+        self.control_at(node).or_else(|| {
+            let dom = self.dom.borrow();
+            let tab = has_class(&dom, node, "frisket-tab");
+            tab.then(|| cambium::tab_target(&*dom, node))?
+                .map(Control::Tab)
+        })
     }
 
     pub fn node(&self, control: &Control) -> Option<NodeId> {
