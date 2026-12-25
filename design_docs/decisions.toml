@@ -812,6 +812,214 @@ summary = "Keep the Roster highlight on the bound Map selection"
 draws_on = ["graphshell-synthesis D93"]
 plans = ["graphshell-synthesis"]
 
+[decisions."graphshell-synthesis D98"]
+title = "Escape rejects an Ask only when the Ask has focus (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "Escape rejects a focused Ask; the Omnibar and Escape elsewhere leave it pending; closing the tile rejects"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D99"]
+title = "The history cutover runs now, with import, and access history syncs (Mark, 2026-12-08)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "AccessRecord is the live history writer, old traces import one way, and access history syncs"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D100"]
+title = "Every visit is kept; a node's facet holds the visits to it (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "every visit is an AccessRecord in the session's history store; a node's facet holds its own visits and syncs"
+draws_on = ["graphshell-synthesis D13"]
+amends = ["graphshell-synthesis D99"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D101"]
+title = "Co-op guests see visits without who or which device (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "own devices get whole access records; co-op guests get visits with persona and device removed"
+amends = ["graphshell-synthesis D99"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D102"]
+title = "The overlay drawer reopens from the bar, the palette and chords (Mark, 2026-12-09)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "no edge strip; the bar, palette and chords reopen the overlay drawer"
+draws_on = ["graphshell-synthesis D117"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D103"]
+title = "A visit's device id is the roster's, saved after the first unlock (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "a visit's device is the roster's device id, kept in the profile after the first unlock"
+draws_on = ["graphshell-synthesis D99"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D104"]
+title = "Guests receive no visits until a guest view shows them (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "co-op data carries no visits until a guest view displays them"
+amends = ["graphshell-synthesis D101"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D105"]
+title = "Visits held while locked are filed where they happened (Mark, 2026-12-10)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "a held visit is written to the history of the session it happened in"
+draws_on = ["graphshell-synthesis D100"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D106"]
+title = "An Ask whose page has no open tile shows as a window Ask (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "an Ask for a page with no open tile shows as a window Ask under the bar"
+draws_on = ["graphshell-synthesis D98", "graphshell-synthesis D118"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D107"]
+title = "Arrange shows only the published controls while a pane publishes them (Mark, 2026-12-12)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Arrange hides its own rows while it follows a pane that publishes controls"
+draws_on = ["graphshell-synthesis D49"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D108"]
+title = "A pane publishes a search and the Omnibar reads it (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a pane publishes a search through Cambium's surface contract and the Omnibar reads it"
+draws_on = ["graphshell-synthesis D49", "graphshell-synthesis D55"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D109"]
+title = "A kept-page hit opens a Read tile marked as a kept copy (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a kept-page hit opens the kept text in a Read tile marked as a kept copy"
+draws_on = ["graphshell-synthesis D9", "graphshell-synthesis D55"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D110"]
+title = "Follow kept links is its own drawer tab (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Follow kept links opens as its own Utility Drawer tab"
+draws_on = ["graphshell-synthesis D48", "graphshell-synthesis D55"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D111"]
+title = "A kept copy tile reads its text again from the resident (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a kept copy tile remembers its graph, page and version and reads its text again from the resident"
+draws_on = ["graphshell-synthesis D108", "graphshell-synthesis D109"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D112"]
+title = "A background tab's permission or sign-in Ask waits on its tab with a mark (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a background tab's permission or sign-in Ask waits on its tab with a mark and never takes the keys while hidden"
+draws_on = ["graphshell-synthesis D106", "graphshell-synthesis D118"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D113"]
+title = "Kept pages are seen headed through the co-op run on the iMac (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "kept pages, the kept copy and kept links are seen headed by an extended co-op baseline run on the iMac"
+draws_on = ["graphshell-synthesis D109", "graphshell-synthesis D111"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D114"]
+title = "Labelling every node when few are in view is its own switch (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "a Settings switch, on by default, labels every Map node when few are in view, and the label budget only caps captions shown"
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D115"]
+title = "A held visit is copied to its node's facet when the session next opens (Mark, 2026-12-13)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "trail"
+summary = "at session open, visits in the history store that node facets lack are copied into the facets"
+draws_on = ["graphshell-synthesis D100", "graphshell-synthesis D105"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D116"]
+title = "The co-op run waits for the merge (Mark, 2026-12-14)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "testing"
+summary = "the extended co-op baseline runs after the merge at pinned commits; no runner or branch mode is built for the branch"
+amends = ["graphshell-synthesis D113"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D117"]
+title = "Drawer width is a setting that can also be dragged (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the drawer width and Stage floor are settings, a drag sets the width, and D46 gives the defaults"
+amends = ["graphshell-synthesis D46"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D118"]
+title = "Rename and Place prompts attach to whatever asked (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "rename and Place prompts attach to the requester"
+draws_on = ["graphshell-synthesis D48"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D119"]
+title = "An attached prompt is called an Ask (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "a prompt attached to a tile, pane or window is called an Ask"
+amends = ["graphshell-synthesis D48"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D120"]
+title = "Overview opens in the drawer, one per space (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "Overview is a drawer tab beside Memory, one per space, with a setting for the Stage"
+draws_on = ["graphshell-synthesis D15", "graphshell-synthesis D55"]
+amends = ["graphshell-synthesis D3"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D121"]
+title = "The Drawer button folds with the other commands (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "the Drawer button folds into overflow on a narrow bar"
+draws_on = ["graphshell-synthesis D34", "graphshell-synthesis D102"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D122"]
+title = "Page-keeping controls live in Memory (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "panes"
+summary = "the keeping switch, Refresh and Keep this page's text are in Memory"
+draws_on = ["graphshell-synthesis D55"]
+plans = ["graphshell-synthesis"]
+
+[decisions."graphshell-synthesis D123"]
+title = "Kept-page search is a fifth Omnibar lane (Mark, 2026-12-25)"
+source = "design_docs/2026-12-01_graphshell_synthesis_plan.md"
+area = "chrome"
+summary = "kept-page search is its own Omnibar lane, the fifth"
+draws_on = ["graphshell-synthesis D108"]
+amends = ["graphshell-synthesis D48"]
+plans = ["graphshell-synthesis"]
+
 [decisions."release-hardening D1"]
 title = "local badware and phishing filter lists by default (Mark, 2026-12-12)"
 source = "design_docs/2026-12-10_release_hardening_plan.md"

@@ -1,7 +1,7 @@
 # Turnstone and Graphshell synthesis: the authored reference browser
 
 **Date:** 2026-12-01
-**Status (2026-12-22):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
+**Status (2026-12-25):** In progress. D36–D43 settle application and host ownership, platform coverage, renderer delivery, physics execution, inline block editing and the scope of the code review. D44 separates Graphshell's workspace from Turnstone's adoption. D45–D57 cover tool placement, Memory and its lifecycle, shared readings, protocol tests and the provisional viewer target. D58 makes Turnstone an authored Graphshell application. D59–D64 settle the audit dispositions. D65–D68 define browsing layers. D69 separates keeping a clip from inserting it into a note. D70–D92 settle repeated opening, tear-out and takeover, layout editing, constrained splits and limits. D93–D97 distinguish the current page from graph selection. D98–D123 carry over the synthesis branch's rulings on visits, Asks, kept pages and the drawer. Both hosts now select an Incipit application and share the outer pane model, Roster and layout record. Full document and provider convergence remains open. P1 landed. P0 and P2–P6 have partial implementations. P7–P12 specify the unified application, delivery, performance and code quality work. A running Graphshell page is evidence for its suppliers, not a Turnstone release.
 
 **Scope:** One authored Turnstone application using the common Graphshell runner on the desktop, in a browser tab, installed as a web app and in Turnstone Companion. The hosts supply different capabilities. A person gets the same graph, workbench, commands, document lifecycle and permission decisions wherever those capabilities are available. A browser-local session works without an installation, login, remote server or native peer. The lightweight site viewer remains a read-only composition, not a second application.
 
@@ -704,6 +704,208 @@ Done when desktop and web agree on the document after duplicate, Back, Forward a
 
 Done when sizing survives a session change without crossing workspace boundaries, a named edit round-trips both levels without private state and survives a refused save, duplicate sessions do not retire or steer their peer, and the compass follows the focused history on each host. Check failure and restart paths as well as ordinary use.
 
+### Rulings carried over from the synthesis branch, 2026-12-25
+
+Mark made these between 2026-12-08 and 2026-12-14. They were recorded only on Turnstone's unmerged `synthesis-merge` branch, as D34 to D70, numbers this plan had meanwhile given to other rulings. Each entry names its branch key, which that branch's code comments and commits still use. None of this is on `main` yet unless an entry says so.
+
+- **D98. Escape rejects an Ask only when the Ask has focus (Mark, 2026-12-08).**
+
+  Mark was asked what Escape does to a pending trust or input prompt, where opening the Omnibar or pressing Escape anywhere rejected a pending Gemini certificate and closed its page (`cancel_smolweb_conversation`), and chose “Escape rejects, only when focused”. Escape with the Ask focused rejects the request. Escape elsewhere, `Ctrl+L` and `Ctrl+K` leave it pending. Closing the tile rejects it. Claude's readings, not ruled: an Ask blocks page input to its own tile only, and several Asks on one tile queue first in, first out with a count.
+
+  Branch key: D35.
+
+  Links: area chrome · plans graphshell-synthesis P2 · summary Escape rejects a focused Ask; the Omnibar and Escape elsewhere leave it pending; closing the tile rejects
+
+- **D99. The history cutover runs now, with import, and access history syncs (Mark, 2026-12-08).**
+
+  Mark was asked how the `AccessRecord` cutover (`H-A`) runs, where native Turnstone has no `AccessRecord` writer, recall and frecency read the `BrowsingTrace/v1` store, and access facets ride the session graph into personal sync and co-op, and chose “Do it now, access syncs”. Native Turnstone writes `AccessRecord`s on navigation, existing trace segments are imported one way, recall and frecency read access history, and access history syncs with the session graph like other facets. `BrowsingTrace/v1` stays readable for import only.
+
+  Branch key: D37. Since 2026-12-24 a session's saved graph carries its visits between a person's own devices ([browsing domain](2026-12-23_browsing_domain_plan.md)). Build D99, D100 and D115 to fit that route, not beside it.
+
+  Links: area trail · plans graphshell-synthesis P5 · summary AccessRecord is the live history writer, old traces import one way, and access history syncs
+
+- **D100. Every visit is kept; a node's facet holds the visits to it (Mark, 2026-12-09).**
+
+  Mark was asked where a visit lives when its page has no node of its own, since an `AccessRecord` is an access of a graph node and takes the node's current address while D13 and D27 leave a tile's earlier pages without a node, and chose “Every visit kept, nodes get theirs”. Every visit is saved as an `AccessRecord` with its real address in the session's history store, which is the authority recall and frecency read. A node's access facet holds the visits to that node and is the copy that syncs. This rules one `incipit-session` edit in Graphshell so a record keeps the visited address. Claude's readings, not ruled: recall lays access records out as events for Eidetic's existing mint rather than changing Eidetic; a synced-in facet record missing from the authority is copied in at session open.
+
+  Branch key: D39.
+
+  Links: area trail · amends graphshell-synthesis D99 · draws on graphshell-synthesis D13 · plans graphshell-synthesis P5 · summary every visit is an AccessRecord in the session's history store; a node's facet holds its own visits and syncs
+
+- **D101. Co-op guests see visits without who or which device (Mark, 2026-12-09).**
+
+  Mark was asked what co-op guests see of access history on shared nodes, where each record carries a required persona and device and host writers mark records `LocalOnly`, and chose “Visits, without who or which device”. Access history syncs whole to the person's own devices. A co-op guest receives visit times on shared nodes with persona and device left out.
+
+  Branch key: D40.
+
+  Links: area trail · amends graphshell-synthesis D99 · plans graphshell-synthesis P5 · summary own devices get whole access records; co-op guests get visits with persona and device removed
+
+- **D102. The overlay drawer reopens from the bar, the palette and chords (Mark, 2026-12-09).**
+
+  Mark was asked how the overlay drawer reopens with the Activity Rail off, and was offered a thin edge strip or a setting for one, and chose “Bar buttons, palette and chords”. With the Rail off the bar's `Inspect` and `Trail` buttons, the palette and `Ctrl+H` open the overlay; no strip is drawn.
+
+  Branch key: D42. The `Trail` button is `Memory` since D55.
+
+  Links: area panes · draws on graphshell-synthesis D117 · plans graphshell-synthesis P2 · summary no edge strip; the bar, palette and chords reopen the overlay drawer
+
+- **D103. A visit's device id is the roster's, saved after the first unlock (Mark, 2026-12-10).**
+
+  Mark was asked where an `AccessRecord`'s device id comes from, where the roster's device id is random and sealed in custody, Dramatis also derives a separate id from the machine name for SSH grants, and Turnstone held none, and chose “Roster device id, saved after unlock”. Turnstone reads the roster's device id once custody is unlocked and keeps the plain id in its profile, so later visits carry it while custody is locked. Visits written before a device is enrolled carry a placeholder.
+
+  Branch key: D43.
+
+  Links: area trail · draws on graphshell-synthesis D99 · plans graphshell-synthesis P5 · summary a visit's device is the roster's device id, kept in the profile after the first unlock
+
+- **D104. Guests receive no visits until a guest view shows them (Mark, 2026-12-10).**
+
+  Mark was asked what a co-op guest receives for each visit, where guests get a node's id, address and title today and no guest view displays visits, and chose “Nothing until a guest view shows it”. Co-op data is unchanged. D101 stands as the rule for what a guest may see, and is built with the first guest view that displays visits.
+
+  Branch key: D44. Co-op only. Sync between a person's own devices is the browsing domain's.
+
+  Links: area trail · amends graphshell-synthesis D101 · plans graphshell-synthesis P5 · summary co-op data carries no visits until a guest view displays them
+
+- **D105. Visits held while locked are filed where they happened (Mark, 2026-12-10).**
+
+  Mark was asked what happens to visits held while custody is locked when the session changes, and was offered dropping them or leaving them to be filed under whichever session is open at unlock, and chose “File them where they happened”. Each held visit remembers its session and is written to that session's history on unlock, even if another session is open by then.
+
+  Branch key: D51.
+
+  Links: area trail · draws on graphshell-synthesis D100 · plans graphshell-synthesis P5 · summary a held visit is written to the history of the session it happened in
+
+- **D106. An Ask whose page has no open tile shows as a window Ask (Mark, 2026-12-12).**
+
+  Mark was asked where an Ask shows when its page has no open tile (a Titan upload started from Map showed nothing), and was offered opening the page in a tile or a waiting mark in the bar, and chose “Window Ask under the bar”. A protocol input for a node with no tile shows in the band under the bar, as rename and Place do, and the layout stays as it is.
+
+  Branch key: D52.
+
+  Links: area chrome · draws on graphshell-synthesis D118 · draws on graphshell-synthesis D98 · plans graphshell-synthesis P2 · summary an Ask for a page with no open tile shows as a window Ask under the bar
+
+- **D107. Arrange shows only the published controls while a pane publishes them (Mark, 2026-12-12).**
+
+  Mark was asked which rows Arrange shows while a graph pane publishes controls, and was offered both with the published group first, and chose “Only the published controls”. While Arrange follows a pane that publishes controls, its own rows for Turnstone's graph are hidden.
+
+  Branch key: D55. The controls here are the ones D49 has a surface offer.
+
+  Links: area panes · draws on graphshell-synthesis D49 · plans graphshell-synthesis P3 · summary Arrange hides its own rows while it follows a pane that publishes controls
+
+- **D108. A pane publishes a search and the Omnibar reads it (Mark, 2026-12-13).**
+
+  Mark was asked how the Omnibar reaches a pane's kept-page search (D55), and was offered Turnstone reading the resident graph pane's state directly, and chose “Panes publish a search”. Cambium's surface contract gains a search beside records and controls: the pane answers a query with rows and takes the activation back, so any pane can offer one.
+
+  Branch key: D56. Memory's Recall can read the same search (D55). D123 gives it an Omnibar lane.
+
+  Links: area panes · draws on graphshell-synthesis D55 · draws on graphshell-synthesis D49 · plans graphshell-synthesis P3 · summary a pane publishes a search through Cambium's surface contract and the Omnibar reads it
+
+- **D109. A kept-page hit opens a Read tile marked as a kept copy (Mark, 2026-12-13).**
+
+  Mark was asked where a kept-page search hit opens, and was offered the graph pane as now or an Inspect section, and chose “Read tile, marked kept copy”. The kept text opens in a Read tile whose identity bar says it is a kept copy and not the live page.
+
+  Branch key: D57.
+
+  Links: area panes · draws on graphshell-synthesis D55 · draws on graphshell-synthesis D9 · plans graphshell-synthesis P3 · summary a kept-page hit opens the kept text in a Read tile marked as a kept copy
+
+- **D110. Follow kept links is its own drawer tab (Mark, 2026-12-13).**
+
+  Mark was asked where `Follow kept links` goes, and was offered a `Resource neighborhood` section or leaving it in the pane, and chose “Its own drawer tab”. The link-following view opens as a Utility Drawer tab, summoned from the palette.
+
+  Branch key: D59.
+
+  Links: area panes · draws on graphshell-synthesis D55 · draws on graphshell-synthesis D48 · plans graphshell-synthesis P3 · summary Follow kept links opens as its own Utility Drawer tab
+
+- **D111. A kept copy tile reads its text again from the resident (Mark, 2026-12-13).**
+
+  Mark was asked how a kept copy reopens after a restart, where its text was held for the session only, and was offered leaving the one-line notice or saving the text with the session, and chose “Read it again from the resident”. The tile remembers its graph, page and version, and asks the resident for the text when it reopens. It says so when the resident cannot be reached.
+
+  Branch key: D61.
+
+  Links: area panes · draws on graphshell-synthesis D109 · draws on graphshell-synthesis D108 · plans graphshell-synthesis P3 · summary a kept copy tile remembers its graph, page and version and reads its text again from the resident
+
+- **D112. A background tab's permission or sign-in Ask waits on its tab with a mark (Mark, 2026-12-13).**
+
+  Mark was asked where a permission or sign-in request from a background tab shows, since it was not drawn and could still take typing, and was offered showing it under the bar right away or bringing the asking tab forward, and chose “On its tab, with a waiting mark”. The Ask waits on its tile and shows when that tab comes forward. The tab gets a mark, and a hidden Ask never takes the keys.
+
+  Branch key: D64.
+
+  Links: area chrome · draws on graphshell-synthesis D118 · draws on graphshell-synthesis D106 · plans graphshell-synthesis P2 · summary a background tab's permission or sign-in Ask waits on its tab with a mark and never takes the keys while hidden
+
+- **D113. Kept pages are seen headed through the co-op run on the iMac (Mark, 2026-12-13).**
+
+  Mark was asked where kept pages get seen in a real window, since the resident graph needs a running Djinn and the Windows machine the branch is built on has no harness that starts one, and was offered a Windows harness for Djinn, a stand-in resident inside the test build, or leaving it unit-tested, and chose “Co-op run on the iMac”. The co-op baseline (`support/graphshell-coop`) is extended to search kept pages, open a kept copy and follow kept links, and runs on iMac-M4. Turnstone windows open on that Mac's screen while it runs.
+
+  Branch key: D65.
+
+  Links: area testing · draws on graphshell-synthesis D109 · draws on graphshell-synthesis D111 · plans graphshell-synthesis P3 · summary kept pages, the kept copy and kept links are seen headed by an extended co-op baseline run on the iMac
+
+- **D114. Labelling every node when few are in view is its own switch (Mark, 2026-12-13).**
+
+  Mark was asked what labels Map nodes when few are in view, where the branch made every node a caption candidate at or under the label budget and the attention grammar picked above it, and was offered keeping one setting for both jobs or letting the grammar always pick, and chose “Its own switch”. Label every node when few are in view is a Settings switch, on by default. The budget row (default 40) only caps how many captions show at once.
+
+  Branch key: D66.
+
+  Links: area panes · plans graphshell-synthesis P5 · summary a Settings switch, on by default, labels every Map node when few are in view, and the label budget only caps captions shown
+
+- **D115. A held visit is copied to its node's facet when the session next opens (Mark, 2026-12-13).**
+
+  Mark was asked whether a visit filed at unlock into a session that is not open ever reaches its node's facet, which only an open session writes and which is the copy that syncs, and was offered leaving the facet to visits made while open, and chose “Copy it at next session open”. When the session next opens, visits in its history store that the node facets lack are copied in, so a held visit syncs to other devices.
+
+  Branch key: D67.
+
+  Links: area trail · draws on graphshell-synthesis D105 · draws on graphshell-synthesis D100 · plans graphshell-synthesis P3 · summary at session open, visits in the history store that node facets lack are copied into the facets
+
+- **D116. The co-op run waits for the merge (Mark, 2026-12-14).**
+
+  Mark was asked how the iMac co-op run gets past the harness's freeze checks, where `freeze.py` requires Graphshell's HEAD to equal the commit Turnstone's lock pins, allows no patched path suppliers and runs cargo itself, and was offered a look-only runner beside the harness or a branch mode in `freeze.py`, and chose “Wait for the merge”. The extended co-op baseline of D113 runs once the branches are on `main` at pinned commits, through the harness as it is. Until then kept pages, the kept copy and kept links stay unit-tested and unseen in a window.
+
+  Branch key: D70. The branch is being ported in pieces rather than merged, so the run follows the kept-page port.
+
+  Links: area testing · amends graphshell-synthesis D113 · plans graphshell-synthesis P3 · summary the extended co-op baseline runs after the merge at pinned commits; no runner or branch mode is built for the branch
+
+Mark, 2026-12-25, on seven branch rulings it was unclear whether later ones had replaced, shown a recommended answer for each: “yes”. That settles D117–D123.
+
+- **D117. Drawer width is a setting that can also be dragged (Mark, 2026-12-25).**
+
+  Outcome: The drawer's width and the Stage floor stay settings, and dragging the docked divider sets the width. D46's 320 and 580 are their defaults. Settles branch D34, D41.
+
+  Links: area panes · amends graphshell-synthesis D46 · plans graphshell-synthesis P2 · summary the drawer width and Stage floor are settings, a drag sets the width, and D46 gives the defaults
+
+- **D118. Rename and Place prompts attach to whatever asked (Mark, 2026-12-25).**
+
+  Outcome: Applies D48: the prompts attach to the requester, not to a band under the bar. Asks with no open tile still use that band (D106). Settles branch D36.
+
+  Links: area chrome · draws on graphshell-synthesis D48 · plans graphshell-synthesis P2 · summary rename and Place prompts attach to the requester
+
+- **D119. An attached prompt is called an Ask (Mark, 2026-12-25).**
+
+  Outcome: Use *Ask* in code, labels and docs for the prompts D48 calls sheets. “Sheet” already names the Cambium stylesheet and `SheetLeaf`. Settles branch D38.
+
+  Links: area chrome · amends graphshell-synthesis D48 · plans graphshell-synthesis P2 · summary a prompt attached to a tile, pane or window is called an Ask
+
+- **D120. Overview opens in the drawer, one per space (Mark, 2026-12-25).**
+
+  Outcome: Overview is a Utility Drawer tab beside Memory, with a setting to open it on the Stage instead. A space holds one; `Show downloads` focuses it and reveals that section. `Ctrl+H` stays with Memory (D55). Settles branch D53, D63.
+
+  Links: area panes · amends graphshell-synthesis D3 · draws on graphshell-synthesis D15 · draws on graphshell-synthesis D55 · plans graphshell-synthesis P2 · summary Overview is a drawer tab beside Memory, one per space, with a setting for the Stage
+
+- **D121. The Drawer button folds with the other commands (Mark, 2026-12-25).**
+
+  Outcome: Applies D34: on a narrow bar the Drawer button goes into the labelled overflow like any other command. No width reserves a place for it. Settles branch D54, D62.
+
+  Links: area chrome · draws on graphshell-synthesis D34 · draws on graphshell-synthesis D102 · plans graphshell-synthesis P2 · summary the Drawer button folds into overflow on a narrow bar
+
+- **D122. Page-keeping controls live in Memory (Mark, 2026-12-25).**
+
+  Outcome: The keeping switch, `Refresh` and `Keep this page's text` go in Memory, which already owns retention (D55), not in Arrange. Settles branch D58.
+
+  Links: area panes · draws on graphshell-synthesis D55 · plans graphshell-synthesis P3 · summary the keeping switch, Refresh and Keep this page's text are in Memory
+
+- **D123. Kept-page search is a fifth Omnibar lane (Mark, 2026-12-25).**
+
+  Outcome: `Search kept pages` opens a lane holding only that pane's hits. It joins the four D48 keeps. Settles branch D60.
+
+  Links: area chrome · amends graphshell-synthesis D48 · draws on graphshell-synthesis D108 · plans graphshell-synthesis P3 · summary kept-page search is its own Omnibar lane, the fifth
+
+The other branch rulings are not carried over. Later rulings replaced three: retiring Trail (branch D47, now D55), Places as a drawer tab (branch D48, now D47) and the rail on for every layout (branch D68, now D45). This plan already held D45, D46 and D49 of the branch as D48 and D49, and its D69 as D34. Its D50, paper and ink, landed through Cambium's paper plan.
+
 ### Responsive navigation, 2026-12-13
 
 Done when the primary controls fit one row at 320 and 420 logical pixels, including reserved native space, the displaced commands remain reachable, and resizing an active address edit keeps its buffer and selection. The collapsed control opens the same editor; its warning describes the current page, not the text being typed.
@@ -887,7 +1089,7 @@ native window, accessibility and input obligations.
 | --- | --- | --- | --- |
 | Workspace layout and tool stations | Graphshell pane custody over Cambium `workbench::Workspace`; Turnstone chooses Stage splits, lenses and tool defaults. Preserve the [native placement behavior](../src/pane.rs). | Bounded right Utility Drawer (`320px` docked or overlay; breakpoint in P2) and `.forme-drop-cue` split/stack drop previews from [ports/graphshell/src/web_tree.rs](../ports/graphshell/src/web_tree.rs). | Defaulting auxiliary panes (`Inspect`, `Memory`, `Gloss`, `Arrange`) to 50/50 stage splits; legacy conversions once real saves migrate. Preserve the shared descriptor model. |
 | Top chrome, scope nav, and command dispatch | Graphshell context routing over Cambium and Hest. Turnstone contributes `ChromeSurfaces`, browser commands, the `>` lane and `ActivityRail` ([src/chrome_view/append_window_navigation.rs](../src/chrome_view/append_window_navigation.rs)). | Responsive popup/input clamping from `web_tree`; moving chrome-placement toggles out of primary menus into `Settings`. | `web_tree/{controls, navigation, location, scope_navigation}.rs`; non-navigation modal variants of `OmnibarMode`. |
-| Prompts, trust gates, and protocol forms | Surface-Anchored Sheets generalizing `DecisionCard` in [src/chrome_view/window_chrome_view.rs](../src/chrome_view/window_chrome_view.rs) per tile or pane. | Inline validation and stale-revision refusal clarity from `ports/graphshell` action forms and `chirograph` JSON-Schema forms. | `OmnibarMode::{SmolwebInput, SmolwebSubmission, MicronForm, SmolwebSubmissionResult, GeminiIdentity, GeminiTrust, Place, RenameSession}` hijacking the address bar. |
+| Prompts, trust gates, and protocol forms | Asks (D119) generalizing `DecisionCard` in [src/chrome_view/window_chrome_view.rs](../src/chrome_view/window_chrome_view.rs) per tile or pane. | Inline validation and stale-revision refusal clarity from `ports/graphshell` action forms and `chirograph` JSON-Schema forms. | `OmnibarMode::{SmolwebInput, SmolwebSubmission, MicronForm, SmolwebSubmissionResult, GeminiIdentity, GeminiTrust, Place, RenameSession}` hijacking the address bar. |
 | Focus cards and selection previews | `cambium::focus_card_with_body` + [src/focus_card.rs](../src/focus_card.rs) + Scenograph context recipes. | Occurrence-scoped selection durability and multi-card paging cues from `web_tree/focus_card.rs`. | `ports/graphshell/src/web_tree/focus_card.rs`. |
 | Reading surfaces and document tiling | Graphshell Workbench mounts + Turnstone `reading_view` + `pelt-core` multi-engine (`genet.livery`, `genet.reader`, `scry`, `weld`, `servo`, `smolweb`). | Visual drag-to-tile split/stack drop targets from `web_tree/forme.rs`; persistent Tile Identity Bar (`[emblem] Title · host`) even when single-tabbed. | Duplicate workspace and reading controllers only after product parity (P6–P10), including media, retained bytes, export and cancellation. |
 | Graph manifest (`Roster`) | Graphshell Roster derived from `RosterPane` (`cambium::data_grid` + `ProjectionTable` in [src/cambium_pane.rs](../src/cambium_pane.rs)) with viewport-proportional column widths. | `graphshell/host/crates/incipit/src/roster.rs` (`build_link_rows`, `build_subgraph_rows`, `build_field_rows`) plus `field_inspection.rs`, `web_tree/grouping.rs`, `query_views.rs`, and `promoted_links.rs`. | Stub `"has no gatherer yet"` tabs in `cambium_pane.rs`; fixed `240 + 360` px grid columns on live viewports; duplicate `web_tree/field_inspection.rs` and `web_tree/query_view.rs` wrappers. |
@@ -930,15 +1132,15 @@ These are Turnstone's selections and defaults. Other Graphshell applications can
    - **Right:** Active-member quick actions (`Keep/Kept`, `Related` popover, contextual media pill) and native-metric window controls. Workspace tool toggles move to the Activity Rail.
 2. **Activity Rail (collapsible, left; shown on fresh interactive profiles, D45):**
    - **Stage views:** `Map`, `Read`, `Roster`, `Overmap`.
-   - **Utility Drawer tabs:** `Inspect`, `Arrange`, `Memory`, `Resource neighborhood` (D3, D55). The single `Places / Co-op` entry opens beside the focused pane (D47).
+   - **Utility Drawer tabs:** `Inspect`, `Arrange`, `Memory`, `Overview`, `Resource neighborhood` and, from the palette, kept links (D3, D55, D110, D120). The single `Places / Co-op` entry opens beside the focused pane (D47).
    - **Footer:** `Settings` and `Djinn / Custody` lock state.
 3. **Primary Stage (`workbench::Workspace`):**
    - Hosts spatial canvases (`Map`, `Overmap`), live document tiles (`Read`), full-table `Roster`, `Shared document` / `Block` authoring, and `Compare` views.
    - Every `Read` tile displays a persistent Tile Identity Bar (`[emblem] Title · host  [Aa] [Find] [x]`) and a warm-neutral default paper/ink fallback for unstyled `genet.livery` documents.
 4. **Utility Drawer (`320px` right station):**
    - Auxiliary tools (`Inspect`, `Arrange`, `Memory`, `Relationships`, `Resource neighborhood`) open as tabs in one Utility Drawer instead of halving Stage width.
-   - Dock at 900 usable logical pixels or more after rails and zoom. Below that, slide over the Stage as a dismissible overlay (D46). Dragging a tab onto the Stage with `.forme-drop-cue` promotes it to a Stage split or Lens window.
-5. **Surface-Anchored Sheets:**
+   - Dock at 900 usable logical pixels or more after rails and zoom. Below that, slide over the Stage as a dismissible overlay (D46). The width and the Stage floor are settings, and dragging the divider sets the width (D117). Dragging a tab onto the Stage with `.forme-drop-cue` promotes it to a Stage split or Lens window.
+5. **Asks (D119):**
    - Protocol inputs (`SmolwebInput`, `MicronForm`), trust/identity ceremonies (`GeminiTrust`, `GeminiIdentity`), permissions, and HTTP auth mount at the top of the requesting tile or pane rather than taking over `OmnibarMode`.
 6. **Information and theme hygiene:**
    - **Canonical user-facing names** (preserving existing serialized kind tags; no action aliases, D8): `Map`, `Read`, `Overview`, `Roster`, `Inspect`, `Arrange`, `Memory`, `Overmap`, `Settings`. `PaneContent::Registered` always resolves human display names instead of raw `turnstone.*` identifiers.
@@ -982,14 +1184,14 @@ Route Turnstone Cambium panes (`Roster`, `Inspector`, `Arrange`, `Settings`) thr
 - **Done when:** unit tests verify human pane labels (`Settings`, `Arrange`) while preserving `turnstone.*` tags, narrow (`720px`) and wide (`1440px`) chrome layouts clamp `Omnibar`, `DecisionCard`, and `ChromeMenu` within the window without clipping, `Roster` scales column widths cleanly across narrow and wide viewports, and live light/dark Tabard tokens cover chrome and Cambium panes with workspace `cargo test`, `cargo clippy`, and `house` checks green. Landed 2026-12-01 (`5babec59`).
 
 ### P2. Stage + Utility Drawer architecture and Omnibar de-modalization
-Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outable with `.forme-drop-cue` previews), support the collapsible `ActivityRail` and 3-zone Top Chrome Bar, rename `Gloss` to `Overview` across UI labels and `.scn` scripts (D8), move chrome-placement toggles into `Settings`, and migrate protocol/trust/rename prompts out of `OmnibarMode` into Surface-Anchored Sheets.
+Add the bounded `Utility Drawer` station (`320px` docked or overlaid, tear-outable with `.forme-drop-cue` previews), support the collapsible `ActivityRail` and 3-zone Top Chrome Bar, rename `Gloss` to `Overview` across UI labels and `.scn` scripts (D8), move chrome-placement toggles into `Settings`, and migrate protocol/trust/rename prompts out of `OmnibarMode` into Asks (D119).
 - **Built so far:** Fresh interactive profiles take the project's rail default. Existing layouts retain their settings, including the old hidden default. Inspect, Arrange, Memory and Resource neighborhood share the utility stack. Its placement uses the post-rail workspace and zoom rather than saving a proportional split. Places / Co-op has one rail entry. Places and Settings own their status filters. The Places pane hosts the session rename and Place text prompts.
 - **Still owed:**
   1. **Rail and drawer (D45–D47):** qualify desktop and web startup, saved layouts, dismissal and `.forme-drop-cue` tear-out previews against the [measured workspace](../src/chrome_view/workspace_area_for_window.rs). At normal zoom test one pixel below, at and above 900 without rails, 956 with activity, 1044 with document navigation and 1100 with both. Repeat at non-default zoom. Opening Places / Co-op must leave the drawer alone.
   2. **3-zone Top Chrome Bar, `Overview` vocabulary (D8), & placement settings:** center the bounded `560px` Address/Scope Pill with flanking `app-region: drag` strips (suppressing dual overlapping inputs when Omnibar opens), retire workspace tool toggles from the top bar in favor of `ActivityRail`, move `Toolbar at bottom` and tab-edge placement toggles into `Settings`.
-  3. **`OmnibarMode` de-modalization ([src/ui/omnibar_mode.rs](../src/ui/omnibar_mode.rs)):** migrate protocol and trust ceremonies (`SmolwebInput`, `SmolwebSubmission`, `MicronForm`, `SmolwebSubmissionResult`, `GeminiIdentity`, `GeminiTrust`) into tile/pane-anchored sheets generalizing `DecisionCard`. Keep `Address`, `CapturedPages`, `CatalogueSites` and `SavedSources` (D48). Verify the same filters, keyboard access and return of focus at the new destinations.
+  3. **`OmnibarMode` de-modalization ([src/ui/omnibar_mode.rs](../src/ui/omnibar_mode.rs)):** migrate protocol and trust ceremonies (`SmolwebInput`, `SmolwebSubmission`, `MicronForm`, `SmolwebSubmissionResult`, `GeminiIdentity`, `GeminiTrust`) into Asks generalizing `DecisionCard`, with the focus, no-tile and background-tab rules in D98, D106 and D112. Keep `Address`, `CapturedPages`, `CatalogueSites` and `SavedSources` (D48), and add kept-page search (D123). Verify the same filters, keyboard access and return of focus at the new destinations.
   4. **Browser basics (Unified UI §7; D9–D12):** page/tile/tab wording across bar, menus and palette; the address in the pill; focus-ordered Omnibar suggestions with a per-mere default Enter action and a web-search provider setting; the conventional chords from one table; `Reload/Stop` and `Keep` kept at compact width; a link context menu; a downloads indicator; a connection-state mark.
-- **Done when:** summoning the D3 drawer tools tabs them inside a `320px` Utility Drawer and resizing across the agreed P2 breakpoint preserves the active tool, focus and Stage layout, `Overview` replaces `Gloss` in UI labels and `.scn` runs, `OmnibarMode` no longer handles text prompts or protocol decisions, Gemini trust / Smolweb input prompts survive tab switches as tile-anchored sheets, and a person can open an address, search, go back, open a link in a new tile, close and reopen a tile, keep a page and find a download from the bar and the D12 chords alone at `1024px` and `1440px`.
+- **Done when:** summoning the D3 drawer tools tabs them inside a `320px` Utility Drawer and resizing across the agreed P2 breakpoint preserves the active tool, focus and Stage layout, `Overview` replaces `Gloss` in UI labels and `.scn` runs, `OmnibarMode` no longer handles text prompts or protocol decisions, Gemini trust / Smolweb input prompts survive tab switches as Asks on their tile, and a person can open an address, search, go back, open a link in a new tile, close and reopen a tile, keep a page and find a download from the bar and the D12 chords alone at `1024px` and `1440px`.
 
 ### P3. Connect resident and invited sources to the shared tools
 Bind through Graphshell's source and offer resolution (W2–W3). Preserve D32's retained renderer. Route Inspect, Arrange and Memory requests only through supported operations. Keep the product's sharing choices, access prompts and routes here.
@@ -998,7 +1200,7 @@ Publish `GRAPH` and `MEMBER` plus the focused record through Cambium's surface c
 - **Built so far:** `cambium::SurfaceRecord` and `RetainedSurfaceSession::published_record` landed in `graphshell` (`10a0a051`; D4, D7), with Turnstone's `ContextIndex::publish_record` / `resolve_record` + [src/resident_graph/record.rs](../src/resident_graph/record.rs) cut landed (`9fb5f022`): `ExternalRecordMirror` and `context_mirror.rs` are deleted and `Inspect` reads the followed pane's record (D1).
 - **Record actions.** Native `Inspect` renders the offers from the followed resident or invited record. The graph owner validates the submitted form against its target and revision. The Windows scenarios exercised resident Open, invited Rename, stale drafts and revocation. [Native acceptance](2026-12-02_browser_graph_actions_plan.md#native-acceptance)
 - **Arrange (D49).** Resolve layout offers through the same binding as Inspect. Dispatch the requested mode with the source identity, view, revision and binding generation. Reflect the owner's accepted state. Refusal, source replacement and a late reply after switching A → B → A must not change the current layout.
-- **Still owed.** Include resident kept-page search and `goal_surface` traversal, unify *Local* · *Personal Sync* · *Invited Co-op* · *Place* controls, and retire `MereView`'s inner toolbar and detail slab once their actions are reachable through the shared tools.
+- **Still owed.** Include resident kept-page search, the kept copy and kept links (D108–D111, D122, D123) and `goal_surface` traversal, unify *Local* · *Personal Sync* · *Invited Co-op* · *Place* controls, and retire `MereView`'s inner toolbar and detail slab once their actions are reachable through the shared tools.
 - **Done when:** `mere://resident/<domain>` and `Invited graph` drive native `Inspect` (including `Record actions` submission and stale-revision refusal), `Arrange`, and `Memory` through `ContextIndex` (D1, D4, D7) without `ExternalRecordMirror` and without `MereView`'s inner toolbar or `104px` detail slab, and N1/N2 resident and co-op scenarios pass.
 
 #### Memory and the Eidetic lifecycle (D55)
@@ -1087,10 +1289,10 @@ Render sealed citations and saved-source links as human provenance chips with ex
   D7, D12, D14 and D17–D21 for the settings, routing and contrast rules.
 - **Still owed:**
   1. **Human provenance chips & `Evidence & Digests` disclosure:** format sealed citations ([src/shell/reader_note_citations.rs](../src/shell/reader_note_citations.rs)), `mere://saved-source/sealed-v1/...` links, and raw digests (`ni:///sha-256`, `blake3`, UUIDs) across reader, Knot notes, and Inspector as human provenance chips (`title · host · timestamp · badge`) with digests collapsed behind `Evidence & Digests` + one-click citation copy.
-  2. **Density-adaptive `Map` node labels:** render truncated single-line labels beneath all visible nodes through Scenograph using Cartography's graph inputs and Turnstone's density preference when `<= 40` nodes are in view, culling only on bounding-box collision.
+  2. **Density-adaptive `Map` node labels:** render truncated single-line labels beneath all visible nodes through Scenograph using Cartography's graph inputs and Turnstone's density preference when `<= 40` nodes are in view, culling only on bounding-box collision. A `Settings` switch, on by default, turns this off (D114).
   3. **Persistent Tile Identity Bars in `Read`:** replace bare singleton headers in `WorkbenchPane` with persistent `[emblem] Title · host  [Aa] [Find] [×]` identity bars (updating `singleton_cells_hide_strips_and_keep_one_header_close_per_reading` to the new contract).
   4. **Inline Djot guest blocks (D42):** connect the [Knot surface](../src/knot_document_surface.rs) to the port's [typed adapters and preview](../ports/graphshell/src/block_pane.rs). At the selected block, offer the admitted adapter's commands and render its preview, including `vector-sheet` and `woodshed_passage`. Key requests to the document, revision, block and grant. A preview never commits an edit. Apply accepted changes once through the document owner. Ignore late replies after selection changes, intervening edits, revocation or close. Preserve the source and explain disabled commands when an adapter is missing or refused.
-  5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import.
+  5. **`AccessRecord` chronology cutover (`H-A`):** make `incipit_session::access::AccessRecord` / `graphshell_rdf_trail` the sole live chronology writer, feed `trail_memory` recall minting (`src/trail_memory/recall_index_mint.rs`) without writing new live `BrowsingTrace/v1` segments, and retain `BrowsingTrace/v1` strictly for legacy import. D99–D101, D103–D105 and D115 say what a visit records, where it is filed and who receives it.
 - **Done when:** reader/note citations display human provenance chips with digests collapsed by default, a 15-node `Map` labels every non-overlapping node, split and singleton `Read` tiles display per-tile identity bars and paper fallback, native and web Turnstone both preview and edit an inline Djot guest block, undo it and reopen the saved source through the same document owner, and `BrowsingTrace/v1` is import-only.
 
 #### P5 document actions (2026-12-13, in progress)
@@ -1560,6 +1762,7 @@ D55–D57 resolve the pane, follow defaults and provisional viewer target. P3 st
 
 ## Progress
 
+- 2026-12-25: Recorded D98–D123 from the unmerged synthesis branch and Mark's answers on it. These are rulings, not code.
 - 2026-12-22: In Companion and `index.html` the Map covered the left edge of the docked inspector: 56 px, or 200 px with Tabs open. [`view`](../ports/graphshell/src/web_tree.rs) gave the Map the window width less the inspector and left out the rails. Since `1951f2cf` the Map takes the width its flex row leaves it, as the shared workspace already did, so no host computes that width. The scope trail had shrunk to its minimum and read `Me › Loca`; it now fills the [location slot](../ports/graphshell/src/web_tree/instrument.rs). Headless Chrome 159 measured the packaged Companion at 900, 1,283 and 1,920 logical pixels and scales of 1, 1.25, 1.5 and 2, with the inspector open, closed and reopened and with Tabs open. The Map ended where the inspector began, and clicks 14 px inside the inspector's left edge reached it. Below 900 px the inspector still overlays the Map by design. `turnstone.html` and the read-only viewer kept their Map layout. The Companion was measured again on `ca7821d0` with the trail change; the web pages were measured on the older `c451f6b0`. Both were development builds on Windows, not Firefox.
 - 2026-12-22, P5 document actions: version keeping now lives in Knot's `knot-versions` crate, shared with standalone Knot (document-checkpoints D36). [Turnstone's part](../src/document_versions.rs) supplies the open graph, the selected Place, note profiles and relationship edits. Before the move, on current main, 73 selected tests passed with `peers,authoring` and 7 were ignored. They cover vault documents, two tiles sharing one identity, Edit from here, relationship choices, chosen results, signature checks and the device exchange. Still unchecked: an unlocked profile in a real window, and the exchange between two real machines.
 - 2026-12-22: D96–D97. The Map rail switches panes without running a reveal command. In the browser replay the edge marker held its position across that switch while Roster kept a different page highlighted. On Windows, Back moved the diamond to the first page while the second stayed selected through the switch to Map. The explicit reveal uses the marked page even if focus has already returned to Map.
