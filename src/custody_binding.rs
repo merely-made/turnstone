@@ -8,6 +8,7 @@ use std::time::Duration;
 pub use knot_versions::custody::{
     BindingAuthority, BoundSealer, Event, PublicationClaim, Root, Watcher, advance_generation,
 };
+use knot_versions::machine::MachineSignature;
 
 use crate::identity::RootIdentity;
 
@@ -30,6 +31,20 @@ impl Root for RootIdentity {
             Self::Custody(custody) => custody.principal(),
             #[cfg(test)]
             Self::Local(_) => Some(identity::IdentityProvider::persona_public_key(self).to_bytes()),
+        }
+    }
+    fn sign_as_machine(&self, message: &[u8]) -> Result<MachineSignature, String> {
+        match self {
+            Self::Custody(custody) => custody.sign_as_machine(message),
+            #[cfg(test)]
+            Self::Local(_) => Err("the local identity fixture is no listed machine".into()),
+        }
+    }
+    fn persona_document(&self) -> Result<String, String> {
+        match self {
+            Self::Custody(custody) => custody.persona_document(),
+            #[cfg(test)]
+            Self::Local(_) => Err("the local identity fixture lists no machines".into()),
         }
     }
 }

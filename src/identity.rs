@@ -41,6 +41,8 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 CustodyOperation::Payload,
                 CustodyOperation::DeviceCarrierKey,
                 CustodyOperation::DeviceAgreementKey,
+                CustodyOperation::DeviceAuthorKey,
+                CustodyOperation::DeviceAuthorSign,
                 CustodyOperation::Documents,
                 CustodyOperation::PublishDeviceEntries,
                 CustodyOperation::UnassociatedKey,
@@ -53,6 +55,7 @@ pub fn app_declaration() -> ostiary::declaration::AppDeclaration {
                 NamePattern::prefix("reticulum-"),
                 NamePattern::exact("reticulum"),
                 NamePattern::exact("knot-reader"),
+                NamePattern::exact(knot_versions::SIGNING_LABEL),
                 #[cfg(feature = "authoring")]
                 NamePattern::exact(gemot_site::named::READER_LABEL),
             ],
@@ -286,6 +289,13 @@ mod tests {
         assert!(
             declaration.custody.epoch.is_empty(),
             "Turnstone asks for no epoch keys"
+        );
+        let signs = ostiary::declaration::CustodyOperation::DeviceAuthorSign;
+        assert!(declaration.custody.operations.contains(&signs));
+        assert!(
+            (declaration.custody.device_labels.iter())
+                .any(|label| label.matches(knot_versions::SIGNING_LABEL)),
+            "kept versions are signed with this machine's own key"
         );
         let named = |uses: &[ostiary::declaration::SaltUse], prefix: &str| {
             uses.iter()
