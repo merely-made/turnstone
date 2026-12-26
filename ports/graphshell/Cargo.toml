@@ -89,6 +89,9 @@ native = [
 ]
 webrtc-session = ["native", "webrtc-join", "webrtc-carrier/native", "graphshell-host/webrtc-session"]
 
+# Shows a Woodshed tune to admitted peers, from the computer that keeps it.
+tune-peer = ["webrtc-session", "applets", "dep:block-adapter", "block-adapter/guest"]
+
 distillery-chronicle-fixture = ["webrtc-session", "dep:distillery", "dep:mesh"]
 
 webrtc-browser = ["webrtc-join", "webrtc-carrier/browser"]

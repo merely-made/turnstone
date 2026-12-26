@@ -29,11 +29,7 @@ Copy-Item -LiteralPath (Join-Path $scriptRoot "resource-chunk.js") -Destination 
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.html") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.css") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "bridge.js") -Destination $destinationPath
-$graph = [IO.File]::ReadAllText((Join-Path $scriptRoot "graph.html"))
-if ($Browser -eq "firefox") {
-    $graph = $graph.Replace('<graphshell-view ', '<graphshell-view data-render-backend="webgl2" ')
-}
-[IO.File]::WriteAllText((Join-Path $destinationPath "graph.html"), $graph)
+Copy-Item -LiteralPath (Join-Path $scriptRoot "graph.html") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $scriptRoot "graph.css") -Destination (Join-Path $destinationPath "graph.css")
 Copy-Item -LiteralPath (Join-Path $webRoot "styles.css") -Destination $destinationPath
 foreach ($font in @("IBMPlexSans-Regular.ttf", "IBMPlexMono-Regular.ttf", "Newsreader-Regular.ttf", "NotoSansMath-Regular.ttf", "OFL-IBMPlex.txt", "OFL-Newsreader.txt", "OFL-NotoSansMath.txt")) {
@@ -45,6 +41,7 @@ foreach ($file in @("segmenter-southeast-asian.dict", "segmenter-chinese-japanes
   Copy-Item -LiteralPath (Join-Path (Join-Path $webRoot "dictionaries") $file) -Destination $dictionaries
 }
 Copy-Item -LiteralPath (Join-Path $webRoot "loader.js") -Destination $destinationPath
+Copy-Item -LiteralPath (Join-Path $webRoot "finished-frames.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "mount.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-profile.js") -Destination $destinationPath
 Copy-Item -LiteralPath (Join-Path $webRoot "extension-keep.js") -Destination $destinationPath

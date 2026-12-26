@@ -1,4 +1,7 @@
+import { showFinishedFrames } from "./finished-frames.js";
 import { defineElements, loadHostDataset } from "./mount.js";
+
+if (/\bFirefox\//.test(navigator.userAgent)) showFinishedFrames();
 
 if (new URLSearchParams(location.search).has("scenario")) Error.stackTraceLimit = 64;
 

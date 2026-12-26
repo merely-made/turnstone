@@ -94,7 +94,7 @@ impl ReadRoute {
 
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![if self.this_device {
-            "Read by this computer, straight from the site.".into()
+            "Read by Djinn on this computer, straight from the site.".into()
         } else {
             format!(
                 "Read through {}, run by {}. The gateway can see which pages you ask it for.",

@@ -32,6 +32,22 @@ function withFirst(list, gateway) {
   return [...lines.slice(0, at), gateway, ...lines.slice(at)].join("\n").trim() + "\n";
 }
 
+/** Says which Djinn this extension uses, where it is, and whether pages are read through it. */
+export async function describeDjinn(listed, reach = reachDevice) {
+  let name;
+  try {
+    name = await reach(AbortSignal.timeout(DEVICE_WAIT_MS));
+  } catch (error) {
+    return { running: false, text: `Not reached · ${error.message}.` };
+  }
+  return {
+    running: true,
+    text: `Djinn on this computer${name ? ` (${name})` : ""}: running. ${listed
+      ? "It is in the list below, so it reads pages for you in that order."
+      : "It is not in the list below, so it reads no pages for you."}`,
+  };
+}
+
 async function bundled() {
   return (await fetch("smolweb-services.toml")).text();
 }
@@ -43,6 +59,18 @@ export async function prepareSmolweb() {
   const text = node("#smolweb-services");
   const status = node("#smolweb-status");
   const device = node("#smolweb-device");
+  const djinn = node("#smolweb-djinn");
+  let asked = 0;
+  const lookForDjinn = async () => {
+    if (!panel.open) return;
+    const ask = ++asked;
+    djinn.textContent = "Looking for Djinn on this computer…";
+    const { running, text: found } = await describeDjinn(listsDevice(localStorage.getItem(SERVICES_KEY) ?? ""));
+    if (ask !== asked) return;
+    djinn.dataset.state = running ? "ready" : "failed";
+    djinn.textContent = found;
+  };
+  panel.addEventListener("toggle", lookForDjinn);
   const show = async () => {
     const own = localStorage.getItem(SERVICES_KEY);
     text.value = own ?? await bundled();
@@ -63,6 +91,7 @@ export async function prepareSmolweb() {
     text.value = list;
     device.disabled = listsDevice(list);
     status.textContent = saved;
+    lookForDjinn();
   };
   node("#smolweb-save").addEventListener("click", () => save(text.value, "Saved. The next read uses this list."));
   device.addEventListener("click", async () => {
@@ -114,6 +143,8 @@ export async function prepareSmolweb() {
     forgetPermissionsNotIn("");
     status.dataset.state = "ready";
     show();
+    lookForDjinn();
   });
   await show();
+  await lookForDjinn();
 }

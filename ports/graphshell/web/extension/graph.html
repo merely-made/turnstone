@@ -86,9 +86,11 @@
       <p>Browsers cannot open Gemini, Gopher or Micron pages themselves, so a gateway reads them for you. The gateway sees which pages
         you ask for. A search service sees what you search for. Neither is sent your graph or history. Type a
         <code>gemini://</code> or <code>gopher://</code> address, a NomadNet address such as
-        <code>node:/page/index.mu</code>, or a few words in the search bar to begin. Micron pages need a gateway or Mere service
+        <code>node:/page/index.mu</code>, or a few words in the search bar to begin. Micron pages need a gateway or a Djinn
         with a Reticulum connection.</p>
-      <p>If this computer runs the Mere service, it can read these pages itself, with no gateway in between.</p>
+      <p>If this computer runs Djinn, Mere's background service, it can read these pages itself, with no gateway in between.
+        A page's details say what read it: this computer, a friend's, or a gateway.</p>
+      <p id="smolweb-djinn" role="status"></p>
       <p>Signed clips open from the web link someone gave you, or from a <code>knot://</code> address. The link's own
         site is asked first, then each clip host listed below, and each one asked sees which clip you want. Every clip
         is checked here before it is shown.</p>
@@ -106,7 +108,7 @@
         <button id="smolweb-device" type="button">Read through this computer</button>
         <button id="smolweb-reset" type="button">Use the bundled list</button>
       </div>
-      <p>A friend who runs Mere's service can read Gemini pages for you. Save a request and send it to them. They answer
+      <p>A friend who runs Djinn can read Gemini pages for you. Save a request and send it to them. They answer
         with a permission file, which has an end date and which they can withdraw. Their computer sees which Gemini pages
         you open. The relay between you carries the pages but cannot read them.</p>
       <label for="friend-name">What your friend should call this browser</label>

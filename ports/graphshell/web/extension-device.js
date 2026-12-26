@@ -4,7 +4,7 @@ const HOST = "org.mere.graphshell";
 const CONNECT_SCHEMA = "mere.graphshell/browser-connect/v1";
 const SIGN_WAIT_MS = 30_000;
 const OWN_COMPUTERS_WAIT_MS = 40_000;
-const MISSING = "this computer's Mere service is not running or is not set up for this browser";
+const MISSING = "Djinn is not running on this computer, or is not set up for this browser";
 
 function encode(bytes) {
   let binary = "";
@@ -29,7 +29,7 @@ function joined(parts, size) {
 
 const browserApi = () => globalThis.browser ?? globalThis.chrome;
 
-/** Resolves once this computer has admitted this browser. */
+/** Resolves to this computer's name, or null from a Djinn too old to say, once it has admitted this browser. */
 export function reachDevice(signal, api = browserApi()) {
   return converse(null, 0, signal, api);
 }
@@ -106,7 +106,7 @@ function converse(question, maxBytes, signal, api, waitMs = 0) {
         case "connected":
           connected = true;
           if (question === null) {
-            end(resolve);
+            end(resolve, message.computer ?? null);
             return;
           }
           port.postMessage(question);

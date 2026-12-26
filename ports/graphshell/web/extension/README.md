@@ -29,6 +29,8 @@ Djinn uses the `org.mere.graphshell` native-messaging registration.
 | `qualify-signed-clips.mjs` | Headed Chrome and Firefox qualification of signed clips: the page in `../clip-page`, a damaged clip, a second host when the first is gone, a rival history, and a cold offline reopen. Takes a folder from `clip-page/build.sh` and the built `sign_test_clip` example |
 | `qualify-device-read.mjs` | Headed Chrome and Firefox qualification of this computer's part, with a test Djinn and test people: adding it, reading one public page (the script names the site), a refused private address, a restricted link for this person and one for someone else, words signed here and opened in Turnstone, and Djinn stopping. The words are put in place by the script, because it cannot press the page menu. Needs the native host registered, and built `turnstone`, `djinn` and `coop_fixture_custodian` |
 | `qualify-kept-elsewhere.mjs` | Headed Chrome and Firefox qualification of keeping an open clip on a paired computer, then opening its link from there in a second browser profile with its site gone. Needs the `mere-resident` library tests built in Graphshell, which hold the two paired test computers. |
+| `qualify-live-tune.mjs` | Headed Chrome and Firefox qualification of a Woodshed tune another computer owns: a change, an ask that came too late, disconnecting, reconnecting, and withdrawal. Start its owner first, `c4_webrtc_host --endpoint woodshed-tune`, built with `tune-peer` |
+| `qualify-idle-frames.mjs` | Pictures of an idle graph, checked for black areas |
 | `../extension-friend.js`, `../friend-reader/` | Gemini pages read through a friend's Djinn: this browser's key, the request file, the permission files friends send back, and the wasm that reaches them through a relay. The wasm loads only when it is used |
 | `smolweb-services.toml` | The gateways, clip hosts (`[[clip_hosts]]` with `name`, `operator` and `endpoint`) and searches the extension starts with; people can edit the list in the workspace |
 | `qualify-goal-surface.py` | Headed Chrome qualification of the goal surface and durable tag suggestions on a fixture profile, with a cold reopen and a follower view (reuses the hidden-writer harness) |
@@ -158,10 +160,12 @@ them.
 
 ## Drawing backend
 
-The Firefox package starts on WebGL2, because Firefox 162 left a WebGPU
-workspace black for seconds at a time on the Windows test machine (2026-12-22).
-Chromium chooses for itself. `graph.html?render_backend=webgpu` or
-`?render_backend=webgl2` overrides either one for that view. GPU physics needs
+Both packages use WebGPU where the browser offers it, and WebGL2 otherwise.
+Firefox 162 can show a WebGPU canvas before its drawing is done, which left
+black areas on the Windows test machine, so in Firefox `finished-frames.js`
+copies each frame to the canvas once it is finished.
+`graph.html?render_backend=webgpu` or `?render_backend=webgl2` chooses one for
+that view. `qualify-idle-frames.mjs` looks for black areas. GPU physics needs
 WebGPU.
 
 ## Identities

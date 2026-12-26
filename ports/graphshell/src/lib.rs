@@ -159,6 +159,8 @@ pub mod projection_save;
 pub mod transfer;
 #[cfg(feature = "web")]
 pub mod transfer_endpoint;
+#[cfg(feature = "tune-peer")]
+pub mod tune_peer;
 #[cfg(all(feature = "webrtc-browser", target_arch = "wasm32"))]
 pub mod webrtc_browser;
 

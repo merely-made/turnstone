@@ -11,7 +11,7 @@ if (!["chromium", "firefox"].includes(name) || !packagePath || !outPath) {
 const number = (key, fallback) => Number(process.env[`PACING_${key}`] ?? fallback);
 const LOAD = { resources: number("RESOURCES", 500), pairs: number("PAIRS", 1000),
   visits: number("VISITS", 10_000), batch: 1000, live_batch: 8, frames: number("FRAMES", 900),
-  activity: process.env.PACING_ACTIVITY ?? "full", page_links: 200, page_words: 4000 };
+  activity: process.env.PACING_ACTIVITY ?? "full", backend: process.env.PACING_BACKEND ?? "default", page_links: 200, page_words: 4000 };
 if (!["full", "pan"].includes(LOAD.activity)) throw new Error("PACING_ACTIVITY is full or pan");
 const PROFILE = name === "chromium" ? process.env.PACING_PROFILE : undefined;
 const TARGET = { hz: 60, interval_p95_refreshes: 1.1, interval_p99_refreshes: 2, missed_share: 0.01, input_p95_ms: 50 };
@@ -145,7 +145,7 @@ try {
   await browser.close(graph);
 
   const opened = Date.now();
-  graph = await browser.open(`${origin}/graph.html?scenario=pacing.scn`);
+  graph = await browser.open(`${origin}/graph.html?scenario=pacing.scn${LOAD.backend === "default" ? "" : `&render_backend=${LOAD.backend}`}`);
   await browser.activate(graph);
   if (PROFILE === "reopen") {
     const stop = await browser.profile(graph);

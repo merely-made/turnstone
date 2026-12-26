@@ -45,6 +45,13 @@ async function add(expected) {
   return status();
 }
 
+async function djinnLine(pattern) {
+  const line = () => browser.evaluate(graph, `document.querySelector("#smolweb-djinn").textContent`);
+  await until(`the Djinn line to match ${pattern}`, async () => pattern.test(await line()), 30_000)
+    .catch(async (error) => { throw new Error(`${error.message}; it said: ${await line()}`); });
+  return line();
+}
+
 /** Holds words as the page menu would, then signs them. Answers the clip's link and its file. */
 async function sign(words) {
   const picked = { id: randomUUID(), url: "https://garden.example/compost", title: "Compost", text: words };
@@ -82,10 +89,17 @@ try {
   receipt.version = await browser.version();
   graph = await openWorkspace(browser, packagePath);
   check(true, "without the service the button says why", await add("Not added"));
+  check(true, "the panel says Djinn was not reached", await djinnLine(/^Not reached · Djinn is not running/));
   await shot("01-not-running");
 
   const identity = await test.startIdentity("", { reticulum });
+  await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = false`);
+  await new Promise((done) => setTimeout(done, 300));
+  await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = true`);
+  check(true, "the panel says Djinn is running, and that it reads nothing yet",
+    await djinnLine(/^Djinn on this computer.*: running\. It is not in the list/));
   await add("This computer now reads");
+  check(true, "once added, the panel says it reads pages", await djinnLine(/running\. It is in the list below/));
   await shot("02-added");
   await browser.evaluate(graph, `document.querySelector("#smolweb-panel").open = false`);
 
@@ -93,7 +107,7 @@ try {
   await shows(browser, graph, words);
   await shot("03-read");
   await click(browser, graph, "Inspector");
-  await shows(browser, graph, "Read by this computer, straight from the site.");
+  await shows(browser, graph, "Read by Djinn on this computer, straight from the site.");
   check(true, "the page is read, and the inspector says this computer read it");
   await shot("04-inspector");
 
