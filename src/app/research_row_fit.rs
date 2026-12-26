@@ -12,7 +12,7 @@ pub(super) fn fit(app: &mut App, chrome: &crate::shell_services::ShellChromeConf
             chrome.omnibar.row_limit,
             &chrome.omnibar.placement,
             app.viewport.1 / chrome.layout_scale(0),
-            chrome.appearance.ui_zoom,
+            chrome.appearance.zoom(),
             extra,
         );
         if fitted >= capacity {

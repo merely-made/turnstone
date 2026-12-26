@@ -13,7 +13,7 @@ fn appearance(id: &str, mode: Mode) -> AppearanceConfig {
     .unwrap();
     AppearanceConfig {
         theme_mode: ThemeMode::from_setting(Some(&mode.as_key())),
-        document_palettes: Arc::new(DocumentPalettes::resolve(Some(&choice))),
+        document_palettes: Arc::new(DocumentPalettes::resolve(Some(&choice), false)),
         ..Default::default()
     }
 }

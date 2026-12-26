@@ -1031,6 +1031,7 @@ SPDX-License-Identifier: MPL-2.0
 - `src/settings_pane/scheduler_tests.rs`
 - `src/settings_pane/source_sync.rs`
 - `src/settings_pane/state.rs`
+- `src/settings_pane/system_tests.rs`
 - `src/settings_pane/tests.rs`
 - `src/settings_pane/view.rs`
 - `src/settings_provider/chords.rs`

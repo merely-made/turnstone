@@ -106,6 +106,16 @@ impl LiveSettingsHandle {
         self.0.borrow().snapshot.clone()
     }
 
+    /// Takes what the system says now, and tells whether that is new.
+    pub(crate) fn follow_system(&self, system: cambium::preferences::Preferences) -> bool {
+        let mut state = self.0.borrow_mut();
+        let is_new = state.snapshot.preferences.system != system;
+        if is_new {
+            state.snapshot = state.snapshot.clone().in_system(system);
+        }
+        is_new
+    }
+
     pub(crate) fn report_status(&self, status: Option<String>) {
         self.0.borrow_mut().notice = status;
     }
@@ -219,14 +229,13 @@ impl LiveSettingsHandle {
 
     pub(crate) fn publish_provider(&self, provider: &ApplicationSettingsProvider) {
         let mut state = self.0.borrow_mut();
-        let mut next = ChromeSettings::from_provider(provider);
+        let system = state.snapshot.preferences.system;
+        let mut next = ChromeSettings::from_provider(provider, system);
         if state.catalog_applied {
             next.theme_id = state.snapshot.theme_id.clone();
             next.theme_mode = state.snapshot.theme_mode.clone();
-            next.presentation = state.snapshot.presentation.clone();
+            next.theme = state.snapshot.theme.clone();
             next.document_palettes = state.snapshot.document_palettes.clone();
-            next.light_presentation = state.snapshot.light_presentation.clone();
-            next.typography = state.snapshot.typography.clone();
             next.interface_font_properties = state.snapshot.interface_font_properties.clone();
         }
         state.snapshot = next;
@@ -235,7 +244,8 @@ impl LiveSettingsHandle {
 
     pub(crate) fn apply_provider(&self, provider: &ApplicationSettingsProvider) {
         let mut state = self.0.borrow_mut();
-        state.snapshot = ChromeSettings::from_provider(provider);
+        let system = state.snapshot.preferences.system;
+        state.snapshot = ChromeSettings::from_provider(provider, system);
         state.catalog_applied = true;
     }
 }

@@ -322,6 +322,7 @@ pub use shell::Shell;
 pub enum ShellEvent {
     WindowCaption(winit::window::WindowId, cambium_rootstock::WindowCommand),
     ActorWake,
+    SystemPreferences,
     #[cfg(all(windows, feature = "scry"))]
     PageMediaReady,
     NativeFrameReady,

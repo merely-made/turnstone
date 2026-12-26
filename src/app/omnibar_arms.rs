@@ -50,7 +50,7 @@ impl App {
             chrome.omnibar.row_limit,
             &chrome.omnibar.placement,
             self.viewport.1 / chrome.layout_scale(0),
-            chrome.appearance.ui_zoom,
+            chrome.appearance.zoom(),
         );
         let context_rows = self.omnibar.context.as_ref().map(|_| chrome.omnibar.context_rows);
         let row_limit = context_rows.map_or(row_limit, |rows| row_limit.min(rows));
@@ -104,7 +104,7 @@ impl App {
             chrome.omnibar.row_limit,
             &chrome.omnibar.placement,
             self.viewport.1 / chrome.layout_scale(0),
-            chrome.appearance.ui_zoom,
+            chrome.appearance.zoom(),
             review_extra,
         );
         if fitted_limit < row_limit {

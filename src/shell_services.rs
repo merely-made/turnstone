@@ -75,7 +75,7 @@ pub struct AppearanceConfig {
     pub theme_presentation: Option<tabard::ThemePresentation>,
     pub theme_typography: tabard::Typography,
     pub interface_font_properties: String,
-    pub system_dark: bool,
+    pub preferences: cambium::preferences::AppPreferences,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

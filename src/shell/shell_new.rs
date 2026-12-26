@@ -552,6 +552,7 @@ impl Shell {
             caption_bridges: HashMap::new(),
             frame_resize_cursors: Default::default(),
             titlebar_clicks: HashMap::new(),
+            system_watch: None,
             surface_providers,
             redshank_docks,
             hovered_pane: None,

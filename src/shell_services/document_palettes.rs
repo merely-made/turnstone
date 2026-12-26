@@ -11,13 +11,13 @@ pub struct DocumentPalettes {
 impl DocumentPalettes {
     pub(crate) fn built_in() -> Arc<Self> {
         static DEFAULT: LazyLock<Arc<DocumentPalettes>> =
-            LazyLock::new(|| Arc::new(DocumentPalettes::resolve(None)));
+            LazyLock::new(|| Arc::new(DocumentPalettes::resolve(None, false)));
         DEFAULT.clone()
     }
 
-    pub(crate) fn resolve(choice: Option<&ResolvedThemeChoice>) -> Self {
+    pub(crate) fn resolve(choice: Option<&ResolvedThemeChoice>, high_contrast: bool) -> Self {
         let selected = choice.and_then(|c| c.resolved.theme_mode.as_ref());
-        let hc = selected.is_some_and(Mode::high_contrast);
+        let hc = high_contrast || selected.is_some_and(Mode::high_contrast);
         let palette = |mode: Mode| {
             let presentation = choice.and_then(|c| c.theme.presentation_for_mode(&mode).ok());
             presentation_palette(

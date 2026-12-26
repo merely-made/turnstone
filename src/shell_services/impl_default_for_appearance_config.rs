@@ -13,7 +13,7 @@ impl Default for AppearanceConfig {
             theme_presentation: None,
             theme_typography: Default::default(),
             interface_font_properties: String::new(),
-            system_dark: true,
+            preferences: Default::default(),
         }
     }
 }

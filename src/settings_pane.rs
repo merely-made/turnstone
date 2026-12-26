@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use cambium::preferences::{AppPreferences, Preferences};
 use cambium::{
     AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, Keyed, LifecycleEventSink, button,
     el, status_note,
@@ -26,9 +27,9 @@ pub struct ChromeSettings {
     reader_colors: pandect::ReaderColors,
     gpu_map: bool,
     document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
-    presentation: Option<tabard::ThemePresentation>,
-    light_presentation: Option<tabard::ThemePresentation>,
-    typography: tabard::Typography,
+    /// What was chosen, resolved for the preferences below.
+    theme: Option<std::sync::Arc<tabard::ResolvedThemeChoice>>,
+    preferences: AppPreferences,
     interface_font_properties: String,
     ui_zoom: f32,
     shellbar_edge: ShellbarEdge,
@@ -52,7 +53,18 @@ impl From<&ApplicationSettings> for ChromeSettings {
             registry: Default::default(),
             error: None,
         };
-        Self::from_catalog(settings, &catalog)
+        Self::from_catalog(settings, &catalog, Preferences::default())
+    }
+}
+
+fn document_palettes(
+    theme: Option<&tabard::ResolvedThemeChoice>,
+    look: tabard::SystemLook,
+) -> std::sync::Arc<crate::shell_services::DocumentPalettes> {
+    use crate::shell_services::DocumentPalettes;
+    match theme {
+        None if !look.high_contrast => DocumentPalettes::built_in(),
+        theme => DocumentPalettes::resolve(theme, look.high_contrast).into(),
     }
 }
 
@@ -60,25 +72,17 @@ impl ChromeSettings {
     fn from_catalog(
         settings: &ApplicationSettings,
         catalog: &crate::appearance::ThemeCatalog,
+        system: Preferences,
     ) -> Self {
         let theme = settings.theme.as_ref().map(crate::appearance::choice_of);
-        let resolve = |mode: Option<tabard::theme::registry::Mode>| {
-            let choice = theme.as_ref()?;
-            let choice = tabard::theme::choice::ThemeChoice {
-                theme_mode: mode.or_else(|| choice.theme_mode.clone()),
-                ..choice.clone()
-            };
-            catalog.resolve(&choice).ok()
+        let preferences = AppPreferences {
+            system,
+            ..Default::default()
         };
-        let system = theme
+        let look = crate::appearance::look(preferences);
+        let resolved = theme
             .as_ref()
-            .is_some_and(|choice| choice.theme_mode.is_none());
-        let (resolved, light) = if system {
-            use tabard::theme::registry::Mode;
-            (resolve(Some(Mode::Dark)), resolve(Some(Mode::Light)))
-        } else {
-            (resolve(None), None)
-        };
+            .and_then(|choice| catalog.resolve_in(choice, look).ok());
         Self {
             theme_id: theme
                 .as_ref()
@@ -88,10 +92,6 @@ impl ChromeSettings {
                 .as_ref()
                 .and_then(|theme| theme.theme_mode.as_ref())
                 .map(|mode| mode.as_key()),
-            typography: resolved
-                .as_ref()
-                .map(|r| r.theme.typography.clone())
-                .unwrap_or_default(),
             interface_font_properties: theme
                 .as_ref()
                 .map(|choice| catalog.interface_font_properties(&choice.fonts))
@@ -99,13 +99,9 @@ impl ChromeSettings {
             page_colors: settings.page_colors,
             reader_colors: settings.reader_colors,
             gpu_map: settings.gpu_map,
-            document_palettes: match &resolved {
-                Some(choice) => std::sync::Arc::new(
-                    crate::shell_services::DocumentPalettes::resolve(Some(choice))),
-                None => crate::shell_services::DocumentPalettes::built_in(),
-            },
-            presentation: resolved.map(|r| r.presentation),
-            light_presentation: light.map(|r| r.presentation),
+            document_palettes: document_palettes(resolved.as_ref(), look),
+            theme: resolved.map(Into::into),
+            preferences,
             ui_zoom: settings.ui_zoom,
             shellbar_edge: settings.shellbar_edge,
             shellbar_hidden: settings.shellbar_hidden,
@@ -126,8 +122,25 @@ impl ChromeSettings {
         }
     }
 
-    pub(crate) fn from_provider(provider: &ApplicationSettingsProvider) -> Self {
-        Self::from_catalog(provider.settings(), provider.catalog())
+    pub(crate) fn from_provider(
+        provider: &ApplicationSettingsProvider,
+        system: Preferences,
+    ) -> Self {
+        Self::from_catalog(provider.settings(), provider.catalog(), system)
+    }
+
+    /// The same settings where the system says this.
+    pub(crate) fn in_system(mut self, system: Preferences) -> Self {
+        self.preferences.system = system;
+        let look = crate::appearance::look(self.preferences);
+        if let Some(theme) = &self.theme {
+            match crate::appearance::resolve_again(theme, look) {
+                Ok(theme) => self.theme = Some(theme.into()),
+                Err(error) => tracing::warn!(%error, "the theme stays as it was"),
+            }
+        }
+        self.document_palettes = document_palettes(self.theme.as_deref(), look);
+        self
     }
 
     pub fn cascade_budget(&self) -> u32 {
@@ -183,11 +196,12 @@ impl ChromeSettings {
         chrome.appearance.reader_colors = self.reader_colors;
         chrome.appearance.gpu_map = self.gpu_map;
         chrome.appearance.document_palettes = self.document_palettes.clone();
-        chrome.appearance.theme_presentation = match &self.light_presentation {
-            Some(light) if !chrome.appearance.system_dark => Some(light.clone()),
-            _ => self.presentation.clone(),
-        };
-        chrome.appearance.theme_typography = self.typography.clone();
+        chrome.appearance.preferences = self.preferences;
+        let theme = self.theme.as_deref();
+        chrome.appearance.theme_presentation = theme.map(|theme| theme.presentation.clone());
+        chrome.appearance.theme_typography = theme
+            .map(|theme| theme.theme.typography.clone())
+            .unwrap_or_default();
         chrome.appearance.interface_font_properties = self.interface_font_properties.clone();
         use crate::ui::web_search::{ENTER_FROM_MAP, ENTER_FROM_PAGE};
         chrome.omnibar.enter_page = self.omnibar_enter_page.unwrap_or(ENTER_FROM_PAGE);
@@ -493,6 +507,10 @@ mod identity_tests;
 #[cfg(test)]
 #[path = "settings_pane/focus_tests.rs"]
 mod focus_tests;
+
+#[cfg(test)]
+#[path = "settings_pane/system_tests.rs"]
+mod system_tests;
 
 #[cfg(test)]
 #[path = "settings_pane/commands_tests.rs"]

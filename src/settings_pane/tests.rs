@@ -213,13 +213,13 @@ fn saved_same_identity_waits_for_explicit_apply_and_reopens_latest_definition() 
     assert_eq!(live.snapshot(), applied);
     pane.runner
         .update(|state| apply_value(state, "ui.zoom", SettingValue::Number(1.5)));
-    assert_eq!(live.snapshot().presentation, applied.presentation);
+    assert_eq!(live.snapshot().theme, applied.theme);
     assert_eq!(live.snapshot().ui_zoom(), 1.5);
     let reopened = ApplicationSettingsProvider::load(root.path())
         .unwrap()
         .with_theme_library(&library);
     let restarted = LiveSettingsHandle::from_provider(reopened);
-    assert_ne!(restarted.snapshot().presentation, applied.presentation);
+    assert_ne!(restarted.snapshot().theme, applied.theme);
     pane.runner
         .update(|state| apply_value(state, "theme.mode", SettingValue::Text("dark".into())));
     assert_eq!(live.snapshot(), restarted.snapshot());
@@ -301,7 +301,7 @@ fn stale_settings_panes_cannot_apply_saved_definition_or_overwrite_selected_them
             .update(|state| apply_value(state, "ui.zoom", SettingValue::Number(1.5)));
         assert_eq!(live.snapshot().theme_id, applied.theme_id);
         assert_eq!(live.snapshot().theme_mode, applied.theme_mode);
-        assert_eq!(live.snapshot().presentation, applied.presentation);
+        assert_eq!(live.snapshot().theme, applied.theme);
         assert_eq!(live.snapshot().ui_zoom(), 1.5);
         assert_eq!(
             ApplicationSettingsProvider::load(root.path())
@@ -314,8 +314,8 @@ fn stale_settings_panes_cannot_apply_saved_definition_or_overwrite_selected_them
             .runner
             .update(|state| apply_value(state, "theme.mode", SettingValue::Text("dark".into())));
         assert_ne!(
-            live.snapshot().presentation,
-            applied.presentation,
+            live.snapshot().theme,
+            applied.theme,
             "only explicit Apply adopts the saved definition"
         );
     }
@@ -565,32 +565,4 @@ fn mode_radio_keyboard_stays_in_its_group_and_enter_applies_only_after_tab() {
     assert!(pane.runner.focus().is_some());
     pane.blur();
     assert!(pane.runner.focus().is_none());
-}
-
-#[test]
-fn a_saved_system_theme_wears_the_os_preference() {
-    use tabard::theme::{choice::ThemeChoice, registry::THEME_ID_DEFAULT};
-    let settings = ApplicationSettings {
-        theme: Some(crate::appearance::stored_of(&ThemeChoice::new(
-            THEME_ID_DEFAULT,
-            None,
-        ))),
-        ..ApplicationSettings::default()
-    };
-    let snapshot = ChromeSettings::from(&settings);
-    let ground = |system_dark: bool| {
-        let mut chrome = ShellChromeConfig::default();
-        chrome.appearance.system_dark = system_dark;
-        snapshot.apply_to(&mut chrome);
-        let appearance = &chrome.appearance;
-        let bg = tabard::presentation_palette(
-            appearance.theme_presentation.as_ref().unwrap(),
-            &appearance.tabard_mode(),
-            THEME_ID_DEFAULT,
-        )
-        .palette
-        .bg;
-        u32::from(bg.r) + u32::from(bg.g) + u32::from(bg.b)
-    };
-    assert!(ground(false) > ground(true) + 300, "light OS, light ground");
 }

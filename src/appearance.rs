@@ -1,10 +1,11 @@
+use cambium::preferences::AppPreferences;
 use std::path::{Path, PathBuf};
-use tabard::ResolvedThemeChoice;
 use tabard::library::ThemeLibraryStore;
 use tabard::theme::{
     choice::ThemeChoice,
     registry::{Mode, THEME_ID_DEFAULT, ThemeRegistry},
 };
+use tabard::{ResolvedThemeChoice, SystemLook, Theme};
 
 pub(crate) fn choice_of(stored: &pandect::StoredTheme) -> ThemeChoice {
     let mut choice = ThemeChoice::new(
@@ -50,6 +51,40 @@ pub(crate) fn stored_of(choice: &ThemeChoice) -> pandect::StoredTheme {
     stored
 }
 
+/// What the preferences ask of a theme. It is dark where the system doesn't say.
+pub(crate) fn look(preferences: AppPreferences) -> SystemLook {
+    let mut look = tabard_workshop::system_look(preferences.now());
+    look.dark.get_or_insert(true);
+    look
+}
+
+/// The choice without its gaps: the default theme, and the system's light or dark.
+fn filled_in(choice: &ThemeChoice, look: SystemLook) -> ThemeChoice {
+    let mut choice = match choice.theme_id.is_empty() {
+        true => ThemeChoice::new(THEME_ID_DEFAULT, choice.theme_mode.clone()),
+        false => choice.clone(),
+    };
+    if choice.theme_mode.is_none() {
+        choice.theme_mode = look.dark.map(|dark| Mode::from_flags(dark, false));
+    }
+    choice
+}
+
+/// A theme that was resolved before, for a system that looks like this now.
+pub(crate) fn resolve_again(
+    resolved: &ResolvedThemeChoice,
+    look: SystemLook,
+) -> Result<ResolvedThemeChoice, String> {
+    let theme: Theme = resolved.theme.clone();
+    let requested = resolved.requested.clone();
+    let resolved = tabard::resolve_theme_in(theme, &filled_in(&requested, look), look);
+    let resolved = resolved.map_err(|error| error.to_string())?;
+    Ok(ResolvedThemeChoice {
+        requested,
+        ..resolved
+    })
+}
+
 #[derive(Clone, PartialEq)]
 pub(crate) struct ThemeCatalog {
     pub path: PathBuf,
@@ -86,12 +121,16 @@ impl ThemeCatalog {
     }
 
     pub fn resolve(&self, choice: &ThemeChoice) -> Result<ResolvedThemeChoice, String> {
-        let effective = if choice.theme_id.is_empty() {
-            ThemeChoice::new(THEME_ID_DEFAULT, choice.theme_mode.clone())
-        } else {
-            choice.clone()
-        };
-        let mut resolved = tabard::resolve_theme_choice(&self.registry, &effective)
+        self.resolve_in(choice, SystemLook::default())
+    }
+
+    pub fn resolve_in(
+        &self,
+        choice: &ThemeChoice,
+        look: SystemLook,
+    ) -> Result<ResolvedThemeChoice, String> {
+        let filled_in = filled_in(choice, look);
+        let mut resolved = tabard::resolve_theme_choice_in(&self.registry, &filled_in, look)
             .map_err(|error| error.to_string())?;
         resolved.requested = choice.clone();
         Ok(resolved)

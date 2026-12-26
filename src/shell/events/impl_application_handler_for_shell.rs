@@ -133,7 +133,7 @@ impl ApplicationHandler for Shell {
                 .expect("failed to create the turnstone window"),
         );
         self.publish_titlebar_insets(0, &window);
-        self.publish_system_theme(window.theme());
+        self.watch_system_preferences();
         self.a11y_adapter = Some(crate::shell::a11y_bridge::install(
             window.as_ref(),
             self.a11y_actions.clone(),
@@ -229,6 +229,7 @@ impl ApplicationHandler for Shell {
                 #[cfg(all(windows, feature = "scry"))]
                 crate::shell::ShellEvent::PageMediaReady => {},
                 crate::shell::ShellEvent::ActorWake => self.actor_wake_pending = true,
+                crate::shell::ShellEvent::SystemPreferences => self.follow_system_preferences(),
                 crate::shell::ShellEvent::NativeFrameReady => self.request_native_frame_redraws(),
                 crate::shell::ShellEvent::ResidentAddressAccepted(address) => {
                     self.act(Action::OpenAddress(address));
@@ -335,7 +336,7 @@ impl ApplicationHandler for Shell {
                 self.native_input_focus(0, focused);
                 self.refresh_a11y_tree();
             },
-            WindowEvent::ThemeChanged(theme) => self.publish_system_theme(Some(theme)),
+            WindowEvent::ThemeChanged(_) => self.follow_system_preferences(),
             WindowEvent::Occluded(false) => {
                 self.request_redraw();
             },

@@ -49,8 +49,8 @@ fn sliders_and_text_fields_can_be_seen() {
     assert!(!tracks.is_empty() && tracks.len() == thumbs.len());
     for (track, thumb) in tracks.into_iter().zip(thumbs) {
         let ((x, y, width, height), thumb) = (rect(track), rect(thumb));
-        assert!(width > 150.0 && height > 4.0, "{width} by {height}");
-        assert!(thumb.2 > height && thumb.3 > height);
+        assert!(width > 150.0 && height >= 24.0, "{width} by {height}");
+        assert!(thumb.2 > 8.0 && thumb.3 > 8.0);
         assert!((thumb.1 + thumb.3 / 2.0 - y - height / 2.0).abs() < 1.0);
         let middle = thumb.0 + thumb.2 / 2.0;
         assert!(middle >= x - 1.0 && middle <= x + width + 1.0);

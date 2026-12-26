@@ -95,10 +95,11 @@ fn default_providers_and_chords_are_registered_without_a_canvas() {
 
 #[test]
 fn system_follows_the_os_preference_and_chosen_modes_do_not() {
+    use cambium::preferences::Scheme;
     use tabard::theme::registry::Mode;
     let mut appearance = AppearanceConfig::default();
     assert_eq!(appearance.tabard_mode(), Mode::Dark, "dark until observed");
-    appearance.system_dark = false;
+    appearance.preferences.system.scheme = Some(Scheme::Light);
     assert_eq!(appearance.tabard_mode(), Mode::Light);
     appearance.theme_mode = ThemeMode::Dark;
     assert_eq!(appearance.tabard_mode(), Mode::Dark);

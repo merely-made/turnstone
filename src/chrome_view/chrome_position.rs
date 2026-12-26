@@ -34,7 +34,7 @@ impl PointerCard {
     ) -> Option<Self> {
         let context = omnibar.context.as_ref()?;
         let scale = chrome.layout_scale(0);
-        let (row, card) = crate::ui::ordinary_chrome_row_metrics(chrome.appearance.ui_zoom);
+        let (row, card) = crate::ui::ordinary_chrome_row_metrics(chrome.appearance.zoom());
         Some(Self {
             at: (context.at.0 / scale, context.at.1 / scale),
             width: chrome.omnibar.context_width as f32 * chrome.appearance.zoom(),

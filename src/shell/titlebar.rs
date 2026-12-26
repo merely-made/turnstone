@@ -90,17 +90,25 @@ impl Shell {
         window.request_redraw();
     }
 
-    pub(super) fn publish_system_theme(&mut self, theme: Option<winit::window::Theme>) {
-        let Some(theme) = theme else { return };
-        let dark = theme == winit::window::Theme::Dark;
-        let mut chrome = self.app.shell_chrome_config().clone();
-        if chrome.appearance.system_dark == dark {
-            return;
+    /// Light or dark, contrast, motion and text size, as the system says now.
+    pub(super) fn follow_system_preferences(&mut self) {
+        let system = cambium_winit::preferences::of_the_system();
+        if self.live_settings.follow_system(system) {
+            self.poll_live_settings();
+            self.request_redraw();
+            for lens in self.lens_windows.values() {
+                lens.window.request_redraw();
+            }
         }
-        chrome.appearance.system_dark = dark;
-        self.app.set_shell_chrome_config(chrome);
-        self.poll_live_settings();
-        self.request_redraw();
+    }
+
+    pub(super) fn watch_system_preferences(&mut self) {
+        let proxy = self.proxy.clone();
+        let notify = move || {
+            let _ = proxy.send_event(super::ShellEvent::SystemPreferences);
+        };
+        self.system_watch = Some(cambium_winit::preferences::watch(Arc::new(notify)));
+        self.follow_system_preferences();
     }
 
     pub(super) fn titlebar_event(
