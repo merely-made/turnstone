@@ -124,25 +124,12 @@ mod tests {
     use super::*;
 
     fn semantic(id: u64, children: &[u64]) -> inker::DocumentA11yNode {
+        let children = children.iter().copied();
         inker::DocumentA11yNode {
-            id: DocumentA11yNodeId::new(id),
-            parent: None,
-            children: children
-                .iter()
-                .copied()
-                .map(DocumentA11yNodeId::new)
-                .collect(),
-            role: DocumentA11yRole::Button,
+            children: children.map(DocumentA11yNodeId::new).collect(),
             name: Some(format!("Control {id}")),
-            description: None,
-            value: None,
-            numeric_value: None,
-            numeric_minimum: None,
-            numeric_maximum: None,
-            table: Default::default(),
-            bounds: None,
-            state: Default::default(),
             actions: vec![DocumentA11yAction::Click],
+            ..inker::DocumentA11yNode::new(DocumentA11yNodeId::new(id), DocumentA11yRole::Button)
         }
     }
 

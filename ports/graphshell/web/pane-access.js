@@ -1,7 +1,11 @@
 const region = '[data-cambium-mirror] [data-node][aria-label="Detached pane"]';
-const attributes = ["role", "aria-label", "aria-description", "aria-selected", "aria-checked",
-  "aria-expanded", "aria-disabled", "aria-pressed", "aria-level", "aria-valuenow",
-  "aria-valuetext", "aria-valuemin", "aria-valuemax", "aria-multiline", "tabindex"];
+// All that the mirror writes but the ids of other elements, which name nothing in the pane's page.
+const attributes = ["role", "lang", "tabindex", ...["label", "description", "roledescription",
+  "keyshortcuts", "level", "posinset", "setsize", "modal", "busy", "disabled", "selected",
+  "expanded", "current", "pressed", "checked", "multiselectable", "multiline", "placeholder",
+  "autocomplete", "readonly", "required", "invalid", "live", "atomic", "orientation", "haspopup",
+  "valuenow", "valuemin", "valuemax", "valuetext", "rowcount", "colcount", "rowindex", "colindex",
+  "rowspan", "colspan", "sort"].map(name => `aria-${name}`)];
 
 function project(element) {
   const attrs = Object.fromEntries(attributes

@@ -113,5 +113,6 @@ fn matches_node(selector: &taproot::Selector, node: &accesskit::Node) -> bool {
         accesskit::Role::PasswordInput => Some("passwordinput"),
         role => document_session_api::a11y::accesskit_role_token(role),
     };
-    selector.matches_semantics(role, node.label(), node.author_id())
+    let name = document_session_api::a11y::accesskit_name(node);
+    selector.matches_semantics(role, name, node.author_id())
 }

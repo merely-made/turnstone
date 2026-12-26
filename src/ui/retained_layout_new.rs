@@ -377,7 +377,9 @@ impl RetainedLayout {
         root: DomNodeId,
         focus: Option<DomNodeId>,
     ) -> Option<document_session_api::DocumentA11yProjection> {
-        use document_session_api::{DocumentA11yBounds, DocumentA11yProjection};
+        use document_session_api::{
+            DocumentA11yAction, DocumentA11yBounds, DocumentA11yProjection,
+        };
         let snapshot = self.snapshot.as_ref()?;
         let scoped = cambium_rootstock::WindowDom::new(dom, root);
         let projected =
@@ -404,6 +406,20 @@ impl RetainedLayout {
                     return;
                 };
                 let semantic = &mut nodes[index];
+                // Views mark what takes the focus. HTML alone only knows native controls.
+                let focuses = dom
+                    .attribute(
+                        node,
+                        &Namespace::default(),
+                        &LocalName::from(cambium::FOCUSABLE_ATTRIBUTE),
+                    )
+                    .is_some();
+                if focuses
+                    && !semantic.state.disabled
+                    && !semantic.actions.contains(&DocumentA11yAction::Focus)
+                {
+                    semantic.actions.push(DocumentA11yAction::Focus);
+                }
                 if semantic.role == document_session_api::DocumentA11yRole::TextField {
                     if let Some(value) = dom.attribute(
                         node,

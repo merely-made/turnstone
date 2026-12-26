@@ -112,3 +112,27 @@ fn retained_selector_prefers_the_accessible_name_and_its_painted_owner() {
         "a superseded DOM label cannot retarget the click"
     );
 }
+
+#[test]
+fn what_a_view_marks_for_the_keyboard_is_offered_the_focus() {
+    let mut dom = ScriptedDom::new();
+    let document = dom.document();
+    let mark = cambium::FOCUSABLE_ATTRIBUTE;
+    let html = format!(
+        "<div role='textbox' aria-label='Text' {mark}>a</div>\
+         <div role='textbox' aria-label='Off' aria-disabled='true' {mark}>b</div>\
+         <div role='textbox' aria-label='Plain'>c</div>"
+    );
+    dom.set_inner_html(document, &html);
+    let mut layout = RetainedLayout::new();
+    let _ = layout.scene(&mut dom, "", 200, 120);
+    let (tree, _) = layout.accessibility_tree(&dom, None).unwrap();
+    let offered: Vec<_> = tree
+        .nodes
+        .iter()
+        .filter(|(_, node)| node.role() == accesskit::Role::TextInput)
+        .map(|(_, node)| (node.label(), node.supports_action(accesskit::Action::Focus)))
+        .collect();
+    let expected = [("Text", true), ("Off", false), ("Plain", false)];
+    assert_eq!(offered, expected.map(|(name, takes)| (Some(name), takes)));
+}
