@@ -6,6 +6,7 @@ use pandect::NetworkSettings;
 
 use crate::filter_lists::{Choices, Listing, Lists};
 use crate::network::Reach;
+use crate::page_storage::{PageStore, Stored, size};
 
 const FOLDER: &str = "page-cache";
 const LISTS: &str = "filter-lists";
@@ -18,6 +19,7 @@ pub const MOST_MB: u32 = 2_000;
 pub struct Held {
     pub cookies: usize,
     pub cache: CacheUse,
+    pub stored: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,6 +42,10 @@ impl std::fmt::Display for Held {
             CacheUse::On { used_mb, limit_mb } => {
                 write!(f, "Page cache: {used_mb} MB of {limit_mb} MB used.")
             },
+        }?;
+        match self.stored {
+            0 => f.write_str(" Stored by pages: nothing."),
+            bytes => write!(f, " Stored by pages: {}.", size(bytes)),
         }
     }
 }
@@ -50,6 +56,9 @@ pub struct SiteData {
     stores: Stores,
     limit_mb: u32,
     reach: Reach,
+    pages: PageStore,
+    seen: Option<u64>,
+    stored: Arc<Vec<Stored>>,
     _watch: Option<NetworkWatch>,
 }
 
@@ -84,6 +93,9 @@ impl SiteData {
             stores,
             limit_mb,
             reach,
+            pages: PageStore::at(data_root),
+            seen: None,
+            stored: Arc::default(),
             _watch: watch,
         }
     }
@@ -102,6 +114,24 @@ impl SiteData {
 
     pub fn stores(&self) -> &Stores {
         &self.stores
+    }
+
+    pub fn page_store(&self) -> &PageStore {
+        &self.pages
+    }
+
+    pub fn stored(&mut self) -> &Arc<Vec<Stored>> {
+        let changes = self.pages.changes();
+        if self.seen != changes {
+            self.seen = changes;
+            self.stored = Arc::new(self.pages.list());
+        }
+        &self.stored
+    }
+
+    pub fn forget_site(&self, domain: &str) {
+        self.stores.forget_site(domain);
+        self.pages.forget_site(domain);
     }
 
     pub fn set_limit_mb(&mut self, limit_mb: u32) {
@@ -146,17 +176,20 @@ impl SiteData {
                     limit_mb: self.limit_mb,
                 },
             },
+            stored: self.stored.iter().map(Stored::bytes).sum(),
         }
     }
 
     pub fn clear(&self) {
         self.stores.clear();
+        self.pages.clear();
     }
 
     pub fn save(&self) {
         if let Some(Err(error)) = self.cache.as_ref().map(PageCache::save) {
             tracing::warn!(%error, "the page cache could not be saved");
         }
+        self.pages.save();
     }
 }
 
@@ -189,7 +222,7 @@ mod tests {
         assert!(
             data.held()
                 .to_string()
-                .ends_with("Page cache: 0 MB of 40 MB used.")
+                .ends_with("Page cache: 0 MB of 40 MB used. Stored by pages: nothing.")
         );
     }
 

@@ -118,6 +118,7 @@ impl App {
             focus: FocusTarget::Graph(crate::panes::PaneId(0)),
             link_preview: None,
             page_askers: Default::default(),
+            page_windows: Default::default(),
             zoom_follow: Default::default(),
             page_media_status: None,
             frisket,

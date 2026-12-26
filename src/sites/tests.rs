@@ -54,6 +54,44 @@ fn every_site_with_something_kept_is_listed_once() {
 }
 
 #[test]
+fn what_pages_store_is_listed_with_its_address_and_size() {
+    let stored = |origin: &str, inside: Option<&str>, items, databases| Stored {
+        origin: origin.into(),
+        inside: inside.map(str::to_owned),
+        items,
+        text: 10 * items as u64,
+        databases,
+    };
+    let kept = |shown: Option<&str>| Kept {
+        shown: shown.map(str::to_owned),
+        stored: Arc::new(vec![
+            stored("file://", None, 1, 0),
+            stored("https://ads.test", Some("https://example.test"), 1, 0),
+            stored("https://example.test", None, 3, 3 << 20),
+            stored("https://other.test:8080", None, 0, 2048),
+        ]),
+        ..Default::default()
+    };
+    let row = |origin: &str, facts: &str| (origin.to_owned(), facts.to_owned());
+    assert_eq!(
+        listed(&kept(None), vec![cookie("a", "example.test")]).sites,
+        [
+            row("https://ads.test", "10 bytes stored"),
+            row("https://example.test", "1 cookie · 3.0 MB stored"),
+            row("https://other.test:8080", "2.0 KB stored"),
+        ]
+    );
+    let record = listed(&kept(Some(SITE)), Vec::new()).record.unwrap();
+    assert_eq!(
+        record.stored,
+        [
+            "https://ads.test inside https://example.test · 1 item, 10 bytes",
+            "https://example.test · 3 items, 30 bytes · databases, 3.0 MB",
+        ]
+    );
+}
+
+#[test]
 fn a_record_shows_the_whole_domain_s_cookies_and_never_a_value() {
     let kept = Kept {
         shown: Some(SITE.into()),

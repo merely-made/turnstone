@@ -288,8 +288,8 @@ impl App {
             other => other,
         };
         let replaced = matches!(landing, Landing::Replace { .. });
-        let opener = match &landing {
-            Landing::Link { source, .. } => Some(*source),
+        let link = match &landing {
+            Landing::Link { source, new_surface } => Some((*source, *new_surface)),
             _ => None,
         };
         let Some(node) = self
@@ -314,10 +314,7 @@ impl App {
             effects.push(Effect::Redraw);
             return effects;
         };
-        if let Some(opener) = opener {
-            self.page_askers.opened(node, opener);
-        }
-        self.page_askers.note(node, &url, asker);
+        self.page_opened(node, &url, link, asker);
         self.link_preview = None;
         self.drop_file_notice();
         self.history.visit(url.clone());

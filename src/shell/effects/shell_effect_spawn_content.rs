@@ -356,6 +356,7 @@ impl Shell {
                     self.run_effects(effects);
                     return;
                 }
+                prepared.config.request.window = Some(self.app.page_windows.of(node));
                 let held_edition = peer_assets.is_some();
                 let engines = if let Some(assets) = peer_assets {
                     prepared.config.request.address = assets.document_url.clone();

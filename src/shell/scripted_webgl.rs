@@ -71,6 +71,7 @@ impl ScriptedWebGl {
         &self,
         engines: &mut SessionRegistry<Scene>,
         remote: RemoteFetcher,
+        store: crate::page_storage::PageStore,
         proxy: crate::shell::ShellEventProxy,
     ) {
         let wake = || {
@@ -88,7 +89,8 @@ impl ScriptedWebGl {
             }
             let device = device.clone();
             Ok(genet_scripted::ScriptedDocumentOptions {
-                webgl: Some(Box::new(move |w, h| device.host()?.create_handler(w, h))),
+                page_storage: store.storage().clone(),
+                webgl: Some(Box::new(move |request| device.host()?.create_handler(request))),
                 ..Default::default()
             })
         };

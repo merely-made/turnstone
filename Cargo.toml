@@ -132,6 +132,7 @@ genet-documents = { git = "https://github.com/merely-made/genet.git", branch = "
 genet-bole = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-vano = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
 genet-scripted = { git = "https://github.com/merely-made/genet.git", branch = "main", optional = true }
+genet-page-storage = { git = "https://github.com/merely-made/genet.git", branch = "main", features = ["redb"] }
 mere-lanes = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["netfetch", "smolweb", "retained-clips"] }
 nematic = { git = "https://github.com/merely-made/inker.git", branch = "main" }
 retinue = { git = "https://github.com/merely-made/retinue.git", branch = "main", optional = true }

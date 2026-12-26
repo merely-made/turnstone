@@ -211,6 +211,8 @@ impl Shell {
             #[cfg(feature = "scripted-webgl")]
             scripted_webgl.as_ref(),
             #[cfg(feature = "scripted-webgl")]
+            site_data.page_store().clone(),
+            #[cfg(feature = "scripted-webgl")]
             proxy.clone(),
         );
         smolweb_pack.register(&mut content_engines);

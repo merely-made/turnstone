@@ -143,6 +143,7 @@ pub struct App {
     pub focus: FocusTarget,
     pub link_preview: Option<String>,
     pub(crate) page_askers: crate::page_askers::PageAskers,
+    pub(crate) page_windows: crate::page_storage::PageWindows,
     pub(crate) zoom_follow: node_arms::ZoomFollow,
     pub(crate) page_media_status:
         Option<(uuid::Uuid, String, Option<crate::action::PageMediaCommand>)>,

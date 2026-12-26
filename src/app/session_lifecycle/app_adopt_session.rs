@@ -395,6 +395,7 @@ impl App {
         self.content = ContentStates::default();
         self.link_preview = None;
         self.page_askers = Default::default();
+        self.page_windows = Default::default();
         for (_, node) in self.graph_runtimes.graph().nodes() {
             if self.browser.get(node.id).is_some_and(|b| b.content_on) {
                 self.content.note_requested(node.id);

@@ -6,14 +6,14 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
         el::<_, SettingsState, ()>(
             "section",
             (
-                el::<_, SettingsState, ()>("div", "Cookies and page cache")
+                el::<_, SettingsState, ()>("div", "Website data")
                     .attr("class", "list-section-title"),
                 line(state.live_settings.site_data().to_string()),
-                note("Clearing them signs you out of websites. Pages in a system web view keep their own.".into()),
+                note("Clearing it signs you out of websites and empties what their pages stored. Pages in a system web view keep their own.".into()),
                 el::<_, SettingsState, ()>(
                     "div",
                     button(
-                        "Clear cookies and page cache",
+                        "Clear website data",
                         |state: &mut SettingsState, _: cambium::PointerClick| {
                             state
                                 .live_settings
@@ -26,7 +26,7 @@ pub(super) fn view(state: &SettingsState) -> SettingsView {
                 .attr("class", "pack-switch-row"),
             ),
         )
-        .attr("aria-label", "Cookies and page cache"),
+        .attr("aria-label", "Website data"),
     )
 }
 
@@ -51,11 +51,12 @@ mod tests {
                 used_mb: 48,
                 limit_mb: 320,
             },
+            stored: 1_536,
         };
         assert!(live.publish_site_data(held));
         assert!(!live.publish_site_data(held));
         pane.sync();
-        let text = "Cookies: 3. Page cache: 48 MB of 320 MB used.";
+        let text = "Cookies: 3. Page cache: 48 MB of 320 MB used. Stored by pages: 1.5 KB.";
         {
             let dom = pane.dom_ref();
             assert!(

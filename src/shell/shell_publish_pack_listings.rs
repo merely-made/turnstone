@@ -16,8 +16,8 @@ impl Shell {
         let mods_changed = mods.is_some_and(|l| self.live_settings.publish_mod_projects(l));
         let let_in_changed =
             self.live_settings.publish_let_in(crate::let_in::listing(&self.app));
-        let held_changed = self.live_settings.publish_site_data(self.site_data.held());
         let sites_changed = self.publish_sites();
+        let held_changed = self.live_settings.publish_site_data(self.site_data.held());
         let network_changed = self.publish_network();
         let pages_changed = held_changed || sites_changed || network_changed;
         if packs_changed || let_in_changed || mods_changed || kinds_changed || pages_changed {

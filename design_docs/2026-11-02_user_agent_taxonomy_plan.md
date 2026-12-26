@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-25):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
+**Status (2026-12-26):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too, with what pages store; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
 
 ## Rulings in force
 
@@ -183,14 +183,16 @@ Built for everything an engine reports or lets us change today (**Ruled:** D5, D
 - **The surface** is the section Sites in Settings (`src/settings_pane/site_controls.rs`): a list of the sites something is kept for, and one record at a time. `Action::Site` (`src/app/sites.rs`) opens and changes it, from the Connection report and the palette too. `src/sites.rs` gathers the list and the record from what the app and the shell hold.
 - **A map keeps** the engine, the zoom, the rule for new windows and the switch for filter lists. They are facets on the origin's fixed id (`web.origin_viewer`, `web.origin_zoom`, `web.origin_new_windows`, `web.origin_filtering` in `src/session/web_facets.rs`), so they go along when a session is shared (D20). A page's own engine and zoom come first. Changing a site's zoom, engine or filter lists reaches its open pages at once.
 - **The profile keeps** permissions (`src/web_policy/sites.rs`), cookies, the page cache, the list of HTTPS-only sites and the HTTP/3 offers. All but the permissions go by registrable domain, because cookies do. The record names the domain when it is wider than the site.
+- **What pages store** (`localStorage`, `sessionStorage` and databases of pages with scripts) lies in one file per profile, `page-storage` in the data folder (`src/page_storage.rs`), through Genet's [page storage](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-26_page_storage_plan.md). The file opens when the first page with scripts does, so a build without `scripted-webgl` has none. A tile keeps its `sessionStorage` while it stays open, and links and Back stay in it. The record shows items and size for each address, never the values.
 - **The origin node** (D5) is optional. "Put on the map" adds it: class `turnstone.site`, address `mere://site/<origin>`, and a page that lists the site's pages on that map. The settings need no node.
 - **Hosted engines** keep their own cookies. The shell asks each one through a page open in it (`src/shell/sites.rs`) and lists what it answers. One that has no open page, or can't list cookies, is named in the record. A cookie's value stays in the shell: the record holds names, domains, paths and dates.
-- **Forget this site** clears the map's settings, the permissions and saved sign-ins, and for the whole domain the cookies, cached pages, HTTPS-only entries and HTTP/3 offers. The site's pages stay.
+- **Forget this site** clears the map's settings, the permissions and saved sign-ins, and for the whole domain the cookies, cached pages, what its pages stored, HTTPS-only entries and HTTP/3 offers. The site's pages stay.
 
 Left:
 
 - Autoplay (O17) joins the record when an engine can follow it.
-- No engine reports what pages store by themselves, and the record says so. Genet has a host seam for it (`StorageProvider` in `genet/components/script-runtime-api/platform.rs`); Turnstone gives its engines none.
+- No web view reports what pages store in it, and the record says so.
+- A site that answers with `Clear-Site-Data: "storage"` doesn't empty what its pages stored yet.
 - A hosted engine's cached pages, storage and own permissions can't be cleared per site: Inker has no call for that (O13).
 - Forgetting a site leaves the settings other maps keep for it.
 
@@ -443,6 +445,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-26: O10 shows and clears what pages with scripts store, and it survives closing Turnstone. The build with `scripted-webgl` had been broken since Genet changed the call that makes a WebGL context; it compiles again.
 - 2026-12-25: O16 built for what Turnstone loads itself, with offline mode in the web views too.
 - 2026-12-25: O14 reaches Weld, Scry and Servo.
 - 2026-12-24: O14 built for the pages Turnstone fetches itself, with the switch per site in O10 and D1's warning page from the [release hardening plan](2026-12-10_release_hardening_plan.md). The hosted engines' own requests are left.

@@ -4,6 +4,7 @@ pub(super) fn content_engines_with_client_limits(
     limits: crate::client_limits::BrowserClientLimits,
     stores: &fetch::Stores,
     #[cfg(feature = "scripted-webgl")] scripted: Option<&super::scripted_webgl::ScriptedWebGl>,
+    #[cfg(feature = "scripted-webgl")] store: crate::page_storage::PageStore,
     #[cfg(feature = "scripted-webgl")] proxy: crate::shell::ShellEventProxy,
 ) -> SessionRegistry<Scene> {
     let remote = RemoteFetcher::new(limits.resources).with_smolweb_request_limits(
@@ -14,7 +15,7 @@ pub(super) fn content_engines_with_client_limits(
     #[cfg(feature = "scripted-webgl")]
     if let Some(scripted) = scripted {
         let remote = remote.with_context(stores.without_cookies().context());
-        scripted.register(&mut engines, remote, proxy);
+        scripted.register(&mut engines, remote, store, proxy);
     }
     engines
 }

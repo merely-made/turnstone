@@ -118,6 +118,7 @@ mod overmap;
 mod packed;
 mod page_askers;
 mod page_source;
+mod page_storage;
 mod page_text;
 pub mod pane_binding;
 mod peer_edition;

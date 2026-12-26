@@ -135,7 +135,7 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Reopen closed tile", Action::ReopenClosedReading),
         shared(Action::DeleteFocusedNode),
         ("Empty recycle bin", Action::EmptyRecycleBin),
-        ("Clear cookies and page cache", Action::ClearSiteData),
+        ("Clear website data", Action::ClearSiteData),
         (
             "Choose filter lists",
             Action::FilterLists(crate::filter_lists::Command::Show),

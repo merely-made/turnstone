@@ -210,7 +210,7 @@ impl Shell {
             },
             ProfileEdit::ForgetSite(origin) => {
                 let domain = crate::sites::domain_of(&origin);
-                self.site_data.stores().forget_site(&domain);
+                self.site_data.forget_site(&domain);
                 self.cookie_custody.flush();
                 self.hosted_cookies.ask(
                     &mut self.content_sessions,
@@ -267,6 +267,7 @@ impl Shell {
                 .map(|engine| (engine.id.clone(), self.hosted_cookies.answer(&engine.id)))
                 .collect(),
             cookies: fetch::cookie_changes(),
+            stored: self.site_data.stored().clone(),
             shown,
         };
         if self.sites.as_ref() == Some(&kept) {

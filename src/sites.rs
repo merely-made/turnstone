@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use inker::{PermissionDescriptor, PermissionState};
 use jiff::tz::TimeZone;
@@ -7,6 +8,7 @@ use url::Url;
 
 use crate::app::page_zoom_percent;
 use crate::content::engine_label;
+use crate::page_storage::{Stored, size};
 use crate::session::site_settings::{NewWindows, SiteSettings};
 use crate::session::web_facets::web_origin;
 
@@ -28,6 +30,7 @@ pub(crate) struct Kept {
     pub engines: Vec<(String, String)>,
     pub hosted: Vec<(String, Answer)>,
     pub cookies: u64,
+    pub stored: Arc<Vec<Stored>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -61,6 +64,7 @@ pub(crate) struct Record {
     pub permissions: Vec<(PermissionDescriptor, PermissionState)>,
     pub cookies: Vec<Cookie>,
     pub elsewhere: Vec<String>,
+    pub stored: Vec<String>,
 }
 
 impl Kept {
@@ -87,7 +91,14 @@ impl Kept {
 
     fn rows(&self, cookies: &BTreeMap<String, Vec<CookieRecord>>) -> Vec<(String, String)> {
         let answered = self.permissions.iter().map(|(origin, _, _)| origin);
-        let mut origins: BTreeSet<String> = self.settings.keys().chain(answered).cloned().collect();
+        let mut stored = BTreeMap::<_, u64>::new();
+        for held in self.stored.iter() {
+            if let Some(origin) = web_origin(&held.origin) {
+                *stored.entry(origin).or_default() += held.bytes();
+            }
+        }
+        let held = self.settings.keys().chain(answered).chain(stored.keys());
+        let mut origins: BTreeSet<String> = held.cloned().collect();
         let named: BTreeSet<String> = origins.iter().map(|origin| domain_of(origin)).collect();
         let others = cookies.keys().filter(|domain| !named.contains(*domain));
         origins.extend(others.map(|domain| format!("https://{domain}")));
@@ -112,6 +123,8 @@ impl Kept {
                 facts.extend(counted(answers.count(), "permission"));
                 let held = cookies.get(&domain_of(&origin)).map_or(0, Vec::len);
                 facts.extend(counted(held, "cookie"));
+                let stored = stored.get(&origin);
+                facts.extend(stored.map(|&bytes| format!("{} stored", size(bytes))));
                 (origin, facts.join(" · "))
             })
             .collect();
@@ -171,8 +184,10 @@ impl Kept {
                 },
             });
         }
+        let stored = self.stored.iter().filter(|held| held.belongs_to(&domain));
         Record {
             origin: origin.to_owned(),
+            stored: stored.map(ToString::to_string).collect(),
             domain,
             on_map: self.on_map,
             settings: self.settings.get(origin).cloned().unwrap_or_default(),

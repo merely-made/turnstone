@@ -110,8 +110,8 @@ card that cannot draw the map this way uses the other way by itself.
 **Page cache size in MB** is how much Turnstone keeps on disk of the web pages you
 visit, so a second visit is quicker and loads less. It starts at 320. Set it to 0 to
 turn the cache off and empty it. What one site loaded is never used for another site.
-**Clear cookies and page cache** empties both, and signs you out of websites. Pages in
-a system web view keep their own cookies and cache. **Reload** always asks the site
+**Clear website data** empties it, removes all cookies and what pages stored, and signs you
+out of websites. Pages in a system web view keep their own. **Reload** always asks the site
 again; Back and Forward show the kept copy when there is one.
 
 **Sites** shows what Turnstone keeps for a website and how its pages open. Pick a site
@@ -124,11 +124,28 @@ same place for the page you are on, and so does the command list. There you can 
 - whether filter lists check its pages. Dangerous sites are stopped all the same.
 - which of its cookies stay. Each has a button to remove it.
 
+It also lists what the site's pages stored by themselves, with addresses and sizes.
+
 **Forget this site** clears all of that and the page copies kept for it, and signs you out
 there. Its pages stay on the Map. **Put on the map** gives the site a page of its own that
 lists its pages on that map. Engine, zoom, new windows and filter lists belong to the map
 you set them on. Permissions and cookies count everywhere, and cookies are shared by a
 whole domain.
+
+## What pages store
+
+Pages with scripts can keep things on your computer by themselves (localStorage and
+IndexedDB). For pages in the engines built into Turnstone:
+
+- each address sees only what it stored itself. A frame from another site gets a separate
+  place for every site that shows it.
+- an address may keep about 10 MB in localStorage and 2 GB in databases.
+- it stays when you close Turnstone, in the folder `page-storage` beside your cookies.
+- what a page keeps for its tile only (sessionStorage) stays while you follow links and go
+  back in that tile. A new tile starts empty, and closing Turnstone ends it.
+
+**Forget this site** and **Clear website data** remove it, also from pages that are open.
+Web views keep what their pages store to themselves.
 
 ## Filter lists
 

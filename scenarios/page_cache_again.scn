@@ -25,7 +25,7 @@ assert snap browser-current ~ Kept page
 act id:pane:settings
 settle 40
 capture page_cache_settings
-act Clear cookies and page cache
+act Clear website data
 settle 20
 assert event site-data-cleared
 capture page_cache_cleared

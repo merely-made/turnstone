@@ -65,6 +65,7 @@ fn record() -> Record {
             about: "sid · example.test".into(),
         }],
         elsewhere: vec!["Weld keeps its own cookies.".into()],
+        stored: vec!["https://example.test · 3 items, 30 bytes".into()],
     }
 }
 
@@ -160,7 +161,10 @@ fn every_part_of_a_record_can_be_changed_there() {
     ] {
         assert_eq!(bench.press(name), [Action::Site(command)], "{name}");
     }
-    assert!(bench.text().contains("Weld keeps its own cookies."));
+    let text = bench.text();
+    assert!(text.contains("Weld keeps its own cookies."));
+    assert!(text.contains("https://example.test · 3 items, 30 bytes"));
+    assert!(!text.contains("Nothing in the engines"));
 }
 
 #[test]

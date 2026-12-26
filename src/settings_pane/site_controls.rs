@@ -155,8 +155,15 @@ fn record(site: &Record, first_cookie: usize) -> Vec<SettingsView> {
         |state: &mut SettingsState, start| state.first_cookie = start,
     ));
     rows.extend(site.elsewhere.iter().cloned().map(note));
+    rows.push(Box::new(
+        el::<_, SettingsState, ()>("div", "Stored by its pages").attr("class", "setting-label"),
+    ));
+    if site.stored.is_empty() {
+        rows.push(note("Nothing in the engines built into Turnstone".into()));
+    }
+    rows.extend(site.stored.iter().cloned().map(note));
     rows.push(note(
-        "No engine reports yet what pages store by themselves (localStorage, IndexedDB).".into(),
+        "Web views don't tell Turnstone what pages store in them (localStorage, IndexedDB).".into(),
     ));
     let place = match site.on_map {
         true => "Show on the map",

@@ -43,6 +43,22 @@ impl PageAskers {
 }
 
 impl crate::app::App {
+    pub(crate) fn page_opened(
+        &mut self,
+        node: Uuid,
+        url: &str,
+        link: Option<(Uuid, bool)>,
+        asker: Asker,
+    ) {
+        if let Some((source, new_surface)) = link {
+            self.page_askers.opened(node, source);
+            if !new_surface {
+                self.page_windows.follow(source, node);
+            }
+        }
+        self.page_askers.note(node, url, asker);
+    }
+
     pub(crate) fn asker_in(&self, node: Uuid, told: Option<Asker>) -> Asker {
         told.filter(|asker| !asker.origin.is_empty())
             .unwrap_or_else(|| {
