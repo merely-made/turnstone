@@ -5,12 +5,14 @@ pub(super) struct Pointer {
     at: Option<(f32, f32)>,
     over: Option<DomNodeId>,
     focused: Option<DomNodeId>,
+    focus_shows: bool,
     settled: Option<Settled>,
 }
 
 struct Settled {
     at: Option<(f32, f32)>,
     focused: Option<DomNodeId>,
+    focus_shows: bool,
     viewport_scroll: (f32, f32),
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
 }
@@ -24,8 +26,14 @@ impl Pointer {
         self.at.is_none() && self.over.is_none()
     }
 
-    pub(super) fn focus(&mut self, node: Option<DomNodeId>) {
+    pub(super) fn focus(&mut self, node: Option<DomNodeId>, shows: bool) {
         self.focused = node;
+        self.focus_shows = shows;
+    }
+
+    #[cfg(test)]
+    pub(super) fn ringed(&self) -> Option<DomNodeId> {
+        self.focused.filter(|_| self.focus_shows)
     }
 
     pub(super) fn over(&self) -> Option<DomNodeId> {
@@ -48,6 +56,7 @@ impl Pointer {
         if self.settled.as_ref().is_some_and(|settled| {
             settled.at == self.at
                 && settled.focused == self.focused
+                && settled.focus_shows == self.focus_shows
                 && settled.viewport_scroll == viewport_scroll
                 && settled.element_scroll == *element_scroll
         }) {
@@ -67,13 +76,14 @@ impl Pointer {
         self.settled = Some(Settled {
             at: self.at,
             focused: self.focused,
+            focus_shows: self.focus_shows,
             viewport_scroll,
             element_scroll: element_scroll.clone(),
         });
-        // The ring around what has the focus is Turnstone's own (`focus_ring.rs`).
         let interaction = cambium_rootstock::Interaction {
             hovered: self.over,
             focused: self.focused,
+            focus_shows: self.focus_shows,
             ..Default::default()
         };
         snapshot.interact(dom, interaction)
@@ -91,8 +101,13 @@ impl RetainedLayout {
         }
     }
 
-    pub(crate) fn set_focused(&mut self, node: Option<DomNodeId>) {
-        self.pointer.focus(node);
+    pub(crate) fn set_focused(&mut self, node: Option<DomNodeId>, shows: bool) {
+        self.pointer.focus(node, shows);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn focus_ring(&self) -> Option<DomNodeId> {
+        self.pointer.ringed()
     }
 
     pub(super) fn follow_pointer(&mut self, view: &cambium_rootstock::WindowDom<'_>) -> bool {
@@ -120,8 +135,13 @@ impl RetainedSubtreeLayout {
         self.pointer.is_away()
     }
 
-    pub(crate) fn set_focused(&mut self, node: Option<DomNodeId>) {
-        self.pointer.focus(node);
+    pub(crate) fn set_focused(&mut self, node: Option<DomNodeId>, shows: bool) {
+        self.pointer.focus(node, shows);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn focus_ring(&self) -> Option<DomNodeId> {
+        self.pointer.ringed()
     }
 
     pub(crate) fn point_at(

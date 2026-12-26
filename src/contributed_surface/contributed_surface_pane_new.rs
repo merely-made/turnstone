@@ -18,8 +18,9 @@ impl ContributedSurfacePane {
             rendered_leaves: sprigging::RenderedLeaves::new(),
             scroll: PaneScroll::new(),
             stylesheet: format!(
-                "{} {} {}",
+                "{} {} {} {}",
                 crate::ui::CAMBIUM_SHEET,
+                crate::ui::FOCUS_CSS,
                 UNAVAILABLE_SURFACE_CSS,
                 stylesheet.into()
             ),
@@ -140,7 +141,7 @@ impl ContributedSurfacePane {
         let scale_factor = crate::ui::clean_scale(scale_factor);
         self.viewport = (width, height, scale_factor);
         self.sync_viewport();
-        self.layout.set_focus_ring(self.focused_leaf());
+        self.layout.set_focused(self.focused_leaf(), true);
         let dom = self.session.dom();
         let mut dom = dom.borrow_mut();
         self.layout.scene_scrolled_with_leaves(

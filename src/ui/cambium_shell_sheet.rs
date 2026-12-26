@@ -12,7 +12,12 @@ pub(crate) fn cambium_pane_sheet() -> &'static str {
 }
 
 pub(crate) fn cambium_shell_sheet() -> &'static str {
-    static SHEET: std::sync::LazyLock<String> =
-        std::sync::LazyLock::new(|| format!("{}\n{}", cambium_pane_sheet(), cambium::SHELL_CSS));
+    static SHEET: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        format!(
+            "{}\n{}\n{FOCUS_CSS}",
+            cambium_pane_sheet(),
+            cambium::SHELL_CSS
+        )
+    });
     &SHEET
 }

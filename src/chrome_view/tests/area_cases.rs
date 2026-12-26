@@ -82,6 +82,7 @@ fn read_at(
 }
 
 fn ringed(chrome: &mut ChromeSurfaces) -> Option<NodeId> {
+    chrome.show_focus(true);
     chrome.scene(0, SIZE.0, SIZE.1);
     chrome.layouts[0].focus_ring()
 }

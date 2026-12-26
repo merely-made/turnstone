@@ -47,7 +47,6 @@ pub struct RetainedLayout {
     native_sources: HashMap<u64, Vec<PaintCmd>>,
     native_paint: Option<NativePaintMemo>,
     focus_highlight: Option<DomNodeId>,
-    focus_ring: Option<DomNodeId>,
     inline_scroll_root: Option<DomNodeId>,
     inline_bar: Option<DomNodeId>,
     root: Option<DomNodeId>,
@@ -100,7 +99,6 @@ pub struct RetainedSubtreeLayout {
     #[cfg(test)]
     starts: u32,
     element_scroll: HashMap<DomNodeId, (f32, f32)>,
-    focus_ring: Option<DomNodeId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +109,7 @@ pub(crate) enum ElementScroll {
 }
 
 pub use crate::panes::CAMBIUM_SHEET;
+pub(crate) const FOCUS_CSS: &str = include_str!("ui/focus.css");
 
 pub const SEAM_CLEAR: wgpu::Color = wgpu::Color {
     r: 0.0343,
@@ -169,8 +168,6 @@ pub(crate) use visible_row_limit_with_extra_height::visible_row_limit_with_extra
 mod impl_std_fmt_debug_for_micron;
 #[path = "ui/impl_std_fmt_debug_for_omnibar.rs"]
 mod impl_std_fmt_debug_for_omnibar;
-#[path = "ui/focus_ring.rs"]
-mod focus_ring;
 #[path = "ui/omnibar_state_selection.rs"]
 mod omnibar_state_selection;
 #[path = "ui/field_holds_lines.rs"]
@@ -256,7 +253,7 @@ mod intersect_rect;
 use intersect_rect::intersect_rect;
 #[path = "ui/snapshot_visible_rect.rs"]
 mod snapshot_visible_rect;
-use snapshot_visible_rect::{clipped_view, snapshot_visible_rect};
+use snapshot_visible_rect::snapshot_visible_rect;
 #[path = "ui/snapshot_hit_test.rs"]
 mod snapshot_hit_test;
 use snapshot_hit_test::snapshot_hit_test;

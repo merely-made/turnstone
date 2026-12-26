@@ -263,12 +263,14 @@ soon put the focus on a control below the edge, and nothing on screen moved.
 A ring shows which control has the focus, once a key or a screen reader put it
 there. A press takes the ring away.
 
-- `src/ui/focus_ring.rs` draws it 3 pixels outside the control, in the control's own
-  text colour, and keeps it inside whatever scrolls the control.
+- The style sheets draw it. `src/ui/focus.css` stands at the end of every sheet of the
+  interface and gives `:focus-visible` an outline of 2 pixels in the control's own text
+  colour, inside the control's edge, so that whatever scrolls or clips the control never
+  cuts it off.
+- `:focus-visible` matches while `Shell::focus_from_keys` is set. The toolbar, the rail
+  and the connection card follow the same rule.
 - The Roster marks its focused row itself, so it gets no ring.
 - Panes in a blueprint space draw their own scenes and have no ring yet.
-- Livery has no `:focus-visible` or `outline` on its main. When it does, Cambium's
-  own focus rules can take over from this.
 
 `src/settings_pane/focus_tests.rs` covers a pane with its own window and one that is
 laid out inside the shared window document. On T-PC a scripted run pressed Tab 48

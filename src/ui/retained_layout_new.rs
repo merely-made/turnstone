@@ -7,7 +7,6 @@ impl RetainedLayout {
             native_sources: HashMap::new(),
             native_paint: None,
             focus_highlight: None,
-            focus_ring: None,
             inline_scroll_root: None,
             inline_bar: None,
             root: None,

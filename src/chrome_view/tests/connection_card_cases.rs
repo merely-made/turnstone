@@ -91,6 +91,7 @@ fn the_answer_can_be_read_and_closed_by_keyboard_alone() {
 
 /// The control the painted chrome rings.
 fn ringed(chrome: &mut ChromeSurfaces) -> Option<genet_scripted_dom::NodeId> {
+    chrome.show_focus(true);
     chrome.scene(0, SIZE.0, SIZE.1);
     chrome.layouts[0].focus_ring()
 }

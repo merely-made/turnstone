@@ -117,7 +117,6 @@ impl RetainedSubtreeLayout {
             #[cfg(test)]
             starts: 0,
             element_scroll: HashMap::new(),
-            focus_ring: None,
         }
     }
 
@@ -291,7 +290,6 @@ impl RetainedSubtreeLayout {
                 plist.push_host_commands_at(paint_list_api::LayoutPoint::new(x, y), &clipped);
             }
         }
-        self.draw_focus_ring(&view, &mut plist);
         composite(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 

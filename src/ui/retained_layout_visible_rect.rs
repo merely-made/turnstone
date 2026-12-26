@@ -189,7 +189,6 @@ impl RetainedLayout {
         );
         plist.splice_host_leaf_slots(|key| self.inline_leaves.get(&key).cloned(), |_| None);
         self.splice_text_paint(&scoped, &mut plist);
-        self.draw_focus_ring(&scoped, &mut plist);
         composite_resources(DeviceIntSize::new(lw as i32, lh as i32), &plist)
     }
 
@@ -400,7 +399,6 @@ impl RetainedLayout {
             scroll.bar_extent(snapshot.content_extent(), (lw, lh), self.viewport_scroll);
         append_scrollbars(&mut plist, extent, (lw, lh), offset, scroll.alpha());
         self.splice_text_paint(&scoped, &mut plist);
-        self.draw_focus_ring(&scoped, &mut plist);
         composite(viewport, &plist)
     }
 

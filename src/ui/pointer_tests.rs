@@ -12,6 +12,7 @@ const SHEET: &str = "
     #floor { position:absolute; left:0; top:80px; width:200px; height:40px; }
     #under:hover, .row:hover { color:rgb(1, 2, 3); }
     .row:focus { color:rgb(4, 5, 6); }
+    .row:focus-visible { outline:2px solid; }
     #floor:hover { height:10px; }
 ";
 const POINTED: &str = "rgb(1, 2, 3)";
@@ -121,19 +122,17 @@ fn a_pointer_outside_the_pane_finds_nothing() {
 }
 
 #[test]
-fn the_focus_ring_is_drawn_only_around_a_control_in_view() {
+fn the_focus_ring_is_drawn_only_for_a_focus_that_shows() {
     let mut page = Page::new();
     let bare = page.ops();
-    let three = page.node("three");
-    page.layout.set_focus_ring(Some(page.node("one")));
+    let one = page.node("one");
+    page.layout.set_focused(Some(one), true);
     assert!(page.ops() > bare);
-    page.layout.set_focus_ring(Some(three));
+    page.layout.set_focused(Some(one), false);
     assert_eq!(page.ops(), bare);
-    page.layout
-        .element_scroll
-        .insert(page.node("scroller"), (0.0, 50.0));
+    page.layout.set_focused(Some(one), true);
     assert!(page.ops() > bare);
-    page.layout.set_focus_ring(None);
+    page.layout.set_focused(None, true);
     assert_eq!(page.ops(), bare);
     assert_eq!(page.layout.rebuilds(), 1);
 }
@@ -191,11 +190,11 @@ fn the_row_after_a_removed_one_takes_the_hover() {
 #[test]
 fn only_the_focused_row_takes_its_focus_style() {
     let mut page = Page::new();
-    page.layout.set_focused(Some(page.node("two")));
+    page.layout.set_focused(Some(page.node("two")), false);
     page.ops();
     assert_eq!(page.color("two"), FOCUSED);
     assert_ne!(page.color("one"), FOCUSED);
-    page.layout.set_focused(None);
+    page.layout.set_focused(None, false);
     page.ops();
     assert_ne!(page.color("two"), FOCUSED);
 }

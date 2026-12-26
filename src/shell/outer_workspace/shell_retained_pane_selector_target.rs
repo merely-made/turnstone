@@ -307,11 +307,10 @@ impl Shell {
             .and_then(|pane| self.renderers.roster.get(&pane))
             .and_then(|grid| grid.focus_highlight());
         let highlight = area.holder(row, None);
-        let ring = focused.filter(|_| self.focus_from_keys && highlight.is_none());
+        let shows = self.focus_from_keys && highlight.is_none();
         let mut layout = frame.layout.borrow_mut();
         layout.set_focus_highlight(highlight);
-        layout.set_focus_ring(ring);
-        layout.set_focused(focused);
+        layout.set_focused(focused, shows);
         drop(layout);
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
         tracing::debug!(target: "turnstone::shell::render", slot,

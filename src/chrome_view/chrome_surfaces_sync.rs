@@ -496,8 +496,7 @@ impl ChromeSurfaces {
             return netrender::Scene::new(w, h);
         };
         layout.set_scale(scale);
-        layout.set_focus_ring(ring);
-        layout.set_focused(focused);
+        layout.set_focused(focused, ring.is_some() && ring == focused);
         layout.scene_with_leaves(
             &dom,
             root,

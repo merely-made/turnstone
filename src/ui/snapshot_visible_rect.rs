@@ -30,7 +30,7 @@ where
     intersect_rect(rect, view)
 }
 
-pub(super) fn clipped_view<D>(
+fn clipped_view<D>(
     dom: &D,
     snapshot: &LiverySnapshot,
     node: DomNodeId,

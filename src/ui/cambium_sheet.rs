@@ -20,5 +20,8 @@ pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig
         .radio {{ font-size: {z13:.2}px; }} \
         .toggle {{ font-size: {z13:.2}px; }}"
     );
-    themed_sheet(appearance, format!("{sheet}\n{}", cambium::SHELL_CSS))
+    themed_sheet(
+        appearance,
+        format!("{sheet}\n{}\n{FOCUS_CSS}", cambium::SHELL_CSS),
+    )
 }
