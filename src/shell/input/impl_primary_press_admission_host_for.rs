@@ -17,11 +17,22 @@ impl PrimaryPressAdmissionHost for Shell {
     fn pointer_press_action(&mut self, action: Action) {
         self.act(action);
     }
-    fn pointer_context_link(&mut self, hit: crate::surface::HitResult) -> Option<String> {
+    fn pointer_context_link(
+        &mut self,
+        hit: crate::surface::HitResult,
+    ) -> Option<crate::page_askers::ContentLink> {
         let crate::surface::SurfaceKind::Content(node) = hit.kind else {
             return None;
         };
-        self.document_link_at(node, hit.id, hit.local).flatten()
+        let url = self.document_link_at(node, hit.id, hit.local).flatten()?;
+        let asker = self
+            .document_at(hit.id, hit.local)
+            .and_then(|(page, (x, y))| page.session().link_asker_at(x, y));
+        Some(crate::page_askers::ContentLink {
+            source: node,
+            url,
+            asker: self.app.asker_in(node, asker),
+        })
     }
 
     fn pointer_omnibar_open(&self) -> bool {

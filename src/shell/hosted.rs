@@ -1,4 +1,5 @@
 use super::content_pool::{ContentKey, NodeDocuments};
+use crate::page_askers::ContentLink;
 use crate::surface::{FocusTarget, Rect, SurfaceId};
 use inker::{SurfaceError, SurfaceImeEvent};
 use uuid::Uuid;
@@ -277,7 +278,11 @@ impl super::Shell {
         {
             return;
         }
-        let link = url.filter(|url| web_link(url)).map(|url| (owner, url));
+        let link = url.filter(|url| web_link(url)).map(|url| ContentLink {
+            source: owner,
+            url,
+            asker: self.app.asker_in(owner, None),
+        });
         if point.is_none() && link.is_none() {
             return;
         }

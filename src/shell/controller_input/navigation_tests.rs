@@ -1,5 +1,20 @@
 use super::*;
 
+fn go(
+    app: &mut crate::app::App,
+    source: uuid::Uuid,
+    from_knot: bool,
+    url: String,
+    cause: pelt_core::PeltNavigationCause,
+) -> Option<Action> {
+    let link = ContentLink {
+        source,
+        url,
+        asker: Default::default(),
+    };
+    content_navigation(app, link, from_knot, cause)
+}
+
 #[test]
 fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
     let mut app = crate::app::App::test_stub();
@@ -30,7 +45,7 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
     let link = || pelt_core::PeltNavigationCause::Link {
         modifiers: Default::default(),
     };
-    let action = content_navigation(&mut app, note, true, exact.clone(), link());
+    let action = go(&mut app, note, true, exact.clone(), link());
     assert!(matches!(&action, Some(Action::OpenAddress(url)) if url == &exact));
     assert!(app.reading.cards.peek.is_none());
     app.update(action.unwrap());
@@ -44,7 +59,7 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
         (true, whole.as_str()),
         (false, exact.as_str()),
     ] {
-        assert!(content_navigation(&mut app, note, from_knot, address.into(), link()).is_none());
+        assert!(go(&mut app, note, from_knot, address.into(), link()).is_none());
         assert_eq!(
             app.reading
                 .cards
@@ -61,7 +76,7 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
         },
     };
     for address in [&exact, &whole] {
-        let action = content_navigation(&mut app, note, true, address.clone(), modified());
+        let action = go(&mut app, note, true, address.clone(), modified());
         assert!(matches!(&action, Some(Action::OpenAddress(url)) if url == address));
         app.update(action.unwrap());
         assert!(app.take_events().iter().any(|event| matches!(
@@ -73,16 +88,16 @@ fn knot_saved_passage_opens_existing_reader_while_ordinary_links_peek() {
         )));
     }
     assert!(
-        matches!(content_navigation(&mut app, note, true, reference.into(), modified()),
+        matches!(go(&mut app, note, true, reference.into(), modified()),
         Some(Action::FollowContentLink { source, new_surface: true, .. }) if source == note)
     );
     assert!(
-        matches!(content_navigation(&mut app, note, true, "https://new.test/".into(), link()),
+        matches!(go(&mut app, note, true, "https://new.test/".into(), link()),
         Some(Action::FollowContentLink { source, new_surface: false, .. }) if source == note)
     );
     assert!(
-        matches!(content_navigation(&mut app, note, true, "https://form.test/".into(), pelt_core::PeltNavigationCause::FormGet),
-        Some(Action::OpenAddress(url)) if url == "https://form.test/")
+        matches!(go(&mut app, note, true, "https://form.test/".into(), pelt_core::PeltNavigationCause::FormGet),
+        Some(Action::OpenFormAnswer { url, .. }) if url == "https://form.test/")
     );
 }
 
@@ -99,11 +114,11 @@ fn modified_web_links_keep_or_open_but_never_launch_privileged_targets() {
     };
     let url = "https://example.test/page";
     assert!(
-        matches!(content_navigation(&mut app, source, false, url.into(), link(true,false)),
+        matches!(go(&mut app, source, false, url.into(), link(true,false)),
         Some(Action::KeepLink { source: node, .. }) if node == source)
     );
     assert!(matches!(
-        content_navigation(&mut app, source, false, url.into(), link(false, true)),
+        go(&mut app, source, false, url.into(), link(false, true)),
         Some(Action::FollowContentLink {
             new_surface: true,
             ..

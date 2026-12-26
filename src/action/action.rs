@@ -9,6 +9,11 @@ pub enum Action {
         source: uuid::Uuid,
         url: String,
         new_surface: bool,
+        asker: fetch::Asker,
+    },
+    OpenFormAnswer {
+        url: String,
+        asker: fetch::Asker,
     },
     OpenResidentGraphPrompt,
     ComposeFocusedSmolwebSubmission,
@@ -269,7 +274,7 @@ pub enum Action {
     },
     OmnibarOpenAt {
         at: (f32, f32),
-        link: Option<(uuid::Uuid, String)>,
+        link: Option<crate::page_askers::ContentLink>,
     },
     OmnibarClose,
     OmnibarInsert(String),

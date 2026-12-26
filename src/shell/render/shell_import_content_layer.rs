@@ -371,10 +371,12 @@ impl Shell {
                 match self.app.new_windows(node) {
                     NewWindows::Ask => self.offer_hosted_link(node, None, Some(url)),
                     NewWindows::Open if super::super::hosted::web_link(&url) => {
+                        let source = self.app.surface_document(node);
                         self.act(Action::FollowContentLink {
-                            source: self.app.surface_document(node),
+                            source,
                             url,
                             new_surface: true,
+                            asker: self.app.asker_in(source, None),
                         });
                     },
                     NewWindows::Open | NewWindows::Block => {},

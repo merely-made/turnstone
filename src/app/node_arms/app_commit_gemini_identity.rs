@@ -165,7 +165,15 @@ impl App {
     }
 
     pub(in super::super) fn open_address(&mut self, url: String) -> Vec<Effect> {
-        self.open_address_inner(url, Landing::Visit, None)
+        self.open_address_inner(url, Landing::Visit, None, fetch::Asker::person())
+    }
+
+    pub(in super::super) fn open_form_answer(
+        &mut self,
+        url: String,
+        asker: fetch::Asker,
+    ) -> Vec<Effect> {
+        self.open_address_inner(url, Landing::Visit, None, asker)
     }
 
     pub(in super::super) fn open_address_from_link(
@@ -173,6 +181,7 @@ impl App {
         source: Uuid,
         url: String,
         new_surface: bool,
+        asker: fetch::Asker,
     ) -> Vec<Effect> {
         self.open_address_beside(
             source,
@@ -181,6 +190,7 @@ impl App {
                 source,
                 new_surface,
             },
+            asker,
         )
     }
 
@@ -189,17 +199,24 @@ impl App {
         member: Uuid,
         url: String,
     ) -> Vec<Effect> {
-        self.open_address_beside(member, url, Landing::Replace { member })
+        let asker = fetch::Asker::person();
+        self.open_address_beside(member, url, Landing::Replace { member }, asker)
     }
 
-    fn open_address_beside(&mut self, member: Uuid, url: String, landing: Landing) -> Vec<Effect> {
+    fn open_address_beside(
+        &mut self,
+        member: Uuid,
+        url: String,
+        landing: Landing,
+        asker: fetch::Asker,
+    ) -> Vec<Effect> {
         let Some(graph) = self.pane_or_unique_member_graph(member) else {
             return vec![Effect::Redraw];
         };
         let Some(pane) = self.graph_pane_for_navigation(graph) else {
             return vec![Effect::Redraw];
         };
-        let mut effects = self.open_address_inner(url, landing, Some(pane));
+        let mut effects = self.open_address_inner(url, landing, Some(pane), asker);
         if let Some(save) = self.graph_snapshot_save_effect(graph) {
             effects.push(save);
         }
@@ -211,6 +228,7 @@ impl App {
         url: String,
         landing: Landing,
         pane: Option<crate::panes::PaneId>,
+        asker: fetch::Asker,
     ) -> Vec<Effect> {
         let url = crate::shell::practice_audio::normalize_recording_path(&url).unwrap_or(url);
         let local_recording = crate::shell::practice_audio::local_recording(&url).is_some();
@@ -270,6 +288,10 @@ impl App {
             other => other,
         };
         let replaced = matches!(landing, Landing::Replace { .. });
+        let opener = match &landing {
+            Landing::Link { source, .. } => Some(*source),
+            _ => None,
+        };
         let Some(node) = self
             .with_graph_pane(pane, |canvas| match landing {
                 Landing::Link {
@@ -292,6 +314,10 @@ impl App {
             effects.push(Effect::Redraw);
             return effects;
         };
+        if let Some(opener) = opener {
+            self.page_askers.opened(node, opener);
+        }
+        self.page_askers.note(node, &url, asker);
         self.link_preview = None;
         self.drop_file_notice();
         self.history.visit(url.clone());

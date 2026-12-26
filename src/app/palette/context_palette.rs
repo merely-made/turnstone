@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::collections::{Command, Question};
+use crate::page_askers::ContentLink;
 use crate::surface::FocusTarget;
 use uuid::Uuid;
 
@@ -11,7 +12,7 @@ impl App {
     pub(in super::super) fn open_context_palette(
         &mut self,
         at: (f32, f32),
-        link: Option<(Uuid, String)>,
+        link: Option<ContentLink>,
     ) -> Vec<Effect> {
         let focus = match self.focus {
             FocusTarget::Chrome => self.focus_after_omnibar(),
@@ -55,7 +56,7 @@ impl App {
         let menu = &mut self.omnibar.menu;
         menu.context = (!on_map).then(|| CONTEXT_COMMANDS.to_string());
         menu.set_query(query);
-        let mut lane = link.map_or_else(Vec::new, |(source, url)| {
+        let mut lane = link.map_or_else(Vec::new, |ContentLink { source, url, asker }| {
             vec![
                 (
                     OPEN_LINK.to_string(),
@@ -63,6 +64,7 @@ impl App {
                         source,
                         url: url.clone(),
                         new_surface: true,
+                        asker,
                     },
                 ),
                 (COPY_LINK.to_string(), Action::CopyText(url.clone())),
@@ -313,7 +315,11 @@ mod tests {
         let open = |app: &mut App| {
             app.update(Action::OmnibarOpenAt {
                 at: (40.0, 50.0),
-                link: Some((member, link.clone())),
+                link: Some(ContentLink {
+                    source: member,
+                    url: link.clone(),
+                    asker: Default::default(),
+                }),
             });
         };
         open(&mut app);

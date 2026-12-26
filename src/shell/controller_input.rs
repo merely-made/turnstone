@@ -8,6 +8,7 @@ use winit::keyboard::{Key as WinitKey, NamedKey as WinitNamedKey};
 use super::keys::KeyStroke;
 use super::{NodeSessions, NodeSurfaces, Shell, content_link_target};
 use crate::action::Action;
+use crate::page_askers::ContentLink;
 
 impl Shell {
     pub(super) fn controller_drives(&self, node: &uuid::Uuid) -> bool {
@@ -105,7 +106,7 @@ impl Shell {
         }
         let mut acted = false;
         if let Some(navigation) = effect.navigation {
-            self.follow_content_link(content, &navigation.request.address, navigation.cause);
+            self.follow_content_link(content, navigation);
             acted = true;
         }
         if let Some(submission) = effect.submission {
@@ -127,10 +128,12 @@ impl Shell {
     fn follow_content_link(
         &mut self,
         content: super::content_pool::ContentKey,
-        href: &str,
-        cause: pelt_core::PeltNavigationCause,
+        navigation: pelt_core::PeltNavigationRequest,
     ) {
         let node = content.member();
+        let pelt_core::PeltNavigationRequest { request, cause } = navigation;
+        let href = request.address.as_str();
+        let asker = self.app.asker_in(node, Some(request.asker));
         if self.handle_saved_reader_quote_link(node, href) {
             return;
         }
@@ -146,6 +149,7 @@ impl Shell {
                 source: node,
                 url,
                 new_surface: true,
+                asker,
             });
             return;
         }
@@ -154,7 +158,12 @@ impl Shell {
                 .as_any_ref()
                 .is::<crate::knot_authoring::KnotDocumentSession>()
         });
-        if let Some(action) = content_navigation(&mut self.app, node, from_knot, url, cause) {
+        let link = ContentLink {
+            source: node,
+            url,
+            asker,
+        };
+        if let Some(action) = content_navigation(&mut self.app, link, from_knot, cause) {
             self.act(action);
         }
     }
@@ -227,9 +236,8 @@ pub(super) fn offer_page_key(
 
 fn content_navigation(
     app: &mut crate::app::App,
-    source: uuid::Uuid,
+    ContentLink { source, url, asker }: ContentLink,
     from_knot: bool,
-    url: String,
     cause: pelt_core::PeltNavigationCause,
 ) -> Option<Action> {
     let exact_passage = from_knot
@@ -260,8 +268,9 @@ fn content_navigation(
             source,
             url,
             new_surface,
+            asker,
         }),
-        pelt_core::PeltNavigationCause::FormGet => Some(Action::OpenAddress(url)),
+        pelt_core::PeltNavigationCause::FormGet => Some(Action::OpenFormAnswer { url, asker }),
     }
 }
 

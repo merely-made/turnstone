@@ -42,6 +42,7 @@ pub enum Effect {
         owner_url: String,
         identity: Option<fetch::GeminiClientIdentity>,
         visit: fetch::Visit,
+        asker: fetch::Asker,
     },
     CancelPage {
         request: fetch::FetchRequestId,

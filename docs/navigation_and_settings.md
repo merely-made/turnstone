@@ -28,6 +28,17 @@ and search for **Always open** to pick an enabled engine (`scripted-webgl`,
   is the first thing opened in its tile, the tile says where the file was saved, and an address
   typed there opens next to it.
 
+### What a site learns about where you came from
+
+- A page you open from a link or a form is asked for in the name of the page you were on. The
+  site gets what that page's referrer policy allows, and cookies that a site keeps for visits
+  from its own pages stay at home when another site sent you.
+- An address you type and a page that comes back when Turnstone starts name nobody.
+- Going back, going forward, reloading and opening the page again from the Map ask in the same
+  name as the first time.
+- For a link in a Weld, Scry or Servo page that opens in a new tile, the site learns that
+  another site sent you, not which one.
+
 ### Windows Servo and CEF staging
 
 To stage ANGLE (`libEGL.dll`, `libGLESv2.dll`) beside `turnstone.exe` for Servo

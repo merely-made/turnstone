@@ -30,6 +30,7 @@ fn answer(pending: &mut PendingFetches, link: &str, bytes: &[u8]) -> Result<Fetc
         owner_url: link.into(),
         identity: None,
         visit: fetch::Visit::Open,
+        asker: fetch::Asker::default(),
     };
     let [FetchCommand::Page { url, .. }] = &fetch_commands_for(&fetch, pending)[..] else {
         panic!("a clip link asks for one file");

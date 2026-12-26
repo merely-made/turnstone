@@ -390,6 +390,7 @@ fn superseding_and_stopping_cancel_only_the_named_request() {
             owner_url: url.into(),
             identity: None,
             visit: fetch::Visit::Reload,
+            asker: fetch::Asker::default(),
         },
         &mut pending,
     );

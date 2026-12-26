@@ -10,7 +10,7 @@ pub struct AddressPage {
 pub struct ContextPalette {
     pub at: (f32, f32),
     pub focus: crate::surface::FocusTarget,
-    pub link: Option<(uuid::Uuid, String)>,
+    pub link: Option<crate::page_askers::ContentLink>,
 }
 
 #[derive(Clone, Default, PartialEq)]

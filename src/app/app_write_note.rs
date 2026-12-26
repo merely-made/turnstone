@@ -25,6 +25,7 @@ impl App {
             &action,
             Action::OpenAddress(_)
                 | Action::FollowContentLink { .. }
+                | Action::OpenFormAnswer { .. }
                 | Action::OpenSavedSource(_)
                 | Action::NavBack
                 | Action::NavForward
@@ -53,7 +54,9 @@ impl App {
         }
         let records_visit = matches!(
             &action,
-            Action::OpenAddress(_) | Action::FollowContentLink { .. }
+            Action::OpenAddress(_)
+                | Action::FollowContentLink { .. }
+                | Action::OpenFormAnswer { .. }
         );
         if records_visit || matches!(&action, Action::WorkbenchActivate(_)) {
             self.capture_scope_origin();
@@ -84,7 +87,9 @@ impl App {
                 source,
                 url,
                 new_surface,
-            } => self.open_address_from_link(source, url, new_surface),
+                asker,
+            } => self.open_address_from_link(source, url, new_surface, asker),
+            Action::OpenFormAnswer { url, asker } => self.open_form_answer(url, asker),
             Action::OpenResidentGraphPrompt => {
                 let mut effects = self.open_omnibar(false);
                 effects.extend(self.update(Action::OmnibarInsert(

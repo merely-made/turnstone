@@ -58,6 +58,7 @@ impl Shell {
             } else {
                 fetch::Visit::Return
             },
+            asker: self.app.page_askers.of(member, address),
         });
     }
 

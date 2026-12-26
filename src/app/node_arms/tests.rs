@@ -10,6 +10,7 @@ fn stale_link_source_refuses_without_recording_an_address_open() {
         source: uuid::Uuid::new_v4(),
         url: "https://trail.test/refused".into(),
         new_surface: true,
+        asker: Default::default(),
     });
     assert_eq!(app.graph_runtimes.graph().node_count(), count);
     assert!(!app.take_events().iter().any(|event| matches!(event, crate::observe::AppEvent::AddressOpened(url) if url == "https://trail.test/refused")));
@@ -58,6 +59,7 @@ fn content_link_navigates_its_own_graph_and_fetches_its_new_member() {
         source,
         url: "https://ambiguous.test/".into(),
         new_surface: true,
+        asker: Default::default(),
     });
     assert!(!ambiguous.iter().any(|effect| matches!(effect, Effect::FetchPage { .. })));
     assert!(app.graph_runtimes.canvas(graph_a).unwrap().graph().get_node_by_url("https://ambiguous.test/").is_none());
@@ -71,6 +73,7 @@ fn content_link_navigates_its_own_graph_and_fetches_its_new_member() {
         source,
         url: "https://target.test/".into(),
         new_surface: true,
+        asker: Default::default(),
     });
     let target = app
         .graph_runtimes
@@ -121,6 +124,7 @@ fn modified_link_opens_distinct_surfaces_and_preserves_source() {
             source,
             url: "https://trail.test/shared".into(),
             new_surface,
+            asker: Default::default(),
         });
     }
     let graph = app.graph_runtimes.graph();

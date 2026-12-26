@@ -47,7 +47,7 @@ pub fn ring_of(action: &Action) -> Ring {
         return Ring::HostOnly;
     }
     match action {
-        OpenAddress(_) | FollowContentLink { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | Reload | Stop => Ring::Navigate,
+        OpenAddress(_) | FollowContentLink { .. } | OpenFormAnswer { .. } | OpenSavedSource(_) | Catalogue(SiteAction::OpenDiscoveredSite {..}) | NavBack | NavForward | Reload | Stop => Ring::Navigate,
 
         NewWindow
         | TearOutActivePane

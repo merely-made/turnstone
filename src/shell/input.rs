@@ -57,7 +57,10 @@ pub(super) trait PrimaryPressAdmissionHost: PrimaryPointerHost {
     fn pointer_open_mere(&self, slot: usize);
     fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand);
     fn pointer_press_action(&mut self, action: Action);
-    fn pointer_context_link(&mut self, _hit: crate::surface::HitResult) -> Option<String> {
+    fn pointer_context_link(
+        &mut self,
+        _hit: crate::surface::HitResult,
+    ) -> Option<crate::page_askers::ContentLink> {
         None
     }
     fn pointer_omnibar_open(&self) -> bool;

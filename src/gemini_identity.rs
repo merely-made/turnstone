@@ -202,6 +202,7 @@ impl crate::app::App {
                 None
             },
         };
+        let asker = self.page_askers.of(node, &url);
         crate::action::Effect::FetchPage {
             request,
             supersedes,
@@ -210,6 +211,7 @@ impl crate::app::App {
             owner_url,
             identity,
             visit,
+            asker,
         }
     }
 }

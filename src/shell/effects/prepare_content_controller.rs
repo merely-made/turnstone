@@ -37,7 +37,9 @@ pub(super) fn prepare_content_controller(
     } else {
         (fetched, None)
     };
-    let mut spawn = SessionSpawnRequest::new(url).with_viewport(viewport.0, viewport.1);
+    let mut spawn = SessionSpawnRequest::new(url)
+        .with_viewport(viewport.0, viewport.1)
+        .with_asker(app.page_askers.of(node, url));
     if let Some(document) = clip {
         let body = serde_json::to_string(&document).map_err(|error| error.to_string())?;
         spawn = spawn

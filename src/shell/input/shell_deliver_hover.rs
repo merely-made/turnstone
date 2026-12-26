@@ -181,6 +181,18 @@ impl Shell {
         }
     }
 
+    pub(super) fn document_at(
+        &self,
+        appearance: crate::surface::SurfaceId,
+        local: (f32, f32),
+    ) -> Option<(&pelt_core::PeltController<netrender::Scene>, (f32, f32))> {
+        let pool = &self.content_sessions.pool;
+        let placement = pool.placement(&appearance)?;
+        let page = pool.content(&placement.content)?.document()?;
+        let scale = placement.scale_factor;
+        Some((page, (local.0 / scale, local.1 / scale)))
+    }
+
     pub(super) fn document_link_at(
         &mut self,
         node: uuid::Uuid,
@@ -188,12 +200,8 @@ impl Shell {
         local: (f32, f32),
     ) -> Option<Option<String>> {
         self.sync_content_placements();
-        let pool = &mut self.content_sessions.pool;
-        pool.prepare(&appearance).ok()?;
-        let placement = pool.placement(&appearance)?;
-        let controller = pool.content(&placement.content)?.document()?;
-        let scale = placement.scale_factor;
-        let (x, y) = (local.0 / scale, local.1 / scale);
+        self.content_sessions.pool.prepare(&appearance).ok()?;
+        let (controller, (x, y)) = self.document_at(appearance, local)?;
         Some(controller.links().into_iter().find_map(|link| {
             let [left, top, width, height] = link.rect;
             (x >= left && x < left + width && y >= top && y < top + height)

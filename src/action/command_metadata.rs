@@ -34,6 +34,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::RecoverSession(..) => EffectClass::DomainTruth,
         Action::OpenAddress(..)
         | Action::FollowContentLink { .. }
+        | Action::OpenFormAnswer { .. }
         | Action::PageMedia { .. }
         | Action::CapturePage { .. }
         | Action::CaptureSourceDocument { .. }

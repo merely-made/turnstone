@@ -142,6 +142,7 @@ pub struct App {
     pub(crate) micron_submission_sources: HashMap<u64, (uuid::Uuid, String, String)>,
     pub focus: FocusTarget,
     pub link_preview: Option<String>,
+    pub(crate) page_askers: crate::page_askers::PageAskers,
     pub(crate) zoom_follow: node_arms::ZoomFollow,
     pub(crate) page_media_status:
         Option<(uuid::Uuid, String, Option<crate::action::PageMediaCommand>)>,

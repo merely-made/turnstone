@@ -13,7 +13,7 @@ pub(in super::super) fn dispatch_primary_context_press(
         return false;
     }
     let link = hit.and_then(|hit| match hit.kind {
-        SurfaceKind::Content(node) => host.pointer_context_link(hit).map(|url| (node, url)),
+        SurfaceKind::Content(_) => host.pointer_context_link(hit),
         _ => None,
     });
     dispatch_primary_action_press(host, Action::OmnibarOpenAt { at, link });
