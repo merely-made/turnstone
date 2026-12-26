@@ -212,7 +212,8 @@ fn queued_old_admission_cannot_activate_a_current_runner_control() {
         &mut sessions,
         Some(&spec),
         queued,
-        Action::Click
+        Action::Click,
+        None,
     ));
     let pane = sessions.get(spec.id).unwrap();
     assert!(root_text(&pane.session().dom(), node).contains("count:0"));
@@ -228,14 +229,16 @@ fn queued_old_admission_cannot_activate_a_current_runner_control() {
         &mut sessions,
         Some(&repinned),
         current,
-        Action::Click
+        Action::Click,
+        None,
     ));
-    assert!(!apply_route(&mut sessions, None, current, Action::Click));
+    assert!(!apply_route(&mut sessions, None, current, Action::Click, None));
     assert!(apply_route(
         &mut sessions,
         Some(&spec),
         current,
-        Action::Click
+        Action::Click,
+        None,
     ));
     let pane = sessions.get(spec.id).unwrap();
     assert!(root_text(&pane.session().dom(), node).contains("count:1"));
@@ -280,7 +283,7 @@ fn helper_refuses_hidden_disabled_and_unsupported_runner_actions() {
         };
         for action in [Action::Click, Action::Focus, Action::Increment] {
             assert!(
-                !apply_route(&mut sessions, Some(&spec), route, action),
+                !apply_route(&mut sessions, Some(&spec), route, action, None),
                 "{attribute}: {action:?} must be refused by the delivery helper"
             );
         }
@@ -329,7 +332,8 @@ fn current_runner_focus_is_admitted_repeatedly_without_activation() {
         &mut sessions,
         Some(&spec),
         route,
-        Action::Increment
+        Action::Increment,
+        None,
     ));
     assert_eq!(sessions.get(spec.id).unwrap().session().focus(), None);
     for _ in 0..2 {
@@ -337,8 +341,9 @@ fn current_runner_focus_is_admitted_repeatedly_without_activation() {
             &mut sessions,
             Some(&spec),
             route,
-            Action::Focus
-        ));
+            Action::Focus,
+        None,
+    ));
         let pane = sessions.get(spec.id).unwrap();
         assert_eq!(pane.session().focus(), Some(route.node));
         assert!(root_text(&pane.session().dom(), route.node).contains("count:0"));
@@ -352,14 +357,15 @@ fn test_provider_without_host_effects_still_admits_current_actions() {
     let (mut sessions, spec, route) = focus_admission_fixture(true);
     let pane = sessions.get_mut(spec.id).unwrap();
     assert_eq!(
-        pane.accessibility_action(Action::Focus, route.node),
+        pane.accessibility_action(Action::Focus, route.node, None),
         Some(SurfaceRequest::None)
     );
     assert!(apply_route(
         &mut sessions,
         Some(&spec),
         route,
-        Action::Focus
+        Action::Focus,
+        None,
     ));
     assert_eq!(
         sessions.get(spec.id).unwrap().session().focus(),
@@ -369,7 +375,8 @@ fn test_provider_without_host_effects_still_admits_current_actions() {
         &mut sessions,
         Some(&spec),
         route,
-        Action::Click
+        Action::Click,
+        None,
     ));
     let pane = sessions.get(spec.id).unwrap();
     assert!(root_text(&pane.session().dom(), route.node).contains("count:1"));

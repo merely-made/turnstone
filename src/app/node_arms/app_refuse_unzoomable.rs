@@ -2,7 +2,6 @@ use super::*;
 
 impl App {
     pub(super) fn refuse_unzoomable(&mut self, member: Uuid) -> bool {
-        let member = self.focused_surface_session(member);
         if !matches!(
             self.content.get(member),
             Some(crate::content::NodeContent::Live)
@@ -28,7 +27,7 @@ impl App {
         true
     }
 
-    pub(super) fn note_page_zoom_refusal(&mut self, reason: &str) {
+    pub(crate) fn note_page_zoom_refusal(&mut self, reason: &str) {
         self.events.push(AppEvent::AffordanceUnavailable {
             what: "page-zoom",
             target: reason.to_string(),

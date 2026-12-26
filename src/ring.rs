@@ -147,6 +147,7 @@ pub fn ring_of(action: &Action) -> Ring {
         | PageZoomIn { .. }
         | PageZoomOut { .. }
         | PageZoomReset { .. }
+        | PageZoomSet { .. }
         | OmnibarOpen { .. }
         | OmnibarOpenAt { .. }
         | OmnibarClose

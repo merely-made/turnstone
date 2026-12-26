@@ -17,7 +17,7 @@ use crate::{browse, session};
 pub(crate) mod collections;
 mod filtering;
 pub(crate) mod sites;
-pub(crate) use node_arms::next_page_zoom;
+pub(crate) use node_arms::{PAGE_ZOOM_LADDER, ZoomReading, ZoomSubject, next_page_zoom};
 mod command_pack_arms;
 mod let_in_arms;
 mod contributed_pane_arms;
@@ -140,6 +140,7 @@ pub struct App {
     pub(crate) micron_submission_sources: HashMap<u64, (uuid::Uuid, String, String)>,
     pub focus: FocusTarget,
     pub link_preview: Option<String>,
+    pub(crate) zoom_follow: node_arms::ZoomFollow,
     pub(crate) page_media_status:
         Option<(uuid::Uuid, String, Option<crate::action::PageMediaCommand>)>,
     pub frisket: FrisketLayout,

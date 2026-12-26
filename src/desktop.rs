@@ -209,3 +209,4 @@ mod window_projection;
 pub mod woodshed_client;
 mod workbench_pane;
 mod workbench_tiling;
+mod zoom_dial;

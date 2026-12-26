@@ -29,6 +29,12 @@ pub mod structured_source {
     pub const SOURCE_SCHEMA: &str = "turnstone.structured-source.v1";
 }
 
+pub mod zoom_dial {
+    pub const PANE_KIND: &str = "turnstone.zoom-dial";
+    pub const LABEL: &str = "Zoom dial";
+    pub const SOURCE_SCHEMA: &str = "turnstone.zoom-dial.v1";
+}
+
 pub mod resident_graph {
     pub const PANE_KIND: &str = "turnstone.resident-graph";
     pub const LABEL: &str = "Resident graph";

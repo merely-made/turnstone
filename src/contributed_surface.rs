@@ -133,5 +133,7 @@ mod unavailable_surface_session;
 use unavailable_surface_session::unavailable_surface_session;
 #[path = "contributed_surface/contributed_surface_pane_new.rs"]
 mod contributed_surface_pane_new;
+#[path = "contributed_surface/leaf_input.rs"]
+mod leaf_input;
 #[path = "contributed_surface/contributed_surface_sessions_resolve.rs"]
 mod contributed_surface_sessions_resolve;

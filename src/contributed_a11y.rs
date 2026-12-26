@@ -21,6 +21,7 @@ pub(crate) fn apply_route(
     current_spec: Option<&PaneSpec>,
     route: ContributedA11yRoute,
     action: accesskit::Action,
+    data: Option<accesskit::ActionData>,
 ) -> bool {
     let Some(spec) = current_spec.filter(|spec| spec.id == route.pane) else {
         return false;
@@ -31,7 +32,9 @@ pub(crate) fn apply_route(
     if surface.generation() != route.generation || !surface.matches(&spec.kind, &spec.source) {
         return false;
     }
-    surface.accessibility_action(action, route.node).is_some()
+    surface
+        .accessibility_action(action, route.node, data)
+        .is_some()
 }
 
 #[derive(Clone, Debug)]

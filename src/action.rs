@@ -15,6 +15,22 @@ use cartography::canvas::controls::CanvasCommand;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageMediaCommand { MarkIn, MarkOut, Send, Cancel }
 
+/// A page, and the view of it whose zoom changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageZoomTarget {
+    pub member: uuid::Uuid,
+    pub session: uuid::Uuid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageZoomAsk {
+    In,
+    Out,
+    Reset,
+    /// A step of the zoom ladder, counted from the smallest.
+    To(usize),
+}
+
 pub type SettingsPaneRecordIntent = (
     crate::panes::PaneId,
     uuid::Uuid,

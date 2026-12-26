@@ -1,0 +1,19 @@
+# Run on a saved session whose page has `web.page_scale = 12.0`.
+settle 30
+key escape
+settle 120
+assert content-live
+assert snap page-zoom-requested == 1200
+assert snap page-zoom-applied == 500
+act Open zoom dial
+settle 30
+assert text 1200% requested, 500% applied
+capture 01_dial_past_the_end
+act Open Inspector pane
+settle 40
+assert row Requested page zoom: 1200% (applied 500%)
+capture 02_inspector_past_the_end
+assert snap page-zoom-requested == 1200
+act id:session:save
+settle 40
+log zoom dial clamp scenario complete

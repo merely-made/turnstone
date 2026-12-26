@@ -19,8 +19,14 @@ pub(super) fn dispatch_contributed_action(
         (request.target_tree, request.target_node),
         request.action,
     );
-    let landed =
-        current && crate::contributed_a11y::apply_route(sessions, spec, route, request.action);
+    let landed = current
+        && crate::contributed_a11y::apply_route(
+            sessions,
+            spec,
+            route,
+            request.action,
+            request.data.clone(),
+        );
     if landed && request.action == accesskit::Action::Focus {
         app.focus = crate::surface::FocusTarget::Pane(route.pane);
         app.active_pane = Some(route.pane);

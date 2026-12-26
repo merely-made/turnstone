@@ -80,6 +80,13 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             },
         ),
         (
+            "Open zoom dial",
+            Action::SummonContributedPane {
+                kind: PaneKindId::new(crate::zoom_dial::PANE_KIND),
+                source: crate::zoom_dial::source(),
+            },
+        ),
+        (
             "Open resident graph",
             Action::OpenResidentGraphPrompt,
         ),

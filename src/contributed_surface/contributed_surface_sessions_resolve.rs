@@ -9,6 +9,17 @@ impl ContributedSurfaceSessions {
         redraw
     }
 
+    pub(crate) fn shows(&self, kind: &PaneKindId) -> bool {
+        self.panes.values().any(|pane| &pane.pane_kind == kind)
+    }
+
+    pub(crate) fn poll_kind(&mut self, kind: &PaneKindId) -> bool {
+        self.panes
+            .values_mut()
+            .filter(|pane| &pane.pane_kind == kind)
+            .fold(false, |redraw, pane| pane.poll() | redraw)
+    }
+
     pub fn resolve(
         &mut self,
         spec: &PaneSpec,

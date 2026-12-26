@@ -74,6 +74,7 @@ impl ApplicationHandler for Shell {
         let effects = self.app.tick(crate::denizen::now_ms());
         self.run_effects(effects);
         self.reconcile_mod_pages();
+        self.serve_zoom_dial();
         self.follow_pointer();
         let alembic_idle = self.service_alembic_workshop(event_loop);
         #[cfg(all(feature = "scry", windows))]

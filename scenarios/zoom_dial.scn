@@ -1,0 +1,61 @@
+settle 30
+key escape
+open http://127.0.0.1:43117/zoom
+settle 80
+act Toggle live content
+settle 80
+assert content-live
+assert snap page-zoom-requested == 100
+
+act Open zoom dial
+settle 30
+assert snap panes ~ turnstone.zoom-dial
+# No page has been asked for a zoom yet, so the engine has not reported one.
+assert text 100% requested
+capture 01_dial_at_100
+
+key tab
+settle 10
+key up
+settle 20
+assert snap page-zoom-requested == 110
+assert snap page-zoom-applied == 110
+assert text 110% requested, 110% applied
+capture 02_dial_focused_at_110
+key down
+settle 60
+capture 03_dial_back_at_100
+assert snap page-zoom-requested == 100
+assert text 100% requested, 100% applied
+
+# Coordinates are for the default 1024 by 600 scenario window at scale 2.
+press-at 725 231
+settle 5
+move-at 763 225
+settle 5
+move-at 801 231
+settle 5
+move-at 835 247
+settle 10
+assert text Release for 150%
+assert snap page-zoom-requested == 100
+capture 04_dial_held_at_150
+release-at 835 247
+settle 60
+assert snap page-zoom-requested == 150
+assert snap page-zoom-applied == 150
+assert text 150% requested, 150% applied
+
+press-at 835 247
+move-at 763 225
+settle 10
+assert text Release for 110%
+key escape
+settle 10
+release-at 763 225
+settle 20
+assert snap page-zoom-requested == 150
+capture 05_dial_escape_keeps_150
+act id:session:save
+settle 40
+log zoom dial scenario complete

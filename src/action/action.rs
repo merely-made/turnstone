@@ -43,6 +43,11 @@ pub enum Action {
     PageZoomReset {
         member: uuid::Uuid,
     },
+    /// Zoom in, out or straight to a step, in the view of the page that was named.
+    PageZoomSet {
+        target: PageZoomTarget,
+        ask: PageZoomAsk,
+    },
     PageMedia {
         member: uuid::Uuid,
         command: PageMediaCommand,

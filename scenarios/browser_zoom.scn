@@ -146,7 +146,7 @@ assert snap page-zoom-capability == supported
 omnibar actions
 type Zoom
 settle 15
-assert suggestions == 3
+assert suggestions == 4
 key escape
 settle 10
 
@@ -160,7 +160,7 @@ assert snap page-zoom-capability ~ reader sessions do not expose page zoom
 omnibar actions
 type Zoom
 settle 15
-assert suggestions == 1
+assert suggestions == 2
 key escape
 settle 10
 capture 06_reader_lane_omits_zoom

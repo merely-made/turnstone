@@ -230,6 +230,11 @@ impl Shell {
         }
         if matches!(key, WinitKey::Named(WinitNamedKey::Escape)) {
             if let Some(pane) = self.renderers.contributed.get_mut(pane_id) {
+                // Escape ends a drag first, and leaves the pane on the next press.
+                if pane.cancel_leaf(sprigging::CancelReason::Escape).is_some() {
+                    self.request_redraw();
+                    return true;
+                }
                 pane.focus(None);
             }
             self.app.focus = crate::surface::FocusTarget::Graph(self.app.default_graph_pane());

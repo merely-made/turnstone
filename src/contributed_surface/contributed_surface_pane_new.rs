@@ -109,7 +109,11 @@ impl ContributedSurfacePane {
     ) -> Option<(accesskit::TreeUpdate, HashMap<accesskit::NodeId, NodeId>)> {
         let dom = self.session.dom();
         let dom = dom.borrow();
-        self.layout.accessibility_tree(&dom, self.session.focus())
+        let (mut tree, nodes) = self
+            .layout
+            .accessibility_tree(&dom, self.session.focus())?;
+        self.describe_leaves(&dom, &mut tree, &nodes);
+        Some((tree, nodes))
     }
 
     pub(crate) fn accessibility_focus(&self) -> Option<NodeId> {
@@ -136,6 +140,7 @@ impl ContributedSurfacePane {
         let scale_factor = crate::ui::clean_scale(scale_factor);
         self.viewport = (width, height, scale_factor);
         self.sync_viewport();
+        self.layout.set_focus_ring(self.focused_leaf());
         let dom = self.session.dom();
         let mut dom = dom.borrow_mut();
         self.layout.scene_scrolled_with_leaves(
@@ -209,11 +214,17 @@ impl ContributedSurfacePane {
         if self.mouse_gesture.is_some() {
             self.mouse_cancel(x, y);
         }
+        if let Some(request) = self.leaf_press(x, y) {
+            return request;
+        }
         self.mouse_gesture = self.hit_test(x, y).map(|target| (target, (x, y), false));
         self.pointer_down(x, y)
     }
 
     pub(crate) fn mouse_move(&mut self, x: f32, y: f32) -> SurfaceRequest {
+        if let Some(request) = self.leaf_move(x, y) {
+            return request;
+        }
         if let Some((_, origin, moved)) = &mut self.mouse_gesture {
             *moved |= (origin.0 - x).hypot(origin.1 - y) > self.click_slop;
         }
@@ -221,6 +232,9 @@ impl ContributedSurfacePane {
     }
 
     pub(crate) fn mouse_release(&mut self, x: f32, y: f32) -> SurfaceRequest {
+        if let Some(request) = self.leaf_release(x, y) {
+            return request;
+        }
         let gesture = self.mouse_gesture.take();
         let pointer = self.pointer_up(x, y);
         let click = match gesture {
@@ -236,7 +250,8 @@ impl ContributedSurfacePane {
 
     pub(crate) fn mouse_cancel(&mut self, x: f32, y: f32) -> SurfaceRequest {
         self.mouse_gesture = None;
-        self.pointer_cancel(x, y)
+        self.cancel_leaf(sprigging::CancelReason::CaptureLost)
+            .unwrap_or_else(|| self.pointer_cancel(x, y))
     }
 
     pub fn pointer_down(&mut self, x: f32, y: f32) -> SurfaceRequest {
@@ -305,9 +320,11 @@ impl ContributedSurfacePane {
     pub fn wheel(&mut self, dx: f32, dy: f32, x: f32, y: f32) -> SurfaceRequest {
         let (local, size) = self.logical(x, y);
         let scale = self.viewport.2;
-        let target = self
-            .hit_test(x, y)
-            .and_then(|hit| self.session.wheel_target(hit));
+        let hit = self.hit_test(x, y);
+        if let Some(request) = hit.and_then(|hit| self.leaf_wheel(hit, (dx, dy), (x, y))) {
+            return request;
+        }
+        let target = hit.and_then(|hit| self.session.wheel_target(hit));
         if let Some(target) = target {
             return self.dispatch(ResolvedSurfaceEvent::Wheel {
                 target,
@@ -319,7 +336,8 @@ impl ContributedSurfacePane {
     }
 
     pub fn key(&mut self, event: KeyEvent) -> SurfaceRequest {
-        self.dispatch(ResolvedSurfaceEvent::Key(event))
+        self.leaf_key(&event)
+            .unwrap_or_else(|| self.dispatch(ResolvedSurfaceEvent::Key(event)))
     }
 
     pub fn focus(&mut self, node: Option<NodeId>) -> SurfaceRequest {
@@ -347,7 +365,11 @@ impl ContributedSurfacePane {
         &mut self,
         action: accesskit::Action,
         node: NodeId,
+        data: Option<accesskit::ActionData>,
     ) -> Option<SurfaceRequest> {
+        if !matches!(action, accesskit::Action::Click | accesskit::Action::Focus) {
+            return self.leaf_access(node, action, data);
+        }
         let Some(projected) = self.document_projection() else {
             return None;
         };

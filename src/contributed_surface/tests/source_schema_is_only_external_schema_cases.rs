@@ -262,12 +262,12 @@ fn retained_projection_and_actions_share_the_live_dom_session() {
     let dom_node = routes[access_id];
 
     assert!(
-        pane.accessibility_action(A11yAction::Focus, dom_node)
+        pane.accessibility_action(A11yAction::Focus, dom_node, None)
             .is_some()
     );
     assert_eq!(pane.session().focus(), Some(dom_node));
     assert!(
-        pane.accessibility_action(A11yAction::Click, dom_node)
+        pane.accessibility_action(A11yAction::Click, dom_node, None)
             .is_some()
     );
     assert!(root_text(&pane.session().dom(), pane.session().root()).contains("count:1"));

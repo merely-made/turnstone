@@ -133,6 +133,7 @@ impl App {
             Action::PageZoomIn { member } => self.page_zoom_in(member),
             Action::PageZoomOut { member } => self.page_zoom_out(member),
             Action::PageZoomReset { member } => self.page_zoom_reset(member),
+            Action::PageZoomSet { target, ask } => self.page_zoom(target, ask),
             Action::PageMedia { member, command } => {
                 if self.page_practice_target() == Some(member) {
                     vec![Effect::PageMedia { member, command }]

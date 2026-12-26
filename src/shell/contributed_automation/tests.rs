@@ -116,7 +116,7 @@ fn referenced_name_selection_and_platform_action_route_share_the_live_button() {
     pane.click(point.0 - target.placement.x, point.1 - target.placement.y);
     assert!(root_text(&pane.session().dom(), button).contains("count:1"));
     pane.scene(320, 180, 1.0);
-    assert!(pane.accessibility_action(Action::Click, button).is_some());
+    assert!(pane.accessibility_action(Action::Click, button, None).is_some());
     assert!(root_text(&pane.session().dom(), button).contains("count:2"));
 }
 
@@ -210,7 +210,7 @@ fn hidden_renamed_disabled_and_removed_pending_targets_never_activate() {
         pane.scene(320, 180, 1.0);
         assert!(revalidate(&held, reading(&spec, pane)).is_err(), "{change}");
         if change == "disabled" {
-            assert!(pane.accessibility_action(Action::Click, button).is_none());
+            assert!(pane.accessibility_action(Action::Click, button, None).is_none());
             assert!(root_text(&pane.session().dom(), button).contains("count:0"));
         }
     }

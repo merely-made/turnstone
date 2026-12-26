@@ -9,7 +9,7 @@ use crate::ui::{OmnibarState, Suggestion, normalize_address};
 
 use super::App;
 
-const PAGE_ZOOM_LADDER: [f32; 17] = [
+pub(crate) const PAGE_ZOOM_LADDER: [f32; 17] = [
     0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0,
 ];
 
@@ -44,5 +44,8 @@ mod app_commit_omnibar;
 mod app_compose_focused_micron_form;
 #[path = "node_arms/app_refuse_unzoomable.rs"]
 mod app_refuse_unzoomable;
+#[path = "node_arms/page_zoom.rs"]
+mod page_zoom;
+pub(crate) use page_zoom::{ZoomFollow, ZoomReading, ZoomSubject};
 #[path = "node_arms/app_set_layout_strategy.rs"]
 mod app_set_layout_strategy;

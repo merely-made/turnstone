@@ -107,6 +107,11 @@ impl RetainedSubtreeLayout {
 }
 
 impl RetainedLayout {
+    #[cfg(test)]
+    pub(crate) fn focus_ring(&self) -> Option<DomNodeId> {
+        self.focus_ring
+    }
+
     pub(crate) fn set_focus_ring(&mut self, node: Option<DomNodeId>) {
         if self.focus_ring != node {
             self.focus_ring = node;

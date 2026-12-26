@@ -52,6 +52,7 @@ pub struct Shell {
     pub(super) ready_clip_reads: HashMap<uuid::Uuid, (String, inker::EngineDocument)>,
     pub(super) neighborhood_passages: HashMap<crate::panes::PaneId, crate::swatch_pane::Passage>,
     pub(super) structured_source: structured_source::Reader,
+    pub(super) zoom_dial: crate::zoom_dial::Desk,
     pub(super) mod_viewer: crate::mod_viewer::Handles,
     pub(super) place_handle: crate::place_service::PlacePort,
     pub(super) place_settings: crate::place::worker::PlaceWorkerSettings,

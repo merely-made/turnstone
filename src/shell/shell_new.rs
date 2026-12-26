@@ -22,10 +22,8 @@ impl Shell {
         let client_limits = crate::client_limits::BrowserClientLimits::from_environment()
             .expect("Turnstone client limit configuration is invalid");
         let root = crate::session::default_turnstone_root();
-        let fresh = match std::fs::read_dir(&root) {
-            Ok(mut entries) => entries.next().is_none(),
-            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
-        };
+        let fresh = std::fs::read_dir(&root).map_or_else(
+            |error| error.kind() == std::io::ErrorKind::NotFound, |mut entries| entries.next().is_none());
         let (mut app, boot_effects) = App::boot_selected(project.clone(), address.as_deref(), fresh);
         match crate::chrome_layout::ChromeLayout::load_interactive(
             &app.data_root, fresh && !app.session_load_refused(), project.activity_rail,
@@ -315,7 +313,8 @@ impl Shell {
             )
             .expect("the resident graph provider is unique");
         let structured_source = structured_source::Reader::default();
-        builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions);
+        let zoom_dial =
+            builtin_surfaces::register(&mut surface_providers, &structured_source, &app.document_versions);
         let mod_viewer = crate::mod_viewer::Handles::default();
         app.sync_research_context();
         let answers_proxy = proxy.clone();
@@ -416,6 +415,7 @@ impl Shell {
             ready_clip_reads: HashMap::new(),
             neighborhood_passages: HashMap::new(),
             structured_source,
+            zoom_dial,
             mod_viewer,
             place_handle,
             place_settings,

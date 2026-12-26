@@ -67,6 +67,7 @@ mod site_data;
 mod sites;
 pub(crate) mod structured_source;
 mod text_input;
+mod zoom_dial;
 #[cfg(all(
     feature = "servo",
     any(windows, target_os = "macos", target_os = "linux")

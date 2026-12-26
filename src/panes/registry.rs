@@ -457,6 +457,18 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         None
     ),
     pane!(
+        kind::zoom_dial::PANE_KIND,
+        kind::zoom_dial::LABEL,
+        PaneSourceShape::fixed(&[FixedSourceKind::External(kind::zoom_dial::SOURCE_SCHEMA)]),
+        PaneMultiplicity::PerSpaceAndSource,
+        capabilities(false, false, NONE),
+        "turnstone.zoom-dial.config",
+        "turnstone.zoom-dial.view",
+        PaneRenderer::Contributed,
+        None,
+        None
+    ),
+    pane!(
         kind::resident_graph::PANE_KIND,
         kind::resident_graph::LABEL,
         PaneSourceShape::fixed(&[FixedSourceKind::External(kind::resident_graph::SOURCE_SCHEMA)]),
