@@ -1,23 +1,31 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
-use fetch::ListFilter;
+use fetch::{ListFilter, Network, WireError};
 use inker::{PageRequest, RequestDecision, RequestKind};
 use netfetcher::{Asked, Destination, RequestFilter, Verdict};
 use url::Url;
 use uuid::Uuid;
 
 use super::{Shell, ShellEvent};
+use crate::content::Unreached;
+use crate::network::is_out_of_reach;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Stop {
+    Listed(String),
+    Offline(String),
+}
 
 #[derive(Clone, Default)]
-pub(super) struct StoppedPage(Arc<Mutex<Option<String>>>);
+pub(super) struct StoppedPage(Arc<Mutex<Option<Stop>>>);
 
 impl StoppedPage {
-    fn note(&self, address: &str) {
+    fn note(&self, stop: Stop) {
         let mut noted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        *noted = Some(address.to_owned());
+        *noted = Some(stop);
     }
 
-    fn take(&self) -> Option<String> {
+    fn take(&self) -> Option<Stop> {
         let mut noted = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         noted.take()
     }
@@ -29,15 +37,33 @@ impl Shell {
         let wake = move || {
             let _ = proxy.send_event(ShellEvent::ActorWake);
         };
-        request_filter(self.app.filter.clone(), stopped.clone(), wake)
+        let (lists, network) = (self.app.filter.clone(), self.app.network.clone());
+        request_filter(lists, network, stopped.clone(), wake)
     }
 
     pub(super) fn refuse_stopped_pages(&mut self) {
         let hosted = self.content_sessions.hosted.iter();
         let stopped = hosted.filter_map(|(node, state)| Some((*node, state.stopped.take()?)));
-        for (node, address) in stopped.collect::<Vec<_>>() {
-            self.stop_listed_page(node, &address);
+        for (node, stop) in stopped.collect::<Vec<_>>() {
+            match stop {
+                Stop::Listed(address) => {
+                    self.stop_listed_page(node, &address);
+                },
+                Stop::Offline(address) => self.leave_page_offline(node, address),
+            }
         }
+    }
+
+    fn leave_page_offline(&mut self, node: Uuid, address: String) {
+        let hosted = self.content_sessions.hosted.get(&node);
+        if hosted.is_some_and(|state| state.shown) {
+            self.app.web_view_left_offline(node, &address);
+            self.request_redraw();
+            return;
+        }
+        let why = WireError::Offline;
+        let effects = self.app.show_unreached(node, Unreached { address, why });
+        self.run_effects(effects);
     }
 
     pub(super) fn stop_listed_page(&mut self, node: Uuid, address: &str) -> bool {
@@ -54,13 +80,18 @@ impl Shell {
 
 fn request_filter(
     lists: Arc<ListFilter>,
+    network: Arc<Network>,
     stopped: StoppedPage,
     wake: impl Fn() + Send + Sync + 'static,
 ) -> inker::RequestFilter {
     inker::RequestFilter::new(move |request| {
-        let decision = judge(&lists, request);
+        let (decision, stop): (_, fn(String) -> Stop) =
+            match is_out_of_reach(&network, &request.url) {
+                true => (RequestDecision::Block, Stop::Offline),
+                false => (judge(&lists, request), Stop::Listed),
+            };
         if request.kind == RequestKind::Page && decision == RequestDecision::Block {
-            stopped.note(&request.url);
+            stopped.note(stop(request.url.clone()));
             wake();
         }
         decision

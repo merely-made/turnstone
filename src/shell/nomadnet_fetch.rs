@@ -1,8 +1,9 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use armillary::{ActorHandle, Emitter, Wake};
-use fetch::{FetchCommand, FetchFailure, FetchOutcome, FetchUpdate};
+use fetch::{FetchCommand, FetchFailure, FetchOutcome, FetchUpdate, Network};
 
 pub(super) enum MicronSubmissionCommand {
     Submit {
@@ -16,8 +17,11 @@ pub(super) enum MicronSubmissionCommand {
 }
 
 #[cfg(feature = "nomadnet")]
-fn spawn_active(wake: Wake) -> (ActorHandle<FetchCommand>, Receiver<FetchUpdate>) {
-    armillary::spawn(wake, |commands, out: Emitter<FetchUpdate>| {
+fn spawn_active(
+    wake: Wake,
+    network: Arc<Network>,
+) -> (ActorHandle<FetchCommand>, Receiver<FetchUpdate>) {
+    armillary::spawn(wake, move |commands, out: Emitter<FetchUpdate>| {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -26,6 +30,11 @@ fn spawn_active(wake: Wake) -> (ActorHandle<FetchCommand>, Receiver<FetchUpdate>
         while let Ok(command) = commands.recv() {
             tasks.retain(|_, (_, task)| !task.is_finished());
             match command {
+                FetchCommand::Page { request, url, .. } if network.is_offline() => {
+                    let why = fetch::WireError::Offline;
+                    let page = fetch::UnreachedPage { request, url, why };
+                    out.emit(FetchUpdate::UnreachedPage(page));
+                },
                 FetchCommand::Page { request, url, .. } => {
                     let result_out = out.clone();
                     let task_url = url.clone();
@@ -69,53 +78,61 @@ fn spawn_active(wake: Wake) -> (ActorHandle<FetchCommand>, Receiver<FetchUpdate>
 #[cfg(feature = "nomadnet")]
 fn spawn_active_submissions(
     wake: Wake,
+    network: Arc<Network>,
 ) -> (
     ActorHandle<MicronSubmissionCommand>,
     Receiver<crate::action::Update>,
 ) {
-    armillary::spawn(wake, |commands, out: Emitter<crate::action::Update>| {
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .expect("NomadNet submission runtime");
-        let mut active: Option<(u64, tokio::task::JoinHandle<()>)> = None;
-        while let Ok(command) = commands.recv() {
-            match command {
-                MicronSubmissionCommand::Submit {
-                    request,
-                    source,
-                    submission,
-                } => {
-                    if let Some((_, task)) = active.take() {
-                        task.abort();
-                    }
-                    let out = out.clone();
-                    let task = runtime.spawn(async move {
-                        let target = submission.target.clone();
-                        let result = crate::nomadnet::submit_form(&target, submission.values)
-                            .await
-                            .map(crate::action::SmolwebSubmissionReceipt::Success);
-                        out.emit(crate::action::Update::SmolwebSubmitted {
-                            request,
-                            source,
-                            target,
-                            result,
+    armillary::spawn(
+        wake,
+        move |commands, out: Emitter<crate::action::Update>| {
+            let runtime = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("NomadNet submission runtime");
+            let mut active: Option<(u64, tokio::task::JoinHandle<()>)> = None;
+            while let Ok(command) = commands.recv() {
+                match command {
+                    MicronSubmissionCommand::Submit {
+                        request,
+                        source,
+                        submission,
+                    } => {
+                        if let Some((_, task)) = active.take() {
+                            task.abort();
+                        }
+                        let out = out.clone();
+                        let offline = network.is_offline();
+                        let task = runtime.spawn(async move {
+                            let target = submission.target.clone();
+                            let result = match offline {
+                                true => Err(fetch::WireError::Offline.to_string()),
+                                false => crate::nomadnet::submit_form(&target, submission.values)
+                                    .await
+                                    .map(crate::action::SmolwebSubmissionReceipt::Success),
+                            };
+                            out.emit(crate::action::Update::SmolwebSubmitted {
+                                request,
+                                source,
+                                target,
+                                result,
+                            });
                         });
-                    });
-                    active = Some((request, task));
-                },
-                MicronSubmissionCommand::Cancel { request } => {
-                    if active
-                        .as_ref()
-                        .is_some_and(|(active_request, _)| *active_request == request)
-                    {
-                        let (_, task) = active.take().expect("checked active submission");
-                        task.abort();
-                    }
-                },
+                        active = Some((request, task));
+                    },
+                    MicronSubmissionCommand::Cancel { request } => {
+                        if active
+                            .as_ref()
+                            .is_some_and(|(active_request, _)| *active_request == request)
+                        {
+                            let (_, task) = active.take().expect("checked active submission");
+                            task.abort();
+                        }
+                    },
+                }
             }
-        }
-    })
+        },
+    )
 }
 
 impl super::Shell {

@@ -114,6 +114,7 @@ impl App {
             browser: crate::session::browser_node_state::BrowserNodeStates::new(),
             filter: Default::default(),
             filter_lists: Default::default(),
+            network: Default::default(),
             physics_refusal: None,
             maximized: None,
             window_count: 1,

@@ -145,7 +145,7 @@ fn a_page_on_a_list_of_dangerous_sites_shows_why_and_opens_only_when_asked() {
     assert_eq!(app.content.get(page), Some(&NodeContent::Requested));
     assert!(app.refuse_listed(page, BAD).is_empty());
     assert!(app.update(Action::OpenRefused(page)).is_empty());
-    assert!(app.update(Action::LeaveRefused(page)).is_empty());
+    assert!(app.update(Action::LeaveNotShown(page)).is_empty());
 }
 
 #[test]
@@ -174,8 +174,9 @@ fn going_back_from_a_page_that_did_not_open_shows_the_one_before() {
         } else {
             let request = app.content.active_fetch(page).unwrap();
             answer_refused(&mut app, page, request);
-            assert!(app.can_leave_refused(page, &refused(&app, page)));
-            app.update(Action::LeaveRefused(page))
+            let ways = app.not_shown(page).unwrap().ways;
+            assert_eq!(ways[0], ("Go back", Action::LeaveNotShown(page)));
+            app.update(Action::LeaveNotShown(page))
         };
         assert!(spawns(&effects, page, PAGE), "{effects:?}");
         assert_eq!(app.content_address(page), Some(PAGE));
@@ -193,7 +194,7 @@ fn a_link_to_a_dangerous_page_leaves_the_page_it_was_on_to_go_back_to() {
         assert!(refused(app, page).link_followed);
     };
     hosted(&mut app);
-    let effects = app.update(Action::LeaveRefused(page));
+    let effects = app.update(Action::LeaveNotShown(page));
     assert!(spawns(&effects, page, PAGE), "{effects:?}");
     hosted(&mut app);
     let effects = app.update(Action::OpenRefused(page));
@@ -211,7 +212,7 @@ fn a_page_that_leads_straight_to_a_dangerous_one_is_not_opened_again_by_going_ba
     live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
     assert!(!app.refuse_listed(page, BAD).is_empty());
     assert!(!refused(&app, page).link_followed);
-    let effects = app.update(Action::LeaveRefused(page));
+    let effects = app.update(Action::LeaveNotShown(page));
     assert!(spawns(&effects, page, PAGE), "{effects:?}");
     app.nav_forward();
     live(&mut app, page, ENGINE_WELD_CHROMIUM, ContentLane::Surface);
@@ -243,7 +244,7 @@ fn a_second_view_goes_back_along_its_own_history() {
     app.refuse_listed_pages();
     assert!(!refused(&app, view).link_followed);
     assert_eq!(app.content.get(page), Some(&NodeContent::Live));
-    app.update(Action::LeaveRefused(view));
+    app.update(Action::LeaveNotShown(view));
     assert_eq!(app.content.get(view), None);
     assert_eq!(app.content_address(view), Some(BAD));
     assert_eq!(app.content_address(page), Some(PAGE));

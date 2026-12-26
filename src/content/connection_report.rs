@@ -40,6 +40,7 @@ impl ContentStates {
             Some(NodeContent::AwaitingInput) => "Awaiting input",
             Some(NodeContent::Failed(_)) => "Failed",
             Some(NodeContent::Refused(_)) => "Stopped by a filter list",
+            Some(NodeContent::Unreached(page)) => &format!("Failed: {}", page.why),
             Some(NodeContent::NoView) => "No page view",
             _ => match phase {
                 Some(PageFetchPhase::Requested | PageFetchPhase::Loading { .. }) => "Loading",

@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use ::filter_lists::{ListText, Purpose, Rules};
+use pandect::NetworkSettings;
 
 use super::*;
 
@@ -9,6 +10,7 @@ const BAD: &str = "https://bad.test/page";
 
 struct Checked {
     lists: Arc<ListFilter>,
+    network: Arc<Network>,
     stopped: StoppedPage,
     woken: Arc<AtomicU32>,
     filter: inker::RequestFilter,
@@ -30,6 +32,7 @@ fn checked() -> Checked {
     ]);
     let lists = Arc::new(ListFilter::default());
     lists.replace_rules(rules);
+    let network = Arc::new(Network::default());
     let stopped = StoppedPage::default();
     let woken = Arc::new(AtomicU32::new(0));
     let wakes = woken.clone();
@@ -37,8 +40,9 @@ fn checked() -> Checked {
         wakes.fetch_add(1, Ordering::Relaxed);
     };
     Checked {
-        filter: request_filter(lists.clone(), stopped.clone(), wake),
+        filter: request_filter(lists.clone(), network.clone(), stopped.clone(), wake),
         lists,
+        network,
         stopped,
         woken,
     }
@@ -106,10 +110,43 @@ fn a_dangerous_page_is_stopped_and_named_to_the_shell() {
     assert_eq!(checked.stopped.take(), None);
     assert_eq!(ask(BAD), RequestDecision::Block);
     assert_eq!(checked.woken.load(Ordering::Relaxed), 1);
-    assert_eq!(checked.stopped.take().as_deref(), Some(BAD));
+    assert_eq!(checked.stopped.take(), Some(Stop::Listed(BAD.to_owned())));
     assert_eq!(checked.stopped.take(), None);
     checked.lists.open_anyway(&Url::parse(BAD).unwrap());
     assert_eq!(ask(BAD), RequestDecision::Allow);
+}
+
+#[test]
+fn nothing_is_loaded_while_offline_mode_is_on() {
+    let checked = checked();
+    let offline = NetworkSettings {
+        offline: true,
+        ..Default::default()
+    };
+    let choice = fetch::network_choice::network_choice(&offline);
+    checked.network.choose(choice);
+    let ask = |kind, url| checked.ask(kind, url, Some(PAGE), None);
+    for (kind, url) in [
+        (RequestKind::Image, "https://news.test/picture.png"),
+        (RequestKind::Socket, "wss://news.test/socket"),
+    ] {
+        assert_eq!(ask(kind, url), RequestDecision::Block, "{url}");
+    }
+    assert_eq!(checked.stopped.take(), None);
+    assert_eq!(ask(RequestKind::Page, BAD), RequestDecision::Block);
+    assert_eq!(checked.stopped.take(), Some(Stop::Offline(BAD.to_owned())));
+    assert_eq!(checked.woken.load(Ordering::Relaxed), 1);
+    for near in [
+        "http://127.0.0.1:8080/",
+        "data:text/plain,near",
+        "about:blank",
+    ] {
+        assert_eq!(
+            ask(RequestKind::Page, near),
+            RequestDecision::Allow,
+            "{near}"
+        );
+    }
 }
 
 #[test]

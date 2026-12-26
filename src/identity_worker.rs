@@ -59,7 +59,7 @@ impl netfetcher::Transport for IdentityFixtureTransport {
             || request.url.scheme() != "https"
             || request.method != netfetcher::Method::Get
         {
-            return Box::pin(async { None });
+            return refused();
         } else {
             match (host.as_str(), path.as_str()) {
                 ("example.com", "/.well-known/did.json") => (
@@ -74,7 +74,7 @@ impl netfetcher::Transport for IdentityFixtureTransport {
                             vec![("content-type".into(), "application/did+json".into())],
                             body.into(),
                         ),
-                        Err(_) => return Box::pin(async { None }),
+                        Err(_) => return refused(),
                     }
                 },
                 ("alice.example", "/profile") => (
@@ -96,14 +96,18 @@ impl netfetcher::Transport for IdentityFixtureTransport {
                             vec![("content-type".into(), "text/turtle".into())],
                             body.into(),
                         ),
-                        Err(_) => return Box::pin(async { None }),
+                        Err(_) => return refused(),
                     }
                 },
-                _ => return Box::pin(async { None }),
+                _ => return refused(),
             }
         };
-        Box::pin(async move { Some(netfetcher::RawResponse::once(status, headers, body)) })
+        Box::pin(async move { Ok(netfetcher::RawResponse::once(status, headers, body)) })
     }
+}
+
+fn refused<'a>() -> netfetcher::TransportFuture<'a> {
+    Box::pin(async { Err(netfetcher::WireError::Refused) })
 }
 
 pub(crate) fn spawn(

@@ -381,8 +381,10 @@ pub enum Action {
     EmptyRecycleBin,
     ClearSiteData,
     FilterLists(crate::filter_lists::Command),
+    Network(crate::network::Command),
     OpenRefused(uuid::Uuid),
-    LeaveRefused(uuid::Uuid),
+    LeaveNotShown(uuid::Uuid),
+    TryAgain(uuid::Uuid),
     InstallDenizen {
         path: String,
     },

@@ -54,7 +54,7 @@ impl netfetcher::Transport for Wire {
             headers.push(("content-type".into(), "text/plain".into()));
             headers.push(("set-cookie".into(), "id=1; Path=/".into()));
             given.1 = true;
-            Some(netfetcher::RawResponse::once(status, headers, body.into()))
+            Ok(netfetcher::RawResponse::once(status, headers, body.into()))
         })
     }
 }

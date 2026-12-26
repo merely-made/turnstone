@@ -227,6 +227,7 @@ impl AppEvent {
             AppEvent::RecycleBinEmptied(n) => format!("recycle-bin-emptied {n}"),
             AppEvent::SiteDataCleared => "site-data-cleared".into(),
             AppEvent::FilterLists(what) => format!("filter-lists-{what}"),
+            AppEvent::Network(what) => format!("network-{what}"),
             AppEvent::SiteEdited { what, origin } => format!("site-{what} {origin}"),
             AppEvent::CollectionEdited { what, name, pages } => {
                 format!("collection-{what} {pages} {name}")

@@ -15,7 +15,7 @@ impl Shell {
                 eidetic::Hash::of(request.source.key.annotation_manifest.as_bytes()).to_hex()
             ),
             source: request.source,
-            offline: self.network_offline,
+            offline: self.app.network.is_offline(),
             summary: format!("Identity inspection could not continue: {error}"),
             pairs: Vec::new(),
         };
@@ -53,7 +53,7 @@ impl Shell {
         });
         crate::identity_worker::spawn(
             inputs,
-            self.network_offline,
+            self.app.network.is_offline(),
             self.client_limits,
             self.identity_transport.clone(),
             self.trail_handle.clone(),

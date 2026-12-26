@@ -42,6 +42,7 @@ pub struct ChromeSettings {
     browser_chords: crate::shell_services::BrowserChords,
     page_cache_mb: u32,
     filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
+    network: std::sync::Arc<pandect::NetworkSettings>,
 }
 
 impl From<&ApplicationSettings> for ChromeSettings {
@@ -121,6 +122,7 @@ impl ChromeSettings {
                 .page_cache_mb
                 .unwrap_or(crate::site_data::DEFAULT_MB),
             filter_lists: crate::filter_lists::Choices::of(settings).into(),
+            network: settings.network.clone().into(),
         }
     }
 
@@ -138,6 +140,10 @@ impl ChromeSettings {
 
     pub fn filter_lists(&self) -> &std::sync::Arc<crate::filter_lists::Choices> {
         &self.filter_lists
+    }
+
+    pub fn network(&self) -> &pandect::NetworkSettings {
+        &self.network
     }
 
     pub fn theme_id(&self) -> Option<&str> {
@@ -198,6 +204,7 @@ mod commands;
 #[cfg(test)]
 use commands::apply_value;
 
+mod network_form;
 mod state;
 use state::{RowState, SettingsState};
 
@@ -214,6 +221,8 @@ mod editor;
 mod editor_host;
 mod record_host;
 mod row_commands;
+#[cfg(test)]
+mod section_bench;
 mod source_sync;
 
 pub(crate) fn validate_record(

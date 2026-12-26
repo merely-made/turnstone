@@ -277,16 +277,8 @@ impl Shell {
             .command(crate::place::worker::PlaceWorkerCommand::AdoptIdentity(
                 root.clone(),
             ));
-        if !self.network_offline {
-            self.shared_knot_service = start_share_reader(root.clone());
-        }
-        if let Some(source) = self
-            .pending_publish_source
-            .take()
-            .filter(|_| !self.network_offline)
-        {
-            self.publish_service = start_publishing(source, root.clone());
-        }
+        self.shared_knot_service = None;
+        self.start_peer_services();
         self.renderers.publish.clear();
         self.renderers.shared_knot.clear();
         if let Err(e) = self.app.document_versions.unlock(

@@ -252,15 +252,8 @@ impl App {
     }
 
     fn open_pages(&self, origin: &str) -> Vec<OpenPage> {
-        let open = self.content.states().filter(|(_, state)| {
-            matches!(
-                state,
-                NodeContent::Live
-                    | NodeContent::Requested
-                    | NodeContent::Failed(_)
-                    | NodeContent::Refused(_)
-            )
-        });
+        let states = self.content.states();
+        let open = states.filter(|(_, state)| state.can_open_again());
         open.filter_map(|(session, _)| {
             let address = self.content_address(session)?;
             (web_origin(address).as_deref() == Some(origin)).then(|| OpenPage {

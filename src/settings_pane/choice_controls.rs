@@ -8,6 +8,9 @@ pub(super) fn group(label: &str, controls: Vec<SettingsView>) -> SettingsView {
     }
     let title = el::<_, SettingsState, ()>("div", label.to_owned());
     let title = Some(title.attr("class", "pack-switch-label"));
+    let controls =
+        el::<_, SettingsState, ()>("div", controls).attr("class", "pack-switch-controls");
+    let controls: Vec<SettingsView> = vec![Box::new(controls)];
     Box::new(
         row((title, controls))
             .attr("role", "group")

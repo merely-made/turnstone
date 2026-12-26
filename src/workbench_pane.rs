@@ -11,7 +11,8 @@ use sprigging::Placement;
 use uuid::Uuid;
 
 use crate::app::App;
-use crate::content::{NodeContent, Refusal};
+use crate::app::not_shown::NotShown;
+use crate::content::NodeContent;
 use crate::surface::Rect;
 use crate::workbench_tiling::WorkbenchTiling;
 
@@ -27,20 +28,13 @@ struct CellView {
     strip: TabStrip,
     synced_active: usize,
     hint: String,
-    refused: Option<Refused>,
+    not_shown: Option<NotShown>,
     toolbar: Rect,
     target: Option<crate::reading_view::ReadTarget>,
     preferences: tabard::ReadingPreferences,
     text_controls: bool,
     find_enabled: bool,
     find: cambium::ReadFind,
-}
-
-#[derive(Clone, PartialEq)]
-struct Refused {
-    node: Uuid,
-    refusal: Refusal,
-    back: bool,
 }
 
 struct WorkbenchState {
@@ -75,10 +69,10 @@ use workbench_sheet::workbench_sheet;
 #[path = "workbench_pane/workbench_view.rs"]
 mod workbench_view;
 use workbench_view::workbench_view;
+#[path = "workbench_pane/not_shown_page.rs"]
+mod not_shown_page;
 #[path = "workbench_pane/reading_toolbar.rs"]
 mod reading_toolbar;
-#[path = "workbench_pane/refused_page.rs"]
-mod refused_page;
 use reading_toolbar::reading_toolbar;
 #[path = "workbench_pane/workbench_pane_new.rs"]
 mod workbench_pane_new;

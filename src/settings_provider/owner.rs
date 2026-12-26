@@ -29,7 +29,8 @@ const HISTORY: &str = "document-history";
 const DEVICE: &str = "device";
 const SITE_DATA: &str = "site-data";
 const FILTER_LISTS: &str = "filter-lists";
-const DOMAINS: [&str; 8] = [
+const NETWORK: &str = "network";
+const DOMAINS: [&str; 9] = [
     APPEARANCE,
     SHELL_CHROME,
     BEHAVIORS,
@@ -38,6 +39,7 @@ const DOMAINS: [&str; 8] = [
     DEVICE,
     SITE_DATA,
     FILTER_LISTS,
+    NETWORK,
 ];
 
 #[derive(Clone)]
@@ -159,6 +161,7 @@ fn dependency_id_for_domain(domain: &str) -> Option<u64> {
         DEVICE => Some(6),
         SITE_DATA => Some(7),
         FILTER_LISTS => Some(8),
+        NETWORK => Some(9),
         _ => None,
     }
 }
@@ -496,7 +499,8 @@ fn observe_durable_settings(state: &mut OwnerState) -> Result<ApplicationSetting
         (HISTORY, cached.document_history != durable.document_history),
         (DEVICE, cached.device_label != durable.device_label),
         (SITE_DATA, cached.page_cache_mb != durable.page_cache_mb),
-        (FILTER_LISTS, super::filter_lists::differs(cached, &durable)),
+        (FILTER_LISTS, super::filter_lists_differ(cached, &durable)),
+        (NETWORK, cached.network != durable.network),
     ];
     let mut updates = Vec::new();
     for (domain, differs) in changed {

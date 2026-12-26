@@ -142,6 +142,15 @@ impl PendingFetches {
         self.pages.get(&request)
     }
 
+    pub(super) fn take_shown_page(
+        &mut self,
+        request: fetch::FetchRequestId,
+    ) -> Option<PendingPage> {
+        self.page(request)
+            .filter(|page| page.kind == PendingPageKind::Page)?;
+        self.take_page(request)
+    }
+
     pub(super) fn cancel_page(&mut self, request: fetch::FetchRequestId) {
         self.pages.remove(&request);
     }

@@ -52,6 +52,12 @@ impl App {
                 url,
                 refused,
             } => self.page_refused(request, node, &url, refused),
+            Update::PageUnreached {
+                request,
+                node,
+                url,
+                page,
+            } => self.page_unreached(request, node, &url, page),
             Update::PageSourceFetched { node, url, result } => {
                 self.source_fetched(node, &url, result)
             },

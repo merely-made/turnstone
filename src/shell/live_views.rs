@@ -150,10 +150,11 @@ impl Shell {
                 continue;
             }
             if self.content_sessions.contains_key(&view)
-                || matches!(
-                    self.app.content.get(view),
-                    Some(NodeContent::Failed(_) | NodeContent::Refused(_) | NodeContent::Requested)
-                )
+                || self
+                    .app
+                    .content
+                    .get(view)
+                    .is_some_and(|state| *state == NodeContent::Requested || state.did_not_open())
                 || !self.app.live_view_open(member, view)
             {
                 continue;

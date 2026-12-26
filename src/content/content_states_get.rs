@@ -408,6 +408,11 @@ impl ContentStates {
         self.states.insert(node, NodeContent::Refused(refusal));
     }
 
+    pub fn note_unreached(&mut self, node: Uuid, page: Unreached) {
+        self.note_failed(node, String::new());
+        self.states.insert(node, NodeContent::Unreached(page));
+    }
+
     pub fn note_closed(&mut self, node: Uuid) {
         self.states.remove(&node);
         self.facts.remove(&node);

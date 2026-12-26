@@ -107,6 +107,12 @@ pub enum Update {
         url: String,
         refused: String,
     },
+    PageUnreached {
+        request: fetch::FetchRequestId,
+        node: uuid::Uuid,
+        url: String,
+        page: crate::content::Unreached,
+    },
     FaviconFetched {
         node: uuid::Uuid,
         owner_url: String,

@@ -1,0 +1,44 @@
+settle 30
+key escape
+resize 1180 800
+
+open ${SITE}/pulse.html
+settle 90
+act Open in tile
+settle 60
+act Always open with ${HOSTED_LABEL}: ${SITE}
+settle 400
+assert snap browser-current-engine == ${HOSTED_ENGINE}
+assert snap browser-current-content == live
+assert snap browser-current ~ A page that keeps asking
+capture online
+
+act Go offline
+settle 400
+assert snap offline-mode == true
+capture offline
+act Reload
+settle 120
+assert snap browser-current-content == live
+assert snap browser-current ~ A page that keeps asking
+assert fetch settled
+capture reload_offline
+act Go online
+settle 300
+capture online_again
+
+act Go offline
+settle 60
+key ctrl+l
+settle 4
+type ${SITE}/later.html
+key enter
+settle 120
+assert snap browser-current-content == unreached
+capture not_opened
+click surface:workbench role:button Go online
+settle 300
+assert snap browser-current-content == live
+assert snap browser-current-engine == ${HOSTED_ENGINE}
+assert snap browser-current ~ Later
+capture opened_online

@@ -165,14 +165,7 @@ impl WorkbenchPane {
                     .filter(|t| !app.is_source(*t) || app.content.get(t.id()).is_some())
                     .map(|t| app.shown_content(t));
                 let state = shown.map(|node| app.content.get(node));
-                let refused = match state {
-                    Some(Some(NodeContent::Refused(refusal))) => shown.map(|node| Refused {
-                        node,
-                        refusal: refusal.clone(),
-                        back: app.can_leave_refused(node, refusal),
-                    }),
-                    _ => None,
-                };
+                let not_shown = shown.and_then(|node| app.not_shown(node));
                 let hint = match state {
                     Some(Some(NodeContent::Live)) => String::new(),
                     Some(Some(NodeContent::Requested)) => "content loading".to_string(),
@@ -186,8 +179,11 @@ impl WorkbenchPane {
                     Some(Some(NodeContent::AwaitingTrust)) => {
                         "content needs a certificate decision".to_string()
                     },
-                    Some(Some(NodeContent::Failed(err))) => format!("failed: {err}"),
-                    Some(Some(NodeContent::Refused(_))) => String::new(),
+                    Some(Some(
+                        NodeContent::Failed(_)
+                        | NodeContent::Refused(_)
+                        | NodeContent::Unreached(_),
+                    )) => String::new(),
                     Some(Some(NodeContent::NoView)) => "no page view for this address".to_string(),
                     Some(None) => "content off — Toggle live content".to_string(),
                     None => String::new(),
@@ -218,14 +214,14 @@ impl WorkbenchPane {
                     strip: TabStrip::new(c.active).with_label("Reading documents"),
                     synced_active: c.active,
                     hint,
-                    refused,
+                    not_shown,
                 }
             })
             .collect();
         let previous = self.runner.state();
         let hints_changed = previous.cells.len() != cells.len()
             || previous.cells.iter().zip(&cells).any(|(a, b)| {
-                let (was, is) = ((&a.hint, &a.refused), (&b.hint, &b.refused));
+                let (was, is) = ((&a.hint, &a.not_shown), (&b.hint, &b.not_shown));
                 was != is || a.body.w != b.body.w || a.body.h != b.body.h
             });
         if hints_changed {

@@ -282,7 +282,7 @@ impl Shell {
                     ContentSpawnDispatch::PendingBrowser => return,
                     ContentSpawnDispatch::Browser => {
                         let url = self.app.live_restart(node, node).unwrap_or(url);
-                        let refused = self.app.refuse_listed(node, &url);
+                        let refused = self.app.stop_web_view(node, &url);
                         if !refused.is_empty() {
                             self.run_effects(refused);
                             return;
@@ -309,7 +309,7 @@ impl Shell {
                 }
                 let fetched = self.app.content.fetched_for_spawn(node, &url).cloned();
                 if crate::browse::is_fetchable(&url) && fetched.is_none() {
-                    if live_peer && self.network_offline {
+                    if live_peer && self.app.network.is_offline() {
                         let effects = self.app.apply_update(Update::ContentFailed {
                             node,
                             error: "The current edition is offline. Open a kept edition from saved sources.".into(),

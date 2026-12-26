@@ -212,8 +212,10 @@ pub fn ring_of(action: &Action) -> Ring {
         | OpenAlembicWorkshop
         | ClearSiteData
         | FilterLists(_)
+        | Network(_)
         | OpenRefused(_)
-        | LeaveRefused(_)
+        | LeaveNotShown(_)
+        | TryAgain(_)
         | Site(
             Website::NewWindows { .. }
             | Website::Filtering { .. }

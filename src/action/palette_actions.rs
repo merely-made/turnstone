@@ -144,6 +144,18 @@ pub fn palette_actions() -> Vec<(String, Action)> {
             "Check filter lists now",
             Action::FilterLists(crate::filter_lists::Command::CheckNow),
         ),
+        (
+            "Network settings",
+            Action::Network(crate::network::Command::Show),
+        ),
+        (
+            "Go offline",
+            Action::Network(crate::network::Command::Offline(true)),
+        ),
+        (
+            "Go online",
+            Action::Network(crate::network::Command::Offline(false)),
+        ),
         ("Close pane", Action::CloseActivePane),
         ("Maximize pane", Action::ToggleMaximizePane),
         ("New session", Action::NewSession),

@@ -204,6 +204,7 @@ pub enum AppEvent {
     RecycleBinEmptied(usize),
     SiteDataCleared,
     FilterLists(&'static str),
+    Network(&'static str),
     SiteEdited {
         what: &'static str,
         origin: String,

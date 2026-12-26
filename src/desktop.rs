@@ -46,6 +46,7 @@ pub mod mod_parser;
 pub mod mod_projects;
 #[cfg(not(target_arch = "wasm32"))]
 mod mod_viewer;
+pub mod network;
 pub mod reading_view;
 pub mod scope_navigation;
 pub mod site_data;

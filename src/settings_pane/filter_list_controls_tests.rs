@@ -2,60 +2,26 @@ use std::sync::Arc;
 
 use super::*;
 use crate::filter_lists::Choices;
-use crate::settings_pane::SettingsPane;
+use crate::settings_pane::section_bench::SectionBench;
 
-struct Bench {
-    live: LiveSettingsHandle,
-    pane: SettingsPane,
-    _root: tempfile::TempDir,
+fn bench() -> SectionBench {
+    let mut bench = SectionBench::new(SECTION);
+    publish(&mut bench, &ApplicationSettings::default(), false);
+    bench
 }
 
-impl Bench {
-    fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
-        let live = LiveSettingsHandle::new(&ApplicationSettings::default());
-        let pane = SettingsPane::with_live_settings(root.path().into(), Some(live.clone()));
-        let mut bench = Self {
-            live,
-            pane,
-            _root: root,
-        };
-        bench.publish(&ApplicationSettings::default(), false);
-        bench
-    }
-
-    fn publish(&mut self, settings: &ApplicationSettings, checking: bool) {
-        self.live.publish_filter_lists(Listing {
-            choices: Arc::new(Choices::of(settings)),
-            states: Vec::new(),
-            checking,
-        });
-        self.pane.sync();
-    }
-
-    fn found(&self, name: &str) -> Vec<genet_scripted_dom::NodeId> {
-        let button = taproot::Selector::role("button").with_attr("aria-label", name);
-        taproot::matching_estimated_fixture(&*self.pane.dom_ref(), &button)
-    }
-
-    fn press(&mut self, name: &str) -> Vec<Action> {
-        let found = self.found(name);
-        assert_eq!(found.len(), 1, "{name}");
-        let press = cambium::PointerClick::at((0.0, 0.0));
-        let _: Vec<()> = self.pane.runner.dispatch_click(found[0], press);
-        self.live.take_actions()
-    }
-
-    fn text(&self) -> String {
-        let dom = self.pane.dom_ref();
-        let section = crate::ui::section_in(&dom, dom.document(), SECTION).unwrap();
-        dom.outer_html(section)
-    }
+fn publish(bench: &mut SectionBench, settings: &ApplicationSettings, checking: bool) {
+    bench.live.publish_filter_lists(Listing {
+        choices: Arc::new(Choices::of(settings)),
+        states: Vec::new(),
+        checking,
+    });
+    bench.pane.sync();
 }
 
 #[test]
 fn the_section_turns_whole_kinds_on_and_single_lists_when_they_are_shown() {
-    let mut bench = Bench::new();
+    let mut bench = bench();
     let content = Purpose::Content;
     let whole = |on| Command::UseKind {
         purpose: content,
@@ -84,16 +50,12 @@ fn the_section_turns_whole_kinds_on_and_single_lists_when_they_are_shown() {
 
 #[test]
 fn another_list_is_added_once_its_address_is_whole() {
-    let mut bench = Bench::new();
+    let mut bench = bench();
     bench.press("Dangerous sites: choose lists");
-    let add = |bench: &mut Bench, typed: &str| {
+    let add = |bench: &mut SectionBench, typed: &str| {
         let typed = cambium::TextInput::new(typed);
         bench.pane.runner.update(|state| state.list_address = typed);
-        let button = taproot::Selector::role("button").containing("Add list");
-        let found = taproot::matching_estimated_fixture(&*bench.pane.dom_ref(), &button);
-        let press = cambium::PointerClick::at((0.0, 0.0));
-        let _: Vec<()> = bench.pane.runner.dispatch_click(found[0], press);
-        bench.live.take_actions()
+        bench.press_text("Add list")
     };
     assert!(add(&mut bench, "https://lists.exa").is_empty());
     let address = "https://lists.example/mine.txt".to_owned();
@@ -106,7 +68,7 @@ fn another_list_is_added_once_its_address_is_whole() {
     assert_eq!(added, [Action::FilterLists(command.clone())]);
     let mut settings = ApplicationSettings::default();
     command.change(&mut settings).unwrap();
-    bench.publish(&settings, true);
+    publish(&mut bench, &settings, true);
     let name = "Remove the list lists.example/mine.txt";
     assert_eq!(
         bench.press(name),

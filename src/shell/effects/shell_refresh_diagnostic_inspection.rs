@@ -421,6 +421,7 @@ impl Shell {
                 | Effect::EmptyRecycleBin
                 | Effect::ClearSiteData
                 | Effect::FilterLists(..)
+                | Effect::Network(..)
                 | Effect::EditProfile(..)
                 | Effect::RecallQuery { .. }
                 | Effect::RecordPageText { .. }

@@ -83,15 +83,8 @@ impl App {
             self.content.take_surface_traversal(session);
             return self.send_live_control(session, crate::action::ContentControl::Reload);
         }
-        if session != node
-            && matches!(
-                self.content.get(session),
-                Some(
-                    crate::content::NodeContent::Failed(_)
-                        | crate::content::NodeContent::Refused(_)
-                )
-            )
-        {
+        let shown = self.content.get(session);
+        if session != node && shown.is_some_and(crate::content::NodeContent::did_not_open) {
             self.content.note_closed(session);
             return vec![Effect::Redraw];
         }
@@ -127,15 +120,8 @@ impl App {
     }
 
     pub(in super::super) fn respawn_content(&mut self, node: Uuid, url: String) -> Vec<Effect> {
-        if !matches!(
-            self.content.get(node),
-            Some(
-                crate::content::NodeContent::Live
-                    | crate::content::NodeContent::Requested
-                    | crate::content::NodeContent::Failed(_)
-                    | crate::content::NodeContent::Refused(_)
-            )
-        ) {
+        let shown = self.content.get(node);
+        if !shown.is_some_and(crate::content::NodeContent::can_open_again) {
             return Vec::new();
         }
         self.content.note_requested(node);

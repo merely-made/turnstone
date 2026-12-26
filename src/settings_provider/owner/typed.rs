@@ -11,8 +11,28 @@ impl SharedApplicationSettingsOwner {
         &self,
         command: &crate::filter_lists::Command,
     ) -> Result<(), SettingsError> {
-        self.commit(FILTER_LISTS, |provider| {
-            provider.change_filter_lists(command)
+        self.change(FILTER_LISTS, |settings| command.change(settings))
+    }
+
+    pub fn change_network(&self, command: &crate::network::Command) -> Result<(), SettingsError> {
+        self.change(NETWORK, |settings| command.change(settings))
+    }
+
+    fn change(
+        &self,
+        domain: &str,
+        change: impl FnOnce(&mut ApplicationSettings) -> Result<(), String>,
+    ) -> Result<(), SettingsError> {
+        self.commit(domain, |provider| {
+            let mut candidate = provider.current_write_base()?;
+            let refused = |message| SettingsError::InvalidValue {
+                setting_id: domain.into(),
+                message,
+            };
+            change(&mut candidate).map_err(refused)?;
+            provider.save_candidate(&candidate)?;
+            provider.settings = candidate;
+            Ok(())
         })
     }
 
@@ -45,3 +65,7 @@ impl SharedApplicationSettingsOwner {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "typed_tests.rs"]
+mod tests;

@@ -68,6 +68,9 @@ impl ModNetwork {
         if let Some(hop) = lock(&left).take() {
             return Err(format!("{url} redirects to {hop}, which is outside this mod's sites"));
         }
+        if let Some(why) = &response.unreached {
+            return Err(format!("{url} could not be reached: {why}"));
+        }
         if response.is_network_error() {
             return Err(format!("{url} could not be reached"));
         }
@@ -106,9 +109,17 @@ impl netfetcher::Transport for SiteTransport {
             && url.password().is_none();
         if !plain || !host_in_origins(url.as_str(), &self.sites) {
             *lock(&self.left) = Some(url.host_str().unwrap_or(url.scheme()).to_string());
-            return Box::pin(async { None });
+            return Box::pin(async { Err(netfetcher::WireError::Refused) });
         }
         self.inner.send(request)
+    }
+
+    fn network(&self) -> &Arc<netfetcher::Network> {
+        self.inner.network()
+    }
+
+    fn network_changed(&self) {
+        self.inner.network_changed();
     }
 }
 

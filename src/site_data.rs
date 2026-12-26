@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use fetch::{ListFilter, NetworkWatch, PageCache, Stores};
+use fetch::{ListFilter, Network, NetworkWatch, PageCache, Stores};
+use pandect::NetworkSettings;
 
 use crate::filter_lists::{Choices, Listing, Lists};
+use crate::network::Reach;
 
 const FOLDER: &str = "page-cache";
 const LISTS: &str = "filter-lists";
@@ -47,6 +49,7 @@ pub struct SiteData {
     lists: Option<Lists>,
     stores: Stores,
     limit_mb: u32,
+    reach: Reach,
     _watch: Option<NetworkWatch>,
 }
 
@@ -55,6 +58,7 @@ impl SiteData {
         data_root: &Path,
         limit_mb: u32,
         choices: &Arc<Choices>,
+        network: &NetworkSettings,
         wake: armillary::Wake,
     ) -> Self {
         let cache = PageCache::open(&data_root.join(FOLDER), u64::from(limit_mb) * MB)
@@ -63,6 +67,7 @@ impl SiteData {
         let mut stores = cache
             .as_ref()
             .map_or_else(|| fetch::session_stores().clone(), PageCache::stores);
+        let reach = Reach::open(stores.network(), network);
         let lists = Lists::open(&data_root.join(LISTS), &stores, choices.clone(), wake)
             .inspect_err(|error| tracing::warn!(%error, "filter lists are unavailable"))
             .ok();
@@ -78,8 +83,21 @@ impl SiteData {
             lists,
             stores,
             limit_mb,
+            reach,
             _watch: watch,
         }
+    }
+
+    pub fn network(&self) -> &Arc<Network> {
+        self.reach.network()
+    }
+
+    pub fn follow_network(&mut self, chosen: &NetworkSettings) -> bool {
+        self.reach.follow(chosen)
+    }
+
+    pub fn network_listing(&mut self) -> crate::network::Listing {
+        self.reach.listing()
     }
 
     pub fn stores(&self) -> &Stores {
@@ -147,7 +165,8 @@ mod tests {
     use super::*;
 
     fn open(root: &Path) -> SiteData {
-        SiteData::open(root, DEFAULT_MB, &Arc::default(), Arc::new(|| {}))
+        let network = NetworkSettings::default();
+        SiteData::open(root, DEFAULT_MB, &Arc::default(), &network, Arc::new(|| {}))
     }
 
     #[test]

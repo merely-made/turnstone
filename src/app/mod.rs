@@ -16,6 +16,7 @@ use crate::{browse, session};
 
 pub(crate) mod collections;
 mod filtering;
+pub(crate) mod not_shown;
 pub(crate) mod sites;
 pub(crate) use node_arms::{PAGE_ZOOM_LADDER, ZoomReading, ZoomSubject, next_page_zoom};
 mod command_pack_arms;
@@ -149,6 +150,7 @@ pub struct App {
     pub browser: crate::session::browser_node_state::BrowserNodeStates,
     pub(crate) filter: std::sync::Arc<fetch::ListFilter>,
     filter_lists: std::sync::Arc<crate::filter_lists::Choices>,
+    pub(crate) network: std::sync::Arc<fetch::Network>,
     physics_refusal: Option<(GraphId, cartography::canvas::OverlayRefusal)>,
     pub maximized: Option<PaneId>,
     pub window_count: usize,

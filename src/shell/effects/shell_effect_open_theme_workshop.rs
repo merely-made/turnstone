@@ -329,6 +329,7 @@ impl Shell {
             },
             Effect::ClearSiteData => self.clear_site_data(),
             Effect::FilterLists(command) => self.change_filter_lists(&command),
+            Effect::Network(command) => self.change_network(&command),
             Effect::EditProfile(edit) => self.edit_profile(edit),
             Effect::RecallQuery { query } => {
                 let sources = recall_sources(&self.app);

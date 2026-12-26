@@ -32,6 +32,7 @@ struct LiveSettingsState {
     mod_projects: crate::mod_projects::ProjectListing,
     site_data: crate::site_data::Held,
     filter_lists: Option<Rc<crate::filter_lists::Listing>>,
+    network: Rc<crate::network::Listing>,
     sites: Rc<crate::sites::Listing>,
     owner: Option<SharedApplicationSettingsOwner>,
 }
@@ -50,6 +51,7 @@ impl LiveSettingsHandle {
             mod_projects: Default::default(),
             site_data: Default::default(),
             filter_lists: None,
+            network: Default::default(),
             sites: Default::default(),
             owner: None,
         })))
@@ -163,6 +165,19 @@ impl LiveSettingsHandle {
 
     pub(crate) fn filter_lists(&self) -> Option<Rc<crate::filter_lists::Listing>> {
         self.0.borrow().filter_lists.clone()
+    }
+
+    pub(crate) fn publish_network(&self, next: crate::network::Listing) -> bool {
+        let mut state = self.0.borrow_mut();
+        if *state.network == next {
+            return false;
+        }
+        state.network = Rc::new(next);
+        true
+    }
+
+    pub(crate) fn network(&self) -> Rc<crate::network::Listing> {
+        self.0.borrow().network.clone()
     }
 
     pub(crate) fn publish_sites(&self, next: crate::sites::Listing) {

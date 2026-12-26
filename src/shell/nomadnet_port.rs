@@ -1,15 +1,18 @@
 use super::*;
 use armillary::demand::{Admission, DemandActor, DemandUpdates};
+
+#[cfg_attr(not(feature = "nomadnet"), allow(unused_variables))]
 pub(in super::super) fn spawn(
     wake: Wake,
+    network: &Arc<Network>,
 ) -> (
     DemandActor<FetchCommand, FetchUpdate>,
     DemandUpdates<FetchCommand, FetchUpdate>,
 ) {
     #[cfg(feature = "nomadnet")]
     let factory = {
-        let w = wake.clone();
-        Some(Box::new(move || spawn_active(w)) as Box<dyn FnOnce() -> _ + Send>)
+        let (w, network) = (wake.clone(), network.clone());
+        Some(Box::new(move || spawn_active(w, network)) as Box<dyn FnOnce() -> _ + Send>)
     };
     #[cfg(not(feature = "nomadnet"))]
     let factory = None;
@@ -32,16 +35,20 @@ pub(in super::super) fn spawn(
         wake,
     )
 }
+
+#[cfg_attr(not(feature = "nomadnet"), allow(unused_variables))]
 pub(in super::super) fn spawn_submissions(
     wake: Wake,
+    network: &Arc<Network>,
 ) -> (
     DemandActor<MicronSubmissionCommand, crate::action::Update>,
     DemandUpdates<MicronSubmissionCommand, crate::action::Update>,
 ) {
     #[cfg(feature = "nomadnet")]
     let factory = {
-        let w = wake.clone();
-        Some(Box::new(move || spawn_active_submissions(w)) as Box<dyn FnOnce() -> _ + Send>)
+        let (w, network) = (wake.clone(), network.clone());
+        let start = move || spawn_active_submissions(w, network);
+        Some(Box::new(start) as Box<dyn FnOnce() -> _ + Send>)
     };
     #[cfg(not(feature = "nomadnet"))]
     let factory = None;

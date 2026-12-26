@@ -74,12 +74,13 @@ impl Shell {
         let actor_wake: armillary::Wake = Arc::new(move || {
             let _ = actor_proxy.send_event(crate::shell::ShellEvent::ActorWake);
         });
-        let (nomadnet_handle, nomadnet_rx) = nomadnet_fetch::spawn(Arc::clone(&actor_wake));
-        let (micron_submission_handle, micron_submission_rx) =
-            nomadnet_fetch::spawn_submissions(Arc::clone(&actor_wake));
         let cookie_custody = crate::cookie_custody::CookieCustody::open(&app.data_root)
             .expect("Turnstone could not open its cookie store");
         let site_data = site_data::open(&mut app, &live_settings, &actor_wake);
+        let (nomadnet_handle, nomadnet_rx) =
+            nomadnet_fetch::spawn(actor_wake.clone(), site_data.network());
+        let (micron_submission_handle, micron_submission_rx) =
+            nomadnet_fetch::spawn_submissions(actor_wake.clone(), site_data.network());
         let stores = site_data.stores();
         let smolweb_pack = crate::engine_pack::SmolwebPack::new(&app.data_root);
         smolweb_pack.bind_session(
@@ -241,12 +242,6 @@ impl Shell {
         let mut knot_clip = None;
         let mut knot_notes_root = None;
         let mut knot_evidence_root = None;
-        let mut publish_service = None;
-        let shared_knot_service = app
-            .identity
-            .clone()
-            .filter(|_| !network_offline)
-            .and_then(start_share_reader);
         let device_receipts_service =
             match crate::device_receipts_service::DeviceReceiptsService::start() {
                 Ok(service) => Some(Arc::new(service)),
@@ -268,15 +263,7 @@ impl Shell {
                 knot_notes_root = engine.notes_root();
                 knot_evidence_root = engine.evidence_root();
                 app.document_versions.set_evidence_root(knot_evidence_root.clone());
-                if let Some(source) = engine.take_publish_source() {
-                    match app.identity.clone() {
-                        Some(root) if !network_offline => {
-                            publish_service = start_publishing(source, root)
-                        },
-                        Some(_) => {},
-                        None => pending_publish_source = Some(source),
-                    }
-                }
+                pending_publish_source = engine.take_publish_source();
                 content_engines.register(Box::new(engine));
             },
             Ok(None) => {},
@@ -554,8 +541,8 @@ impl Shell {
             host_file_drag: HostFileDrag::default(),
             hovered_surface: None,
             content_scroll_moved: None,
-            publish_service,
-            shared_knot_service,
+            publish_service: None,
+            shared_knot_service: None,
             device_receipts_service,
             renderers: Default::default(),
             outer_frames: Default::default(),
@@ -582,6 +569,7 @@ impl Shell {
             alembic_workshop_requested: false,
             close_after_alembic_workshop: false,
         };
+        shell.start_peer_services();
         shell.publish_engine_inventory();
         shell.run_effects(boot_effects);
         shell.look_at_shared_sessions();

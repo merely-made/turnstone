@@ -2,6 +2,7 @@ use super::Action;
 use crate::app::collections::Command as Collect;
 use crate::app::sites::Command as Site;
 use crate::filter_lists::Command as Lists;
+use crate::network::Command as Net;
 use crate::place::catalogue::CatalogueAction as SiteAction;
 use cambium::EffectClass;
 
@@ -71,8 +72,19 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
             | Lists::Update(..)
             | Lists::CheckNow,
         )
+        | Action::Network(
+            Net::Offline(..)
+            | Net::Proxy(..)
+            | Net::Fixed(..)
+            | Net::Script(..)
+            | Net::ScriptOrDirect(..)
+            | Net::Names(..)
+            | Net::NameService(..)
+            | Net::NamesOrSystem(..),
+        )
         | Action::OpenRefused(..)
-        | Action::LeaveRefused(..)
+        | Action::LeaveNotShown(..)
+        | Action::TryAgain(..)
         | Action::JoinPlaceFile { .. }
         | Action::JoinPlace(..)
         | Action::LeavePlace
@@ -143,6 +155,7 @@ pub(crate) fn command_metadata(action: &Action) -> (EffectClass, bool) {
         | Action::Site(Site::List | Site::Show(..) | Site::OpenWith { .. } | Site::Zoom { .. })
         | Action::Site(Site::NewWindows { .. } | Site::Filtering { .. })
         | Action::FilterLists(Lists::Show)
+        | Action::Network(Net::Show)
         | Action::ReseedLayout
         | Action::ResetToSeed
         | Action::SetSeed

@@ -10,6 +10,8 @@ mod filter_list_controls;
 mod let_in_controls;
 #[path = "mod_project_controls.rs"]
 mod mod_project_controls;
+#[path = "network_controls.rs"]
+mod network_controls;
 #[path = "pack_controls.rs"]
 mod pack_controls;
 #[path = "site_controls.rs"]
@@ -72,6 +74,7 @@ pub(super) fn settings_view(state: &SettingsState) -> SettingsView {
                 (
                     mod_project_controls::view(state),
                     site_data_controls::view(state),
+                    network_controls::view(state),
                     filter_list_controls::view(state),
                     site_controls::view(state),
                 ),

@@ -99,12 +99,7 @@ impl App {
                 if !self.content.finish_fetch(node, request) {
                     return Vec::new();
                 }
-                let current = self
-                    .graph_runtimes
-                    .graph_containing_member(node)
-                    .and_then(|graph| self.graph_runtimes.canvas(graph))
-                    .is_some_and(|canvas| browse::still_current(canvas, node, &url));
-                if !current {
+                if !self.is_page_of(node, &url) {
                     return browse::apply_page(&mut self.graph_runtimes, node, url, result);
                 }
                 let hosted = self.node_uses_web_surface(node);
@@ -198,24 +193,26 @@ impl App {
                 let failed = result.as_ref().err().cloned();
                 let mut effects =
                     browse::apply_page(&mut self.graph_runtimes, node, url.clone(), result);
-                if requested_content || live_content {
-                    match failed {
-                        Some(error) => {
-                            self.content.note_failed(node, error.clone());
-                            self.events.push(AppEvent::ContentState {
-                                node,
-                                state: format!("failed: {error}"),
-                            });
-                            if live_content {
-                                effects.push(Effect::CloseContent { node });
-                            }
-                        },
-                        None if live_content && hosted => {},
-                        None if live_content && !respawn_http_document => {
-                            effects.push(Effect::UpdateContent { node, url });
-                        },
-                        None => effects.push(Effect::SpawnContent { node, url }),
-                    }
+                match failed {
+                    Some(error) if self.is_awaited(node) => {
+                        effects.extend(self.open_tile_beside_map(node));
+                        self.content.note_failed(node, error.clone());
+                        self.events.push(AppEvent::ContentState {
+                            node,
+                            state: format!("failed: {error}"),
+                        });
+                        if live_content {
+                            effects.push(Effect::CloseContent { node });
+                        }
+                    },
+                    None if live_content && hosted => {},
+                    None if live_content && !respawn_http_document => {
+                        effects.push(Effect::UpdateContent { node, url });
+                    },
+                    None if live_content || requested_content => {
+                        effects.push(Effect::SpawnContent { node, url });
+                    },
+                    _ => {},
                 }
                 effects
             },

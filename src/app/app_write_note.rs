@@ -408,8 +408,13 @@ impl App {
                 self.show_settings(crate::filter_lists::SECTION)
             },
             Action::FilterLists(command) => vec![Effect::FilterLists(command), Effect::Redraw],
+            Action::Network(crate::network::Command::Show) => {
+                self.show_settings(crate::network::SECTION)
+            },
+            Action::Network(command) => vec![Effect::Network(command), Effect::Redraw],
             Action::OpenRefused(node) => self.open_refused(node),
-            Action::LeaveRefused(node) => self.leave_refused(node),
+            Action::LeaveNotShown(node) => self.leave_not_shown(node),
+            Action::TryAgain(node) => self.try_again(node),
             Action::NewWindow => self.new_window(),
             Action::FloatActivePane => self.float_active_pane(),
             Action::DockActivePane => self.dock_active_pane(),

@@ -29,7 +29,7 @@ fn pane_renders_controls_from_setting_control_not_setting_ids() {
     );
     assert_eq!(
         dom.all_with_class(dom.document(), "setting-apply").len(),
-        42
+        51
     );
     assert_eq!(dom.all_with_class(dom.document(), "slider-track").len(), 3);
     assert_eq!(dom.all_with_class(dom.document(), "toggle").len(), 12);

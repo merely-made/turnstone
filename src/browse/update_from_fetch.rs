@@ -187,22 +187,41 @@ pub fn update_from_fetch(update: FetchUpdate, pending: &mut PendingFetches) -> O
         FetchUpdate::ErrorPage(answer) => {
             page_answer(answer.request, Ok(answer.page), Some(answer.status), pending)
         },
-        FetchUpdate::RefusedPage(answer) => {
-            if pending
-                .page(answer.request)
-                .is_some_and(|page| page.kind == PendingPageKind::Page)
-            {
-                let page = pending.take_page(answer.request)?;
-                return Some(Update::PageRefused {
+        FetchUpdate::RefusedPage(answer) => match pending.take_shown_page(answer.request) {
+            Some(page) => Some(Update::PageRefused {
+                request: answer.request,
+                node: page.node,
+                url: page.owner_url,
+                refused: answer.refused,
+            }),
+            None => {
+                let why = format!("{} is on a filter list", answer.refused);
+                let refused = Err(fetch::FetchFailure::Failed(why));
+                page_answer(answer.request, refused, None, pending)
+            },
+        },
+        FetchUpdate::UnreachedPage(answer) => {
+            let held = pending.page(answer.request);
+            let clip = held.is_some_and(|page| clip_file_url(&page.owner_url).is_some());
+            let page = match clip {
+                true => None,
+                false => pending.take_shown_page(answer.request),
+            };
+            match page {
+                Some(page) => Some(Update::PageUnreached {
                     request: answer.request,
                     node: page.node,
                     url: page.owner_url,
-                    refused: answer.refused,
-                });
+                    page: crate::content::Unreached {
+                        address: answer.url,
+                        why: answer.why,
+                    },
+                }),
+                None => {
+                    let failed = Err(fetch::FetchFailure::Failed(answer.why.to_string()));
+                    page_answer(answer.request, failed, None, pending)
+                },
             }
-            let why = format!("{} is on a filter list", answer.refused);
-            let refused = Err(fetch::FetchFailure::Failed(why));
-            page_answer(answer.request, refused, None, pending)
         },
         FetchUpdate::Favicon(outcome) => {
             let Some(pending_favicon) = pending.take_favicon(outcome.request) else {

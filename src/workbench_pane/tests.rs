@@ -1,5 +1,6 @@
 use super::*;
 use crate::action::Action;
+use crate::content::{Refusal, Unreached};
 use layout_dom_api::LayoutDomMut;
 #[test]
 fn closing_a_background_tab_uses_its_own_target_and_never_starts_a_drag() {
@@ -364,7 +365,7 @@ fn long_failure_hint_wraps_inside_the_document_body() {
     let dom = pane.dom.borrow();
     let body = dom.all_with_class(dom.document(), "wb-body")[0];
     assert!(dom.outer_html(body).contains(&error));
-    let text = dom.all_with_class(body, "wb-hint")[0];
+    let text = dom.all_with_class(body, "wb-not-shown-facts")[0];
     let (_, _, body_w, body_h) = pane.layout.visible_rect(&dom, body).unwrap();
     let (_, _, text_w, text_h) = pane
         .layout
@@ -381,7 +382,7 @@ fn long_failure_hint_wraps_inside_the_document_body() {
 }
 
 #[test]
-fn a_refused_page_says_why_and_offers_two_ways_on() {
+fn a_page_that_is_not_shown_says_why_and_offers_ways_on() {
     let mut app = App::test_stub();
     app.update(Action::OpenAddress("mere://refused".into()));
     app.update(Action::OpenInWorkbench);
@@ -396,7 +397,7 @@ fn a_refused_page_says_why_and_offers_two_ways_on() {
     let mut pane = pane_over(&app, 800.0, 600.0);
     let text = {
         let dom = pane.dom.borrow();
-        let warning = dom.all_with_class(dom.document(), "wb-refused")[0];
+        let warning = dom.all_with_class(dom.document(), "wb-not-shown-danger")[0];
         dom.outer_html(warning)
     };
     for part in [
@@ -407,17 +408,41 @@ fn a_refused_page_says_why_and_offers_two_ways_on() {
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }
-    for (name, action) in [
-        ("Go back", Action::LeaveRefused(member)),
-        ("Open it anyway", Action::OpenRefused(member)),
-    ] {
+    let press = |pane: &mut WorkbenchPane, name: &str| {
         let button = taproot::Selector::role("button")
             .on_surface("workbench")
             .containing(name);
-        let (x, y) = pane.selector_point(&button).unwrap().unwrap();
+        let (x, y) = pane.selector_point(&button).unwrap().expect(name);
         pane.click(x, y, 800, 600);
-        assert_eq!(pane.take_read_actions(), [action]);
+        pane.take_read_actions()
+    };
+    for (name, action) in [
+        ("Go back", Action::LeaveNotShown(member)),
+        ("Open it anyway", Action::OpenRefused(member)),
+    ] {
+        assert_eq!(press(&mut pane, name), [action]);
     }
+
+    let page = Unreached {
+        address: "https://tree.example/".into(),
+        why: fetch::WireError::Refused,
+    };
+    app.content.note_unreached(member, page);
+    let mut pane = pane_over(&app, 800.0, 600.0);
+    {
+        let dom = pane.dom.borrow();
+        assert!(
+            dom.all_with_class(dom.document(), "wb-not-shown-danger")
+                .is_empty()
+        );
+        let page = dom.all_with_class(dom.document(), "wb-not-shown")[0];
+        let text = dom.outer_html(page);
+        assert!(
+            text.contains("Reason: the server refuses the connection"),
+            "{text}"
+        );
+    }
+    assert_eq!(press(&mut pane, "Try again"), [Action::TryAgain(member)]);
 }
 
 #[test]

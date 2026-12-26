@@ -26,10 +26,10 @@ pub fn spawn(
                 let reason = "Network acquisition is disabled in this receiver".to_string();
                 let update = match command {
                     FetchCommand::Page { request, url, .. } => {
-                        FetchUpdate::Page(fetch::FetchOutcome {
+                        FetchUpdate::UnreachedPage(fetch::UnreachedPage {
                             request,
                             url,
-                            result: Err(fetch::FetchFailure::Failed(reason)),
+                            why: fetch::WireError::Offline,
                         })
                     },
                     FetchCommand::Subresource { url, .. } => {

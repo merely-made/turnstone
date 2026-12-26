@@ -1,0 +1,133 @@
+settle 30
+key escape
+resize 1180 800
+
+open http://news.example/
+settle 120
+assert snap browser-current-content == unreached
+assert a11y Try again
+capture no_such_name
+
+act Network settings
+settle 60
+assert event pane-summoned
+capture settings_at_first
+click surface:settings .setting-apply @aria-label=Proxy: My own
+settle 20
+click surface:settings role:textbox @aria-label=Address of the proxy
+settle 10
+type ${PROXY}
+settle 10
+capture proxy_typed
+click surface:settings .setting-apply Use this proxy
+settle 40
+assert event network-changed
+capture proxy_in_use
+click surface:workbench role:button Try again
+settle 90
+act Read page
+settle 20
+assert snap browser-current-content == live
+assert snap browser-current ~ News
+capture through_the_proxy
+
+act Go offline
+settle 40
+assert snap offline-mode == true
+act Reload
+settle 90
+assert snap browser-current-content == live
+assert snap browser-current ~ News
+click surface:chrome role:button @aria-label=Connection report
+settle 20
+capture kept_page_offline
+key escape
+settle 10
+key ctrl+l
+settle 4
+type http://later.example/
+key enter
+settle 90
+assert snap browser-current-content == unreached
+capture not_kept
+click surface:workbench role:button Go online
+settle 90
+assert snap offline-mode == false
+assert snap browser-current-content == live
+assert snap browser-current ~ Later
+capture online_again
+
+act Network settings
+settle 60
+click surface:settings .setting-apply @aria-label=Proxy: A script
+settle 20
+click surface:settings role:textbox @aria-label=Address of the proxy script
+settle 10
+type ${SITE}/missing.pac
+settle 10
+click surface:settings .setting-apply Use this script
+settle 40
+key ctrl+l
+settle 4
+type http://scripted.example/
+key enter
+settle 90
+assert snap browser-current-content == unreached
+capture script_missing
+click surface:workbench role:button Network settings
+settle 40
+click surface:settings .setting-apply @aria-label=Proxy: A script
+settle 20
+click surface:settings role:textbox @aria-label=Address of the proxy script
+settle 10
+key ctrl+a
+settle 4
+type ${SITE}/proxy.pac
+settle 10
+capture script_typed
+click surface:settings .setting-apply Use this script
+settle 40
+click surface:workbench role:button Try again
+settle 90
+act Read page
+settle 20
+assert snap browser-current-content == live
+assert snap browser-current ~ Scripted
+capture by_the_script
+
+act Network settings
+settle 60
+click surface:settings .setting-apply @aria-label=Private name lookup: On
+settle 20
+capture name_services
+scroll 1800 1000 900
+settle 20
+click surface:settings role:textbox @aria-label=Address of another name service
+settle 10
+type ${SITE}/dns-query
+settle 10
+capture service_typed
+click surface:settings .setting-apply Use this service
+settle 40
+capture own_service
+key ctrl+l
+settle 4
+type http://direct.example:${PORT}/
+key enter
+settle 90
+assert snap browser-current-content == live
+assert snap browser-current ~ Direct
+capture by_the_name_service
+key ctrl+l
+settle 4
+type http://scripted.example/again
+key enter
+settle 90
+assert snap browser-current-content == live
+key ctrl+l
+settle 4
+type http://gone.example:${PORT}/
+key enter
+settle 90
+assert snap browser-current-content == unreached
+capture unknown_name

@@ -37,7 +37,21 @@ pub enum NodeContent {
     AwaitingTrust,
     Failed(String),
     Refused(Refusal),
+    Unreached(Unreached),
     NoView,
+}
+
+impl NodeContent {
+    pub fn did_not_open(&self) -> bool {
+        matches!(
+            self,
+            Self::Failed(_) | Self::Refused(_) | Self::Unreached(_)
+        )
+    }
+
+    pub fn can_open_again(&self) -> bool {
+        matches!(self, Self::Live | Self::Requested) || self.did_not_open()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -46,6 +60,12 @@ pub struct Refusal {
     pub rule: String,
     pub list: Option<String>,
     pub link_followed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unreached {
+    pub address: String,
+    pub why: fetch::WireError,
 }
 
 #[derive(Clone, Debug, PartialEq)]

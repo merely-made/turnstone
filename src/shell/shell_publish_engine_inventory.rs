@@ -322,8 +322,7 @@ impl Shell {
 
     pub(super) fn poll_live_settings(&mut self) -> bool {
         let settings = self.live_settings.snapshot();
-        self.site_data.set_limit_mb(settings.page_cache_mb());
-        self.site_data.follow_lists(settings.filter_lists());
+        self.follow_settings(&settings);
         self.app.apply_chrome_settings_snapshot(&settings)
     }
 

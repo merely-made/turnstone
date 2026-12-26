@@ -106,9 +106,7 @@ impl App {
     pub fn refresh_browser_states(&mut self) {
         use crate::content::NodeContent;
         let graph = self.graph_runtimes.graph();
-        let on = |content: &NodeContent| {
-            !matches!(content, NodeContent::Failed(_) | NodeContent::Refused(_))
-        };
+        let on = |content: &NodeContent| !content.did_not_open();
         self.browser
             .nodes
             .retain(|id, _| graph.get_node_key_by_id(*id).is_some());

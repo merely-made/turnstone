@@ -53,7 +53,7 @@ fn shown_state(content: &NodeContent) -> NodeState {
         | NodeContent::AwaitingCustody
         | NodeContent::AwaitingIdentity
         | NodeContent::AwaitingTrust => NodeState::Open,
-        NodeContent::Failed(_) | NodeContent::Refused(_) => NodeState::Closed,
+        closed if closed.did_not_open() => NodeState::Closed,
         _ => NodeState::Idle,
     }
 }

@@ -15,7 +15,8 @@ pub(crate) fn cambium_sheet(appearance: &crate::shell_services::AppearanceConfig
         .setting-apply, .setting-reload {{ border-radius: 5px; padding: 4px 10px; font-size: {z13:.2}px; }} \
         .pack-switch-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; }} \
         .pack-switch-label {{ min-width: 10em; }} \
-        .wb-refused-heading {{ font-size: {z15:.2}px; }} \
+        .pack-switch-controls {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 0; min-width: 12em; }} \
+        .wb-not-shown-heading {{ font-size: {z15:.2}px; }} \
         .radio {{ font-size: {z13:.2}px; }} \
         .toggle {{ font-size: {z13:.2}px; }}"
     );

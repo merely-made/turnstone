@@ -1,0 +1,29 @@
+[[service]]
+name = "Quad9"
+about = "Gives no answer for names known for malware"
+address = "https://dns.quad9.net/dns-query"
+
+[[service]]
+name = "DNS4EU"
+about = "For people in the European Union. Gives no answer for names known for malware or phishing"
+address = "https://protective.joindns4.eu/dns-query"
+
+[[service]]
+name = "DNS4EU without ads"
+about = "The same, and gives no answer for names known for ads and trackers"
+address = "https://noads.joindns4.eu/dns-query"
+
+[[service]]
+name = "Cloudflare"
+about = "Answers for every name"
+address = "https://cloudflare-dns.com/dns-query"
+
+[[service]]
+name = "Cloudflare without malware"
+about = "Gives no answer for names known for malware"
+address = "https://security.cloudflare-dns.com/dns-query"
+
+[[service]]
+name = "Google"
+about = "Answers for every name"
+address = "https://dns.google/dns-query"

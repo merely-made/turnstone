@@ -138,6 +138,39 @@ or Servo) follow the same lists. A few things such an engine loads without askin
 Turnstone, and **Request filter** in the Inspector names them: web sockets in WebView2 and
 CEF, a shared worker's requests in WebView2, and in Servo the address a redirect leads to.
 
+## Network
+
+**Network** in Settings says how Turnstone reaches websites.
+
+**Offline mode** opens only pages that are kept on this computer, however old the copy is.
+Any other page says that it isn't kept and has a button to go online. Pages that waited
+open by themselves then. What runs on this computer stays reachable. The command list has
+**Go offline** and **Go online** too.
+
+**Proxy** follows this computer's own settings from the start. You can also use none, name
+one yourself, or give the address of a proxy script:
+
+- Your own can be an HTTP, HTTPS or SOCKS proxy, with another one for https pages and a list
+  of addresses to reach without it.
+- A script says for each address which proxy to use. When it can't be read, nothing loads,
+  unless you choose **Go without a proxy**.
+
+Turnstone keeps no names or passwords of proxies, so one that asks for them can't be used yet.
+
+**Private name lookup** is off from the start. Turned on, Turnstone asks one service for the
+addresses of websites, over an encrypted connection, so that your network can't read which
+names you look up. Choose one of the services on offer, or add your own by its https address.
+Names of your own network, such as `printer` or `nas.local`, are still asked of this computer.
+When the service doesn't answer, nothing loads, unless you choose **Ask this computer**. Sites
+behind a proxy are looked up by the proxy.
+
+A page that couldn't be loaded says why, and offers what helps: try again, go online, or open
+these settings.
+
+Pages in a web view and the small protocols, such as Gemini and Gopher, use neither the proxy
+nor the private name lookup. Offline mode holds for them: a web view keeps the page it shows
+and loads nothing more.
+
 ## Environment variables
 
 | Variable | Purpose |
@@ -145,6 +178,7 @@ CEF, a shared worker's requests in WebView2, and in Servo the address a redirect
 | `TURNSTONE_SCENARIO`, `TURNSTONE_ROOT`, `TURNSTONE_CAPTURE_DIR` | Self-driven `.scn` scenario path, isolated profile directory, and frame output directory |
 | `TURNSTONE_GENET_ENGINE` | `bole` or `vano` for Auto-routed scripted Genet pages |
 | `TURNSTONE_GPU_NODES` | `off` keeps the map off the graphics card for one run, whatever the setting says |
+| `TURNSTONE_OFFLINE` | `1` keeps Turnstone offline for one run, whatever the setting says |
 | `TURNSTONE_CLICK_SLOP_PX` | Nonnegative physical-pixel drag threshold on contributed panes (default `4`) |
 | `TURNSTONE_ONTOLOGY_DIR` | Directory containing `lens.toml` and local vocabulary packs |
 | `TURNSTONE_CATALOGUE_LIFETIME_MS` | Site advertisement lifetime in milliseconds (default 10 min, max 1 hour) |

@@ -19,7 +19,6 @@ mod chords;
 mod device;
 pub(crate) use device::NAME_FIRST;
 mod document_history;
-mod filter_lists;
 mod omnibar;
 mod page_cache;
 #[cfg(test)]
@@ -49,6 +48,10 @@ fn appearance_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool 
         || a.page_colors != b.page_colors
         || a.reader_colors != b.reader_colors
         || a.gpu_map != b.gpu_map
+}
+
+fn filter_lists_differ(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
+    a.filter_lists != b.filter_lists || a.filter_lists_update != b.filter_lists_update
 }
 
 const SHELLBAR_EDGE_OPTIONS: [(&str, &str); 4] = [

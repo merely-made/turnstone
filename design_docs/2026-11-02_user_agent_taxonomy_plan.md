@@ -5,7 +5,7 @@
 
 **Status (2026-12-13):** D26 implements the compass history cues. The combined Windows host runs Graft/Servo 0.9, Weld and Scry. Windows consumer checks and limits are in Progress. Cross-platform and residual checks remain open under O3 to O6 and O20. Product forks O8 and F1 to F8 are ruled (D5 to D7, D18 to D25), and O10 to O22 owners and evidence are reconciled against Genet, Inker, Graphshell and Dramatis.
 
-**Status (2026-12-24):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach.
+**Status (2026-12-25):** the page cache D27 rules is built, from Genet to Settings. O24 says what it does and what it doesn't reach. The site record D5 and D8 rule is built too; O10 names the parts that wait for an engine. Content blocking (D21) is built, for the pages Turnstone fetches itself and for those in Weld, Scry and Servo; O14 names what it doesn't reach. The network settings of O16 are built for what Turnstone loads itself.
 
 ## Rulings in force
 
@@ -255,7 +255,22 @@ On 2026-12-04, `dramatis:custody D14(E)` retired `castellan`'s credential manage
 
 #### O16. Network configuration
 
-Proxy appears only in launch and policy code; offline is explicit policy in `src/offline.rs`, switched outside the settings pane. `netfetcher` lives in `genet/components/netfetcher` (`Cargo.toml:87`) and `mere-fetch` lives in `graphshell` (`Cargo.toml:84`). No DNS-over-HTTPS setting exists.
+Built for what Turnstone loads itself. Genet's `genet-wire` holds one choice for every connection of the process, `genet-proxies` reads proxies, proxy scripts and the computer's own settings, and Genet's [network settings plan](https://github.com/merely-made/genet/blob/main/design_docs/2026-12-24_network_settings_plan.md) holds the design. Graphshell's `fetch::network_choice` turns the stored settings into that choice. Here:
+
+- **The settings** are `ApplicationSettings::network` (`pandect`), kept with the profile on this device. `src/network.rs` has the commands, the checks on what is typed and what the section shows, and its `Reach` applies them when Turnstone starts and on each change. From the start the proxy is the computer's own, as in other browsers, and the computer looks up names.
+- **Settings** has the section Network (`src/settings_pane/network_controls.rs`): offline mode; the proxy; private name lookup, with the services `application/name_services.toml` offers; and what happens when a proxy script or the name service fails. Then nothing loads, unless the person chose otherwise, because going on without it would show the network what it was meant to hide.
+- **A page that couldn't be loaded says why** (`NodeContent::Unreached`, `src/app/not_shown.rs`, `src/workbench_pane/not_shown_page.rs`), and offers to try again, go online or open these settings.
+- **Offline** shows what the page cache holds, however old. Pages that waited open once Turnstone is online. `TURNSTONE_OFFLINE` holds it for one run.
+- **Web views** load nothing while offline mode is on: the function that answers their requests for O14 (`src/shell/page_requests.rs`) also asks whether the address is in reach. A view keeps the page it shows, and a notice names what wasn't opened.
+
+Not reached:
+
+- **Proxy and name lookup in web views.** No adapter passes them on. Servo reads a proxy from environment variables alone; CEF takes one per request context and WebView2 when it starts. The section names the engines.
+- **The small protocols.** Errand's crates open their own connections, without a proxy and with the computer's name lookup. Offline mode does stop them.
+- **Places and connections between devices** (`peers` builds) use no proxy, and offline mode doesn't stop them. The shared reader and publishing don't start while it is on.
+- **A proxy that asks for a name and a password** ends in the page that says so. D14 has them asked for each time and never kept; that question isn't built.
+- **Finding a proxy script by itself** (WPAD) is left out, because anyone on the network could answer.
+- A build without the feature `proxy-script` (on by default, it brings Boa) offers no scripts. With it, the program for Linux, built with Servo, is 13.2 MB larger (432.1 MB instead of 418.8).
 
 **Owner:** Turnstone (settings); Genet (`netfetcher`) and Graphshell (`mere-fetch`); Inker and engine.
 
@@ -428,6 +443,7 @@ Print stays out of scope (D25). Inker reports `WebSurfaceCapabilities::pdf` (`in
 
 ## Progress
 
+- 2026-12-25: O16 built for what Turnstone loads itself, with offline mode in the web views too.
 - 2026-12-25: O14 reaches Weld, Scry and Servo.
 - 2026-12-24: O14 built for the pages Turnstone fetches itself, with the switch per site in O10 and D1's warning page from the [release hardening plan](2026-12-10_release_hardening_plan.md). The hosted engines' own requests are left.
 - 2026-12-24: O10 built, except autoplay, content blocking and page storage.

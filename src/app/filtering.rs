@@ -61,6 +61,9 @@ impl App {
         if let Some(page) = self.loaded_page(member, address) {
             rows.push((FACT.to_owned(), self.filtering_fact(member, address, &page)));
         }
+        if self.network.is_offline() {
+            rows.push(("Network".to_owned(), "Offline mode is on".to_owned()));
+        }
         rows
     }
 
@@ -106,15 +109,7 @@ impl App {
         url: &str,
         refused: String,
     ) -> Vec<Effect> {
-        if !self.content.settle_fetch(node, request) {
-            return Vec::new();
-        }
-        let current = self
-            .graph_runtimes
-            .graph_containing_member(node)
-            .and_then(|graph| self.graph_runtimes.canvas(graph))
-            .is_some_and(|canvas| browse::still_current(canvas, node, url));
-        match current {
+        match self.content.settle_fetch(node, request) && self.is_page_of(node, url) {
             true => self.refuse(node, refused, false),
             false => Vec::new(),
         }
@@ -155,7 +150,7 @@ impl App {
         let hit = Url::parse(&address).ok();
         let hit = hit.and_then(|url| self.filter.warning(&url));
         let (rule, list) = hit.map_or_else(Default::default, |hit| (hit.rule, hit.list));
-        let mut effects = self.open_tile_for_warning(node);
+        let mut effects = self.open_tile_beside_map(node);
         self.content.note_refused(
             node,
             Refusal {
@@ -171,19 +166,6 @@ impl App {
         });
         effects.extend([Effect::CloseContent { node }, Effect::Redraw]);
         effects
-    }
-
-    fn open_tile_for_warning(&mut self, node: Uuid) -> Vec<Effect> {
-        let pane = self
-            .focused_graph_pane()
-            .unwrap_or_else(|| self.default_graph_pane());
-        let beside_map = self.graph_pane_focused_member(pane) == Some(node)
-            && self.reader_pane_for(pane).is_none();
-        if !beside_map {
-            return Vec::new();
-        }
-        self.content.note_requested(node);
-        self.open_in_workbench()
     }
 
     pub(super) fn open_refused(&mut self, node: Uuid) -> Vec<Effect> {
@@ -203,43 +185,6 @@ impl App {
             false => Vec::new(),
         };
         effects.extend(self.open_again(node));
-        effects
-    }
-
-    pub(super) fn leave_refused(&mut self, node: Uuid) -> Vec<Effect> {
-        let Some(NodeContent::Refused(refusal)) = self.content.get(node) else {
-            return Vec::new();
-        };
-        if refusal.link_followed {
-            return self.open_again(node);
-        }
-        if let Some(mut effects) = self.step_closed_page(node, true) {
-            effects.extend(self.open_again(node));
-            return effects;
-        }
-        match self.member_can_back(node) {
-            true => self.step_page(node, true),
-            false => self.history_command(false),
-        }
-    }
-
-    pub(crate) fn can_leave_refused(&self, node: Uuid, refusal: &Refusal) -> bool {
-        refusal.link_followed
-            || self.live_can_step(node, true) == Some(true)
-            || self.member_can_back(node)
-            || self.scope_controls().back.is_some()
-    }
-
-    fn open_again(&mut self, node: Uuid) -> Vec<Effect> {
-        if self.content.live_views.contains_key(&node) {
-            self.content.note_closed(node);
-            return vec![Effect::Redraw];
-        }
-        let Some(address) = self.content_address(node).map(str::to_owned) else {
-            return Vec::new();
-        };
-        let mut effects = self.respawn_content(node, address);
-        effects.push(Effect::Redraw);
         effects
     }
 }

@@ -119,6 +119,7 @@ impl Shell {
             .with_field("host-cue-frames", self.cue_frames.ready_count().to_string())
             .with_field("node-count", snap.node_count.to_string())
             .with_field("network-offline", self.network_offline.to_string())
+            .with_field("offline-mode", self.app.network.is_offline().to_string())
             .with_field("peer-services", (usize::from(self.publish_service.is_some()) + usize::from(self.shared_knot_service.is_some())).to_string())
             .with_field("offline-acquisition-attempts", self.offline_attempts.load(std::sync::atomic::Ordering::Relaxed).to_string())
             .with_field("producer-retention", self.app.producer_retention_action().map(|(label, _)| label).unwrap_or_else(|| "Unavailable".into()))
@@ -391,6 +392,7 @@ impl Shell {
                     crate::content::NodeContent::AwaitingCustody => "awaiting-custody",
                     crate::content::NodeContent::Failed(_) => "failed",
                     crate::content::NodeContent::Refused(_) => "refused",
+                    crate::content::NodeContent::Unreached(_) => "unreached",
                     _ => "awaiting-input",
                 });
             out = out

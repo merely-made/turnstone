@@ -75,6 +75,9 @@ pub async fn acquire_document(
         request.cache = netfetcher::CacheMode::NoStore;
         request.redirect = netfetcher::RedirectMode::Follow;
         let mut response = netfetcher::fetch(request, &context).await;
+        if let Some(why) = &response.unreached {
+            return Err(why.to_string());
+        }
         if response.is_network_error() || !(200..300).contains(&response.status) {
             return Err(format!("HTTP response status {}", response.status));
         }
@@ -132,9 +135,17 @@ impl netfetcher::Transport for CheckedTransport {
             || request.url.password().is_some()
             || request.url.origin() != self.origin
         {
-            return Box::pin(async { None });
+            return Box::pin(async { Err(netfetcher::WireError::Refused) });
         }
         self.inner.send(request)
+    }
+
+    fn network(&self) -> &std::sync::Arc<netfetcher::Network> {
+        self.inner.network()
+    }
+
+    fn network_changed(&self) {
+        self.inner.network_changed();
     }
 }
 
@@ -350,7 +361,7 @@ mod transport_tests {
             if request.headers.iter().any(|(name, _)| {
                 name.eq_ignore_ascii_case("cookie") || name.eq_ignore_ascii_case("authorization")
             }) {
-                return Box::pin(async { None });
+                return Box::pin(async { Err(netfetcher::WireError::Refused) });
             }
             let response = if hop == 0 {
                 let location = if self.cross_origin {
@@ -372,7 +383,7 @@ mod transport_tests {
                     ),
                 )
             };
-            Box::pin(async move { Some(response) })
+            Box::pin(async move { Ok(response) })
         }
     }
 

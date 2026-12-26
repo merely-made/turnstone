@@ -1,4 +1,7 @@
 use super::*;
+use crate::content::EngineFamily;
+use crate::network::Listing;
+use crate::panes::{PaneKindId, kind};
 
 impl Shell {
     pub(super) fn publish_pack_listings(&mut self) {
@@ -15,10 +18,26 @@ impl Shell {
             self.live_settings.publish_let_in(crate::let_in::listing(&self.app));
         let held_changed = self.live_settings.publish_site_data(self.site_data.held());
         let sites_changed = self.publish_sites();
-        let pages_changed = held_changed || sites_changed;
+        let network_changed = self.publish_network();
+        let pages_changed = held_changed || sites_changed || network_changed;
         if packs_changed || let_in_changed || mods_changed || kinds_changed || pages_changed {
             self.request_redraw();
         }
+    }
+
+    fn publish_network(&mut self) -> bool {
+        let settings = PaneKindId::new(kind::SETTINGS);
+        if self.app.panes_of_kind(&settings).is_empty() {
+            return false;
+        }
+        let hosted = self.app.site_engines();
+        let hosted = hosted.filter(|engine| engine.family == EngineFamily::Surface);
+        let web_views = hosted.map(|engine| engine.label.clone()).collect();
+        let listing = Listing {
+            web_views,
+            ..self.site_data.network_listing()
+        };
+        self.live_settings.publish_network(listing)
     }
 
     fn sync_viewer_kinds(
