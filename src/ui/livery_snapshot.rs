@@ -1,5 +1,5 @@
 use cambium::reactive_diagnostics::DiagnosticKind;
-use cambium_rootstock::{LayoutUpdate, OwnedLayout, PaintPlanes, WindowDom};
+use cambium_rootstock::{Interaction, LayoutUpdate, OwnedLayout, PaintPlanes, WindowDom};
 use layout_dom_api::DomMutation;
 
 use super::*;
@@ -10,8 +10,7 @@ pub(super) struct LiverySnapshot {
     sheet: String,
     size: (u32, u32),
     content_extent: (f32, f32),
-    hovered: Option<DomNodeId>,
-    focused: Option<DomNodeId>,
+    interaction: Interaction,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -79,8 +78,7 @@ impl LiverySnapshot {
             root: dom.document(),
             sheet: sheet.to_owned(),
             size,
-            hovered: None,
-            focused: None,
+            interaction: Interaction::default(),
         }
     }
 
@@ -135,18 +133,13 @@ impl LiverySnapshot {
         }
     }
 
-    pub(super) fn interact(
-        &mut self,
-        dom: &WindowDom<'_>,
-        hovered: Option<DomNodeId>,
-        focused: Option<DomNodeId>,
-    ) -> bool {
-        if (self.hovered, self.focused) == (hovered, focused) {
+    pub(super) fn interact(&mut self, dom: &WindowDom<'_>, interaction: Interaction) -> bool {
+        if self.interaction == interaction {
             return false;
         }
-        (self.hovered, self.focused) = (hovered, focused);
+        self.interaction = interaction;
         let _under_way = WorkUnderWay;
-        if !self.layout.interact(dom, hovered, focused) {
+        if !self.layout.interact(dom, interaction) {
             return false;
         }
         report(dom, self.layout.last_update());
@@ -159,7 +152,7 @@ impl LiverySnapshot {
     #[cfg(test)]
     fn assert_matches_a_fresh_layout(&self, dom: &WindowDom<'_>) {
         let mut fresh = lay_out(dom, &self.sheet, self.size);
-        fresh.interact(dom, self.hovered, self.focused);
+        fresh.interact(dom, self.interaction);
         assert!(
             self.layout.styles() == fresh.styles(),
             "kept styles differ from a fresh layout"

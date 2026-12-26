@@ -434,7 +434,6 @@ fn portable_content_view_reserves_the_requested_paint_box() {
     };
     host.pointer_moved(bounds.x + point.x, bounds.y + point.y);
     host.click();
-    host.release();
     assert_eq!(parent_clicks.get(), 0, "content owns the tile-body click");
     assert!(slot.borrow_mut().take_effects().iter().any(|effect| {
         effect
@@ -558,7 +557,6 @@ fn filling_content_view_reserves_headers_and_scrolls_to_export_in_short_panels()
         );
         host.pointer_moved(bounds.x + point.x, bounds.y + point.y);
         host.click();
-        host.release();
         assert!(slot.borrow_mut().take_effects().iter().any(|effect| {
             effect
                 .navigation
@@ -742,7 +740,7 @@ fn content_view_cancel_with_auxiliary_button_retires_actual_genet_press_before_r
             .point
     };
     host.pointer_moved(bounds.x + point.x, bounds.y + point.y);
-    host.click();
+    host.press();
     assert!(host.s.runner.as_ref().unwrap().pointer_capture().is_some());
     assert!(
         slot.borrow_mut()
@@ -784,7 +782,6 @@ fn content_view_cancel_with_auxiliary_button_retires_actual_genet_press_before_r
     );
     host.pointer_moved(bounds.x + point.x, bounds.y + point.y);
     host.click();
-    host.release();
     assert_eq!(parent_clicks.get(), 0, "content owns the tile-body click");
     assert!(slot.borrow_mut().take_effects().iter().any(|effect| {
         effect

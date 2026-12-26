@@ -1,4 +1,4 @@
-use cambium::{GridFocus, GridSpec, Key, KeyEvent, NamedKey};
+use cambium::{GridFocus, GridSpec};
 
 use super::{RosterState, TABLE_TAB};
 
@@ -96,28 +96,10 @@ impl<B> RosterState<B> {
         rows_spec().max_scroll(self.row_count(), self.body_height())
     }
 
-    pub(super) fn grid_focus(&self) -> GridFocus {
-        let focus = self.place().focus;
-        GridFocus {
-            requested: focus.requested && self.shown == self.tabs.selected,
-            ..focus
-        }
-    }
-
-    pub(super) fn settle(&mut self, generation: u64) {
-        if self.shown != self.tabs.selected || self.rows.generation() != generation {
-            self.shown = self.tabs.selected;
-            for place in &mut self.places {
-                place.focus.requested = false;
-            }
-        }
-        let (rows, end) = (self.row_count(), self.max_scroll());
+    pub(super) fn settle(&mut self) {
+        let end = self.max_scroll();
         if let Some(place) = self.places.get_mut(self.tabs.selected) {
             place.scroll = place.scroll.clamp(0.0, end);
-            place.focus.row = place
-                .focus
-                .row
-                .and_then(|row| Some(row.min(rows.checked_sub(1)?)));
         }
     }
 
@@ -128,44 +110,22 @@ impl<B> RosterState<B> {
             }
             return;
         }
-        let (rows, body, end) = (self.row_count(), self.body_height(), self.max_scroll());
-        let Some(place) = self.places.get_mut(self.tabs.selected) else {
-            return;
-        };
-        place.scroll = (place.scroll + dy).clamp(0.0, end);
-        place.focus.requested = false;
-        let drawn = rows_spec().window(rows, body, place.scroll).range();
-        if let Some(row) = place.focus.row.filter(|row| !drawn.contains(row)) {
-            let first = (place.scroll / ROW_HEIGHT).ceil() as usize;
-            let last = ((place.scroll + body) / ROW_HEIGHT).floor() as usize;
-            place.focus.row = Some(row.clamp(first, last.saturating_sub(1).max(first)));
+        let end = self.max_scroll();
+        if let Some(place) = self.places.get_mut(self.tabs.selected) {
+            place.scroll = (place.scroll + dy).clamp(0.0, end);
         }
     }
 
-    pub(super) fn focus_cell(&mut self, row: Option<usize>, col: usize) {
+    /// Someone went to a cell, which has to be in sight then.
+    pub(super) fn follow(&mut self, at: GridFocus) {
         let (body, end) = (self.body_height(), self.max_scroll());
         let Some(place) = self.places.get_mut(self.tabs.selected) else {
             return;
         };
-        place.focus = GridFocus {
-            row,
-            col,
-            requested: true,
-        };
-        if let Some(row) = row {
-            let top = row as f32 * ROW_HEIGHT;
-            let lowest = top + ROW_HEIGHT - body;
-            place.scroll = place.scroll.min(top).max(lowest).clamp(0.0, end);
-        }
-    }
-
-    pub(super) fn move_focus(&mut self, columns: usize, event: &KeyEvent) {
-        let focus = self.place().focus;
-        let page = ((self.body_height() / ROW_HEIGHT).round() as usize).max(1);
-        let size = (self.row_count(), columns);
-        if let Some((row, col)) = step(focus, &event.key, event.mods.ctrl, size, page) {
-            self.focus_cell(row, col);
-            event.prevent_default();
+        place.focus = at;
+        if let Some(row) = at.row {
+            let shown = rows_spec().scroll_to_show(row, body, place.scroll);
+            place.scroll = shown.clamp(0.0, end);
         }
     }
 }
@@ -177,33 +137,4 @@ pub(super) fn rows_spec() -> GridSpec {
         header_height: HEADER_HEIGHT,
         overscan: 4,
     }
-}
-
-fn step(
-    focus: GridFocus,
-    key: &Key,
-    control: bool,
-    (rows, columns): (usize, usize),
-    page: usize,
-) -> Option<(Option<usize>, usize)> {
-    let Key::Named(key) = key else {
-        return None;
-    };
-    let GridFocus { row, col, .. } = focus;
-    let last_row = rows.checked_sub(1);
-    let last_col = columns.saturating_sub(1);
-    let down = |by: usize| Some(row.map_or(by - 1, |row| row + by).min(last_row?));
-    Some(match key {
-        NamedKey::ArrowLeft => (row, col.saturating_sub(1)),
-        NamedKey::ArrowRight => (row, (col + 1).min(last_col)),
-        NamedKey::ArrowUp => (row.and_then(|row| row.checked_sub(1)), col),
-        NamedKey::ArrowDown => (down(1), col),
-        NamedKey::PageUp => (row.map(|row| row.saturating_sub(page)), col),
-        NamedKey::PageDown => (down(page), col),
-        NamedKey::Home if control => (None, 0),
-        NamedKey::End if control => (last_row, last_col),
-        NamedKey::Home => (row, 0),
-        NamedKey::End => (row, last_col),
-        _ => return None,
-    })
 }

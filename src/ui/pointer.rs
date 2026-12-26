@@ -70,7 +70,13 @@ impl Pointer {
             viewport_scroll,
             element_scroll: element_scroll.clone(),
         });
-        snapshot.interact(dom, self.over, self.focused)
+        // The ring around what has the focus is Turnstone's own (`focus_ring.rs`).
+        let interaction = cambium_rootstock::Interaction {
+            hovered: self.over,
+            focused: self.focused,
+            ..Default::default()
+        };
+        snapshot.interact(dom, interaction)
     }
 }
 

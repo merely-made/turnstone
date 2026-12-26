@@ -1,6 +1,6 @@
 use cambium::{
-    GridColumn, GridOptions, GridSpec, Key, KeyEvent, NamedKey, PointerClick, ShellSlot,
-    WheelEvent, data_grid_with, el, on_click, on_key, on_wheel,
+    DataGrid, GridAct, GridColumn, GridEvent, GridOptions, GridSpec, PointerClick, ShellSlot,
+    WheelEvent, el, on_click, on_wheel,
 };
 use incipit::roster::RosterTab;
 use std::borrow::Cow;
@@ -137,7 +137,26 @@ impl<B> RosterState<B> {
     fn press_header(&mut self, tab: RosterTab, fields: &[&str], col: usize) {
         self.sorts[tab as usize].press(fields, col);
         self.places[tab as usize].scroll = 0.0;
-        self.focus_cell(None, col);
+    }
+
+    /// Does what someone did in the rows, and says what they opened.
+    fn answer(
+        &mut self,
+        tab: RosterTab,
+        fields: &[&str],
+        event: GridEvent,
+    ) -> Option<RosterTarget> {
+        self.follow(event.at);
+        match (event.act, event.at.row) {
+            (GridAct::Sort(_), _) => {
+                self.press_header(tab, fields, event.at.col);
+                None
+            },
+            (GridAct::Open, Some(row)) => {
+                self.target(tab, self.order(tab).at(row), event.at.col)
+            },
+            _ => None,
+        }
     }
 }
 
@@ -156,18 +175,18 @@ pub(super) fn grid<B: 'static, A: cambium::Action + 'static>(
         return empty(tab.empty_label());
     }
     let (fields, spec) = layout(tab, state.viewport_w);
-    let columns = spec.columns.len();
     let order = state.order(tab);
-    let focus = state.grid_focus();
-    let focused = focus
-        .row
-        .filter(|row| *row < total)
-        .and_then(|row| state.target(tab, order.at(row), focus.col));
-    let body = data_grid_with(
-        &spec,
-        total,
-        state.body_height(),
-        state.place().scroll,
+    let place = state.place();
+    let options = GridOptions {
+        focus: Some(place.focus),
+        label: Some(tab.label().to_owned()),
+        ..sort::options(&state.sorts[tab as usize].keys, fields)
+    };
+    let selected = |row| state.row_is_selected(tab, order.at(row));
+    let grid = DataGrid::new(&spec, total, state.body_height(), place.scroll)
+        .with_options(&options)
+        .with_selected_rows(&selected);
+    let body = grid.view(
         |row, col| {
             let value = state.cell(tab, order.at(row), col);
             let current = tab == RosterTab::Nodes
@@ -195,42 +214,16 @@ pub(super) fn grid<B: 'static, A: cambium::Action + 'static>(
             let target = state.target(tab, order.at(row), col);
             Box::new(on_click(
                 cell,
-                move |state: &mut RosterState<B>, _: PointerClick| {
-                    state.focus_cell(Some(row), col);
-                    target.clone().map(navigate)
-                },
+                move |_: &mut RosterState<B>, _: PointerClick| target.clone().map(navigate),
             ))
         },
-        move |state: &mut RosterState<B>, col| state.press_header(tab, fields, col),
-        |row| {
-            state
-                .row_is_selected(tab, order.at(row))
-                .then(|| "grid-row-selected".to_owned())
-        },
-        &GridOptions {
-            focus: Some(focus),
-            label: Some(tab.label().to_owned()),
-            ..sort::options(&state.sorts[tab as usize].keys, fields)
-        },
-        |_: &mut RosterState<B>, _: KeyEvent| {},
+        move |state: &mut RosterState<B>, event| state.answer(tab, fields, event).map(navigate),
     );
-    Box::new(
-        on_key(
-            on_wheel(
-                el("div", body).attr("class", "roster-body"),
-                |state: &mut RosterState<B>, event: WheelEvent| {
-                    state.scroll_by(event.delta.1);
-                    event.prevent_default();
-                },
-            ),
-            move |state: &mut RosterState<B>, event: KeyEvent| {
-                if matches!(event.key, Key::Named(NamedKey::Enter)) {
-                    return focused.clone().map(navigate);
-                }
-                state.move_focus(columns, &event);
-                None
-            },
-        )
-        .focusable(false),
-    )
+    Box::new(on_wheel(
+        el("div", body).attr("class", "roster-body"),
+        |state: &mut RosterState<B>, event: WheelEvent| {
+            state.scroll_by(event.delta.1);
+            event.prevent_default();
+        },
+    ))
 }

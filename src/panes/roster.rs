@@ -102,7 +102,6 @@ pub struct RosterState<B> {
     sorts: [sort::SortedTab; 4],
     places: [place::Place; 4],
     around: place::Around,
-    shown: usize,
     pub(crate) viewport_w: f32,
     pub(crate) viewport_h: f32,
 }
@@ -120,7 +119,6 @@ impl<B> RosterState<B> {
             sorts: Default::default(),
             places: Default::default(),
             around: Default::default(),
-            shown: 0,
             viewport_w: 0.0,
             viewport_h: 0.0,
         }
@@ -137,14 +135,13 @@ impl<B> RosterState<B> {
         self.current_page = input.and_then(|input| input.current_page);
         self.selection
             .read(input.map_or(&[], |input| input.selection));
-        let generation = self.rows.generation();
         match input {
             Some(input) => self
                 .rows
                 .read(&input, self.row_tab().unwrap_or(RosterTab::Nodes)),
             None => self.rows.clear(),
         }
-        self.settle(generation);
+        self.settle();
         self.sync_projection();
     }
 
