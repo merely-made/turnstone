@@ -94,7 +94,9 @@ impl App {
         url: String,
         fetched: crate::action::FetchedPage,
     ) -> Vec<Effect> {
-        self.content.note_closed(node);
+        let title =
+            crate::download::suggested_filename(&url, fetched.content_disposition.as_deref());
+        let (node, mut effects) = self.page_for_file(node, &url, &title);
         let received_at_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_millis() as u64)
@@ -105,13 +107,11 @@ impl App {
             .as_deref()
             .and_then(|value| value.split(';').next())
             .map(|value| value.trim().to_ascii_lowercase());
-        let title =
-            crate::download::suggested_filename(&url, fetched.content_disposition.as_deref());
         let Some(graph) = self.graph_runtimes.graph_containing_member(node) else {
-            return Vec::new();
+            return effects;
         };
         let Some(canvas) = self.graph_runtimes.canvas_mut(graph) else {
-            return Vec::new();
+            return effects;
         };
         canvas.set_node_mime_hint_for(node, media_type.clone());
         canvas.set_node_title_for(node, title);
@@ -132,14 +132,15 @@ impl App {
         ) {
             let error = format!("could not record download custody: {error}");
             self.events.push(AppEvent::DownloadFailed { node, error });
-            return vec![Effect::Redraw];
+            effects.push(Effect::Redraw);
+            return effects;
         }
         self.events.push(AppEvent::DownloadStarted {
             node,
             url: url.clone(),
             bytes: byte_size,
         });
-        vec![
+        effects.extend([
             Effect::StoreDownload {
                 node,
                 url,
@@ -149,7 +150,8 @@ impl App {
                 bytes: fetched.bytes,
             },
             Effect::Redraw,
-        ]
+        ]);
+        effects
     }
 
     #[allow(clippy::too_many_arguments)]

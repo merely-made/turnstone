@@ -129,7 +129,9 @@ impl App {
     }
 
     pub(crate) fn not_shown(&self, node: Uuid) -> Option<NotShown> {
-        let state = self.content.get(node)?;
+        let Some(state) = self.content.get(node) else {
+            return self.file_page(node, self.can_step_back(node));
+        };
         let back = || {
             let back = ("Go back", Action::LeaveNotShown(node));
             self.can_leave(node, state).then_some(back)
@@ -189,19 +191,21 @@ impl App {
     }
 
     fn can_leave(&self, node: Uuid, state: &NodeContent) -> bool {
-        link_was_followed(state)
-            || self.live_can_step(node, true) == Some(true)
+        link_was_followed(state) || self.can_step_back(node)
+    }
+
+    fn can_step_back(&self, node: Uuid) -> bool {
+        self.live_can_step(node, true) == Some(true)
             || self.member_can_back(node)
             || self.scope_controls().back.is_some()
     }
 
     pub(super) fn leave_not_shown(&mut self, node: Uuid) -> Vec<Effect> {
-        let state = self.content.get(node);
-        let Some(state) = state.filter(|state| state.did_not_open()) else {
-            return Vec::new();
-        };
-        if link_was_followed(state) {
-            return self.open_again(node);
+        match self.content.get(node) {
+            Some(state) if link_was_followed(state) => return self.open_again(node),
+            Some(state) if !state.did_not_open() => return Vec::new(),
+            None if !self.is_file(node) => return Vec::new(),
+            _ => {},
         }
         if let Some(mut effects) = self.step_closed_page(node, true) {
             effects.extend(self.open_again(node));

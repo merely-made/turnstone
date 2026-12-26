@@ -257,8 +257,9 @@ impl App {
         );
         let titan = url::Url::parse(&url).is_ok_and(|parsed| parsed.scheme() == "titan");
         let landing = match landing {
-            Landing::Replace { .. }
+            Landing::Replace { member }
                 if saved.is_some()
+                    || self.is_file(member)
                     || local_recording
                     || clip_read
                     || titan
@@ -292,6 +293,7 @@ impl App {
             return effects;
         };
         self.link_preview = None;
+        self.drop_file_notice();
         self.history.visit(url.clone());
         effects.push(Effect::Redraw);
         if local_recording {
@@ -340,7 +342,10 @@ impl App {
                 effects.push(self.fetch_page_effect(node, url.clone(), url.clone(), visit));
             }
             if replaced {
-                effects.extend(self.respawn_content(node, url));
+                effects.extend(match self.content.get(node) {
+                    Some(_) => self.respawn_content(node, url),
+                    None => self.request_node_content(node, url),
+                });
                 effects.push(Effect::SaveSession);
             }
         }

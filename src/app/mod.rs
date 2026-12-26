@@ -15,6 +15,7 @@ use crate::surface::FocusTarget;
 use crate::{browse, session};
 
 pub(crate) mod collections;
+mod files;
 mod filtering;
 pub(crate) mod not_shown;
 pub(crate) mod sites;

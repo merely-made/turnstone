@@ -23,6 +23,10 @@ and search for **Always open** to pick an enabled engine (`scripted-webgl`,
   report byte counts and completion or interruption in **Downloads**. After GPU
   device loss or a renderer process crash, focus the affected tile and choose
   **Reload**.
+- When an address turns out to be a file that Turnstone can't show, the file is saved and gets
+  a place of its own on the Map. The tile goes back to the page it showed before. If the file
+  is the first thing opened in its tile, the tile says where the file was saved, and an address
+  typed there opens next to it.
 
 ### Windows Servo and CEF staging
 

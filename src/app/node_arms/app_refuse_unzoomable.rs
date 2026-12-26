@@ -167,7 +167,7 @@ impl App {
         vec![Effect::Redraw]
     }
 
-    pub(super) fn open_omnibar_address(
+    pub(in super::super) fn open_omnibar_address(
         &mut self,
         url: String,
         reading: bool,
