@@ -1,7 +1,7 @@
 use cambium_rootstock::{ProducerAction, ProducerNode, ProducerRole, ProducerSemantics};
 use cartography::canvas::{
     ArrangementAction, Canvas, CanvasDescription, DESCRIBED_ITEMS, DRAG_INTENT, PIN_INTENT,
-    PhysicsBoard, Role,
+    CardMotion, Role,
 };
 use chirograph::AdvertisedAction;
 use graphshell_client::{LocalActionTarget, LocalActions};
@@ -136,7 +136,7 @@ impl LocalActions for CanvasLocalActions<'_> {
     }
 }
 
-pub struct BoardLocalActions<'a>(pub &'a mut PhysicsBoard);
+pub struct BoardLocalActions<'a>(pub &'a mut CardMotion);
 
 impl LocalActions for BoardLocalActions<'_> {
     fn actions(&self, item: &LocalActionTarget<'_>) -> Vec<AdvertisedAction> {

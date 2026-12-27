@@ -8,6 +8,7 @@ use graphshell_host::board::RemoteBoard;
 use super::super::web_rtc_link::{self, LiveRemote, RemoteHost};
 
 mod cards;
+mod input;
 #[cfg(feature = "remote-cards-receipt")]
 pub(super) mod cards_receipt;
 
@@ -58,6 +59,7 @@ pub(super) struct TreeRemote {
     form: ActionForm,
     pub(super) events: Vec<String>,
     pub(super) board: RemoteBoard,
+    input: input::BoardNavigation,
     pub(super) text: BoardText,
     pub(super) generation: u64,
     attachment: u64,
@@ -75,6 +77,7 @@ impl TreeRemote {
             status: "no link".to_string(),
             form: ActionForm::new("Ready"),
             events: Vec::new(),
+            input: Default::default(),
             board: RemoteBoard::when_needed(crate::web_physics_worker::transport),
             text: {
                 let mut text = BoardText::new();
@@ -260,7 +263,11 @@ impl TreeRemote {
                 });
             self.board
                 .sync_reading(reservoir.primary(), self.revision(), identity.as_deref());
-            self.board.set_focus(reservoir.focus_instance().as_deref());
+            let focus = reservoir.focus_instance();
+            if self.input.external_focus.as_ref() != Some(&focus) {
+                self.board.set_focus(focus.as_deref());
+                self.input.external_focus = Some(focus);
+            }
             return (None, false, None);
         }
         let fit = self.board_fit(size);
@@ -341,7 +348,7 @@ impl TreeRemote {
         if self.fixture.is_some() {
             return cards_receipt::board_fit(&self.board, BOARD_FIT.framing_bounds(), _size);
         }
-        BOARD_FIT
+        self.input.camera.unwrap_or(BOARD_FIT)
     }
 }
 
@@ -369,6 +376,8 @@ impl RemoteHost for TreeRemote {
         }
     }
     fn rejoined(&mut self) {
+        self.cancel_board();
+        self.input = Default::default();
         self.attachment = self.attachment.wrapping_add(1);
         self.cards = cards::Cache::default();
         if self.reservoir.take().is_some() {
@@ -387,6 +396,8 @@ impl RemoteHost for TreeRemote {
 
     fn adopt(&mut self, mut live: LiveRemote) {
         self.reservoir = None;
+        self.cancel_board();
+        self.input = Default::default();
         self.attachment = self.attachment.wrapping_add(1);
         self.cards = cards::Cache::default();
         live.session.form = std::mem::take(&mut self.form);
@@ -433,6 +444,9 @@ impl TreePage {
     fn show(&mut self, session: Session) {
         if session == Session::Local && self.session == Session::Remote {
             self.shared.canvas.borrow_mut().reset_frame_time();
+        }
+        if session != self.session {
+            self.shared.remote.borrow_mut().cancel_board();
         }
         self.session = session;
         if session == Session::Remote {
@@ -538,234 +552,5 @@ impl TreePage {
     }
 }
 
-pub(super) fn board_semantics(
-    remote: &TreeRemote,
-    width: u32,
-    height: u32,
-) -> cambium_rootstock::ProducerSemantics {
-    use cambium_rootstock::{ProducerNode, ProducerRole, ProducerSemantics};
-    #[cfg(feature = "remote-cards-receipt")]
-    let start = now_ms();
-    let children = if remote.mounted().is_some() {
-        remote
-            .board
-            .scene()
-            .card_rects(
-                remote.board.board(),
-                width,
-                height,
-                remote.board_fit((width, height)),
-            )
-            .into_iter()
-            .enumerate()
-            .map(|(ordinal, (id, title, rect))| ProducerNode {
-                domain_ref: None,
-                key: id.parse().unwrap_or(ordinal as u64),
-                role: ProducerRole::ListItem,
-                name: title,
-                rect: [rect.x, rect.y, rect.width, rect.height],
-                actions: Vec::new(),
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
-    #[cfg(feature = "remote-cards-receipt")]
-    cards_receipt::record(|sample| {
-        sample.semantic_ms += now_ms() - start;
-        sample.semantic_cards += children.len();
-    });
-    ProducerSemantics {
-        role: Some(ProducerRole::List),
-        name: Some(match &remote.reservoir {
-            Some(session) => format!(
-                "Resident graph · {} · {} records",
-                session.model().title,
-                children.len(),
-            ),
-            None => format!("Remote board · {} cards", children.len()),
-        }),
-        children,
-    }
-}
-
-pub(super) fn active_line(page: &TreePage) -> String {
-    match page.session {
-        Session::Local => format!(
-            "Local Mere · {} objects",
-            page.shared.canvas.borrow().graph().node_count()
-        ),
-        Session::Remote => page.shared.remote.borrow().label(),
-    }
-}
-
-fn switch(label: &'static str, session: Session, page: &TreePage) -> Child {
-    Box::new(
-        button(label, move |page: &mut TreePage, _| page.show(session)).attr(
-            "aria-pressed",
-            if page.session == session {
-                "true"
-            } else {
-                "false"
-            },
-        ),
-    )
-}
-
-fn command(label: &'static str, action: fn(&mut TreePage)) -> Child {
-    Box::new(button(label, move |page: &mut TreePage, _| action(page)))
-}
-
-fn draft_form(page: &TreePage, draft: &ActionDraftSemantics) -> Child {
-    let mut children: Vec<Child> = vec![
-        Box::new(el("h3", draft.label.clone())),
-        Box::new(el("p", draft.explanation.clone()).attr("class", "tools-caption")),
-    ];
-    for (index, field) in draft.fields.iter().enumerate() {
-        if index >= page.draft.fields.len() {
-            break;
-        }
-        let options: Vec<String> = std::iter::once(CHOOSE.to_string())
-            .chain(field.choices.iter().map(|choice| choice.label.clone()))
-            .collect();
-        children.push(Box::new(el(
-            "label",
-            (
-                el("span", field.label.clone()).attr("class", "tools-caption"),
-                lens(
-                    move |state: &mut SelectState| {
-                        let options: Vec<&str> = options.iter().map(String::as_str).collect();
-                        select(state, &options)
-                    },
-                    move |page: &mut TreePage| &mut page.draft.fields[index],
-                ),
-            ),
-        )));
-    }
-    if let Some(error) = &draft.error {
-        children.push(Box::new(
-            el("p", error.clone())
-                .attr("class", "tools-status")
-                .attr("role", "alert"),
-        ));
-    }
-    children.push(Box::new(
-        button("Submit", |page: &mut TreePage, _| page.submit())
-            .attr("aria-description", draft.submit_label.clone()),
-    ));
-    children.push(command("Cancel", TreePage::cancel));
-    Box::new(
-        el("form", children)
-            .attr("class", "tools-draft")
-            .attr("aria-label", draft.label.clone()),
-    )
-}
-
-pub(super) fn section(page: &TreePage) -> Child {
-    let remote = page.shared.remote.borrow();
-    let mut children: Vec<Child> = vec![
-        Box::new(
-            el(
-                "div",
-                vec![
-                    switch("Local Mere", Session::Local, page),
-                    switch("Remote mount", Session::Remote, page),
-                ],
-            )
-            .attr("class", "tools-switch")
-            .attr("role", "group")
-            .attr("aria-label", "Session"),
-        ),
-        Box::new(status_note("tools-active", active_line(page))),
-    ];
-    if remote.mounted().is_some() {
-        children.push(Box::new(
-            el("p", crate::web_speed::board_line(remote.board.speed()))
-                .attr("class", "tools-status")
-                .attr("aria-label", "Remote board speed"),
-        ));
-    }
-    children.extend(cards::view(page, &remote));
-    let actions = remote.actions();
-    let actions: Vec<Child> = actions
-        .into_iter()
-        .enumerate()
-        .map(|(index, action)| {
-            let invoke = move |page: &mut TreePage, _| page.invoke(index);
-            if let Some(symbol) = graphshell_host::view::guest_action_symbol(action.icon.as_ref()) {
-                let image = el("img", ())
-                    .attr("class", "action-symbol")
-                    .attr("src", format!("action-symbol:{}", symbol.id()))
-                    .attr("alt", "")
-                    .attr("aria-hidden", "true");
-                Box::new(
-                    button_with((image, action.label), invoke)
-                        .attr("aria-description", action.explanation),
-                ) as Child
-            } else {
-                Box::new(button(action.label, invoke).attr("aria-description", action.explanation))
-                    as Child
-            }
-        })
-        .collect();
-    if !actions.is_empty() {
-        children.push(Box::new(
-            el("div", actions)
-                .attr("class", "tools-actions")
-                .attr("role", "group")
-                .attr("aria-label", "Remote actions"),
-        ));
-    }
-    if let Some(draft) = remote.form().draft.as_ref().map(|draft| draft.semantics())
-        && !draft.fields.is_empty()
-    {
-        children.push(draft_form(page, &draft));
-    }
-    if remote.live.is_some() {
-        let mut link = vec![
-            command("Disconnect", TreePage::disconnect),
-            command("Reconnect", TreePage::reconnect),
-        ];
-        if remote.reservoir.is_none() {
-            link.push(command("Nudge host", TreePage::nudge));
-        }
-        children.push(Box::new(
-            el("div", link)
-                .attr("class", "tools-link")
-                .attr("role", "group")
-                .attr("aria-label", "Link"),
-        ));
-    }
-    children.push(Box::new(status_note(
-        "tools-status",
-        if remote.reservoir.is_some() {
-            remote.status().to_owned()
-        } else {
-            remote.form().status.clone()
-        },
-    )));
-    drop(remote);
-    Box::new(
-        el(
-            "section",
-            disclosure(&page.sections.remote, children, |page: &mut TreePage| {
-                page.sections.remote.toggle()
-            }),
-        )
-        .attr("class", "tools-section")
-        .attr("aria-label", "Remote session"),
-    )
-}
-
-pub(super) fn run_command(page: &mut TreePage, command: &str) -> bool {
-    match command {
-        "session-local" => page.show(Session::Local),
-        "session-remote" => page.show(Session::Remote),
-        "remote-disconnect" => page.disconnect(),
-        "remote-reconnect" => page.reconnect(),
-        "remote-nudge" => page.nudge(),
-        "invoke-action" if page.session == Session::Remote => page.invoke(0),
-        _ => return false,
-    }
-    true
-}
+mod display;
+pub(super) use display::{active_line, board_semantics, run_command, section};

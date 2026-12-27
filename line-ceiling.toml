@@ -81,10 +81,6 @@ path = "ports/graphshell/src/web_appearance.rs"
 reason = "Browser host adapter. Existing source-size debt; a responsibility split must preserve Handle, Session, Controls and existing module visibility."
 
 [[exception]]
-path = "ports/graphshell/src/web_practice.rs"
-reason = "A working session over disclosed source objects. Existing source-size debt; a responsibility split must preserve Face, Control, Metrics and existing module visibility."
-
-[[exception]]
 path = "ports/graphshell/src/web_tree.rs"
 reason = "The one-tree page: Graphshell's graph canvas inside a Cambium tree. Existing source-size debt; a responsibility split must preserve Shared, CanvasProducer, TreePage and existing module visibility."
 
@@ -125,10 +121,6 @@ path = "ports/graphshell/src/web_tree/product.rs"
 reason = "The bounded local saved-graph workflow on the retained tree. Existing source-size debt; a responsibility split must preserve App, CompletedEdit, Completion and existing module visibility."
 
 [[exception]]
-path = "ports/graphshell/src/web_tree/product/projection.rs"
-reason = "The projection editor and its two views share one typed draft and occurrence selection. Existing source-size debt; a responsibility split must preserve ProjectionControls and existing module visibility."
-
-[[exception]]
 path = "ports/graphshell/src/web_tree/promoted_links.rs"
 reason = "Review Resources promoted from a source-owned link reading. Existing source-size debt; a responsibility split must preserve Pane and existing module visibility."
 
@@ -139,10 +131,6 @@ reason = "Browser adapter for the reusable query editor and retained query readi
 [[exception]]
 path = "ports/graphshell/src/web_tree/reading.rs"
 reason = "The retained Workbench uses Pelt for content; graph actions stay with its owner. Existing source-size debt; a responsibility split must preserve Binding, ClipAnswer, PendingClip and existing module visibility."
-
-[[exception]]
-path = "ports/graphshell/src/web_tree/remote.rs"
-reason = "The \"Graph tools\" region's remote session section, and where the tree keeps the session. Existing source-size debt; a responsibility split must preserve Sections, Session, TreeRemote and existing module visibility."
 
 [[exception]]
 path = "ports/graphshell/web/styles.css"

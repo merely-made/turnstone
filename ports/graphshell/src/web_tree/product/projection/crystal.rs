@@ -2,7 +2,7 @@ use super::*;
 use cambium::{
     Key, KeyEvent, NamedKey, PointerButton, PointerEvent, PointerPhase, on_key, on_pointer,
 };
-use sceno::{Footprint, Scene, Vec2};
+use sceno::{Scene, Vec2};
 use scenomise::crystal::{CrystalEdit, edit};
 
 pub(super) struct Drag {
@@ -154,7 +154,9 @@ fn nudge(p: &mut ProjectionControls, occurrence: &str, event: KeyEvent) {
     let Some(&tile) = c.instance_by_occurrence.get(occurrence) else {
         return;
     };
-    let from = c.scene.items[tile.0 as usize].transform.translate;
+    let Some(from) = scenery::unit::world_centre(&c.scene, tile) else {
+        return;
+    };
     let step = config.smallest_side / 2.0;
     event.prevent_default();
     event.stop_propagation();
@@ -177,7 +179,9 @@ fn pointer(p: &mut ProjectionControls, occurrence: &str, event: PointerEvent, sc
             return;
         };
         if !pinned(&c.scene, tile) {
-            let origin = c.scene.items[tile.0 as usize].transform.translate;
+            let Some(origin) = scenery::unit::world_centre(&c.scene, tile) else {
+                return;
+            };
             p.crystal_drag = Some(Drag {
                 occurrence: occurrence.into(),
                 pointer: event.pointer_id,
@@ -196,10 +200,9 @@ fn pointer(p: &mut ProjectionControls, occurrence: &str, event: PointerEvent, sc
         return;
     }
     let (x, y) = (event.local.0 - drag.start.0, event.local.1 - drag.start.1);
-    drag.at = Vec2::new(
-        drag.origin.x + x / drag.scale,
-        drag.origin.y + y / drag.scale,
-    );
+    let camera = scenery::Camera::flat(Vec2::ZERO, drag.scale);
+    let delta = camera.to_world(Vec2::new(x, y));
+    drag.at = Vec2::new(drag.origin.x + delta.x, drag.origin.y + delta.y);
     match event.phase {
         PointerPhase::Move => {},
         PointerPhase::Up => {
@@ -232,9 +235,12 @@ pub(super) fn drag_preview(
         .as_ref()
         .filter(|drag| drag.at != drag.origin)?;
     let instance = compiled.instance_by_occurrence.get(&drag.occurrence)?;
-    let Footprint::Rect { size } = compiled.scene.items[instance.0 as usize].footprint else {
-        return None;
-    };
+    let footprint = compiled.scene.items[instance.0 as usize]
+        .footprint
+        .bounds()?;
+    let size = scenery::unit::world_map(&compiled.scene, *instance)?
+        .bounds_of(footprint)
+        .size;
     let [x, y] = project(Vec2::new(
         drag.at.x - size.w / 2.0,
         drag.at.y - size.h / 2.0,
@@ -290,7 +296,9 @@ pub(super) fn add_snapshot(
                 .to_string(),
         );
     for (occurrence, &instance) in &c.instance_by_occurrence {
-        let at = scene.items[instance.0 as usize].transform.translate;
+        let Some(at) = scenery::unit::world_centre(scene, instance) else {
+            continue;
+        };
         snapshot = snapshot.with_field(
             format!("crystal-tile-{occurrence}"),
             format!("{:.2},{:.2}", at.x, at.y),

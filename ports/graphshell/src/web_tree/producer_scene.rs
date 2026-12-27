@@ -149,6 +149,7 @@ impl CanvasProducer {
                     && self.scene.is_some()
                     && let Some(position) = position
                 {
+                    remote.present_board(size, viewport.fit);
                     let geometry = board_geometry(&remote, &viewport);
                     self.remote_visual = Some(RemoteVisual {
                         position,
@@ -197,6 +198,11 @@ impl CanvasProducer {
                     if let Ok(scene) = &result {
                         remote::cards_receipt::record_paint(scene);
                     }
+                }
+                if result.is_ok() {
+                    remote.present_board(size, viewport.fit);
+                } else {
+                    remote.cancel_board();
                 }
                 if result.is_ok()
                     && stationary

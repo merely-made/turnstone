@@ -24,6 +24,8 @@ pub(super) fn requested_wheel(root: &Element) -> Result<WheelMode, String> {
 #[derive(Default)]
 pub(super) struct Gestures {
     right: Option<i32>,
+    #[cfg(feature = "remote")]
+    board_pointers: HashSet<i32>,
     pub(super) graph: Option<Rect>,
     pub(super) graph_in_viewport: bool,
     pub(super) overlays: Vec<Rect>,
@@ -157,6 +159,16 @@ impl Listeners {
             return;
         }
         let (dx, dy) = wheel_delta_from_dom(&event, WHEEL_LINE_PX, WHEEL_PAGE_PX);
+        #[cfg(feature = "remote")]
+        if self.shared.remote_is_shown() {
+            if self
+                .shared
+                .board_wheel(at, (dx, dy), wheel == WheelUse::Zoom)
+            {
+                self.redraw();
+            }
+            return;
+        }
         let mut canvas = self.shared.canvas.borrow_mut();
         if wheel == WheelUse::Zoom {
             wheel_zoom(&mut *canvas, at, dy);
@@ -168,7 +180,100 @@ impl Listeners {
         self.redraw();
     }
 
+    #[cfg(feature = "remote")]
+    fn board_pointer(&self, event: &PointerEvent) -> bool {
+        use scenery::{Button, Input, Modifiers, PointerKind};
+        let id = event.pointer_id();
+        let pointer = id as u64;
+        let down = event.type_() == "pointerdown";
+        let ends = matches!(
+            event.type_().as_str(),
+            "pointerup" | "pointercancel" | "lostpointercapture"
+        );
+        let active = self.shared.gestures.borrow().board_pointers.contains(&id);
+        if !down && !active {
+            return false;
+        }
+        if down && !self.shared.remote_is_shown() {
+            return false;
+        }
+        let local = if down {
+            self.graph_point(event.client_x(), event.client_y())
+        } else {
+            // A captured drag can leave the visible graph, including across an overlay.
+            let rect = self.canvas.get_bounding_client_rect();
+            let zoom = (self.host.ui_zoom)();
+            self.shared.gestures.borrow().graph.map(|g| {
+                (
+                    (event.client_x() as f64 - rect.x()) as f32 / zoom - g.0,
+                    (event.client_y() as f64 - rect.y()) as f32 / zoom - g.1,
+                )
+            })
+        };
+        if down && local.is_none() {
+            return false;
+        }
+        let held = Modifiers {
+            shift: event.shift_key(),
+            alt: event.alt_key(),
+            ctrl: event.ctrl_key(),
+            meta: event.meta_key(),
+        };
+        let time = event.time_stamp() as u64;
+        let at = local.map(|(x, y)| sceno::Vec2::new(x, y));
+        let input = match (event.type_().as_str(), at) {
+            ("pointerdown", Some(at)) => {
+                let button = match event.button() {
+                    0 => Button::Left,
+                    1 => Button::Middle,
+                    2 => Button::Right,
+                    _ => return false,
+                };
+                let kind = match event.pointer_type().as_str() {
+                    "pen" => PointerKind::Pen,
+                    "touch" => PointerKind::Touch,
+                    _ => PointerKind::Mouse,
+                };
+                self.shared.gestures.borrow_mut().board_pointers.insert(id);
+                if let Some(target) = event.target().and_then(|e| e.dyn_into::<Element>().ok()) {
+                    target.set_pointer_capture(id).ok();
+                }
+                Input::Down {
+                    pointer,
+                    kind,
+                    button,
+                    at,
+                    held,
+                    time,
+                }
+            },
+            ("pointermove", Some(at)) => Input::Move { pointer, at, held },
+            ("pointerup", Some(at)) => Input::Up {
+                pointer,
+                at,
+                held,
+                time,
+            },
+            _ => Input::Cancel { pointer },
+        };
+        event.stop_propagation();
+        if event.cancelable() {
+            event.prevent_default();
+        }
+        if ends || local.is_none() {
+            self.shared.gestures.borrow_mut().board_pointers.remove(&id);
+        }
+        if self.shared.board_input(input) {
+            self.redraw();
+        }
+        true
+    }
+
     fn pointer_down(&self, event: PointerEvent) {
+        #[cfg(feature = "remote")]
+        if self.board_pointer(&event) || self.shared.remote_is_shown() {
+            return;
+        }
         if event.pointer_type() != "touch" {
             if event.button() == 2
                 && let Some(at) = self.graph_point(event.client_x(), event.client_y())
@@ -210,6 +315,10 @@ impl Listeners {
     }
 
     fn pointer_other(&self, event: PointerEvent, ends: bool) {
+        #[cfg(feature = "remote")]
+        if self.board_pointer(&event) {
+            return;
+        }
         let id = event.pointer_id();
         if self.shared.gestures.borrow().right == Some(id) {
             event.stop_propagation();
@@ -279,6 +388,13 @@ impl Listeners {
     }
 
     fn touch_start(&self, event: TouchEvent) {
+        #[cfg(feature = "remote")]
+        if self.shared.remote_is_shown() {
+            if !self.shared.gestures.borrow().board_pointers.is_empty() && event.cancelable() {
+                event.prevent_default();
+            }
+            return;
+        }
         let touches = event.touches();
         if touches.length() >= 2 {
             let Some(fingers) = self.fingers(&touches) else {
@@ -313,6 +429,13 @@ impl Listeners {
     }
 
     fn touch_move(&self, event: TouchEvent) {
+        #[cfg(feature = "remote")]
+        if self.shared.remote_is_shown() {
+            if !self.shared.gestures.borrow().board_pointers.is_empty() && event.cancelable() {
+                event.prevent_default();
+            }
+            return;
+        }
         let Some(from) = self.shared.gestures.borrow().two else {
             return;
         };
@@ -328,6 +451,13 @@ impl Listeners {
     }
 
     fn touch_end(&self, event: TouchEvent) {
+        #[cfg(feature = "remote")]
+        if self.shared.remote_is_shown() {
+            if !self.shared.gestures.borrow().board_pointers.is_empty() && event.cancelable() {
+                event.prevent_default();
+            }
+            return;
+        }
         if event.touches().length() < 2 {
             self.shared.gestures.borrow_mut().two = None;
         }
@@ -389,7 +519,8 @@ pub(super) fn install(
                 if !alive.get() {
                     return;
                 }
-                let in_viewport = event.target()
+                let in_viewport = event
+                    .target()
                     .and_then(|target| target.dyn_into::<Element>().ok())
                     .is_some_and(|node| node.has_attribute("data-turnstone-viewport"));
                 if listeners.shared.gestures.borrow().graph_in_viewport != in_viewport {
@@ -416,6 +547,10 @@ pub(super) fn install(
     listen!("pointerup", PointerEvent, |l, e| l.pointer_other(e, true));
     listen!("pointercancel", PointerEvent, |l, e| l
         .pointer_other(e, true));
+    #[cfg(feature = "remote")]
+    listen!("lostpointercapture", PointerEvent, |l, e| {
+        l.board_pointer(&e);
+    });
     listen!("contextmenu", web_sys::MouseEvent, |l, e| {
         if l.graph_point(e.client_x(), e.client_y()).is_some() {
             e.prevent_default();

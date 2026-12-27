@@ -311,6 +311,14 @@ pub(super) fn run(page: &mut TreePage, id: &str) {
 }
 
 pub(super) fn shortcut(page: &mut TreePage, event: &cambium::KeyEvent) -> bool {
+    #[cfg(feature = "remote")]
+    if page.shared.remote_is_shown() && page.commands.open.is_none()
+        && !page.product_menu_open() && page.shared.board_key(event)
+    {
+        event.prevent_default();
+        event.stop_propagation();
+        return true;
+    }
     if cfg!(feature = "page-controls") {
         return false;
     }

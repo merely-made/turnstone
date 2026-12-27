@@ -205,6 +205,10 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
 
 impl TreePage {
     pub(super) fn pointer(&mut self, event: PointerEvent) {
+        // The capture listener dispatches remote pointers (including touch).
+        if self.shared.remote_is_shown() {
+            return;
+        }
         #[cfg(feature="product")]
         if document_parts::pointer(self,&event) {return;}
         if event.phase == PointerPhase::Cancel {

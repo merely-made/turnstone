@@ -58,6 +58,7 @@ workbench = { git = "https://github.com/merely-made/cambium.git", branch = "main
 sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 sceno-backdrops = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 scenograph = { version = ">=0.0.7", features = ["toml"], git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenery = { version = ">=0.0.2", git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
 scenomise = { version = ">=0.0.8", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 serde = { version = "1", features = ["derive"] }
