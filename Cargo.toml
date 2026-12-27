@@ -179,7 +179,7 @@ genet-presenter = { git = "https://github.com/merely-made/genet.git", branch = "
 registry = { package = "mere-registry", git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["diagnostics", "ux-lint"] }
 cambium-winit = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 sprigging = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
-weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-15"], optional = true }
+weld-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", features = ["welding-0-16"], optional = true }
 winit = ">=0.31.0-beta.5"
 image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 base64 = "0.23"
@@ -270,7 +270,7 @@ winapi-util = "0.1"
 grafting-servo = { git = "https://github.com/merely-made/wgpu-graft.git", branch = "main", default-features = false, features = ["no-wgl"], optional = true }
 scrying-engine = { git = "https://github.com/merely-made/inker.git", branch = "main", optional = true }
 webview2-com = { version = "0.39.1", optional = true }
-welding = { version = "0.15.0", git = "https://github.com/merely-made/wgpu-weld.git", branch = "main", features = ["cef-runtime"], optional = true }
+welding = { version = "0.16.0", git = "https://github.com/merely-made/wgpu-weld.git", branch = "main", features = ["cef-runtime"], optional = true }
 windows = { version = "0.62", features = ["Win32_Foundation"], optional = true }
 
 [patch.crates-io]
@@ -468,7 +468,7 @@ mere-transport = { git = "https://github.com/merely-made/murm.git", branch = "ma
 murm-webrtc = { git = "https://github.com/merely-made/murm.git", branch = "main" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-welding = { version = ">=0.15.0", git = "https://github.com/merely-made/wgpu-weld.git", branch = "main", features = ["cef-runtime"], optional = true }
+welding = { version = ">=0.16.0", git = "https://github.com/merely-made/wgpu-weld.git", branch = "main", features = ["cef-runtime"], optional = true }
 cef = { version = ">=154.5.0", default-features = false, optional = true }
 block2 = { version = ">=0.6.2", optional = true }
 objc2 = "0.6.3"

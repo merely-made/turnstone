@@ -19,7 +19,7 @@ pub(in super::super) fn update_imported_frame(
     }
     #[cfg(feature = "weld")]
     if matches!(&frame.texture, NativeTextureHandle::OwnedPayload(payload)
-        if payload.payload_kind() == "welding-0.15.native-frame")
+        if payload.payload_kind() == "welding-0.16.native-frame")
     {
         let result = update_welding_frame(cached, frame, device, queue);
         if result.is_err() {

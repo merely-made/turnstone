@@ -36,7 +36,7 @@ holders = [
   { holds = "0.22.1", holder = "usvg 0.47.0", class = "goes with it" },
   { holds = "0.22.1", holder = "wasmtime-internal-cache 51.0.2", class = "latest" },
   { holds = "0.22.1", holder = "webdriver 0.54.0", class = "latest" },
-  { holds = "0.22.1", holder = "welding 0.15.1", class = "family" },
+  { holds = "0.22.1", holder = "welding 0.16.0", class = "family" },
 ]
 
 [[duplicate]]
