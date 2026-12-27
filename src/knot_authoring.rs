@@ -330,6 +330,7 @@ pub struct KnotDocumentSession {
 mod authoring_citation_context;
 mod document_parts;
 use authoring_citation_context::CachedCitationInventory;
+pub(crate) use document_parts::KnotPair;
 #[path = "knot_authoring/authoring_checkpoints.rs"]
 mod authoring_checkpoints;
 #[cfg(feature = "peers")]

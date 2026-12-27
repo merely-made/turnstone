@@ -74,7 +74,7 @@ pub(crate) fn linked_graph(nodes: usize, links: usize) -> Graph {
     graph
 }
 
-fn grid_positions(graph: &Graph) -> Vec<(NodeKey, PortablePoint)> {
+pub(crate) fn grid_positions(graph: &Graph) -> Vec<(NodeKey, PortablePoint)> {
     let width = grid_width(graph.node_count());
     graph
         .nodes()

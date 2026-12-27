@@ -71,9 +71,17 @@ impl Shell {
         active.retain_mut(|poll| !poll(self));
         self.part_work.tasks.extend(active);
         self.guest_requests();
+        #[cfg(feature = "authoring")]
+        self.poll_knot_citation();
         self.poll_part_viewport();
         self.retire_unheld_clips();
-        for (pane, job) in self.app.graph_views.parts.drain() {
+        let mut parts = std::mem::take(&mut self.app.graph_views.parts);
+        let jobs = parts.drain_current(|pane| {
+            let graph = self.app.graph_for_pane(pane)?;
+            Some(self.app.graph_runtimes.get(graph)?.canvas.graph())
+        });
+        self.app.graph_views.parts = parts;
+        for (pane, job) in jobs {
             if let Err(e) = self.part_job(pane, job) {
                 self.part_status(pane, e)
             }

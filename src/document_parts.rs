@@ -20,6 +20,7 @@ pub use actions::{link_address, selected_text};
 pub mod associations;
 pub mod citation;
 mod commands;
+mod lifetime;
 mod policy;
 pub use policy::{Limits, capabilities};
 pub mod guest_target;
@@ -149,6 +150,7 @@ enum Hit {
 #[derive(Default)]
 pub struct View {
     pub maps: BTreeMap<Uuid, DocumentMap>,
+    bindings: BTreeMap<Uuid, lifetime::MemberBinding>,
     visible: Vec<Uuid>,
     closed: Vec<Uuid>,
     pub limits: Limits,
@@ -170,6 +172,8 @@ pub struct View {
     annotations: BTreeMap<Uuid, associations::Notes>,
     #[cfg(target_arch = "wasm32")]
     pub references: BTreeMap<Uuid, (usize, chirograph::document::Bound, Option<Target>)>,
+    #[cfg(target_arch = "wasm32")]
+    pub reference_cursor: Option<Uuid>,
     input: Option<(&'static str, String)>,
 }
 impl View {
@@ -191,8 +195,9 @@ impl View {
         self.activate_member(member);
         let reading = self.maps[&member].reading();
         self.status = format!(
-            "{} parts · {}{}",
+            "{} part{} · {}{}",
             reading.parts.len(),
+            if reading.parts.len() == 1 { "" } else { "s" },
             reading.edition.representation,
             reading
                 .limitations

@@ -153,6 +153,15 @@ impl Views {
                 n.add_action(accesskit::Action::Click);
                 stitch(&path, n, vec![])
             })
+            .chain((!v.status.is_empty()).then(|| {
+                let mut status = Node::new(Role::Status);
+                status.set_label(v.status.clone());
+                stitch(
+                    &format!("turnstone/map/{}/parts/status", pane.0),
+                    status,
+                    vec![],
+                )
+            }))
             .collect()
     }
     pub(crate) fn routes(&self, tree: &UxTree, routes: &mut crate::a11y::ActionEnvelopes) {

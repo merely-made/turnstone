@@ -67,6 +67,10 @@ impl Shell {
         }))
     }
     pub(super) fn guest_requests(&mut self) {
+        if let Some(request) = worker::take_source() {
+            let result = self.show_contributed_source(&request.origin);
+            let _ = request.reply.send(result);
+        }
         while let Some(request) = worker::take_offline_index() {
             let result = (|| -> Result<_, String> {
                 let claim = self.part_claim()?;
@@ -152,6 +156,7 @@ impl Shell {
             .get(graph)
             .ok_or("Destination closed")?
             .instance;
+        let originals: Vec<_> = captures.iter().map(|c| c.target.clone()).collect();
         let targets = captures
             .iter()
             .map(|c| sets::return_target(c.target.clone()))
@@ -212,7 +217,7 @@ impl Shell {
                     return Err(errors.join(" · "));
                 }
                 if let Some(credit) = credit {
-                    s.prepare_parts(pane, graph, runtime, clips, credit, links)?;
+                    s.prepare_parts(pane, graph, runtime, clips, credit, links, originals)?;
                     Ok("Kept privately · preparing preview".into())
                 } else {
                     Ok(format!(
@@ -236,6 +241,7 @@ impl Shell {
         clips: Vec<Retained>,
         credit: String,
         links: Vec<(usize, usize)>,
+        mut originals: Vec<Target>,
     ) -> Result<(), String> {
         let claim = self.part_claim()?;
         let mut pending = Vec::new();
@@ -296,8 +302,21 @@ impl Shell {
                     },
                 }
             }
-            let result =
-                combine(std::mem::take(&mut done), &credit).and_then(worker::bring_selection);
+            let result = combine(std::mem::take(&mut done), &credit).and_then(|selection| {
+                let index = crate::document_parts::associations::ContributorIndex::capture(
+                    &selection, std::mem::take(&mut originals),
+                )?;
+                let runtime = s.app.graph_runtimes.get_mut(graph).ok_or("Map closed")?;
+                let edit = index.save(runtime.canvas.graph())?;
+                let mut saved = Err("Private return addresses were not recorded".to_owned());
+                runtime.canvas.ingest_graph(|g| {
+                    saved = edit.apply(g);
+                    saved.is_ok()
+                });
+                saved?;
+                s.save_part_graph(graph);
+                worker::bring_selection(selection)
+            });
             s.part_status(
                 pane,
                 result
@@ -317,7 +336,16 @@ pub(crate) fn combine(
     credit: &str,
 ) -> Result<Selection, String> {
     if batch.len() == 1 {
-        return Ok(batch.remove(0).1);
+        // Gather identifies reviewed bytes by content. Distinct pulls of an
+        // identical passage still have distinct private return addresses.
+        let (members, mut selection) = batch.remove(0);
+        if members.len() != selection.reading.parts.len()
+            || members.iter().enumerate().any(|(i,(n,_))| *n != i) {
+            return Err("Incomplete selection order".into());
+        }
+        selection.reading.edition.resource = Uuid::new_v4().to_string();
+        selection.validate()?;
+        return Ok(selection);
     }
     let mut items = std::collections::BTreeMap::new();
     for (members, mut selection) in batch {

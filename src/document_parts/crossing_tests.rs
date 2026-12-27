@@ -121,7 +121,7 @@ fn cross_format_links_remain_exact_from_either_end_without_the_readers() {
     for (from, a, _, b) in &cases {
         let delta =
             associations::edit(&graph, &view, *from, Job::Link(a.clone(), b.clone())).unwrap();
-        graph.install_facets(delta).unwrap();
+        delta.apply(&mut graph).unwrap();
         view.show_associations(*from, &associations::list(&graph, *from).unwrap());
     }
     for id in [page, table, photo, audio] {
@@ -155,6 +155,6 @@ fn cross_format_links_remain_exact_from_either_end_without_the_readers() {
             .any(|(b, _)| b.exact == cases[0].3)
     );
     let delta = associations::edit(&graph, &View::default(), page, Job::Undo(page)).unwrap();
-    graph.install_facets(delta).unwrap();
+    delta.apply(&mut graph).unwrap();
     assert_eq!(associations::references_for(&graph, page).unwrap().len(), 4);
 }

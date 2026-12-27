@@ -41,7 +41,15 @@ pub(super) fn save(
     }
     let product = page.product.as_mut().ok_or("No local graph")?;
     let scope = product.retained_scope().ok_or("Wait for storage")?;
-    let saved = product.keep_parts(items)?;
+    #[cfg(feature = "remote")]
+    let index = contribution.as_ref().map(|draft|
+        turnstone::document_parts::associations::ContributorIndex::capture(
+            draft, items.iter().map(|(_, t, _, _)| t.clone()),
+        )
+    ).transpose()?;
+    #[cfg(not(feature = "remote"))]
+    let index = None;
+    let saved = product.keep_parts(items, index)?;
     #[cfg(feature = "remote")]
     if let Some(draft) = contribution {
         page.shared

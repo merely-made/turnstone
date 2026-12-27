@@ -17,6 +17,7 @@ use projection::{contribution, node};
 #[cfg(test)]
 mod tests;
 pub(crate) use custody::{PartReply, clear_pending};
+pub(crate) use custody::take_source;
 thread_local! {
     static INBOX:RefCell<Option<Selection>>=const {RefCell::new(None)};
     static RETAIN:RefCell<Option<Retention>>=const {RefCell::new(None)};
@@ -54,6 +55,7 @@ pub(crate) fn bring_selection(selection: Selection) -> Result<(), String> {
 
 #[derive(Default)]
 pub(crate) struct DocumentPanel {
+    source: Option<mpsc::Receiver<Result<String, String>>>,
     binding: Option<custody::Binding>,
     local_dirty: bool,
     positions: HashMap<String, (uuid::Uuid, (f32, f32))>,
@@ -167,6 +169,15 @@ impl DocumentPanel {
         })
     }
     pub fn poll(&mut self, status: &mut String) -> bool {
+        if let Some(rx) = &self.source {
+            match rx.try_recv() {
+                Ok(reply) => *status = reply.unwrap_or_else(|error| error),
+                Err(mpsc::TryRecvError::Disconnected) => *status = "Map changed".into(),
+                Err(mpsc::TryRecvError::Empty) => return false,
+            }
+            self.source = None;
+            return true;
+        }
         if self.poll_offline_index(status) {
             return true;
         }

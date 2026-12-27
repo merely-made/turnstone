@@ -2,6 +2,56 @@
 //! nodes. Adjacent source / clip pairs often share almost the same anchor.
 use super::*;
 
+/// A newly selected clip may have exactly the same screen anchor as
+/// its expanded source. Keep badges clear of both headers and row picks.
+pub(super) fn badge(
+    mut rect: BoardRect,
+    width: f32,
+    height: f32,
+    panels: &BTreeMap<Uuid, BoardRect>,
+    buttons: &[(BoardRect, Hit)],
+) -> Option<BoardRect> {
+    let right = width - rect.width - 4.;
+    let bottom = height - rect.height - 4.;
+    if right < 4. || bottom < 4. {
+        return None;
+    }
+    rect.x = rect.x.clamp(4., right);
+    rect.y = rect.y.clamp(4., bottom);
+    let obstacles = || panels.values().chain(buttons.iter().map(|(b, _)| b));
+    let free = |r: &BoardRect| {
+        obstacles().all(|b| {
+            r.x + r.width + 2. <= b.x
+                || b.x + b.width + 2. <= r.x
+                || r.y + r.height + 2. <= b.y
+                || b.y + b.height + 2. <= r.y
+        })
+    };
+    if free(&rect) {
+        return Some(rect);
+    }
+    // Keep work per badge bounded even on heavily linked Maps.
+    [
+        (rect.x, rect.y - rect.height - 6.),
+        (rect.x - rect.width - 16., rect.y),
+        (rect.x, rect.y + rect.height + 6.),
+        (rect.x, 4.),
+        (4., rect.y),
+        (right, rect.y),
+        (rect.x, bottom),
+    ]
+    .into_iter()
+    .map(|(x, y)| {
+        BoardRect::new(
+            x.clamp(4., right),
+            y.clamp(4., bottom),
+            rect.width,
+            rect.height,
+        )
+    })
+    .find(free)
+}
+
 /// Split the available area by column, then by row within each column.
 /// Stable ordering by position and identity prevents a focus change from
 /// swapping two overlapping documents under the pointer.
@@ -45,6 +95,21 @@ pub(super) fn place(
         }
     }
     result
+}
+
+#[test]
+fn newly_kept_clip_can_expand_without_covering_the_source() {
+    let panels = place(vec![(Uuid::new_v4(), 580., 440.)], 1120., 820.);
+    let b = badge(
+        BoardRect::new(594., 447., 82., 26.),
+        1120.,
+        820.,
+        &panels,
+        &[],
+    )
+    .unwrap();
+    let p = panels.values().next().unwrap();
+    assert!(b.y + b.height < p.y || b.x + b.width < p.x);
 }
 
 #[test]

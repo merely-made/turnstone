@@ -46,17 +46,7 @@ impl super::Views {
             {
                 continue;
             }
-            view.maps.remove(&member);
-            view.visible.retain(|m| *m != member);
-            view.closed.retain(|m| *m != member);
-            view.ordered.retain(|t| t.edition != reading.edition);
-            view.crossing.remove(&member);
-            if view.active == Some(member) {
-                view.active = view.visible.last().copied();
-                view.current = None;
-                view.input = None;
-                view.status.clear();
-            }
+            view.retire_member(member);
         }
     }
 }

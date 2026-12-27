@@ -10,6 +10,9 @@ pub(crate) struct CitationSelection {
     source: Option<Key>,
     wire: Option<String>,
     reverse: Option<Target>,
+    exact: Option<usize>,
+    pending: Option<usize>,
+    detail: Option<String>,
 }
 
 fn selection_for(
@@ -26,6 +29,9 @@ fn selection_for(
             source: None,
             wire: None,
             reverse: None,
+            exact: None,
+            pending: None,
+            detail: None,
         });
     }
     state.citations.as_mut()
@@ -50,7 +56,7 @@ fn jump(state: &mut AuthoringState, id: &str, revision: blake3::Hash) {
 
 pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
     state.with_citation_inventory::<Option<AuthoringView>>(|revision, parsed| match parsed {
-        Ok(inventory) if inventory.occurrences.is_empty() => None,
+        Ok(inventory) if inventory.occurrences.is_empty() && inventory.exact.is_empty() => None,
         Ok(inventory) => {
             let selection = state
                 .citations
@@ -59,7 +65,7 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
             let expanded = selection
                 .and_then(|selection| selection.expanded)
                 .unwrap_or(
-                    state.width >= 420 && state.height >= 360 && inventory.occurrences.len() <= 6,
+                    state.width >= 420 && state.height >= 360 && inventory.occurrences.len() + inventory.exact.len() <= 6,
                 );
             let toggle = button("Saved citations", move |state: &mut AuthoringState, _| {
                 if let Some(selection) = selection_for(state, revision) {
@@ -76,7 +82,8 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
                     (
                         toggle,
                         unlocated.then(|| el("div", "Some saved citations no longer have a unique passage in this revision.")),
-                        expanded.then(|| render(inventory, selection, revision)),
+                        (expanded && !inventory.exact.is_empty()).then(|| exact_passages(inventory, selection, revision)),
+                        (expanded && !inventory.occurrences.is_empty()).then(|| render(inventory, selection, revision)),
                     ),
                 )
                 .attr(
@@ -95,6 +102,97 @@ pub(super) fn view(state: &AuthoringState) -> Option<AuthoringView> {
                 .attr("class", "knot-citations"),
         )),
     })
+}
+
+fn exact_passages(
+    inventory: &Inventory,
+    selection: Option<&CitationSelection>,
+    revision: blake3::Hash,
+) -> AuthoringView {
+    let selected = selection.and_then(|s| s.exact);
+    let controls: Vec<_> = inventory
+        .exact
+        .iter()
+        .enumerate()
+        .map(|(index, citation)| {
+            let expanded = selected == Some(index);
+            let title = format!("Citation {} · {}", index + 1, citation.target.part);
+            let toggle = button(title, move |state: &mut AuthoringState, _| {
+                if let Some(selection) = selection_for(state, revision) {
+                    selection.exact = (!expanded).then_some(index);
+                    selection.detail = None;
+                    selection.pending = None;
+                }
+            })
+            .attr("class", "knot-quote-wire")
+            .attr("aria-expanded", word(expanded))
+            .attr("data-key", format!("exact-quote-{}", index + 1));
+            let opened = expanded.then(|| {
+                let reveal = button("Reveal in Map", move |state: &mut AuthoringState, _| {
+                    if let Some(selection) = selection_for(state, revision)
+                        && selection.exact == Some(index)
+                    {
+                        selection.pending = Some(index);
+                        selection.detail = None;
+                    }
+                })
+                .attr("class", "knot-quote-reverse")
+                .attr("data-key", "exact-quote-source");
+                let notice = selection
+                    .and_then(|s| s.detail.as_ref())
+                    .map(|s| el("div", s.clone()).attr("aria-live", "polite"));
+                el(
+                    "div",
+                    (
+                        reveal,
+                        notice,
+                        el("div", citation.review())
+                            .attr("style", "white-space: pre-wrap; overflow-wrap: anywhere;")
+                            .attr("class", "knot-citation-range"),
+                    ),
+                )
+            });
+            el("div", (toggle, opened))
+        })
+        .collect();
+    Box::new(el("div", controls).attr("aria-label", "Fixed parts from Map"))
+}
+
+impl crate::knot_authoring::KnotDocumentSession {
+    pub(crate) fn take_part_citation(
+        &mut self,
+    ) -> Option<crate::document_parts::citation::Citation> {
+        let selection = self.runner.state().citations.as_ref()?;
+        let index = selection.pending?;
+        let revision = selection.revision;
+        let citation = self
+            .runner
+            .state()
+            .with_citation_inventory(|current, parsed| {
+                if current != revision || selection.exact != Some(index) {
+                    return None;
+                }
+                parsed.ok()?.exact.get(index).cloned()
+            });
+        let current = self.check_part_source(&self.address).is_ok();
+        self.runner.update(|state| {
+            if let Some(selection) = state.citations.as_mut() {
+                selection.pending = None;
+                if !current || citation.is_none() {
+                    selection.detail = Some("Use the saved note's current citation".into());
+                }
+            }
+        });
+        if current { citation } else { None }
+    }
+
+    pub(crate) fn citation_notice(&mut self, text: String) {
+        self.runner.update(|state| {
+            if let Some(selection) = state.citations.as_mut() {
+                selection.detail = Some(text);
+            }
+        });
+    }
 }
 
 fn render(

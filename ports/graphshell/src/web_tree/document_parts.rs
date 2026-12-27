@@ -68,11 +68,46 @@ pub(super) fn controls(page: &TreePage) -> Option<Child> {
     if page.resident_mere_shown() || page.shared.remote_is_shown() {
         return None;
     }
+    use turnstone::document_parts::associations;
     let commands = page.shared.parts.borrow().commands(PANE);
-    if commands.is_empty() {
+    let owner = page.product.as_ref().and_then(|p| p.retained_scope());
+    let references = owner.is_some()
+        && associations::has_references(page.shared.canvas.borrow().graph());
+    if commands.is_empty() && !references {
         return None;
     }
     let mut children: Vec<Child> = vec![Box::new(el("h3", "Document parts"))];
+    let status = page.shared.parts.borrow_mut().get(PANE).status.clone();
+    if !status.is_empty() {
+        children.push(Box::new(
+            el("p", status)
+                .attr("role", "status")
+                .attr("style", "font-size:13px;overflow-wrap:anywhere;word-break:break-word"),
+        ));
+    }
+    if references {
+        children.push(Box::new(cambium::button(
+            "Next private reference",
+            move |page: &mut TreePage, _| {
+                if page.resident_mere_shown() || page.shared.remote_is_shown()
+                    || page.product.as_ref().and_then(|p| p.retained_scope()) != owner
+                {
+                    return;
+                }
+                let mut views = page.shared.parts.borrow_mut();
+                let view = views.get(PANE);
+                let graph = page.shared.canvas.borrow();
+                match associations::browse_reference(graph.graph(), view.reference_cursor) {
+                    Ok((id, label)) => {
+                        view.reference_cursor = Some(id);
+                        view.status = label;
+                    },
+                    Err(reason) => view.status = reason,
+                }
+                page.shared.dirty.set(true);
+            },
+        )));
+    }
     for (path, label) in commands {
         children.push(Box::new(cambium::button(
             label,
@@ -92,7 +127,13 @@ pub(super) fn controls(page: &TreePage) -> Option<Child> {
 }
 
 pub(super) fn dispatch(page: &mut TreePage) {
-    let jobs = page.shared.parts.borrow_mut().drain();
+    let jobs = {
+        let canvas = page.shared.canvas.borrow();
+        page.shared
+            .parts
+            .borrow_mut()
+            .drain_current(|_| Some(canvas.graph()))
+    };
     for (_, job) in jobs {
         let watch = saves::start(page, &job);
         match run(page, job) {

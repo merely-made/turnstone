@@ -93,7 +93,12 @@ impl Shell {
             source,
             job,
         )?;
-        crate::graph_facets::edit_canvas_facets(&mut runtime.canvas, |store| *store = facets)?;
+        let mut result = Err("Map edit did not run".to_string());
+        runtime.canvas.ingest_graph(|graph| {
+            result = facets.apply(graph);
+            result.is_ok()
+        });
+        result?;
         self.save_part_graph(graph);
         self.review_associations(pane, graph, source)
     }
@@ -131,7 +136,7 @@ impl Shell {
         }
         Ok(())
     }
-    fn save_part_graph(&mut self, graph: GraphId) {
+    pub(super) fn save_part_graph(&mut self, graph: GraphId) {
         let mut effects = vec![crate::action::Effect::SaveSession];
         effects.extend(self.app.graph_snapshot_save_effect(graph));
         self.run_effects(effects)
@@ -188,6 +193,50 @@ impl Shell {
         self.save_part_graph(graph);
         Ok(())
     }
+    pub(super) fn show_contributed_source(
+        &mut self,
+        request: &crate::document_parts::associations::ReturnRequest,
+    ) -> Result<String, String> {
+        self.part_claim()?;
+        let pane = self.app.primary_graph_for_navigation(None).ok_or("Open your personal Map")?;
+        let graph = self.app.graph_for_pane(pane).ok_or("No personal Map")?;
+        let runtime = self.app.graph_runtimes.get(graph).ok_or("Map closed")?;
+        let t = request.original(runtime.canvas.graph())?;
+        let (source, status) = self.reveal_private_source(pane, graph, &t)?;
+        self.app.reveal_pane(pane);
+        self.app.graph_pane_select_member(pane, source);
+        self.part_status(pane, status);
+        self.request_redraw();
+        Ok("Shown on your private Map".to_string())
+    }
+
+    fn reveal_private_source(
+        &mut self,
+        pane: PaneId,
+        graph: GraphId,
+        t: &Target,
+    ) -> Result<(Uuid, String), String> {
+        let source = self.app.graph_runtimes.get(graph)
+            .and_then(|r| r.canvas.graph().get_node_by_url(&t.edition.resource))
+            .map(|(_, n)| n.id)
+            .ok_or("Reference only · original source not on this Map")?;
+        if let Some(crate::retained_clip::ClipRequest::Read(id)) =
+            crate::retained_clip::request(&t.edition.resource)?
+        {
+            self.reopen_part_clip(pane, graph, source, id, Some(t.clone()))?;
+            return Ok((source, "Opening original retained member".into()));
+        }
+        let reading = self.document_reading(graph, source, t.edition.representation == "observed")?;
+        if !reading.contains(t) {
+            return Err(format!("Reference only · {} / {}", t.edition.resource, t.part));
+        }
+        let view = self.app.graph_views.parts.get(pane);
+        view.install(source, reading)?;
+        view.reveal(source, t)?;
+        let label = crate::document_parts::guest_target::describe(t);
+        Ok((source, format!("Source · {} / {label}", t.edition.resource)))
+    }
+
     pub(super) fn return_to_source(
         &mut self,
         pane: PaneId,
@@ -222,30 +271,7 @@ impl Shell {
                         .show_in_source(clip, member)
                         .ok_or("Source reference unavailable")?;
                     let t = &sets::return_target(t.clone());
-                    let source = s
-                        .app
-                        .graph_runtimes
-                        .get(graph)
-                        .and_then(|r| r.canvas.graph().get_node_by_url(&t.edition.resource))
-                        .map(|(_, n)| n.id)
-                        .ok_or("Reference only · original source not on this Map")?;
-                    if let Some(crate::retained_clip::ClipRequest::Read(id)) =
-                        crate::retained_clip::request(&t.edition.resource)?
-                    {
-                        s.reopen_part_clip(pane, graph, source, id, Some(t.clone()))?;
-                        return Ok("Opening original retained member".into());
-                    }
-                    let reading =
-                        s.document_reading(graph, source, t.edition.representation == "observed")?;
-                    if !reading.contains(t) {
-                        return Err(format!(
-                            "Reference only · {} / {}",
-                            t.edition.resource, t.part
-                        ));
-                    }
-                    s.app.graph_views.parts.get(pane).install(source, reading)?;
-                    s.app.graph_views.parts.get(pane).reveal(source, t)?;
-                    return Ok(format!("Source · {} / {}", t.edition.resource, t.part));
+                    return s.reveal_private_source(pane, graph, t).map(|(_,status)|status);
                 }
                 let entries = index.clips_from_here(&address);
                 let current = graph.as_uuid().to_string();

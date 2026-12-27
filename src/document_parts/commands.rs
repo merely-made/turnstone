@@ -1,4 +1,28 @@
 use super::*;
+
+pub(super) fn selector_label(selector: &Selector) -> String {
+    match selector {
+        Selector::Text {
+            unit, start, end, ..
+        } => format!("{unit} {start}..{end}"),
+        Selector::Native { scheme, value } => format!("{scheme}: {value}"),
+        Selector::Region {
+            space,
+            x,
+            y,
+            width,
+            height,
+        } => {
+            format!("{width}×{height} at {x},{y} ({space})")
+        },
+        Selector::Time {
+            track,
+            start,
+            end,
+            rate,
+        } => format!("{track} {start}..{end} at {rate}/s"),
+    }
+}
 impl View {
     pub(super) fn command(&mut self, id: Uuid, cmd: &'static str) {
         if let Err(message) = self.check_command(cmd) {
@@ -124,27 +148,7 @@ impl View {
                     } else {
                         &t.selectors
                     };
-                    for selector in selectors {
-                        fields.push(match selector {
-                            Selector::Text {
-                                unit, start, end, ..
-                            } => format!("{unit} {start}..{end}"),
-                            Selector::Native { scheme, value } => format!("{scheme}: {value}"),
-                            Selector::Region {
-                                space,
-                                x,
-                                y,
-                                width,
-                                height,
-                            } => format!("{width}×{height} at {x},{y} ({space})"),
-                            Selector::Time {
-                                track,
-                                start,
-                                end,
-                                rate,
-                            } => format!("{track} {start}..{end} at {rate}/s"),
-                        });
-                    }
+                    fields.extend(selectors.iter().map(selector_label));
                     for role in &p.roles {
                         let qualifier = if role.inferred {
                             "inferred"

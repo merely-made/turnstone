@@ -229,6 +229,11 @@ fn inspector_clip_crosses_the_typed_endpoint_action() {
     assert!(saved.contains("A useful finding."));
     assert!(saved.contains("https://example.test/source"));
 
+    // The connected endpoint refreshes this directory until the last hub
+    // sender closes. Release both owners before removing its watched root.
+    drop(handle);
+    drop(engine);
+    std::thread::sleep(POLL_INTERVAL * 2);
     fs::remove_dir_all(root).unwrap();
 }
 

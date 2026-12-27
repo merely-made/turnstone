@@ -67,7 +67,48 @@ fn source_reading(address: &str, text: &str) -> Result<Reading, String> {
     Ok(document_readers::with_document(reading))
 }
 
+/// A review belongs to this open editor, not every subscriber to the same file.
+pub(crate) struct KnotPair {
+    registration: u64,
+    handle: KnotClipHandle,
+}
+
+impl KnotPair {
+    pub(crate) fn target(&self) -> &str {
+        self.handle.target()
+    }
+
+    pub(crate) fn same_admission(&self, current: &Self) -> bool {
+        self.registration == current.registration && self.handle.same_admission(&current.handle)
+    }
+
+    pub(crate) fn review(
+        self,
+        current: Option<&Self>,
+        accepted: bool,
+        deadline: Instant,
+        quote: crate::document_parts::citation::Citation,
+    ) -> Result<KnotClipHandle, String> {
+        if !accepted {
+            return Err("Insertion declined".into());
+        }
+        if Instant::now() >= deadline || !current.is_some_and(|other| self.same_admission(other)) {
+            return Err("Pairing expired or note changed".into());
+        }
+        self.handle.insert(quote.into_document_clip()?)?;
+        Ok(self.handle)
+    }
+}
+
 impl KnotDocumentSession {
+    pub(crate) fn pair_admission(&self, address: &str) -> Result<KnotPair, String> {
+        self.check_part_source(address)?;
+        Ok(KnotPair {
+            registration: self.registration,
+            handle: self.research_clip_handle()?,
+        })
+    }
+
     pub(crate) fn check_part_source(&self, address: &str) -> Result<(), String> {
         let state = self.runner.state();
         if self.visiting

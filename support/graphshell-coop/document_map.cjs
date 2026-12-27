@@ -52,6 +52,18 @@ function expandedButton(pathToShot){
  if(!brightness.length)return;
  return {x:Math.min(...brightness.map(a=>a[0])),y:Math.min(...brightness.map(a=>a[1])),w:Math.max(...brightness.map(a=>a[0]))-Math.min(...brightness.map(a=>a[0]))+1,h:Math.max(...brightness.map(a=>a[1]))-Math.min(...brightness.map(a=>a[1]))+1};
 }
+// A successful focus request does not prove the reader drew its highlight.
+// The fixture has black text on white. Detect the selection tint in either
+// line without relying on an exact font, color space or subpixel position.
+async function hasSelection(y){
+ const png=PNG.sync.read(await page.screenshot({clip:{x:70,y:y-10,width:238,height:22}}));
+ let pixels=0;
+ for(let i=0;i<png.data.length;i+=4){
+   const [r,g,b]=png.data.subarray(i,i+3);
+   if(r>105 && b-r>15 && b>g && g>=r)pixels++;
+ }
+ return pixels>180;
+}
 async function mapTest(port=server.address().port){
  const pageButton=(pattern)=>page.getByRole("button",{name:pattern}).first();
  await tap(pageButton(/^Panes( Panes)?$/),true);
@@ -108,6 +120,72 @@ async function mapTest(port=server.address().port){
  await page.keyboard.press("m");await delay(1400);
  await page.keyboard.press("/");await page.keyboard.type("dragonflies",{delay:85});await page.keyboard.press("Enter");await delay(1000);await shot("find");
  await page.keyboard.press("ArrowDown"); await delay(900); await shot("selected");
+ if(mode==="reveal"){
+   const hit=async(x,y=935)=>{await page.mouse.click(x,y);await delay(1250)};
+   await hit(748); // Read the first paragraph.
+   await eventually(async()=>/tab "Read" \[selected\]/.test(await page.locator("body").ariaSnapshot()),"revealed reader");
+   await eventually(()=>hasSelection(187),"first paragraph painted in Read");
+   await shot("to-read");
+   // Deliberately select a different paragraph in the actual reader.
+   await page.mouse.move(74,218);
+   await page.mouse.down();
+   await page.mouse.move(245,218,{steps:12});
+   await page.mouse.up();
+   await eventually(()=>hasSelection(218),"second paragraph painted in Read");
+   await shot("read-selection");
+   await tap(pageButton(/^Map(?: Map)?$/),true);
+   await delay(1300);
+   await hit(145); // Select
+   await hit(640); // From Read
+   await shot("from-read");
+   await hit(781); // Inspect
+   await shot("exact-range");
+   await tap(pageButton(/^Inspect(?: Inspect)?$/),true);
+   await eventually(async()=>/dom\.text · dom:14 · utf8 0\.\.26/.test(await page.locator("body").ariaSnapshot()),"second text node and its native range");
+   assert(!unexpectedLoads,"Reveal triggered a document request");
+   msg("Read returned a range from the second paragraph");
+   return;
+ }
+ if(mode==="references"){
+   const tools=async()=>{
+     await tap(pageButton(/^Inspect(?: Inspect)?$/),true);
+     await delay(850);
+   };
+   const status=()=>page.locator("body").ariaSnapshot();
+   const footer=async x=>{await page.mouse.click(x,935);await delay(650)};
+   await footer(285);  // Links
+   await footer(483);  // Tag
+   await page.keyboard.type("wetland",{delay:95});
+   await page.keyboard.press("Enter");
+   await delay(2600);
+   await shot("tag");
+   await footer(646);  // Refs
+   await delay(800);
+   await shot("reference");
+   await tools();
+   await eventually(async()=>/Reference only · tag wetland/.test(await status()),"tag at the original reading");
+   await page.reload({waitUntil:"domcontentloaded",timeout:160000});
+   await eventually(async()=>await page.locator("#graphshell").getAttribute("data-ready")==="true","reopened personal graph",160000);
+   await delay(2700);
+   const next=pageButton(/^Next private reference/);
+   if(!await next.count())await tools();
+   await eventually(async()=>await next.count()>0,"journal replay");
+   for(let n=0;n<8;n++){
+     const rect=await next.boundingBox();
+     if(rect && rect.y>90 && rect.y<930 && rect.height)break;
+     await page.mouse.move(1350,680);
+     await page.mouse.wheel(0,rect?rect.y-430:620);
+     await delay(1250);
+   }
+   await tap(next);
+   await eventually(async()=>/Reference only · tag wetland · dom:\d+ · Fixed/.test(await status()),"fixed reference after reload");
+   const record=(await status()).split("\n").find(line=>line.includes("Reference only"));
+   assert(!record.includes("dragonflies"),"Reference kept private source text");
+   assert(!unexpectedLoads,"Reference triggered a document request");
+   msg(record);
+   await shot("replayed");
+   return;
+ }
  if(mode==="share"){
    await page.keyboard.press("s");await delay(700);
    await page.keyboard.type("Pond study",{delay:85});await page.keyboard.press("Enter");
@@ -148,7 +226,7 @@ async function eventually(predicate, label, timeout=45000) {
 }
 async function run(){
  server.listen(0,"127.0.0.1"); await once(server,"listening");
- browser=await chromium.launch({headless:false,executablePath:process.env.CHROME||"C:/Program Files/Google/Chrome/Application/chrome.exe",
+ browser=await chromium.launch({headless:process.env.HEADLESS==="1",executablePath:process.env.CHROME||"C:/Program Files/Google/Chrome/Application/chrome.exe",
     args:["--no-first-run","--disable-background-networking","--window-size=1540,1080"]});
  page=await browser.newPage({viewport:{width:1500,height:990},deviceScaleFactor:1});
  const faults=[];

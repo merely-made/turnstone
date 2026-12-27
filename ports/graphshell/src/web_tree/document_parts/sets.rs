@@ -430,11 +430,15 @@ pub(super) fn source(page: &mut TreePage, id: Uuid, descendants: bool) -> Result
             .ok_or("No original selector here")?
     };
     let target = turnstone::document_parts::media::return_target(target);
+    reveal_original(page, Some(entry.source), target)
+}
+
+pub(super) fn reveal_original(page: &TreePage, member: Option<Uuid>, target: Target) -> Result<(), String> {
+    let shared = &page.shared;
     let source = {
         let canvas = shared.canvas.borrow();
         let graph = canvas.graph();
-        graph
-            .get_node_by_id(entry.source)
+        member.and_then(|source| graph.get_node_by_id(source))
             .filter(|(_, n)| n.url() == target.edition.resource)
             .or_else(|| graph.get_node_by_url(&target.edition.resource))
             .map(|(_, n)| n.id)

@@ -30,6 +30,7 @@ pub(crate) struct SourceGroup {
 pub(crate) struct Inventory {
     pub occurrences: Vec<Occurrence>,
     pub groups: Vec<SourceGroup>,
+    pub exact: Vec<crate::document_parts::citation::Citation>,
 }
 
 #[cfg(test)]
@@ -61,7 +62,8 @@ pub(crate) fn inventory_with_context(
     revision: blake3::Hash,
     context: Vec<knot::ResolvedClipCitation>,
 ) -> Result<Inventory, String> {
-    let occurrences = saved_occurrences(source, revision, context)?;
+    let mut exact = Vec::new();
+    let occurrences = saved_occurrences(source, revision, context, &mut exact)?;
     let mut groups: Vec<SourceGroup> = Vec::new();
     let mut group_indexes = HashMap::new();
     let mut passage_indexes = HashMap::new();
@@ -107,6 +109,7 @@ pub(crate) fn inventory_with_context(
     Ok(Inventory {
         occurrences,
         groups,
+        exact,
     })
 }
 
@@ -114,6 +117,7 @@ fn saved_occurrences(
     source: &str,
     revision: blake3::Hash,
     context: Vec<knot::ResolvedClipCitation>,
+    exact: &mut Vec<crate::document_parts::citation::Citation>,
 ) -> Result<Vec<Occurrence>, String> {
     let mut occurrences = Vec::new();
     let revision = revision.to_hex();
@@ -134,6 +138,10 @@ fn saved_occurrences(
     );
     for (index, (citation, body_start)) in citations.into_iter().enumerate() {
         let ordinal = index + 1;
+        if let Some(original) = crate::document_parts::citation::Citation::from_knot(&citation)? {
+            exact.push(original);
+            continue;
+        }
         if !citation.source_url.starts_with("mere://saved-source/") {
             continue;
         }

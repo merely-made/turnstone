@@ -64,7 +64,7 @@ impl Ticket {
         format!("http://127.0.0.1:{}/insert/v1", self.port)
     }
     pub fn seal(&self, quote: &Citation) -> Result<String, String> {
-        quote.validate()?;
+        quote.knot_uri()?;
         let wire = serde_json::to_vec(quote).map_err(|e| e.to_string())?;
         let mut nonce = XNonce::default();
         nonce.copy_from_slice(&random()[..24]);
@@ -92,7 +92,7 @@ impl Ticket {
             .decrypt(&nonce, sealed)
             .map_err(|_| error)?;
         let quote: Citation = serde_json::from_slice(&plain).map_err(|_| error)?;
-        quote.validate()?;
+        quote.knot_uri()?;
         Ok(quote)
     }
 }

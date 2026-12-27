@@ -6,6 +6,54 @@ use std::sync::{
 
 thread_local! {
     static BINDINGS:RefCell<Vec<Weak<BindingInner>>>=const{RefCell::new(Vec::new())};
+    static SOURCE:RefCell<Option<SourceRequest>>=const{RefCell::new(None)};
+}
+
+pub(crate) struct SourceRequest {
+    pub origin: crate::document_parts::associations::ReturnRequest,
+    pub reply: PartReply<String>,
+}
+
+pub(crate) fn take_source() -> Option<SourceRequest> {
+    SOURCE.with(|slot| slot.take()).filter(|r| {
+        r.reply
+            .binding
+            .upgrade()
+            .is_some_and(|b| b.active.load(Ordering::Acquire))
+    })
+}
+
+impl Panel {
+    pub fn show_original(&mut self, id: uuid::Uuid, endpoint: &Anchor) -> Result<(), String> {
+        if !self.documents.current() {
+            return Err("Profile changed".into());
+        }
+        let view = self
+            .update
+            .data
+            .as_ref()
+            .ok_or("Collection closed")?
+            .parts()?;
+        let body = self
+            .documents
+            .open
+            .get(&endpoint.key)
+            .ok_or("Reveal the approved selection first")?;
+        let origin = crate::document_parts::associations::ReturnRequest::association(
+            view, id, endpoint, body,
+        )?;
+        let (tx, rx) = mpsc::channel();
+        let reply = self.documents.reply(tx)?;
+        SOURCE.with(|slot| {
+            if self.documents.source.is_some() || slot.borrow().is_some() {
+                return Err("Wait for the private Map".into());
+            }
+            self.documents.source = Some(rx);
+            slot.replace(Some(SourceRequest { origin, reply }));
+            self.documents.redraw_local();
+            Ok(())
+        })
+    }
 }
 
 struct BindingInner {
@@ -39,6 +87,7 @@ pub(crate) fn clear_pending() {
     INBOX.with(|slot| slot.take());
     RETAIN.with(|slot| slot.take());
     REOPEN.with(|slot| slot.take());
+    SOURCE.with(|slot| slot.take());
     offline::clear();
     let retired = BINDINGS.with(|items| items.take());
     for binding in retired.into_iter().filter_map(|item| item.upgrade()) {

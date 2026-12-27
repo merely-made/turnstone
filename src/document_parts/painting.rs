@@ -88,6 +88,7 @@ impl View {
         height: u32,
     ) {
         let (w, h) = (width as f32, height as f32);
+        self.revalidate(canvas.graph());
         self.size = (w, h);
         self.buttons.clear();
         if w < 142.
@@ -206,8 +207,11 @@ impl View {
             && y < h
             && x < w
             && y >= 0.
+            && let Some(rect) = panels::badge(
+                BoardRect::new(x + 6., y, 82., 26.),
+                w, h - footer, &panels, &self.buttons,
+            )
         {
-            let rect = BoardRect::new((x + 6.).min(w - 86.), y.min(h - 28.), 82., 26.);
             self.buttons.push((rect, Hit::Open(member)));
             labels.add(scene, rect, "+ Parts", ACTIVE);
         }
@@ -219,12 +223,16 @@ impl View {
                 continue;
             };
             let (left, top, width) = (area.x, area.y, area.width);
+            let mut badges = Vec::new();
             for row in &mut map.rows {
                 let count =
                     associations::at(self.annotations.get(&id), &row.target, &row.place.path)
                         .count();
                 if count > 0 {
                     row.label = format!("[{count}] {}", row.label);
+                    if matches!(map.arrangement.mark, Mark::Emblem | Mark::Card) {
+                        badges.push((row.rect, format!("[{count}]")));
+                    }
                 }
             }
             let header = BoardRect::new(left, top, width - 54., 27.);
@@ -254,6 +262,17 @@ impl View {
             labels.add(scene, close, "Close", TOOL);
             self.buttons.push((close, Hit::Command(id, "Close")));
             labels.paint_source(scene, map, Some((canvas, id)));
+            // Emblems and snapshot cards paint a role or the underlying
+            // text, rather than the accessible row label with its count.
+            for (r, badge) in badges {
+                let width = (10. + badge.len() as f32 * 8.).min(r.width);
+                labels.add(
+                    scene,
+                    BoardRect::new(r.x + r.width - width, r.y, width, r.height),
+                    &badge,
+                    TOOL,
+                );
+            }
         }
         if let Some(id) = self.active {
             let mut x = 6.;

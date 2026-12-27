@@ -3,7 +3,8 @@
 use super::*;
 use graphshell_client::remote::parts::{Anchor, Key, Person, Relation, Room, Selection};
 const ORIGINS: &str = "turnstone.document.private-approvals.v1";
-#[cfg(test)] mod tests;
+#[cfg(test)]
+mod tests;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
@@ -20,11 +21,7 @@ struct Saved {
     origin: Origin,
 }
 fn saved(graph: &Graph) -> Result<Vec<Saved>, String> {
-    graph
-        .facets()
-        .get(&SUBJECT, &FacetId::new(ORIGINS))
-        .map(|v| serde_json::from_value(v.clone()).map_err(|e| e.to_string()))
-        .unwrap_or(Ok(vec![]))
+    ledger::read(graph, ORIGINS)
 }
 impl Origin {
     pub fn new(room: &Room, key: Key, data: &Selection) -> Result<Self, String> {
@@ -42,7 +39,7 @@ impl Origin {
             fingerprint: *blake3::hash(&bytes).as_bytes(),
         })
     }
-    pub fn attach(self, graph: &Graph, member: Uuid) -> Result<NodeFacetStore, String> {
+    pub fn attach(self, graph: &Graph, member: Uuid) -> Result<LedgerEdit, String> {
         let address = graph
             .get_node_by_id(member)
             .ok_or("Retained member missing")?
@@ -56,16 +53,7 @@ impl Origin {
             member,
             address,
         });
-        let mut facets = graph.facets().clone();
-        facets
-            .set(
-                SUBJECT,
-                FacetId::new(ORIGINS),
-                serde_json::to_value(entries).map_err(|e| e.to_string())?,
-                &AcceptAll,
-            )
-            .map_err(|e| format!("{e:?}"))?;
-        Ok(facets)
+        LedgerEdit::new(graph, ORIGINS, entries)
     }
     pub fn drafts(
         &self,

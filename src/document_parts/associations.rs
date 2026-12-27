@@ -3,8 +3,13 @@
 //! Changes are explicit graph edits. Unfolding and selecting never call edit.
 use super::*;
 use chirograph::document::Bound;
-use kernel::graph::{Graph, NodeFacetStore};
-use periplus::{AcceptAll, FacetId};
+use kernel::graph::Graph;
+use periplus::FacetId;
+mod contributor;
+mod embedded;
+pub use contributor::{ContributorIndex, ReturnRequest};
+mod ledger;
+pub use ledger::LedgerEdit;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -33,11 +38,60 @@ struct Entry {
     claim: Association,
 }
 fn all(graph: &Graph) -> Result<Vec<Entry>, String> {
-    graph
-        .facets()
-        .get(&SUBJECT, &FacetId::new(FACET))
-        .map(|v| serde_json::from_value(v.clone()).map_err(|e| e.to_string()))
-        .unwrap_or_else(|| Ok(vec![]))
+    let mut records: Vec<Entry> = ledger::read(graph, FACET)?;
+    embedded::resolve(graph, &mut records);
+    Ok(records)
+}
+
+/// The personal graph can have associations but no remaining pages.
+/// Defer decoding their targets until the owner asks to browse them.
+pub fn has_references(graph: &Graph) -> bool {
+    ledger::held(graph, FACET).is_some_and(|v| v.as_array().is_none_or(|a| !a.is_empty()))
+}
+
+pub fn browse_reference(graph: &Graph, after: Option<Uuid>) -> Result<(Uuid, String), String> {
+    let entries: Vec<Entry> = ledger::read(graph, FACET)?;
+    if entries.is_empty() {
+        return Err("No private references".into());
+    }
+    let i = after
+        .and_then(|id| entries.iter().position(|e| e.claim.id == id))
+        .map_or(0, |n| (n + 1) % entries.len());
+    let a = &entries[i].claim;
+    let describe = |target: &Target, bound: Option<&Bound>| {
+        let binding =
+            if bound.is_some_and(|b| b.binding == chirograph::document::Binding::Following) {
+                "Following"
+            } else {
+                "Fixed"
+            };
+        let mut at = format!("{} · {binding}", target.part);
+        if !target.inclusion.is_empty() {
+            at.push_str(&format!(" · This use: {}", target.inclusion.join(" / ")));
+        }
+        for selector in &target.selectors {
+            at.push_str(" · ");
+            at.push_str(&commands::selector_label(selector));
+        }
+        let e = &target.edition;
+        at.push_str(&format!(
+            " · {} ({}) · {} · {}",
+            e.profile, e.representation, e.revision, e.resource
+        ));
+        at
+    };
+    let mut label = format!(
+        "{}/{} · Reference only · {} {} · {}",
+        i + 1,
+        entries.len(),
+        a.kind,
+        a.value,
+        describe(&a.subject, a.origin.as_ref())
+    );
+    if let Some(to) = &a.object {
+        label.push_str(&format!(" → {}", describe(to, a.destination.as_ref())));
+    }
+    Ok((a.id, label))
 }
 pub fn list(graph: &Graph, member: Uuid) -> Result<Vec<Association>, String> {
     let address = graph.get_node_by_id(member).map(|(_, n)| n.url());
@@ -145,7 +199,7 @@ fn reference(mut t: Target) -> Target {
     }
     t
 }
-pub fn edit(graph: &Graph, view: &View, member: Uuid, job: Job) -> Result<NodeFacetStore, String> {
+pub fn edit(graph: &Graph, view: &View, member: Uuid, job: Job) -> Result<LedgerEdit, String> {
     let address = graph
         .get_node_by_id(member)
         .ok_or("Missing source")?
@@ -191,16 +245,8 @@ pub fn edit(graph: &Graph, view: &View, member: Uuid, job: Job) -> Result<NodeFa
             claim,
         });
     }
-    let mut facets = graph.facets().clone();
-    facets
-        .set(
-            SUBJECT,
-            FacetId::new(FACET),
-            serde_json::to_value(ledger).map_err(|e| e.to_string())?,
-            &AcceptAll,
-        )
-        .map_err(|e| format!("{e:?}"))?;
-    Ok(facets)
+    embedded::detach(&mut ledger);
+    LedgerEdit::new(graph, FACET, ledger)
 }
 
 #[cfg(test)]
@@ -237,9 +283,16 @@ mod tests {
             Job::Tag(target.clone(), "chosen".into()),
         )
         .unwrap();
-        graph.install_facets(facets).unwrap();
-        apply::apply_graph_delta(&mut graph, apply::GraphDelta::RemoveNode { key });
+        ledger::restart(&mut graph, |g| {
+            facets.apply(g).unwrap();
+            apply::apply_graph_delta(g, apply::GraphDelta::RemoveNode { key });
+        });
         assert!(graph.get_node_by_id(member).is_none());
+        assert!(has_references(&graph));
+        let (id, label) = browse_reference(&graph, None).unwrap();
+        assert!(label.contains("tag chosen") && label.contains(url));
+        assert!(!label.contains("private-text"));
+        assert_eq!(browse_reference(&graph, Some(id)).unwrap().0, id);
         let claims = list(&graph, member).unwrap();
         assert_eq!(claims[0].subject, reference(target));
         let bytes = serde_json::to_string(&claims).unwrap();
@@ -253,7 +306,8 @@ mod tests {
         );
         assert_eq!(list(&graph, replacement).unwrap()[0].value, "chosen");
         let facets = edit(&graph, view, replacement, Job::Undo(replacement)).unwrap();
-        graph.install_facets(facets).unwrap();
+        ledger::restart(&mut graph, |g| facets.apply(g).unwrap());
         assert!(list(&graph, member).unwrap().is_empty());
+        assert!(!has_references(&graph));
     }
 }

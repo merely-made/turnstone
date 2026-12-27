@@ -5,6 +5,7 @@ use kernel::graph::Graph;
 use periplus::FacetId;
 use serde::{Deserialize, Serialize};
 pub mod pairing;
+mod uri;
 
 const NOTE: &str = "turnstone.personal.research-note.v1";
 
@@ -29,7 +30,8 @@ impl Citation {
         }
         Ok(())
     }
-    pub fn review(&self) -> String {
+    // Keep the private-note document's byte offsets stable across review UI changes.
+    fn ledger_entry(&self) -> String {
         format!(
             "{}\nEdition: {} · {} · {} · {}\nPart: {} · {}\n\n{}",
             self.target.edition.resource,
@@ -46,9 +48,52 @@ impl Citation {
             self.text
         )
     }
+    pub fn review(&self) -> String {
+        format!(
+            "{}\nEdition: {} · {} · {} · {}{}\nPart: {} · {}{}\n\n{}",
+            self.target.edition.resource,
+            self.target.edition.revision,
+            self.target.edition.profile,
+            self.target.edition.representation,
+            self.target.edition.owner,
+            self.target
+                .edition
+                .generation
+                .map_or_else(String::new, |n| format!(" · observation {n}")),
+            self.target.part,
+            if self.target.inclusion.is_empty() {
+                "part".into()
+            } else {
+                format!("This use: {}", self.target.inclusion.join(" → "))
+            },
+            self.target
+                .selectors
+                .iter()
+                .map(|s| match s {
+                    Selector::Text {
+                        unit,
+                        start,
+                        end,
+                        prefix,
+                        suffix,
+                        ..
+                    } => {
+                        let context = if prefix.is_empty() && suffix.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" · context: {prefix:?} … {suffix:?}")
+                        };
+                        format!("\nRange: {start}..{end} ({unit}){context}")
+                    },
+                    _ => String::new(),
+                })
+                .collect::<String>(),
+            self.text
+        )
+    }
     #[cfg(not(target_arch = "wasm32"))]
     pub fn into_document_clip(self) -> Result<inker::DocumentClip, String> {
-        self.validate()?;
+        let canonical_uri = self.knot_uri()?;
         let t = self.target;
         // Knot positions count Unicode scalars in the retained artifact.
         // The source may use a different unit (e.g. UTF-16 in a DOM range).
@@ -62,10 +107,7 @@ impl Citation {
             links: vec![],
             artifacts: vec![inker::DocumentClipArtifact {
                 role: inker::DocumentClipArtifactRole::ObservedRepresentation,
-                canonical_uri: format!(
-                    "urn:turnstone:selection:{}",
-                    blake3::hash(&serde_json::to_vec(&t).map_err(|e| e.to_string())?).to_hex()
-                ),
+                canonical_uri,
                 media_type: "text/plain;charset=utf-8".into(),
                 bytes: self.text.as_bytes().to_vec(),
             }],
@@ -113,7 +155,7 @@ impl Note {
     pub fn body(&self) -> String {
         let mut body = format!("{}\n{}\n", self.title, self.prose);
         for (i, q) in self.citations.iter().enumerate() {
-            body.push_str(&format!("\n[{}] {}\n", i + 1, q.review()));
+            body.push_str(&format!("\n[{}] {}\n", i + 1, q.ledger_entry()));
         }
         body
     }

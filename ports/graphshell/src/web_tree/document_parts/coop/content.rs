@@ -1,7 +1,53 @@
 use super::*;
+
+/// Resolving an annotation is a local action in the contributor's private
+/// graph. Never return the source address or its availability to the room.
+fn source_button(id: Uuid, anchor: Anchor) -> Child {
+    Box::new(cambium::button(
+        format!("My source · {}", targets::describe(&anchor.target)),
+        move |page: &mut TreePage, _| {
+            let shared = &page.shared;
+            let result = (|| -> Result<(), String> {
+                let request = {
+                    let remote = shared.remote.borrow();
+                    let live = remote.live.as_ref().ok_or("Reconnect to review")?;
+                    let room = self::room(&live.session)?;
+                    let panel = shared.contributions.borrow();
+                    let (_, data) = panel
+                        .opened
+                        .as_ref()
+                        .filter(|(k, _)| *k == anchor.key)
+                        .ok_or("Reopen the reviewed selection")?;
+                    turnstone::document_parts::associations::ReturnRequest::association(
+                        &room.parts,
+                        id,
+                        &anchor,
+                        data,
+                    )?
+                };
+                let target = request.original(shared.canvas.borrow().graph())?;
+                sets::reveal_original(page, None, target)
+            })();
+            shared.contributions.borrow_mut().status = match result {
+                Ok(()) => "Opening the original selection on your private Map".into(),
+                Err(error) => error,
+            };
+            shared.dirty.set(true);
+        },
+    ))
+}
+
 pub(super) fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
     let v = &room.parts;
     let now = js_sys::Date::now() as u64;
+    if let Some(followed) = panel.following {
+        out.push(action("Stop following", move |panel, _| {
+            if panel.following == Some(followed) {
+                panel.following = None;
+            }
+            Ok(())
+        }));
+    }
     for item in &v.items {
         let key = item.key;
         out.push(note(format!(
@@ -24,6 +70,41 @@ pub(super) fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
                 .any(|pt| pt.anchor.key == key && pt.expires > now)
             {
                 out.push(note("Someone is pointing here"));
+                // Keep the action at the indicator. An expanded selection's
+                // images and audience controls can fill several screens.
+                for point in v
+                    .points
+                    .iter()
+                    .filter(|p| p.anchor.key == key && p.expires > now)
+                {
+                    let actor = point.actor;
+                    let label = format!(
+                        "{} points to {}",
+                        short(actor),
+                        targets::describe(&point.anchor.target)
+                    );
+                    if actor == v.actor || panel.following == Some(actor) {
+                        out.push(note(label));
+                    } else {
+                        let expected = point.anchor.clone();
+                        out.push(action(format!("Follow · {label}"), move |panel, s| {
+                            room_check(s, key)?;
+                            let now = js_sys::Date::now() as u64;
+                            if !self::room(s)?.parts.points.iter().any(|p| {
+                                p.actor == actor && p.anchor == expected && p.expires > now
+                            }) {
+                                return Err("Point changed or expired".into());
+                            }
+                            panel.following = Some(actor);
+                            Ok(())
+                        }));
+                    }
+                    let a = point.anchor.clone();
+                    out.push(action(
+                        format!("Reveal {}", targets::describe(&a.target)),
+                        move |panel, s| targets::reveal(panel, s, a.clone()),
+                    ));
+                }
             }
             out.push(action("Read approved selection", move |panel, s| {
                 room_check(s, key)?;
@@ -151,12 +232,6 @@ pub(super) fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
             send(s, Action::StopPointing)
         }));
     }
-    if panel.following.is_some() {
-        out.push(action("Stop following", |panel, _| {
-            panel.following = None;
-            Ok(())
-        }));
-    }
     if v.permissions.arrange && !panel.picked.is_empty() {
         out.push(action("Arrange selected in a row", |p, s| {
             let n = p.picked.len().saturating_sub(1).max(1);
@@ -171,36 +246,6 @@ pub(super) fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
                 },
             )
         }));
-    }
-    for pt in v.points.iter().filter(|pt| pt.expires > now) {
-        let actor = pt.actor;
-        let key = pt.anchor.key;
-        let a = pt.anchor.clone();
-        out.push(action(
-            format!("Reveal {}", targets::describe(&a.target)),
-            move |panel, s| targets::reveal(panel, s, a.clone()),
-        ));
-        out.push(action(
-            format!(
-                "{} · {} points to {}",
-                if panel.following == Some(actor) {
-                    "Stop following"
-                } else {
-                    "Follow"
-                },
-                short(actor),
-                targets::describe(&pt.anchor.target)
-            ),
-            move |p, s| {
-                if p.following == Some(actor) {
-                    p.following = None;
-                    return Ok(());
-                }
-                room_check(s, key)?;
-                p.following = Some(actor);
-                Ok(())
-            },
-        ));
     }
     for a in &v.associations {
         out.push(note(format!(
@@ -222,6 +267,15 @@ pub(super) fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
                     format!("Reveal {}", targets::describe(&anchor.target)),
                     move |p, s| targets::reveal(p, s, anchor.clone()),
                 ));
+                if v.item(endpoint.key)
+                    .is_ok_and(|item| item.contributor == v.actor && item.available)
+                    && panel
+                        .opened
+                        .as_ref()
+                        .is_some_and(|(key, _)| *key == endpoint.key)
+                {
+                    out.push(source_button(a.id, endpoint.clone()));
+                }
             }
         }
         if a.actor == v.actor {

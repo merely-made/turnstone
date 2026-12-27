@@ -79,9 +79,8 @@ impl SavedProduct {
         let facets =
             turnstone::document_parts::associations::edit(app.host.graph(), view, member, job)?;
         app.host
-            .mutate_product_graph(|graph| graph.install_facets(facets))
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
+            .mutate_product_graph(|graph| facets.apply(graph))
+            .map_err(|e| e.to_string())??;
         view.references.remove(&member);
         let records = turnstone::document_parts::associations::list(app.host.graph(), member)?;
         view.show_associations(member, &records);
@@ -130,9 +129,8 @@ impl SavedProduct {
                     .map_err(|e| e.to_string())?;
                 let fields = origin.attach(app.host.graph(), member)?;
                 app.host
-                    .mutate_product_graph(|graph| graph.install_facets(fields))
-                    .map_err(|e| e.to_string())?
-                    .map_err(|e| e.to_string())?;
+                    .mutate_product_graph(|graph| fields.apply(graph))
+                    .map_err(|e| e.to_string())??;
                 selected.set(Some(member));
                 persist_intake(&mut app, member, now_secs()).await
             }
@@ -146,6 +144,7 @@ impl SavedProduct {
     pub(in crate::web_tree) fn keep_parts(
         &mut self,
         items: Vec<Pick>,
+        original: Option<turnstone::document_parts::associations::ContributorIndex>,
     ) -> Result<Rc<Cell<bool>>, String> {
         self.view_only()?;
         if self.saving || items.is_empty() {
@@ -275,6 +274,12 @@ impl SavedProduct {
                     app.host.persist(now_secs()).await.map_err(|error| {
                         format!("Kept privately · attachment journal failed: {error}")
                     })?;
+                }
+                if let Some(original) = original {
+                    let edit = original.save(app.host.graph())?;
+                    app.host
+                        .mutate_product_graph(|graph| edit.apply(graph))
+                        .map_err(|e| e.to_string())??;
                 }
                 sets::attach_and_save(&mut app, &mut index, set, &selected).await
             }

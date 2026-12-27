@@ -4,6 +4,18 @@ use chirograph::document::{Edition, Part};
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn document_parts_in_the_actual_map_frame() {
+    check_map_frame(false);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "release scale table on the same settled layout as the whole-Map gate"]
+fn document_parts_in_the_actual_map_frame_settled() {
+    check_map_frame(true);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn check_map_frame(settled: bool) {
     use std::time::Instant;
     let dir = tempfile::tempdir().unwrap();
     let mut app = crate::app::App::test_stub_at(dir.path().to_owned());
@@ -19,13 +31,27 @@ fn document_parts_in_the_actual_map_frame() {
     let pane = app.default_graph_pane();
     let id = Uuid::from_u128(0x5ca1_e000);
     app.graph_pane_select_member(pane, id);
+    if settled {
+        app.with_graph_pane(pane, |canvas| {
+            let places = crate::app::scale_tests::grid_positions(canvas.graph());
+            canvas.resize(1280, 800);
+            canvas.set_physics_paused(true);
+            canvas.land_paused_positions(&places);
+            canvas.set_physics_paused(false);
+            canvas.park_physics();
+            canvas.fit_visible();
+        })
+        .expect("Map");
+    }
     let frame = |app: &mut crate::app::App| {
         let at = Instant::now();
         let _ = std::hint::black_box(app.graph_pane_frame(pane, 1280, 800).expect("Map"));
         at.elapsed()
     };
     frame(&mut app);
-    let baseline = frame(&mut app);
+    let mut closed = (0..7).map(|_| frame(&mut app)).collect::<Vec<_>>();
+    closed.sort_unstable();
+    let baseline = closed[3];
     for size in [10_000, 100_000] {
         let mut reading = Reading::new(Edition::new(
             "turnstone",
@@ -47,6 +73,24 @@ fn document_parts_in_the_actual_map_frame() {
         let elapsed = cold.elapsed();
         let mut times = (0..7).map(|_| frame(&mut app)).collect::<Vec<_>>();
         times.sort_unstable();
+        // Attribute parts separately without subtracting noisy full-frame
+        // samples. Use the same live canvas, selection, and actual paint path.
+        let mut parts = app.graph_views.parts.take(pane);
+        let layer = app
+            .with_graph_pane(pane, |canvas| {
+                let mut samples = [std::time::Duration::ZERO; 21];
+                for sample in &mut samples {
+                    let mut scene = netrender::Scene::new(1280, 800);
+                    let start = Instant::now();
+                    parts.draw(canvas, Some(id), &mut scene, 1280, 800);
+                    *sample = start.elapsed();
+                    std::hint::black_box(scene);
+                }
+                samples.sort_unstable();
+                samples[10]
+            })
+            .expect("Map");
+        app.graph_views.parts.put(pane, parts);
         let view = app.graph_views.parts.get(pane);
         let visible = view.maps[&id].rows.len();
         assert!((2..=18).contains(&visible), "{visible} rows");
@@ -58,7 +102,9 @@ fn document_parts_in_the_actual_map_frame() {
         let view = app.graph_views.parts.get(pane);
         assert!(view.maps[&id].arrangement.mixed);
         assert_eq!(view.selected().last().unwrap().part, "r1");
+        let at = Instant::now();
         view.key(Some(id), "Escape");
+        let close = at.elapsed();
         let collapsed = frame(&mut app);
         assert!(!app.graph_views.parts.get(pane).maps.contains_key(&id));
         assert!(
@@ -73,7 +119,7 @@ fn document_parts_in_the_actual_map_frame() {
             Some(n)
         );
         eprintln!(
-            "map document pages={n} available={size} visible={visible} baseline={baseline:?} cold={elapsed:?} median={:?} collapsed={collapsed:?}",
+            "map document pages={n} settled={settled} available={size} visible={visible} baseline={baseline:?} cold={elapsed:?} median={:?} layer={layer:?} close={close:?} collapsed={collapsed:?}",
             times[3]
         );
     }

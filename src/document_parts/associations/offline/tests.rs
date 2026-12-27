@@ -68,9 +68,9 @@ fn offline_note_is_not_replayed_or_offered_to_another_guest_or_revision() {
     v.install(member, r).unwrap();
     let origin = Origin::new(&room, key, &selection).unwrap();
     let fields = origin.clone().attach(&graph, member).unwrap();
-    graph.install_facets(fields).unwrap();
+    ledger::restart(&mut graph, |g| fields.apply(g).unwrap());
     let fields = edit(&graph, &v, member, Job::Note(target, "My note".into())).unwrap();
-    graph.install_facets(fields).unwrap();
+    ledger::restart(&mut graph, |g| fields.apply(g).unwrap());
     let drafts = origin.drafts(&graph, &room, &selection).unwrap();
     assert_eq!(drafts.len(), 1);
     assert!(room.parts.associations.is_empty());

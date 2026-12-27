@@ -5,7 +5,7 @@ use crate::document_parts::citation::{
     Citation,
     pairing::{LIFETIME, MAX_WIRE, Ticket},
 };
-use crate::knot_authoring::{KnotClipHandle, KnotDocumentSession};
+use crate::knot_authoring::{KnotClipStatus, KnotDocumentSession, KnotPair};
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
@@ -97,22 +97,78 @@ fn listen(
     None
 }
 impl Shell {
-    fn pair_handle(
-        &self,
-        pane: PaneId,
-        graph: GraphId,
-        id: Uuid,
-    ) -> Result<KnotClipHandle, String> {
-        if self.app.graph_for_pane(pane) != Some(graph) {
-            return Err("Document Map closed".into());
+    pub(super) fn poll_knot_citation(&mut self) {
+        let crate::surface::FocusTarget::Content { node, appearance } = self.app.focus else {
+            return;
+        };
+        let session = self.content_sessions.surface_session(node, appearance);
+        let Some(citation) = self
+            .content_sessions
+            .session_mut(&session)
+            .and_then(|s| s.as_any().downcast_mut::<KnotDocumentSession>())
+            .and_then(KnotDocumentSession::take_part_citation)
+        else {
+            return;
+        };
+        if let Err(message) = self.reveal_knot_citation(node, &citation)
+            && let Some(note) = self
+                .content_sessions
+                .session_mut(&session)
+                .and_then(|s| s.as_any().downcast_mut::<KnotDocumentSession>())
+        {
+            note.citation_notice(format!("{message} · fixed quotation still available"));
+            self.request_redraw();
+        }
+    }
+
+    fn reveal_knot_citation(&mut self, note: Uuid, citation: &Citation) -> Result<(), String> {
+        let pane = self
+            .app
+            .primary_graph_for_navigation(Some(note))
+            .ok_or("Map closed")?;
+        let graph = self.app.graph_for_pane(pane).ok_or("Map closed")?;
+        self.member_address(graph, note)?;
+        let t = &citation.target;
+        let member = self
+            .app
+            .graph_runtimes
+            .get(graph)
+            .and_then(|runtime| runtime.canvas.graph().get_node_by_url(&t.edition.resource))
+            .map(|(_, node)| node.id)
+            .ok_or("Original not on this Map")?;
+        if let Some(crate::retained_clip::ClipRequest::Read(id)) =
+            crate::retained_clip::request(&t.edition.resource)?
+        {
+            self.act(crate::action::Action::SetWorkspaceMap(true));
+            self.app.graph_pane_select_member(pane, member);
+            return self.reopen_part_clip(pane, graph, member, id, Some(t.clone()));
+        }
+        // Never open a URL or reacquire the source in order to resolve a citation.
+        let doc = self.document_reading(graph, member, t.edition.representation == "observed")?;
+        if crate::document_parts::selected_text(&doc, t).as_ref() != Ok(&citation.text) {
+            return Err("Original edition or selection unavailable".into());
+        }
+        self.app.graph_views.parts.get(pane).install(member, doc)?;
+        self.restore_part_arrangement(pane, graph, member)?;
+        self.app.graph_views.parts.get(pane).reveal(member, t)?;
+        self.act(crate::action::Action::SetWorkspaceMap(true));
+        self.app.graph_pane_select_member(pane, member);
+        self.part_status(pane, format!("Fixed citation · {}", t.part));
+        Ok(())
+    }
+
+    fn pair_handle(&self, pane: PaneId, graph: GraphId, id: Uuid) -> Result<KnotPair, String> {
+        if self.app.graph_for_pane(pane) != Some(graph)
+            || self.app.graph_pane_focused_member(pane) != Some(id)
+        {
+            return Err("Select the open Knot note on this Map".into());
         }
         let session = self
             .content_sessions
             .session(&id)
             .and_then(|s| s.as_any_ref().downcast_ref::<KnotDocumentSession>())
             .ok_or("Open an owned Knot note in Read, then use Pair on that note".to_string())?;
-        session.check_part_source(&self.member_address(graph, id)?)?;
-        session.research_clip_handle()
+        session.pair_admission(&self.member_address(graph, id)?)
     }
     pub(super) fn pair_note(
         &mut self,
@@ -146,7 +202,11 @@ impl Shell {
             old.store(false, Ordering::Release)
         }
         self.part_status(pane,format!("Copied one-use invitation for {} · 2 minutes · use Insert in this computer's browser",editor.target()));
+        let mut offering = Some(editor);
         self.part_work.tasks.push(Box::new(move |shell| {
+            let Some(editor) = offering.as_ref() else {
+                return true;
+            };
             if !alive.load(Ordering::Acquire) {
                 return true;
             }
@@ -175,21 +235,37 @@ impl Shell {
                 ))
                 .set_buttons(rfd::MessageButtons::YesNo)
                 .show();
-            let status = if decision != rfd::MessageDialogResult::Yes {
-                "Insertion declined".into()
-            } else if Instant::now() >= deadline
-                || !shell
-                    .pair_handle(pane, graph, id)
-                    .is_ok_and(|h| editor.same_admission(&h))
-            {
-                "Pairing expired or note changed".into()
-            } else {
-                quote
-                    .into_document_clip()
-                    .and_then(|clip| editor.insert(clip))
-                    .map_or_else(|e| e, |_| format!("Sent quotation to {}", editor.target()))
-            };
-            shell.part_status(pane, status);
+            let current = shell.pair_handle(pane, graph, id).ok();
+            let result = offering.take().expect("one review").review(
+                current.as_ref(),
+                decision == rfd::MessageDialogResult::Yes,
+                deadline,
+                quote,
+            );
+            match result {
+                Err(message) => shell.part_status(pane, message),
+                Ok(handle) => {
+                    shell.part_status(pane, format!("Saving quotation to {}", handle.target()));
+                    let alive = alive.clone();
+                    shell.part_work.tasks.push(Box::new(move |s| {
+                        if !alive.load(Ordering::Acquire)
+                            || s.app.graph_for_pane(pane) != Some(graph)
+                            || s.app.graph_pane_focused_member(pane) != Some(id)
+                        {
+                            return true;
+                        }
+                        let message = match handle.status() {
+                            KnotClipStatus::Ready | KnotClipStatus::Sending => return false,
+                            KnotClipStatus::Saved => {
+                                format!("Citation saved in {}", handle.target())
+                            },
+                            status => status.label(),
+                        };
+                        s.part_status(pane, message);
+                        true
+                    }));
+                },
+            }
             true
         }));
         Ok(())

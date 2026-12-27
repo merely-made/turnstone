@@ -10,6 +10,93 @@ fn repeated() -> Reading {
     r.connect("f", "root", "includes");
     r
 }
+
+// Exercise the resumed walk, not just the first screen. A fresh projection
+// gets the persisted arrangement and current window, never the old cursors.
+#[test]
+fn incremental_windows_match_a_fresh_read_after_edits_and_replacement() {
+    let mut doc = repeated();
+    for i in 0..96 {
+        doc.push(
+            Some("root"),
+            Part::new(format!("cell{i}"), "cell", format!("Value {i}")),
+        );
+        if i % 4 == 0 {
+            doc.connect("root", "f", "includes");
+        }
+    }
+    let mut view = View::default();
+    let id = Uuid::new_v4();
+    view.install(id, doc.clone()).unwrap();
+    let area = BoardRect::new(250., 30., 315., 400.);
+    let check = |map: &mut DocumentMap| {
+        map.project(area);
+        let mut fresh = DocumentMap::new(Arc::new(map.reading().clone()), 0).unwrap();
+        fresh.arrangement =
+            serde_json::from_value(serde_json::to_value(&map.arrangement).unwrap()).unwrap();
+        fresh.offset = map.offset;
+        fresh.page_size = map.page_size;
+        fresh.depth_limit = map.depth_limit;
+        fresh.project(area);
+        assert_eq!(map.has_more, fresh.has_more);
+        assert_eq!(map.rows.len(), fresh.rows.len());
+        for (a, b) in map.rows.iter().zip(&fresh.rows) {
+            assert_eq!(
+                (&a.target, &a.place, &a.label),
+                (&b.target, &b.place, &b.label)
+            );
+            assert_eq!(
+                (a.open, a.nested, a.recursive),
+                (b.open, b.nested, b.recursive)
+            );
+            assert_eq!(a.rect, b.rect);
+            let hit = |m: &DocumentMap| {
+                m.hit(a.rect.x + 2., a.rect.y + 2.)
+                    .map(|o| (o.target, o.place))
+            };
+            assert_eq!(hit(map), hit(&fresh));
+        }
+    };
+    let map = view.maps.get_mut(&id).unwrap();
+    map.page_size = 7;
+    check(map);
+    let figure = map.offer(&map.rows[2]);
+    assert!(map.toggle(&figure));
+    check(map);
+    for _ in 0..9 {
+        map.page(true);
+        check(map);
+    }
+    map.page(false);
+    check(map);
+    map.page_size = 11;
+    check(map);
+    let at = map.offer(&map.rows[3]);
+    assert!(map.open_context(&at));
+    check(map);
+    map.arrangement.mixed = true;
+    let at = map.offer(&map.rows[3]);
+    assert_eq!(map.release(&at, 85., 120., true), DropResult::Move);
+    check(map);
+    for filter in ["value 1", "figure", "missing", ""] {
+        map.filter(filter.into());
+        check(map);
+        map.page(true);
+        check(map);
+    }
+    map.depth_limit = 1;
+    check(map);
+    let last = map.offer(&map.rows[0]);
+    doc.edition.revision = "2".into();
+    doc.edges.remove(1);
+    doc.parts[1].label = "Changed figure".into();
+    view.install(id, doc).unwrap();
+    let replacement = view.maps.get_mut(&id).unwrap();
+    check(replacement);
+    assert!(!replacement.current(&last));
+    assert!(!replacement.current(&figure));
+}
+
 #[test]
 fn two_views_reflow_uses_notes_and_retired_actions() {
     let member = Uuid::new_v4();
@@ -40,7 +127,7 @@ fn two_views_reflow_uses_notes_and_retired_actions() {
     for (t, label) in [(&part, "every"), (&one, "second")] {
         let facets =
             associations::edit(&graph, v, member, Job::Note(t.clone(), label.into())).unwrap();
-        graph.install_facets(facets).unwrap();
+        facets.apply(&mut graph).unwrap();
     }
     for offer in [parent, second] {
         let map = v.maps.get_mut(&member).unwrap();
@@ -87,7 +174,7 @@ fn two_views_reflow_uses_notes_and_retired_actions() {
     removed.edition.revision = "2".into();
     assert!(!removed.contains(&one));
     let facets = associations::edit(&graph, views.get(a), member, Job::Undo(member)).unwrap();
-    graph.install_facets(facets).unwrap();
+    facets.apply(&mut graph).unwrap();
     assert_eq!(associations::list(&graph, member).unwrap().len(), 1);
 }
 #[test]

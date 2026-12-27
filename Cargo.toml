@@ -51,6 +51,7 @@ chacha20poly1305 = { version = "0.11", default-features = false, features = ["al
 blake3.workspace = true
 base64.workspace = true
 inker.workspace = true
+mere.workspace = true
 mere-lanes.workspace = true
 document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-livery = { version = ">=0.0.3", git = "https://github.com/merely-made/genet.git", branch = "main" }

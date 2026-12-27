@@ -17,7 +17,7 @@ use coop::parts;
 mod documents;
 pub(super) use documents::DocumentPanel;
 pub(crate) use documents::{
-    bring_selection, clear_pending, take_offline_index, take_reopen, take_retention,
+    bring_selection, clear_pending, take_offline_index, take_reopen, take_retention, take_source,
 };
 const UNNAMED: &str = "no device name";
 

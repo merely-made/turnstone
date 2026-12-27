@@ -482,6 +482,24 @@ pub(super) fn controls<S: 'static>(
             ),
         );
         let id = a.id;
+        for endpoint in &a.anchors {
+            let target = endpoint.clone();
+            let key = target.key;
+            out.push(ui.run(format!("Reveal {}", targets::describe(&target.target)), move |panel| {
+                panel.documents.reveal = Some(target.clone());
+                panel.send(Command::Expand(graph, key));
+                Ok(())
+            }));
+            if view.item(key).is_ok_and(|i| i.contributor == view.actor && i.available)
+                && panel.documents.open.contains_key(&key)
+            {
+                let original = endpoint.clone();
+                out.push(ui.run(
+                    format!("My source · {}", targets::describe(&original.target)),
+                    move |panel| panel.show_original(id, &original),
+                ));
+            }
+        }
         if panel.guest && matches!(a.kind, Relation::Arrangement(_)) {
             if panel.documents.placed(id) {
                 out.push(ui.run("Return to local layout", move |panel| {

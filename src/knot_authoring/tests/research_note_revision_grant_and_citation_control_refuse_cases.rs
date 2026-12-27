@@ -200,7 +200,10 @@ fn research_note_revision_grant_and_citation_control_refuse_stale_edits() {
     );
 }
 
-fn click_citation(note: &mut KnotDocumentSession, selector: &taproot::Selector) -> SessionClick {
+pub(super) fn click_citation(
+    note: &mut KnotDocumentSession,
+    selector: &taproot::Selector,
+) -> SessionClick {
     let _ = note.frame(900, 600);
     let (x, y, w, h) = {
         let dom = note.dom.borrow();

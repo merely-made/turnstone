@@ -60,6 +60,39 @@ settle 4
 part-a11y Inspect
 settle 5
 capture 06_document_inspect
+assert a11y table.cell · csv/0/1
+part-a11y Links
+settle 6
+part-a11y Tag
+settle 4
+part-type evidence
+key enter
+settle 15
+part-a11y Refs
+settle 6
+assert a11y tag evidence · Fixed
+capture 07_document_reference
+key escape
+settle 6
+key p
+settle 12
+part-a11y Links
+settle 6
+part-a11y Refs
+settle 6
+assert a11y tag evidence · Fixed
+part-a11y Visit
+settle 12
+assert a11y button: table.cell: [1] Part
+assert a11y Resolved ·
+capture 08_document_reveal
+part-a11y Links
+settle 6
+part-a11y Undo
+settle 15
+part-a11y Refs
+settle 6
+assert a11y No saved references here
 key escape
 settle 6
 assert snap capture-errors == 0
