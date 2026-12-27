@@ -55,6 +55,7 @@ pub(super) trait PrimaryPointerHost {
 
 pub(super) trait PrimaryPressAdmissionHost: PrimaryPointerHost {
     fn pointer_open_mere(&self, slot: usize);
+    fn pointer_map_detail(&mut self, target: crate::chrome_view::MapDetail, choice: Option<bool>);
     fn pointer_window_caption(&mut self, command: cambium_rootstock::WindowCommand);
     fn pointer_press_action(&mut self, action: Action);
     fn pointer_context_link(

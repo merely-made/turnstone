@@ -6,11 +6,12 @@ use crate::session::browser_node_state::BrowserNodeStates;
 pub(crate) struct Settled {
     graph: Arc<Graph>,
     states: BrowserNodeStates,
+    pub(crate) scene: Option<crate::scene_state::StagedScene>,
 }
 
 impl Settled {
     pub(crate) fn new(graph: Arc<Graph>, states: BrowserNodeStates) -> Self {
-        Self { graph, states }
+        Self { graph, states, scene: None }
     }
 
     pub(crate) fn graph(&self) -> &Arc<Graph> {

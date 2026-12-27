@@ -292,7 +292,8 @@ pub(super) fn read_document(page: &mut TreePage, member: Uuid) {
     accept(page, Destination::Document(member));
 }
 pub(super) fn needs_poll(page: &TreePage) -> bool {
-    page.instrument.location.pending.is_some()
+    page.shared.reading.borrow().selection_waiting()
+        || page.instrument.location.pending.is_some()
         && page
             .forme
             .as_ref()
@@ -303,6 +304,16 @@ pub(super) fn needs_poll(page: &TreePage) -> bool {
             .is_some_and(|product| product.opened_smolweb())
 }
 pub(super) fn poll(page: &mut TreePage) {
+    if page.shared.reading.borrow_mut().take_selection_view()
+        && !page.shared.remote_is_shown()
+        && page.shared.parts.borrow().reading_selection(super::document_parts::PANE)
+    {
+        if let Some(pane) = &mut page.forme {
+            pane.show_reading(false);
+        }
+        page.shared.dirty.set(true);
+        return;
+    }
     if let Some(member) = page.product.as_mut().and_then(|p| p.take_opened_smolweb()) {
         accept(page, Destination::Document(member));
         return;

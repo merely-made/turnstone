@@ -114,6 +114,40 @@ fn scene_state_round_trips_through_the_real_facet_file_into_a_fresh_canvas() {
 }
 
 #[test]
+fn a_staged_scene_cannot_mask_a_new_camera_or_an_external_facet_edit() {
+    let (mut source, _) = fixture();
+    let container = Uuid::new_v4();
+    let state = ViewState::default();
+    let staged = scene_state::stage_scene_since(&mut source, container, &state, None).unwrap();
+    let held = source.facets().clone();
+    let previous = Some((&staged, &held));
+    let scene = |canvas: &Canvas| {
+        scene_state::read_scene(canvas.facets(), container).unwrap().unwrap()
+    };
+    let original = scene(&source);
+    scene_state::stage_scene_since(&mut source, container, &state, previous).unwrap();
+    assert!(std::ptr::eq(
+        source.facets().facets_of(&container).unwrap(),
+        held.facets_of(&container).unwrap()
+    ));
+    let mut changed = original.clone();
+    changed.camera_offset.0 += 20.;
+    crate::graph_facets::edit_canvas_facets(&mut source, |facets| {
+        cartography::saved_scene::write_saved_scene(facets, container, &changed);
+    }).unwrap();
+    assert_eq!(scene(&source), changed);
+    scene_state::stage_scene_since(&mut source, container, &state, previous).unwrap();
+    assert_eq!(scene(&source), original);
+    let held = source.facets().clone();
+    source.set_camera(cartography::canvas::CameraView {
+        offset: changed.camera_offset,
+        zoom: changed.camera_zoom,
+    });
+    scene_state::stage_scene_since(&mut source, container, &state, Some((&staged, &held))).unwrap();
+    assert_eq!(scene(&source), changed);
+}
+
+#[test]
 fn camera_selection_and_pause_ride_the_scene_as_graphshell_saves_them() {
     let (mut source, members) = fixture();
     source.set_camera(cartography::canvas::CameraView {

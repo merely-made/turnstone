@@ -1,6 +1,9 @@
 use super::*;
 use cambium::{PointerButton, PointerEvent, PointerPhase, button, focusable_if, on_click};
 
+mod map_display;
+pub(super) use map_display::MapDisplay;
+
 pub(super) fn toolbar(page: &TreePage) -> Child {
     let resident = page.resident_mere_shown();
     let paused = page.shared.canvas.borrow().physics_paused();
@@ -90,6 +93,7 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
             Box::new(control) as Child
         })
         .collect();
+    page.shared.map_display.append_controls(&mut buttons);
     #[cfg(feature = "content-backdrop")]
     if !resident {
         super::content_backdrop::append_controls(page, &mut buttons);

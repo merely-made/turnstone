@@ -12,6 +12,33 @@ use crate::app::App;
 use crate::panes::{ChromeEdge, ChromePlacement};
 use crate::ui::{CARD_TOP, CARD_W, OmnibarState, Suggestion};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MapDetail {
+    pane: crate::panes::PaneId,
+    graph: crate::panes::GraphId,
+    choice: Option<bool>,
+    default: bool,
+}
+
+impl crate::app::App {
+    pub(crate) fn map_detail_control(&self) -> Option<MapDetail> {
+        let pane = self.graph_command_pane()?;
+        Some(MapDetail {
+            pane,
+            graph: self.graph_for_pane(pane)?,
+            choice: self.graph_views.detail(pane),
+            default: self.shell_chrome_config().appearance.adaptive_map_detail,
+        })
+    }
+
+    pub(crate) fn change_map_detail(&mut self, target: MapDetail, choice: Option<bool>) {
+        // A stale chrome click cannot change a replacement pane or graph.
+        if self.map_detail_control() == Some(target) {
+            self.graph_views.set_detail(target.pane, choice);
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChromeIntent {
     WindowCaption(cambium_rootstock::WindowCommand),
@@ -40,6 +67,7 @@ pub enum ChromeIntent {
     AllPanes,
     Territory,
     FitGraph,
+    MapDetail(MapDetail, Option<bool>),
     MenuChanged,
     Find(cambium::ReadEvent),
     Permission {
@@ -100,6 +128,7 @@ struct ChromeState {
     connection: connection_card::Shown,
     peek_selected: Option<crate::focus_card::Target>,
     peek_below: Option<crate::focus_card::Target>,
+    map_detail: Option<MapDetail>,
     peek_forme: Option<crate::focus_card::Target>,
     relation_targets: Vec<(
         crate::relationship_navigation::RelationshipTarget,

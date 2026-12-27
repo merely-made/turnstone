@@ -11,6 +11,8 @@ pub(super) struct LiverySnapshot {
     size: (u32, u32),
     content_extent: (f32, f32),
     interaction: Interaction,
+    #[cfg(test)]
+    defer_check: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,6 +32,23 @@ pub(crate) fn count_layouts<R>(work: impl FnOnce() -> R) -> (R, usize) {
     LAYOUTS.with(|count| count.set(0));
     let result = work();
     (result, LAYOUTS.with(std::cell::Cell::get))
+}
+
+// Only the scale replay defers its independent rebuild until the timer has
+// stopped. Every measured frame still has its styles and geometry checked.
+#[cfg(test)]
+impl RetainedLayout {
+    pub(crate) fn defer_roster_check(&mut self) {
+        let snapshot = self.snapshot.as_mut().expect("warm roster");
+        assert!(!std::mem::replace(&mut snapshot.defer_check, true));
+    }
+
+    pub(crate) fn verify_roster_frame(&mut self, dom: &ScriptedDom) -> LayoutUpdate {
+        let snapshot = self.snapshot.as_mut().expect("warm roster");
+        assert!(std::mem::take(&mut snapshot.defer_check));
+        snapshot.assert_matches_a_fresh_layout(&WindowDom::new(dom, snapshot.root));
+        snapshot.layout.last_update()
+    }
 }
 
 struct WorkUnderWay;
@@ -79,6 +98,8 @@ impl LiverySnapshot {
             sheet: sheet.to_owned(),
             size,
             interaction: Interaction::default(),
+            #[cfg(test)]
+            defer_check: false,
         }
     }
 
@@ -125,7 +146,9 @@ impl LiverySnapshot {
         report(dom, work);
         self.content_extent = content_extent(dom, self.layout.fragments());
         #[cfg(test)]
-        self.assert_matches_a_fresh_layout(dom);
+        if !self.defer_check {
+            self.assert_matches_a_fresh_layout(dom);
+        }
         if work.retained {
             Refresh::Kept
         } else {

@@ -25,13 +25,15 @@ pub(super) fn pointer(page: &mut TreePage, e: &PointerEvent) -> bool {
     let (x, y) = e.local;
     let handled = {
         let mut state = page.shared.parts.borrow_mut();
-        match e.phase {
+        let reading_selection = state.reading_selection(PANE);
+        let handled = match e.phase {
             PointerPhase::Down if e.button == PointerButton::Primary => state.press(PANE, x, y),
             PointerPhase::Move => state.moved(PANE, x, y),
             PointerPhase::Up => state.release(PANE, x, y),
             PointerPhase::Cancel => state.cancel(PANE),
             _ => false,
-        }
+        };
+        handled || reading_selection
     };
     if handled {
         if e.phase == PointerPhase::Down {
@@ -50,6 +52,8 @@ pub(super) fn key(page: &mut TreePage, k: &Key) -> bool {
     let key = match k {
         Key::Named(NamedKey::ArrowDown) => "Down",
         Key::Named(NamedKey::ArrowUp) => "Up",
+        Key::Named(NamedKey::PageDown) => "PageDown",
+        Key::Named(NamedKey::PageUp) => "PageUp",
         Key::Named(NamedKey::Enter) => "Enter",
         Key::Named(NamedKey::Escape) => "Escape",
         Key::Named(NamedKey::Backspace) => "Backspace",
@@ -72,6 +76,7 @@ pub(super) fn controls(page: &TreePage) -> Option<Child> {
     let commands = page.shared.parts.borrow().commands(PANE);
     let owner = page.product.as_ref().and_then(|p| p.retained_scope());
     let references = owner.is_some()
+        && !page.shared.parts.borrow().reading_selection(PANE)
         && associations::has_references(page.shared.canvas.borrow().graph());
     if commands.is_empty() && !references {
         return None;
@@ -236,8 +241,9 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
         Job::Insert(target)=> insert::choose(page,target)?,
         Job::EditNote(id,target)=>insert::edit(page,id,target)?,
         Job::Read(id, target) => {
-            reading::queue_reveal(shared, id, target)?;
-            super::location::read_document(page, id);
+            if reading::queue_reveal(shared, id, target)? {
+                super::location::read_document(page, id);
+            }
         },
         Job::FromRead(id) => reading::from_read(shared, id)?,
         Job::OpenLink(target) => {

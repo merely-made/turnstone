@@ -82,7 +82,8 @@ impl CanvasProducer {
             canvas.resize(size.0, size.1);
             shared.size.set(size);
         }
-        if shared.fit_pending.replace(false) {
+        canvas.set_adaptive_detail(shared.map_display.adaptive());
+        if shared.map_display.fit_pending.replace(false) {
             canvas.fit_to_content();
         }
         let frame_ms = frame

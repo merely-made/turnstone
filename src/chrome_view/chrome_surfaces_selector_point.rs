@@ -22,6 +22,7 @@ impl ChromeSurfaces {
             forme_fields: Default::default(),
             peek_selected: None,
             peek_below: None,
+            map_detail: None,
             peek_forme: None,
             relation_targets: Vec::new(),
             menu: None,

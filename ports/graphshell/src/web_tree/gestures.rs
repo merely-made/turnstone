@@ -169,6 +169,11 @@ impl Listeners {
             }
             return;
         }
+        #[cfg(feature = "product")]
+        if self.shared.parts.borrow_mut().scroll_selection(super::document_parts::PANE, dy) {
+            self.redraw();
+            return;
+        }
         let mut canvas = self.shared.canvas.borrow_mut();
         if wheel == WheelUse::Zoom {
             wheel_zoom(&mut *canvas, at, dy);
@@ -272,6 +277,10 @@ impl Listeners {
     fn pointer_down(&self, event: PointerEvent) {
         #[cfg(feature = "remote")]
         if self.board_pointer(&event) || self.shared.remote_is_shown() {
+            return;
+        }
+        #[cfg(feature = "product")]
+        if self.shared.parts.borrow().reading_selection(super::document_parts::PANE) {
             return;
         }
         if event.pointer_type() != "touch" {
@@ -393,6 +402,10 @@ impl Listeners {
             if !self.shared.gestures.borrow().board_pointers.is_empty() && event.cancelable() {
                 event.prevent_default();
             }
+            return;
+        }
+        #[cfg(feature = "product")]
+        if self.shared.parts.borrow().reading_selection(super::document_parts::PANE) {
             return;
         }
         let touches = event.touches();

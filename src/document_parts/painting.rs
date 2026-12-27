@@ -91,8 +91,7 @@ impl View {
         self.revalidate(canvas.graph());
         self.size = (w, h);
         self.buttons.clear();
-        if w < 142.
-            || h < 118.
+        if ((w < 142. || h < 118.) && self.selection_reader.is_none())
             || (focus.is_none()
                 && self.visible.is_empty()
                 && self.crossing.values().all(Vec::is_empty)
@@ -100,7 +99,7 @@ impl View {
         {
             return;
         }
-        let labels = self.labels.get_or_insert_with(|| {
+        self.labels.get_or_insert_with(|| {
             // The document overlay has its own text system. Browser hosts
             // cannot fall back to system fonts registered by the page tree.
             let mut labels = Labels::default();
@@ -109,6 +108,10 @@ impl View {
             );
             labels
         });
+        if self.draw_selection(scene, width, height) {
+            return;
+        }
+        let labels = self.labels.as_mut().unwrap();
         let footer = if self.active.is_some() {
             footer_height(w, self.toolbar)
         } else {

@@ -364,6 +364,56 @@ impl Bench {
     }
 }
 
+// Replay the same five moves on an independent Roster. The ordinary
+// measurement includes the test-only fresh rebuild; the control times the
+// actual scroll + sync + draw directly and verifies the same frame afterwards.
+fn roster_scroll_control(bench: &mut Bench, app: &App, pane: crate::panes::PaneId) {
+    let mut roster = crate::cambium_pane::RosterGrid::new();
+    for _ in 0..6 {
+        roster.sync(app, pane, 480.0, 800.0);
+    }
+    for _ in 0..5 {
+        std::hint::black_box(roster.scene(480, 800, 1.0));
+    }
+    let mut samples = [[Duration::ZERO; 5]; 5];
+    for i in 0..5 {
+        roster.defer_layout_check();
+        let start = Instant::now();
+        roster.scroll_by(0.0, 400.0);
+        roster.sync(app, pane, 480.0, 800.0);
+        samples[1][i] = start.elapsed();
+        std::hint::black_box(roster.scene(480, 800, 1.0));
+        samples[0][i] = start.elapsed();
+
+        let start = Instant::now();
+        let layout = roster.verify_frame();
+        samples[4][i] = start.elapsed();
+        samples[2][i] = Duration::from_micros(layout.style_us);
+        samples[3][i] = Duration::from_micros(layout.layout_us);
+        println!(
+            "roster step={} nodes={} retained={} restyled={} fragments={}",
+            i + 1,
+            bench.nodes,
+            layout.retained,
+            layout.restyled_elements,
+            layout.laid_out_fragments
+        );
+    }
+    for (label, mut times) in [
+        "roster scrolling production",
+        "roster scroll and sync",
+        "roster scroll style",
+        "roster scroll layout",
+        "roster fresh oracle",
+    ]
+    .into_iter()
+    .zip(samples)
+    {
+        times.sort();
+        bench.report(label, times[times.len() / 2], times.len());
+    }
+}
+
 fn measure(bench: &mut Bench, links: usize, raster: Option<&Raster>) {
     let nodes = bench.nodes;
     let root = tempfile::tempdir().unwrap();
@@ -403,11 +453,15 @@ fn measure(bench: &mut Bench, links: usize, raster: Option<&Raster>) {
         bench.median("roster drawing", 5, || {
             std::hint::black_box(roster.scene(480, 800, 1.0));
         });
+        let replay = bench.runs("roster scrolling");
         bench.median("roster scrolling", 5, || {
             roster.scroll_by(0.0, 400.0);
             roster.sync(&app, pane, 480.0, 800.0);
             std::hint::black_box(roster.scene(480, 800, 1.0));
         });
+        if replay {
+            roster_scroll_control(bench, &app, pane);
+        }
         let links = taproot::Selector::class("tab").containing("Links");
         let (x, y) = roster
             .resolve(&links, [0.0, 0.0, 480.0, 800.0])

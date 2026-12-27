@@ -61,6 +61,17 @@ part-a11y Inspect
 settle 5
 capture 06_document_inspect
 assert a11y table.cell · csv/0/1
+part-a11y Read
+settle 10
+assert a11y Read selection · table.cell · csv/0/1
+assert a11y button: Back to Map
+capture 06b_read_selection
+part-a11y Back to Map
+settle 8
+assert a11y Back on Map · csv/0/1
+part-a11y Inspect
+settle 5
+assert a11y table.cell · csv/0/1
 part-a11y Links
 settle 6
 part-a11y Tag

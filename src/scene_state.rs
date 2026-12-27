@@ -253,8 +253,33 @@ pub(crate) fn save_view(
 }
 
 pub(crate) fn stage_scene(canvas: &mut Canvas, container: Uuid, state: &ViewState) {
+    stage_scene_since(canvas, container, state, None);
+}
+
+/// Kept with the settled graph, never written as a second scene record.
+pub(crate) struct StagedScene {
+    container: Uuid,
+    scene: SavedSceneV3,
+}
+
+impl StagedScene {
+    fn matches(&self, held: &NodeFacetStore, current: &NodeFacetStore) -> bool {
+        // The persistent store shares the exact facet row until any edit.
+        // Holding both snapshots makes pointer reuse after removal impossible.
+        held.facets_of(&self.container)
+            .zip(current.facets_of(&self.container))
+            .is_some_and(|(a, b)| std::ptr::eq(a, b))
+    }
+}
+
+pub(crate) fn stage_scene_since(
+    canvas: &mut Canvas,
+    container: Uuid,
+    state: &ViewState,
+    previous: Option<(&StagedScene, &NodeFacetStore)>,
+) -> Option<StagedScene> {
     if state.scene_refused {
-        return;
+        return None;
     }
     let arrangement = canvas
         .layout_strategy()
@@ -262,13 +287,27 @@ pub(crate) fn stage_scene(canvas: &mut Canvas, container: Uuid, state: &ViewStat
         .to_owned();
     match canvas.capture_scene(WORKING_SCENE, &arrangement, "") {
         Ok(scene) => {
+            // Always capture the live geometry and selection. A title edit
+            // alone need not serialize or journal thousands of positions.
+            if let Some((last, held)) = previous
+                && container == last.container
+                && scene == last.scene
+                && last.matches(held, canvas.facets())
+            {
+                return Some(StagedScene { container, scene });
+            }
             if let Err(error) = crate::graph_facets::edit_canvas_facets(canvas, |facets| {
                 cartography::saved_scene::write_saved_scene(facets, container, &scene)
             }) {
                 tracing::warn!(%error, "saved scene facet edit was refused");
+                return None;
             }
+            Some(StagedScene { container, scene })
         },
-        Err(error) => tracing::warn!(%error, "scene capture refused; the saved scene is unchanged"),
+        Err(error) => {
+            tracing::warn!(%error, "scene capture refused; the saved scene is unchanged");
+            None
+        },
     }
 }
 

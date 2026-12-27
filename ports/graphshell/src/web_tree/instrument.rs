@@ -321,7 +321,7 @@ pub(super) fn activity_rail(page: &TreePage) -> Option<Child> {
     ];
     let utilities = vec![activity("⌖", "Fit", "Fit graph", ShellControl::default(), |p| {
         super::forme::show_projection(p, true);
-        p.shared.fit_pending.set(true);
+        p.shared.map_display.fit_pending.set(true);
     })];
     Some(cambium::shell_activity_rail(projections, tools, utilities))
 }

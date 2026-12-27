@@ -211,6 +211,7 @@ pub(super) fn field_command(page: &mut TreePage, command: cambium::ScopeFieldCom
 
 pub(super) fn field_controls(page: &TreePage) -> Option<Child> {
     if !super::instrument::enabled(page)
+        || page.shared.parts.borrow().reading_selection(super::document_parts::PANE)
         || super::blocks_active(page)
         || page.instrument.panes_open
         || page.instrument.navigation.open

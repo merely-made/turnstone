@@ -30,6 +30,8 @@ mod occurrence_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod crossing_tests;
 mod painting;
+mod read_selection;
+pub use read_selection::native_reveal_candidate;
 pub mod retention;
 mod reveal;
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -91,7 +93,7 @@ impl Views {
     pub fn press(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
         let v = self.get(pane);
         let Some(action) = v.pick(x, y) else {
-            return false;
+            return v.selection_reader.is_some();
         };
         v.drag = Some((action, [x, y], [x, y]));
         true
@@ -100,6 +102,9 @@ impl Views {
         self.get(pane).drag.take().is_some()
     }
     pub fn moved(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
+        if self.reading_selection(pane) {
+            return true;
+        }
         if let Some((_, _, to)) = &mut self.get(pane).drag {
             *to = [x, y];
             true
@@ -110,7 +115,7 @@ impl Views {
     pub fn release(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
         let v = self.get(pane);
         let Some((action, [sx, sy], _)) = v.drag.take() else {
-            return false;
+            return v.selection_reader.is_some();
         };
         if (x - sx).hypot(y - sy) > 5. {
             if let Hit::Item(member, o) = action
@@ -155,6 +160,7 @@ pub struct View {
     closed: Vec<Uuid>,
     pub limits: Limits,
     active: Option<Uuid>,
+    selection_reader: Option<read_selection::Selection>,
     generation: u64,
     ordered: Vec<Target>,
     current: Option<Offer>,
@@ -189,6 +195,7 @@ impl View {
                     path: vec![],
                 });
         }
+        self.retire_selection(member);
         if let Some(old) = self.maps.insert(member, map) {
             self.ordered.retain(|t| &t.edition != old.edition());
         }
@@ -220,6 +227,9 @@ impl View {
             .find(|(b, _)| x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height)
             .map(|(_, h)| h.clone())
             .or_else(|| {
+                if self.selection_reader.is_some() {
+                    return None;
+                }
                 self.visible
                     .iter()
                     .rev()
@@ -227,6 +237,12 @@ impl View {
             })
     }
     fn activate(&mut self, hit: Hit) {
+        if self.selection_reader.is_some() {
+            if let Hit::Command(_, name) = hit {
+                self.read_command(name);
+            }
+            return;
+        }
         match hit {
             Hit::Open(id) => {
                 if self.maps.contains_key(&id) {
@@ -285,6 +301,9 @@ impl View {
         }
     }
     pub fn key(&mut self, focus: Option<Uuid>, key: &str) -> bool {
+        if self.read_key(key) {
+            return true;
+        }
         if let Some((name, field)) = &mut self.input {
             match key {
                 "Escape" => self.input = None,

@@ -203,7 +203,7 @@ struct Shared {
     canvas: RefCell<Canvas>,
     inline_faces: RefCell<std::sync::Arc<cartography::canvas::InlineFaces>>,
     dirty: Cell<bool>,
-    fit_pending: Cell<bool>,
+    map_display: controls::MapDisplay,
     moving: Cell<bool>,
     rest: rest::Rest,
     size: Cell<(u32, u32)>,
@@ -1737,7 +1737,7 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
             canvas
         }),
         dirty: Cell::new(true),
-        fit_pending: Cell::new(has_product && presenter.is_none()),
+        map_display: controls::MapDisplay::load(has_product && presenter.is_none()),
         moving: Cell::new(false),
         rest: rest::Rest::default(),
         size: Cell::new((width, height)),

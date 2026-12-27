@@ -65,6 +65,18 @@ impl GraphPaneViews {
         self.pending_fits.insert(pane);
     }
 
+    pub(crate) fn detail(&self, pane: PaneId) -> Option<bool> {
+        self.detail.get(&pane).copied()
+    }
+
+    pub(crate) fn set_detail(&mut self, pane: PaneId, choice: Option<bool>) {
+        if let Some(on) = choice {
+            self.detail.insert(pane, on);
+        } else {
+            self.detail.remove(&pane);
+        }
+    }
+
     pub(crate) fn take_fit(&mut self, pane: PaneId) -> bool {
         self.pending_fits.remove(&pane)
     }
@@ -112,6 +124,7 @@ impl GraphPaneViews {
     pub fn remove(&mut self, pane: PaneId) -> Option<Viewport> {
         self.parts.remove(pane);
         self.owners.remove(&pane);
+        self.detail.remove(&pane);
         self.pending_fits.remove(&pane);
         self.selections.remove(&pane);
         self.scopes.remove(&pane);

@@ -90,23 +90,29 @@ impl App {
     }
 
     pub fn refresh_facets(&mut self) {
+        self.stage_active_facets();
+    }
+
+    fn stage_active_facets(&mut self) -> Option<crate::scene_state::StagedScene> {
         let graph = self.graph_runtimes.active_graph();
         let container = self.container_id().unwrap_or(*graph.as_uuid());
-        let Some(runtime) = self.graph_runtimes.get_mut(graph) else {
-            return;
-        };
+        let runtime = self.graph_runtimes.get_mut(graph)?;
         let written = runtime.settled.as_ref().map(super::Settled::web_states);
         if let Err(error) = crate::graph_facets::edit_canvas_facets(&mut runtime.canvas, |facets| {
             crate::session::web_facets::write_web_states_since(facets, &self.browser, written)
         }) {
             tracing::warn!(%error, "could not project browser state facets");
         }
-        crate::scene_state::stage_scene(&mut runtime.canvas, container, &runtime.view);
+        let previous = runtime.settled.as_ref().and_then(|held| {
+            Some((held.scene.as_ref()?, held.graph().facets()))
+        });
+        crate::scene_state::stage_scene_since(&mut runtime.canvas, container, &runtime.view, previous)
     }
 
     pub(crate) fn settle_graph(
         &mut self,
     ) -> Result<std::sync::Arc<kernel::graph::Graph>, periplus::FacetError> {
+        let scene = self.stage_active_facets();
         let graph = self.graph_runtimes.active_graph();
         let runtime = self
             .graph_runtimes
@@ -115,7 +121,9 @@ impl App {
         let checked = runtime.settled.as_ref().map(|settled| &**settled.graph());
         crate::content_classes::reconcile_since(&mut runtime.canvas, checked)?;
         let graph = std::sync::Arc::new(runtime.canvas.graph().clone());
-        runtime.settled = Some(super::Settled::new(graph.clone(), self.browser.clone()));
+        let mut settled = super::Settled::new(graph.clone(), self.browser.clone());
+        settled.scene = scene;
+        runtime.settled = Some(settled);
         Ok(graph)
     }
 

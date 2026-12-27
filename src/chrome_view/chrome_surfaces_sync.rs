@@ -285,6 +285,7 @@ impl ChromeSurfaces {
             }
             state.peek_selected = app.selected_focus_card();
             state.peek_below = app.lower_scope_card();
+            state.map_detail = app.map_detail_control();
             state.peek_forme = app.forme_card_target();
             state.relation_targets = connections
                 .iter()
