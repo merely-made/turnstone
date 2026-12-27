@@ -164,6 +164,7 @@ impl Shell {
 
         let (winit_key, ctrl): (WinitKey, bool) = match key {
             EditKey::Enter | EditKey::ShiftEnter => (WinitKey::Named(WinitNamedKey::Enter), false),
+            EditKey::DocumentParts => (WinitKey::Named(WinitNamedKey::F4), false),
             EditKey::Escape => (WinitKey::Named(WinitNamedKey::Escape), false),
             EditKey::Tab | EditKey::BackTab => (WinitKey::Named(WinitNamedKey::Tab), false),
             EditKey::FrameFocus => (WinitKey::Named(WinitNamedKey::F6), true),

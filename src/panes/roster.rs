@@ -40,6 +40,7 @@ impl RosterGraphSource {
 #[derive(Clone)]
 pub struct RosterTarget {
     pub source: Option<RosterGraphSource>,
+    pub is_part: bool,
     pub member: Uuid,
     pub url: String,
 }
@@ -48,7 +49,8 @@ impl cambium::Action for RosterTarget {}
 
 impl RosterTarget {
     pub fn matches(&self, owner: GraphId, graph: &Graph) -> bool {
-        self.source == Some(RosterGraphSource::new(owner, graph))
+        !self.is_part
+            && self.source == Some(RosterGraphSource::new(owner, graph))
             && graph
                 .get_node_by_id(self.member)
                 .is_some_and(|(_, node)| node.url() == self.url)

@@ -118,7 +118,9 @@ impl Shell {
                                 for action in actions {
                                     match action {
                                         crate::trail_pane::TrailPaneAction::Edited => {},
-                                        crate::trail_pane::TrailPaneAction::Place(action) => self.act(*action),
+                                        crate::trail_pane::TrailPaneAction::Place(action) => {
+                                            self.act(*action)
+                                        },
                                         crate::trail_pane::TrailPaneAction::Navigate(url) => {
                                             self.act(Action::OpenAddress(url))
                                         },
@@ -162,6 +164,10 @@ impl Shell {
                                     match action {
                                         crate::cambium_pane::RosterAction::Binding(intent) => {
                                             self.act(Action::SetPaneBinding(intent));
+                                        },
+                                        crate::cambium_pane::RosterAction::Part(id) => {
+                                            self.app.graph_views.parts.choose(id);
+                                            self.request_redraw()
                                         },
                                         crate::cambium_pane::RosterAction::Navigate(url) => {
                                             self.act(Action::OpenAddress(url))
@@ -409,7 +415,9 @@ impl Shell {
                                             self.app.focus = crate::surface::FocusTarget::Pane(id);
                                             self.app.active_pane = Some(id);
                                             if let Some(view) = member {
-                                                self.app.remember_reading(self.app.read_target(id, view));
+                                                self.app.remember_reading(
+                                                    self.app.read_target(id, view),
+                                                );
                                             }
                                         }
                                         let actions = self.pane_click_actions(

@@ -45,6 +45,7 @@ pub struct Shell {
     pub(super) pending_clip_imports: HashMap<uuid::Uuid, super::clip_retaining::PendingClipImport>,
     pub(super) latest_clip_retention: Option<super::clip_retaining::RetainStatus>,
     pub(super) pending_clip_retains: HashMap<uuid::Uuid, super::clip_retaining::PendingClipRetain>,
+    pub(super) part_work: super::document_parts::Work,
     pub(super) reader_recovery: super::reader_recovery::ReaderRecovery,
     pub(super) pending_clip_reads: HashMap<uuid::Uuid, super::clip_reading::PendingClipRead>,
     pub(super) shared_clips: super::shared_clips::SharedClips,

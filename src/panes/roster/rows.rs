@@ -13,6 +13,7 @@ use super::{RosterInput, SubgraphRow};
 pub(crate) struct RosterRows {
     read_from: Option<[GraphInputKey; 3]>,
     generation: u64,
+    parts: Vec<RosterRow>,
     pub(super) indexed: bool,
     pub(crate) nodes: Option<Vec<RosterRow>>,
     pub(crate) links: Option<Vec<LinkRow>>,
@@ -25,6 +26,7 @@ impl Default for RosterRows {
         Self {
             read_from: None,
             generation: 0,
+            parts: Vec::new(),
             indexed: true,
             nodes: Some(Vec::new()),
             links: Some(Vec::new()),
@@ -35,6 +37,15 @@ impl Default for RosterRows {
 }
 
 impl RosterRows {
+    pub(crate) fn set_parts(&mut self, parts: Vec<RosterRow>) {
+        if parts != self.parts {
+            self.parts = parts;
+            self.nodes = None;
+        }
+    }
+    pub(super) fn is_part(&self, id: Uuid) -> bool {
+        self.parts.iter().any(|p| p.member == id)
+    }
     pub(super) fn generation(&self) -> u64 {
         self.generation
     }
@@ -75,7 +86,9 @@ impl RosterRows {
         }
         let changed = match tab {
             RosterTab::Nodes if moved || self.nodes.is_none() => {
-                keep(&mut self.nodes, node_rows(graph))
+                let mut next = node_rows(graph);
+                next.extend_from_slice(&self.parts);
+                keep(&mut self.nodes, next)
             },
             RosterTab::Links if moved || self.links.is_none() => {
                 keep(&mut self.links, link_rows(graph))

@@ -22,7 +22,7 @@ pub(crate) fn project_lens_with_contributions(
             Some(stitch(
                 &format!("turnstone/lens/{ordinal}/canvas/{}", pane.0),
                 root,
-                Vec::new(),
+                app.graph_views.parts.trees(pane),
             ))
         },
         PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::FROZEN_PROJECTION => {
@@ -46,6 +46,7 @@ pub(crate) fn project_lens_with_contributions(
             routes.insert(id, action_envelope(tree.root, id, route));
         }
     }
+    app.graph_views.parts.routes(&tree, &mut routes);
     super::project_app_with_routes_and_contributions::add_window_captions(
         &mut tree,
         &mut routes,

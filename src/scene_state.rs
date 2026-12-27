@@ -37,6 +37,9 @@ pub(crate) struct ViewState {
     pub(crate) unavailable_source: Option<LiveViewSource>,
     scene_refused: bool,
     retained: Vec<Value>,
+    // Local placement only. Opaque revision keys keep selector text out of this record.
+    pub(crate) document_arrangements:
+        std::collections::BTreeMap<String, cartography::document_map::Arrangement>,
 }
 
 impl ViewState {
@@ -114,6 +117,15 @@ pub(crate) fn open_view(dir: &Path, graph: GraphId, canvas: &mut Canvas) -> Open
         Ok(None) => {},
         Ok(Some(mut object)) => {
             if object.contains_key("source") || object.contains_key("view") {
+                if let Some(value) = object.remove("document_arrangements_v1") {
+                    match serde_json::from_value(value) {
+                        Ok(saved) => opened.state.document_arrangements = saved,
+                        Err(_) => {
+                            opened.state.read_only = true;
+                            return opened;
+                        },
+                    }
+                }
                 let record = serde_json::from_value::<LiveViewRecord>(Value::Object(object));
                 match record {
                     Ok(record)
@@ -220,6 +232,11 @@ pub(crate) fn save_view(
         view: intent,
     };
     record.validate().map_err(|error| error.to_string())?;
+    let mut record = serde_json::to_value(&record).map_err(|e| e.to_string())?;
+    if !state.document_arrangements.is_empty() {
+        record["document_arrangements_v1"] =
+            serde_json::to_value(&state.document_arrangements).map_err(|e| e.to_string())?;
+    }
     let bytes = serde_json::to_vec_pretty(&record).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
     let target = crate::session::view_intent_path(dir);

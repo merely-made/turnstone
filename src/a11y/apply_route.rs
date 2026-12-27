@@ -29,6 +29,13 @@ pub(crate) fn apply_route(
             };
             app.update(action)
         },
+        Some(A11yRoute::DocumentPart { pane, id }) => {
+            if app.graph_views.parts.invoke(*pane, *id) {
+                vec![crate::action::Effect::Redraw]
+            } else {
+                vec![]
+            }
+        },
         Some(A11yRoute::SelectMember { pane, member }) => {
             if app.graph_pane_select_member(*pane, *member) {
                 vec![crate::action::Effect::Redraw]

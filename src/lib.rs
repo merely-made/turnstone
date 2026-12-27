@@ -2,6 +2,8 @@ pub mod application;
 pub mod browser;
 pub mod chrome_layout;
 pub mod current_page;
+#[cfg(target_arch = "wasm32")]
+pub mod document_parts;
 mod pane;
 pub mod panes;
 mod surface;

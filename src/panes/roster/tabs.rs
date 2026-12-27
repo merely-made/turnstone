@@ -129,6 +129,7 @@ impl<B> RosterState<B> {
         let (member, url) = self.cell(tab, at, col).opens?;
         Some(RosterTarget {
             source: self.source,
+            is_part: tab == RosterTab::Nodes && self.rows.is_part(member),
             member,
             url: url.to_owned(),
         })
@@ -152,9 +153,7 @@ impl<B> RosterState<B> {
                 self.press_header(tab, fields, event.at.col);
                 None
             },
-            (GridAct::Open, Some(row)) => {
-                self.target(tab, self.order(tab).at(row), event.at.col)
-            },
+            (GridAct::Open, Some(row)) => self.target(tab, self.order(tab).at(row), event.at.col),
             _ => None,
         }
     }

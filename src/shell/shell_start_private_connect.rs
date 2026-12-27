@@ -315,6 +315,9 @@ impl Shell {
     }
 
     pub(super) fn lose_private_custody(&mut self) {
+        crate::graph_coop::worker::clear_pending();
+        self.part_work = Default::default();
+        self.app.graph_views.parts = Default::default();
         self.reader_recovery.clear(&mut self.app);
         if let Some(principal) = self
             .custody_binding

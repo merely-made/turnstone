@@ -7,6 +7,7 @@ use mere_view::MereViewModel;
 use pandect::SessionId;
 use uuid::Uuid;
 
+mod documents;
 use super::{
     Child,
     worker::{Command, Panel},
@@ -14,6 +15,7 @@ use super::{
 
 pub(crate) const CSS: &str = "
 .coop-panel { padding: 8px; }
+.coop-panel .coop-asset { max-width: 100%; height: auto; }
 .coop-panel h2, .coop-panel p { margin: 4px 0; overflow-wrap: anywhere; }
 .coop-panel button { margin: 0 6px 4px 0; }
 .coop-panel button[aria-disabled=true] { opacity: 0.5; }
@@ -199,24 +201,30 @@ pub(crate) fn view<S: 'static>(
                     .attr("id", key),
                 ));
             }
-            children.push(Box::new(
-                button("End guest access", move |state: &mut S, _| {
-                    let current = context(state);
-                    if current.attached == Some(graph)
-                        && !current.busy
-                        && let Some(panel) = get(state)
-                        && !panel.busy()
-                        && panel
-                            .update
-                            .data
-                            .as_ref()
-                            .is_some_and(|data| data.graph == graph)
-                    {
-                        panel.send(Command::Revoke(graph));
-                    }
-                })
-                .attr("id", "coop-revoke"),
-            ));
+            if data
+                .parts
+                .as_ref()
+                .is_none_or(|v| v.participants.len() == 1)
+            {
+                children.push(Box::new(
+                    button("End guest access", move |state: &mut S, _| {
+                        let current = context(state);
+                        if current.attached == Some(graph)
+                            && !current.busy
+                            && let Some(panel) = get(state)
+                            && !panel.busy()
+                            && panel
+                                .update
+                                .data
+                                .as_ref()
+                                .is_some_and(|data| data.graph == graph)
+                        {
+                            panel.send(Command::Revoke(graph));
+                        }
+                    })
+                    .attr("id", "coop-revoke"),
+                ));
+            }
         }
         let authors = data
             .authors
@@ -231,6 +239,15 @@ pub(crate) fn view<S: 'static>(
                 el("p", format!("Saved activity · {authors}")).attr("id", "coop-authors"),
             ));
         }
+    }
+    if panel.guest
+        || panel
+            .update
+            .data
+            .as_ref()
+            .is_some_and(|d| Some(d.graph) == current.attached)
+    {
+        documents::controls(&mut children, panel, get, context);
     }
     if panel.guest {
         children.push(Box::new(

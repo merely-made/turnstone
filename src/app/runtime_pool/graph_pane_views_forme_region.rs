@@ -83,7 +83,8 @@ impl GraphPaneViews {
         }
         if let Some(root) = self.neighborhoods.get(&pane) {
             canvas.scope_to_exact_members(
-                incipit::navigation::neighborhood_members(canvas.graph(), *root).unwrap_or_default(),
+                incipit::navigation::neighborhood_members(canvas.graph(), *root)
+                    .unwrap_or_default(),
             );
         }
         if let Some(viewport) = self.viewports.get(&pane).copied() {
@@ -109,6 +110,7 @@ impl GraphPaneViews {
     }
 
     pub fn remove(&mut self, pane: PaneId) -> Option<Viewport> {
+        self.parts.remove(pane);
         self.owners.remove(&pane);
         self.pending_fits.remove(&pane);
         self.selections.remove(&pane);

@@ -55,12 +55,14 @@ mod sites;
 mod answer_source_contract;
 mod authoring_address;
 pub mod client_limits;
+mod communities;
 mod device_receipts_pane;
 mod device_receipts_service;
 pub mod diagnostic_observations;
 #[cfg(feature = "inference")]
 pub mod distillery_installed_surface;
 pub mod document_find;
+mod document_parts;
 #[cfg(feature = "authoring")]
 mod document_review;
 mod document_versions;
@@ -189,7 +191,6 @@ mod share_reader_service;
 #[cfg(not(feature = "peers"))]
 #[path = "disabled/share_reader_service.rs"]
 mod share_reader_service;
-mod communities;
 mod shared_sessions;
 pub mod shell;
 pub mod shell_services;

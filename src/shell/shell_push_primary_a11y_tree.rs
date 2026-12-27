@@ -24,7 +24,10 @@ impl PrimaryA11yFrame {
         }
         let mut same_admission = a11y_bridge::admission_equivalence();
         self.admissions.iter().all(|(address, admission)| {
-            other.admissions.get(address).is_some_and(|previous| same_admission(previous, admission))
+            other
+                .admissions
+                .get(address)
+                .is_some_and(|previous| same_admission(previous, admission))
         })
     }
 }
@@ -180,8 +183,14 @@ impl Shell {
             && self.a11y_surface_layout.is_empty()
             && std::env::var_os("TURNSTONE_PROFILE_EAGER_A11Y").is_none();
         if reusable
-            && self.a11y_native_frame.as_ref().is_some_and(|previous| frame.same_native_publication(previous))
-            && self.a11y_adapter.as_ref().is_some_and(|publisher| Some(publisher.activation_epoch()) == epoch)
+            && self
+                .a11y_native_frame
+                .as_ref()
+                .is_some_and(|previous| frame.same_native_publication(previous))
+            && self
+                .a11y_adapter
+                .as_ref()
+                .is_some_and(|publisher| Some(publisher.activation_epoch()) == epoch)
         {
             tracing::debug!(target: "turnstone::shell::render", epoch = epoch.unwrap_or(0), skipped = true,
                 served = false, a11y_project_ms = ms(projected - started),
@@ -191,7 +200,12 @@ impl Shell {
         self.a11y_native_frame = None;
         let retained = reusable.then(|| frame.clone());
         let PrimaryA11yFrame {
-            update, visible, placements, guests, admissions, routes,
+            update,
+            visible,
+            placements,
+            guests,
+            admissions,
+            routes,
         } = frame;
         let updates = match self
             .surface_a11y
@@ -270,6 +284,7 @@ impl Shell {
                             A11yRoute::WindowCaption(_)
                             | A11yRoute::Action(_)
                             | A11yRoute::OmnibarRow { .. }
+                            | A11yRoute::DocumentPart { .. }
                             | A11yRoute::SelectMember { .. },
                         ) => action == Action::Click,
                         _ => false,
@@ -508,7 +523,9 @@ impl Shell {
         if request.action != accesskit::Action::Click {
             return;
         }
-        if let crate::a11y::A11yRoute::SelectMember { pane, .. } = &route {
+        if let crate::a11y::A11yRoute::SelectMember { pane, .. }
+        | crate::a11y::A11yRoute::DocumentPart { pane, .. } = &route
+        {
             if self.app.space_of(*pane) != Some(frame_keys::space(slot)) {
                 self.app.note(crate::observe::AppEvent::InteractionMissed {
                     what: "a11y-action",

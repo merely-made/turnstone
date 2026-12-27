@@ -34,10 +34,13 @@ impl SavedProduct {
     }
 
     fn open_in_browser(&mut self) {
+        self.open_part_in_browser(self.address.clone());
+    }
+
+    pub(in crate::web_tree) fn open_part_in_browser(&mut self, address: String) {
         if self.selection_locked() {
             return;
         }
-        let address = self.address.clone();
         if let Err(error) = attached_browser_target(&address) {
             self.status = format!("Open refused · {error}");
             return;

@@ -18,7 +18,8 @@ pub struct GraphRuntime {
     pub(crate) subgraphs: crate::roster_view::SubgraphIndex,
     pub(crate) scene_save_pending: bool,
     pub(crate) scene_restore_pending: bool,
-    pub(crate) scene_transition: Option<cartography::canvas::physics_controls::ArrangementTransition>,
+    pub(crate) scene_transition:
+        Option<cartography::canvas::physics_controls::ArrangementTransition>,
     pub(crate) physics_status: Option<String>,
     pub(crate) view: crate::scene_state::ViewState,
     pub(crate) settled: Option<Settled>,
@@ -40,6 +41,7 @@ pub struct GraphRuntimePool {
 
 #[derive(Default)]
 pub struct GraphPaneViews {
+    pub(crate) parts: crate::document_parts::Views,
     owners: HashMap<PaneId, GraphId>,
     pending_fits: std::collections::HashSet<PaneId>,
     scopes: HashMap<PaneId, Option<Vec<uuid::Uuid>>>,

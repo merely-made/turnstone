@@ -354,7 +354,12 @@ impl State {
         }
         let layout = self.model.layout.clone();
         if let Some(data) = &panel.update.data {
-            let (model, cards) = worker::guest_reading(data);
+            let (model, cards) = worker::guest_reading(data, &panel.documents);
+            self.view.set_placements(panel.documents.placements());
+            if let Some(key) = panel.documents.focused(data) {
+                self.focused = Some(key.clone());
+                self.view.focused = Some(key);
+            }
             self.model = model;
             self.cards = cards;
             if self

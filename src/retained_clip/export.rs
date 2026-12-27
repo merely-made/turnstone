@@ -45,12 +45,8 @@ pub(super) fn prepare(
         budget: limits.budget(),
     };
     read_store(&mut store, sealer, id, policy).map_err(|error| error.to_string())?;
-    let package = pollster::block_on(gather::portable_clip::export_selected_clip(
-        &mut store,
-        sealer,
-        id,
-        &["body".into()],
-        policy,
+    let package = pollster::block_on(gather::portable_clip::export_whole_clip(
+        &mut store, sealer, id, policy,
     ))
     .map_err(|e| e.to_string())?;
     let mut bytes = LimitedBytes {

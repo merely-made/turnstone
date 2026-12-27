@@ -185,6 +185,10 @@ struct Shared {
     events: RefCell<Vec<String>>,
     #[cfg(feature = "product")]
     reading: RefCell<reading::Reading>,
+    #[cfg(feature="product")]
+    parts: RefCell<turnstone::document_parts::Views>,
+    #[cfg(all(feature="remote",feature="product"))]
+    contributions: RefCell<document_parts::coop::Panel>,
     #[cfg(feature = "moot-resources")]
     moot_resources: RefCell<graphshell::moot_resources::Host>,
     wheel_mode: Cell<cartography::canvas::gestures::WheelMode>,
@@ -1174,6 +1178,8 @@ fn tools_region(page: &TreePage) -> Child {
     }
     #[cfg(feature = "remote")]
     children.push(remote::section(page));
+    #[cfg(all(feature="remote",feature="product"))]
+    children.push(document_parts::coop::section(page));
     Box::new(
         el("aside", children)
             .attr("class", "tree-tools workspace-controls")
@@ -1260,6 +1266,8 @@ impl TreePage {
 }
 
 fn keys(page: &mut TreePage, key: &Key) -> bool {
+    #[cfg(feature="product")]
+    if document_parts::key(page,key) {return true;}
     if page.resident_mere_shown() {
         return false;
     }
@@ -1695,6 +1703,10 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
         events: RefCell::new(Vec::new()),
         #[cfg(feature = "product")]
         reading: RefCell::new(reading::Reading::default()),
+        #[cfg(feature="product")]
+        parts: RefCell::default(),
+        #[cfg(all(feature="remote",feature="product"))]
+        contributions: RefCell::default(),
         #[cfg(feature = "moot-resources")]
         moot_resources: RefCell::new(graphshell::moot_resources::Host::default()),
         wheel_mode: Cell::new(gestures::requested_wheel(&root)?),
@@ -2039,6 +2051,8 @@ fn fixture_graph() -> Result<Graph, String> {
 
 #[cfg(feature = "product")]
 fn poll_saved_product(ctx: &mut AppCtx<TreePage, Logic, Child>, shared: &Shared) {
+    #[cfg(feature="remote")]
+    document_parts::coop::poll(shared);
     if ctx
         .runner
         .state()
@@ -2317,6 +2331,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 detach::measure(ctx);
                 scope_navigation::refresh(ctx.runner.state());
                 reading::prepare(ctx.runner.state());
+                document_parts::sets::poll(ctx.runner.state());
                 if reading::needs_progress_save(ctx.runner.state()) {
                     ctx.runner.update(reading::persist_progress);
                 }
@@ -2720,6 +2735,8 @@ mod promoted_links;
 mod query_view;
 #[cfg(feature = "product")]
 mod reading;
+#[cfg(feature="product")]
+mod document_parts;
 #[cfg(feature = "remote")]
 mod remote;
 #[cfg(feature = "remote")]

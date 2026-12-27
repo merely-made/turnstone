@@ -54,6 +54,7 @@ fn use_this_graph_reads_as_unavailable_while_it_would_do_nothing() {
         nodes: Vec::new(),
         authors: Vec::new(),
         relations: Vec::new(),
+        parts: None,
         record_actions: Vec::new(),
     });
     panel.guest = false;
@@ -82,4 +83,110 @@ fn use_this_graph_reads_as_unavailable_while_it_would_do_nothing() {
     let _: Vec<()> = runner.dispatch_click(button, cambium::PointerClick::at((1.0, 1.0)));
     assert!(commands.try_recv().is_ok());
     assert_eq!(unavailable(), "true");
+}
+
+fn text_parent(dom: &ScriptedDom, needle: &str) -> Option<NodeId> {
+    let mut pending = vec![dom.document()];
+    while let Some(node) = pending.pop() {
+        for child in dom.dom_children(node) {
+            if dom.text(child).is_some_and(|text| text.contains(needle)) {
+                return Some(node);
+            }
+            pending.push(child);
+        }
+    }
+    None
+}
+
+#[test]
+fn invited_panel_previews_the_material_terms_and_host_before_a_contribution() {
+    use crate::graph_coop::worker::{self, Command};
+    use chirograph::document::{Edition, Part, Reading};
+    use graphshell_host::coop::{self, parts::*};
+    let mut reading = Reading::new(Edition::new("source", "selection", "1", "text"));
+    let mut passage = Part::new("passage", "text/plain", "Passage");
+    passage.text = Some("Approved paragraph".into());
+    reading.push(None, passage);
+    let selected = Selection {
+        reading,
+        credit: "Approved attribution".into(),
+        assets: Default::default(),
+    };
+    worker::bring_selection(selected.clone()).unwrap();
+    let graph = SessionId(uuid::Uuid::new_v4());
+    let (panel, commands) = Panel::test_guest(coop::Data {
+        graph,
+        owner: coop::hex(&[0; 32]),
+        guest: Some(coop::hex(&[1; 32])),
+        access: "editor".into(),
+        epoch: scenotime::SceneEpoch(1),
+        revision: scenotime::Revision(1),
+        nodes: Vec::new(),
+        authors: Vec::new(),
+        relations: Vec::new(),
+        parts: Some(View {
+            version: 1,
+            actor: [1; 32],
+            owner: [0; 32],
+            participants: vec![Member {
+                person: [1; 32],
+                editor: true,
+                permissions: Permissions::OWNER,
+                expires: u64::MAX,
+            }],
+            permissions: Permissions::OWNER,
+            items: vec![],
+            associations: vec![],
+            points: vec![],
+        }),
+        record_actions: Vec::new(),
+    });
+    let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = GenetAppRunner::new(
+        dom.clone(),
+        shown_view as fn(&Shown) -> Child<Shown>,
+        Shown {
+            panel: Some(panel),
+            attached: None,
+            busy: false,
+        },
+    );
+    let find = |needle: &str| {
+        text_parent(&dom.borrow(), needle).unwrap_or_else(|| panic!("missing {needle}"))
+    };
+    let _: Vec<()> = runner.dispatch_click(
+        find("Bring selected clip"),
+        cambium::PointerClick::at((1.0, 1.0)),
+    );
+    for expected in [
+        "Approved paragraph",
+        "Approved attribution",
+        "required host",
+        "Audience:",
+        "served while connected",
+        "Allow export",
+        "Cancel · keep private",
+    ] {
+        find(expected);
+    }
+    let _: Vec<()> = runner.dispatch_click(
+        find("Deposit a copy"),
+        cambium::PointerClick::at((1.0, 1.0)),
+    );
+    find("Exports cannot be recalled");
+    assert!(commands.try_recv().is_err());
+    let _: Vec<()> = runner.dispatch_click(
+        find("Confirm contribution"),
+        cambium::PointerClick::at((1.0, 1.0)),
+    );
+    let (_, Command::Parts(c)) = commands.try_recv().unwrap() else {
+        panic!("expected one contribution")
+    };
+    let Action::Publish(p) = c.action else {
+        panic!("wrong action")
+    };
+    assert_eq!(p.selection, selected);
+    assert_eq!(p.terms.mode, Mode::Deposit);
+    assert!(!p.terms.export);
+    assert!(commands.try_recv().is_err());
 }

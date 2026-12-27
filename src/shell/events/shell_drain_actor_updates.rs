@@ -97,6 +97,7 @@ impl Shell {
         self.service_private_custody();
         self.drain_clip_reads();
         self.drain_clip_retains();
+        self.drain_documents();
         self.drain_clip_imports();
         self.drain_clip_actions();
         while let Some(update) = next_research_search_update(&self.research_worker) {

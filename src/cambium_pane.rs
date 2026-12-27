@@ -14,6 +14,7 @@ type RosterState = roster::RosterState<crate::pane_binding::BindingViewState>;
 pub enum RosterAction {
     Binding(crate::pane_binding::BindingIntent),
     Navigate(String),
+    Part(uuid::Uuid),
 }
 
 impl cambium::Action for RosterAction {}
@@ -28,7 +29,13 @@ fn roster_pane(state: &RosterState) -> RosterView {
         |s: &mut RosterState| &mut s.binding,
         RosterAction::Binding,
     );
-    roster::view(state, binding, |target| RosterAction::Navigate(target.url))
+    roster::view(state, binding, |target| {
+        if target.is_part {
+            RosterAction::Part(target.member)
+        } else {
+            RosterAction::Navigate(target.url)
+        }
+    })
 }
 
 #[cfg(test)]
@@ -126,7 +133,8 @@ impl RosterGrid {
     }
     pub(crate) fn reveal_focus(&mut self) {
         if let Some(node) = self.runner.focus() {
-            self.layout.reveal(&self.dom.borrow(), node, &mut self.scroll);
+            self.layout
+                .reveal(&self.dom.borrow(), node, &mut self.scroll);
         }
     }
     pub(crate) fn inline_accepts_text(&self) -> bool {
@@ -156,7 +164,10 @@ impl RosterGrid {
             if let Some(height) = content_height {
                 state.fit(height);
             }
-            with_roster_input(app, pane_id, |input| state.sync(input, pane_w, pane_h));
+            with_roster_input(app, pane_id, |input, parts| {
+                state.rows.set_parts(parts);
+                state.sync(input, pane_w, pane_h)
+            });
         });
         self.scroll.follow_rows(self.runner.state().overflow());
     }

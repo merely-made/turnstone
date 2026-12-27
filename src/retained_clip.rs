@@ -18,38 +18,48 @@ fn read_store(
     policy: ClipLimits,
 ) -> Result<ClipView, crate::research_storage::SourceReadError> {
     if let Some(sealer) = sealer {
-        require_existing_seals(store, [id])?;
-        let manifest = pollster::block_on(eidetic::manifest::load_manifest(store, id))?
-            .ok_or("Retained clip missing")?;
-        if manifest.schema != eidetic::clip_profile::RetainedClipV1::schema_ref() {
-            return Err("Retained clip schema mismatch".into());
-        }
-        if manifest.byte_size > policy.max_record_bytes as u64 {
-            return Err("Retained clip record exceeds the configured limit".into());
-        }
-        let bytes = pollster::block_on(eidetic::resolve_sealed_blob(
-            store,
-            &mut eidetic::NoFetcher,
-            Some(sealer),
-            &manifest,
-        ))?;
-        if bytes.len() > policy.max_record_bytes {
-            return Err("Retained clip record exceeds the configured limit".into());
-        }
-        let held = eidetic::clip_profile::RetainedClipV1::deserialize_from_bytes(&bytes)?;
-        require_existing_seals(
-            store,
-            held.clip
-                .parts
-                .iter()
-                .chain(&held.private_backing)
-                .map(|part| part.manifest),
-        )?;
+        read_private_record(store, sealer, id, policy)?;
     }
     pollster::block_on(mere_document_lanes::retained_clip::read_store(
         store, sealer, id, policy,
     ))
     .map_err(Into::into)
+}
+
+fn read_private_record(
+    store: &mut dyn eidetic::Store,
+    sealer: &dyn eidetic::PayloadSealer,
+    id: ManifestId,
+    policy: ClipLimits,
+) -> Result<eidetic::clip_profile::RetainedClipV1, crate::research_storage::SourceReadError> {
+    require_existing_seals(store, [id])?;
+    let manifest = pollster::block_on(eidetic::manifest::load_manifest(store, id))?
+        .ok_or("Retained clip missing")?;
+    if manifest.schema != eidetic::clip_profile::RetainedClipV1::schema_ref() {
+        return Err("Retained clip schema mismatch".into());
+    }
+    if manifest.byte_size > policy.max_record_bytes as u64 {
+        return Err("Retained clip record exceeds the configured limit".into());
+    }
+    let bytes = pollster::block_on(eidetic::resolve_sealed_blob(
+        store,
+        &mut eidetic::NoFetcher,
+        Some(sealer),
+        &manifest,
+    ))?;
+    if bytes.len() > policy.max_record_bytes {
+        return Err("Retained clip record exceeds the configured limit".into());
+    }
+    let held = eidetic::clip_profile::RetainedClipV1::deserialize_from_bytes(&bytes)?;
+    require_existing_seals(
+        store,
+        held.clip
+            .parts
+            .iter()
+            .chain(&held.private_backing)
+            .map(|part| part.manifest),
+    )?;
+    Ok(held)
 }
 #[cfg(test)]
 mod custody_tests;
@@ -58,11 +68,16 @@ mod export;
 #[cfg(test)]
 mod owner_overlap_tests;
 pub(crate) mod owner_worker;
+pub mod parts;
 #[cfg(test)]
 mod tests;
 const STORE_DIR: &str = "retained-clips";
 
 pub enum NativeClip<'a> {
+    Document {
+        clip: &'a eidetic::clip_profile::PortableClipV1,
+        parts: &'a [gather::portable_clip::PartInput],
+    },
     Knot {
         export: &'a serde_json::Value,
         backing: &'a [u8],
@@ -81,6 +96,18 @@ async fn retain_native_into(
     policy: ClipLimits,
 ) -> eidetic::Result<ManifestId> {
     match source {
+        NativeClip::Document { clip, parts } => {
+            gather::portable_clip::retain_clip(
+                store,
+                Some(sealer),
+                (*clip).clone(),
+                parts.to_vec(),
+                vec![],
+                context,
+                policy,
+            )
+            .await
+        },
         NativeClip::Knot { export, backing } => {
             gather::portable_clip::retain_knot_export(
                 store,

@@ -237,6 +237,16 @@ impl Shell {
             }
             return;
         }
+        if !self.app.omnibar.open
+            && !self.ctrl
+            && !self.alt
+            && !self.meta
+            && let crate::surface::FocusTarget::Graph(pane) = self.app.focus
+            && self.map_document_key(pane, key)
+        {
+            self.request_redraw();
+            return;
+        }
         if !self.app.omnibar.open && self.deliver_contributed_key(key) {
             self.request_redraw();
             return;

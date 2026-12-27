@@ -198,6 +198,7 @@ pub(crate) fn suggestion_target(labels: &[String], label: &str) -> Result<usize,
 
 #[derive(Debug)]
 pub enum EditKey {
+    DocumentParts,
     Enter,
     Escape,
     Tab,

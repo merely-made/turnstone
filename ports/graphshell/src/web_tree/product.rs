@@ -12,6 +12,7 @@ use muniment::IndexedDbBackend;
 use uuid::Uuid;
 mod commands;
 mod detail;
+mod document_parts;
 mod fields;
 mod find;
 mod goal;
@@ -1197,7 +1198,7 @@ impl SavedProduct {
             *completed.borrow_mut() = Some((app, CompletedEdit::Intake, result));
         });
     }
-    fn receive_file(&mut self, event: FileEvent) {
+    fn receive_file(&mut self, event: FileEvent, shared: &Shared) {
         self.file_requested = false;
         if let Err(refusal) = self.view_only() {
             self.status = refusal;
@@ -1224,7 +1225,28 @@ impl SavedProduct {
             file.last_modified_ms,
             &file.bytes,
         ) {
-            Ok(member) => self.store_intake(member),
+            Ok(member) => {
+                let graph = app.host.graph();
+                if let (Some((_, node)), Some(lifetime)) = (
+                    graph.get_node_by_id(member),
+                    graph.surface_node_lifetime(member),
+                ) {
+                    shared.reading.borrow_mut().hold_pick(
+                        (app.host.graph_session().id().0, app.host.selected_persona().persona.clone()),
+                        member,
+                        lifetime,
+                        graphshell::retained_content::HeldContent {
+                            address: node.url().to_owned(),
+                            title: file.name,
+                            media_type: file.media_type.unwrap_or_default(),
+                            bytes: file.bytes,
+                            engine: None,
+                            media: None,
+                        },
+                    );
+                }
+                self.store_intake(member);
+            },
             Err(error) => {
                 self.status = format!("File intake refused · {error}");
                 self.save_state = "error";
@@ -1757,7 +1779,7 @@ fn intake_controls(page: &TreePage) -> Child {
                     FileFilter::default(),
                     |page: &mut TreePage, event: FileEvent| {
                         if let Some(product) = &mut page.product {
-                            product.receive_file(event);
+                            product.receive_file(event, &page.shared);
                         }
                     },
                 )));

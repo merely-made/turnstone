@@ -35,6 +35,7 @@ pub(crate) fn project_app_with_routes_and_contributions(
             routes.insert(id, action_envelope(tree.root, id, route));
         }
     }
+    app.graph_views.parts.routes(&tree, &mut routes);
     add_window_captions(&mut tree, &mut routes, 0);
     (tree, routes)
 }

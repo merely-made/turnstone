@@ -19,6 +19,7 @@ impl Shell {
             self.act(action);
         }
         self.apply_pack_settings();
+        self.drain_documents();
         self.refresh_retained_clip_playback();
         self.poll_capture_readback();
         let diagnostics = std::mem::take(&mut self.pending_native_diagnostics);

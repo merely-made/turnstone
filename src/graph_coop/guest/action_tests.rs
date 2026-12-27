@@ -35,6 +35,7 @@ fn invalid_and_stale_forms_queue_nothing_but_a_valid_form_queues_one_edit() {
         }],
         authors: Vec::new(),
         relations: Vec::new(),
+        parts: None,
         record_actions: vec![graphshell_host::coop::RecordAction {
             record: id,
             action: "rename".into(),

@@ -1,0 +1,48 @@
+settle 35
+key escape
+act New session
+settle 10
+resize 1280 800
+open mere://document/parts
+settle 40
+select-graph-member only mere://document/parts
+act id:view:fit
+settle 8
+key f4
+settle 12
+capture 01_document_expanded
+assert a11y button: Mix
+key down
+settle 5
+key enter
+settle 8
+key down
+settle 6
+capture 02_document_selection
+assert a11y button: Context
+key escape
+settle 8
+capture 03_document_closed
+open data:text/csv,Document%2CPart%2CReference%0AArticle%2CIntroduction%2CParagraph%0AWorkbook%2CInventory%2CCell
+settle 40
+select-graph-member only data:text/csv,Document%2CPart%2CReference%0AArticle%2CIntroduction%2CParagraph%0AWorkbook%2CInventory%2CCell
+act id:view:fit
+settle 8
+key f4
+settle 12
+assert a11y button: csv.table: Table
+assert a11y button: table.row: Row 1
+key down
+settle 4
+key down
+settle 4
+key enter
+settle 8
+key down
+settle 5
+capture 04_document_cell
+assert a11y button: table.cell: Document
+assert a11y button: table.cell: Part
+key escape
+settle 6
+assert snap capture-errors == 0

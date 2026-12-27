@@ -321,6 +321,8 @@ impl CanvasProducer {
                     },
                 );
             }
+            shared.parts.borrow_mut().get(document_parts::PANE)
+                .draw(&canvas, canvas.focused_member(), &mut scene, size.0, size.1);
             scene
         };
         drop(canvas);

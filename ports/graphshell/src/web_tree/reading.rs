@@ -5,6 +5,7 @@ use mere_document_lanes::reading_lifecycle::OperationKind;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 use workbench::{ContentSource, TileTree};
+pub(super) mod picked;
 
 struct Binding {
     restored: bool,
@@ -12,7 +13,13 @@ struct Binding {
     slot: Rc<RefCell<ContentSlot>>,
     producer: Rc<RefCell<ContentProducer>>,
 }
-type ClipAnswer = Rc<RefCell<Option<Result<HeldContent, String>>>>;
+struct OpenedClip {
+    content: HeldContent,
+    // Keep the contributor's scoped IDs rather than interpreting the
+    // generated engine document as generic JSON.
+    deposit: Option<turnstone::document_parts::Reading>,
+}
+type ClipAnswer = Rc<RefCell<Option<Result<OpenedClip, String>>>>;
 struct PendingClip {
     address: String,
     ticket: mere_document_lanes::reading_lifecycle::OperationTicket,
@@ -43,7 +50,7 @@ impl Drop for PendingExport {
         }
     }
 }
-struct DownloadUrl {
+pub(super) struct DownloadUrl {
     url: String,
     revoke_at: f64,
 }
@@ -69,6 +76,9 @@ pub(super) struct Reading {
         kernel::graph::SurfaceNodeLifetime,
     >,
     bindings: BTreeMap<Uuid, Binding>,
+    picked: BTreeMap<Uuid, picked::Picked>,
+    deposits: BTreeMap<Uuid, turnstone::document_parts::Reading>,
+    pub(super) clip_sets: super::document_parts::sets::State,
     registered: BTreeMap<u64, Rc<RefCell<ContentProducer>>>,
     statuses: BTreeMap<Uuid, String>,
     clips: BTreeMap<Uuid, PendingClip>,
@@ -210,6 +220,9 @@ impl Default for Reading {
             ),
             lifecycle: Default::default(),
             bindings: Default::default(),
+            picked: Default::default(),
+            deposits: Default::default(),
+            clip_sets: Default::default(),
             registered: Default::default(),
             statuses: Default::default(),
             clips: Default::default(),
@@ -277,6 +290,8 @@ pub(super) fn active_members(tree: &TileTree) -> Vec<Uuid> {
     ids
 }
 pub(super) fn prepare(page: &TreePage) {
+    let owner = page.product.as_ref().and_then(|p| p.retained_scope());
+    page.shared.reading.borrow_mut().reconcile_picks(page, owner.as_ref());
     let retained = page
         .forme
         .as_ref()
@@ -297,6 +312,7 @@ pub(super) fn prepare(page: &TreePage) {
                 let document = super::forme::document(page, *access);
                 let (_, node) = graph.get_node_by_id(document)?;
                 if node.body.is_none()
+                    && !page.shared.reading.borrow().picked.contains_key(&document)
                     && !matches!(
                         mere_document_lanes::retained_clip::request(node.url()),
                         Ok(Some(mere_document_lanes::retained_clip::ClipRequest::Read(
@@ -316,7 +332,6 @@ pub(super) fn prepare(page: &TreePage) {
             .collect::<Vec<_>>();
         (tree, projection)
     };
-    let owner = page.product.as_ref().and_then(|p| p.retained_scope());
     let scope = owner
         .as_ref()
         .map(|(session, _)| session.to_string())
@@ -353,6 +368,10 @@ pub(super) fn prepare(page: &TreePage) {
         )
     }) {
         reading.retire_all();
+        reading.clip_sets = Default::default();
+        page.shared.parts.borrow_mut().remove(super::document_parts::PANE);
+        #[cfg(feature = "remote")]
+        page.shared.contributions.replace(Default::default());
     } else {
         for change in &changes {
             match change {
@@ -388,6 +407,7 @@ impl Reading {
         self.host.close(id);
         self.bindings.remove(&id);
         self.clips.remove(&id);
+        self.deposits.remove(&id);
         self.statuses.remove(&id);
         self.players.remove(&id);
         self.media_answers.remove(&id);
@@ -456,6 +476,7 @@ impl Reading {
         }
         if self.bindings.contains_key(&member) {
             self.lifecycle.rebind(member);
+            self.deposits.remove(&member);
             let canceled_export = self.exports.remove(&member).is_some();
             self.players.remove(&member);
             self.media_answers.remove(&member);
@@ -569,12 +590,14 @@ impl Reading {
                 continue;
             }
             match result {
-                Ok(source) => {
-                    if source.address != address {
+                Ok(opened) => {
+                    if opened.content.address != address {
                         continue;
                     }
-                    if let Err(error) = self.open(id, source) {
+                    if let Err(error) = self.open(id, opened.content) {
                         self.statuses.insert(id, error);
+                    } else if let Some(reading) = opened.deposit {
+                        self.deposits.insert(id, reading);
                     }
                 },
                 Err(error) => {
@@ -904,7 +927,18 @@ pub(super) fn clip_appearance(
                     mere_document_lanes::retained_clip::read_store(&mut store, None, id, limits)
                         .await
                         .map_err(|error| format!("Could not read retained clip: {error}"))?;
-                HeldContent::clip(&clip)
+                let deposit = if gather::portable_clip::requires_export_grant(&clip.clip) {
+                    let package = gather::portable_clip::read_local_clip(&mut store, None, id, limits)
+                        .await
+                        .map_err(|e| format!("Cannot read the retained selection: {e}"))?;
+                    Some(turnstone::document_parts::retention::reopen_deposit(&package)?.reading)
+                } else {
+                    None
+                };
+                Ok(OpenedClip {
+                    content: HeldContent::clip(&clip)?,
+                    deposit,
+                })
             }
             .await;
             *answer.borrow_mut() = Some(result);
@@ -918,6 +952,13 @@ pub(super) fn clip_appearance(
 fn download_clip(
     file: mere_document_lanes::retained_clip::ClipExport,
 ) -> Result<DownloadUrl, String> {
+    download_as(file, mere_document_lanes::retained_clip::PACKAGE_MEDIA_TYPE)
+}
+
+pub(super) fn download_as(
+    file: mere_document_lanes::retained_clip::ClipExport,
+    media_type: &str,
+) -> Result<DownloadUrl, String> {
     use wasm_bindgen::JsCast;
     let document = web_sys::window()
         .and_then(|window| window.document())
@@ -925,7 +966,7 @@ fn download_clip(
     let parts = js_sys::Array::new();
     parts.push(&js_sys::Uint8Array::from(file.bytes.as_slice()));
     let options = web_sys::BlobPropertyBag::new();
-    options.set_type(mere_document_lanes::retained_clip::PACKAGE_MEDIA_TYPE);
+    options.set_type(media_type);
     let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
         .map_err(|e| format!("Could not create clip package: {e:?}"))?;
     let url = web_sys::Url::create_object_url_with_blob(&blob)
@@ -984,6 +1025,42 @@ fn refresh_mentions(shared: &Rc<Shared>) {
     mentions.addresses = addresses;
     mentions.faces = std::sync::Arc::clone(&shared.inline_faces.borrow());
     mentions.scale = scale;
+}
+
+pub(super) fn held_bytes(shared: &Shared, member: Uuid) -> Result<Vec<u8>, String> {
+    picked::with_source(shared, member, |source| Ok(source.bytes.clone()))
+}
+
+pub(super) fn require_private_source(shared: &Shared, member: Uuid) -> Result<(), String> {
+    let reading = shared.reading.borrow();
+    if reading.deposits.contains_key(&member) || reading.clip_sets.restricted(member) {
+        return Err("This is a retained guest copy. Request Export in Document Co-op.".into());
+    }
+    Ok(())
+}
+
+pub(super) fn held_parts(
+    shared: &Shared,
+    member: Uuid,
+) -> Result<turnstone::document_parts::Reading, String> {
+    if !shared.remote_is_shown()
+        && let Some(doc) = shared.reading.borrow().clip_sets.held(shared, member) {
+        return Ok(doc);
+    }
+    picked::with_source(shared, member, |source| {
+        if let Some(doc) = shared.reading.borrow().deposits.get(&member) {
+            return Ok(doc.clone());
+        }
+        turnstone::document_parts::Source {
+            owner: "turnstone",
+            address: &source.address,
+            media_type: &source.media_type,
+            bytes: &source.bytes,
+            body: std::str::from_utf8(&source.bytes).unwrap_or_default(),
+        }
+        .read()
+        .map(turnstone::document_parts::with_document)
+    })
 }
 
 pub(super) fn appearance(shared: &Rc<Shared>, member: Uuid, source: HeldContent) -> Appearance {

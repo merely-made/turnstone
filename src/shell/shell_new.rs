@@ -397,6 +397,7 @@ impl Shell {
             pending_clip_imports: HashMap::new(),
             latest_clip_retention: None,
             pending_clip_retains: HashMap::new(),
+            part_work: Default::default(),
             reader_recovery: Default::default(),
             pending_clip_reads: HashMap::new(),
             shared_clips: Default::default(),

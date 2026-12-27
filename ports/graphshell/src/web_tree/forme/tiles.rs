@@ -142,6 +142,10 @@ pub(in crate::web_tree) fn workbench(page: &TreePage) -> Option<Child> {
                             address,
                             reading_store.clone(),
                         ))
+                    } else if let Some(file) =
+                        reading::picked::appearance(&reading_shared, member, document, address)
+                    {
+                        Some(file)
                     } else {
                         node.body.as_deref().map(|body| {
                             reading::appearance_parts(

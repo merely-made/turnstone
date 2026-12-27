@@ -39,7 +39,7 @@ pub fn roster_rows(app: &App) -> Vec<RosterViewRow> {
 pub(crate) fn with_roster_input<R>(
     app: &App,
     pane: crate::panes::PaneId,
-    read: impl FnOnce(Option<RosterInput<'_>>) -> R,
+    read: impl FnOnce(Option<RosterInput<'_>>, Vec<incipit::roster::RosterRow>) -> R,
 ) -> R {
     let context = app.follower_context(pane);
     let graph_id = context.and_then(|context| context.graph).or_else(|| {
@@ -50,7 +50,7 @@ pub(crate) fn with_roster_input<R>(
     let Some((id, runtime)) =
         graph_id.and_then(|id| app.graph_runtimes.get(id).map(|runtime| (id, runtime)))
     else {
-        return read(None);
+        return read(None, vec![]);
     };
     let map = match app.pane_binding_spec(pane).map(|spec| spec.context) {
         Some(crate::panes::ContextBinding::Follow(source))
@@ -63,16 +63,22 @@ pub(crate) fn with_roster_input<R>(
         },
         _ => app.graph_pane_for_navigation(id),
     };
-    let selection = map
+    let mut selection: Cow<'_, [uuid::Uuid]> = map
         .and_then(|map| app.graph_views.selected_members(map))
         .map_or_else(|| runtime.canvas.selected_members().into(), Cow::from);
-    read(Some(RosterInput {
-        id,
-        canvas: &runtime.canvas,
-        selection: &selection,
-        current_page: app.current_page(id),
-        subgraphs: Some(&runtime.subgraphs),
-    }))
+    let parts = map
+        .map(|map| app.graph_views.parts.roster(map, &mut selection))
+        .unwrap_or_default();
+    read(
+        Some(RosterInput {
+            id,
+            canvas: &runtime.canvas,
+            selection: &selection,
+            current_page: app.current_page(id),
+            subgraphs: Some(&runtime.subgraphs),
+        }),
+        parts,
+    )
 }
 
 mod subgraphs;

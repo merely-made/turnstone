@@ -205,6 +205,8 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
 
 impl TreePage {
     pub(super) fn pointer(&mut self, event: PointerEvent) {
+        #[cfg(feature="product")]
+        if document_parts::pointer(self,&event) {return;}
         if event.phase == PointerPhase::Cancel {
             #[cfg(feature = "product")]
             {

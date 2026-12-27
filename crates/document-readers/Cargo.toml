@@ -1,0 +1,23 @@
+[package]
+name = "document-readers"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+license = "MPL-2.0"
+description = "Inert readers for supplied documents and native reader observations"
+
+[dependencies]
+chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
+layout-dom-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+genet-static-dom = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+fleece = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+blake3 = "1"
+serde_json = "1"
+csv = "1"
+image = { version = "0.25", default-features = false, features = ["bmp","gif","ico","jpeg","png","webp"] }
+calamine = "0.31"
+lopdf = { version = "0.38", default-features = false }
+symphonia = { version = "0.6", default-features = false, features = ["isomp4", "wav", "mp3", "aac", "pcm"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+inker = { git = "https://github.com/merely-made/inker.git", branch = "main" }

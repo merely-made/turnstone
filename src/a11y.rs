@@ -17,6 +17,10 @@ pub enum A11yRoute {
         suggestion: crate::ui::Suggestion,
         kept: Option<bool>,
     },
+    DocumentPart {
+        pane: crate::panes::PaneId,
+        id: NodeId,
+    },
     SelectMember {
         pane: crate::panes::PaneId,
         member: uuid::Uuid,

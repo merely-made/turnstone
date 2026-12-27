@@ -15,6 +15,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Request, RequestInit, RequestMode, Response};
 
+#[cfg(feature = "product")]
+pub(crate) mod temporary;
 pub(crate) fn remote_profile() -> CapabilityProfile {
     CapabilityProfile::new([
         PresentationCapability::PortableCard,
@@ -95,7 +97,17 @@ pub(crate) fn connect<H: RemoteHost>(
     signal_url: String,
     invite: Option<String>,
 ) {
-    connect_as(state, signal_url, invite, None);
+    connect_as(state, signal_url, invite, None, false);
+}
+
+#[cfg(feature = "product")]
+pub(crate) fn connect_parts<H: RemoteHost>(
+    state: Rc<RefCell<H>>,
+    signal_url: String,
+    invite: String,
+    guest: bool,
+) {
+    connect_as(state, signal_url, Some(invite), None, guest);
 }
 
 pub(crate) fn connect_querying<H: RemoteHost>(
@@ -104,7 +116,7 @@ pub(crate) fn connect_querying<H: RemoteHost>(
     invite: Option<String>,
     query: String,
 ) {
-    connect_as(state, signal_url, invite, Some(query));
+    connect_as(state, signal_url, invite, Some(query), false);
 }
 
 fn connect_as<H: RemoteHost>(
@@ -112,6 +124,7 @@ fn connect_as<H: RemoteHost>(
     signal_url: String,
     invite: Option<String>,
     query: Option<String>,
+    _guest: bool,
 ) {
     {
         let mut host = state.borrow_mut();
@@ -119,7 +132,7 @@ fn connect_as<H: RemoteHost>(
         host.changed();
     }
     spawn_local(async move {
-        if let Err(error) = join(state.clone(), signal_url, invite, query).await {
+        if let Err(error) = join(state.clone(), signal_url, invite, query, _guest).await {
             let mut host = state.borrow_mut();
             host.join_failed(error);
             host.changed();
@@ -132,6 +145,7 @@ async fn join<H: RemoteHost>(
     signal_url: String,
     invite: Option<String>,
     query: Option<String>,
+    _guest: bool,
 ) -> Result<(), String> {
     let status = |text: &str| {
         let mut host = state.borrow_mut();
@@ -155,8 +169,34 @@ async fn join<H: RemoteHost>(
         BrowserJoin::new(BrowserInitiatorConfig::default()).map_err(|error| error.to_string())?;
     let answer = offer_and_signal(&mut browser_join, &signal_url, &status).await?;
     status("joining: challenge, redemption, admission");
+    let limits = HandshakeLimits::default().clamped();
+    #[cfg(feature = "product")]
+    let session =
+        if let Some(identity) = temporary::for_invitation(&signal_url, &invite_fragment, _guest)? {
+            let session = match identity.resume.clone() {
+                Some(prior) => {
+                    browser_join
+                        .complete_rejoin(&answer, &invite, identity.provider(), prior, &limits)
+                        .await
+                },
+                None => {
+                    browser_join
+                        .complete_as(&answer, &invite, &limits, identity.provider())
+                        .await
+                },
+            }
+            .map_err(|error| format!("Guest admission refused: {error}"))?;
+            identity.remember(&session)?;
+            session
+        } else {
+            browser_join
+                .complete(&answer, &invite, &limits)
+                .await
+                .map_err(|error| format!("join refused: {error}"))?
+        };
+    #[cfg(not(feature = "product"))]
     let session = browser_join
-        .complete(&answer, &invite, &HandshakeLimits::default().clamped())
+        .complete(&answer, &invite, &limits)
         .await
         .map_err(|error| format!("join refused: {error}"))?;
     let subject = session.subject_hex();
@@ -257,6 +297,11 @@ fn spawn_pumps<H: RemoteHost>(
             }
         }
         let retired = session.retire();
+        #[cfg(feature = "product")]
+        if temporary::discarded(&retired.joined.shared_link) {
+            PARKED.with(|parked| parked.borrow_mut().push(retired.frames));
+            return;
+        }
         RETIRED.with(|parked| parked.borrow_mut().push(retired));
     });
 }
@@ -273,7 +318,13 @@ pub(crate) fn reconnect<H: RemoteHost>(state: Rc<RefCell<H>>, host: &mut H) -> R
     let signal_url = live.transport.signal_url.clone();
     let invite = live.transport.invite_fragment.clone();
     let retired = RETIRED
-        .with(|parked| parked.borrow_mut().pop())
+        .with(|parked| {
+            let mut items = parked.borrow_mut();
+            let index = items
+                .iter()
+                .position(|p| p.joined.shared_link == live.transport.shared_link)?;
+            Some(items.swap_remove(index))
+        })
         .ok_or("Failed · no retired session to rejoin as")?;
     PARKED.with(|parked| parked.borrow_mut().push(retired.frames));
     live.session.reconnecting();
@@ -352,6 +403,8 @@ async fn rejoin<H: RemoteHost>(
         live.transport.outbox = outbox;
         live.transport.writer = writer.clone();
         live.transport.session_id = session_id;
+        #[cfg(feature = "product")]
+        temporary::rejoined(live.transport.shared_link, &session)?;
         live.transport.shared_link = session.joined.shared_link;
         host.rejoined();
         host.changed();

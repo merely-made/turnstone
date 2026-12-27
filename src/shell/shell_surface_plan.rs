@@ -156,6 +156,10 @@ impl Shell {
                             crate::cambium_pane::RosterAction::Binding(intent) => {
                                 out.push(Action::SetPaneBinding(intent));
                             },
+                            crate::cambium_pane::RosterAction::Part(id) => {
+                                self.app.graph_views.parts.choose(id);
+                                self.request_redraw()
+                            },
                             crate::cambium_pane::RosterAction::Navigate(url) => {
                                 out.push(Action::OpenAddress(url))
                             },

@@ -129,6 +129,7 @@ web-sys = { version = "0.3", features = [
     "MutationObserver",
     "MutationObserverInit",
     "Navigator",
+    "Clipboard",
     "Node",
     "PointerEvent",
     "PointerEventInit",
@@ -153,6 +154,11 @@ web-sys = { version = "0.3", features = [
     "WorkerOptions",
     "WorkerType",
 ] }
+
+[target.wasm32-unknown-unknown.dependencies]
+# The PDF reader's lopdf uses getrandom 0.3. Its Web Crypto feature is
+# independent of the other getrandom versions selected by the web host.
+getrandom = { version = "0.3", features = ["wasm_js"] }
 
 [profile.release]
 opt-level = 3

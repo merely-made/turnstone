@@ -301,18 +301,23 @@ impl Shell {
                 let session = *self.app.session_id.as_uuid();
                 match self.page_captures.finish(session, node, id) {
                     Ok(pending) => match result {
-                        Ok(output) => tracing::info!(
-                            %node,
-                            request_id = id.get(),
-                            generation = pending.target.document_generation,
-                            bytes = match &output.image { inker::PageCaptureImageArtifact::Png(bytes) => bytes.len() },
-                            "page capture correlated; durable deposit is not implemented"
-                        ),
+                        Ok(output) => {
+                            let inker::PageCaptureImageArtifact::Png(bytes) = output.image;
+                            self.complete_document_crop(id.get(), node, Ok(bytes.as_ref()));
+                            tracing::info!(%node, request_id = id.get(), generation = pending.target.document_generation,
+                                bytes = bytes.len(), "page capture correlated");
+                        },
                         Err(error) => {
+                            self.complete_document_crop(id.get(), node, Err(error.to_string()));
                             tracing::warn!(%node, request_id = id.get(), %error, "page capture failed")
                         },
                     },
                     Err(refusal) => {
+                        self.complete_document_crop(
+                            id.get(),
+                            node,
+                            Err("Capture belongs to a replaced page".into()),
+                        );
                         tracing::warn!(%node, request_id = id.get(), ?refusal, "page capture completion refused")
                     },
                 }

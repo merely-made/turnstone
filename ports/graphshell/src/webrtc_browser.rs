@@ -139,6 +139,26 @@ impl BrowserJoin {
         invite: &InviteV1,
         limits: &HandshakeLimits,
     ) -> Result<BrowserSession, JoinError> {
+        let mut seed = [0u8; 32];
+        fill_random(&mut seed)?;
+        self.complete_as(
+            answer_sdp,
+            invite,
+            limits,
+            InMemoryProvider::from_seed(seed),
+        )
+        .await
+    }
+
+    /// A temporary identity supplied by the tab still redeems the same
+    /// invitation and must pass the normal challenge and admission.
+    pub async fn complete_as(
+        self,
+        answer_sdp: &str,
+        invite: &InviteV1,
+        limits: &HandshakeLimits,
+        ephemeral: InMemoryProvider,
+    ) -> Result<BrowserSession, JoinError> {
         let own_fingerprint = self.own_fingerprint.ok_or_else(|| {
             JoinError::Malformed("complete() before create_offer(): no local fingerprint".into())
         })?;
@@ -151,10 +171,6 @@ impl BrowserJoin {
             .wait_until_open()
             .await
             .map_err(|error| JoinError::Channel(format!("channel never opened: {error}")))?;
-
-        let mut seed = [0u8; 32];
-        fill_random(&mut seed)?;
-        let ephemeral = InMemoryProvider::from_seed(seed);
 
         let mut frames = BrowserFrames::new(self.initiator);
         let joined = peer_join(

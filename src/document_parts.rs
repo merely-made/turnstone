@@ -1,0 +1,314 @@
+//! Per-Map appearances. A reader owns the bytes and a saved association owns
+//! only its exact target. Unfolding and moving do not edit the graph.
+use crate::panes::PaneId;
+use cartography::{
+    canvas::{BoardRect, Canvas},
+    document_map::{DocumentMap, DropResult, Labels, Layout, Mark, Offer},
+};
+pub use chirograph::document::{Reading, Selector, Target};
+#[cfg(target_arch = "wasm32")]
+pub use document_readers::{Source, with_document};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
+use uuid::Uuid;
+#[cfg(not(target_arch = "wasm32"))]
+mod accessible;
+mod actions;
+pub use actions::{link_address, selected_text};
+pub mod associations;
+mod commands;
+pub mod media;
+mod painting;
+pub mod retention;
+mod reveal;
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug)]
+pub enum Job {
+    Expand(Uuid, bool),
+    Clip(Vec<Target>, Option<String>),
+    Crop(Target, Option<[u32; 4]>),
+    Link(Target, Target),
+    OpenLink(Target),
+    Tag(Target, String),
+    Note(Target, String),
+    Copy(Vec<Target>),
+    Read(Uuid, Option<Target>),
+    FromRead(Uuid),
+    Insert(Target),
+    Return(Uuid),
+    Group(Vec<Uuid>),
+    Members(Uuid, bool),
+    Browse(Uuid),
+    Visit(Uuid),
+    Undo(Uuid),
+    Remember(Uuid),
+}
+#[derive(Default)]
+pub struct Views {
+    panes: HashMap<PaneId, View>,
+}
+impl Views {
+    pub fn remove(&mut self, pane: PaneId) {
+        self.panes.remove(&pane);
+    }
+    pub fn take(&mut self, pane: PaneId) -> View {
+        self.panes.remove(&pane).unwrap_or_default()
+    }
+    pub fn put(&mut self, pane: PaneId, view: View) {
+        self.panes.insert(pane, view);
+    }
+    pub fn get(&mut self, pane: PaneId) -> &mut View {
+        self.panes.entry(pane).or_default()
+    }
+    pub fn drain(&mut self) -> Vec<(PaneId, Job)> {
+        let mut jobs = Vec::new();
+        for (pane, view) in &mut self.panes {
+            jobs.extend(view.jobs.drain(..).map(|job| (*pane, job)))
+        }
+        jobs
+    }
+    pub fn press(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
+        let v = self.get(pane);
+        let Some(action) = v.pick(x, y) else {
+            return false;
+        };
+        v.drag = Some((action, [x, y], [x, y]));
+        true
+    }
+    pub fn cancel(&mut self, pane: PaneId) -> bool {
+        self.get(pane).drag.take().is_some()
+    }
+    pub fn moved(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
+        if let Some((_, _, to)) = &mut self.get(pane).drag {
+            *to = [x, y];
+            true
+        } else {
+            false
+        }
+    }
+    pub fn release(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
+        let v = self.get(pane);
+        let Some((action, [sx, sy], _)) = v.drag.take() else {
+            return false;
+        };
+        if (x - sx).hypot(y - sy) > 5. {
+            if let Hit::Item(member, o) = action
+                && let Some(m) = v.maps.get_mut(&member)
+            {
+                let (w, h) = v.size;
+                let accepted = x >= 0. && y >= 0. && x < w && y < h;
+                match m.release(&o, x, y, accepted) {
+                    DropResult::Clip(target) => v.jobs.push(Job::Clip(
+                        if v.ordered.contains(&target) {
+                            v.ordered.clone()
+                        } else {
+                            vec![target]
+                        },
+                        None,
+                    )),
+                    DropResult::Move => {
+                        v.status = "Position pinned in this view".into();
+                        v.jobs.push(Job::Remember(member));
+                    },
+                    DropResult::Cancel => v.status = "Drop cancelled".into(),
+                }
+            }
+        } else if v.pick(x, y).as_ref() == Some(&action) {
+            v.activate(action)
+        }
+        true
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Hit {
+    Open(Uuid),
+    Item(Uuid, Offer),
+    Command(Uuid, &'static str),
+}
+#[derive(Default)]
+pub struct View {
+    pub maps: BTreeMap<Uuid, DocumentMap>,
+    visible: Vec<Uuid>,
+    active: Option<Uuid>,
+    generation: u64,
+    ordered: Vec<Target>,
+    current: Option<Offer>,
+    buttons: Vec<(BoardRect, Hit)>,
+    drag: Option<(Hit, [f32; 2], [f32; 2])>,
+    labels: Option<Labels>,
+    pub status: String,
+    pub jobs: Vec<Job>,
+    pub size: (f32, f32),
+    toolbar: usize,
+    extend: bool,
+    this_use: bool,
+    pub following: bool,
+    pub crossing: BTreeMap<Uuid, Vec<(Target, Target)>>,
+    #[cfg(target_arch = "wasm32")]
+    pub references: BTreeMap<Uuid, (usize, chirograph::document::Bound)>,
+    input: Option<(&'static str, String)>,
+}
+impl View {
+    pub fn install(&mut self, member: Uuid, r: Reading) -> Result<(), String> {
+        self.generation += 1;
+        let mut map = DocumentMap::new(Arc::new(r), self.generation)?;
+        if let [root] = map.reading().roots.as_slice() {
+            map.arrangement
+                .expanded
+                .insert(cartography::document_map::Placement {
+                    root: root.clone(),
+                    path: vec![],
+                });
+        }
+        if let Some(old) = self.maps.insert(member, map) {
+            self.ordered.retain(|t| &t.edition != old.edition());
+        }
+        self.activate_member(member);
+        let reading = self.maps[&member].reading();
+        self.status = format!(
+            "{} parts · {}{}",
+            reading.parts.len(),
+            reading.edition.representation,
+            reading
+                .limitations
+                .first()
+                .map_or(String::new(), |s| format!(" · Partial: {s}"))
+        );
+        Ok(())
+    }
+    fn activate_member(&mut self, member: Uuid) {
+        self.current = None;
+        self.active = Some(member);
+        self.visible.retain(|m| *m != member);
+        self.visible.push(member);
+    }
+    fn pick(&self, x: f32, y: f32) -> Option<Hit> {
+        self.buttons
+            .iter()
+            .rev()
+            .find(|(b, _)| x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height)
+            .map(|(_, h)| h.clone())
+            .or_else(|| {
+                self.visible
+                    .iter()
+                    .rev()
+                    .find_map(|m| self.maps.get(m)?.hit(x, y).map(|o| Hit::Item(*m, o)))
+            })
+    }
+    fn activate(&mut self, hit: Hit) {
+        match hit {
+            Hit::Open(id) => {
+                if self.maps.contains_key(&id) {
+                    self.activate_member(id)
+                } else {
+                    self.jobs.push(Job::Expand(id, false))
+                }
+            },
+            Hit::Command(id, cmd) => {
+                self.active = Some(id);
+                self.command(id, cmd)
+            },
+            Hit::Item(id, offer) => {
+                self.active = Some(id);
+                if self.current.as_ref() == Some(&offer) && !self.extend {
+                    self.command(id, "Expand");
+                    return;
+                }
+                if !self.extend {
+                    self.ordered.clear();
+                    for m in self.maps.values_mut() {
+                        m.selected.clear()
+                    }
+                }
+                let Some(map) = self.maps.get_mut(&id) else {
+                    return;
+                };
+                let Some(t) = map.target(&offer, self.this_use) else {
+                    self.status = "This use requires a specific inclusion".into();
+                    return;
+                };
+                map.select(&offer, self.this_use, self.extend);
+                if let Some(i) = self.ordered.iter().position(|k| k == &t) {
+                    self.ordered.remove(i);
+                } else {
+                    self.ordered.push(t);
+                }
+                self.current = Some(offer.clone());
+                if let Some(p) = map.part(&offer.target) {
+                    self.status = format!(
+                        "{} · {} · {} selected · {}",
+                        p.kind,
+                        p.id,
+                        self.ordered.len(),
+                        p.text.as_deref().unwrap_or(&p.label)
+                    );
+                }
+            },
+        }
+    }
+    pub fn key(&mut self, focus: Option<Uuid>, key: &str) -> bool {
+        if let Some((name, field)) = &mut self.input {
+            match key {
+                "Escape" => self.input = None,
+                "Backspace" => {
+                    field.pop();
+                },
+                "Enter" => {
+                    let (name, value) = self.input.take().unwrap();
+                    if let Err(e) = self.submit(name, &value) {
+                        self.status = e
+                    }
+                },
+                s if s.chars().count() == 1 && field.len() < 8192 => field.push_str(s),
+                _ => {
+                    let _ = name;
+                },
+            }
+            return true;
+        }
+        if key == "Parts" {
+            if let Some(m) = focus {
+                self.activate(Hit::Open(m));
+                return true;
+            }
+            return false;
+        }
+        let Some(id) = self.active else { return false };
+        let Some(map) = self.maps.get(&id) else {
+            return false;
+        };
+        match key {
+            "Down" | "Up" => {
+                let i = self
+                    .current
+                    .as_ref()
+                    .and_then(|o| map.rows.iter().position(|r| r.place == o.place));
+                let i = match key {
+                    "Up" => i.map_or(map.rows.len().saturating_sub(1), |n| n.saturating_sub(1)),
+                    _ => i.map_or(0, |n| n + 1),
+                };
+                if let Some(row) = map.rows.get(i) {
+                    self.activate(Hit::Item(id, map.offer(row)))
+                }
+            },
+            "Escape" => {
+                if self.drag.take().is_none() {
+                    self.command(id, "Close")
+                }
+            },
+            "Enter" => self.command(id, "Expand"),
+            " " => self.command(id, "Multi"),
+            "c" => self.command(id, "Clip"),
+            "s" => self.command(id, "Share"),
+            "l" => self.command(id, "Link"),
+            "m" => self.command(id, "Mix"),
+            "/" => self.command(id, "Find"),
+            _ => return false,
+        }
+        true
+    }
+}

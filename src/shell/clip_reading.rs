@@ -106,6 +106,7 @@ impl Shell {
             limits.budget(),
             (&limits.clip_queue).into(),
         )?;
+        self.part_work.private_sources.remove(&node);
         self.pending_clip_reads.insert(
             node,
             PendingClipRead {
@@ -167,6 +168,11 @@ impl Shell {
                 .and_then(|clip| {
                     if clip.id != pending.id {
                         return Err("Retained clip identity changed while reading".into());
+                    }
+                    if !gather::portable_clip::requires_export_grant(&clip.clip) {
+                        self.part_work
+                            .private_sources
+                            .insert(node, (pending.id, pending.generation, pending.epoch));
                     }
                     match &pending.reader {
                         Some(reader) => self.app.finish_research_clip_document(

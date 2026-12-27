@@ -138,7 +138,7 @@ fn current_page_and_map_selection_are_distinct_in_the_bound_roster() {
     let roster = app.frisket.pane_for_kind(kind::ROSTER).unwrap();
     let selected = |app: &App| {
         let mut state = RosterState::new(());
-        crate::roster_view::with_roster_input(app, roster, |input| {
+        crate::roster_view::with_roster_input(app, roster, |input, _| {
             state.sync(input, 512.0, 600.0);
         });
         state.selected_nodes()

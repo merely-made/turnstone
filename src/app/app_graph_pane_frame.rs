@@ -36,6 +36,8 @@ impl App {
         let node_tier = self.graph_runtimes.node_device().is_some()
             && self.shell_chrome_config().appearance.gpu_map
             && self.space_of(pane) == Some(SpaceRef::Primary);
+        let mut parts = self.graph_views.parts.take(pane);
+        let focus = self.graph_pane_focused_member(pane);
         let result = self.with_graph_pane(pane, |canvas| {
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
             #[cfg(feature = "canvas-gpu-nodes")]
@@ -64,10 +66,24 @@ impl App {
                 tracing::Level::DEBUG
             ) {
                 let (scene, redraw, profile) = canvas.frame_profiled(width, height, || {
-                    CLOCK.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+                    CLOCK
+                        .get_or_init(std::time::Instant::now)
+                        .elapsed()
+                        .as_secs_f64()
+                        * 1000.0
                 });
-                let [physics, prepare, underlay, dom_prepare, dom_mutate, dom_frame, faces, overlays, cull, lower] =
-                    profile.stage_ms;
+                let [
+                    physics,
+                    prepare,
+                    underlay,
+                    dom_prepare,
+                    dom_mutate,
+                    dom_frame,
+                    faces,
+                    overlays,
+                    cull,
+                    lower,
+                ] = profile.stage_ms;
                 #[cfg(feature = "canvas-gpu")]
                 let (submissions, answers) = canvas
                     .physics_device()
@@ -101,11 +117,13 @@ impl App {
                     },
                 );
             }
+            parts.draw(canvas, focus, &mut scene, width, height);
             (
                 scene,
                 redraw || transition.is_some() || canvas.has_stop_return(),
             )
         });
+        self.graph_views.parts.put(pane, parts);
         self.graph_runtimes.get_mut(graph)?.scene_transition = transition;
         result
     }
@@ -158,6 +176,9 @@ impl App {
 
     pub fn graph_pane_cursor_moved(&mut self, pane: PaneId, x: f32, y: f32) -> bool {
         let (x, y) = self.logical(pane, x, y);
+        if self.graph_views.parts.moved(pane, x, y) {
+            return true;
+        }
         self.reading
             .scope
             .activation
@@ -182,6 +203,17 @@ impl App {
         y: f32,
     ) -> bool {
         let (x, y) = self.logical(pane, x, y);
+        if button == cartography::canvas::PointerButton::Left
+            && self.graph_views.parts.press(pane, x, y)
+        {
+            self.reading
+                .scope
+                .activation
+                .entry(pane)
+                .or_default()
+                .cancel();
+            return true;
+        }
         let member = self
             .with_graph_pane(pane, |canvas| canvas.node_at_screen(x, y))
             .flatten()
@@ -195,7 +227,11 @@ impl App {
             .activation
             .entry(pane)
             .or_default()
-            .press(member, (x, y), button != cartography::canvas::PointerButton::Left);
+            .press(
+                member,
+                (x, y),
+                button != cartography::canvas::PointerButton::Left,
+            );
         if let Some(graph) = self.graph_for_pane(pane) {
             self.graph_runtimes.get_mut(graph).unwrap().scene_transition = None;
         }
@@ -222,6 +258,11 @@ impl App {
         y: f32,
     ) -> bool {
         let (x, y) = self.logical(pane, x, y);
+        if button == cartography::canvas::PointerButton::Left
+            && self.graph_views.parts.release(pane, x, y)
+        {
+            return true;
+        }
         let handled = self
             .with_graph_pane(pane, |canvas| canvas.pointer_up(button, x, y))
             .unwrap_or(false);

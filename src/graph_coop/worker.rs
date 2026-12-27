@@ -13,6 +13,12 @@ use graphshell_host::coop::{self, Contact, Data, control, network};
 use mere_view::{MereViewModel, ViewStatus};
 use ostiary::app_admission::{AppId, AppRouteId};
 
+use coop::parts;
+mod documents;
+pub(super) use documents::DocumentPanel;
+pub(crate) use documents::{
+    bring_selection, clear_pending, take_offline_index, take_reopen, take_retention,
+};
 const UNNAMED: &str = "no device name";
 
 fn connect_identity(data_root: &Path) -> Result<CustodyIdentity, String> {
@@ -71,6 +77,7 @@ fn read_guest(path: &Path) -> Result<Contact, String> {
 
 pub(crate) enum Command {
     Read(pandect::SessionId),
+    Browser(pandect::SessionId, Option<bool>),
     Invite {
         graph: pandect::SessionId,
         guest: PathBuf,
@@ -79,12 +86,29 @@ pub(crate) enum Command {
     },
     Revoke(pandect::SessionId),
     Edit(coop::Edit),
+    Member(
+        pandect::SessionId,
+        parts::Person,
+        Option<parts::Permissions>,
+    ),
+    Parts(Box<parts::Command>),
+    Expand(pandect::SessionId, parts::Key),
+
     Reconnect,
+    Stop,
 }
 #[derive(Clone, Debug, serde::Serialize)]
 pub(crate) struct Update {
     pub acknowledged: u64,
     pub data: Option<Data>,
+    #[serde(skip)]
+    pub authorized: Option<uuid::Uuid>,
+    #[serde(skip)]
+    pub reading: Option<(parts::Key, parts::Selection)>,
+    #[serde(skip)]
+    pub browser: Option<String>,
+    #[serde(skip)]
+    pub offline_scope: Option<crate::retained_clip::parts::GuestScope>,
     pub status: String,
     pub connection: Vec<String>,
 }
@@ -93,6 +117,7 @@ pub(crate) struct Panel {
     rx: mpsc::Receiver<Update>,
     pending: u64,
     pub update: Update,
+    pub documents: DocumentPanel,
     pub guest: bool,
     pub inputs: Vec<TextInput>,
     pub action_generation: uuid::Uuid,
@@ -141,14 +166,19 @@ impl Panel {
                 tx,
                 rx: updates,
                 pending: 0,
+                documents: DocumentPanel::bind(std::sync::Arc::new(|| {}), None),
                 update: Update {
+                    reading: None,
+                    offline_scope: None,
+                    browser: None,
+                    authorized: None,
                     acknowledged: 0,
                     data: Some(data),
                     status: "Connected".into(),
                     connection: Vec::new(),
                 },
                 guest: true,
-                inputs: (0..4).map(|_| TextInput::new("")).collect(),
+                inputs: (0..11).map(|_| TextInput::new("")).collect(),
                 action_generation: uuid::Uuid::new_v4(),
             },
             rx,
@@ -162,6 +192,7 @@ impl Panel {
         let guest = visit.is_some();
         let (tx, rx) = mpsc::channel();
         let (answers, updates) = mpsc::channel();
+        let documents = DocumentPanel::bind(wake.clone(), Some(tx.clone()));
         std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -184,7 +215,12 @@ impl Panel {
             rx: updates,
             guest,
             pending: 0,
+            documents,
             update: Update {
+                reading: None,
+                offline_scope: None,
+                browser: None,
+                authorized: None,
                 acknowledged: 0,
                 data: None,
                 connection: vec![],
@@ -195,11 +231,14 @@ impl Panel {
                 }
                 .into(),
             },
-            inputs: (0..4).map(|_| TextInput::new("")).collect(),
+            inputs: (0..11).map(|_| TextInput::new("")).collect(),
             action_generation: uuid::Uuid::new_v4(),
         }
     }
     pub fn send(&mut self, command: Command) -> bool {
+        if !self.documents.current() {
+            return false;
+        }
         if matches!(&command, Command::Reconnect) {
             self.action_generation = uuid::Uuid::new_v4();
         }
@@ -222,11 +261,30 @@ impl Panel {
     }
 
     pub fn drain(&mut self) -> bool {
-        let mut changed = false;
-        while let Ok(update) = self.rx.try_recv() {
+        if !self.documents.current() {
+            self.documents.retire();
+            self.update.data = None;
+            self.update.status = "Profile changed. Reopen Co-op.".into();
+            return true;
+        }
+        let mut changed = self.documents.poll(&mut self.update.status);
+        while let Ok(mut update) = self.rx.try_recv() {
+            if self.guest && update.data.is_none() {
+                self.documents.bind_scope(update.offline_scope);
+            }
+            self.documents
+                .refresh(update.data.as_ref(), update.reading.take());
             rotate_if_changed(&mut self.action_generation, &self.update.data, &update.data);
             let pending = update.acknowledged < self.pending;
+            if let Some(fragment) = update.browser.take() {
+                self.inputs[8] = TextInput::new(&fragment);
+            } else if update.data.as_ref().map(|d| d.graph)
+                != self.update.data.as_ref().map(|d| d.graph)
+            {
+                self.inputs[8] = TextInput::new("");
+            }
             self.update = update;
+            self.documents.acknowledge(&mut self.update);
             if pending && self.update.data.is_some() {
                 self.update.status = "Working…".into();
             }
@@ -295,7 +353,27 @@ fn owner_worker(
     send: impl Fn(Update) -> bool,
 ) {
     let mut connection = None;
-    while let Ok((acknowledged, command)) = rx.recv() {
+    let mut current = None;
+    let mut last_ack = 0;
+    let mut previous = None;
+    loop {
+        let (acknowledged, command, refresh) = match rx.recv_timeout(Duration::from_millis(900)) {
+            Ok((ack, cmd)) => (ack, cmd, false),
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                let Some(graph) = current else { continue };
+                (last_ack, Command::Read(graph), true)
+            },
+        };
+        if matches!(command, Command::Stop) {
+            break;
+        }
+        last_ack = acknowledged;
+        let authorized = match &command {
+            Command::Parts(c) => Some(c.request),
+            _ => None,
+        };
+        let mut browser = None;
         let operation = async {
             if connection.is_none() {
                 let mut client = AppBrokerClient::open_declared_route(
@@ -323,6 +401,18 @@ fn owner_worker(
             let mut export = None;
             let request = match command {
                 Command::Read(graph) => control::Request::Read { graph },
+                Command::Browser(graph, editor) => control::Request::Browser { graph, editor },
+                Command::Member(graph, person, permissions) => control::Request::Member {
+                    graph,
+                    person,
+                    permissions,
+                },
+                Command::Parts(command) => {
+                    return documents::owner_send(client, session, observed, *command).await;
+                },
+                Command::Expand(graph, key) => {
+                    return documents::owner_read(client, session, observed, graph, key).await;
+                },
                 Command::Revoke(graph) => control::Request::Revoke { graph },
                 Command::Edit(edit) => control::Request::Edit(edit),
                 Command::Invite {
@@ -342,9 +432,10 @@ fn owner_worker(
                         }
                     }
                 },
-                Command::Reconnect => return Err("select this graph again".into()),
+                Command::Reconnect | Command::Stop => return Err("select this graph again".into()),
             };
             let reply = owner_call(client, session, request, observed).await?;
+            browser = reply.browser;
             if let Some(folder) = export {
                 if folder.as_os_str().is_empty() {
                     return Err("Choose an invitation folder".into());
@@ -357,7 +448,7 @@ fn owner_worker(
                 network::write_json(&folder.join("contact.json"), &reply.contact)?;
                 network::write_json(&folder.join("invitation.json"), invitation)?;
             }
-            Ok::<_, String>(reply.data)
+            Ok::<_, String>((reply.data, None))
         };
         let result = runtime.block_on(async {
             tokio::time::timeout(OWNER_DEADLINE, operation)
@@ -367,8 +458,12 @@ fn owner_worker(
                 )
         });
         let update = match result {
-            Ok(data) => Update {
+            Ok((data, reading)) => Update {
+                offline_scope: None,
+                browser,
+                reading,
                 acknowledged,
+                authorized,
                 data: Some(data),
                 status: "Saved · owner acknowledged".into(),
                 connection: vec![],
@@ -378,170 +473,25 @@ fn owner_worker(
                 Update {
                     acknowledged,
                     data: None,
+                    reading: None,
+                    offline_scope: None,
+                    browser: None,
+                    authorized: None,
                     status: format!("Refused: {}", name_djinn_first(reason)),
                     connection: vec![],
                 }
             },
         };
+        current = update.data.as_ref().map(|d| d.graph);
+        if refresh && previous == update.data {
+            continue;
+        }
+        previous = update.data.clone();
         if !send(update) {
             break;
         }
     }
 }
-fn guest_worker(
-    runtime: &tokio::runtime::Runtime,
-    visit: super::guest::Visit,
-    data_root: PathBuf,
-    rx: mpsc::Receiver<(u64, Command)>,
-    send: impl Fn(Update) -> bool,
-) {
-    let mut identity = None;
-    let mut guest = None;
-    let mut reconnect = true;
-    let mut last = None;
-    let mut acknowledged = 0;
-    let mut status = "Connecting to invited graph".to_string();
-    loop {
-        if reconnect {
-            reconnect = false;
-            let connected = (|| {
-                let binding = connect_identity(&data_root)?;
-                let invitation = network::read_json(&visit.invitation)?;
-                let contact = network::read_json(&visit.contact)?;
-                let carrier = network::Guest::connect(runtime, &binding, invitation, contact)?;
-                Ok::<_, String>((binding, carrier))
-            })();
-            match connected {
-                Ok((binding, carrier)) => {
-                    identity = Some(binding);
-                    guest = Some(carrier);
-                    status = "Connected to invited graph".into();
-                },
-                Err(error) => {
-                    identity = None;
-                    guest = None;
-                    status = format!("Unavailable: {}", guest_reason(error));
-                },
-            }
-        }
-        let command = match rx.recv_timeout(Duration::from_millis(200)) {
-            Ok((sequence, c)) => {
-                acknowledged = sequence;
-                Some(c)
-            },
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(_) => None,
-        };
-        if identity.as_ref().is_some_and(CustodyIdentity::is_locked) {
-            identity = None;
-            guest = None;
-            status = "Identity locked".into();
-        }
-        let outcome = match (&mut guest, command) {
-            (_, Some(Command::Reconnect)) => {
-                guest = None;
-                identity = None;
-                reconnect = true;
-                continue;
-            },
-            (Some(g), Some(Command::Edit(edit))) => g.edit(edit).map(|_| {
-                status = "Saved · owner acknowledged".into();
-            }),
-            (Some(g), _) => g.poll(),
-            _ => Ok(()),
-        };
-        if let Err(e) = outcome {
-            status = if guest.as_ref().is_some_and(|g| g.data.is_some()) {
-                format!("Save refused: {e}")
-            } else {
-                format!("Unavailable: {}", guest_reason(e))
-            };
-        }
-        let update = Update {
-            acknowledged,
-            data: guest.as_ref().and_then(|g| g.data.clone()),
-            status: status.clone(),
-            connection: guest
-                .as_ref()
-                .map(|g| match g.peer_paths() {
-                    Ok(paths) => paths
-                        .into_iter()
-                        .map(|path| {
-                            format!(
-                                "{} {}",
-                                if path.active { "active" } else { "available" },
-                                path.addr
-                            )
-                        })
-                        .collect(),
-                    Err(error) => vec![format!("unavailable: {error}")],
-                })
-                .unwrap_or_default(),
-        };
-        let encoded = serde_json::to_string(&update).unwrap();
-        if last.as_ref() != Some(&encoded) {
-            last = Some(encoded);
-            if !send(update) {
-                break;
-            }
-        }
-    }
-}
-pub(crate) fn guest_reading(data: &Data) -> (MereViewModel, HashMap<String, PortableCardV1>) {
-    let model = MereViewModel {
-        title: "Invited graph".into(),
-        status: ViewStatus::Ready,
-        graph: mere_view::GraphModel {
-            nodes: data
-                .nodes
-                .iter()
-                .map(|n| mere_view::NodeEntry {
-                    key: n.id.to_string(),
-                    label: if n.title.is_empty() {
-                        n.address.clone()
-                    } else {
-                        n.title.clone()
-                    },
-                    state: mere_view::NodeState::Available,
-                })
-                .collect(),
-            relations: data
-                .relations
-                .iter()
-                .enumerate()
-                .map(|(i, r)| mere_view::RelationEntry {
-                    key: format!("{}>{}:{}:{i}", r.from, r.to, r.kind),
-                    from: r.from.to_string(),
-                    to: r.to.to_string(),
-                    provenance: mere_view::Provenance::Other(
-                        r.kind
-                            .rsplit('#')
-                            .next()
-                            .unwrap_or(&r.kind)
-                            .replace('.', " "),
-                    ),
-                })
-                .collect(),
-        },
-        ..Default::default()
-    };
-    let cards = data
-        .nodes
-        .iter()
-        .map(|n| {
-            (
-                n.id.to_string(),
-                PortableCardV1 {
-                    title: n.title.clone(),
-                    values: vec![chirograph::CardValueV1 {
-                        label: "Address".into(),
-                        value: n.address.clone(),
-                    }],
-                    badges: vec![],
-                    media: vec![],
-                },
-            )
-        })
-        .collect();
-    (model, cards)
-}
+mod visitor;
+pub(crate) use documents::guest_reading;
+use visitor::guest_worker;

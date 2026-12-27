@@ -49,7 +49,8 @@ pub(super) fn project_app_capturing(
                 .unwrap_or(0);
             let mut root = Node::new(Role::Group);
             root.set_label(format!("graph canvas, {count} nodes"));
-            let subtrees = docs.take().unwrap_or_default();
+            let mut subtrees = docs.take().unwrap_or_default();
+            subtrees.extend(app.graph_views.parts.trees(id));
             Some(stitch("turnstone/canvas", root, subtrees))
         },
         PaneContent::Registered(kind) if kind.as_str() == crate::panes::kind::FROZEN_PROJECTION => {
