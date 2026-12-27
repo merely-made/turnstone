@@ -36,8 +36,9 @@ impl Cursor {
         previous: Option<&Self>,
         advance: bool,
     ) -> Result<(Self, String), String> {
-        let previous =
-            previous.filter(|c| c.selected == selected && index.entry(c.anchor, graph).is_some());
+        let previous = previous.filter(|c| {
+            advance && c.selected == selected && index.entry(c.anchor, graph).is_some()
+        });
         let anchor = previous.map_or(selected, |c| c.anchor);
         let entry = index
             .entry(anchor, graph)
@@ -81,6 +82,16 @@ impl Cursor {
         }
         let (mut g, mut n) = previous
             .and_then(|c| {
+                // A newly expanded clip points to its own member, not yet
+                // to a set. Start cycling immediately after that member.
+                if c.group.is_none() {
+                    return groups.iter().enumerate().find_map(|(g, set)| {
+                        set.members
+                            .iter()
+                            .position(|m| m == &c.member)
+                            .map(|n| (g, n + 1))
+                    });
+                }
                 let g = groups.iter().position(|s| Some(s.id) == c.group)?;
                 (groups[g].members.get(c.position) == Some(&c.member))
                     .then_some((g, c.position + usize::from(advance)))
@@ -255,6 +266,11 @@ impl Shell {
         id: Uuid,
         advance: bool,
     ) -> Result<(), String> {
+        if !advance {
+            let selected = clip(&self.member_address(graph, id)?)?;
+            return self.reopen_part_clip(pane, graph, id, selected, None);
+        }
+        let focus = self.app.graph_pane_focused_member(pane);
         let id = self.focused_part_clip(pane, graph, id);
         let selected = clip(&self.member_address(graph, id)?)?;
         let runtime = self
@@ -273,6 +289,9 @@ impl Shell {
             if shell.app.graph_for_pane(pane) != Some(graph)
                 || shell.app.graph_runtimes.get(graph).map(|g| g.instance) != Some(runtime)
             {
+                return;
+            }
+            if shell.app.graph_pane_focused_member(pane) != focus {
                 return;
             }
             let outcome = (|| -> Result<String, String> {
@@ -298,58 +317,19 @@ impl Shell {
                     shell.part_work.set_cursor.insert(pane, cursor);
                     return Ok(format!("{label} · retained clip not on this Map"));
                 };
-                let target = index
-                    .show_in_source(cursor.member.id, &cursor.member.name)
-                    .cloned()
-                    .ok_or("Member source is unavailable")?;
                 cursor.selected = cursor.member.id;
-                shell.part_work.set_cursor.insert(pane, cursor);
-                shell.app.graph_pane_select_member(pane, node);
-                let target = return_target(target);
-                let outcome = shell
-                    .reveal_clip_target(pane, graph, &target)
-                    .unwrap_or_else(|err| err);
-                Ok(format!("{label} · {} · {outcome}", target.part))
+                shell.open_retained_member(
+                    pane,
+                    graph,
+                    node,
+                    cursor.member.id,
+                    reopened::Destination::Member(cursor, label),
+                )?;
+                Ok("Reading retained member…".into())
             })();
             shell.part_status(pane, outcome.unwrap_or_else(|e| e));
         });
         Ok(())
-    }
-
-    fn reveal_clip_target(
-        &mut self,
-        pane: PaneId,
-        graph: GraphId,
-        target: &Target,
-    ) -> Result<String, String> {
-        let source = self
-            .app
-            .graph_runtimes
-            .get(graph)
-            .and_then(|g| g.canvas.graph().get_node_by_url(&target.edition.resource))
-            .map(|(_, n)| n.id)
-            .ok_or("Source not on this Map · retained clip selected")?;
-        if let Some(ClipRequest::Read(id)) = retained_clip::request(&target.edition.resource)? {
-            self.reopen_part_clip(pane, graph, source, id, Some(target.clone()))?;
-            return Ok("Opening source clip".into());
-        }
-        let reading =
-            self.document_reading(graph, source, target.edition.representation == "observed")?;
-        if !reading.contains(target) {
-            return Err("Exact source edition unavailable · retained clip selected".into());
-        }
-        self.app
-            .graph_views
-            .parts
-            .get(pane)
-            .install(source, reading)?;
-        self.restore_part_arrangement(pane, graph, source)?;
-        self.app
-            .graph_views
-            .parts
-            .get(pane)
-            .reveal(source, target)?;
-        Ok("Source part shown".into())
     }
 }
 

@@ -216,9 +216,11 @@ impl Shell {
                     Ok("Kept privately · preparing preview".into())
                 } else {
                     Ok(format!(
-                        "{} selections kept in {} clips · see Source for references",
+                        "Kept {} selection{} in {} clip{} · Source shows references",
                         targets.len(),
-                        clips.len()
+                        if targets.len() == 1 { "" } else { "s" },
+                        clips.len(),
+                        if clips.len() == 1 { "" } else { "s" }
                     ))
                 }
             })();
