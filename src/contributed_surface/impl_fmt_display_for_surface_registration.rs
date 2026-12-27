@@ -18,10 +18,10 @@ impl fmt::Display for SurfaceRegistrationError {
                 schema,
             } => write!(
                 f,
-                "surface '{}' declares accepted source {:?} but admits schema '{}'",
+                "surface '{}' declares accepted source {:?} but admits schema {:?}",
                 surface_id.as_str(),
                 declared,
-                schema.as_str()
+                schema.as_ref().map(SourceSchemaId::as_str)
             ),
         }
     }

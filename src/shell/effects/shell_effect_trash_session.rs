@@ -2,6 +2,15 @@ use super::*;
 
 impl Shell {
     pub(super) fn effect_trash_session(&mut self, effect: Effect) {
+        #[cfg(feature = "audio")]
+        {
+            if !self.can_close_recorders(|_, _| true) {
+                return;
+            }
+            self.renderers
+                .contributed
+                .drop_kind(&crate::panes::PaneKindId::new(crate::panes::kind::HOCKET));
+        }
         match effect {
             Effect::TrashSession { closing, next } => {
                 self.withdraw_all_user_agent_requests("session-closed");

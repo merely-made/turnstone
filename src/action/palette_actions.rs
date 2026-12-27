@@ -72,6 +72,14 @@ pub fn palette_actions() -> Vec<(String, Action)> {
         ("Ask saved sources", Action::OpenAnswers),
         ("New research note", Action::NewResearchNote),
         ("Open research note", Action::OpenResearchNote),
+        #[cfg(feature = "audio")]
+        (
+            "Open Hocket",
+            Action::SummonContributedPane {
+                kind: PaneKindId::new(crate::panes::kind::HOCKET),
+                source: crate::panes::PaneSource::Fixed(crate::panes::SourceRef::Application),
+            },
+        ),
         (
             "Open Personae",
             Action::SummonContributedPane {

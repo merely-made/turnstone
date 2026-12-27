@@ -13,6 +13,7 @@ impl fmt::Display for SurfaceAdmissionError {
                 pane_kind.as_str(),
                 source_schema.as_ref().map(SourceSchemaId::as_str)
             ),
+            Self::ApplicationSourceRequired => write!(f, "surface requires the application source"),
             Self::InvalidSource { expected, actual } => write!(
                 f,
                 "surface source schema {:?} does not match expected {:?}",

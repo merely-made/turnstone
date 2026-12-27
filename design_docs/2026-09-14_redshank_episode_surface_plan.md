@@ -1,5 +1,11 @@
 # Redshank episode surface: Turnstone as the port's second host
 
+## Shared output, 2026-12-27
+
+The [Hocket integration](2026-12-27_hocket_audio_plan.md) moves the output
+stream to Turnstone. Redshank still owns the episode model and decoder.
+Its host mounts the player on first media demand.
+
 ## Embedded text-note retention, 2026-10-20
 
 The [receiver continuation](archive_docs/2026-11-02/2026-10-11_retained_clip_receiver_plan.md) now

@@ -13,9 +13,10 @@ and platform being shipped, omitting dev/build edges and unrelated workspace roo
 """
 
 ROOT = Path(__file__).resolve().parent.parent
+AUDIO_MOUNTS = {"audio-runtime", "hocket-app", "hocket-engine", "hocket-host"}
 OPTIONAL = {
     "sky": {"turquet"},
-    "audio": {"firewheel", "cpal"},
+    "audio": AUDIO_MOUNTS | {"firewheel", "cpal"},
     "authoring": {"knot-editor"},
     "inference": {"distillery"},
     "servo": {"servo", "graft-engine", "grafting-servo"},
@@ -26,7 +27,7 @@ OPTIONAL = {
     "lua": {"genet-didge"},
 }
 REQUIRED = {
-    "audio": {"firewheel", "redshank-playback/native"},
+    "audio": AUDIO_MOUNTS | {"firewheel", "redshank-playback/native"},
     "authoring": {"knot-editor"},
     "peers": {"mere-transport", "graphshell-host/native"},
     "inference": {"distillery"},

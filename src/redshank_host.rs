@@ -43,6 +43,10 @@ pub struct HostOutcome {
 pub struct RedshankHost {
     model: RedshankModel,
     store: Option<JsonDirectoryStore>,
+    #[cfg(feature = "audio")]
+    pub(crate) graph: crate::audio::OutputGraph,
+    #[cfg(feature = "audio")]
+    mount: std::cell::OnceCell<redshank_playback::PlaybackMount>,
     runtime: OnceLock<PlaybackRuntime>,
     playback_wake: Option<armillary::Wake>,
     retained_voice: Arc<std::sync::Mutex<Option<(String, Vec<u8>)>>>,

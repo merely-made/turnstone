@@ -15,6 +15,8 @@ impl ApplicationHandler for Shell {
         }
         self.drain_surface_web_events();
         let now = std::time::Instant::now();
+        #[cfg(feature = "audio")]
+        self.service_audio(now);
         self.poll_engine_pack(now);
         let document_due = self.document_clock.poll_due(now);
         if document_due {
@@ -24,8 +26,14 @@ impl ApplicationHandler for Shell {
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
             || self.native_frames.active();
+        #[cfg(feature = "audio")]
+        let active = active || self.audio.has_recorder();
         let surface_due = self.surface_poll_clock.poll_due(active, now);
         if surface_due {
+            #[cfg(feature = "audio")]
+            if self.audio.has_recorder() {
+                self.poll_recorders();
+            }
             let dirty = self.poll_hosted_frames();
             if (self.shared_scenario.is_some()
                 || dirty.contains(&0)
@@ -94,6 +102,8 @@ impl ApplicationHandler for Shell {
         let active = self.content_sessions.surface_count() > 0
             || self.shared_scenario.is_some()
             || self.native_frames.active();
+        #[cfg(feature = "audio")]
+        let active = active || self.audio.has_recorder();
         let now = std::time::Instant::now();
         let deadline = self
             .surface_poll_clock
@@ -103,6 +113,11 @@ impl ApplicationHandler for Shell {
             .chain(std::iter::once(self.engine_pack_poll))
             .min()
             .unwrap_or_else(|| now + std::time::Duration::from_secs(60));
+        #[cfg(feature = "audio")]
+        let deadline = self
+            .audio
+            .deadline(now)
+            .map_or(deadline, |due| due.min(deadline));
         let editor_idle = self.service_theme_editor(event_loop).sooner(alembic_idle);
         self.pump_shared_sessions();
         self.pump_communities();
@@ -345,6 +360,10 @@ impl ApplicationHandler for Shell {
             },
             WindowEvent::CloseRequested => {
                 self.cancel_content_pointer();
+                #[cfg(feature = "audio")]
+                if !self.can_close_recorders(|_, _| true) {
+                    return;
+                }
                 if self.request_close_with_alembic_workshop() {
                     return;
                 }

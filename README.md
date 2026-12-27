@@ -58,13 +58,21 @@ browser engines):
 
 | Engine feature | Adds | Service feature | Admits on first demand |
 | --- | --- | --- | --- |
-| `scripted-webgl` | Genet JS (Bole or Vano) + WebGL | `audio` | Redshank native media and voice backend |
+| `scripted-webgl` | Genet JS (Bole or Vano) + WebGL | `audio` | Redshank playback and the Hocket recorder on one output |
 | `weld` | Off-screen CEF / Chromium (`CEF_PATH`) | `authoring` | Knot local/resident document engine |
 | `scry` | System webview (WebView2 on Windows) | `peers` | Places and private document sharing (`+ authoring`) |
 | `servo` | Upstream Servo via Graft (`scripts/build_servo_windows.py`) | `inference` | Resident answer client and Distillery surface |
 | `nomadnet` | NomadNet over Reticulum via Retinue | `workshop` | Athanor workshop surface and worker |
 | `wasm` | Wasmtime participant host | `sky` | Analytical Sky pane (`cleromancy-sky`) |
 | `lua` | Didgeridoo Lua control scripts | `diagnostics`, `endpoint-process` | Device-receipt pane; subprocess endpoint adapter |
+
+With `--features audio`, choose **Open Hocket** from the command palette.
+Open a `.hock` project, or arm a track, choose **Basic drums** and click
+**Add drum loop to armed track**. Start a Redshank episode alongside it.
+Turnstone shares the output and keeps the two transports independent.
+Save the project to a file to keep your changes. The workspace remembers
+the pane. If Hocket asks you to save or discard changes, make your choice
+and close the pane again. Microphone recording is unavailable in this host.
 
 Run local source-size and dependency boundary checks with
 `python scripts/check_boundaries.py` and `prek run --all-files`.

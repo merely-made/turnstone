@@ -4,6 +4,8 @@ mod alembic_workshop;
 #[path = "../disabled/alembic_workshop.rs"]
 mod alembic_workshop;
 mod appearance_editor;
+#[cfg(feature = "audio")]
+mod audio;
 mod appearance_receipt;
 mod builtin_surfaces;
 mod citation_event_history;

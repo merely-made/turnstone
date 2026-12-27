@@ -15,11 +15,11 @@ impl SurfaceProviderRegistry {
             },
             SurfaceSourceShape::None => None,
         };
-        if declared.as_deref() != Some(provider.source_schema().as_str()) {
+        if declared.as_deref() != provider.source_schema().map(SourceSchemaId::as_str) {
             return Err(SurfaceRegistrationError::SourceShapeMismatch {
                 surface_id: provider.descriptor().surface_id.clone(),
                 declared,
-                schema: provider.source_schema().clone(),
+                schema: provider.source_schema().cloned(),
             });
         }
         if self.providers.iter().any(|existing| {
@@ -92,8 +92,11 @@ impl SurfaceProviderRegistry {
                 source_schema: source_schema(source).cloned(),
             })?;
         if !source_matches(provider.source_schema(), source) {
+            let Some(schema) = provider.source_schema() else {
+                return Err(SurfaceAdmissionError::ApplicationSourceRequired);
+            };
             return Err(SurfaceAdmissionError::InvalidSource {
-                expected: provider.source_schema().clone(),
+                expected: schema.clone(),
                 actual: source_schema(source).cloned(),
             });
         }

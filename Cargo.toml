@@ -195,6 +195,10 @@ tempfile = "3"
 hound = "3.5"
 symphonia = { version = "0.6", default-features = false, features = ["aac", "isomp4", "mp3"] }
 
+audio-runtime = { git = "https://github.com/merely-made/woodshed.git", branch = "main", optional = true }
+hocket-app = { git = "https://github.com/merely-made/woodshed.git", branch = "main", optional = true }
+hocket-engine = { git = "https://github.com/merely-made/woodshed.git", branch = "main", optional = true }
+hocket-host = { git = "https://github.com/merely-made/woodshed.git", branch = "main", optional = true }
 redshank-surfaces = { git = "https://github.com/merely-made/woodshed.git", branch = "main" }
 redshank-model = { git = "https://github.com/merely-made/woodshed.git", branch = "main" }
 redshank-playback = { git = "https://github.com/merely-made/woodshed.git", branch = "main", default-features = false }
@@ -252,7 +256,7 @@ workshop = ["athanor/workshop-worker", "athanor/workshop-destination", "athanor/
 sky = ["dep:cleromancy-sky"]
 diagnostics = []
 full-services = ["sky", "endpoint-process", "audio", "authoring", "peers", "inference", "workshop", "diagnostics"]
-audio = ["redshank-playback/native"]
+audio = ["redshank-playback/native", "dep:audio-runtime", "dep:hocket-app", "dep:hocket-engine", "dep:hocket-host"]
 nomadnet = ["dep:retinue"]
 wasm = ["dep:app-host"]
 lua = ["dep:script-engine-api", "dep:genet-didge"]

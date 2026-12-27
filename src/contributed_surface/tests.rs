@@ -49,8 +49,8 @@ impl SurfaceProvider for FakeProvider {
         &self.pane
     }
 
-    fn source_schema(&self) -> &SourceSchemaId {
-        &self.schema
+    fn source_schema(&self) -> Option<&SourceSchemaId> {
+        Some(&self.schema)
     }
 
     fn descriptor(&self) -> &SurfaceDescriptor {

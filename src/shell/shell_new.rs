@@ -341,6 +341,9 @@ impl Shell {
                 blocking_fetch,
             );
         }
+        #[cfg(feature = "audio")]
+        let audio =
+            crate::audio::Audio::install(&app.redshank, &mut surface_providers, actor_wake.clone());
         let redshank_proxy = proxy.clone();
         app.redshank.set_wake(Arc::new(move || {
             let _ = redshank_proxy.send_event(crate::shell::ShellEvent::ActorWake);
@@ -557,6 +560,8 @@ impl Shell {
             titlebar_clicks: HashMap::new(),
             system_watch: None,
             surface_providers,
+            #[cfg(feature = "audio")]
+            audio,
             redshank_docks,
             hovered_pane: None,
             chrome: crate::chrome_view::ChromeSurfaces::for_project(project),

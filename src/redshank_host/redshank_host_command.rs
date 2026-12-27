@@ -32,7 +32,7 @@ impl RedshankHost {
                 HostOutcome::default()
             },
             CompactCommand::Play => {
-                if self.selected.as_ref() != Some(item) {
+                if self.selected.as_ref() != Some(item) || self.runtime().is_none() {
                     self.select(item);
                 }
                 if self.snapshot().state == PlaybackState::Ended {

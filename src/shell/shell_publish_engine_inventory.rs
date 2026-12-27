@@ -371,6 +371,12 @@ impl Shell {
             } => Some(crate::panes::PaneId(id.0)),
             _ => None,
         };
+        #[cfg(feature = "audio")]
+        if let Some(target) = closing
+            && !self.can_close_recorders(|id, _| id == target)
+        {
+            return None;
+        }
         let (effects, outcome) = match invocation {
             Some(invocation) => self.app.invoke_command(&invocation),
             None => (self.app.update(action), None),

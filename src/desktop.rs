@@ -214,3 +214,8 @@ pub mod woodshed_client;
 mod workbench_pane;
 mod workbench_tiling;
 mod zoom_dial;
+
+#[cfg(feature = "audio")]
+mod audio;
+#[cfg(feature = "audio")]
+mod hocket;

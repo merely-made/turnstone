@@ -61,8 +61,8 @@ impl SurfaceProvider for PersonaeProvider {
     fn pane_kind(&self) -> &PaneKindId {
         &self.kind
     }
-    fn source_schema(&self) -> &SourceSchemaId {
-        &self.source_schema
+    fn source_schema(&self) -> Option<&SourceSchemaId> {
+        Some(&self.source_schema)
     }
     fn descriptor(&self) -> &SurfaceDescriptor {
         &self.descriptor

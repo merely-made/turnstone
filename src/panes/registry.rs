@@ -433,6 +433,18 @@ pub static BUILTIN_PANES: &[PaneDefinition] = &[
         Some(|| PaneContent::Registered(PaneKindId::new(kind::FROZEN_PROJECTION)))
     ),
     pane!(
+        kind::HOCKET,
+        "Hocket",
+        PaneSourceShape::fixed(&[FixedSourceKind::Application]),
+        PaneMultiplicity::PerSpaceAndSource,
+        capabilities(false, false, NONE),
+        "turnstone.hocket.config",
+        "turnstone.hocket.view",
+        PaneRenderer::Contributed,
+        None,
+        None
+    ),
+    pane!(
         kind::personae::PANE_KIND,
         kind::personae::LABEL,
         PaneSourceShape::fixed(&[FixedSourceKind::External(kind::personae::SOURCE_SCHEMA)]),

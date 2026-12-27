@@ -209,6 +209,8 @@ pub struct Shell {
     pub(super) titlebar_clicks: HashMap<usize, cambium_genet_winit_host::ClickCadence>,
     pub(super) system_watch: Option<cambium_winit::preferences::Watch>,
     pub(super) surface_providers: crate::contributed_surface::SurfaceProviderRegistry,
+    #[cfg(feature = "audio")]
+    pub(super) audio: crate::audio::Audio,
     pub(super) redshank_docks: crate::redshank_episode_surface::RedshankDocks,
     pub(super) hovered_pane: Option<crate::panes::PaneId>,
     pub(super) chrome: crate::chrome_view::ChromeSurfaces,

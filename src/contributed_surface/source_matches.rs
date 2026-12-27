@@ -1,5 +1,8 @@
 use super::*;
 
-pub(super) fn source_matches(expected: &SourceSchemaId, source: &PaneSource) -> bool {
-    source_schema(source).is_some_and(|actual| actual == expected)
+pub(super) fn source_matches(expected: Option<&SourceSchemaId>, source: &PaneSource) -> bool {
+    match expected {
+        Some(schema) => source_schema(source) == Some(schema),
+        None => matches!(source, PaneSource::Fixed(SourceRef::Application)),
+    }
 }

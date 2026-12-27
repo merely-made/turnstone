@@ -18,6 +18,9 @@ impl RedshankHost {
             Some(_) if !cfg!(feature = "audio") => {
                 TransportState::Unavailable("Audio is not included in this build".into())
             },
+            Some(_) if self.selected.as_ref() == Some(item) && self.runtime().is_none() => {
+                TransportState::Unavailable("Audio output unavailable. Retry playback.".into())
+            },
             Some(_) if !matched => TransportState::Buffering,
             Some(_) => match &snapshot.state {
                 PlaybackState::Empty | PlaybackState::Loading => TransportState::Buffering,

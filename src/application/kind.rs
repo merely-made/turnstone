@@ -13,6 +13,7 @@ pub const PUBLISHING: &str = "turnstone.publishing";
 pub const SHARED_KNOT: &str = "turnstone.shared-knot";
 pub const DEVICE_RECEIPTS: &str = "turnstone.device-receipts";
 pub const FROZEN_PROJECTION: &str = "turnstone.frozen-projection";
+pub const HOCKET: &str = "turnstone.hocket";
 pub const SETTINGS: &str = "turnstone.settings";
 pub const ARRANGE: &str = "turnstone.arrange";
 pub const TRANSCRIPT: &str = "turnstone.transcript";

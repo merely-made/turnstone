@@ -30,6 +30,7 @@ pub enum SurfaceAdmissionError {
         pane_kind: PaneKindId,
         source_schema: Option<SourceSchemaId>,
     },
+    ApplicationSourceRequired,
     InvalidSource {
         expected: SourceSchemaId,
         actual: Option<SourceSchemaId>,
@@ -50,14 +51,15 @@ pub enum SurfaceRegistrationError {
     SourceShapeMismatch {
         surface_id: SurfaceId,
         declared: Option<String>,
-        schema: SourceSchemaId,
+        schema: Option<SourceSchemaId>,
     },
 }
 
 pub trait SurfaceProvider {
     fn pane_kind(&self) -> &PaneKindId;
 
-    fn source_schema(&self) -> &SourceSchemaId;
+    /// A source-free surface accepts only the fixed application source.
+    fn source_schema(&self) -> Option<&SourceSchemaId>;
 
     fn descriptor(&self) -> &SurfaceDescriptor;
 

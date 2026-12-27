@@ -5,6 +5,10 @@ impl Default for RedshankHost {
         Self {
             model: RedshankModel::default(),
             store: None,
+            #[cfg(feature = "audio")]
+            graph: Default::default(),
+            #[cfg(feature = "audio")]
+            mount: Default::default(),
             runtime: OnceLock::new(),
             playback_wake: None,
             retained_voice: Arc::default(),

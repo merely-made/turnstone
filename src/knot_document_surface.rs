@@ -86,8 +86,8 @@ impl SurfaceProvider for KnotDocumentProvider {
         &self.pane_kind
     }
 
-    fn source_schema(&self) -> &SourceSchemaId {
-        &self.source_schema
+    fn source_schema(&self) -> Option<&SourceSchemaId> {
+        Some(&self.source_schema)
     }
 
     fn descriptor(&self) -> &SurfaceDescriptor {

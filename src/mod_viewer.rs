@@ -325,8 +325,8 @@ impl SurfaceProvider for ModViewerProvider {
     fn pane_kind(&self) -> &PaneKindId {
         &self.kind
     }
-    fn source_schema(&self) -> &SourceSchemaId {
-        &self.schema
+    fn source_schema(&self) -> Option<&SourceSchemaId> {
+        Some(&self.schema)
     }
     fn descriptor(&self) -> &SurfaceDescriptor {
         &self.descriptor

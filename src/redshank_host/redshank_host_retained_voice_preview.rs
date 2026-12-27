@@ -65,6 +65,8 @@ impl RedshankHost {
 
     pub(crate) fn suspended(&self) -> Self {
         Self {
+            #[cfg(feature = "audio")]
+            graph: self.graph.clone(),
             output: self.output,
             playback_wake: self.playback_wake.clone(),
             fetch: self.fetch.clone(),
@@ -74,6 +76,10 @@ impl RedshankHost {
 
     pub fn reopen(&self, session_dir: &Path) -> Self {
         let mut host = Self::open_with(session_dir, self.output, self.fetch.clone());
+        #[cfg(feature = "audio")]
+        {
+            host.graph = self.graph.clone();
+        }
         host.playback_wake = self.playback_wake.clone();
         host
     }

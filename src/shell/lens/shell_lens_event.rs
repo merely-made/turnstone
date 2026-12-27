@@ -100,6 +100,10 @@ impl Shell {
             },
             WindowEvent::CloseRequested => {
                 let ordinal = lens.ordinal;
+                #[cfg(feature = "audio")]
+                if !self.can_close_recorders(|_, slot| slot == ordinal + 1) {
+                    return;
+                }
                 self.bind_lens_capture();
                 if self.pending_lens_capture_window == Some(id) {
                     let generation = self

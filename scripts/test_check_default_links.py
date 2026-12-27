@@ -72,7 +72,7 @@ class CompositionTests(unittest.TestCase):
         self.assertTrue(check_coop_features(parse_tree(rows), {"peers", "unrelated"}))
 
     def test_optional_implementations_still_require_a_selection(self):
-        for package in ["firewheel", "knot-editor", "distillery", "servo", "welding",
+        for package in ["firewheel", "hocket-app", "hocket-host", "hocket-engine", "audio-runtime", "knot-editor", "distillery", "servo", "welding",
                         "scrying", "retinue", "app-host", "wasmtime", "mere-transport"]:
             with self.subTest(package=package):
                 self.assertTrue(check(f"1{package} v1.0 []\n"))
@@ -82,6 +82,8 @@ class CompositionTests(unittest.TestCase):
 
     def test_selected_host_must_reach_its_supplier(self):
         self.assertTrue(check(features="audio"))
+        only_player = "1redshank-playback v1.0 [native]\n2firewheel v1.0 []\n"
+        self.assertIn("audio must admit hocket-engine", check(only_player, features="audio"))
         self.assertTrue(check(features="workshop", extra="1mere-athanor v1.0 []\n"))
         self.assertTrue(check(features="wasm"))
         self.assertEqual(check("1app-host v1.0 []\n2wasmtime v51.0 [] (*)\n"
@@ -90,6 +92,7 @@ class CompositionTests(unittest.TestCase):
     def test_enabled_peer_service_and_unrelated_peer_dependency(self):
         extra = ("1knot-editor v1.0 []\n2iroh v1.0 [] (*)\n1mere-transport v1.0 [] (*)\n"
                  "1redshank-playback v1.0 [native]\n2firewheel v1.0 []\n"
+                 "1hocket-app v0.1 []\n1hocket-engine v0.1 []\n1hocket-host v0.1 []\n1audio-runtime v0.1 []\n"
                  "1mere-athanor v1.0 [workshop-native,workshop-worker]\n")
         selected = "audio,authoring,peers,workshop"
         self.assertEqual(check(extra, selected), [])

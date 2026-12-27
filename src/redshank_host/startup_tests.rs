@@ -47,6 +47,7 @@ fn first_media_demand_starts_one_runtime_and_keeps_the_wake() {
     let directory = tempfile::tempdir().unwrap();
     let fetch = Arc::new(fetch::NetFetch::new(&fetch::Stores::in_memory()).unwrap());
     let mut host = RedshankHost::open(directory.path(), Output::Device, fetch);
+    host.graph = crate::audio::OutputGraph::offline();
     let wakes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let seen = wakes.clone();
     host.set_wake(Arc::new(move || {
@@ -74,6 +75,7 @@ fn volume_chosen_before_first_use_survives_reopen_and_reaches_the_backend() {
     let directory = tempfile::tempdir().unwrap();
     let fetch = Arc::new(fetch::NetFetch::new(&fetch::Stores::in_memory()).unwrap());
     let mut configured = RedshankHost::open(directory.path(), Output::Device, fetch);
+    configured.graph = crate::audio::OutputGraph::offline();
     configured.command(
         &ItemId("not-loaded".into()),
         CompactCommand::SetVolume(37),
@@ -123,4 +125,25 @@ fn unconfigured_output_is_unavailable_and_never_starts_a_worker() {
         "a missing backend must not appear to buffer forever"
     );
     assert!(host.runtime().is_none());
+}
+
+#[cfg(feature = "audio")]
+#[test]
+fn first_play_mounts_once_on_turnstones_output_and_reopen_releases_the_writer() {
+    let directory = tempfile::tempdir().unwrap();
+    let fetch = Arc::new(fetch::NetFetch::new(&fetch::Stores::in_memory()).unwrap());
+    let graph = crate::audio::OutputGraph::offline();
+    let mut host = RedshankHost::open(directory.path(), Output::Device, fetch);
+    host.graph = graph.clone();
+    let output = graph.open().unwrap();
+    assert!(output.mount_labels().is_empty());
+    host.play_retained_voice_bytes("bad-audio", vec![0; 16])
+        .unwrap();
+    assert!(host.ensure_runtime().is_some());
+    assert_eq!(output.mount_labels().len(), 1);
+    host = host.reopen(directory.path());
+    assert!(output.mount_labels().is_empty());
+    host.play_retained_voice_bytes("second", vec![0; 16])
+        .unwrap();
+    assert_eq!(output.mount_labels().len(), 1);
 }

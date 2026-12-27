@@ -7,7 +7,7 @@ fn source_schema_is_only_external_schema() {
         source_schema(&source).map(SourceSchemaId::as_str),
         Some("fake.v1")
     );
-    assert!(!source_matches(&SourceSchemaId::new("other"), &source));
+    assert!(!source_matches(Some(&SourceSchemaId::new("other")), &source));
 }
 
 #[test]
@@ -470,4 +470,16 @@ fn review_input_small_motion_clicks_but_recognized_drag_and_cancel_do_not() {
         root_text(&pane.session().dom(), pane.session().root()).contains("count:2"),
         "drag movement does not become a click"
     );
+}
+
+#[test]
+fn a_source_free_descriptor_cannot_claim_an_external_schema() {
+    let mut lying = provider("fake", "fake.v1", "fake.surface");
+    lying.descriptor.accepted_source = SurfaceSourceShape::None;
+    let mut registry = SurfaceProviderRegistry::new();
+    assert!(matches!(
+        registry.register_provider(lying),
+        Err(SurfaceRegistrationError::SourceShapeMismatch { .. })
+    ));
+    assert!(registry.is_empty());
 }
