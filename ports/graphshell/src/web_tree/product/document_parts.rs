@@ -3,6 +3,7 @@ use crate::web_tree::document_parts::Pick;
 use eidetic::clip_profile::{ClipAnchorV1, ClipSourceV1, PortableClipV1};
 use gather::portable_clip::{CaptureContext, PartInput, retain_clip};
 use graphshell::product::ProductHost;
+mod notes;
 mod sets;
 
 const VIEW_SCHEMA: &str = "turnstone.document-arrangement/v1";
@@ -83,13 +84,7 @@ impl SavedProduct {
             .map_err(|e| e.to_string())?;
         view.references.remove(&member);
         let records = turnstone::document_parts::associations::list(app.host.graph(), member)?;
-        view.crossing.insert(
-            member,
-            records
-                .iter()
-                .filter_map(|a| Some((a.subject.clone(), a.object.clone()?)))
-                .collect(),
-        );
+        view.show_associations(member, &records);
         view.status = format!("{} associations · Reference only · saving", records.len());
         self.persist_operation();
         Ok(())
@@ -99,6 +94,7 @@ impl SavedProduct {
     pub(in crate::web_tree) fn keep_contribution(
         &mut self,
         approved: graphshell_client::remote::parts::Selection,
+        origin: turnstone::document_parts::associations::Origin,
     ) -> Result<Rc<RefCell<Option<Result<(), String>>>>, String> {
         self.view_only()?;
         if self.saving {
@@ -132,6 +128,11 @@ impl SavedProduct {
                     .host
                     .create_address(&address, "Retained contribution")
                     .map_err(|e| e.to_string())?;
+                let fields = origin.attach(app.host.graph(), member)?;
+                app.host
+                    .mutate_product_graph(|graph| graph.install_facets(fields))
+                    .map_err(|e| e.to_string())?
+                    .map_err(|e| e.to_string())?;
                 selected.set(Some(member));
                 persist_intake(&mut app, member, now_secs()).await
             }
@@ -151,6 +152,7 @@ impl SavedProduct {
             return Err("No selection or storage busy".into());
         }
         let limits = crate::web_tree::reading::clip_limits()?;
+        let expected = items.len();
         let mut groups: Vec<Vec<(usize, Pick)>> = vec![];
         for (i, item) in items.into_iter().enumerate() {
             if let Some(group) = groups
@@ -172,10 +174,8 @@ impl SavedProduct {
         let set = Uuid::new_v4();
         self.spawn_storage_task(async move {
             let result = async {
-                let mut saved = None;
-                use crate::web_tree::document_parts::sets::{Entry, Member, Set};
+                use crate::web_tree::document_parts::sets::{Attachment, resource_key};
                 let mut index = sets::load(&app)?;
-                let mut order = Vec::new();
                 for group in groups {
                     let source = group[0].1.0;
                     let edition = group[0].1.1.edition.clone();
@@ -192,15 +192,18 @@ impl SavedProduct {
                             selector: serde_json::to_value(&target).map_err(|e| e.to_string())?,
                             evidence: serde_json::json!({"member":name,"set":set,"selection":i}),
                         });
-                        if mime == "audio/wav" {
+                        let timed = matches!(mime, "audio/wav" | "video/webm");
+                        if timed {
                             let (duration, rate) =
-                                turnstone::document_parts::media::duration(&bytes)?;
+                                turnstone::document_parts::media::segment_duration(
+                                    &target, mime, &bytes,
+                                )?;
                             anchors
                                 .push(gather::portable_clip::segment_anchor(&name, duration, rate));
                         }
                         contents.push(PartInput {
                             name,
-                            role: if mime == "audio/wav" {
+                            role: if timed {
                                 "segment"
                             } else if mime == "image/png" {
                                 "crop"
@@ -221,7 +224,7 @@ impl SavedProduct {
                             entity: edition.resource.clone(),
                             revision: Some(edition.revision.clone()),
                         },
-                        capture_id: Uuid::new_v4().to_string(),
+                        capture_id: format!("{set}:{}", sequence[0]),
                         provenance: eidetic::ProvenanceRecord::self_imported("document selection"),
                         trust: eidetic::TrustEnvelope::self_asserted(),
                         captured_at: eidetic::Timestamp(now_secs() * 1000),
@@ -248,43 +251,32 @@ impl SavedProduct {
                         limits,
                     )
                     .await
-                    .map_err(|e| e.to_string())?;
-                    let address = mere_document_lanes::retained_clip::address(id);
-                    let member = app
-                        .host
-                        .create_linked_address(source, &address, "Document selection")
-                        .map_err(|e| e.to_string())?;
-                    index.entries.push(Entry {
-                        clip: member,
+                    .map_err(|e| {
+                        let failed = sequence
+                            .iter()
+                            .map(|n| (n + 1).to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        format!("Set incomplete · could not retain selection {failed}: {e}")
+                    })?;
+                    let key = resource_key(&edition.resource);
+                    index.pending.push(Attachment {
+                        request: set,
                         source,
-                        count: sequence.len(),
-                    });
-                    for (position, i) in sequence.into_iter().enumerate() {
-                        order.push((
-                            i,
-                            Member {
-                                clip: member,
-                                position,
-                            },
-                        ));
-                    }
-                    sets::write(&mut app, &index)?;
-                    selected.set(Some(member));
-                    saved = Some(persist_intake(&mut app, member, now_secs()).await?);
-                }
-                if order.len() > 1 {
-                    order.sort_by_key(|(i, _)| *i);
-                    index.sets.push(Set {
-                        id: set,
-                        members: order.into_iter().map(|(_, m)| m).collect(),
+                        resource: key,
+                        clip: mere_document_lanes::retained_clip::address(id),
+                        positions: sequence,
+                        expected,
+                        owner: resource_key(&app.host.selected_persona().persona),
                     });
                     sets::write(&mut app, &index)?;
-                    app.host
-                        .persist(now_secs())
-                        .await
-                        .map_err(|e| e.to_string())?;
+                    // The recovery entry is durable before graph attachment.
+                    // A failed link never requires another capture.
+                    app.host.persist(now_secs()).await.map_err(|error| {
+                        format!("Kept privately · attachment journal failed: {error}")
+                    })?;
                 }
-                saved.ok_or_else(|| "Empty selection".to_owned())
+                sets::attach_and_save(&mut app, &mut index, set, &selected).await
             }
             .await;
             done.set(result.is_ok());

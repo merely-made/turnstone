@@ -328,6 +328,7 @@ pub struct KnotDocumentSession {
 
 #[path = "knot_authoring/authoring_citation_context.rs"]
 mod authoring_citation_context;
+mod document_parts;
 use authoring_citation_context::CachedCitationInventory;
 #[path = "knot_authoring/authoring_checkpoints.rs"]
 mod authoring_checkpoints;

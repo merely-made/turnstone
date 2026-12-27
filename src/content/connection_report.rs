@@ -23,6 +23,8 @@ impl ContentStates {
             .filter(|_| matches!(state, Some(NodeContent::Live)));
         if let Some(facts) = facts {
             add("Active viewer", &engine_label(&facts.engine));
+            add("Document parts", crate::document_parts::capabilities(&facts.engine)
+                .unwrap_or("No registered structural adapter · whole resource only"));
             match facts.engine.as_str() {
                 ENGINE_GENET_LIVERY | ENGINE_GENET_READER => add("Page scripts", "Disabled"),
                 ENGINE_GENET_SCRIPTED | ENGINE_GENET_SCRIPTED_NOVA => {

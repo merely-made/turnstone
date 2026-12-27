@@ -45,6 +45,7 @@ impl<S: 'static> Actions<S> {
             if let Err(e) = action(panel) {
                 panel.update.status = e
             }
+            panel.documents.redraw_local();
         }))
     }
 }
@@ -297,6 +298,9 @@ pub(super) fn controls<S: 'static>(
             );
             for p in &selection.reading.parts {
                 show_part(out, selection, p)
+            }
+            for edge in &selection.reading.edges {
+                line(out, format!("{}: {} → {}", edge.kind, edge.from, edge.to));
             }
             line(
                 out,

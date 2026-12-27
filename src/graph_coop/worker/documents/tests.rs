@@ -263,3 +263,107 @@ fn a_late_catalogue_cannot_resurrect_a_withdrawn_reading() {
     assert!(panel.documents.reopen(key).is_err());
     clear_pending();
 }
+
+#[test]
+fn a_private_offline_point_stays_local_and_a_draft_needs_the_original_actor_and_revision() {
+    let (mut panel, messages) = guest();
+    let mut data = panel.update.data.take().unwrap();
+    let view = data.parts.as_mut().unwrap();
+    let scope = GuestScope {
+        graph: *data.graph.as_uuid(),
+        owner: view.owner,
+        recipient: view.actor,
+    };
+    let key = Key {
+        item: uuid::Uuid::new_v4(),
+        revision: uuid::Uuid::new_v4(),
+    };
+    let mut body = selection();
+    for n in 0..DocumentPanel::OFFLINE_PAGE {
+        body.reading.push(
+            None,
+            Part::new(format!("approved-{n}"), "label", "Approved"),
+        );
+    }
+    let end = body.reading.parts.last().unwrap().id.clone();
+    body.reading.connect("passage", &end, "link");
+    let link = body
+        .reading
+        .edges
+        .iter()
+        .find(|e| e.kind == "link")
+        .unwrap();
+    let target = Anchor {
+        key,
+        target: chirograph::document::Target::part(&body.reading.edition, &link.to),
+    };
+    view.items.push(Item {
+        key,
+        contributor: scope.owner,
+        credit: body.credit.clone(),
+        terms: Terms {
+            mode: Mode::Deposit,
+            point: false,
+            export: false,
+            retain: true,
+        },
+        resource: chirograph::ContentHash::of(b"test"),
+        bytes: 4,
+        available: true,
+        newer: false,
+        audience: None,
+    });
+    panel.documents.bind_scope(Some(scope));
+    panel.documents.local = Some((key, body));
+    panel.documents.local_point(target.clone()).unwrap();
+    assert_eq!(panel.documents.local_page, DocumentPanel::OFFLINE_PAGE);
+    let mut foreign = target.clone();
+    foreign.target.part = "not-selected".into();
+    assert!(panel.documents.local_point(foreign).is_err());
+    panel
+        .documents
+        .local_draft(target.clone(), "Read again")
+        .unwrap();
+    assert_eq!(
+        panel.documents.annotation.as_ref().unwrap().origin,
+        GuestClip { scope, key }
+    );
+    assert!(panel.submit_offline_draft().is_err());
+    assert!(messages.try_recv().is_err());
+    for case in 0..5 {
+        let mut wrong = data.clone();
+        let view = wrong.parts.as_mut().unwrap();
+        match case {
+            0 => view.actor = [3; 32],
+            1 => view.permissions.annotate = false,
+            2 => view.items[0].key.revision = uuid::Uuid::new_v4(),
+            3 => view.items[0].available = false,
+            _ => view.items[0].terms.retain = false,
+        }
+        panel.update.data = Some(wrong);
+        assert!(panel.submit_offline_draft().is_err());
+        assert!(messages.try_recv().is_err());
+    }
+    panel.update.data = Some(data);
+    panel.documents.refresh(panel.update.data.as_ref(), None);
+    assert!(
+        messages.try_recv().is_err(),
+        "Reconnection must not send the draft"
+    );
+    panel.submit_offline_draft().unwrap();
+    let (_, Command::Parts(cmd)) = messages.try_recv().unwrap() else {
+        panic!("expected a document action")
+    };
+    assert_eq!(
+        cmd.action,
+        Action::Associate {
+            anchors: vec![target],
+            kind: Relation::Annotation("Read again".into())
+        }
+    );
+    panel.update.authorized = Some(cmd.request);
+    panel.documents.acknowledge(&mut panel.update);
+    assert!(panel.documents.annotation.is_none());
+    assert!(messages.try_recv().is_err());
+    clear_pending();
+}

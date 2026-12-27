@@ -3,7 +3,11 @@
 use super::*;
 #[cfg(feature = "remote")]
 pub(in crate::web_tree) mod coop;
+pub(super) mod media;
+mod saves;
+mod video;
 pub(super) mod sets;
+mod insert;
 use cambium::{PointerButton, PointerEvent, PointerPhase};
 use turnstone::{
     document_parts::{Job, Target},
@@ -60,11 +64,44 @@ pub(super) fn key(page: &mut TreePage, k: &Key) -> bool {
     }
     handled
 }
-fn dispatch(page: &mut TreePage) {
+pub(super) fn controls(page: &TreePage) -> Option<Child> {
+    if page.resident_mere_shown() || page.shared.remote_is_shown() {
+        return None;
+    }
+    let commands = page.shared.parts.borrow().commands(PANE);
+    if commands.is_empty() {
+        return None;
+    }
+    let mut children: Vec<Child> = vec![Box::new(el("h3", "Document parts"))];
+    for (path, label) in commands {
+        children.push(Box::new(cambium::button(
+            label,
+            move |page: &mut TreePage, _| {
+                if page.resident_mere_shown() || page.shared.remote_is_shown() {
+                    return;
+                }
+                if page.shared.parts.borrow_mut().perform(PANE, &path) {
+                    dispatch(page);
+                }
+            },
+        )));
+    }
+    Some(Box::new(
+        el("section", children).attr("aria-label", "Document parts"),
+    ))
+}
+
+pub(super) fn dispatch(page: &mut TreePage) {
     let jobs = page.shared.parts.borrow_mut().drain();
     for (_, job) in jobs {
-        if let Err(e) = run(page, job) {
-            page.shared.parts.borrow_mut().get(PANE).status = e;
+        let watch = saves::start(page, &job);
+        match run(page, job) {
+            Err(e) => page.shared.parts.borrow_mut().get(PANE).status = e,
+            Ok(()) => {
+                if let Some((scope, notice)) = watch {
+                    saves::track(page, scope, notice, None);
+                }
+            },
         }
     }
     page.shared.dirty.set(true)
@@ -77,18 +114,11 @@ fn material(shared: &Shared, t: &Target) -> Result<(Uuid, Vec<u8>), String> {
         .source(t)
         .ok_or("No such document")?;
     reading::require_private_source(shared, member)?;
-    let doc = reading::held_parts(shared, member)?;
-    if !doc.contains(t) {
-        return Err("Source changed · refresh the reading".into());
-    }
+    let doc = reading::matching_parts(shared, member, t)?;
     let body = turnstone::document_parts::selected_text(&doc, t)?;
     Ok((member, body.into_bytes()))
 }
-fn capture(
-    shared: &Shared,
-    mut target: Target,
-    crop: Option<Option<[u32; 4]>>,
-) -> Result<Pick, String> {
+fn capture(shared: &Shared, target: Target) -> Result<Pick, String> {
     use turnstone::document_parts::{Selector, media};
     let member = shared
         .parts
@@ -97,7 +127,7 @@ fn capture(
         .source(&target)
         .ok_or("No source")?;
     reading::require_private_source(shared, member)?;
-    let doc = reading::held_parts(shared, member)?;
+    let doc = reading::matching_parts(shared, member, &target)?;
     if !doc.contains(&target) {
         return Err("Edition or selection changed".into());
     }
@@ -107,23 +137,17 @@ fn capture(
         .iter()
         .any(|p| p.kind == "raster" && p.id == target.part)
     {
-        let (pixels, region) =
-            media::raster(&reading::held_bytes(shared, member)?, crop.flatten(), limit)?;
-        target.selectors = vec![region];
-        if !doc.contains(&target) {
-            return Err("Image region changed".into());
-        }
+        let crop = media::Crop::private(target, None);
+        let bytes = self::media::held(shared, member, &crop.target)?;
+        let (target, pixels) = media::crop_image(&crop, &doc, &bytes, limit)?;
         return Ok((member, target, pixels, "image/png"));
-    }
-    if crop.is_some() {
-        return Err("Select an observed bitmap for cropping".into());
     }
     if let [Selector::Time { track, .. }] = target.selectors.as_slice() {
         let id = track
             .strip_prefix("track:")
             .and_then(|n| n.parse().ok())
             .ok_or("Select an audio track")?;
-        let data = reading::held_bytes(shared, member)?;
+        let data = self::media::held(shared, member, &target)?;
         let ext = target
             .edition
             .resource
@@ -147,11 +171,15 @@ fn capture(
 fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
     let shared = &page.shared;
     match job {
-        Job::Expand(member, false) => {
-            if sets::choose(page, member, false)? {
+        Job::Expand(member, observed) => {
+            if !observed && sets::choose(page, member, false)? {
                 return Ok(());
             }
-            let doc = reading::held_parts(shared, member)?;
+            let doc = if observed {
+                reading::observed_parts(shared, member)?
+            } else {
+                reading::held_parts(shared, member)?
+            };
             let records = turnstone::document_parts::associations::list(
                 shared.canvas.borrow().graph(),
                 member,
@@ -162,17 +190,15 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
             if let Some(product) = page.product.as_ref() {
                 product.restore_parts(member, view)?;
             }
-            view.crossing.insert(
-                member,
-                records
-                    .iter()
-                    .filter_map(|a| Some((a.subject.clone(), a.object.clone()?)))
-                    .collect(),
-            );
+            view.show_associations(member, &records);
         },
-        Job::Read(id, _) => {
+        Job::Insert(target)=> insert::choose(page,target)?,
+        Job::EditNote(id,target)=>insert::edit(page,id,target)?,
+        Job::Read(id, target) => {
+            reading::queue_reveal(shared, id, target)?;
             super::location::read_document(page, id);
         },
+        Job::FromRead(id) => reading::from_read(shared, id)?,
         Job::OpenLink(target) => {
             let member = shared
                 .parts
@@ -180,22 +206,21 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
                 .get(PANE)
                 .source(&target)
                 .ok_or("No such source")?;
-            let doc = reading::held_parts(shared, member)?;
-            if !doc.contains(&target) {
-                return Err("Source changed · refresh the reading".into());
-            }
+            let doc = reading::matching_parts(shared, member, &target)?;
             let address = turnstone::document_parts::link_address(&doc, &target)?;
             page.product
                 .as_mut()
                 .ok_or("No collection")?
                 .open_part_in_browser(address);
         },
-        Job::Return(id) => sets::source(page, id)?,
+        Job::Return(id) => if !insert::source(page,id)?{sets::source(page, id, false)?},
+        Job::ClipsHere(id) => sets::source(page, id, true)?,
         Job::Members(id, _) => {
             if !sets::choose(page, id, true)? {
                 return Err("Select a retained clip".into());
             }
         },
+        Job::Ungroup(id) => sets::ungroup(page, id)?,
         Job::Group(mut ids) => {
             ids.extend(shared.canvas.borrow().selected_members());
             let n = page
@@ -216,49 +241,16 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
             let nav = crate::window()?.navigator();
             let _ = nav.clipboard().write_text(&text);
         },
-        Job::Crop(target, rect) => {
-            let item = capture(shared, target, Some(rect))?;
-            page.product
-                .as_mut()
-                .ok_or("No local graph")?
-                .keep_parts(vec![item])?;
-            shared.parts.borrow_mut().get(PANE).status = "Saving original pixels privately".into();
-        },
+        Job::Crop(crop) => media::start(page, crop)?,
         Job::Clip(targets, credit) => {
-            let mut items = vec![];
-            for t in targets {
-                items.push(capture(shared, t, None)?);
-            }
-            #[cfg(feature = "remote")]
-            let contribution = credit
-                .as_ref()
-                .map(|c| coop::selection(&items, c))
-                .transpose()?;
-            let _saved = page
-                .product
-                .as_mut()
-                .ok_or("No local graph")?
-                .keep_parts(items)?;
-            #[cfg(feature = "remote")]
-            if let Some(draft) = contribution {
-                shared.contributions.borrow_mut().stage(draft, _saved);
-                page.sections.remote.expanded = true;
-            }
-            shared.parts.borrow_mut().get(PANE).status = if credit.is_some() {
-                "Saving privately · review a contribution in Co-op"
-            } else {
-                "Saving selection in this graph"
-            }
-            .into();
+            video::clip(page, targets, credit)?;
         },
         Job::Tag(..) | Job::Note(..) | Job::Link(..) | Job::Undo(_) => {
             let mut all = shared.parts.borrow_mut();
             let view = all.get(PANE);
             let check = |t: &Target| -> Result<Uuid, String> {
                 let id = view.source(t).ok_or("Expand the source first")?;
-                if !reading::held_parts(shared, id)?.contains(t) {
-                    return Err("Document changed".into());
-                }
+                reading::matching_parts(shared, id, t)?;
                 Ok(id)
             };
             let id = match &job {
@@ -276,26 +268,19 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
                 .record_parts(id, view, job)?;
         },
         Job::Browse(id) => {
-            let records =
-                turnstone::document_parts::associations::list(shared.canvas.borrow().graph(), id)?;
+            let links = turnstone::document_parts::associations::references_for(
+                shared.canvas.borrow().graph(),
+                id,
+            )?;
             let mut all = shared.parts.borrow_mut();
             let view = all.get(PANE);
-            let mut links = Vec::new();
-            for a in records {
-                if let Some(b) = a.origin {
-                    links.push((b, format!("{} {}", a.kind, a.value)))
-                }
-                if let Some(b) = a.destination {
-                    links.push((b, "→ linked target".to_string()))
-                }
-            }
             if links.is_empty() {
                 return Err("No references here".into());
             }
             let i = view
                 .references
                 .get(&id)
-                .map_or(0, |(i, _)| (i + 1) % links.len());
+                .map_or(0, |(i, _, _)| (i + 1) % links.len());
             let (bound, label) = &links[i];
             view.status = format!(
                 "{}/{} · Reference only · {} · {} / {} · Visit",
@@ -305,13 +290,16 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
                 bound.exact.edition.resource,
                 bound.exact.part
             );
-            view.references.insert(id, (i, bound.clone()));
+            view.references.insert(id, (i, bound.clone(), None));
         },
         Job::Visit(id) => {
             use chirograph::document::{Index, Resolution};
             let mut all = shared.parts.borrow_mut();
             let view = all.get(PANE);
-            let (_, bound) = view.references.get(&id).ok_or("Browse a reference first")?;
+            let (_, bound, approved) = view
+                .references
+                .get_mut(&id)
+                .ok_or("Browse a reference first")?;
             let source = shared
                 .canvas
                 .borrow()
@@ -319,17 +307,36 @@ fn run(page: &mut TreePage, job: Job) -> Result<(), String> {
                 .get_node_by_url(&bound.exact.edition.resource)
                 .map(|(_, n)| n.id)
                 .ok_or("Reference only · source unavailable")?;
-            let doc = reading::held_parts(shared, source)?;
-            let index = Index::new(&doc).map_err(|e| format!("{e:?}"))?;
-            let target = match bound.resolve(Ok(Some(&index))) {
-                Resolution::Exact(t) => t,
-                Resolution::Candidate(_) | Resolution::Ambiguous => {
-                    return Err("Review the changed source before choosing this target".into());
+            let doc = if bound.exact.edition.representation == "observed"
+                && !bound.exact.edition.resource.starts_with("clip:")
+            {
+                reading::observed_parts(shared, source)?
+            } else {
+                reading::held_parts(shared, source)?
+            };
+            let index = Index::new(&doc)?;
+            let (target, notice) = match bound.resolve(Ok(Some(&index))) {
+                Resolution::Exact(t) => (t, "Resolved"),
+                Resolution::Candidate(t) if approved.as_ref() == Some(&t) => {
+                    (t, "Reviewed match · original unchanged")
+                },
+                Resolution::Candidate(t) => {
+                    let label = &index.part(&t.part).ok_or("Missing candidate")?.label;
+                    view.status = format!(
+                        "Possible match · {label} · Visit again to inspect without changing the reference"
+                    );
+                    *approved = Some(t);
+                    return Ok(());
+                },
+                Resolution::Ambiguous => {
+                    return Err("Several matches · inspect the source before linking again".into());
                 },
                 _ => return Err("Reference only · original edition unavailable".into()),
             };
+            *approved = None;
             view.install(source, doc)?;
             view.reveal(source, &target)?;
+            view.status = notice.into();
         },
         Job::Remember(id) => {
             if let Some(product) = page.product.as_mut() {

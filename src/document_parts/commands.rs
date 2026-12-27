@@ -1,6 +1,10 @@
 use super::*;
 impl View {
     pub(super) fn command(&mut self, id: Uuid, cmd: &'static str) {
+        if let Err(message) = self.check_command(cmd) {
+            self.status = message;
+            return;
+        }
         let Some(map) = self.maps.get_mut(&id) else {
             return;
         };
@@ -11,8 +15,20 @@ impl View {
             "Close" => {
                 self.visible.retain(|m| *m != id);
                 map.rows.clear();
+                map.generation += 1;
                 self.active = self.visible.last().copied();
                 self.current = None;
+                self.input = None;
+                self.closed.push(id);
+                self.trim_closed();
+            },
+            "Limits" => {
+                let Limits {
+                    rows,
+                    depth,
+                    cached_parts,
+                } = self.limits;
+                self.input = Some(("Limits", format!("{rows} {depth} {cached_parts}")));
             },
             "Expand" => {
                 if let Some(o) = &mut self.current
@@ -84,8 +100,17 @@ impl View {
                 if let Some(t) = self.ordered.last()
                     && let Some(p) = self.maps.values().find_map(|m| m.part(t))
                 {
-                    self.status = format!(
-                        "{} · {} · {} · {:?} · {} / {} · {:?}",
+                    let mut fields = vec![format!(
+                        "{}{} · {} · {}",
+                        self.current
+                            .as_ref()
+                            .filter(|o| o.target.part == t.part && o.target.edition == t.edition)
+                            .map(
+                                |o| associations::at(self.annotations.get(&id), t, &o.place.path)
+                                    .map(|l| format!("{l} · "))
+                                    .collect::<String>()
+                            )
+                            .unwrap_or_default(),
                         if t.inclusion.is_empty() {
                             "Part"
                         } else {
@@ -93,11 +118,45 @@ impl View {
                         },
                         p.kind,
                         p.id,
-                        p.roles,
-                        t.edition.resource,
-                        t.edition.revision,
-                        p.actions
-                    );
+                    )];
+                    let selectors = if t.selectors.is_empty() {
+                        &p.selectors
+                    } else {
+                        &t.selectors
+                    };
+                    for selector in selectors {
+                        fields.push(match selector {
+                            Selector::Text {
+                                unit, start, end, ..
+                            } => format!("{unit} {start}..{end}"),
+                            Selector::Native { scheme, value } => format!("{scheme}: {value}"),
+                            Selector::Region {
+                                space,
+                                x,
+                                y,
+                                width,
+                                height,
+                            } => format!("{width}×{height} at {x},{y} ({space})"),
+                            Selector::Time {
+                                track,
+                                start,
+                                end,
+                                rate,
+                            } => format!("{track} {start}..{end} at {rate}/s"),
+                        });
+                    }
+                    for role in &p.roles {
+                        let qualifier = if role.inferred {
+                            "inferred"
+                        } else {
+                            "declared"
+                        };
+                        fields.push(format!("{} ({qualifier}: {})", role.name, role.evidence));
+                    }
+                    fields.extend(p.actions.iter().cloned());
+                    fields.push(t.edition.revision.clone());
+                    fields.push(t.edition.resource.clone());
+                    self.status = fields.join(" · ");
                 }
             },
             "Clip" | "Keep" if !self.ordered.is_empty() => {
@@ -144,6 +203,20 @@ impl View {
                     .find(|t| &t.edition == map.edition())
                     .cloned(),
             )),
+            "Edit" => {
+                if let [t] = self.ordered.as_slice()
+                    && map.part(t).is_some_and(|p| p.actions.contains("edit"))
+                {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    self.jobs.push(Job::Read(id, Some(t.clone())));
+                    #[cfg(target_arch = "wasm32")]
+                    self.jobs.push(Job::EditNote(id, t.clone()));
+                } else {
+                    self.status = "This selection has no editable native source here".into();
+                }
+            },
+            #[cfg(all(feature = "authoring", not(target_arch = "wasm32")))]
+            "Pair" => self.jobs.push(Job::Pair(id)),
             "From Read" => self.jobs.push(Job::FromRead(id)),
             "Insert" if self.ordered.len() == 1 => {
                 self.jobs.push(Job::Insert(self.ordered[0].clone()))
@@ -173,14 +246,20 @@ impl View {
                 self.jobs.push(Job::Group(nodes))
             },
             "Members" => self.jobs.push(Job::Members(id, true)),
+            "Ungroup" => self.jobs.push(Job::Ungroup(id)),
+            "Interval" => self.input = Some((cmd, String::new())),
             "Source" => self.jobs.push(Job::Return(id)),
-            "Find" | "Highlight" | "Range" | "Tag" | "Note" | "Crop" | "Time" => {
-                self.input = Some((cmd, String::new()))
-            },
+            "Clips here" => self.jobs.push(Job::ClipsHere(id)),
+            "Find" | "Highlight" | "Range" | "Tag" | "Note" | "Crop" | "Time" | "Share crop"
+            | "Crop + text" | "Crop + parts" => self.input = Some((cmd, String::new())),
             _ => self.status = "Select a part first".into(),
         }
     }
     pub(super) fn submit(&mut self, name: &str, value: &str) -> Result<(), String> {
+        if name == "Limits" {
+            return self.set_limits(value);
+        }
+        self.check_command(name)?;
         if name == "Find" {
             self.maps
                 .get_mut(&self.active.ok_or("Missing view")?)
@@ -194,7 +273,7 @@ impl View {
             "Share" if !value.trim().is_empty() => self
                 .jobs
                 .push(Job::Clip(self.ordered.clone(), Some(value.into()))),
-            "Time" => {
+            "Time" | "Interval" => {
                 let p = self
                     .maps
                     .values()
@@ -215,22 +294,20 @@ impl View {
                 else {
                     return Err("Use start end in milliseconds".into());
                 };
-                let ticks = |ms: u64| {
-                    ms.checked_mul(*rate)
-                        .map(|n| n / 1000)
-                        .ok_or("Interval overflow")
-                };
-                let (a, b) = (ticks(a)?, ticks(b)?);
-                if a >= b || b > *end {
-                    return Err("Outside track".into());
-                }
+                let (a, b) = media::ticks([a, b], *rate, *end)?;
                 t.selectors = vec![Selector::Time {
                     track: track.clone(),
                     start: a,
                     end: b,
                     rate: *rate,
                 }];
-                self.jobs.push(Job::Clip(vec![t], None));
+                if name == "Time" {
+                    self.jobs.push(Job::Clip(vec![t], None));
+                } else {
+                    let m = self.source(&t).ok_or("Document closed")?;
+                    self.reveal(m, &t)?;
+                    self.status = "Interval selected · not kept".into();
+                }
             },
             "Tag" if !value.trim().is_empty() => self.jobs.push(Job::Tag(t, value.into())),
             "Note" if !value.trim().is_empty() => self.jobs.push(Job::Note(t, value.into())),
@@ -264,18 +341,9 @@ impl View {
                     self.jobs.push(Job::Clip(vec![t], None));
                 }
             },
-            "Crop" => {
-                let rect = if value.trim().is_empty() {
-                    None
-                } else {
-                    let numbers = value
-                        .split_whitespace()
-                        .map(str::parse)
-                        .collect::<Result<Vec<u32>, _>>()
-                        .map_err(|_| "Use x y width height")?;
-                    Some(numbers.try_into().map_err(|_| "Use x y width height")?)
-                };
-                self.jobs.push(Job::Crop(t, rect))
+            "Crop" | "Share crop" | "Crop + text" | "Crop + parts" => {
+                let crop = media::Crop::parse(name, value, &self.ordered)?;
+                self.jobs.push(Job::Crop(crop))
             },
             _ => return Err("Enter a value".into()),
         }

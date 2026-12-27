@@ -3,7 +3,7 @@
 use super::*;
 use crate::web_tree::reading;
 
-const WINDOW: usize = 64;
+pub(super) const WINDOW: usize = 64;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -12,13 +12,18 @@ pub(super) struct State {
     pending: Option<(Uuid, ItemKey, bool)>,
     download: Option<(f64, reading::DownloadUrl)>,
     last_point: Option<Anchor>,
-    offset: usize,
+    pub(super) offset: usize,
 }
 impl Panel {
     fn clear_room(&mut self) {
         self.opened = None;
         self.media = None;
         self.picked.clear();
+        self.approvals.clear();
+        self.revealed = None;
+        self.query.clear();
+        self.matches = None;
+        self.arrangement = None;
         self.following = None;
         self.copies = State::default();
         if let Some(d) = &mut self.draft {
@@ -69,7 +74,10 @@ impl Panel {
                 .product
                 .as_mut()
                 .ok_or("No personal graph")?
-                .keep_contribution(data.clone())?;
+                .keep_contribution(
+                    data.clone(),
+                    turnstone::document_parts::associations::Origin::new(room(s)?, key, data)?,
+                )?;
             self.copies.saving = Some(status);
             self.status = "Saving approved selection privately".into();
         }
@@ -120,6 +128,33 @@ pub(super) fn buttons(
             }
         }
     }
+    if v.permissions.annotate && v.can_retain(key) && v.item(key).is_ok_and(|item| item.available) {
+        out.push(Box::new(cambium::button("Review private notes",move |page:&mut TreePage,_|{
+            let shared=page.shared.clone();
+            let mut panel=shared.contributions.borrow_mut();
+            let result=(|| -> Result<String,String>{
+                let mut remote=shared.remote.borrow_mut();
+                let live=remote.live.as_mut().ok_or("Reconnect to review")?;
+                let session=&mut live.session;
+                let room=self::room(session)?;
+                let (_,data)=panel.opened.as_ref().filter(|(k,_)|*k==key).ok_or("Reopen the approved revision")?;
+                let notes=turnstone::document_parts::associations::Origin::new(room,key,data)?
+                    .drafts(shared.canvas.borrow().graph(),room,data)?;
+                if notes.is_empty(){return Err("No unsent private notes for this guest and revision".into())}
+                for (anchor,text) in notes {
+                    let prompt=format!("Post your note as {} in {} on revision {}? People with access to this target can see the note. Cancel skips this note.\n{}\n{}",short(room.parts.actor),room.graph,key.revision,targets::describe(&anchor.target),text);
+                    if crate::window()?.confirm_with_message(&prompt).map_err(|_|"Review unavailable")? {
+                        send(session,Action::Associate{anchors:vec![anchor],kind:Relation::Annotation(text)})?;
+                        live.flush();
+                        return Ok("Submitted one note · private original unchanged".into())
+                    }
+                }
+                Ok("Notes kept private".into())
+            })();
+            panel.status=result.unwrap_or_else(|e|e);
+            shared.dirty.set(true);
+        })));
+    }
     let offset = panel.copies.offset;
     for (name, at, show) in [
         ("Previous parts", offset.saturating_sub(WINDOW), offset > 0),
@@ -169,18 +204,57 @@ pub(in crate::web_tree) fn poll(shared: &Shared) {
     let Some(live) = live else { return };
     let s = &mut live.session;
     if let Some(open) = s.take_part_reading() {
+        p.copies.offset = p
+            .revealed
+            .as_ref()
+            .filter(|a| a.key == open.0 && open.1.resolves(&a.target))
+            .map_or(0, |a| targets::page_for(&open.1, a));
+        p.matches = None;
+        p.query.clear();
+        p.copies.pending = None;
         p.opened = Some(open);
-        p.copies.offset = 0;
         shared.dirty.set(true);
     }
     let Some(r) = s.part_view() else { return };
     p.picked
         .retain(|a| r.parts.item(a.key).is_ok_and(|i| i.available));
+    p.approvals.retain(|g| {
+        r.parts.item(g.key).is_ok_and(|i| {
+            i.contributor == r.parts.actor
+                && i.audience
+                    .as_ref()
+                    .is_some_and(|a| a.contains(&g.person) != g.allow)
+        }) && r.parts.participants.iter().any(|p| p.person == g.person)
+            && (!g.allow || r.parts.permissions.contribute)
+    });
+    if p.copies.pending.is_some_and(|(_, key, export)| {
+        if export {
+            !r.parts.can_export(key)
+        } else {
+            !r.parts.can_retain(key)
+        }
+    }) {
+        p.copies.pending = None;
+    }
+    if p.revealed
+        .as_ref()
+        .is_some_and(|a| room_check(s, a.key).is_err())
+    {
+        p.revealed = None;
+    }
+    if p.arrangement
+        .is_some_and(|id| !r.parts.associations.iter().any(|a| a.id == id))
+    {
+        p.arrangement = None;
+    }
     if p.opened
         .as_ref()
         .is_some_and(|(key, _)| room_check(s, *key).is_err())
     {
         p.opened = None;
+        p.media = None;
+        p.matches = None;
+        p.query.clear();
         p.copies.pending = None;
         shared.dirty.set(true);
     }
@@ -191,31 +265,18 @@ pub(in crate::web_tree) fn poll(shared: &Shared) {
         .find(|pt| Some(pt.actor) == p.following && pt.expires > now as u64)
         .map(|pt| pt.anchor.clone());
     if point != p.copies.last_point {
-        if let Some(a) = &point
-            && p.opened.as_ref().is_none_or(|(k, _)| *k != a.key)
-        {
+        if let Some(a) = &point {
             if s.in_flight() {
                 return;
             }
-            if let Err(e) = s.read_parts(a.key) {
-                p.status = e;
+            if let Err(reason) = targets::reveal(&mut p, s, a.clone()) {
+                p.status = reason;
             }
             live.flush();
+        } else {
+            p.revealed = None;
         }
         p.copies.last_point = point;
-        shared.dirty.set(true);
-    }
-    if let Some(a) = &p.copies.last_point
-        && let Some((key, reading)) = &p.opened
-        && *key == a.key
-        && let Some(i) = reading
-            .reading
-            .parts
-            .iter()
-            .position(|x| x.id == a.target.part)
-        && p.copies.offset != i / WINDOW * WINDOW
-    {
-        p.copies.offset = i / WINDOW * WINDOW;
         shared.dirty.set(true);
     }
 }

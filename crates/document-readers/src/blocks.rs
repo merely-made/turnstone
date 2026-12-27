@@ -13,6 +13,23 @@ pub fn native(owner: &str, d: &EngineDocument) -> Result<Reading, String> {
     ed.representation = "observed".into();
     let mut r = Reading::new(ed);
     blocks(&mut r, None, &d.blocks, 0);
+    if r.parts.is_empty() {
+        r.push(None, Part::new("resource", "resource", &d.address));
+        r.limitations
+            .push("No native blocks · whole resource only".into());
+    }
+    for part in &mut r.parts {
+        if !part
+            .selectors
+            .iter()
+            .any(|s| matches!(s, Selector::Native{scheme,..} if scheme=="inker-block/1"))
+        {
+            part.selectors.push(Selector::Native {
+                scheme: "inker-member/1".into(),
+                value: part.id.clone(),
+            });
+        }
+    }
     unique_identities(&mut r);
     r.validate()?;
     Ok(r)
@@ -65,9 +82,23 @@ fn blocks(r: &mut Reading, parent: Option<&str>, list: &[Block], depth: usize) {
                 value: guid.clone(),
             });
         }
+        let link = match block {
+            Block::FeedEntry { article_url, .. } => article_url.as_deref(),
+            Block::Image { url, .. } => Some(url.as_str()),
+            _ => None,
+        };
+        if let Some(link) = link.filter(|s| !s.is_empty()) {
+            p.selectors.push(Selector::Native {
+                scheme: "inker.href".into(),
+                value: link.into(),
+            });
+            p.actions.insert("open link".into());
+        }
         if matches!(block, Block::List { .. } | Block::Quote { .. }) {
             p.text = None;
-            p.actions.remove("clip");
+            for action in ["clip", "keep", "copy", "insert"] {
+                p.actions.remove(action);
+            }
         }
         r.push(parent, p);
         match block {
@@ -118,6 +149,7 @@ fn blocks(r: &mut Reading, parent: Option<&str>, list: &[Block], depth: usize) {
                             scheme: "menu.target".into(),
                             value: target.clone(),
                         });
+                        p.actions.insert("open link".into());
                     }
                     r.push(Some(&id), p)
                 }

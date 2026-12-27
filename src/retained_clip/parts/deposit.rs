@@ -93,6 +93,58 @@ impl Worker {
         .map_err(str::to_string)
     }
 
+    pub(crate) fn read_part_members(
+        &self,
+        access: crate::research::ClipAccess,
+        epoch: u64,
+        id: ManifestId,
+        limits: StorageLimits,
+    ) -> Result<Pending<Result<crate::document_parts::retention::RetainedReading, String>>, String>
+    {
+        let policy = super::super::limits()?;
+        let reserve = reservation(policy, &access)?;
+        self.submit(
+            (&limits.clip_queue).into(),
+            reserve,
+            move |owner, cancelled| {
+                let check = || {
+                    if cancelled.load(Ordering::SeqCst) || (access.epoch)() != Some(epoch) {
+                        Err("Clip custody changed".to_owned())
+                    } else {
+                        Ok(())
+                    }
+                };
+                check()?;
+                let store = owner
+                    .store(&access.root, false, &limits)
+                    .map_err(|e| e.to_string())?;
+                let mut bounded = crate::research_storage::BudgetStore {
+                    store,
+                    budget: limits.budget(),
+                };
+                super::super::read_private_record(&mut bounded, &*access.sealer, id, policy)
+                    .map_err(|e| e.to_string())?;
+                let local = pollster::block_on(gather::portable_clip::read_local_clip(
+                    &mut bounded,
+                    Some(&*access.sealer),
+                    id,
+                    policy,
+                ))
+                .map_err(|e| e.to_string())?;
+                if gather::portable_clip::requires_export_grant(&local.clip) {
+                    return Err("Open this contribution through its invited collection".into());
+                }
+                let result = crate::document_parts::retention::retained_reading(
+                    &local,
+                    &super::super::address(id),
+                )?;
+                check()?;
+                Ok(result)
+            },
+        )
+        .map_err(str::to_string)
+    }
+
     pub(crate) fn read_deposit(
         &self,
         access: crate::research::ClipAccess,

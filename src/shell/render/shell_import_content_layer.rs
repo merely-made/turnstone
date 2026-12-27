@@ -303,7 +303,9 @@ impl Shell {
                     Ok(pending) => match result {
                         Ok(output) => {
                             let inker::PageCaptureImageArtifact::Png(bytes) = output.image;
-                            self.complete_document_crop(id.get(), node, Ok(bytes.as_ref()));
+                            self.complete_document_crop(
+                                id.get(), node, Ok((bytes.as_ref(), output.viewport, output.applied_page_scale)),
+                            );
                             tracing::info!(%node, request_id = id.get(), generation = pending.target.document_generation,
                                 bytes = bytes.len(), "page capture correlated");
                         },

@@ -126,6 +126,9 @@ impl<B> RosterState<B> {
         }
     }
 
+    pub fn bind_document_parts(&mut self, parts: Vec<incipit::roster::RosterRow>) {
+        self.rows.set_parts(parts);
+    }
     pub fn sync(&mut self, input: Option<RosterInput<'_>>, w: f32, h: f32) {
         self.viewport_w = w;
         self.viewport_h = h;

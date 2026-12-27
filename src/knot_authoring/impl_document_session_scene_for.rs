@@ -67,7 +67,7 @@ impl KnotDocumentSession {
             })
         })
     }
-    fn select_citation_range(&mut self, range: std::ops::Range<usize>) {
+    pub(super) fn select_citation_range(&mut self, range: std::ops::Range<usize>) {
         let Some(editor) = self.source_control() else {
             return;
         };

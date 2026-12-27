@@ -8,6 +8,37 @@ impl taproot::Driveable for Shell {
     }
 
     fn app_step(&mut self, line: &str) -> Result<(), String> {
+        if let Some(label) = line.strip_prefix("part-a11y ") {
+            let super::super::document_a11y::Projected { tree, routes, .. } =
+                self.projected_a11y_tree();
+            let mut matches = routes.iter().filter(|(id,envelope)| {
+                matches!(&envelope.provenance,crate::a11y::A11yRoute::DocumentPart { .. })
+                    && tree.nodes.iter().any(|(key,n)| key==*id && n.label()==Some(label)
+                        && n.supports_action(accesskit::Action::Click))
+            });
+            let Some((id, envelope))=matches.next() else {
+                return Err(format!("No document action named {label}"));
+            };
+            if matches.next().is_some() {
+                return Err(format!("Ambiguous document action: {label}"));
+            }
+            let effects=crate::a11y::apply_route(&mut self.app,Some(&envelope.provenance),*id);
+            if effects.is_empty() {
+                return Err("Stale document action".into());
+            }
+            self.run_effects(effects);
+            self.drain_documents();
+            return Ok(());
+        }
+        if let Some(text) = line.strip_prefix("part-type ") {
+            let pane=self.app.default_graph_pane();
+            for c in text.chars(){
+                if !self.map_document_key(pane,&winit::keyboard::Key::Character(c.to_string().into())){
+                    return Err("Map is not accepting text".into());
+                }
+            }
+            return Ok(());
+        }
         if let Some(fields) = line.strip_prefix("wait-coop ") {
             self.pending_coop_wait = Some(PendingCoopWait::new(fields)?);
             return Ok(());

@@ -19,5 +19,8 @@ calamine = "0.31"
 lopdf = { version = "0.38", default-features = false }
 symphonia = { version = "0.6", default-features = false, features = ["isomp4", "wav", "mp3", "aac", "pcm"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 inker = { git = "https://github.com/merely-made/inker.git", branch = "main" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+zip = { version = "4", default-features = false }

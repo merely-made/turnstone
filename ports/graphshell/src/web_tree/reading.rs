@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 use workbench::{ContentSource, TileTree};
 pub(super) mod picked;
+mod parts;
+pub(super) use parts::{matching_parts, observed_parts, queue_reveal, from_read};
 
 struct Binding {
     restored: bool,
@@ -82,7 +84,7 @@ pub(super) struct Reading {
     registered: BTreeMap<u64, Rc<RefCell<ContentProducer>>>,
     statuses: BTreeMap<Uuid, String>,
     clips: BTreeMap<Uuid, PendingClip>,
-    scope: String,
+    pub(super) scope: String,
     persona: String,
     current_owner: Option<(Uuid, String)>,
     exports: BTreeMap<Uuid, PendingExport>,
@@ -98,6 +100,8 @@ pub(super) struct Reading {
     requests: Vec<(Uuid, String)>,
     dictionaries: Dictionaries,
     pending_progress: Option<(BTreeMap<Uuid, tabard::ReadingAnchor>, f64)>,
+    pending_reveal: Option<parts::Reveal>,
+    part_appearances: BTreeMap<Uuid,Uuid>,
 }
 
 #[derive(Default)]
@@ -237,6 +241,8 @@ impl Default for Reading {
             requests: Default::default(),
             dictionaries: Default::default(),
             pending_progress: None,
+            pending_reveal: None,
+            part_appearances: BTreeMap::new(),
         }
     }
 }
@@ -313,6 +319,7 @@ pub(super) fn prepare(page: &TreePage) {
                 let (_, node) = graph.get_node_by_id(document)?;
                 if node.body.is_none()
                     && !page.shared.reading.borrow().picked.contains_key(&document)
+                    && !node.url().starts_with("turnstone:research-note/")
                     && !matches!(
                         mere_document_lanes::retained_clip::request(node.url()),
                         Ok(Some(mere_document_lanes::retained_clip::ClipRequest::Read(
@@ -383,6 +390,7 @@ pub(super) fn prepare(page: &TreePage) {
             }
         }
     }
+    reading.part_appearances=retained.iter().map(|access|(*access,super::forme::document(page,*access))).collect();
     reading.scope = scope;
     reading.persona = persona;
     reading.prepare(tree.as_ref());
@@ -401,6 +409,8 @@ pub(super) fn prepare(page: &TreePage) {
             let _ = binding.slot.borrow_mut().reading_preferences(preferences);
         }
     }
+    drop(reading);
+    parts::poll(page);
 }
 impl Reading {
     fn retire_access(&mut self, id: Uuid) {
@@ -1027,41 +1037,8 @@ fn refresh_mentions(shared: &Rc<Shared>) {
     mentions.scale = scale;
 }
 
-pub(super) fn held_bytes(shared: &Shared, member: Uuid) -> Result<Vec<u8>, String> {
-    picked::with_source(shared, member, |source| Ok(source.bytes.clone()))
-}
-
-pub(super) fn require_private_source(shared: &Shared, member: Uuid) -> Result<(), String> {
-    let reading = shared.reading.borrow();
-    if reading.deposits.contains_key(&member) || reading.clip_sets.restricted(member) {
-        return Err("This is a retained guest copy. Request Export in Document Co-op.".into());
-    }
-    Ok(())
-}
-
-pub(super) fn held_parts(
-    shared: &Shared,
-    member: Uuid,
-) -> Result<turnstone::document_parts::Reading, String> {
-    if !shared.remote_is_shown()
-        && let Some(doc) = shared.reading.borrow().clip_sets.held(shared, member) {
-        return Ok(doc);
-    }
-    picked::with_source(shared, member, |source| {
-        if let Some(doc) = shared.reading.borrow().deposits.get(&member) {
-            return Ok(doc.clone());
-        }
-        turnstone::document_parts::Source {
-            owner: "turnstone",
-            address: &source.address,
-            media_type: &source.media_type,
-            bytes: &source.bytes,
-            body: std::str::from_utf8(&source.bytes).unwrap_or_default(),
-        }
-        .read()
-        .map(turnstone::document_parts::with_document)
-    })
-}
+mod held;
+pub(super) use held::{held_bytes, held_parts, require_private_source, visible_capture};
 
 pub(super) fn appearance(shared: &Rc<Shared>, member: Uuid, source: HeldContent) -> Appearance {
     refresh_mentions(shared);

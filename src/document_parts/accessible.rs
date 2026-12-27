@@ -1,5 +1,7 @@
 use super::*;
+#[cfg(not(target_arch = "wasm32"))]
 use accesskit::{Node, NodeId, Role};
+#[cfg(not(target_arch = "wasm32"))]
 use uxtree::{UxTree, node_id_for_path, stitch};
 
 fn roster_id(path: &str) -> Uuid {
@@ -32,10 +34,35 @@ impl View {
                 }
             }
         }
+        let layouts = self
+            .visible
+            .iter()
+            .filter_map(|id| {
+                self.maps
+                    .get(id)
+                    .map(|m| (*id, m.generation, m.offset, m.page_size))
+            })
+            .collect::<Vec<_>>();
+        let context = blake3::hash(
+            format!(
+                "{:?}/{:?}/{:?}/{:?}/{:?}/{:?}/{}/{:?}/{:?}/{}",
+                self.current,
+                self.ordered,
+                self.input,
+                self.following,
+                self.this_use,
+                self.extend,
+                self.generation,
+                self.active,
+                layouts,
+                self.toolbar
+            )
+            .as_bytes(),
+        );
         actions
             .into_iter()
             .map(|(label, hit)| {
-                let key = format!("{hit:?}/{:?}/{:?}", self.current, self.ordered);
+                let key = format!("{hit:?}/{context}");
                 let id = blake3::hash(key.as_bytes()).to_hex();
                 (format!("turnstone/map/{}/parts/{id}", pane.0), label, hit)
             })
@@ -43,7 +70,7 @@ impl View {
     }
 }
 impl Views {
-    pub(crate) fn roster(
+    pub fn roster(
         &self,
         pane: PaneId,
         selection: &mut std::borrow::Cow<'_, [Uuid]>,
@@ -73,7 +100,7 @@ impl Views {
         }
         parts
     }
-    pub(crate) fn choose(&mut self, id: Uuid) -> bool {
+    pub fn choose(&mut self, id: Uuid) -> bool {
         for (&pane, v) in &mut self.panes {
             if let Some((_, _, hit)) = v
                 .actions(pane)
@@ -86,6 +113,34 @@ impl Views {
         }
         false
     }
+    pub fn commands(&self, pane: PaneId) -> Vec<(String, String)> {
+        self.panes
+            .get(&pane)
+            .map(|v| {
+                v.actions(pane)
+                    .into_iter()
+                    .map(|(id, label, _)| (id, label))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    pub fn perform(&mut self, pane: PaneId, path: &str) -> bool {
+        let Some(view) = self.panes.get_mut(&pane) else {
+            return false;
+        };
+        let Some((_, _, hit)) = view
+            .actions(pane)
+            .into_iter()
+            .find(|(key, _, _)| key == path)
+        else {
+            return false;
+        };
+        view.activate(hit);
+        true
+    }
+}
+#[cfg(not(target_arch = "wasm32"))]
+impl Views {
     pub(crate) fn trees(&self, pane: PaneId) -> Vec<UxTree> {
         let Some(v) = self.panes.get(&pane) else {
             return vec![];

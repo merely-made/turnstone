@@ -21,6 +21,8 @@ pub struct Association {
     author: String,
 }
 const FACET: &str = "turnstone.document.associations.v1";
+mod offline;
+pub use offline::Origin;
 
 const SUBJECT: Uuid = Uuid::from_u128(0x0447e88f_91f7_45e0_aeef_093d8b178fbb);
 
@@ -46,6 +48,85 @@ pub fn list(graph: &Graph, member: Uuid) -> Result<Vec<Association>, String> {
         .collect())
 }
 
+/// Browse both ends without turning an incoming link into a second editable
+/// record. This only reads graph facets; either reader can be unavailable.
+pub fn references_for(graph: &Graph, member: Uuid) -> Result<Vec<(Bound, String)>, String> {
+    let address = graph.get_node_by_id(member).map(|(_, n)| n.url());
+    let mut targets = vec![];
+    let fixed = |exact| Bound {
+        exact,
+        binding: chirograph::document::Binding::Fixed,
+        native_id: None,
+        quote: None,
+    };
+    for entry in all(graph)? {
+        let a = entry.claim;
+        if entry.member == member || address.is_some_and(|url| url == entry.address.as_str()) {
+            targets.push((
+                a.origin.unwrap_or_else(|| fixed(a.subject)),
+                format!("{} {}", a.kind, a.value),
+            ));
+            if let Some(t) = a.object {
+                targets.push((
+                    a.destination.unwrap_or_else(|| fixed(t)),
+                    "→ linked target".into(),
+                ));
+            }
+        } else if let Some(t) = a.object
+            && address.is_some_and(|url| url == t.edition.resource.as_str())
+        {
+            targets.push((
+                a.destination.unwrap_or_else(|| fixed(t)),
+                "link here".into(),
+            ));
+            targets.push((
+                a.origin.unwrap_or_else(|| fixed(a.subject)),
+                "← linked from".into(),
+            ));
+        }
+    }
+    Ok(targets)
+}
+
+/// Project only the associations from this resource; identical native
+/// labels, a newer edition, or an unrelated placement confer no match.
+pub(super) type Notes = BTreeMap<String, Vec<(Target, String)>>;
+pub(super) fn at<'a>(
+    notes: Option<&'a Notes>,
+    target: &'a Target,
+    path: &'a [String],
+) -> impl Iterator<Item = &'a str> {
+    notes
+        .and_then(|n| n.get(&target.part))
+        .into_iter()
+        .flatten()
+        .filter(move |(t, _)| {
+            t.edition == target.edition && (t.inclusion.is_empty() || t.inclusion == path)
+        })
+        .map(|(_, label)| label.as_str())
+}
+impl View {
+    pub fn show_associations(&mut self, member: Uuid, records: &[Association]) {
+        let links = records
+            .iter()
+            .filter_map(|a| Some((a.subject.clone(), a.object.clone()?)))
+            .collect();
+        self.crossing.insert(member, links);
+        let mut notes = Notes::new();
+        for a in records.iter().filter(|a| a.object.is_none()) {
+            let scope = if a.subject.inclusion.is_empty() {
+                "Part"
+            } else {
+                "This use"
+            };
+            notes.entry(a.subject.part.clone()).or_default().push((
+                a.subject.clone(),
+                format!("{scope} · {}: {}", a.kind, a.value),
+            ));
+        }
+        self.annotations.insert(member, notes);
+    }
+}
 fn reference(mut t: Target) -> Target {
     // Offsets, units, inclusion and exact edition are sufficient for a
     // reference. Never persist a selected quotation as a side effect of Tag.

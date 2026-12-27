@@ -106,16 +106,7 @@ impl Shell {
         let runtime = self.app.graph_runtimes.get(graph).ok_or("Map closed")?;
         let list = associations(&runtime.canvas, source)?;
         self.part_work.references.remove(&(pane, source));
-        let links = list
-            .iter()
-            .filter_map(|a| Some((a.subject.clone(), a.object.clone()?)))
-            .collect();
-        self.app
-            .graph_views
-            .parts
-            .get(pane)
-            .crossing
-            .insert(source, links);
+        self.app.graph_views.parts.get(pane).show_associations(source,&list);
         if let Some(a) = list.last() {
             let to = a
                 .object
@@ -193,20 +184,8 @@ impl Shell {
         if !attached {
             return Err("Could not attach clip to its source".into());
         }
+        self.queue_part_attachment(pane, graph, source, id)?;
         self.save_part_graph(graph);
-        let claim = self.part_claim()?;
-        let task = self.clip_owner.parts_attached(
-            claim.access(),
-            claim.epoch,
-            id,
-            graph.as_uuid().to_string(),
-            self.app.research.storage_limits()?,
-        )?;
-        self.wait_parts(claim, task, move |s, v| {
-            if let Err(e) = v.and_then(|v| v) {
-                s.part_status(pane, format!("Attached · retry journal: {e}"))
-            }
-        });
         Ok(())
     }
     pub(super) fn return_to_source(
@@ -214,6 +193,7 @@ impl Shell {
         pane: PaneId,
         graph: GraphId,
         id: Uuid,
+        descendants: bool,
     ) -> Result<(), String> {
         let address = self.member_address(graph, id)?;
         let claim = self.part_claim()?;
@@ -230,11 +210,16 @@ impl Shell {
                 {
                     return Err("Map changed".into());
                 }
-                if let Some(crate::retained_clip::ClipRequest::Read(clip)) =
+                if !descendants && let Some(crate::retained_clip::ClipRequest::Read(clip)) =
                     crate::retained_clip::request(&address)?
                 {
+                    let selected = s.app.graph_views.parts.get(pane).maps.get(&id)
+                        .and_then(|map| map.selected.last())
+                        .filter(|t| t.edition.resource == address)
+                        .map(|t| t.part.clone());
+                    let member = selected.as_deref().unwrap_or_else(|| s.active_clip_member(pane, clip));
                     let t = index
-                        .show_in_source(clip, s.active_clip_member(pane, clip))
+                        .show_in_source(clip, member)
                         .ok_or("Source reference unavailable")?;
                     let t = &sets::return_target(t.clone());
                     let source = s
@@ -244,6 +229,12 @@ impl Shell {
                         .and_then(|r| r.canvas.graph().get_node_by_url(&t.edition.resource))
                         .map(|(_, n)| n.id)
                         .ok_or("Reference only · original source not on this Map")?;
+                    if let Some(crate::retained_clip::ClipRequest::Read(id)) =
+                        crate::retained_clip::request(&t.edition.resource)?
+                    {
+                        s.reopen_part_clip(pane, graph, source, id, Some(t.clone()))?;
+                        return Ok("Opening original retained member".into());
+                    }
                     let reading =
                         s.document_reading(graph, source, t.edition.representation == "observed")?;
                     if !reading.contains(t) {
@@ -265,26 +256,28 @@ impl Shell {
                 for entry in &matching {
                     if !entry.attached
                         && let Some((_, t)) = entry.members.first()
-                        && s.source_for(pane, t) == Ok(id)
+                        && s.source_for(pane, &sets::return_target(t.clone())) == Ok(id)
                     {
                         s.attach_part_clip(pane, graph, id, entry.id)?;
                     }
                 }
-                if let Some(entry) = matching.last() {
-                    let url = crate::retained_clip::address(entry.id);
-                    if let Some((_, node)) = s
-                        .app
-                        .graph_runtimes
-                        .get(graph)
-                        .and_then(|r| r.canvas.graph().get_node_by_url(&url))
-                    {
-                        s.app.graph_pane_select_member(pane, node.id);
-                    }
+                let runtime = s.app.graph_runtimes.get(graph).ok_or("Map closed")?;
+                let nodes = matching.iter().filter_map(|entry| {
+                    let address = crate::retained_clip::address(entry.id);
+                    runtime.canvas.graph().get_node_by_url(&address).map(|(_, n)| n.id)
+                }).collect::<Vec<_>>();
+                let pending = matching.len() - nodes.len();
+                if nodes.is_empty() {
+                    return Ok(if pending == 0 { "No clips from this source".into() }
+                        else { format!("{pending} retained · original attachment unavailable") });
                 }
+                let position = s.app.graph_pane_focused_member(pane)
+                    .and_then(|previous| nodes.iter().position(|n| *n == previous))
+                    .map_or(0, |p| (p + 1) % nodes.len());
+                s.app.graph_pane_select_member(pane, nodes[position]);
                 Ok(format!(
-                    "{} clips from here · {} sets",
-                    matching.len(),
-                    index.sets().len()
+                    "Clip {}/{} from here · {pending} retained off this Map",
+                    position + 1, nodes.len()
                 ))
             })();
             s.part_status(pane, result.unwrap_or_else(|e| e));

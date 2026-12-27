@@ -5,6 +5,7 @@ use std::{sync::Arc, time::Duration};
 
 mod invited;
 mod trip;
+mod visual;
 
 fn capture(edition: &Edition, part: &str, text: &str) -> Capture {
     Capture {
@@ -320,6 +321,51 @@ fn reviewed_selection_survives_owner_restart_without_private_sibling_or_return_m
     let journal = output(worker.read_parts_index(owner(), 4, limits.clone()).unwrap()).unwrap();
     assert_eq!(journal.pending("private").len(), 1);
     assert_eq!(journal.sets().len(), 2);
+    let original = output(
+        worker
+            .read_part_members(owner(), 4, clip.id, limits.clone())
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(!original.invited);
+    assert_eq!(original.doc.parts.len(), 3);
+    assert_eq!(original.origins[0].as_ref(), Some(&content()[0].target));
+    assert_eq!(original.doc.parts[0].text.as_deref(), Some("🎻é"));
+    // A retained contribution's legitimate offline read must not become
+    // a private subclip/export capability.
+    assert!(
+        output(
+            worker
+                .read_part_members(receiver(), 9, id, limits.clone())
+                .unwrap()
+        )
+        .is_err()
+    );
+    let target = Target::part(&original.doc.edition, &original.doc.parts[0].id);
+    let subclip = capture(&target.edition, &target.part, "🎻é");
+    let request = Uuid::new_v4();
+    let pull = || {
+        Pull::new(request, vec![subclip.clone()])
+            .unwrap()
+            .for_graph("private")
+    };
+    let retain = || {
+        output(
+            worker
+                .retain_parts(root.path().into(), pull(), owner(), 4, limits.clone())
+                .unwrap(),
+        )
+    };
+    let sub_id = retain()[0].as_ref().unwrap().id;
+    assert_ne!(sub_id, clip.id);
+    assert_eq!(retain()[0].as_ref().unwrap().id, sub_id);
+    let lineage = output(worker.read_parts_index(owner(), 4, limits.clone()).unwrap()).unwrap();
+    assert_eq!(lineage.show_in_source(sub_id, "member-0"), Some(&target));
+    assert_eq!(
+        lineage.clips_from_here(&target.edition.resource)[0].id,
+        sub_id
+    );
+    assert_eq!(lineage.sets(), journal.sets());
     assert_eq!(
         journal.show_in_source(clip.id, "member-0"),
         Some(&content()[0].target)

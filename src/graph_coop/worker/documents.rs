@@ -70,7 +70,8 @@ pub(crate) struct DocumentPanel {
     pub offline: BTreeMap<Key, eidetic::ManifestId>,
     pub local: Option<(Key, Selection)>,
     pub marker: Option<Anchor>,
-    pub annotation: Option<(Anchor, String)>,
+    pub annotation: Option<offline::Draft>,
+    pub local_page: usize,
     pub approved: Vec<parts::Approval>,
     scope: Option<GuestScope>,
     catalog: offline::Catalog,
@@ -128,7 +129,7 @@ impl DocumentPanel {
         self.annotation = self
             .annotation
             .take()
-            .filter(|(a, _)| view.can_retain(a.key));
+            .filter(|draft| view.can_retain(draft.anchor.key));
         if self
             .local
             .as_ref()
@@ -190,6 +191,8 @@ impl DocumentPanel {
         {
             match result {
                 Ok(body) => {
+                    self.local_page = 0;
+                    self.marker = None;
                     self.local = Some((*key, body));
                     *status = "Offline reading".into()
                 },
@@ -220,6 +223,14 @@ impl DocumentPanel {
     pub fn acknowledge(&mut self, update: &mut Update) {
         if update.authorized.is_none() {
             return;
+        }
+        if self
+            .annotation
+            .as_ref()
+            .is_some_and(|draft| draft.sent == update.authorized)
+        {
+            self.annotation = None;
+            update.status = "Annotation submitted".into();
         }
         if let Some((id, key, selected)) = self.publishing.take()
             && update.authorized == Some(id)

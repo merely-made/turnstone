@@ -6,6 +6,8 @@ use crate::retained_clip::{
     parts::{Index, Member, Set},
 };
 use eidetic::ManifestId;
+mod reopened;
+pub(super) use reopened::Reopened;
 
 #[derive(Clone)]
 pub(super) struct Cursor {
@@ -128,17 +130,7 @@ fn clip(address: &str) -> Result<ManifestId, String> {
 
 // The crop has its own pixel coordinates and private correspondence. They
 // must not be interpreted as coordinates of the source element.
-pub(super) fn return_target(mut t: Target) -> Target {
-    if matches!(t.selectors.last(),Some(Selector::Native{scheme,..}) if scheme=="turnstone.crop/v1")
-    {
-        t.selectors.pop();
-        if matches!(t.selectors.last(),Some(Selector::Region{space,..}) if space=="observed-pixels")
-        {
-            t.selectors.pop();
-        }
-    }
-    t
-}
+pub(super) use crate::document_parts::media::return_target;
 
 impl Shell {
     // Revealing a source activates that document's footer. Members still
@@ -160,6 +152,41 @@ impl Shell {
             .get(&pane)
             .filter(|c| c.member.id == id)
             .map_or("member-0", |c| c.member.name.as_str())
+    }
+
+    pub(super) fn ungroup_part_clips(
+        &mut self,
+        pane: PaneId,
+        graph: GraphId,
+        node: Uuid,
+    ) -> Result<(), String> {
+        let node = self.focused_part_clip(pane, graph, node);
+        let selected = clip(&self.member_address(graph, node)?)?;
+        let id = self
+            .part_work
+            .set_cursor
+            .get(&pane)
+            .filter(|c| c.member.id == selected)
+            .and_then(|c| c.group)
+            .ok_or("Use Members to choose the set to ungroup")?;
+        let claim = self.part_claim()?;
+        let task = self.clip_owner.ungroup_parts(
+            claim.access(),
+            claim.epoch,
+            id,
+            self.app.research.storage_limits()?,
+        )?;
+        self.wait_parts(claim, task, move |s, result| {
+            if s.app.graph_for_pane(pane) != Some(graph) {
+                return;
+            }
+            let status = result.and_then(|r| r).map(|()| {
+                s.part_work.set_cursor.remove(&pane);
+                "Set removed · retained clips and other sets unchanged".to_owned()
+            });
+            s.part_status(pane, status.unwrap_or_else(|e| e));
+        });
+        Ok(())
     }
 
     pub(super) fn group_part_clips(
@@ -302,6 +329,10 @@ impl Shell {
             .and_then(|g| g.canvas.graph().get_node_by_url(&target.edition.resource))
             .map(|(_, n)| n.id)
             .ok_or("Source not on this Map · retained clip selected")?;
+        if let Some(ClipRequest::Read(id)) = retained_clip::request(&target.edition.resource)? {
+            self.reopen_part_clip(pane, graph, source, id, Some(target.clone()))?;
+            return Ok("Opening source clip".into());
+        }
         let reading =
             self.document_reading(graph, source, target.edition.representation == "observed")?;
         if !reading.contains(target) {

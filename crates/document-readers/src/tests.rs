@@ -13,6 +13,7 @@ fn read(name: &str, mime: &str, bytes: &[u8]) -> Reading {
     let copy: Reading = serde_json::from_slice(&serde_json::to_vec(&r).unwrap()).unwrap();
     assert_eq!(r, copy);
     copy.validate().unwrap();
+    super::catalog::roundtrip(&copy);
     copy
 }
 #[test]

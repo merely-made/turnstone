@@ -1,6 +1,6 @@
 use super::super::NodeSessions;
 use super::*;
-use crate::{action::Action, knot_authoring::KnotDocumentSession};
+use crate::knot_authoring::KnotDocumentSession;
 
 pub(super) fn selected_text(
     map: &cartography::document_map::DocumentMap,
@@ -11,12 +11,10 @@ pub(super) fn selected_text(
 
 impl Shell {
     pub(super) fn reveal_from_reader(&mut self, pane: PaneId, member: Uuid) -> Result<(), String> {
-        let text = self
+        let session = self
             .content_sessions
             .session(&member)
-            .and_then(|s| s.selected_text())
-            .filter(|s| !s.trim().is_empty())
-            .ok_or("Select a passage in Read")?;
+            .ok_or("Open this document in Read first")?;
         let map = self
             .app
             .graph_views
@@ -25,31 +23,23 @@ impl Shell {
             .maps
             .get(&member)
             .ok_or("Expand this document first")?;
-        let mut found = map
-            .reading()
+        #[cfg(not(feature = "authoring"))]
+        let targets = document_readers::session_targets(map.reading(), session)?;
+        #[cfg(feature = "authoring")]
+        let targets = if let Some(note) = session.as_any_ref().downcast_ref::<KnotDocumentSession>()
+        {
+            note.part_selection(map.reading())?
+        } else {
+            document_readers::session_targets(map.reading(), session)?
+        };
+        // Revalidate the edition once, not by reparsing it for every span.
+        self.source_for(pane, &targets[0])?;
+        self.app
+            .graph_views
             .parts
-            .iter()
-            .filter_map(|part| part.text.as_deref().map(|s| (part, s)))
-            .flat_map(|(part, s)| {
-                s.match_indices(text.as_str())
-                    .map(move |(start, _)| (part, start))
-            });
-        let (part, start) = found.next().ok_or("Not in this reading · try Observed")?;
-        if found.next().is_some() {
-            return Err("Several matches · choose a part and use Range".into());
-        }
-        let mut t = Target::part(map.edition(), &part.id);
-        t.selectors.push(Selector::Text {
-            unit: "utf8".into(),
-            start: start as u64,
-            end: (start + text.len()) as u64,
-            quote: text,
-            prefix: String::new(),
-            suffix: String::new(),
-        });
-        self.source_for(pane, &t)?;
-        self.app.graph_views.parts.get(pane).reveal(member, &t)?;
-        self.part_status(pane, "Read selection · reference only");
+            .get(pane)
+            .reveal_selection(member, &targets)?;
+        self.request_redraw();
         Ok(())
     }
     pub(super) fn read_part(
@@ -59,26 +49,65 @@ impl Shell {
         member: Uuid,
         t: Option<&Target>,
     ) -> Result<(), String> {
-        let text = if let Some(t) = t {
-            if self.source_for(pane, t)? != member {
-                return Err("Source changed".into());
-            }
-            let map = &self.app.graph_views.parts.get(pane).maps[&member];
-            selected_text(map, t).ok()
-        } else {
-            None
-        };
+        if let Some(t) = t
+            && self.source_for(pane, t)? != member
+        {
+            return Err("Source changed".into());
+        }
         let effects = self.app.read_member_in_graph(graph, member);
         self.run_effects(effects);
-        if let Some(text) = text
-            && self
-                .app
-                .browser_command_target()
-                .is_some_and(|(m, _)| m == member)
-        {
-            self.act(Action::OpenDocumentFind);
-            self.act(Action::EditDocumentFind(cambium::TextInput::new(&text)));
+        let Some(t) = t else { return Ok(()) };
+        if self.content_sessions.session(&member).is_some() {
+            return self.focus_read_part(pane, member, t);
         }
+        let target = t.clone();
+        self.part_work.tasks.push(Box::new(move |shell| {
+            if shell.app.graph_for_pane(pane) != Some(graph)
+                || shell.member_address(graph, member).as_ref() != Ok(&target.edition.resource)
+                || shell.app.graph_views.parts.get(pane).source(&target) != Some(member)
+                || !shell
+                    .app
+                    .browser_command_target()
+                    .is_some_and(|(m, _)| m == member)
+            {
+                return true;
+            }
+            if shell.content_sessions.session(&member).is_none() {
+                return shell.app.content.active_fetch(member).is_none();
+            }
+            if let Err(e) = shell
+                .source_for(pane, &target)
+                .and_then(|_| shell.focus_read_part(pane, member, &target))
+            {
+                shell.part_status(pane, e);
+            }
+            true
+        }));
+        Ok(())
+    }
+    fn focus_read_part(&mut self, pane: PaneId, member: Uuid, t: &Target) -> Result<(), String> {
+        let map = self
+            .app
+            .graph_views
+            .parts
+            .get(pane)
+            .maps
+            .get(&member)
+            .ok_or("No current reading")?;
+        let text = selected_text(map, t).ok();
+        let session = self
+            .content_sessions
+            .session_mut(&member)
+            .ok_or("Open the reader")?;
+        #[cfg(not(feature = "authoring"))]
+        document_readers::reveal_in_session(session, map.reading(), t, text.as_deref())?;
+        #[cfg(feature = "authoring")]
+        if let Some(note) = session.as_any().downcast_mut::<KnotDocumentSession>() {
+            note.edit_part(t)?;
+        } else {
+            document_readers::reveal_in_session(session, map.reading(), t, text.as_deref())?;
+        }
+        self.part_status(pane, format!("Shown in Read · {}", t.part));
         Ok(())
     }
     pub(super) fn insert_document_part(&mut self, pane: PaneId, t: &Target) -> Result<(), String> {
@@ -99,25 +128,11 @@ impl Shell {
                 .clone()
                 .ok_or("Choose a research note first")?
         };
-        let selector =
-            serde_json::json!({"type":"text-position","start":0,"end":text.len(),"target":t});
-        let source = t.edition.resource.clone();
-        handle.insert(inker::DocumentClip {
-            source_url: source.clone(),
-            title: Some(format!("{} · {}", t.part, t.edition.revision)),
-            selector: Some(selector.to_string()),
-            links: vec![],
-            artifacts: vec![inker::DocumentClipArtifact {
-                role: inker::DocumentClipArtifactRole::ObservedRepresentation,
-                canonical_uri: format!(
-                    "urn:turnstone:selection:{}",
-                    blake3::hash(&serde_json::to_vec(t).map_err(|e| e.to_string())?).to_hex()
-                ),
-                media_type: "text/plain;charset=utf-8".into(),
-                bytes: text.as_bytes().to_vec(),
-            }],
+        let quote = crate::document_parts::citation::Citation {
+            target: t.clone(),
             text,
-        })?;
+        };
+        handle.insert(quote.into_document_clip()?)?;
         self.part_status(pane, format!("Sent selection to {}", handle.target()));
         Ok(())
     }

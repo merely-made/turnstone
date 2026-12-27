@@ -1,5 +1,4 @@
 use super::*;
-use chirograph::document::Selector;
 
 pub(super) fn show_part<S: 'static>(
     out: &mut Vec<Child<S>>,
@@ -76,97 +75,10 @@ pub(super) fn show_part<S: 'static>(
     }
 }
 
-pub(super) fn describe(target: &Target) -> String {
-    let mut text = target.part.clone();
-    if !target.inclusion.is_empty() {
-        text.push_str(&format!(" · use {}", target.inclusion.join(" → ")));
-    }
-    for sel in &target.selectors {
-        let details = match sel {
-            Selector::Text {
-                start, end, unit, ..
-            } => format!("{unit} {start}..{end}"),
-            Selector::Region {
-                space,
-                x,
-                y,
-                width,
-                height,
-            } => format!("{space} {x},{y} {width}×{height}"),
-            Selector::Time {
-                track,
-                start,
-                end,
-                rate,
-            } => format!("{track} {start}..{end} at {rate}/s"),
-            Selector::Native { scheme, .. } => scheme.clone(),
-        };
-        text.push_str(&format!(" · {details}"));
-    }
-    text
-}
+pub(super) use crate::document_parts::guest_target::describe;
 
-fn ranged(body: &Selection, mut base: Anchor, input: &str) -> Result<Anchor, String> {
-    let part = body
-        .reading
-        .parts
-        .iter()
-        .find(|p| p.id == base.target.part)
-        .ok_or("Unknown part")?;
-    let numbers: Vec<i64> = input
-        .split(',')
-        .map(|s| s.trim().parse())
-        .collect::<Result<_, _>>()
-        .map_err(|_| "Enter comma-separated coordinates")?;
-    let coordinate = |n: i64| u64::try_from(n).map_err(|_| "Expected a nonnegative coordinate");
-    let selector = match numbers.as_slice() {
-        [a, b] if part.text.is_some() => Selector::Text {
-            unit: "scalar".into(),
-            start: coordinate(*a)?,
-            end: coordinate(*b)?,
-            quote: String::new(),
-            prefix: String::new(),
-            suffix: String::new(),
-        },
-        [a, b] => part
-            .selectors
-            .iter()
-            .find_map(|s| match s {
-                Selector::Time { track, rate, .. } => Some((track.clone(), *rate)),
-                _ => None,
-            })
-            .map(|(track, rate)| -> Result<_, String> {
-                Ok(Selector::Time {
-                    track,
-                    rate,
-                    start: coordinate(*a)?,
-                    end: coordinate(*b)?,
-                })
-            })
-            .ok_or("Expected a timed part")??,
-        [x, y, w, h] => {
-            let space = part
-                .selectors
-                .iter()
-                .find_map(|s| match s {
-                    Selector::Region { space, .. } => Some(space.clone()),
-                    _ => None,
-                })
-                .ok_or("Expected a region")?;
-            Selector::Region {
-                space,
-                x: *x,
-                y: *y,
-                width: coordinate(*w)?,
-                height: coordinate(*h)?,
-            }
-        },
-        _ => return Err("Use start,end or x,y,width,height".into()),
-    };
-    base.target.selectors = vec![selector];
-    if !body.resolves(&base.target) {
-        return Err("Range outside the disclosed selection".into());
-    }
+pub(super) fn ranged(body: &Selection, mut base: Anchor, input: &str) -> Result<Anchor, String> {
+    base.target = crate::document_parts::guest_target::ranged(&body.reading, base.target, input)?;
     Ok(base)
 }
 
@@ -216,7 +128,7 @@ pub(super) fn scope<S: 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chirograph::document::{Edition, Part, Reading};
+    use chirograph::document::{Edition, Part, Reading, Selector};
     #[test]
     fn subtargets_stay_within_approved_content_without_quoting() {
         let mut reading = Reading::new(Edition::new("room", "copy", "1", "review"));

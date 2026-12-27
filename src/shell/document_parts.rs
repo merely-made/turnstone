@@ -1,3 +1,5 @@
+#[cfg(feature = "authoring")]
+use super::NodeSessions;
 use super::{Shell, WinitKey, WinitNamedKey};
 use crate::{
     document_parts::Job,
@@ -11,10 +13,16 @@ use chirograph::document::{Reading, Selector, Target};
 use std::{collections::HashMap, sync::Arc};
 use uuid::Uuid;
 mod associations;
+mod attachments;
 mod custody;
+mod pixels;
+mod video;
+use crate::document_parts::media::Crop;
 #[cfg(test)]
 pub(crate) use custody::combine as combine_part_selections;
 mod reader;
+#[cfg(feature="authoring")]
+mod pairing;
 mod references;
 mod sets;
 
@@ -23,9 +31,15 @@ type Task = Box<dyn FnMut(&mut Shell) -> bool>;
 pub(super) struct Work {
     pub(super) private_sources: HashMap<Uuid, (eidetic::ManifestId, Uuid, u64)>,
     tasks: Vec<Task>,
+    #[cfg(feature="authoring")]
+    pairing: Option<Arc<std::sync::atomic::AtomicBool>>,
     set_cursor: HashMap<PaneId, sets::Cursor>,
+    reopened: HashMap<Uuid, sets::Reopened>,
     references: HashMap<(PaneId, Uuid), references::Review>,
-    crops: HashMap<u64, (PaneId, Uuid, Target, Option<[u32; 4]>)>,
+    crops: HashMap<u64, (PaneId, Uuid, Crop)>,
+    viewport: Option<pixels::Viewport>,
+    attachments: Vec<attachments::Attachment>,
+    cutting: bool,
 }
 
 impl Shell {
@@ -57,6 +71,8 @@ impl Shell {
         active.retain_mut(|poll| !poll(self));
         self.part_work.tasks.extend(active);
         self.guest_requests();
+        self.poll_part_viewport();
+        self.retire_unheld_clips();
         for (pane, job) in self.app.graph_views.parts.drain() {
             if let Err(e) = self.part_job(pane, job) {
                 self.part_status(pane, e)
@@ -67,20 +83,20 @@ impl Shell {
         let graph = self.app.graph_for_pane(pane).ok_or("Map was closed")?;
         match job {
             Job::Expand(id, observed) => {
+                if let Some(crate::retained_clip::ClipRequest::Read(clip)) =
+                    crate::retained_clip::request(&self.member_address(graph, id)?)?
+                {
+                    return self.reopen_part_clip(pane, graph, id, clip, None);
+                }
                 let reading = self.document_reading(graph, id, observed)?;
                 self.app.graph_views.parts.get(pane).install(id, reading)?;
                 self.restore_part_arrangement(pane, graph, id)?;
                 self.review_associations(pane, graph, id)?;
-                if matches!(
-                    crate::retained_clip::request(&self.member_address(graph, id)?)?,
-                    Some(crate::retained_clip::ClipRequest::Read(_))
-                ) {
-                    self.navigate_part_clip(pane, graph, id, false)?;
-                }
                 self.request_redraw();
             },
             Job::Clip(targets, credit) => {
                 let mut captures = vec![];
+                let mut videos = vec![];
                 for t in targets {
                     let member = self.copy_source_for(pane, &t)?;
                     let map = &self.app.graph_views.parts.get(pane).maps[&member];
@@ -89,12 +105,7 @@ impl Shell {
                         .iter()
                         .any(|s| matches!(s, Selector::Time { .. }))
                     {
-                        let source = reader::media_bytes(
-                            &self.app,
-                            member,
-                            &t,
-                            self.client_limits.fetch.max_page_bytes,
-                        )?;
+                        let source = self.part_media(member, &t)?;
                         let track = t
                             .selectors
                             .iter()
@@ -105,7 +116,11 @@ impl Shell {
                                 _ => None,
                             })
                             .ok_or("Unknown track")?;
-                        if source.starts_with(b"RIFF") {
+                        if self.app.graph_views.parts.get(pane).maps[&member]
+                            .part(&t).is_some_and(|p| p.actions.contains("video"))
+                        {
+                            videos.push((captures.len() + videos.len(), t, source, track));
+                        } else if source.starts_with(b"RIFF") {
                             captures.push(Capture::wav(t, &source)?);
                         } else {
                             let extension = t
@@ -132,14 +147,9 @@ impl Shell {
                             captures.extend(Capture::highlight(t, body)?);
                         }
                     } else if part.kind == "raster" {
-                        let data = reader::media_bytes(
-                            &self.app,
-                            member,
-                            &t,
-                            self.client_limits.fetch.max_page_bytes,
-                        )?;
+                        let data = self.part_media(member, &t)?;
                         let map = &self.app.graph_views.parts.get(pane).maps[&member];
-                        captures.push(Self::image_crop(t, &data, None, Some(map.reading()))?);
+                        captures.push(pixels::image(&Crop::private(t, None), &data, map.reading())?);
                     } else {
                         let selection = crate::document_parts::selected_text(map.reading(), &t)?;
                         captures.push(Capture {
@@ -150,37 +160,17 @@ impl Shell {
                         });
                     }
                 }
-                self.capture_parts(pane, graph, captures, credit)?;
-            },
-            Job::Crop(t, rect) => {
-                let member = self.copy_source_for(pane, &t)?;
-                if self.app.graph_views.parts.get(pane).maps[&member]
-                    .part(&t)
-                    .is_some_and(|p| p.kind == "raster")
-                {
-                    let data = reader::media_bytes(
-                        &self.app,
-                        member,
-                        &t,
-                        self.client_limits.fetch.max_page_bytes,
-                    )?;
-                    let capture = Self::image_crop(
-                        t,
-                        &data,
-                        rect,
-                        Some(self.app.graph_views.parts.get(pane).maps[&member].reading()),
-                    )?;
-                    self.capture_parts(pane, graph, vec![capture], None)?;
+                if videos.is_empty() {
+                    self.capture_parts(pane, graph, captures, credit, vec![])?;
                 } else {
-                    let request = self.request_page_capture(member)?;
-                    self.part_work
-                        .crops
-                        .insert(request.get(), (pane, member, t, rect));
-                    self.part_status(pane, "Capturing viewport…");
+                    self.cut_videos(pane, graph, captures, videos, credit)?;
                 }
             },
+            Job::Crop(crop) => self.capture_crop(pane, graph, crop)?,
             Job::FromRead(id) => self.reveal_from_reader(pane, id)?,
             Job::Insert(t) => self.insert_document_part(pane, &t)?,
+            #[cfg(feature="authoring")]
+            Job::Pair(id) => self.pair_note(pane,graph,id)?,
             Job::Read(member, target) => self.read_part(pane, graph, member, target.as_ref())?,
             Job::OpenLink(t) => {
                 let id = self.source_for(pane, &t)?;
@@ -202,6 +192,7 @@ impl Shell {
             Job::Browse(id) => self.browse_references(pane, graph, id)?,
             Job::Visit(id) => self.visit_reference(pane, graph, id)?,
             Job::Members(id, advance) => self.navigate_part_clip(pane, graph, id, advance)?,
+            Job::Ungroup(id) => self.ungroup_part_clips(pane, graph, id)?,
             Job::Group(mut sources) => {
                 if let Some(runtime) = self.app.graph_runtimes.get(graph) {
                     for member in runtime.canvas.selected_members() {
@@ -212,9 +203,10 @@ impl Shell {
                 }
                 self.group_part_clips(pane, graph, sources)?
             },
+            Job::ClipsHere(id) => self.return_to_source(pane, graph, id, true)?,
             Job::Return(id) => {
                 let clip = self.focused_part_clip(pane, graph, id);
-                self.return_to_source(pane, graph, clip)?;
+                self.return_to_source(pane, graph, clip, false)?;
             },
             Job::Remember(id) => self.remember_part_arrangement(pane, graph, id)?,
             job => self.apply_association(pane, graph, job)?,
@@ -235,6 +227,11 @@ impl Shell {
         member: Uuid,
         observed: bool,
     ) -> Result<Reading, String> {
+        if let Some(crate::retained_clip::ClipRequest::Read(id)) =
+            crate::retained_clip::request(&self.member_address(graph, member)?)?
+        {
+            return self.reopened_reading(member, id);
+        }
         self.read_document_representation(graph, member, observed)
             .map(document_readers::with_document)
     }
@@ -245,6 +242,10 @@ impl Shell {
         observed: bool,
     ) -> Result<Reading, String> {
         let address = self.member_address(graph, member)?;
+        #[cfg(feature="authoring")]
+        if let Some(note)=self.content_sessions.session(&member).and_then(|s|s.as_any_ref().downcast_ref::<crate::knot_authoring::KnotDocumentSession>()) {
+            return note.part_reading(&address);
+        }
         if observed && let Some(doc) = self.observed_parts(member, &address)? {
             return Ok(doc);
         }
@@ -341,60 +342,5 @@ impl Shell {
             return Err("Part changed. Refresh and review before continuing.".into());
         }
         Ok(member)
-    }
-    pub(super) fn complete_document_crop(
-        &mut self,
-        id: u64,
-        member: Uuid,
-        result: Result<&[u8], String>,
-    ) {
-        let Some((pane, owner, target, rect)) = self.part_work.crops.remove(&id) else {
-            return;
-        };
-        let result = (|| {
-            if owner != member || self.copy_source_for(pane, &target)? != member {
-                return Err("Capture source changed".into());
-            }
-            let graph = self.app.graph_for_pane(pane).ok_or("Map closed")?;
-            let capture = Self::image_crop(target, result?, rect, None)?;
-            self.capture_parts(pane, graph, vec![capture], None)
-        })();
-        if let Err(error) = result {
-            self.part_status(pane, error)
-        }
-    }
-    fn image_crop(
-        target: Target,
-        bytes: &[u8],
-        rect: Option<[u32; 4]>,
-        source: Option<&Reading>,
-    ) -> Result<Capture, String> {
-        let decoded = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
-        let size = (decoded.width(), decoded.height());
-        let [x, y, w, h] = rect.unwrap_or([0, 0, size.0, size.1]);
-        if w == 0
-            || h == 0
-            || x.checked_add(w).is_none_or(|v| v > size.0)
-            || y.checked_add(h).is_none_or(|v| v > size.1)
-        {
-            return Err("Crop lies outside captured pixels".into());
-        }
-        let mut out = std::io::Cursor::new(vec![]);
-        decoded
-            .write_to(&mut out, image::ImageFormat::Png)
-            .map_err(|e| e.to_string())?;
-        let bounds = gather::clip::ClipRect {
-            x: x as f32,
-            y: y as f32,
-            width: w as f32,
-            height: h as f32,
-        };
-        let captured = gather::clip::capture_pixels(out.get_ref(), size, &bounds)
-            .ok_or("No pixels in crop")?;
-        if let Some(doc) = source {
-            Capture::crop_reading(target, captured, doc, "image-pixels")
-        } else {
-            Capture::crop(target, captured, vec![])
-        }
     }
 }

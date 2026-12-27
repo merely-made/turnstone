@@ -63,7 +63,7 @@ pub fn selected_text(doc: &Reading, t: &Target) -> Result<String, String> {
             idx.edges_from(&part.id)
                 .iter()
                 .rev()
-                .filter(|e| e.kind == "contains")
+                .filter(|e| e.kind == "contains" || (matches!(p.kind.as_str(),"table.column"|"table.merged") && e.kind=="includes"))
                 .filter_map(|e| idx.part(&e.to)),
         );
     }
@@ -78,6 +78,7 @@ fn href(p: &Part) -> Result<&str, String> {
         .find_map(|s| match s {
             Selector::Native { scheme, value }
                 if scheme == "inker.href"
+                    || (scheme == "menu.target" && p.kind == "inker.menu-item")
                     || (scheme == "dom.href"
                         && matches!(p.kind.as_str(), "dom.a" | "dom.area" | "dom.link")) =>
             {

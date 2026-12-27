@@ -411,16 +411,8 @@ pub(super) fn exercise(selection: &Selection, annotate: bool) {
         assert!(selection.resolves(&points[0].anchor.target));
         drop(endpoint);
         drop(shared);
-        retain_and_reopen(
-            &received,
-            GuestClip {
-                scope: GuestScope {
-                    graph: *graph.id().as_uuid(),
-                    owner: root,
-                    recipient: reader,
-                },
-                key,
-            },
-        );
+        let (delivered, origin) = crate::graph_coop::carrier_tests::delivered(selection, mode);
+        assert_eq!(delivered, received);
+        retain_and_reopen(&delivered, origin);
     }
 }

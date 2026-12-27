@@ -23,10 +23,10 @@ fn build<D: LayoutDom>(
     tree: &D,
     fragments: Option<&HashMap<D::NodeId, Vec<Selector>>>,
 ) {
-    let mut stack = vec![(tree.document(), None::<String>)];
+    let mut stack = vec![(tree.document(), None::<String>, 0usize)];
     let mut ids = HashMap::new();
     let mut links = Vec::new();
-    while let Some((id, parent)) = stack.pop() {
+    while let Some((id, parent, child_index)) = stack.pop() {
         let tag = tree.element_name(id).map(|n| n.local.to_string());
         let key = format!("dom:{}", r.parts.len());
         use layout_dom_api::NodeKind;
@@ -77,6 +77,14 @@ fn build<D: LayoutDom>(
             }
             p
         };
+        // Record one ordinal per edge, not a complete path on every node.
+        // Whitespace and excluded nodes still count in a native DOM range.
+        if parent.is_some() {
+            p.selectors.push(Selector::Native {
+                scheme: "dom-child/1".into(),
+                value: child_index.to_string(),
+            });
+        }
         if let Some(boxes) = fragments.and_then(|x| x.get(&id)) {
             p.selectors.extend(boxes.iter().cloned());
         }
@@ -141,7 +149,8 @@ fn build<D: LayoutDom>(
         let start = stack.len();
         stack.extend(
             tree.dom_children(id)
-                .map(|child| (child, Some(key.clone()))),
+                .enumerate()
+                .map(|(i, child)| (child, Some(key.clone()), i)),
         );
         stack[start..].reverse();
     }

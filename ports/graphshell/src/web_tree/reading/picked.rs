@@ -57,6 +57,17 @@ pub(in crate::web_tree) fn appearance(
     if shared.remote_is_shown() {
         return None;
     }
+    if address.starts_with("turnstone:research-note/") {
+        let note = turnstone::document_parts::citation::Note::get(
+            shared.canvas.borrow().graph(),
+            document,
+            shared.reading.borrow().current_owner.as_ref()?,
+        )?;
+        if note.address() != address {
+            return None;
+        }
+        return Some(super::appearance(shared, access, note_source(&note)));
+    }
     let source = {
         let reading = shared.reading.borrow();
         let pick = reading.picked.get(&document)?;
@@ -93,6 +104,11 @@ pub(super) fn with_source<T>(
     let canvas = shared.canvas.borrow();
     let graph = canvas.graph();
     let (_, node) = graph.get_node_by_id(member).ok_or("Document unavailable")?;
+    if let Some(owner) = &reading.current_owner
+        && let Some(note) = turnstone::document_parts::citation::Note::get(graph, member, owner)
+    {
+        return read(&note_source(&note));
+    }
     if let Some(pick) = reading.picked.get(&member)
         && graph.surface_node_lifetime(member) == Some(pick.lifetime)
         && node.url() == pick.source.address
@@ -101,7 +117,7 @@ pub(super) fn with_source<T>(
     {
         return read(&pick.source);
     }
-    if let Some(binding) = reading.bindings.get(&member) {
+    if let Some(binding) = reading.bindings.get(&reading.part_access(member)?) {
         let slot = binding.slot.borrow();
         let source = slot.source();
         if source.address == node.url() {
@@ -109,4 +125,15 @@ pub(super) fn with_source<T>(
         }
     }
     Err("Reference only · open a held reading or choose this file again".into())
+}
+
+fn note_source(note: &turnstone::document_parts::citation::Note) -> HeldContent {
+    HeldContent {
+        address: note.address(),
+        title: note.title.clone(),
+        media_type: "text/plain".into(),
+        bytes: note.body().into_bytes(),
+        engine: None,
+        media: None,
+    }
 }

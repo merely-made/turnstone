@@ -171,9 +171,15 @@ impl Shell {
                 .map(Some),
         };
         match prepared {
-            Ok(Some(job)) => self.session_saves.start(save, job, self.fetch_wake.clone()),
-            Ok(None) => {},
-            Err(error) => self.session_save_failed(save, &error),
+            Ok(Some(job)) => {
+                self.stage_part_attachments(save, job.written_graph().as_deref());
+                self.session_saves.start(save, job, self.fetch_wake.clone())
+            },
+            Ok(None) => self.stage_part_attachments(save, None),
+            Err(error) => {
+                self.stage_part_attachments(save, None);
+                self.session_save_failed(save, &error)
+            },
         }
     }
 
@@ -210,6 +216,7 @@ impl Shell {
             took,
             written,
         } = finished;
+        self.finish_part_attachments(written.is_ok());
         let rest = self.app.project.saving().rest_after(took);
         self.session_saves.rest(Instant::now() + rest);
         let ended = written.and_then(|unused| match save {

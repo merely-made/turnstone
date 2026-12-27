@@ -15,7 +15,11 @@ use graphshell_client::{
 };
 use std::collections::BTreeSet;
 
-pub(super) fn selection(items: &[Pick], credit: &str) -> Result<Selection, String> {
+pub(super) fn selection(
+    items: &[Pick],
+    credit: &str,
+    links: &[(usize, usize)],
+) -> Result<Selection, String> {
     let mut reading = Reading::new(Edition::new(
         "selection",
         Uuid::new_v4().to_string(),
@@ -23,7 +27,7 @@ pub(super) fn selection(items: &[Pick], credit: &str) -> Result<Selection, Strin
         "selection-set/1",
     ));
     let mut assets = std::collections::BTreeMap::new();
-    for (i, (_, _, bytes, mime)) in items.iter().enumerate() {
+    for (i, (_, target, bytes, mime)) in items.iter().enumerate() {
         let mut part = Part::new(format!("part-{i}"), "selection", format!("Part {}", i + 1));
         if mime.starts_with("text/") {
             part.text = Some(String::from_utf8(bytes.clone()).map_err(|_| "Malformed text")?);
@@ -31,8 +35,13 @@ pub(super) fn selection(items: &[Pick], credit: &str) -> Result<Selection, Strin
             let name = format!("asset-{i}");
             part.kind = (*mime).to_string();
             part.assets.push(name.clone());
-            if *mime == "audio/wav" {
-                let (end, rate) = turnstone::document_parts::media::duration(bytes)?;
+            if *mime == "image/png" {
+                part = part.role("figure");
+                part.selectors
+                    .push(turnstone::document_parts::media::image_region(bytes)?);
+            } else if matches!(*mime, "audio/wav" | "video/webm") {
+                let (end, rate) = turnstone::document_parts::media::segment_duration(target, mime, bytes)?;
+                part = part.role("media-segment");
                 part.selectors
                     .push(turnstone::document_parts::Selector::Time {
                         track: name.clone(),
@@ -44,6 +53,9 @@ pub(super) fn selection(items: &[Pick], credit: &str) -> Result<Selection, Strin
             assets.insert(name, bytes.clone());
         }
         reading.push(None, part);
+    }
+    for (from, to) in links {
+        reading.connect(&format!("part-{from}"), &format!("part-{to}"), "link");
     }
     let draft = Selection {
         reading,
@@ -69,6 +81,11 @@ pub(in crate::web_tree) struct Panel {
     opened: Option<(ItemKey, Selection)>,
     picked: Vec<Anchor>,
     following: Option<Person>,
+    approvals: Vec<Approval>,
+    revealed: Option<Anchor>,
+    query: String,
+    matches: Option<Vec<usize>>,
+    arrangement: Option<Uuid>,
     copies: copies::State,
 }
 impl Panel {
@@ -86,7 +103,19 @@ impl Panel {
             preview: None,
             replaces: None,
         });
-        self.status = "Review in Document Co-op. Saving a private clip.".into();
+        self.status = Self::SAVING.into();
+    }
+    const SAVING: &'static str = "Review in Document Co-op. Saving a private clip.";
+    pub(super) fn finish_keep(&mut self, receipt: &Rc<Cell<bool>>) {
+        if self.status == Self::SAVING
+            && self.draft.as_ref().is_some_and(|draft| Rc::ptr_eq(&draft.saved, receipt))
+        {
+            self.status = if receipt.get() {
+                "Kept privately. Review the selection, audience and terms before contributing."
+            } else {
+                "Private save failed. Check storage and try again before contributing."
+            }.into();
+        }
     }
 }
 fn short(p: Person) -> String {
@@ -124,300 +153,11 @@ fn send(s: &mut RemoteSession, a: Action) -> Result<(), String> {
 fn note(value: impl Into<String>) -> Child {
     Box::new(el("p", value.into()).attr("role", "status"))
 }
-fn controls(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
-    let Some(d) = &panel.draft else { return };
-    let view = &room.parts;
-    out.push(note(format!(
-        "Credit: {} · {:?} · {} selected",
-        d.approved.credit,
-        d.terms.mode,
-        d.approved.reading.parts.len()
-    )));
-    for p in &d.approved.reading.parts {
-        out.push(note(p.text.clone().unwrap_or_else(|| p.label.clone())));
-        assets::buttons(out, p, None);
-    }
-    if d.terms.mode == Mode::Deposit {
-        out.push(note(if temporary::temporary(){
-            "Deposit stays with the owner. Losing this guest ends live delivery and freezes earlier audiences. Attribution stays. Exports cannot be recalled."
-        }else{"Deposit stays with the owner. Already exported copies cannot be recalled."}));
-    } else {
-        out.push(note("Live: serve only this revision while connected."))
-    }
-    out.push(note(format!(
-        "Host {} and contributor {} included",
-        short(view.owner),
-        short(view.actor)
-    )));
-    for member in &view.participants {
-        let p = member.person;
-        if p == view.actor || p == view.owner {
-            continue;
-        }
-        let label = if d.audience.contains(&p) {
-            "Remove"
-        } else {
-            "Include"
-        };
-        out.push(action(format!("{label} {}", short(p)), move |panel, _| {
-            let d = panel.draft.as_mut().ok_or("No preview")?;
-            d.preview = None;
-            if !d.audience.remove(&p) {
-                d.audience.insert(p);
-            }
-            Ok(())
-        }));
-    }
-    for (name, enabled) in [
-        ("Deposit", d.terms.mode == Mode::Deposit),
-        ("Point", d.terms.point),
-        ("Keep", d.terms.retain),
-        ("Export", d.terms.export),
-    ] {
-        out.push(action(
-            format!("{}: {}", name, if enabled { "on" } else { "off" }),
-            move |panel, _| {
-                let d = panel.draft.as_mut().ok_or("No preview")?;
-                d.preview = None;
-                match name {
-                    "Deposit" => d.terms.mode = if enabled { Mode::Live } else { Mode::Deposit },
-                    "Point" => d.terms.point = !enabled,
-                    "Keep" => d.terms.retain = !enabled,
-                    _ => d.terms.export = !enabled,
-                }
-                Ok(())
-            },
-        ));
-    }
-    if d.preview.is_some() {
-        out.push(action("Confirm contribution", |panel, session| {
-            let d = panel.draft.as_mut().ok_or("No preview")?;
-            let c = d
-                .preview
-                .take()
-                .ok_or("Review again")?
-                .confirm(self::room(session)?)?;
-            session.send_parts(c)?;
-            panel.draft = None;
-            Ok(())
-        }));
-    } else {
-        out.push(action("Review audience and terms", |panel, session| {
-            let d = panel.draft.as_mut().ok_or("No draft")?;
-            if !d.saved.get() {
-                return Err("Check private storage before contributing".into());
-            }
-            let room = self::room(session)?;
-            let mut audience = d.audience.clone();
-            audience.extend([room.parts.actor, room.parts.owner]);
-            d.preview = Some(room.preview(d.approved.clone(), d.terms, audience, d.replaces)?);
-            Ok(())
-        }));
-    }
-}
-fn items(panel: &Panel, room: &Room, out: &mut Vec<Child>) {
-    let v = &room.parts;
-    let now = js_sys::Date::now() as u64;
-    for item in &v.items {
-        let key = item.key;
-        out.push(note(format!(
-            "{} · {} · {:?}{}{} · Keep {} / Export {}",
-            item.credit,
-            short(item.contributor),
-            item.terms.mode,
-            if item.newer {
-                " · update available"
-            } else {
-                ""
-            },
-            if item.available { "" } else { " · offline" },
-            v.can_retain(key),
-            v.can_export(key)
-        )));
-        if item.available {
-            out.push(action("Read approved selection", move |panel, s| {
-                panel.opened = None;
-                s.read_parts(key)
-            }));
-        }
-        if item.contributor == v.actor {
-            if panel.draft.is_some() {
-                out.push(action("Review replacement", move |panel, _| {
-                    let d = panel.draft.as_mut().ok_or("No draft")?;
-                    d.replaces = Some(key);
-                    d.preview = None;
-                    Ok(())
-                }));
-            }
-            out.push(action("Withdraw", move |_, s| {
-                send(s, Action::Withdraw(key))
-            }));
-            for member in &v.participants {
-                let person = member.person;
-                if person == v.owner || person == v.actor {
-                    continue;
-                }
-                let Some(audience) = &item.audience else {
-                    continue;
-                };
-                let allow = !audience.contains(&person);
-                out.push(action(
-                    format!(
-                        "{} {} · this revision",
-                        if allow { "Approve" } else { "Remove" },
-                        short(person)
-                    ),
-                    move |_, s| send(s, Action::Approve(vec![Approval { key, person, allow }])),
-                ));
-            }
-        }
-    }
-
-    if let Some((key, selection)) = &panel.opened
-        && v.item(*key).is_ok_and(|i| i.available)
-    {
-        let offset = copies::buttons(panel, room, *key, selection.reading.parts.len(), out);
-        for p in selection.reading.parts.iter().skip(offset).take(64) {
-            assets::buttons(out, p, Some(*key));
-            let anchor = Anchor {
-                key: *key,
-                target: Target::part(&selection.reading.edition, &p.id),
-            };
-            let chosen = panel.picked.contains(&anchor);
-            let pointed = v
-                .points
-                .iter()
-                .any(|pt| pt.expires > now && pt.anchor == anchor);
-            let title = format!(
-                "{}{}{}",
-                if pointed { "➜ " } else { "" },
-                if chosen { "✓ " } else { "" },
-                p.text.as_deref().unwrap_or(&p.label)
-            );
-            out.push(action(title, move |panel, s| {
-                room_check(s, anchor.key)?;
-                if let Some(at) = panel.picked.iter().position(|a| a == &anchor) {
-                    panel.picked.remove(at);
-                } else {
-                    panel.picked.push(anchor.clone());
-                }
-                Ok(())
-            }));
-        }
-    }
-    if let Some(anchor) = panel.picked.last()
-        && v.can_point(anchor.key)
-    {
-        let a = anchor.clone();
-        out.push(action("Point", move |_, s| {
-            send(
-                s,
-                Action::Point {
-                    anchor: a.clone(),
-                    expires: js_sys::Date::now() as u64 + 15_000,
-                },
-            )
-        }));
-        out.push(action("Stop pointing", |_, s| {
-            send(s, Action::StopPointing)
-        }));
-    }
-    if panel.following.is_some() {
-        out.push(action("Stop following", |panel, _| {
-            panel.following = None;
-            Ok(())
-        }));
-    }
-    if v.permissions.arrange && !panel.picked.is_empty() {
-        out.push(action("Arrange selected in a row", |p, s| {
-            let position = (0..p.picked.len()).map(|i| [i as i64 * 180, 0]).collect();
-            send(
-                s,
-                Action::Associate {
-                    anchors: p.picked.clone(),
-                    kind: Relation::Arrangement(position),
-                },
-            )
-        }));
-    }
-    for pt in v.points.iter().filter(|pt| pt.expires > now) {
-        let actor = pt.actor;
-        let key = pt.anchor.key;
-        out.push(action(
-            format!(
-                "{} · {} points to {}",
-                if panel.following == Some(actor) {
-                    "Stop following"
-                } else {
-                    "Follow"
-                },
-                short(actor),
-                pt.anchor.target.part
-            ),
-            move |p, s| {
-                if p.following == Some(actor) {
-                    p.following = None;
-                    return Ok(());
-                }
-                room_check(s, key)?;
-                p.following = Some(actor);
-                Ok(())
-            },
-        ));
-    }
-    for a in &v.associations {
-        out.push(note(format!(
-            "{} · {:?} · {}",
-            short(a.actor),
-            a.kind,
-            a.anchors
-                .iter()
-                .map(|a| a.target.part.clone())
-                .collect::<Vec<_>>()
-                .join(" → ")
-        )));
-        if a.actor == v.actor {
-            let id = a.id;
-            out.push(action("Undo mine", move |_, s| send(s, Action::Undo(id))));
-        }
-    }
-    if v.permissions.annotate && !panel.picked.is_empty() {
-        if panel.picked.len() == 2 {
-            out.push(action("Link selections", |p, s| {
-                send(
-                    s,
-                    Action::Associate {
-                        anchors: p.picked.clone(),
-                        kind: Relation::Link("related".into()),
-                    },
-                )
-            }));
-        }
-        for name in ["Annotate", "Tag", "Group"] {
-            out.push(action(name, move |p, s| {
-                let Some(text) = crate::window()?
-                    .prompt_with_message(name)
-                    .map_err(|_| "Input unavailable")?
-                    .filter(|s| !s.trim().is_empty())
-                else {
-                    return Ok(());
-                };
-                let kind = match name {
-                    "Tag" => Relation::Tag(text),
-                    "Group" => Relation::Group(text),
-                    _ => Relation::Annotation(text),
-                };
-                send(
-                    s,
-                    Action::Associate {
-                        anchors: p.picked.clone(),
-                        kind,
-                    },
-                )
-            }))
-        }
-    }
-}
+mod content;
+mod review;
+mod targets;
+use content::items;
+use review::controls;
 fn room_check(s: &RemoteSession, key: ItemKey) -> Result<(), String> {
     room(s)?.parts.item(key).and_then(|i| {
         if i.available {
@@ -494,21 +234,47 @@ pub(in crate::web_tree) fn section(page: &TreePage) -> Child {
             "Open invitation",
             |page: &mut TreePage, _| open_invitation(page.shared.clone()),
         )));
-    } else {
-        out.push(action("Check access", |_, s| s.negotiate_parts()));
+    } else if let Some(live) = &remote.live {
+        if live.session.mounted().is_some() && !live.session.is_closing() {
+            out.push(action("Check access", |_, s| s.negotiate_parts()));
+        } else {
+            out.push(note(live.session.status().to_string()));
+        }
     }
     out.push(note(temporary::label()));
-    out.push(Box::new(cambium::button(
-        "Forget guest",
-        |p: &mut TreePage, _| {
-            let mut remote = p.shared.remote.borrow_mut();
-            let result = temporary::forget(&mut remote.live);
-            let mut panel = p.shared.contributions.borrow_mut();
-            *panel = Panel::default();
-            panel.status = result.err().unwrap_or_default();
-            p.shared.dirty.set(true);
-        },
-    )));
+    if temporary::temporary() || remote.live.is_none() {
+        out.push(Box::new(cambium::button(
+            "Forget guest",
+            |p: &mut TreePage, _| {
+                let mut remote = p.shared.remote.borrow_mut();
+                let result = temporary::forget(&mut remote.live);
+                let mut panel = p.shared.contributions.borrow_mut();
+                *panel = Panel::default();
+                panel.status = result.err().unwrap_or_default();
+                p.shared.dirty.set(true);
+            },
+        )));
+    } else if remote
+        .live
+        .as_ref()
+        .is_some_and(|l| l.session.part_view().is_some())
+    {
+        out.push(Box::new(cambium::button(
+            "End resident session",
+            |p: &mut TreePage, _| {
+                let mut remote = p.shared.remote.borrow_mut();
+                let mut panel = p.shared.contributions.borrow_mut();
+                match crate::web_rtc_link::disconnect(&mut *remote) {
+                    Ok(()) => {
+                        remote.live.take();
+                        *panel = Panel::default();
+                    },
+                    Err(error) => panel.status = error,
+                }
+                p.shared.dirty.set(true);
+            },
+        )));
+    }
     if let Some(room) = remote.live.as_ref().and_then(|l| l.session.part_view()) {
         out.push(note(format!(
             "{} · signed in as {} · {} shared selections",

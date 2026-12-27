@@ -63,26 +63,8 @@ impl DocumentPanel {
                 .filter(|n| *n > 0)
                 .ok_or("Use a positive number of parts")?;
         }
-        let term = query.trim().to_lowercase();
         w.offset = 0;
-        w.matches = (!term.is_empty()).then(|| {
-            body.reading
-                .parts
-                .iter()
-                .enumerate()
-                .filter_map(|(i, p)| {
-                    (p.label.to_lowercase().contains(&term)
-                        || p.kind.to_lowercase().contains(&term)
-                        || p.roles
-                            .iter()
-                            .any(|role| role.name.to_lowercase().contains(&term))
-                        || p.text
-                            .as_ref()
-                            .is_some_and(|t| t.to_lowercase().contains(&term)))
-                    .then_some(i)
-                })
-                .collect()
-        });
+        w.matches = crate::document_parts::guest_target::matching(&body.reading, query);
         self.redraw_local();
         Ok(())
     }

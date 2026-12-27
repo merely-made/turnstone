@@ -243,7 +243,7 @@ impl Shell {
             return self.hand_over_clip_link(shared.link);
         };
         let request = fetch::next_fetch_request_id();
-        self.shared_clips.insert(request, shared);
+        self.pending_knot_clips.insert(request, shared);
         let asked = self.fetch_handle.command(fetch::FetchCommand::Page {
             request,
             url,
@@ -263,7 +263,7 @@ impl Shell {
         request: fetch::FetchRequestId,
         answer: Option<&[u8]>,
     ) -> bool {
-        let Some(shared) = self.shared_clips.remove(&request) else {
+        let Some(shared) = self.pending_knot_clips.remove(&request) else {
             return false;
         };
         let online = crate::knot_authoring::ClipOnline::check(&shared.file, answer);

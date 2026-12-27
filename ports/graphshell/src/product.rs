@@ -165,24 +165,8 @@ impl From<InvalidCodicil> for ProductError {
     }
 }
 
-pub(crate) fn add_address(graph: &mut Graph, id: Uuid, address: &str, title: &str) -> NodeKey {
-    let key = add_node(
-        graph,
-        Some(id),
-        address.to_string(),
-        PortablePoint::new(0.0, 0.0),
-    );
-    if !title.trim().is_empty() {
-        apply_graph_delta(
-            graph,
-            GraphDelta::SetNodeTitle {
-                key,
-                title: title.trim().to_string(),
-            },
-        );
-    }
-    key
-}
+mod address;
+pub(crate) use address::add_address;
 
 pub trait ProductHost {
     type Store;
@@ -195,6 +179,8 @@ pub trait ProductHost {
         address: &str,
         title: &str,
     ) -> Result<Uuid, ProductError>;
+
+    fn create_clip_address(&mut self, source: Uuid, address: &str) -> Result<Uuid, ProductError>;
 
     fn create_file_metadata(&mut self, metadata: LocalFileMetadata) -> Result<Uuid, ProductError>;
 
@@ -278,6 +264,17 @@ impl<B: Backend> ProductHost for MereHost<B> {
         self.mutate_product_graph(|graph| {
             let to = held.map_or_else(|| add_address(graph, id, address, title), |(key, _)| key);
             assert_relation(graph, from, to, RelationClaim::of(core_ids::REL_HYPERLINK));
+        })?;
+        Ok(id)
+    }
+
+    fn create_clip_address(&mut self, source: Uuid, address: &str) -> Result<Uuid, ProductError> {
+        let origin = self.graph().get_node_key_by_id(source).ok_or(ProductError::UnknownNode(source))?;
+        let held = self.graph().get_node_by_url(address).map(|(key, node)| (key, node.id));
+        let id = held.map_or_else(Uuid::new_v4, |(_, id)| id);
+        self.mutate_product_graph(|graph| {
+            let clip = held.map_or_else(|| add_address(graph, id, address, "Document selection"), |(key, _)| key);
+            assert_relation(graph, clip, origin, RelationClaim::of(core_ids::REL_PROVENANCE_CLIPPED_FROM));
         })?;
         Ok(id)
     }

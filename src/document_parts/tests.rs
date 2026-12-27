@@ -60,7 +60,7 @@ fn document_parts_in_the_actual_map_frame() {
         assert_eq!(view.selected().last().unwrap().part, "r1");
         view.key(Some(id), "Escape");
         let collapsed = frame(&mut app);
-        assert!(app.graph_views.parts.get(pane).maps[&id].rows.is_empty());
+        assert!(!app.graph_views.parts.get(pane).maps.contains_key(&id));
         assert!(
             app.graph_views
                 .parts
@@ -76,6 +76,22 @@ fn document_parts_in_the_actual_map_frame() {
             "map document pages={n} available={size} visible={visible} baseline={baseline:?} cold={elapsed:?} median={:?} collapsed={collapsed:?}",
             times[3]
         );
+    }
+}
+
+#[test]
+fn map_parts_shortcuts_defer_to_text_entry_and_require_a_document() {
+    let id = Uuid::new_v4();
+    for key in ["p", "P", "Parts"] {
+        let mut v = View::default();
+        assert!(!v.key(None, key));
+        assert!(v.key(Some(id), key));
+        assert!(matches!(v.jobs.as_slice(), [Job::Expand(m, false)] if *m == id));
+        v.jobs.clear();
+        v.input = Some(("Find", String::new()));
+        assert!(v.key(Some(id), key));
+        assert!(v.jobs.is_empty());
+        assert_eq!(v.input.unwrap().1, if key == "Parts" { "" } else { key });
     }
 }
 

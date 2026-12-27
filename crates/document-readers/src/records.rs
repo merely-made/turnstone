@@ -10,6 +10,33 @@ fn row(r: &mut Reading, sheet: &str, index: u32) -> String {
     );
     id
 }
+/// Columns are alternative structural uses of the same cells, not copies
+/// of the supplied values. Reading the table itself follows row order only.
+fn columns(r: &mut Reading, sheet: &str, first: usize) {
+    let mut columns = BTreeMap::<u32, Vec<String>>::new();
+    for p in r.parts[first..].iter().filter(|p| p.kind == "table.cell") {
+        if let Some((_, Ok(col))) = p.id.rsplit_once('/').map(|(x, y)| (x, y.parse::<u32>())) {
+            columns.entry(col).or_default().push(p.id.clone());
+        }
+    }
+    for (col, cells) in columns {
+        let key = format!("{sheet}/column/{col}");
+        let mut p = Part::new(
+            &key,
+            "table.column",
+            format!("Column {}", u64::from(col) + 1),
+        )
+        .role("column");
+        p.selectors.push(Selector::Native {
+            scheme: "sheet-column/1".into(),
+            value: key.clone(),
+        });
+        r.push(Some(sheet), p);
+        for cell in cells {
+            r.connect(&key, &cell, "includes");
+        }
+    }
+}
 fn cell(r: &mut Reading, row: &str, col: u32, value: &str, formula: Option<&str>) {
     let id = format!("{row}/{col}");
     let mut p = text(&id, "table.cell", value).role("cell");
@@ -39,6 +66,7 @@ pub fn csv(r: &mut Reading, bytes: &[u8], delimiter: u8) -> Result<(), String> {
             cell(r, &key, n as u32, v, None)
         }
     }
+    columns(r, "csv", 0);
     Ok(())
 }
 pub fn workbook(r: &mut Reading, bytes: &[u8]) -> Result<(), String> {
@@ -53,23 +81,76 @@ pub fn workbook(r: &mut Reading, bytes: &[u8]) -> Result<(), String> {
         let key = format!("sheet:{n}");
         r.push(None, Part::new(&key, "sheet", &s.name).role("table"));
         let data = book.worksheet_range(&s.name).map_err(|e| e.to_string())?;
-        let formulas = book.worksheet_formula(&s.name).ok();
+        let first = r.parts.len();
+        // A formula may have no cached value, or extend outside the value
+        // rectangle. Never evaluate it, and do not lose its original address.
+        let mut cells = BTreeMap::new();
         let start = data.start().unwrap_or_default();
-        for (i, values) in data.rows().enumerate() {
-            let number = start.0 + i as u32;
-            let id = row(r, &key, number);
-            for (col, v) in values.iter().enumerate() {
-                let c = start.1 + col as u32;
-                let formula = formulas
-                    .as_ref()
-                    .and_then(|sheet| sheet.get_value((number, c)))
-                    .map(String::as_str);
-                cell(r, &id, c, &v.to_string(), formula);
+        for (y, x, v) in data.used_cells() {
+            cells.insert(
+                (start.0 + y as u32, start.1 + x as u32),
+                (v.to_string(), None),
+            );
+        }
+        match book.worksheet_formula(&s.name) {
+            Ok(formulas) => {
+                let start = formulas.start().unwrap_or_default();
+                for (y, x, f) in formulas.used_cells() {
+                    cells
+                        .entry((start.0 + y as u32, start.1 + x as u32))
+                        .or_default()
+                        .1 = Some(f.clone());
+                }
+            },
+            Err(_) => r
+                .limitations
+                .push(format!("{}: formula layer unavailable", s.name)),
+        }
+        let mut current = None;
+        for ((y, x), (value, f)) in cells {
+            if current != Some(y) {
+                row(r, &key, y);
+                current = Some(y);
             }
+            cell(r, &format!("{key}/{y}"), x, &value, f.as_deref());
+        }
+        columns(r, &key, first);
+        let regions = match &mut book {
+            calamine::Sheets::Xlsx(x) => x.worksheet_merge_cells(&s.name).and_then(Result::ok),
+            calamine::Sheets::Xls(x) => x.worksheet_merge_cells(&s.name),
+            _ => None,
+        };
+        if let Some(regions) = regions {
+            let index = r.parts[first..]
+                .iter()
+                .map(|p| p.id.clone())
+                .collect::<std::collections::BTreeSet<_>>();
+            for (number, region) in regions.into_iter().enumerate() {
+                let ((a, b), (c, d)) = (region.start, region.end);
+                let id = format!("{key}/merge/{number}");
+                let mut range = Part::new(
+                    &id,
+                    "table.merged",
+                    format!("Merged {}:{} – {}:{}", a + 1, b + 1, c + 1, d + 1),
+                )
+                .role("range");
+                range.selectors.push(Selector::Native {
+                    scheme: "sheet-rectangle/1".into(),
+                    value: format!("{key}/{a}/{b}/{c}/{d}"),
+                });
+                r.push(Some(&key), range);
+                let anchor = format!("{key}/{a}/{b}");
+                if index.contains(&anchor) {
+                    r.connect(&id, &anchor, "includes");
+                }
+            }
+        } else {
+            r.limitations
+                .push(format!("{}: merge map unavailable", s.name));
         }
     }
     r.limitations.push(
-        "Cell values are supplied snapshots; merges and missing inputs are not inferred".into(),
+        "Values and formulas are supplied snapshots. Missing inputs and empty cells are not inferred".into(),
     );
     Ok(())
 }

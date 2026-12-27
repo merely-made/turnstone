@@ -45,8 +45,16 @@ url = "2.5"
 serde = { version = "1", features = ["derive"] }
 incipit = { workspace = true, features = ["application", "graph"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+blake3.workspace = true
+base64.workspace = true
+inker.workspace = true
+mere-lanes.workspace = true
+document-session-api = { git = "https://github.com/merely-made/genet.git", branch = "main" }
+genet-livery = { version = ">=0.0.3", git = "https://github.com/merely-made/genet.git", branch = "main" }
+genet-documents = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["livery"] }
 chirograph.workspace = true
 graphshell-client.workspace = true
 periplus.workspace = true
@@ -209,6 +217,7 @@ similar = ">=2.7.0"
 control-tokens = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+transport.workspace = true
 livery = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 filter-lists = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 tinct = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }

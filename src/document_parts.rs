@@ -7,22 +7,32 @@ use cartography::{
 };
 pub use chirograph::document::{Reading, Selector, Target};
 #[cfg(target_arch = "wasm32")]
-pub use document_readers::{Source, with_document};
+pub use document_readers::{Source, native, reveal_in_session, session_targets, with_document};
+pub mod observation;
 use std::{
     collections::{BTreeMap, HashMap},
     sync::Arc,
 };
 use uuid::Uuid;
-#[cfg(not(target_arch = "wasm32"))]
 mod accessible;
 mod actions;
 pub use actions::{link_address, selected_text};
 pub mod associations;
+pub mod citation;
 mod commands;
+mod policy;
+pub use policy::{Limits, capabilities};
+pub mod guest_target;
 pub mod media;
+#[cfg(test)]
+mod occurrence_tests;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod crossing_tests;
 mod painting;
 pub mod retention;
 mod reveal;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod scale;
 #[cfg(test)]
 mod tests;
 
@@ -30,7 +40,7 @@ mod tests;
 pub enum Job {
     Expand(Uuid, bool),
     Clip(Vec<Target>, Option<String>),
-    Crop(Target, Option<[u32; 4]>),
+    Crop(media::Crop),
     Link(Target, Target),
     OpenLink(Target),
     Tag(Target, String),
@@ -39,9 +49,15 @@ pub enum Job {
     Read(Uuid, Option<Target>),
     FromRead(Uuid),
     Insert(Target),
+    #[cfg(target_arch = "wasm32")]
+    EditNote(Uuid, Target),
+    #[cfg(all(feature = "authoring", not(target_arch = "wasm32")))]
+    Pair(Uuid),
     Return(Uuid),
     Group(Vec<Uuid>),
     Members(Uuid, bool),
+    Ungroup(Uuid),
+    ClipsHere(Uuid),
     Browse(Uuid),
     Visit(Uuid),
     Undo(Uuid),
@@ -102,14 +118,15 @@ impl Views {
                 let (w, h) = v.size;
                 let accepted = x >= 0. && y >= 0. && x < w && y < h;
                 match m.release(&o, x, y, accepted) {
-                    DropResult::Clip(target) => v.jobs.push(Job::Clip(
+                    DropResult::Clip(target) => {
                         if v.ordered.contains(&target) {
-                            v.ordered.clone()
+                            v.command(member, "Clip")
+                        } else if let Some(exact) = m.target(&o, v.this_use) {
+                            v.jobs.push(Job::Clip(vec![exact], None))
                         } else {
-                            vec![target]
-                        },
-                        None,
-                    )),
+                            v.status = "This use requires a specific inclusion".into();
+                        }
+                    },
                     DropResult::Move => {
                         v.status = "Position pinned in this view".into();
                         v.jobs.push(Job::Remember(member));
@@ -133,6 +150,8 @@ enum Hit {
 pub struct View {
     pub maps: BTreeMap<Uuid, DocumentMap>,
     visible: Vec<Uuid>,
+    closed: Vec<Uuid>,
+    pub limits: Limits,
     active: Option<Uuid>,
     generation: u64,
     ordered: Vec<Target>,
@@ -148,14 +167,16 @@ pub struct View {
     this_use: bool,
     pub following: bool,
     pub crossing: BTreeMap<Uuid, Vec<(Target, Target)>>,
+    annotations: BTreeMap<Uuid, associations::Notes>,
     #[cfg(target_arch = "wasm32")]
-    pub references: BTreeMap<Uuid, (usize, chirograph::document::Bound)>,
+    pub references: BTreeMap<Uuid, (usize, chirograph::document::Bound, Option<Target>)>,
     input: Option<(&'static str, String)>,
 }
 impl View {
     pub fn install(&mut self, member: Uuid, r: Reading) -> Result<(), String> {
         self.generation += 1;
         let mut map = DocumentMap::new(Arc::new(r), self.generation)?;
+        map.depth_limit = self.limits.depth;
         if let [root] = map.reading().roots.as_slice() {
             map.arrangement
                 .expanded
@@ -183,6 +204,7 @@ impl View {
     fn activate_member(&mut self, member: Uuid) {
         self.current = None;
         self.active = Some(member);
+        self.closed.retain(|m| *m != member);
         self.visible.retain(|m| *m != member);
         self.visible.push(member);
     }
@@ -213,6 +235,12 @@ impl View {
                 self.command(id, cmd)
             },
             Hit::Item(id, offer) => {
+                if !self.visible.contains(&id)
+                    || !self.maps.get(&id).is_some_and(|map| map.current(&offer))
+                {
+                    self.status = "Part appearance changed · choose again".into();
+                    return;
+                }
                 self.active = Some(id);
                 if self.current.as_ref() == Some(&offer) && !self.extend {
                     self.command(id, "Expand");
@@ -240,7 +268,8 @@ impl View {
                 self.current = Some(offer.clone());
                 if let Some(p) = map.part(&offer.target) {
                     self.status = format!(
-                        "{} · {} · {} selected · {}",
+                        "{} · {} · {} · {} selected · {}",
+                        if self.this_use { "This use" } else { "Part" },
                         p.kind,
                         p.id,
                         self.ordered.len(),
@@ -270,7 +299,7 @@ impl View {
             }
             return true;
         }
-        if key == "Parts" {
+        if key == "Parts" || key.eq_ignore_ascii_case("p") {
             if let Some(m) = focus {
                 self.activate(Hit::Open(m));
                 return true;

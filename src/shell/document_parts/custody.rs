@@ -16,7 +16,7 @@ impl Claim {
     pub(super) fn access(&self) -> ClipAccess {
         ClipAccess::from_bound(self.root.clone(), self.bound.clone())
     }
-    fn valid(&self, shell: &Shell) -> bool {
+    pub(super) fn valid(&self, shell: &Shell) -> bool {
         self.bound.epoch() == Some(self.epoch)
             && shell.app.clip_destination().ok().as_ref() == Some(&self.root)
             && shell.custody_binding.as_ref().is_some_and(|b| {
@@ -143,6 +143,7 @@ impl Shell {
         graph: GraphId,
         captures: Vec<Capture>,
         credit: Option<String>,
+        links: Vec<(usize, usize)>,
     ) -> Result<(), String> {
         let claim = self.part_claim()?;
         let runtime = self
@@ -153,7 +154,7 @@ impl Shell {
             .instance;
         let targets = captures
             .iter()
-            .map(|c| c.target.clone())
+            .map(|c| sets::return_target(c.target.clone()))
             .collect::<Vec<_>>();
         let pull = Pull::new(Uuid::new_v4(), captures)?.for_graph(graph.as_uuid().to_string());
         let pending = self.clip_owner.retain_parts(
@@ -180,16 +181,27 @@ impl Shell {
                 for item in items {
                     match item {
                         Ok(clip) => {
-                            let first = clip
-                                .members
-                                .first()
-                                .and_then(|(i, _)| targets.get(*i))
-                                .ok_or("Invalid clip reply")?;
-                            if let Err(e) = s
-                                .source_for(pane, first)
+                            let source = clip.members.iter().try_fold(None, |source, (i, _)| {
+                                let target = targets.get(*i).ok_or("Invalid clip reply")?;
+                                let member = s.source_for(pane, target)?;
+                                if source.is_some_and(|id| id != member) {
+                                    return Err("Source changed during attachment".to_string());
+                                }
+                                Ok(Some(member))
+                            });
+                            if let Err(e) = source
+                                .and_then(|m| m.ok_or_else(|| "No retained members".to_string()))
                                 .and_then(|m| s.attach_part_clip(pane, graph, m, clip.id))
                             {
-                                errors.push(format!("Kept privately; attachment pending: {e}"))
+                                let members = clip
+                                    .members
+                                    .iter()
+                                    .map(|(i, _)| (i + 1).to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(", ");
+                                errors.push(format!(
+                                    "Selection {members} kept privately · attachment pending: {e}"
+                                ))
                             }
                             clips.push(clip)
                         },
@@ -200,7 +212,7 @@ impl Shell {
                     return Err(errors.join(" · "));
                 }
                 if let Some(credit) = credit {
-                    s.prepare_parts(pane, graph, runtime, clips, credit)?;
+                    s.prepare_parts(pane, graph, runtime, clips, credit, links)?;
                     Ok("Kept privately · preparing preview".into())
                 } else {
                     Ok(format!(
@@ -221,15 +233,31 @@ impl Shell {
         runtime: Uuid,
         clips: Vec<Retained>,
         credit: String,
+        links: Vec<(usize, usize)>,
     ) -> Result<(), String> {
         let claim = self.part_claim()?;
         let mut pending = Vec::new();
         for clip in clips {
+            let member = |n| {
+                clip.members
+                    .iter()
+                    .find(|m| m.0 == n)
+                    .map(|m| m.1.clone())
+                    .ok_or("Cannot link across a missing reviewed member")
+            };
             let approval = gather::portable_clip::Approval {
                 roots: clip.members.iter().map(|(_, key)| key.clone()).collect(),
                 credit: Some(credit.clone()),
                 title: "Selection".into(),
-                links: vec![],
+                links: links
+                    .iter()
+                    .map(|&(from, to)| {
+                        Ok(gather::portable_clip::InternalLink {
+                            from: member(from)?,
+                            to: member(to)?,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, String>>()?,
             };
             let task = self.clip_owner.prepare_selection(
                 claim.access(),

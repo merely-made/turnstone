@@ -755,6 +755,14 @@ fn map_view(page: &TreePage) -> Child {
                     event.prevent_default();
                     return;
                 }
+                #[cfg(feature = "product")]
+                if !event.mods.ctrl && !event.mods.meta && !event.mods.alt
+                    && !blocks_active(page) && document_parts::key(page, &event.key)
+                {
+                    event.prevent_default();
+                    event.stop_propagation();
+                    return;
+                }
                 if keys(page, &event.key) {
                     event.prevent_default();
                 }
@@ -1165,6 +1173,7 @@ fn tools_region(page: &TreePage) -> Child {
         if !stage::active(page) {
             children.extend(stage::arrangement_controls(page));
         }
+        children.extend(document_parts::controls(page));
         children.push(product::find_section(page));
         children.push(product::goal_section(page));
         children.push(product::history_section(page));
@@ -1266,8 +1275,6 @@ impl TreePage {
 }
 
 fn keys(page: &mut TreePage, key: &Key) -> bool {
-    #[cfg(feature="product")]
-    if document_parts::key(page,key) {return true;}
     if page.resident_mere_shown() {
         return false;
     }
@@ -2332,6 +2339,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 scope_navigation::refresh(ctx.runner.state());
                 reading::prepare(ctx.runner.state());
                 document_parts::sets::poll(ctx.runner.state());
+                document_parts::media::poll(ctx);
                 if reading::needs_progress_save(ctx.runner.state()) {
                     ctx.runner.update(reading::persist_progress);
                 }
@@ -2797,19 +2805,5 @@ mod responsive_links;
 mod rest;
 pub(crate) use rest::wake;
 
-#[cfg(feature = "product")]
-fn activity_rail(page: &TreePage) -> Option<Child> {
-    instrument::activity_rail(page)
-}
-#[cfg(not(feature = "product"))]
-fn activity_rail(_: &TreePage) -> Option<Child> {
-    None
-}
-#[cfg(feature = "product")]
-fn document_rail(page: &TreePage) -> Option<Child> {
-    instrument::document_rail(page)
-}
-#[cfg(not(feature = "product"))]
-fn document_rail(_: &TreePage) -> Option<Child> {
-    None
-}
+mod rails;
+use rails::{activity_rail, document_rail};

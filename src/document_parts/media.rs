@@ -1,6 +1,7 @@
 //! Copy only the selected audio frames. Container tags, cover art, other
 //! tracks and decoder preroll stay with the source. Time is track-relative.
 use super::{Selector, Target};
+mod visual;
 use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
 use std::io::Cursor;
 use symphonia::core::{
@@ -10,6 +11,30 @@ use symphonia::core::{
     io::MediaSourceStream,
     meta::MetadataOptions,
 };
+pub use visual::{Crop, Frame, crop_image, crop_viewport, image_region, return_target};
+
+#[cfg(target_arch = "wasm32")]
+pub fn viewport_origin(session: &dyn inker::DocumentSession<netrender::Scene>) -> Option<[f64; 2]> {
+    let reader = session
+        .as_any_ref()
+        .downcast_ref::<genet_documents::LiveryDocumentSession>()?;
+    reader
+        .document()
+        .with_authoring_geometry(|g| [f64::from(g.scroll.0), f64::from(g.scroll.1)])
+}
+
+/// A start time may fall between ticks. Never include a sample from
+/// before the requested instant. The end tick is exclusive.
+pub fn ticks([from, to]: [u64; 2], rate: u64, end: u64) -> Result<(u64, u64), String> {
+    let at = |ms: u64| {
+        u64::try_from((u128::from(ms) * u128::from(rate)).div_ceil(1000)).map_err(message)
+    };
+    let (a, b) = (at(from)?, at(to)?);
+    if rate == 0 || a >= b || b > end {
+        return Err("Outside track or shorter than one tick".into());
+    }
+    Ok((a, b))
+}
 
 pub(crate) fn interval(target: &Target) -> Result<(u64, u64, u64), String> {
     let mut times = target.selectors.iter().filter_map(|s| match s {
@@ -245,6 +270,19 @@ pub fn raster(
     ))
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn segment_duration(target: &Target, mime: &str, bytes: &[u8]) -> Result<(u64, u64), String> {
+    if mime == "video/webm" && bytes.starts_with(b"\x1a\x45\xdf\xa3") {
+        let (start, end, rate) = interval(target)?;
+        return Ok((end - start, rate));
+    }
+    if mime != "audio/wav" {
+        return Err("Unsupported segment".into());
+    }
+    duration(bytes)
+}
+
+#[cfg(target_arch = "wasm32")]
 pub fn duration(bytes: &[u8]) -> Result<(u64, u64), String> {
     let reader = WavReader::new(Cursor::new(bytes)).map_err(message)?;
     Ok((
@@ -255,6 +293,13 @@ pub fn duration(bytes: &[u8]) -> Result<(u64, u64), String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn selection_uses_the_first_tick_not_before_the_start() {
+        assert_eq!(super::ticks([1, 2], 44100, 44100).unwrap(), (45, 89));
+        assert!(super::ticks([0, 1001], 44100, 44100).is_err());
+        assert!(super::ticks([1, 2], 20, 40).is_err());
+        assert!(super::ticks([1, u64::MAX], u64::MAX, u64::MAX).is_err());
+    }
     #[test]
     fn private_crop_is_exact_and_not_a_thumbnail() {
         let mut bitmap = image::RgbaImage::from_pixel(1600, 3, image::Rgba([1, 2, 3, 255]));

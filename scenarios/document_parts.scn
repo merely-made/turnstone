@@ -28,7 +28,7 @@ settle 40
 select-graph-member only data:text/csv,Document%2CPart%2CReference%0AArticle%2CIntroduction%2CParagraph%0AWorkbook%2CInventory%2CCell
 act id:view:fit
 settle 8
-key f4
+key p
 settle 12
 assert a11y button: csv.table: Table
 assert a11y button: table.row: Row 1
@@ -43,6 +43,23 @@ settle 5
 capture 04_document_cell
 assert a11y button: table.cell: Document
 assert a11y button: table.cell: Part
+part-a11y Mix
+settle 5
+part-a11y Context
+settle 5
+capture 05_document_context
+part-a11y Select
+settle 5
+part-a11y Find
+part-type part
+key enter
+settle 7
+assert a11y button: table.cell: Part
+part-a11y table.cell: Part
+settle 4
+part-a11y Inspect
+settle 5
+capture 06_document_inspect
 key escape
 settle 6
 assert snap capture-errors == 0

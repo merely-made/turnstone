@@ -1,4 +1,13 @@
 use super::*;
+
+/// Resolve an installed tool, never a document-relative executable.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ffmpeg() -> Option<std::path::PathBuf> {
+    std::env::split_paths(&std::env::var_os("PATH")?)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" }))
+        .find(|path| path.is_file())
+}
 pub fn tracks(r: &mut Reading, bytes: &[u8]) -> Result<(), String> {
     use symphonia::core::{formats::probe::Hint, io::MediaSourceStream};
     let stream = MediaSourceStream::new(Box::new(Input::new(bytes.to_vec())), Default::default());
@@ -7,12 +16,35 @@ pub fn tracks(r: &mut Reading, bytes: &[u8]) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     for track in reader.tracks() {
         let key = format!("track:{}", track.id);
-        let mut p = Part::new(
-            &key,
-            "media.track",
-            format!("{:?} track {}", track.track_type(), track.id),
-        )
-        .role("media segment");
+        use symphonia::core::formats::TrackType;
+        let label = match track.track_type() {
+            Some(TrackType::Audio) => "Audio",
+            Some(TrackType::Video) => "Video",
+            Some(TrackType::Subtitle) => "Subtitle",
+            _ => "Unknown",
+        };
+        let mut p = Part::new(&key, "media.track", format!("{label} track {}", track.id))
+            .role("media segment");
+        if matches!(track.track_type(), Some(TrackType::Video)) {
+            p.actions.insert("video".into());
+            let mp4 = bytes.get(4..8) == Some(b"ftyp");
+            #[cfg(not(target_arch = "wasm32"))]
+            let capability = match (mp4, ffmpeg().is_some()) {
+                (false, _) => "Cut unavailable for this container",
+                (_, false) => "Cut unavailable · FFmpeg not installed",
+                _ => "Cut with FFmpeg · video only",
+            };
+            #[cfg(target_arch = "wasm32")]
+            let capability = if mp4 && track.codec_params.as_ref().and_then(|p|p.video()).is_some_and(|p|
+                p.codec == symphonia::core::codecs::video::well_known::CODEC_ID_H264
+            ) {
+                "Cut with WebCodecs · video only"
+            } else {
+                "Cut unavailable · requires AVC MP4"
+            };
+            p.label.push_str(" · ");
+            p.label.push_str(capability);
+        }
         if let (Some(base), Some(duration)) = (track.time_base, track.duration)
             && let Some(end) = duration
                 .get()
@@ -124,6 +156,17 @@ pub fn pdf(r: &mut Reading, bytes: &[u8]) -> Result<(), String> {
             });
         }
         r.push(None, p);
+        // Embedded raster objects are local declarations, not an
+        // inference of what a figure means or where it is placed on a page.
+        if let Ok(images)=doc.get_page_images(object){
+            for (n,image) in images.into_iter().enumerate(){
+                let mut figure=Part::new(format!("{id}/image/{n}"),"pdf.image",
+                    format!("Embedded image · {} × {}",image.width,image.height)).role("media");
+                figure.roles.push(Role{name:"figure".into(),inferred:true,evidence:"pdf-image-xobject".into()});
+                figure.selectors.push(Selector::Native{scheme:"pdf-object/1".into(),value:format!("{} {}",image.id.0,image.id.1)});
+                r.push(Some(&id),figure);
+            }
+        }
         match doc.extract_text(&[number]) {
             Ok(value) if !value.trim().is_empty() => {
                 for (n, line) in value.lines().enumerate() {

@@ -1,8 +1,10 @@
 use super::*;
+mod panels;
 const GROUPS: &[&str] = &["View", "Select", "Keep…", "Links"];
 const TOOLS: [&[&str]; 4] = [
     &[
-        "Expand", "Prev", "Next", "Mix", "Layout", "Mark", "Context", "Read", "Refresh", "Observed",
+        "Expand", "Prev", "Next", "Mix", "Layout", "Mark", "Context", "Read", "Refresh",
+        "Observed", "Limits",
     ],
     &[
         "Whole",
@@ -11,6 +13,9 @@ const TOOLS: [&[&str]; 4] = [
         "Find",
         "Range",
         "From Read",
+        "Edit",
+        #[cfg(all(feature = "authoring", not(target_arch = "wasm32")))]
+        "Pair",
         "Inspect",
         "Copy",
         "Read",
@@ -20,12 +25,18 @@ const TOOLS: [&[&str]; 4] = [
         "Keep",
         "Highlight",
         "Crop",
+        "Share crop",
+        "Crop + text",
+        "Crop + parts",
         "Time",
+        "Interval",
         "Insert",
         "Share",
         "Set",
         "Members",
+        "Ungroup",
         "Source",
+        "Clips here",
     ],
     &[
         "Open link",
@@ -81,7 +92,10 @@ impl View {
         self.buttons.clear();
         if w < 142.
             || h < 118.
-            || (focus.is_none() && self.visible.is_empty() && self.status.is_empty())
+            || (focus.is_none()
+                && self.visible.is_empty()
+                && self.crossing.values().all(Vec::is_empty)
+                && self.status.is_empty())
         {
             return;
         }
@@ -94,22 +108,62 @@ impl View {
             );
             labels
         });
+        let footer = if self.active.is_some() {
+            footer_height(w, self.toolbar)
+        } else {
+            0.
+        };
+        let panels = panels::place(
+            self.visible
+                .iter()
+                .copied()
+                .filter_map(|id| {
+                    let (x, y) = anchor(canvas, id)?;
+                    Some((id, x, y))
+                })
+                .collect(),
+            w,
+            h - footer,
+        );
+        // Project before routing edges, so endpoints track this frame's
+        // layout even when a panel was just opened, resized or collapsed.
+        for id in &self.visible {
+            let Some(map) = self.maps.get_mut(id) else {
+                continue;
+            };
+            let Some(area) = panels.get(id) else {
+                map.rows.clear();
+                continue;
+            };
+            map.page_size =
+                (((area.height - 38.) / 32.).floor() as usize).clamp(1, self.limits.rows.max(1));
+            map.project(BoardRect::new(
+                area.x,
+                area.y + 28.,
+                area.width,
+                map.page_size as f32 * 32. + 9.,
+            ));
+        }
         let mut counts = BTreeMap::<Uuid, [usize; 2]>::new();
         for (from, links) in &self.crossing {
             for (a, b) in links {
-                let Some((to, _)) = canvas.graph().get_node_by_url(&b.edition.resource) else {
-                    continue;
-                };
-                let Some(node) = canvas.graph().get_node(to) else {
-                    continue;
-                };
-                let to = node.id;
-                if *from == to {
+                let to = canvas
+                    .graph()
+                    .get_node_by_url(&b.edition.resource)
+                    .and_then(|(key, _)| canvas.graph().get_node(key))
+                    .map(|node| node.id);
+                if to == Some(*from) {
                     continue;
                 }
+                // Keep the outbound count if the destination has left this graph.
                 counts.entry(*from).or_default()[1] += 1;
+                let Some(to) = to else { continue };
                 counts.entry(to).or_default()[0] += 1;
                 let at = |id: Uuid, t: &Target| {
+                    // A closed map may still have cached rows at its last zoom.
+                    if !self.visible.contains(&id) {
+                        return anchor(canvas, id);
+                    }
                     self.maps
                         .get(&id)
                         .and_then(|m| {
@@ -157,29 +211,22 @@ impl View {
             self.buttons.push((rect, Hit::Open(member)));
             labels.add(scene, rect, "+ Parts", ACTIVE);
         }
-        let footer = if self.active.is_some() {
-            footer_height(w, self.toolbar)
-        } else {
-            0.
-        };
-        for (n, id) in self.visible.iter().copied().enumerate() {
+        for id in self.visible.iter().copied() {
             let Some(map) = self.maps.get_mut(&id) else {
                 continue;
             };
-            let Some((cx, cy)) = anchor(canvas, id) else {
-                map.rows.clear();
+            let Some(area) = panels.get(&id) else {
                 continue;
             };
-            let width = 320f32.min(w - 12.);
-            let top = (cy + 20. * n as f32).clamp(6., (h - footer - 150.).max(6.));
-            let left = (cx + 8.).clamp(6., (w - width - 6.).max(6.));
-            map.page_size = (((h - footer - top - 38.) / 32.).floor() as usize).clamp(1, 18);
-            map.project(BoardRect::new(
-                left,
-                top + 28.,
-                width,
-                map.page_size as f32 * 32. + 9.,
-            ));
+            let (left, top, width) = (area.x, area.y, area.width);
+            for row in &mut map.rows {
+                let count =
+                    associations::at(self.annotations.get(&id), &row.target, &row.place.path)
+                        .count();
+                if count > 0 {
+                    row.label = format!("[{count}] {}", row.label);
+                }
+            }
             let header = BoardRect::new(left, top, width - 54., 27.);
             let info = format!(
                 "{} · {:?} · {}{}",
@@ -235,10 +282,15 @@ impl View {
         let status = if let Some((cmd, text)) = &self.input {
             let hint = match *cmd {
                 "Highlight" | "Range" => "exact passage",
-                "Time" => "start end in ms",
+                "Time" => "start end in ms · clip",
+                "Interval" => "start end in ms · select only",
                 "Share" => "approved credit for this selection",
                 "Crop" => "x y width height or blank for screen",
+                "Share crop" => "x y width height | credit · pixels only",
+                "Crop + text" => "x y width height | credit · plus selected text",
+                "Crop + parts" => "x y width height | credit · plus selected passages and links",
                 "Find" => "role, kind or text",
+                "Limits" => "visible rows, depth, cached closed parts · space separated",
                 _ => "value",
             };
             format!("{cmd} ({hint})  ›  {text}▏")

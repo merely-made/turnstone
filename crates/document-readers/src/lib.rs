@@ -4,12 +4,16 @@ pub use chirograph::document::*;
 use std::io::Cursor as Input;
 mod markup;
 mod media;
+#[cfg(not(target_arch = "wasm32"))]
+pub use media::ffmpeg;
 mod records;
 pub use markup::observed;
-#[cfg(not(target_arch = "wasm32"))]
 mod blocks;
-#[cfg(not(target_arch = "wasm32"))]
 pub use blocks::native;
+mod passage;
+pub use passage::{reader_targets, reveal_in_session, session_targets};
+#[cfg(test)]
+mod catalog;
 #[cfg(test)]
 mod tests;
 
@@ -110,6 +114,11 @@ impl Source<'_> {
                     p.selectors.push(Selector::Native {
                         scheme: "source-line/1".into(),
                         value: (n + 1).to_string(),
+                    });
+                    let start = line.as_ptr() as usize - body.as_ptr() as usize;
+                    p.selectors.push(Selector::Native {
+                        scheme: "source-utf8/1".into(),
+                        value: format!("{}:{}", start, start + line.len()),
                     });
                     if kind == "heading" || kind == "link" {
                         p.roles[0].inferred = true;

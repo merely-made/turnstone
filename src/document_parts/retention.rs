@@ -11,6 +11,79 @@ use gather::portable_clip::{
 use graphshell_client::remote::parts::Selection;
 use std::collections::BTreeMap;
 
+impl super::Views {
+    /// Forget private selections, previews and queued commands immediately.
+    /// Carry only the pane identifier across the boundary, so a failed
+    /// operation doesn't look like a successful save or a silent collapse.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn lose_custody(&mut self) {
+        self.panes.retain(|_, view| {
+            if view.visible.is_empty() {
+                return false;
+            }
+            *view = Default::default();
+            view.status =
+                "Profile connection changed · parts closed · check pending attachments on return"
+                    .into();
+            true
+        });
+    }
+    /// Respect the view's closed-document budget for private media too.
+    pub fn retains_clip(&self, member: uuid::Uuid, reading: &Reading) -> bool {
+        self.panes.values().any(|view| {
+            view.maps
+                .get(&member)
+                .is_some_and(|map| *map.edition() == reading.edition)
+        })
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn retire_clip(&mut self, member: uuid::Uuid, reading: &Reading) {
+        for view in self.panes.values_mut() {
+            if !view
+                .maps
+                .get(&member)
+                .is_some_and(|m| *m.edition() == reading.edition)
+            {
+                continue;
+            }
+            view.maps.remove(&member);
+            view.visible.retain(|m| *m != member);
+            view.closed.retain(|m| *m != member);
+            view.ordered.retain(|t| t.edition != reading.edition);
+            view.crossing.remove(&member);
+            if view.active == Some(member) {
+                view.active = view.visible.last().copied();
+                view.current = None;
+                view.input = None;
+                view.status.clear();
+            }
+        }
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn custody_loss_clears_drafts_and_mentions_only_affected_panes() {
+    let mut views = super::Views::default();
+    let pane = super::PaneId(1);
+    let hidden = super::PaneId(2);
+    let visible = views.get(pane);
+    visible.visible.push(uuid::Uuid::new_v4());
+    visible.input = Some(("Share", "private".into()));
+    visible.status = "private".into();
+    visible
+        .jobs
+        .push(super::Job::Expand(uuid::Uuid::new_v4(), false));
+    views.get(hidden).status = "private".into();
+    views.lose_custody();
+    assert!(views.drain().is_empty());
+    assert!(!views.panes.contains_key(&hidden));
+    let view = views.get(pane);
+    assert!(view.input.is_none() && view.visible.is_empty());
+    assert!(view.status.contains("parts closed"));
+    assert!(!view.status.contains("private"));
+}
+
 pub fn is_timed(media: &str) -> bool {
     matches!(
         media,
@@ -146,6 +219,9 @@ pub fn material(
     };
     Ok((clip, parts, context))
 }
+
+mod local;
+pub use local::{RetainedReading, retained_reading};
 
 pub fn reopen_deposit(local: &LocalClip) -> Result<Selection, String> {
     if !requires_export_grant(&local.clip) {

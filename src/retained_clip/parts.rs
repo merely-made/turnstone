@@ -17,6 +17,7 @@ use uuid::Uuid;
 mod index;
 mod journal;
 mod media;
+mod video;
 pub use index::{Entry, Index, Member, Set};
 pub(crate) use index::{GuestClip, GuestScope};
 mod disclosure;
@@ -425,46 +426,61 @@ impl Worker {
                 pull.groups
                     .into_iter()
                     .map(|group| {
-                        check()?;
-                        let material = group.material(pull.request, policy)?;
-                        let native = NativeClip::Document {
-                            clip: &material.clip,
-                            parts: &material.parts,
-                        };
-                        let sealer = &*access.sealer;
-                        let (id, retained) =
-                            super::stage_native(&native, &material.context, policy, sealer)?;
-                        check()?;
-                        let store = owner
-                            .store(&root, true, &limits)
-                            .map_err(|e| e.to_string())?;
-                        check()?;
-                        let mut index = journal::load(store, sealer, &limits)?;
-                        let outcome = Retained {
-                            id,
-                            members: material.members,
-                        };
-                        index.record_targets(pull.request, &pull.graph, &pull.targets, &outcome)?;
-                        if pull.targets.len() > 1 && index.count(pull.request) == pull.targets.len()
-                        {
-                            index.complete_set(pull.request, pull.targets.len())?;
-                        }
-                        let encoded = journal::encode(&index, sealer, &limits)?;
-                        check()?;
-                        let id = super::retain_staged(
-                            store,
-                            &native,
-                            &material.context,
-                            policy,
-                            sealer,
-                            &limits,
-                            id,
-                            retained,
-                        )?;
-                        debug_assert_eq!(id, outcome.id);
-                        journal::save(store, encoded)?;
-                        check()?;
-                        Ok(outcome)
+                        let selections = group
+                            .captures
+                            .iter()
+                            .map(|(i, _)| (i + 1).to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        (|| -> Result<_, String> {
+                            check()?;
+                            let material = group.material(pull.request, policy)?;
+                            let native = NativeClip::Document {
+                                clip: &material.clip,
+                                parts: &material.parts,
+                            };
+                            let sealer = &*access.sealer;
+                            let (id, retained) =
+                                super::stage_native(&native, &material.context, policy, sealer)?;
+                            check()?;
+                            let store = owner
+                                .store(&root, true, &limits)
+                                .map_err(|e| e.to_string())?;
+                            check()?;
+                            let mut index = journal::load(store, sealer, &limits)?;
+                            let outcome = Retained {
+                                id,
+                                members: material.members,
+                            };
+                            index.record_targets(
+                                pull.request,
+                                &pull.graph,
+                                &pull.targets,
+                                &outcome,
+                            )?;
+                            if pull.targets.len() > 1
+                                && index.count(pull.request) == pull.targets.len()
+                            {
+                                index.complete_set(pull.request, pull.targets.len())?;
+                            }
+                            let encoded = journal::encode(&index, sealer, &limits)?;
+                            check()?;
+                            let id = super::retain_staged(
+                                store,
+                                &native,
+                                &material.context,
+                                policy,
+                                sealer,
+                                &limits,
+                                id,
+                                retained,
+                            )?;
+                            debug_assert_eq!(id, outcome.id);
+                            journal::save(store, encoded)?;
+                            check()?;
+                            Ok(outcome)
+                        })()
+                        .map_err(|e| format!("Selection {selections} could not be retained: {e}"))
                     })
                     .collect()
             },

@@ -1,8 +1,8 @@
 //! Materialize only the requested clip. A set and its active member refer to
 //! the existing nodes; temporary views do not duplicate their private bytes.
 use super::*;
-use chirograph::document::{Edition, Part, Reading};
-use gather::portable_clip::{LocalClip, read_local_clip, requires_export_grant};
+use chirograph::document::Reading;
+use gather::portable_clip::{LocalClip, read_local_clip};
 use kernel::graph::SurfaceNodeLifetime;
 use mere_document_lanes::retained_clip::{ClipRequest, request};
 use serde::{Deserialize, Serialize};
@@ -11,12 +11,16 @@ use serde::{Deserialize, Serialize};
 pub(in crate::web_tree) struct Index {
     pub entries: Vec<Entry>,
     pub sets: Vec<Set>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pending: Vec<Attachment>,
 }
 #[derive(Serialize, Deserialize)]
 pub(in crate::web_tree) struct Entry {
     pub clip: Uuid,
     pub source: Uuid,
     pub count: usize,
+    #[serde(default)]
+    pub resource: Option<[u8; 32]>,
 }
 #[derive(Serialize, Deserialize)]
 pub(in crate::web_tree) struct Set {
@@ -27,6 +31,22 @@ pub(in crate::web_tree) struct Set {
 pub(in crate::web_tree) struct Member {
     pub clip: Uuid,
     pub position: usize,
+}
+
+pub(in crate::web_tree) fn resource_key(value: &str) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(value.as_bytes()).into()
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(in crate::web_tree) struct Attachment {
+    pub request: Uuid,
+    pub source: Uuid,
+    pub resource: [u8; 32],
+    pub owner: [u8; 32],
+    pub clip: String,
+    pub positions: Vec<usize>,
+    pub expected: usize,
 }
 
 struct Cursor {
@@ -41,6 +61,7 @@ struct Loaded {
     doc: Reading,
     origins: Vec<Option<Target>>,
     invited: bool,
+    media: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 struct Pending {
@@ -48,12 +69,16 @@ struct Pending {
     label: String,
     lifetime: SurfaceNodeLifetime,
     address: String,
+    reveal: Option<Target>,
     owner: (Uuid, String),
     result: Rc<RefCell<Option<Result<LocalClip, String>>>>,
 }
 
 #[derive(Default)]
 pub(in crate::web_tree) struct State {
+    pub(super) save: Option<super::saves::Receipt>,
+    pub(super) viewport: Option<super::media::Pending>,
+    pub(super) video: Option<super::video::Pending>,
     clips: std::collections::BTreeMap<Uuid, Loaded>,
     cursor: Option<Cursor>,
     pending: Option<Pending>,
@@ -69,6 +94,14 @@ impl State {
             .then(|| loaded.doc.clone())
     }
 
+    pub(super) fn media(&self, id: Uuid, target: &Target) -> Option<Vec<u8>> {
+        let clip = self.clips.get(&id)?;
+        if clip.invited || !clip.doc.contains(target) {
+            return None;
+        }
+        clip.media.get(&target.part).cloned()
+    }
+
     pub(in crate::web_tree) fn restricted(&self, id: Uuid) -> bool {
         self.clips.get(&id).is_some_and(|doc| doc.invited)
     }
@@ -79,65 +112,14 @@ fn decode(
     address: String,
     lifetime: SurfaceNodeLifetime,
 ) -> Result<Loaded, String> {
-    if requires_export_grant(&package.clip) {
-        let doc = turnstone::document_parts::retention::reopen_deposit(&package)?.reading;
-        return Ok(Loaded {
-            doc,
-            address,
-            lifetime,
-            origins: vec![],
-            invited: true,
-        });
-    }
-    let mut doc = Reading::new(Edition::new(
-        "turnstone",
-        &address,
-        &package.clip.capture_id,
-        "retained-clip/1",
-    ));
-    let mut origins = Vec::new();
-    for (position, part) in package.clip.parts.iter().enumerate() {
-        let mut item = Part::new(
-            format!("member-{position}"),
-            &part.media_type,
-            format!("{} {}", part.role, position + 1),
-        );
-        if part.media_type.split(';').next() == Some("text/plain") {
-            let bytes = &package
-                .payloads
-                .iter()
-                .find(|payload| payload.id == part.manifest)
-                .ok_or("Missing clip material")?
-                .bytes;
-            let text = std::str::from_utf8(bytes).map_err(|_| "Invalid clip text")?;
-            item.label = text.chars().take(96).collect();
-            item.text = Some(text.into());
-            item = item.role("passage");
-        } else if part.media_type.starts_with("image/") {
-            item = item.role("figure");
-        }
-        doc.push(None, item);
-        let target = package
-            .clip
-            .anchors
-            .iter()
-            .find(|a| {
-                a.units == "document-target/v1" && a.evidence["member"].as_str() == Some(&part.name)
-            })
-            .and_then(|a| serde_json::from_value::<Target>(a.selector.clone()).ok())
-            .filter(|t| {
-                t.edition.resource == package.clip.source.entity
-                    && package.clip.source.revision.as_ref() == Some(&t.edition.revision)
-            });
-        origins.push(target);
-    }
-    doc.validate()?;
+    let data = turnstone::document_parts::retention::retained_reading(&package, &address)?;
     Ok(Loaded {
-        doc,
-        address,
         lifetime,
-        origins,
-        invited: false,
+        address,
+        doc: data.doc,
+        origins: data.origins,
+        invited: data.invited,
+        media: data.media,
     })
 }
 
@@ -252,6 +234,7 @@ pub(super) fn choose(page: &TreePage, id: Uuid, next: bool) -> Result<bool, Stri
             .ok_or("Stale clip membership")?,
         owner,
         result: answer.clone(),
+        reveal: None,
     });
     let weak = Rc::downgrade(shared);
     wasm_bindgen_futures::spawn_local(async move {
@@ -272,8 +255,15 @@ pub(in crate::web_tree) fn poll(page: &TreePage) {
     let Some(owner) = product.retained_scope() else {
         return;
     };
+    saves::poll(page, &owner);
     let pending = {
         let mut r = shared.reading.borrow_mut();
+        if !r.clip_sets.clips.is_empty() {
+            let views = shared.parts.borrow();
+            r.clip_sets
+                .clips
+                .retain(|&node, held| views.retains_clip(node, &held.doc));
+        }
         if !r
             .clip_sets
             .pending
@@ -317,7 +307,14 @@ pub(in crate::web_tree) fn poll(page: &TreePage) {
         let target = Target::part(&loaded.doc.edition, &part.id);
         view.install(id, loaded.doc.clone())?;
         product.restore_parts(id, view)?;
-        if !pending.label.is_empty() {
+        if let Some(original) = pending.reveal {
+            if !loaded.doc.contains(&original) {
+                return Err("Original retained clip changed".into());
+            }
+            view.reveal(id, &original)?;
+            view.status = "Original retained member · fixed selection".into();
+            shared.canvas.borrow_mut().select_member(id);
+        } else if !pending.label.is_empty() {
             view.reveal(id, &target)?;
             view.status = pending.label;
             shared.canvas.borrow_mut().select_member(id);
@@ -333,14 +330,49 @@ pub(in crate::web_tree) fn poll(page: &TreePage) {
     shared.dirty.set(true);
 }
 
-pub(super) fn source(page: &TreePage, id: Uuid) -> Result<(), String> {
+pub(super) fn ungroup(page: &mut TreePage, id: Uuid) -> Result<(), String> {
+    let group = page
+        .shared
+        .reading
+        .borrow()
+        .clip_sets
+        .cursor
+        .as_ref()
+        .filter(|c| c.member.clip == id)
+        .and_then(|c| c.group)
+        .ok_or("Use Members to choose the set to ungroup")?;
+    page.product
+        .as_mut()
+        .ok_or("No collection")?
+        .ungroup_clips(group, id)?;
+    page.shared.reading.borrow_mut().clip_sets.cursor = None;
+    page.shared.parts.borrow_mut().get(PANE).status =
+        "Removing set · retained clips and other sets unchanged".into();
+    Ok(())
+}
+pub(super) fn source(page: &mut TreePage, id: Uuid, descendants: bool) -> Result<(), String> {
+    if page
+        .product
+        .as_mut()
+        .ok_or("No collection")?
+        .retry_parts(id)?
+    {
+        page.shared.parts.borrow_mut().get(PANE).status =
+            "Retrying attachment · existing capture".into();
+        return Ok(());
+    }
     let shared = &page.shared;
+    let resource = {
+        let canvas = shared.canvas.borrow();
+        let (_, node) = canvas.graph().get_node_by_id(id).ok_or("Document closed")?;
+        resource_key(node.url())
+    };
     let index = page.product.as_ref().ok_or("No collection")?.clip_sets()?;
-    let Some(entry) = index.entries.iter().find(|x| x.clip == id) else {
+    let Some(entry) = index.entries.iter().find(|x| !descendants && x.clip == id) else {
         let candidates: Vec<_> = index
             .entries
             .iter()
-            .filter(|x| x.source == id)
+            .filter(|x| x.resource.map_or(x.source == id, |key| resource == key))
             .map(|x| x.clip)
             .collect();
         if candidates.is_empty() {
@@ -358,6 +390,8 @@ pub(super) fn source(page: &TreePage, id: Uuid) -> Result<(), String> {
             .map_or(0, |n| (n + 1) % candidates.len());
         choose(page, candidates[i], false)?;
         shared.canvas.borrow_mut().select_member(candidates[i]);
+        shared.parts.borrow_mut().get(PANE).status =
+            format!("Clip {}/{} from here", i + 1, candidates.len());
         return Ok(());
     };
     let target = {
@@ -395,15 +429,41 @@ pub(super) fn source(page: &TreePage, id: Uuid) -> Result<(), String> {
             .flatten()
             .ok_or("No original selector here")?
     };
-    let doc = reading::held_parts(shared, entry.source)?;
+    let target = turnstone::document_parts::media::return_target(target);
+    let source = {
+        let canvas = shared.canvas.borrow();
+        let graph = canvas.graph();
+        graph
+            .get_node_by_id(entry.source)
+            .filter(|(_, n)| n.url() == target.edition.resource)
+            .or_else(|| graph.get_node_by_url(&target.edition.resource))
+            .map(|(_, n)| n.id)
+            .ok_or("Original source unavailable · retained clip unchanged")?
+    };
+    if matches!(
+        request(&target.edition.resource)?,
+        Some(ClipRequest::Read(_))
+    ) {
+        choose(page, source, false)?;
+        shared
+            .reading
+            .borrow_mut()
+            .clip_sets
+            .pending
+            .as_mut()
+            .ok_or("Reader unavailable")?
+            .reveal = Some(target);
+        return Ok(());
+    }
+    let doc = reading::matching_parts(shared, source, &target)?;
     if !doc.contains(&target) {
         return Err("Original edition unavailable · kept clip unchanged".into());
     }
     let mut views = shared.parts.borrow_mut();
     let view = views.get(PANE);
-    view.install(entry.source, doc)?;
-    view.reveal(entry.source, &target)?;
-    shared.canvas.borrow_mut().select_member(entry.source);
+    view.install(source, doc)?;
+    view.reveal(source, &target)?;
+    shared.canvas.borrow_mut().select_member(source);
     view.status = "Original edition · fixed selection".into();
     Ok(())
 }

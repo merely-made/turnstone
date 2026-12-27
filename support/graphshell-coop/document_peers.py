@@ -103,7 +103,7 @@ class Peer:
             sleep(0.2)
 
 
-def exercise(owner, author, reader):
+def exercise(owner, author, reader, other=None):
     def join(peer, editor):
         offer = owner.call("invite", contact=peer.call("contact"), editor=editor)
         return peer.call("join", handoff=offer)
@@ -114,6 +114,13 @@ def exercise(owner, author, reader):
     author.call("publish", live=True)
     author.call("note")
     owner.wait(items=2, available=2, notes=1, nodes=0, points=0)
+    if other:
+        contributor = join(other, True)
+        assert contributor["actor"] != author_state["actor"]
+        assert contributor["items"] == 0
+        other.call("publish", live=False)
+        other.call("publish", live=True)
+        owner.wait(items=4, available=4, notes=1, nodes=0, points=0)
     late = join(reader, False)
     assert late["graph"] == author_state["graph"]
     assert late["items"] == late["notes"] == late["points"] == 0
@@ -126,13 +133,24 @@ def exercise(owner, author, reader):
     reader.call("point")
     author.wait(points=1)
     owner.wait(points=1)
+    if other:
+        other.wait(items=2, available=2, notes=0, points=0)
+        author.wait(items=2, available=2, notes=1, points=1)
     author.call("disconnect")
     reader.wait(items=2, available=1, notes=1)
     reader.call("read")
+    if other:
+        other.call("approve", person=late["actor"])
+        reader.wait(items=4, available=3, notes=1)
+        reader.call("read")
     owner.call("revoke", person=late["actor"])
     reader.call("read", refused=True)
-    owner.wait(points=0, items=2, available=1, nodes=0)
-    return {"contributors": 1, "guests": 2, "deposits": 1, "live_unavailable": 1,
+    if other:
+        other.wait(items=2, available=2, notes=0, points=0)
+        other.call("read")
+    count = 2 if other else 1
+    owner.wait(points=0, items=count*2, available=count*2-1, nodes=0)
+    return {"contributors": count, "guests": count+1, "deposits": count, "live_unavailable": 1,
             "guest_read_denied_after_revocation": True}
 
 
@@ -143,7 +161,12 @@ def main():
     parser.add_argument("--guest-peer", help="absolute path of matching binary on the guest")
     parser.add_argument("--owner-host", help="explicit SSH destination for the owner process")
     parser.add_argument("--owner-peer", help="absolute path of matching binary on the owner")
+    parser.add_argument("--private-relay", help="absolute path to the test Iroh relay on the SSH guest")
+    parser.add_argument("--several-contributors", action="store_true",
+                        help="add a second independent author, withhold then approve for the late guest")
     options = parser.parse_args()
+    if options.private_relay and not options.guest_host:
+        parser.error("the private relay requires --guest-host")
     if options.owner_host and options.guest_host:
         parser.error("choose which role runs remotely")
     if bool(options.owner_host) != bool(options.owner_peer):
@@ -154,10 +177,16 @@ def main():
     host = "network-owner" if options.owner_host or options.guest_host else "loopback-owner"
     owner = ssh_command(options.owner_host, options.owner_peer, host) if options.owner_host else [binary, host]
     guest = ssh_command(options.guest_host, options.guest_peer, "guest") if options.guest_host else [binary, "guest"]
+    evidence = {}
     with ExitStack() as stack:
+        if options.private_relay:
+            from document_relay import private_relay
+            port = stack.enter_context(private_relay(options.guest_host, options.private_relay, evidence))
+            owner.append(port)
         result = exercise(stack.enter_context(Peer(owner)),
-                          stack.enter_context(Peer(guest)), stack.enter_context(Peer(guest)))
-    print(json.dumps({"transport": host, **result}))
+                          stack.enter_context(Peer(guest)), stack.enter_context(Peer(guest)),
+                          stack.enter_context(Peer(guest)) if options.several_contributors else None)
+    print(json.dumps({"transport": host, **result, **evidence}))
 
 
 if __name__ == "__main__":

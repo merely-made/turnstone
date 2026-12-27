@@ -419,6 +419,7 @@ impl Shell {
                 return presented;
             },
         };
+        self.part_work.sample_viewport(&layers, &self.content_sessions, host.core());
         let raster_layers_done = std::time::Instant::now();
         let identity = self.native_frame_identity(window_id, 0, generation, (w, h));
         let (layers, pane_raster) = if shared_frame {

@@ -1,5 +1,5 @@
 use super::*;
-use chirograph::document::{Binding, Bound, Index, Resolution};
+use chirograph::document::{Bound, Index, Resolution};
 
 #[derive(Default)]
 pub(super) struct Review {
@@ -17,24 +17,8 @@ impl Shell {
         source: Uuid,
     ) -> Result<(), String> {
         let runtime = self.app.graph_runtimes.get(graph).ok_or("Map closed")?;
-        let list = associations::associations(&runtime.canvas, source)?;
-        let mut targets = vec![];
-        for a in list {
-            let fixed = |t| Bound {
-                exact: t,
-                binding: Binding::Fixed,
-                native_id: None,
-                quote: None,
-            };
-            let label = format!("{} {}", a.kind, a.value);
-            targets.push((a.origin.unwrap_or_else(|| fixed(a.subject)), label));
-            if let Some(t) = a.object {
-                targets.push((
-                    a.destination.unwrap_or_else(|| fixed(t)),
-                    "→ linked target".into(),
-                ));
-            }
-        }
+        let targets =
+            crate::document_parts::associations::references_for(runtime.canvas.graph(), source)?;
         if targets.is_empty() {
             return Err("No saved references here".into());
         }
