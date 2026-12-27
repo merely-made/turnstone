@@ -1,8 +1,8 @@
 # Hocket and Redshank on one output
 
-**Status (2026-12-27)** Implemented for desktop playback with the `audio` feature.
+**Closed 2026-12-27.** Implemented for desktop playback with the `audio` feature.
 
-[Step 8 of embedded Hocket](https://github.com/merely-made/woodshed/blob/main/design_docs/2026-12-24_embedded_hocket_plan.md#8-turnstone-as-the-second-host)
+[Step 8 of embedded Hocket](https://github.com/merely-made/woodshed/blob/main/design_docs/archive_docs/2026-12-27/2026-12-24_embedded_hocket_plan.md#8-turnstone-as-the-second-host)
 asks Turnstone to play an episode and a loop together. The existing desktop
 `audio` feature owns native playback. Opening a browser or restoring an idle
 episode should leave the device asleep.
@@ -26,14 +26,14 @@ episode should leave the device asleep.
 
 ## Findings (2026-12-27)
 
-The [shared output test](../src/audio/tests.rs) decodes a left-channel
+The [shared output test](../../../src/audio/tests.rs) decodes a left-channel
 episode and adds a centered drum loop through Hocket's retained controls.
 The right channel contains drums and the difference between the channels
 contains the episode. Both signals occur in the same frames. Closing Hocket
 leaves the episode playing on the original stream generation.
 
-[Player tests](../src/redshank_host/startup_tests.rs) cover lazy opening
-and saved controls. [Project tests](../src/hocket/projects.rs) cover saving,
+[Player tests](../../../src/redshank_host/startup_tests.rs) cover lazy opening
+and saved controls. [Project tests](../../../src/hocket/projects.rs) cover saving,
 reopening and rejecting a stale file choice. The workspace stores the pane
 descriptor. Project audio lives in the chosen `.hock` file.
 
@@ -47,5 +47,5 @@ boundary check reports the same findings as the upstream baseline.
 
 ## Progress
 
-- 2026-12-27. Moved Redshank to the [shared output](../src/audio.rs),
-  registered [Hocket](../src/hocket.rs) and verified playback together.
+- 2026-12-27. Moved Redshank to the [shared output](../../../src/audio.rs),
+  registered [Hocket](../../../src/hocket.rs) and verified playback together.

@@ -2,9 +2,19 @@
 
 ## Shared output, 2026-12-27
 
-The [Hocket integration](2026-12-27_hocket_audio_plan.md) moves the output
+The [Hocket integration](archive_docs/2026-12-27/2026-12-27_hocket_audio_plan.md) moves the output
 stream to Turnstone. Redshank still owns the episode model and decoder.
-Its host mounts the player on first media demand.
+Its host mounts the player on first media demand. Offline playback passed.
+Turnstone currently supplies output only.
+
+For desktop verification, enable `audio` and use the native dialogs to
+open and save a `.hock` file. Listen to an episode and a loop together
+on one device stream. Check that the episode continues when the pane
+closes.
+
+The full library test build
+exceeded the shared memory limit. Dependency boundary checks still have
+the same findings as before the integration.
 
 ## Embedded text-note retention, 2026-10-20
 
