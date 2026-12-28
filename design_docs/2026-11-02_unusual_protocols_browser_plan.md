@@ -71,11 +71,22 @@ Engine-aware pool, repeated placement geometry, Reader appearance lifetime and t
 
 **Done when:** the SC done-condition (L598-605) holds: Turnstone and Pelt drive document tiles through one controller, Stop/Reload identities are unchanged and S1's five cases still pass.
 
-### O7. SC deferrals in Mere
+### O7. Host loading in Pelt
 
-`PeltWorkspace` passthroughs for host loading, Pelt desktop's switch to the `mere-fetch` actor and trait-level `replace_body` in Genet (L1575-1577). Mere and Genet own them.
+**Planned 2026-12-28.** [Q6, Gemini Pelt](2026-08-03_turnstone_engine_adoption_plan.md#q6-gemini-pelt)
+is the first build to exercise the host loading work deferred at L1575-1577.
+Cambium owns `PeltWorkspace` and the desktop handoff. Graphshell owns
+`mere-fetch`. Preserve O6's request identities and apply the effective
+protocol setting again on every redirect. A reader change can reuse the
+response already held by the host. The wider S1, S2 and S3 checks still
+apply to Turnstone. The general `DocumentSession::replace_body` proposal
+remains separate Genet work.
 
-**Done when:** Mere's plans carry them or Mark drops them.
+**Done when** a stopped or superseded load cannot replace the current page,
+a disallowed redirect never connects, and the admitted response reaches
+the chosen reader once. Compare with Turnstone's
+[pack settings](2026-08-03_turnstone_engine_adoption_plan.md#smolweb-controls-in-settings)
+using the same fixture. Keep product acceptance and build evidence separate.
 
 ### O8. S9 distribution, S10 bar acceptance, S11 composition
 

@@ -1,6 +1,11 @@
 # Turnstone engine adoption — arbitrary engines, selectable in the app
 
 **Date:** 2026-08-03
+
+**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) is the next document
+contract proof after link activation and heading inspection. Planned.
+The [pack checks](#local-gemini-pack-proof) exercise a broader executable.
+
 **Status:** in progress, rechecked 2026-10-07; the current browser consumer sequence is
 the open work of the [user-agent taxonomy](2026-11-02_user_agent_taxonomy_plan.md) (the October appendix is in the [archived plan](archive_docs/2026-11-02/2026-08-03_user_agent_taxonomy_plan.md)).
 This plan retains the engine-specific construction and sandbox evidence.
@@ -173,6 +178,101 @@ Mark, 2026-11-12: "Both, one inventory (Recommended)", to "when you say 'if you 
 Links: area engines · amends E3 · draws on graphshell_host D1 · summary engines load compiled-in or out-of-process through one inventory
 
 2026-11-14 follow-up to [graphshell_host D2](2026-10-28_graphshell_host_plan.md#graphshell_host-d2-native-turnstone-first-then-the-browser-extension-2026-11-14). The desktop product is one native Turnstone per supported platform. Installing and switching engine packs in the running app is a proposal for E3. Its first proof would install and start one separately packaged engine, route a new surface to it, then switch away and stop it without restarting Turnstone. Live page state migration between engines is a separate question. [Graphshell host D3](2026-10-28_graphshell_host_plan.md#graphshell_host-d3-compose-the-frame-from-attached-producers-2026-11-14) carries the one-inventory model into general producer attachment. E3 owns engine activation.
+
+### Reference browser
+
+- **D2. Pelt prototypes Turnstone builds (Mark, 2026-12-28).** “Gemini Pelt as the next proof, and Pelt more generally as a way to prototype the different Turnstone builds.” Use the reference browser to try compositions before deciding which to ship. D1's single inventory and the native Turnstone distribution decision stand.
+  Links: area engines · plans turnstone-engine-adoption Q6 · summary prototype Turnstone builds in Pelt starting with Gemini
+
+## Pelt build prototypes
+
+Keep the shell and document contract constant. Vary what the executable
+contains, what the host enables and what opens a particular response.
+Report those three answers separately. A capability switched off in a full
+build proves a policy decision. Only a separate build can prove omission.
+
+| Candidate | Transports or sources | Readers and execution |
+|---|---|---|
+| Gemini (first) | Gemini | Gemtext, then add Markdown as a control |
+| Small web | Gemini, Spartan, Gopher, Finger, Nex | Corresponding Nematic readers |
+| Reader | HTTP(S), Gemini, files | Gemtext, Markdown, feeds, plain text |
+| Static web | HTTP(S), files | Livery with scripting omitted |
+| Scripted web | Same as static web | Livery with one selected script engine |
+| Universal | All available to the target | All available readers with explicit routing |
+| Offline | Local files and held sources | Selected readers with network transports omitted |
+
+For each candidate, keep a reproducible feature selection, a dependency
+report and a browsing scenario. Replay the scenario in Turnstone with
+the same effective capabilities. Record which differences require a build,
+an installed pack or a profile or session setting. A Pelt pass alone says
+nothing about Turnstone's graph, persistence or distribution. Q6 covers only the
+first pair. The other rows are candidates.
+
+### Q6. Gemini Pelt
+
+**Finding, 2026-12-28.** [Pelt's manifest](../ports/pelt/Cargo.toml)
+enables Livery through `smolweb` even with default features off.
+[The viewer](../ports/pelt/viewer.rs) already has a held Gemtext example.
+Keep it as a control. The new proof starts at an address in a native window
+and uses the ordinary controller and a local TLS Gemini server.
+
+1. Add a failing three-link scenario in `ports/pelt/tests/gemini.rs`.
+   Give the start page a heading, enough text to scroll, and the links
+   below. Include a Markdown link that would be literal text in Gemtext.
+   Use fresh trust storage and count requests at each endpoint. Exercise first
+   contact, a repeat visit and a changed certificate. Require a visible
+   trust decision before accepting a changed identity.
+2. Add opt-in `gemini` and independent `markdown` features to the Pelt port.
+   Preserve current defaults. The proposed first build is
+   `cargo build -p pelt --no-default-features --features gemini`.
+   Repeat with `--features gemini,markdown`, keeping the target and any
+   platform presentation features identical. Capture
+   `cargo tree -p pelt -e normal,features` with the same selections.
+   Compare the production dependencies, features and registered inventory.
+   Exclude HTTP(S) fetching, other protocol clients, HTML presentation,
+   script engines and unrelated readers from both builds. Verify the
+   Markdown parser is absent from the first. Check shared crates for
+   feature leakage. Keep fixture servers outside the executable.
+3. Activate each link from the same page. Check the accessible names,
+   keyboard and pointer activation, scrolling, Back, Forward, Stop and
+   Reload. Inspect the Gemtext headings and follow a link from the same
+   publication. Keep request counts for individual actions separate from
+   explicit reloads. Run the same checks on the second build.
+
+| Link | Required result |
+|---|---|
+| Gemini returning `text/gemini` | One request, the expected Gemtext page, ordered headings and a usable history entry in both builds. |
+| HTTPS | Report the missing transport before connecting. Zero requests, external launches or destination sessions in either build. Check a Gemini redirect to this target too. |
+| Gemini returning `text/markdown` | Fetch once in each build. The first reports the media type and missing reader, with the original page still usable. The second exposes the Markdown link from that response. |
+
+Disable Markdown in the second build and repeat. Distinguish disabled from
+absent. Re-enable and inspect the held response again without a refetch.
+An explicit unsupported media type must never quietly open as Gemtext.
+
+**Done when** the two dependency reports and the observed behavior agree.
+With tracing off, correlate each activation with one host navigation
+decision, admission at each hop, the transport outcome, media type if
+received, and the selected or skipped readers and reasons. Record any
+fallback and the actual reader. A refused route creates no destination
+session. Preserve the source revisions, target, build arguments, counts and typed outcomes
+per run. Report headed, assistive technology and platform coverage
+separately under the [unusual-protocols plan](2026-11-02_unusual_protocols_browser_plan.md#o7-host-loading-in-pelt).
+
+**Owners.** Turnstone owns this matrix, the binary and the acceptance
+scenario. Follow the implementation work in these plans.
+
+- Cambium owns the shared controller and desktop window in
+  `cambium/design_docs/cambium_docs/implementation_strategy/2026-10-28_cambium_presentation_plan.md`.
+- Graphshell owns fetch admission in
+  `graphshell/design_docs/graphshell_docs/technical_architecture/2026-06-18_interaction_model_spine.md`.
+  Errand owns the wire client in
+  `errand/design_docs/implementation_strategy/2026-10-22_client_limits_plan.md`.
+- Inker owns routing and reader selection in
+  `inker/design_docs/inker_docs/implementation_strategy/2026-10-28_presentation_engines_plan.md`.
+- Genet defines session answers in
+  `genet/design_docs/2026-08-14_web_platform_host_contract_plan.md`.
+  Cue verifies their delivery in
+  `wgpu-cue/design_docs/2026-12-04_public-engine-adapters_plan.md`.
 
 ## Steps
 
@@ -600,6 +700,10 @@ the next rule, and a session override brings it back for that session only.
 
 ### E4. No-handler legibility
 
+Use [Q6](#q6-gemini-pelt) to separate an unreachable scheme from an
+acquired document without an enabled reader. Offering an external handler
+requires a separate user choice before launch.
+
 `host.external-protocol` stays the fallback; make it legible in Turnstone:
 route degradation surfaces on the node (not a silent blank), and the picker
 offers "open externally" for schemes nothing handles. This is also where the
@@ -619,6 +723,11 @@ degradation is visible in the observation snapshot.
   fourth engine is E0's one-step registration from then on.
 
 ## Ordering
+
+[Q6](#q6-gemini-pelt) is next for the shared document contract. First
+check the narrow client and reader independently. Then join them through
+host loading in the Pelt window. Keep the broader Turnstone picker and
+pack work on its own sequence.
 
 E0 then E1 are small and unblock the design-to-shape ask immediately. E2 is
 the heavy item and is independent of E1. E3 and E4 ride on E0's picker and

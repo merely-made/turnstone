@@ -142,7 +142,7 @@ set.
   suppliers with 958 workspace tests, native build, 379 presented create/reopen
   frames and nine reviewed readbacks. The receipt (`Code/testing/turnstone/receipts/graph_folds_20261016/README.md`)
   and pane registry plan section "Native graph folds" retain scope and inputs.
-- [Turnstone engine adoption](2026-08-03_turnstone_engine_adoption_plan.md): selectable engine routing and unavailable-engine behavior.
+- [Turnstone engine adoption](2026-08-03_turnstone_engine_adoption_plan.md): selectable engine routing, pack activation and [Pelt build prototypes](2026-08-03_turnstone_engine_adoption_plan.md#pelt-build-prototypes), starting with Gemini (Q6).
 - [Reticulum browsing](2026-08-03_reticulum_browsing_plan.md): native NomadNet page routing and Micron preview implemented; current shared presentation, typed interaction and independent carrier acceptance scopes.
 - [Peer-web reframe](2026-07-28_turnstone_peer_web_reframe.md): current product direction for local-first personal and shared places.
 

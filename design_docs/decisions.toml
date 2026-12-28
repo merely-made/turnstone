@@ -1039,6 +1039,13 @@ source = "design_docs/2026-12-10_release_hardening_plan.md"
 area = "release"
 summary = "updater adapts package channels and established signed-manifest tools without bespoke protocols"
 
+[decisions."turnstone-engine-adoption D2"]
+title = "Pelt prototypes Turnstone builds (Mark, 2026-12-28)"
+source = "design_docs/2026-08-03_turnstone_engine_adoption_plan.md"
+area = "engines"
+summary = "prototype Turnstone builds in Pelt starting with Gemini"
+plans = ["turnstone-engine-adoption"]
+
 [decisions."user-agent-taxonomy D1"]
 title = "receipts leave the repository (Mark, 2026-11-02)"
 source = "design_docs/2026-11-02_user_agent_taxonomy_plan.md"
