@@ -19,6 +19,14 @@ struct Shown {
 }
 
 impl TreeRemote {
+    #[cfg(feature = "remote-cards-receipt")]
+    pub(in crate::web_tree) fn displayed_board(
+        &self,
+    ) -> Option<(scenery::FrameStamp, (u32, u32), BoardFit)> {
+        let shown = self.input.shown.as_ref()?;
+        Some((shown.stamp, shown.size, shown.fit))
+    }
+
     fn source_stamp(&self) -> Option<(u64, u64, u64, Option<u64>)> {
         let scene = &self.mounted()?.scene;
         Some((

@@ -10,6 +10,8 @@ use cartography::canvas::{controls::CanvasCommand, gestures::WheelMode};
 pub struct Availability {
     pub hosted: bool,
     pub selection: bool,
+    pub can_focus_neighbors: bool,
+    pub map_focus_active: bool,
     pub locked: bool,
     pub paused: bool,
     pub history: Option<bool>,
@@ -36,6 +38,8 @@ pub fn action(id: &str, hosted: bool) -> Option<Action> {
             CanvasCommand::Fit
         }),
         "fit-selection" => Action::Canvas(CanvasCommand::FitSelection),
+        "focus-neighbors" => Action::Canvas(CanvasCommand::SetMapFocus(true)),
+        "leave-focus" => Action::Canvas(CanvasCommand::SetMapFocus(false)),
         "restore-arrangement" => Action::Canvas(CanvasCommand::RestoreArrangement),
         ids::ARRANGEMENT_RESET_TO_SEED => Action::Canvas(CanvasCommand::ResetToSeed),
         ids::ARRANGEMENT_SET_SEED => Action::Canvas(CanvasCommand::SetSeed),
@@ -64,16 +68,26 @@ pub fn action(id: &str, hosted: bool) -> Option<Action> {
 
 pub fn scenario_canvas_command(id: &str) -> Option<CanvasCommand> {
     match action(id, false)? {
-        Action::Canvas(CanvasCommand::FitSelection | CanvasCommand::RestoreArrangement) => None,
+        Action::Canvas(
+            CanvasCommand::FitSelection
+            | CanvasCommand::SetMapFocus(_)
+            | CanvasCommand::RestoreArrangement,
+        ) => None,
         Action::Canvas(command) => Some(command),
         _ => None,
     }
 }
 
 pub fn commands(available: Availability) -> CommandSet {
+    let focus = if available.map_focus_active {
+        "leave-focus"
+    } else {
+        "focus-neighbors"
+    };
     let mut set = CommandSet::new().with_defaults([
         ids::VIEW_FIT,
         "fit-selection",
+        focus,
         "restore-arrangement",
         ids::PHYSICS_TOGGLE,
         "graph-tools",
@@ -90,6 +104,11 @@ pub fn commands(available: Availability) -> CommandSet {
             "canvas",
         ),
         ("fit-selection", CanvasCommand::FitSelection.label(), "node"),
+        (
+            focus,
+            CanvasCommand::SetMapFocus(!available.map_focus_active).label(),
+            "node",
+        ),
         (
             "restore-arrangement",
             CanvasCommand::RestoreArrangement.label(),
@@ -188,6 +207,9 @@ pub fn commands(available: Availability) -> CommandSet {
             "canvas",
             EffectClass::Curation,
         ));
+    }
+    if !available.map_focus_active && !available.can_focus_neighbors && !available.locked {
+        set.set_disabled(focus, Some("Select a visible node first".into()));
     }
     if !available.selection && !available.locked {
         set.set_disabled("fit-selection", Some("Select a visible node first".into()));
@@ -291,6 +313,41 @@ mod tests {
         assert!(scenario_canvas_command("fit-selection").is_none());
         assert!(scenario_canvas_command("restore-arrangement").is_none());
         assert!(scenario_canvas_command("graph-tools").is_none());
+    }
+
+    #[test]
+    fn focus_follows_the_session_and_leaving_requires_no_selection() {
+        let enter = commands(Availability {
+            can_focus_neighbors: true,
+            ..Default::default()
+        });
+        assert!(
+            enter
+                .get("focus-neighbors")
+                .unwrap()
+                .disabled_reason
+                .is_none()
+        );
+        assert!(enter.get("leave-focus").is_none());
+        let exit = commands(Availability {
+            map_focus_active: true,
+            ..Default::default()
+        });
+        assert!(exit.get("leave-focus").unwrap().disabled_reason.is_none());
+        assert!(exit.get("focus-neighbors").is_none());
+        for (id, active) in [("focus-neighbors", true), ("leave-focus", false)] {
+            assert_eq!(
+                action(id, false),
+                Some(Action::Canvas(CanvasCommand::SetMapFocus(active)))
+            );
+            assert!(scenario_canvas_command(id).is_none());
+            let locked = commands(Availability {
+                map_focus_active: !active,
+                locked: true,
+                ..Default::default()
+            });
+            assert!(locked.get(id).unwrap().disabled_reason.is_some());
+        }
     }
 
     #[test]

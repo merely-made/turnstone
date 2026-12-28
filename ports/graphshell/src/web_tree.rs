@@ -781,6 +781,10 @@ fn map_view(page: &TreePage) -> Child {
 }
 
 fn view(page: &TreePage) -> Child {
+    #[cfg(feature = "remote-cards-receipt")]
+    if let Some(view) = shared_scales::view(page) {
+        return view;
+    }
     #[cfg(feature = "product")]
     if let Some(proof) = blocks::woodshed_passage(page) {
         return proof;
@@ -1733,6 +1737,8 @@ async fn boot_inner(root: Element, epoch: u64, project: Project) -> Result<(), S
                 Some(positions) => web_graphs::placed_canvas(graph, positions, width, height),
                 None => web_graphs::prepared_canvas(graph, width, height),
             };
+            #[cfg(feature = "remote-cards-receipt")]
+            shared_scales::prepare(&root, &mut canvas, width, height);
             canvas.set_suggestion_settings(crate::web_suggestions::load());
             canvas
         }),
@@ -2265,6 +2271,8 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                         .update(|page| dynamics_inspection::update(page, report));
                 }
             }
+            #[cfg(feature = "remote-cards-receipt")]
+            shared_scales::register(ctx);
             #[cfg(feature = "remote")]
             let (generation, linked) = {
                 let remote = frame_shared.remote.borrow();
@@ -2438,7 +2446,10 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
         }),
         after_frame: Box::new(move |ctx| {
             #[cfg(feature = "remote-cards-receipt")]
-            remote::cards_receipt::observe_frame(ctx);
+            {
+                remote::cards_receipt::observe_frame(ctx);
+                shared_scales::observe(ctx);
+            }
             if ctx
                 .runner
                 .state()
@@ -2674,6 +2685,8 @@ impl NoRepulsionLane for cartography::canvas::Canvas {
 }
 
 #[cfg(feature = "product")]
+#[cfg(feature = "remote-cards-receipt")]
+mod shared_scales;
 mod admission;
 mod appearance;
 #[cfg(feature = "applets")]

@@ -1,5 +1,36 @@
 # Headed scenario receipts
 
+## Shared view device scales
+
+`run-shared-scales.py` is a separate offscreen and headless check. Use a
+fresh local evidence directory per run. From the Turnstone workspace,
+with the checkout's normal Cargo target, set `SHARED_VIEW_DIR` to the
+native output directory and run:
+
+```text
+cargo test -p graphshell --lib -- --ignored native_surfaces_at_device_scales
+```
+
+From `ports/graphshell/web`, build the browser package in its own workspace:
+
+```text
+cargo build -p graphshell-web --target wasm32-unknown-unknown --features remote-cards-receipt
+wasm-bindgen --target web --out-dir pkg <target>/wasm32-unknown-unknown/debug/graphshell_web.wasm
+python tests/run-shared-scales.py --native <native-dir> --web <web-dir> --chrome <chrome-executable>
+```
+
+Use Pillow and websockets 15 or later. Either host can run separately.
+The native test uses a scale-reporting window, device texture readback and
+the AccessKit window transform. Chrome uses device metrics, WebGL2, the
+browser accessibility mirror and compositor screenshots. Each check scans
+the hit edges at pixel centres, then measures paint colour steps in the
+PNG. A swatch's glyph is smaller than its accessible button. Each accepted
+sample must reject a target shifted three physical pixels and a target from
+the preceding frame, even on a stationary scene. This does not test a
+physical screen reader or monitor.
+
+## Scenario runner
+
 `run-headed-receipt.py` uses the adjacent `receipt_sink.py` by default. The runner keeps its existing browser options, page geometry, capture handling, timeout, and cleanup behavior. Supply its existing required `--web`, `--out`, `--scenario`, `--query`, and `--node` arguments as before.
 
 An optional `--origin http://127.0.0.1:PORT` selects a separate local page gateway. When the selected sink resolves to the tracked `receipt_sink.py`, the runner passes that exact page origin through `--allowed-origin`. The sink admits JSON POSTs and their preflight only on `/scenario-progress` and `/scenario-receipt`, only from that origin. It does not use wildcard origins or credentials. Without a separate gateway, the allowed origin is the sink's own loopback port.

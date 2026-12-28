@@ -5,6 +5,9 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
     let resident = page.resident_mere_shown();
     let paused = page.shared.canvas.borrow().physics_paused();
     let can_fit_selection = page.shared.canvas.borrow().can_fit_selection();
+    let focused = page.shared.canvas.borrow().map_focus_active();
+    let focus_enabled = !page.shared.selection_locked() && !page.shared.remote_is_shown()
+        && (focused || page.shared.canvas.borrow().can_focus_neighbors());
     let has_selection = !page.shared.canvas.borrow().selected_members().is_empty();
     let hosted = matches!(page.dataset, HostedDataset::Loaded(_));
     let commands = [
@@ -32,6 +35,7 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
             CanvasCommand::Fit
         },
         CanvasCommand::FitSelection,
+        CanvasCommand::SetMapFocus(!focused),
         CanvasCommand::RestoreArrangement,
         CanvasCommand::ResetToSeed,
         CanvasCommand::SetSeed,
@@ -54,6 +58,7 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
             };
             let enabled = match command {
                 CanvasCommand::FitSelection => can_fit_selection,
+                CanvasCommand::SetMapFocus(_) => focus_enabled,
                 CanvasCommand::ToggleForegroundPin
                 | CanvasCommand::GrowTiles
                 | CanvasCommand::ShrinkTiles => has_selection,
@@ -68,6 +73,11 @@ pub(super) fn toolbar(page: &TreePage) -> Child {
                         }
                         if let CanvasCommand::Pan { dx, dy } = command {
                             page.shared.pan(dx, dy);
+                            return;
+                        }
+                        if matches!(command, CanvasCommand::SetMapFocus(_))
+                            && (page.shared.selection_locked() || page.shared.remote_is_shown())
+                        {
                             return;
                         }
                         let mut canvas = page.shared.canvas.borrow_mut();

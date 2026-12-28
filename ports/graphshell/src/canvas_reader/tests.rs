@@ -20,6 +20,8 @@ use graphshell_host::board::RemoteBoard;
 use graphshell_host::mere_host::{FIXTURE_PERSONA_ADDRESS, SelectedPersonaRef};
 
 mod envelope;
+#[cfg(feature = "retained-content")]
+mod host_scales;
 
 const SLOT: u64 = 3;
 const WIDTH: u32 = 1200;

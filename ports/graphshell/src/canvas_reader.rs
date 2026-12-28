@@ -66,6 +66,27 @@ pub fn canvas_semantics(description: &CanvasDescription, plant: Plant) -> Produc
     }
 }
 
+/// The same remote item and fold keys on native and web.
+pub fn board_children(
+    board: &graphshell_host::board::RemoteBoard,
+    width: u32,
+    height: u32,
+    fit: cartography::canvas::BoardFit,
+) -> Vec<ProducerNode> {
+    board
+        .semantic_cards(width, height, fit)
+        .into_iter()
+        .map(|(key, name, rect)| ProducerNode {
+            domain_ref: None,
+            key,
+            role: ProducerRole::ListItem,
+            name,
+            rect,
+            actions: Vec::new(),
+        })
+        .collect()
+}
+
 pub fn describe_canvas(canvas: &Canvas, plant: Plant) -> ProducerSemantics {
     canvas_semantics(&canvas.describe_items(DESCRIBED_ITEMS), plant)
 }
@@ -79,7 +100,7 @@ pub fn canvas_act(canvas: &mut Canvas, key: u64, id: &str, plant: Plant) -> bool
     };
     match id {
         PIN_INTENT => canvas.pin_member(member),
-        DRAG_INTENT => canvas.begin_key_move(member),
+        DRAG_INTENT => canvas.begin_described_move(key),
         _ => false,
     }
 }

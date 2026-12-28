@@ -291,6 +291,7 @@ path = "src/bin/n4_policy_receipt.rs"
 required-features = ["native"]
 
 [dev-dependencies]
+scenery = { git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
 chacha20poly1305 = "0.11"
 gemot-site = { version = "0.1.0", git = "https://github.com/merely-made/gemot.git", branch = "main", features = ["named"] }
 script-didge = { workspace = true }
@@ -313,6 +314,7 @@ tokio = { version = "1", features = [
 ] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
 mere-resident = { git = "https://github.com/merely-made/graphshell.git", branch = "main", default-features = false, features = ["test-fixtures"] }
 kernel = { workspace = true, features = ["fixtures"] }
 muniment = { workspace = true, features = ["redb"] }

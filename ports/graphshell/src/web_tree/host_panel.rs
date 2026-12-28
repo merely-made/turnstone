@@ -97,6 +97,7 @@ enum Request {
     Clear,
     Fit,
     FitSelection,
+    MapFocus(bool),
     Zoom(f32),
     Layout(String),
     Restore,
@@ -113,6 +114,8 @@ fn parse(text: &str) -> Result<Request, String> {
         ("clear", 0) => Ok(Request::Clear),
         ("fit", 0) => Ok(Request::Fit),
         ("fit-selection", 0) => Ok(Request::FitSelection),
+        ("focus-neighbors", 0) => Ok(Request::MapFocus(true)),
+        ("leave-focus", 0) => Ok(Request::MapFocus(false)),
         ("zoom-in", 0) => Ok(Request::Zoom(ZOOM_STEP)),
         ("zoom-out", 0) => Ok(Request::Zoom(-ZOOM_STEP)),
         ("layout", 1) => Ok(Request::Layout(ids[0].clone())),
@@ -147,6 +150,12 @@ pub(super) fn apply(page: &mut TreePage, text: &str) {
     let command = match request {
         Request::Fit => Some(CanvasCommand::FitVisible),
         Request::FitSelection => Some(CanvasCommand::FitSelection),
+        Request::MapFocus(active) => {
+            if page.shared.selection_locked() || page.shared.remote_is_shown() {
+                return;
+            }
+            Some(CanvasCommand::SetMapFocus(active))
+        }
         Request::Zoom(delta) => Some(CanvasCommand::Zoom { delta }),
         Request::Restore => Some(CanvasCommand::RestoreArrangement),
         Request::Pause(paused) => Some(CanvasCommand::SetPhysicsPaused(paused)),

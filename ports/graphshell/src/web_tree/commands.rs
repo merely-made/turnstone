@@ -48,6 +48,8 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
     let mut set = viewer_commands::commands(Availability {
         hosted: matches!(page.dataset, HostedDataset::Loaded(_)),
         selection: canvas.can_fit_selection(),
+        can_focus_neighbors: canvas.can_focus_neighbors(),
+        map_focus_active: canvas.map_focus_active(),
         locked,
         paused: canvas.physics_paused(),
         history: page

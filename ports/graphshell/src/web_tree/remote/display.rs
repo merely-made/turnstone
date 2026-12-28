@@ -5,23 +5,13 @@ pub(in crate::web_tree) fn board_semantics(
     width: u32,
     height: u32,
 ) -> cambium_rootstock::ProducerSemantics {
-    use cambium_rootstock::{ProducerNode, ProducerRole, ProducerSemantics};
+    use cambium_rootstock::{ProducerRole, ProducerSemantics};
     #[cfg(feature = "remote-cards-receipt")]
     let start = now_ms();
     let children = if remote.mounted().is_some() {
-        remote
-            .board
-            .semantic_cards(width, height, remote.board_fit((width, height)))
-            .into_iter()
-            .map(|(key, name, rect)| ProducerNode {
-                domain_ref: None,
-                key,
-                role: ProducerRole::ListItem,
-                name,
-                rect,
-                actions: Vec::new(),
-            })
-            .collect()
+        graphshell::canvas_reader::board_children(
+            &remote.board, width, height, remote.board_fit((width, height)),
+        )
     } else {
         Vec::new()
     };
