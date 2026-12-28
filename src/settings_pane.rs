@@ -26,6 +26,7 @@ pub struct ChromeSettings {
     page_colors: bool,
     reader_colors: pandect::ReaderColors,
     gpu_map: bool,
+    adaptive_map_detail: bool,
     document_palettes: std::sync::Arc<crate::shell_services::DocumentPalettes>,
     /// What was chosen, resolved for the preferences below.
     theme: Option<std::sync::Arc<tabard::ResolvedThemeChoice>>,
@@ -99,6 +100,7 @@ impl ChromeSettings {
             page_colors: settings.page_colors,
             reader_colors: settings.reader_colors,
             gpu_map: settings.gpu_map,
+            adaptive_map_detail: settings.adaptive_map_detail,
             document_palettes: document_palettes(resolved.as_ref(), look),
             theme: resolved.map(Into::into),
             preferences,
@@ -195,6 +197,7 @@ impl ChromeSettings {
         chrome.appearance.page_colors = self.page_colors;
         chrome.appearance.reader_colors = self.reader_colors;
         chrome.appearance.gpu_map = self.gpu_map;
+        chrome.appearance.adaptive_map_detail = self.adaptive_map_detail;
         chrome.appearance.document_palettes = self.document_palettes.clone();
         chrome.appearance.preferences = self.preferences;
         let theme = self.theme.as_deref();

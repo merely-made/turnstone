@@ -48,6 +48,8 @@ impl Shell {
         let cmd = match key {
             WinitKey::Named(K::ArrowDown) => "Down",
             WinitKey::Named(K::ArrowUp) => "Up",
+            WinitKey::Named(K::PageUp) => "PageUp",
+            WinitKey::Named(K::PageDown) => "PageDown",
             WinitKey::Named(K::Enter) => "Enter",
             WinitKey::Named(K::Escape) => "Escape",
             WinitKey::Named(K::Backspace) => "Backspace",

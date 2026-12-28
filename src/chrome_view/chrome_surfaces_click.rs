@@ -212,6 +212,9 @@ impl ChromeSurfaces {
                 let crate::surface::SurfaceKind::Graph(pane) = surface.kind else {
                     return None;
                 };
+                if app.graph_views.parts.reading_selection(pane) {
+                    return None;
+                }
                 let target = app.forme_field_target(pane)?;
                 let region = app.graph_views.forme_region(pane)?;
                 let bounds = region.screen_bounds(app.graph_views.viewport(pane)?)?;

@@ -66,6 +66,35 @@ async function hasSelection(y){
 }
 async function mapTest(port=server.address().port){
  const pageButton=(pattern)=>page.getByRole("button",{name:pattern}).first();
+ if(mode==="detail"){
+   const open=async()=>{
+     await tap(pageButton(/^Panes( Panes)?$/),true);
+     await tap(pageButton(/^Graph controls/),true);
+     await eventually(async()=>await pageButton(/^Map detail: default/).count()>0,"Map detail controls");
+   };
+   const defaultSetting=/Simplify distant icons on crowded Maps by default/;
+   const pressed=async(pattern,on)=>eventually(async()=>
+     await pageButton(pattern).getAttribute("aria-pressed")===String(on),String(pattern)+" pressed="+on);
+   await open();
+   await pressed(defaultSetting,false);
+   await tap(pageButton(/^Map detail: full/),true);
+   await pressed(/^Map detail: full/,true);
+   await tap(pageButton(defaultSetting),true);
+   await pressed(defaultSetting,true);
+   await pressed(/^Map detail: full/,true);
+   await shot("local-override");
+   await page.reload({waitUntil:"domcontentloaded",timeout:160000});
+   await eventually(async()=>await page.locator("#graphshell").getAttribute("data-ready")==="true","reopen saved Map detail",160000);
+   await open();
+   await pressed(defaultSetting,true);
+   await pressed(/^Map detail: default/,true);
+   await tap(pageButton(/^Map detail: adaptive/),true);
+   await pressed(/^Map detail: adaptive/,true);
+   await tap(pageButton(/^Map detail: default/),true);
+   await pressed(/^Map detail: default/,true);
+   await shot("default-restored");
+   return;
+ }
  await tap(pageButton(/^Panes( Panes)?$/),true);
  await tap(pageButton(/^Document tools/),true);
  await delay(1300);
@@ -84,7 +113,10 @@ async function mapTest(port=server.address().port){
  await shot("file");
  const file=page.waitForEvent("filechooser",{timeout:20000});
  await tap(choose);
- await (await file).setFiles({name:"passage.html",mimeType:"text/html",buffer:Buffer.from(
+ if(mode==="read-cell"){
+   await (await file).setFiles({name:"pond.csv",mimeType:"text/csv",buffer:Buffer.from(
+     "unselected,dragonflies,not part of the selection\nmore,other,fields")});
+ }else await (await file).setFiles({name:"passage.html",mimeType:"text/html",buffer:Buffer.from(
     '<!doctype html><meta charset=utf-8><title>Working with document parts</title><h1>Notes from the pond</h1><p>The dragonflies returned at dusk.</p><p>The water lilies had closed.</p>'+
     '<img alt="unheld" src="http://127.0.0.1:'+port+'/not-requested-image"><script>fetch("http://127.0.0.1:'+port+'/not-requested-script")</script>')});
  await delay(2400);
@@ -120,6 +152,26 @@ async function mapTest(port=server.address().port){
  await page.keyboard.press("m");await delay(1400);
  await page.keyboard.press("/");await page.keyboard.type("dragonflies",{delay:85});await page.keyboard.press("Enter");await delay(1000);await shot("find");
  await page.keyboard.press("ArrowDown"); await delay(900); await shot("selected");
+ if(mode==="read-cell"){
+   // The Read command in the View group, then the painted return
+   // button on the selection page. Inspector actions may be offscreen.
+   await page.mouse.click(748,935);
+   await delay(1400);
+   await shot("read-cell");
+   await tap(pageButton(/^Inspect(?: Inspect)?$/),true);
+   const state=()=>page.locator("body").ariaSnapshot();
+   await eventually(async()=>/Read selection · table.cell · csv\/0\/1/.test(await state()),"held CSV cell in Read selection");
+   await eventually(async()=>/button "Back to Map/.test(await state()),"selection return action");
+   const read=(await state()).split("Read selection · table.cell")[1].split("Back to Map")[0];
+   assert(read.includes("dragonflies") && !read.includes("unselected") && !read.includes("not part of the selection"),"Cell reader included other cells or lost the selected cell");
+   await shot("read-cell-tools");
+   await page.mouse.click(121,966);
+   await eventually(async()=>/Back on Map · csv\/0\/1/.test(await state()),"exact cell on Map");
+   await shot("read-cell-return");
+   assert(unexpectedLoads===0,"Fallback requested missing content");
+   msg("Read selection and return preserved only csv/0/1");
+   return;
+ }
  if(mode==="reveal"){
    const hit=async(x,y=935)=>{await page.mouse.click(x,y);await delay(1250)};
    await hit(748); // Read the first paragraph.

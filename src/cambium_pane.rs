@@ -213,6 +213,17 @@ impl RosterGrid {
         )
     }
 
+    #[cfg(test)]
+    pub(crate) fn defer_layout_check(&mut self) {
+        assert!(self.mount.is_none(), "measure a standalone Roster");
+        self.layout.defer_roster_check();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn verify_frame(&mut self) -> cambium_rootstock::LayoutUpdate {
+        self.layout.verify_roster_frame(&self.dom.borrow())
+    }
+
     pub fn scroll_by(&mut self, dx: f32, dy: f32) {
         if self.runner.state().overflow().is_some() {
             let dy = dy / self.layout.scale();

@@ -36,10 +36,13 @@ impl App {
         let node_tier = self.graph_runtimes.node_device().is_some()
             && self.shell_chrome_config().appearance.gpu_map
             && self.space_of(pane) == Some(SpaceRef::Primary);
+        let adaptive = self.graph_views.detail(pane)
+            .unwrap_or(self.shell_chrome_config().appearance.adaptive_map_detail);
         let mut parts = self.graph_views.parts.take(pane);
         let focus = self.graph_pane_focused_member(pane);
         let result = self.with_graph_pane(pane, |canvas| {
             canvas.set_gpu_node_target(node_texture_key(pane), scale);
+            canvas.set_adaptive_detail(adaptive);
             #[cfg(feature = "canvas-gpu-nodes")]
             canvas.set_gpu_node_tier(node_tier);
             if let Some(theme) = &theme {
@@ -191,6 +194,9 @@ impl App {
 
     pub fn graph_pane_wheel(&mut self, pane: PaneId, dx: f32, dy: f32) -> bool {
         let (dx, dy) = self.logical(pane, dx, dy);
+        if self.graph_views.parts.scroll_selection(pane, dy) {
+            return true;
+        }
         self.with_graph_pane(pane, |canvas| canvas.wheel(dx, dy))
             .unwrap_or(false)
     }
@@ -205,6 +211,7 @@ impl App {
         let (x, y) = self.logical(pane, x, y);
         if button == cartography::canvas::PointerButton::Left
             && self.graph_views.parts.press(pane, x, y)
+            || self.graph_views.parts.reading_selection(pane)
         {
             self.reading
                 .scope
@@ -260,6 +267,7 @@ impl App {
         let (x, y) = self.logical(pane, x, y);
         if button == cartography::canvas::PointerButton::Left
             && self.graph_views.parts.release(pane, x, y)
+            || self.graph_views.parts.reading_selection(pane)
         {
             return true;
         }

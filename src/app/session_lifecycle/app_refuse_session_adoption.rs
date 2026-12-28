@@ -37,7 +37,6 @@ impl App {
             .active_persistence()
             .placement_for(&directory)?;
         self.refresh_browser_states();
-        self.refresh_facets();
         let settled = self.settle_graph().map_err(std::io::Error::other)?;
         self.feeds.save(&directory)?;
         let graph = self.graph_runtimes.active_graph();

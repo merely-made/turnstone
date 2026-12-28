@@ -8,6 +8,7 @@ impl Default for AppearanceConfig {
             page_colors: true,
             reader_colors: pandect::ReaderColors::Theme,
             gpu_map: true,
+            adaptive_map_detail: false,
             document_palettes: DocumentPalettes::built_in(),
             ui_zoom: 1.1,
             theme_presentation: None,

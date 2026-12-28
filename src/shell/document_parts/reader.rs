@@ -49,40 +49,44 @@ impl Shell {
         member: Uuid,
         t: Option<&Target>,
     ) -> Result<(), String> {
-        if let Some(t) = t
-            && self.source_for(pane, t)? != member
-        {
-            return Err("Source changed".into());
+        let held = matches!(
+            self.app.content.get(member),
+            Some(crate::content::NodeContent::Live)
+        ) && self.content_sessions.session(&member).is_some();
+        if let Some(target) = t {
+            if self.source_for(pane, target)? != member {
+                return Err("Source changed".into());
+            }
+            let can_focus = held
+                && self
+                    .app
+                    .graph_views
+                    .parts
+                    .get(pane)
+                    .maps
+                    .get(&member)
+                    .is_some_and(|map| {
+                        crate::document_parts::native_reveal_candidate(map.reading(), target)
+                    });
+            if !can_focus || self.focus_read_part(pane, member, target).is_err() {
+                // Do not ask the ordinary reading pipeline to spawn an engine
+                // for a missing page, or start a media player just to seek.
+                let mut view = self.app.graph_views.parts.take(pane);
+                let result = view.show_selection(member, target, || {
+                    Ok((
+                        self.part_media(member, target)?,
+                        crate::retained_clip::limits()?.max_bytes,
+                    ))
+                });
+                self.app.graph_views.parts.put(pane, view);
+                self.request_redraw();
+                return result;
+            }
+        } else if !held {
+            return Err("Select a part to read it without opening the document".into());
         }
         let effects = self.app.read_member_in_graph(graph, member);
         self.run_effects(effects);
-        let Some(t) = t else { return Ok(()) };
-        if self.content_sessions.session(&member).is_some() {
-            return self.focus_read_part(pane, member, t);
-        }
-        let target = t.clone();
-        self.part_work.tasks.push(Box::new(move |shell| {
-            if shell.app.graph_for_pane(pane) != Some(graph)
-                || shell.member_address(graph, member).as_ref() != Ok(&target.edition.resource)
-                || shell.app.graph_views.parts.get(pane).source(&target) != Some(member)
-                || !shell
-                    .app
-                    .browser_command_target()
-                    .is_some_and(|(m, _)| m == member)
-            {
-                return true;
-            }
-            if shell.content_sessions.session(&member).is_none() {
-                return shell.app.content.active_fetch(member).is_none();
-            }
-            if let Err(e) = shell
-                .source_for(pane, &target)
-                .and_then(|_| shell.focus_read_part(pane, member, &target))
-            {
-                shell.part_status(pane, e);
-            }
-            true
-        }));
         Ok(())
     }
     fn focus_read_part(&mut self, pane: PaneId, member: Uuid, t: &Target) -> Result<(), String> {

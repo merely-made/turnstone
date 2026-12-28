@@ -2,6 +2,9 @@ use super::*;
 
 impl super::super::super::input::PrimaryPressAdmissionHost for PrimaryPaneCaptureFixture {
     fn pointer_open_mere(&self, _: usize) {}
+    fn pointer_map_detail(&mut self, _: crate::chrome_view::MapDetail, _: Option<bool>) {
+        panic!("a content press reached Map detail")
+    }
     fn pointer_window_caption(&mut self, _: cambium_rootstock::WindowCommand) {
         panic!("a content press reached a window caption");
     }

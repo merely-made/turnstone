@@ -23,7 +23,7 @@ impl View {
                 (label.to_string(), hit.clone())
             })
             .collect::<Vec<_>>();
-        for member in &self.visible {
+        for member in self.visible.iter().filter(|_| self.selection_reader.is_none()) {
             if let Some(map) = self.maps.get(member) {
                 for row in &map.rows {
                     let role = map.part(&row.target).map_or("part", |p| p.kind.as_str());

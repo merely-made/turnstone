@@ -93,7 +93,7 @@ fn finish(
     let links = crop.links(doc);
     save(page, items, crop.credit, &links)
 }
-pub(super) fn held(shared: &Shared, member: Uuid, t: &Target) -> Result<Vec<u8>, String> {
+pub(in crate::web_tree) fn held(shared: &Shared, member: Uuid, t: &Target) -> Result<Vec<u8>, String> {
     if t.edition.profile == "retained-clip/1" {
         return shared
             .reading

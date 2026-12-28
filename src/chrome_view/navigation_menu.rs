@@ -338,6 +338,20 @@ pub(super) fn append_navigation_menu(
                     state.layout.document_rail,
                 ));
                 rows.push(browser_button("Fit graph", Some(ChromeIntent::FitGraph)));
+                if let Some(target) = state.map_detail {
+                    let default = if target.default { "adaptive" } else { "full" };
+                    for (label, choice) in [
+                        (format!("Map detail: default ({default})"), None),
+                        ("Map detail: full".to_owned(), Some(false)),
+                        ("Map detail: adaptive".to_owned(), Some(true)),
+                    ] {
+                        rows.push(selected_button(
+                            label,
+                            ChromeIntent::MapDetail(target, choice),
+                            target.choice == choice,
+                        ));
+                    }
+                }
                 rows.push(browser_control(
                     "Preview lower scope",
                     "Preview lower scope",

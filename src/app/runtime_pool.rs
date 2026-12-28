@@ -44,6 +44,7 @@ pub struct GraphPaneViews {
     pub(crate) parts: crate::document_parts::Views,
     owners: HashMap<PaneId, GraphId>,
     pending_fits: std::collections::HashSet<PaneId>,
+    detail: HashMap<PaneId, bool>,
     scopes: HashMap<PaneId, Option<Vec<uuid::Uuid>>>,
     neighborhoods: HashMap<PaneId, uuid::Uuid>,
     forme_regions: HashMap<PaneId, cartography::canvas::FormeRegion>,

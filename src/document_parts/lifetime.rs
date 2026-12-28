@@ -47,6 +47,7 @@ impl View {
     }
 
     pub(super) fn retire_member(&mut self, id: Uuid) {
+        self.retire_selection(id);
         self.bindings.remove(&id);
         self.visible.retain(|&m| m != id);
         self.closed.retain(|&m| m != id);

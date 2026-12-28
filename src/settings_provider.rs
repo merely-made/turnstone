@@ -48,6 +48,7 @@ fn appearance_differs(a: &ApplicationSettings, b: &ApplicationSettings) -> bool 
         || a.page_colors != b.page_colors
         || a.reader_colors != b.reader_colors
         || a.gpu_map != b.gpu_map
+        || a.adaptive_map_detail != b.adaptive_map_detail
 }
 
 fn filter_lists_differ(a: &ApplicationSettings, b: &ApplicationSettings) -> bool {
@@ -394,6 +395,11 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 "Draw the map on the graphics card",
                 self.settings.gpu_map,
             ),
+            Self::application_toggle_spec(
+                "appearance.adaptive_map_detail",
+                "Simplify distant icons on crowded Maps by default",
+                self.settings.adaptive_map_detail,
+            ),
             SettingSpec {
                 id: "ui.zoom".into(),
                 label: "UI zoom".into(),
@@ -466,6 +472,9 @@ impl SettingsProvider for ApplicationSettingsProvider {
         match (setting_id, value) {
             ("appearance.page_colors", SettingValue::Boolean(on)) => candidate.page_colors = on,
             ("appearance.gpu_map", SettingValue::Boolean(on)) => candidate.gpu_map = on,
+            ("appearance.adaptive_map_detail", SettingValue::Boolean(on)) => {
+                candidate.adaptive_map_detail = on;
+            },
             ("appearance.reader_colors", SettingValue::Text(value)) => {
                 candidate.reader_colors = match value.as_str() {
                     "theme" => pandect::ReaderColors::Theme,
@@ -567,7 +576,8 @@ impl SettingsProvider for ApplicationSettingsProvider {
                 });
             },
             (
-                "chrome.shellbar.visible" | "appearance.page_colors" | "appearance.gpu_map",
+                "chrome.shellbar.visible" | "appearance.page_colors" | "appearance.gpu_map"
+                | "appearance.adaptive_map_detail",
                 other,
             ) => {
                 return Err(SettingsError::InvalidValue {

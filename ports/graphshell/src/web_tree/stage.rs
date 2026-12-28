@@ -182,7 +182,7 @@ fn command(page: &mut TreePage, command: RailCommand) {
                 pane.show_reading(false);
             }
             if command == RailCommand::Fit {
-                page.shared.fit_pending.set(true);
+                page.shared.map_display.fit_pending.set(true);
             }
         },
         RailCommand::Pane(kind::WORKBENCH) => {

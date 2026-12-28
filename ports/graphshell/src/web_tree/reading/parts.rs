@@ -5,16 +5,29 @@ use super::*;
 use chirograph::document::{Edition, Reading as Doc};
 use turnstone::document_parts::{self as parts, Target};
 
-pub(super) struct Reveal {
+pub(super) enum Reveal {
+    Session(Task),
+    Selection,
+}
+
+pub(super) struct Task {
     member: Uuid,
     target: Target,
     lifetime: kernel::graph::SurfaceNodeLifetime,
     scope: String,
     persona: String,
-    key: Option<u64>,
+    key: u64,
 }
 
 impl super::Reading {
+    pub(in crate::web_tree) fn selection_waiting(&self) -> bool {
+        matches!(self.pending_reveal, Some(Reveal::Selection))
+    }
+
+    pub(in crate::web_tree) fn take_selection_view(&mut self) -> bool {
+        self.pending_reveal.take_if(|r| matches!(r, Reveal::Selection)).is_some()
+    }
+
     pub(super) fn part_document(&self, access:Uuid)->Uuid{
         self.part_appearances.get(&access).copied().unwrap_or(access)
     }
@@ -114,14 +127,37 @@ pub(in crate::web_tree) fn from_read(shared: &Shared, member: Uuid) -> Result<()
     view.reveal_selection(member, &targets)
 }
 
+fn show_selection(shared: &Shared, member: Uuid, target: &Target) -> Result<(), String> {
+    shared.parts.borrow_mut().get(PANE).show_selection(member, target, || {
+        require_private_source(shared, member)?;
+        Ok((
+            super::super::document_parts::media::held(shared, member, target)?,
+            super::clip_limits()?.max_bytes,
+        ))
+    })
+}
+
+/// False means that the held, exact selection already occupies the Map pane.
+/// Only a candidate for actual reader focus may enter normal Read navigation.
 pub(in crate::web_tree) fn queue_reveal(
     shared: &Shared,
     member: Uuid,
     target: Option<Target>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     shared.reading.borrow_mut().pending_reveal = None;
-    let Some(target) = target else { return Ok(()) };
-    matching_parts(shared, member, &target)?;
+    let Some(target) = target else {
+        slot(shared, member)?;
+        return Ok(true);
+    };
+    let doc = matching_parts(shared, member, &target)?;
+    if !parts::native_reveal_candidate(&doc, &target)
+        || target.edition.profile == "retained-clip/1"
+        || parts::selected_text(&doc, &target).is_err()
+        || slot(shared, member).is_err()
+    {
+        show_selection(shared, member, &target)?;
+        return Ok(false);
+    }
     let lifetime = shared
         .canvas
         .borrow()
@@ -129,20 +165,22 @@ pub(in crate::web_tree) fn queue_reveal(
         .surface_node_lifetime(member)
         .ok_or("Document removed")?;
     let mut reading = shared.reading.borrow_mut();
-    reading.pending_reveal = Some(Reveal {
+    let key = reading.bindings[&reading.part_access(member)?].key;
+    reading.pending_reveal = Some(Reveal::Session(Task {
         member,
         target,
         lifetime,
         scope: reading.scope.clone(),
         persona: reading.persona.clone(),
-        key: reading.part_access(member).ok().and_then(|id|reading.bindings.get(&id)).map(|b| b.key),
-    });
-    Ok(())
+        key,
+    }));
+    Ok(true)
 }
 
 pub(super) fn poll(page: &TreePage) {
     let shared = &page.shared;
-    let Some(task) = shared.reading.borrow_mut().pending_reveal.take() else {
+    let Some(Reveal::Session(task)) = shared.reading.borrow_mut()
+        .pending_reveal.take_if(|r| matches!(r, Reveal::Session(_))) else {
         return;
     };
     let id = task.member;
@@ -167,7 +205,7 @@ pub(super) fn poll(page: &TreePage) {
         if super::super::location::needs_poll(page)
             || shared.reading.borrow().current_page.is_some_and(|m|shared.reading.borrow().part_document(m)==id)
         {
-            shared.reading.borrow_mut().pending_reveal = Some(task);
+            shared.reading.borrow_mut().pending_reveal = Some(Reveal::Session(task));
         }
         return;
     }
@@ -175,17 +213,23 @@ pub(super) fn poll(page: &TreePage) {
         let doc = matching_parts(shared, id, &task.target)?;
         let text = parts::selected_text(&doc, &task.target).ok();
         let slot = slot(shared, id)?;
-        if let Some(key) = task.key
-            && shared.reading.borrow().bindings.get(&shared.reading.borrow().part_access(id)?).map(|b| b.key) != Some(key)
+        if shared.reading.borrow().bindings.get(&shared.reading.borrow().part_access(id)?).map(|b| b.key) != Some(task.key)
         {
             return Err("Reading appearance changed".to_string());
         }
-        slot.borrow_mut().reveal_part(|session| {
+        let focused = slot.borrow_mut().reveal_part(|session| {
             parts::reveal_in_session(session, &doc, &task.target, text.as_deref())
-        })
+        });
+        if focused.is_err() {
+            show_selection(shared, id, &task.target)?;
+            shared.reading.borrow_mut().pending_reveal = Some(Reveal::Selection);
+            return Ok(None);
+        }
+        Ok(Some(format!("Shown in Read · {}", task.target.part)))
     })();
-    let message = result.map_or_else(|e| e, |_| format!("Shown in Read · {}", task.target.part));
-    shared.parts.borrow_mut().get(PANE).status = message.clone();
-    shared.reading.borrow_mut().statuses.insert(id, message);
+    if let Some(message) = result.unwrap_or_else(Some) {
+        shared.parts.borrow_mut().get(PANE).status = message.clone();
+        shared.reading.borrow_mut().statuses.insert(id, message);
+    }
     shared.dirty.set(true);
 }
