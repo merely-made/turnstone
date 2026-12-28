@@ -1,3 +1,4 @@
+click role:button Inspector
 click role:button Projection editor
 click role:button Load practice set
 assert snap projection-executable == true

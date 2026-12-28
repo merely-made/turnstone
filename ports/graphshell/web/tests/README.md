@@ -16,7 +16,7 @@ From `ports/graphshell/web`, build the browser package in its own workspace:
 ```text
 cargo build -p graphshell-web --target wasm32-unknown-unknown --features remote-cards-receipt
 wasm-bindgen --target web --out-dir pkg <target>/wasm32-unknown-unknown/debug/graphshell_web.wasm
-python tests/run-shared-scales.py --native <native-dir> --web <web-dir> --chrome <chrome-executable>
+python tests/run-shared-scales.py --native <native-dir> --web <web-dir> --chrome <chrome-executable> --product
 ```
 
 Use Pillow and websockets 15 or later. Either host can run separately.
@@ -28,6 +28,19 @@ PNG. A swatch's glyph is smaller than its accessible button. Each accepted
 sample must reject a target shifted three physical pixels and a target from
 the preceding frame, even on a stationary scene. This does not test a
 physical screen reader or monitor.
+
+The native run also saves and restores the Map, edits a member and
+exercises remote board selection, movement, cancellation, permission
+withdrawal and keyboard navigation. At 1x the browser sends pointer and
+keyboard input to Map, the swatch and the board, drags and cancels with
+touch, and replaces a mounted offer. The hit scan reads the presented
+board without injecting gestures during a drag.
+
+`--product` runs the saved edit and reopen scenarios in successive pages
+of the same temporary Chrome profile. It also checks camera restoration
+after a pan, loading a projection in the inspector and switching between
+Compare and Relations in the practice workspace. These scenarios use
+the application's scenario runner, separately from the browser inputs.
 
 ## Scenario runner
 

@@ -172,33 +172,82 @@ fn capture(
 }
 
 fn map(dir: &Path, core: &RenderCore, scale: f32) {
-    use kernel::{
-        geometry::PortablePoint,
-        graph::{Graph, fixtures::GraphFixtures},
-    };
-    let mut graph = Graph::new();
-    let key = graph.add_node("https://scale.example/".into(), PortablePoint::zero());
-    let member = graph.get_node(key).unwrap().id;
-    let mut c = Canvas::with_graph(graph);
+    use crate::{local_edit, product::ProductHost};
+    use graphshell_host::mere_host::FIXTURE_WEB_ADDRESS;
+    use kernel::geometry::PortablePoint;
+    const ADDRESS: &str = "mere://scene/host-scale";
+    let mut app = app();
+    app.mount_local().unwrap();
+    let graph = app.host.graph();
+    let (key, node) = graph.get_node_by_url(FIXTURE_WEB_ADDRESS).unwrap();
+    let member = node.id;
+    let positions: Vec<_> = graph
+        .nodes()
+        .enumerate()
+        .map(|(index, (id, _))| {
+            let far = 2000. + index as f32 * 200.;
+            (
+                id,
+                if id == key {
+                    // Saving adds the scene's own graph node at the origin.
+                    PortablePoint::new(800., 900.)
+                } else {
+                    PortablePoint::new(far, far)
+                },
+            )
+        })
+        .collect();
+    let mut c = Canvas::with_graph(graph.clone());
     c.resize(WIDTH, HEIGHT);
     c.set_physics_paused(true);
-    c.set_layout_strategy(Some("test.scale".into()));
-    c.apply_strategy_positions(&[(key, PortablePoint::zero())]);
+    c.set_layout_strategy(Some("grid.default".into()));
+    c.apply_strategy_positions(&positions);
     c.apply_strategy_to_view();
     c.set_node_face(member, Face::Bare);
     c.set_node_size(member, 56.);
     c.set_camera(CameraView {
-        offset: (604., 412.),
+        offset: (-196., -488.),
         zoom: 1.,
     });
     let saved = c.viewport();
+    let scene = c
+        .capture_scene("Host scale", "grid.default", "page")
+        .unwrap();
+    app.host.save_product_scene(ADDRESS, &scene).unwrap();
+    let edit = pollster::block_on(local_edit::save_metadata(
+        &mut app,
+        member,
+        "Scale edit",
+        "alpha,beta",
+        2,
+    ))
+    .unwrap();
+    local_edit::sync_canvas_metadata(&mut c, &edit).unwrap();
+    assert_eq!(c.viewport(), saved);
+    c.set_camera(CameraView {
+        offset: (80., 25.),
+        zoom: 2.,
+    });
+    let reopened = app.host.product_scene(ADDRESS).unwrap();
+    c.restore_scene(app.host.graph(), &reopened, (WIDTH, HEIGHT))
+        .unwrap();
+    assert_eq!(c.viewport(), saved);
+    assert!(c.physics_paused());
     c.frame(WIDTH, HEIGHT);
     let stale = c.map_frame().unwrap();
     let scene = c.frame(WIDTH, HEIGHT).0;
     let stamp = c.map_frame().unwrap();
     assert_ne!(stale, stamp);
     let row = c.describe_items(1).items.remove(0);
+    assert_eq!(row.member, member);
+    assert!(row.name.contains(&edit.title), "{}", row.name);
     let item = c.map_items(member).next().unwrap();
+    assert_eq!(
+        c.map_item_at(stamp, (604., 412.)),
+        Some(item),
+        "{:?}",
+        c.describe_items(8)
+    );
     let canvas = Rc::new(RefCell::new(c));
     let mut host = host(scale, canvas.clone(), view);
     host.s
@@ -226,9 +275,13 @@ fn map(dir: &Path, core: &RenderCore, scale: f32) {
 }
 
 fn board(dir: &Path, core: &RenderCore, scale: f32) {
+    use cartography::canvas::{ArrangementAction, PermittedActions};
+    use graphshell_host::board::BoardEvent;
+    use scenery::{Button, Key, PointerKind};
     let mut app = app();
     let session = app.mount_fixture_remote().unwrap();
     let mounted = app.client.mounted(&session).unwrap();
+    let revision = mounted.scene.revision;
     assert!(!mounted.presentation.offers.is_empty());
     let mut board = RemoteBoard::new();
     board.sync(
@@ -241,6 +294,15 @@ fn board(dir: &Path, core: &RenderCore, scale: f32) {
     let scene = board.scene().paint(board.board(), WIDTH, HEIGHT, fit);
     let children = board_children(&board, WIDTH, HEIGHT, fit);
     let name = children.first().unwrap().name.clone();
+    let key = children[0].key;
+    assert!(
+        mounted
+            .presentation
+            .offers
+            .values()
+            .flatten()
+            .any(|offer| offer.semantics.label == name)
+    );
     let mut host = host(scale, sample_canvas(), view);
     host.s
         .shared
@@ -265,8 +327,84 @@ fn board(dir: &Path, core: &RenderCore, scale: f32) {
         &scene,
         scale,
         bounds,
-        board_hits(&mut board, stamp, size, fit),
+        board_hits(&board, stamp, size, fit, key),
     );
+    let (_, label, [x, y, w, h]) = board.semantic_cards(WIDTH, HEIGHT, fit)[0].clone();
+    assert_eq!(name, label);
+    let at = sceno::Vec2::new(x + w * 0.5, y + h * 0.5);
+    let held = Default::default();
+    let down = Input::Down {
+        pointer: 1,
+        kind: PointerKind::Touch,
+        button: Button::Left,
+        at,
+        held,
+        time: 1,
+    };
+    let drag = Input::Move {
+        pointer: 1,
+        at: sceno::Vec2::new(at.x + 20., at.y + 8.),
+        held,
+    };
+    let send = |board: &mut RemoteBoard, input| {
+        let frame = board.present(WIDTH, HEIGHT, fit);
+        board.input(frame, size, fit, &input).unwrap()
+    };
+    send(&mut board, down);
+    send(
+        &mut board,
+        Input::Up {
+            pointer: 1,
+            at,
+            held,
+            time: 10,
+        },
+    );
+    let id = board.focused_card().unwrap().to_owned();
+    assert_eq!(id, key.to_string());
+    assert!(board.selected_cards().contains(&id));
+    let before = board.board().position(&id).unwrap();
+    send(&mut board, down);
+    let events = send(&mut board, drag);
+    assert!(
+        events.contains(&BoardEvent::MoveStarted(id.clone())),
+        "{events:?}"
+    );
+    let moved = board.board().position(&id).unwrap();
+    assert_ne!(moved, before);
+    let cancel = Input::Cancel { pointer: 1 };
+    send(&mut board, cancel);
+    assert_eq!(board.board().position(&id), Some(before));
+    // Withdrawal ends a permitted drag as a release, not as capture loss.
+    send(&mut board, down);
+    send(&mut board, drag);
+    board
+        .board_mut()
+        .set_permitted_actions(PermittedActions::without(ArrangementAction::Drag));
+    assert_eq!(board.board().position(&id), Some(moved));
+    assert!(!board.board_mut().drag_move(moved.0 + 50., moved.1));
+    send(&mut board, cancel);
+    send(&mut board, down);
+    assert!(
+        !send(&mut board, drag)
+            .iter()
+            .any(|e| matches!(e, BoardEvent::MoveStarted(_) | BoardEvent::Moved(..)))
+    );
+    send(&mut board, cancel);
+    assert_eq!(board.board().position(&id), Some(moved));
+    send(
+        &mut board,
+        Input::Key {
+            key: Key::Next,
+            held,
+        },
+    );
+    assert_ne!(board.focused_card().unwrap(), id);
+    assert_eq!(
+        app.client.mounted(&session).unwrap().scene.revision,
+        revision
+    );
+    let stamp = board.present(WIDTH, HEIGHT, fit);
     board.present(WIDTH + 20, HEIGHT, fit);
     assert!(
         board

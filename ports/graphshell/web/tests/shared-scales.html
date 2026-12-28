@@ -6,17 +6,34 @@
 <link rel="stylesheet" href="styles.css">
 <body class="full-page">
   <graphshell-tree id="graphshell" data-ready="false" data-presentation-diagnostics></graphshell-tree>
+  <pre hidden id="scenario-log"></pre>
+  <div hidden id="scenario-captures"></div>
   <script type="module">
     import { defineElements } from "./mount.js";
     import init, * as api from "./pkg/graphshell_web.js";
     const root = document.getElementById("graphshell");
     const surface = new URLSearchParams(location.search).get("surface");
     root.dataset.sharedScale = surface;
+    if (new URLSearchParams(location.search).get("run") === "practice_controls") {
+      root.dataset.practiceWorkspace = "";
+      root.dataset.datasetSrc = "fixtures/woodshed-comparison.host-dataset.json";
+    }
     const tick = () => new Promise(requestAnimationFrame);
     await init();
     defineElements(api);
     while (root.dataset.ready !== "true" && !root.hasAttribute("data-mount-error")) await tick();
-    if (surface === "board") api.cards_receipt_mount(1000, true, "optimized");
+    if (surface === "board") {
+      api.cards_receipt_mount(1000, true, "optimized");
+      window.replaceOffer = index => api.cards_receipt_request(index, false, undefined);
+    }
+    if (surface === "product") {
+      window.replay = async name => {
+        const response = await fetch("scenarios/" + name + ".scn");
+        if (!response.ok) throw Error(name + ": " + response.status);
+        delete document.body.dataset.scenario;
+        api.run_scenario(await response.text());
+      };
+    }
     window.measure = async () => {
       for (let i = 0; i < 5; ++i) await tick();
       root.dataset.measure = "";

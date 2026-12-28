@@ -122,7 +122,10 @@ class Browser:
 
     def exercise_input(self, row, path):
         left, top, right, bottom = row["semantic"]
-        self.click((left + right) / (2 * row["dpr"]), (top + bottom) / (2 * row["dpr"]))
+        x, y = (left + right) / (2 * row["dpr"]), (top + bottom) / (2 * row["dpr"])
+        self.click(x, y)
+        if row["surface"] == "board":
+            self.board_input(row, x, y, path)
         if row["surface"] == "swatch":
             check(self.evaluate("graphshell.dataset.hit") == row["name"], "swatch click")
         if row["surface"] == "map":
@@ -134,6 +137,71 @@ class Browser:
             path.with_name("focused.png").write_bytes(base64.b64decode(shot["data"]))
             self.click(*leave)
             self.control("Focus neighbors")
+
+    def board_input(self, row, x, y, path):
+        index = int(row["name"])
+        target = str(index)
+        clicked = self.evaluate("measure()")
+        check(clicked["board"]["selected"] == [target] and clicked["board"]["focus"] == target,
+              ("board click", clicked))
+        for action in ("keyDown", "keyUp"):
+            self.send("Input.dispatchKeyEvent", type=action, key="ArrowRight", code="ArrowRight",
+                      windowsVirtualKeyCode=39)
+        keyed = self.evaluate("measure()")
+        check(keyed["board"]["focus"] == str(index + 1) and keyed["board"]["selected"] == [target],
+              ("board key", keyed))
+        self.send("Emulation.setTouchEmulationEnabled", enabled=True)
+        try:
+            def touch(action, dx=0):
+                points = [] if action == "touchCancel" else [{"x": x+dx, "y": y, "id": 1}]
+                self.send("Input.dispatchTouchEvent", type=action, touchPoints=points)
+            touch("touchStart")
+            touch("touchMove", 24)
+            moved = self.evaluate("measure()")
+            touch("touchCancel")
+            cancelled = self.evaluate("measure()")
+            for bounds in ("pick", "semantic"):
+                expected = [v + dx for v, dx in zip(keyed[bounds], (24, 0, 24, 0))]
+                check(moved[bounds] == expected and cancelled[bounds] == keyed[bounds],
+                      ("touch move/cancel", bounds, keyed, moved, cancelled))
+        finally:
+            self.send("Emulation.setTouchEmulationEnabled", enabled=False)
+        self.evaluate(f"replaceOffer({index})")
+        edited = self.evaluate("measure()")
+        check(edited["name"] == f"A{index:03}" and
+              edited["board"] == dict(keyed["board"], revision=row["board"]["revision"] + 1),
+              ("replacement offer", row, edited))
+        check(edited["pick"] == cancelled["pick"] and edited["semantic"] == cancelled["semantic"],
+              ("offer moved the target", cancelled, edited))
+        path.with_name("board-input.json").write_text(json.dumps(
+            [clicked, keyed, moved, cancelled, edited], indent=2))
+        print("Board: click, arrow, touch drag/cancel, replacement offer passed")
+
+    def product(self, url, out):
+        self.send("Emulation.setDeviceMetricsOverride", width=1440, height=960, mobile=False,
+                  deviceScaleFactor=1)
+        for name in ("saved_edit", "saved_reopen", "scene_controls",
+                     "projection_controls", "practice_controls"):
+            app = "" if name == "practice_controls" else "&app=local"
+            self.send("Page.navigate", url=url + "?render_backend=webgl2" + app + "&surface=product&run=" + name)
+            for _ in range(300):
+                time.sleep(.2)
+                if self.evaluate("typeof window.replay === 'function' && location.search.endsWith(" +
+                                 json.dumps("run=" + name) + ")"):
+                    break
+            else:
+                raise RuntimeError((name, self.events))
+            self.evaluate(f"replay('p4_tree_{name}')")
+            until = time.monotonic() + 300
+            while time.monotonic() < until:
+                if self.evaluate("document.body.dataset.scenario") in ("ok", "fail"):
+                    break
+                time.sleep(.25)
+            result = self.evaluate("[document.body.dataset.scenario, "
+                                   "document.getElementById('scenario-log').textContent]")
+            (out / (name + ".json")).write_text(json.dumps(result))
+            check(result[0] == "ok", (name, result, self.events))
+            print("Product:", name, "passed")
 
     def run(self, url, surface, scale, path):
         self.events.clear()
@@ -157,7 +225,7 @@ class Browser:
               "wrong physical raster dimensions")
         path.write_text(json.dumps(row, indent=2))
         compare(path)
-        if scale == 1 and surface in ("map", "swatch"):
+        if scale == 1:
             self.exercise_input(row, path)
 
 
@@ -186,9 +254,13 @@ def web(args, rows):
             with connect(target["webSocketDebuggerUrl"], max_size=16 << 20, proxy=None) as sock:
                 browser = Browser(sock)
                 browser.send("Runtime.enable")
-                for name, scale, filename in rows:
-                    browser.run(url, name, scale, args.web / filename)
-                browser.send("Browser.close")
+                try:
+                    for name, scale, filename in rows:
+                        browser.run(url, name, scale, args.web / filename)
+                    if args.product:
+                        browser.product(url, args.web)
+                finally:
+                    browser.send("Browser.close")
         finally:
             server.shutdown()
             try:
@@ -202,6 +274,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--native", type=Path)
     parser.add_argument("--web", type=Path)
+    parser.add_argument("--product", action="store_true", help="also replay the saved graph scenarios")
     parser.add_argument("--chrome")
     parser.add_argument("--surface", choices=SURFACES)
     parser.add_argument("--scale", type=float, choices=SCALES)

@@ -1,8 +1,8 @@
 //! Shared by the opt-in native readback and the web receipt, not the app.
 use cambium::{GraphCanvasNode, GraphCanvasSubgraph, GraphCanvasSwatch};
 use cartography::canvas::BoardFit;
-use graphshell_host::board::{BoardEvent, RemoteBoard};
-use scenery::{Button, FrameStamp, Input, Modifiers, PointerKind};
+use graphshell_host::board::RemoteBoard;
+use scenery::FrameStamp;
 
 pub(super) const LABEL: &str = "Scale target";
 
@@ -68,41 +68,17 @@ pub(super) fn cross_section(
     pick
 }
 
+/// These targets are single items, not folds. Scan the displayed frame by
+/// the reader's item key; injecting context clicks would cancel live touches.
 pub(super) fn board_hits(
-    board: &mut RemoteBoard,
+    board: &RemoteBoard,
     stamp: FrameStamp,
     size: (u32, u32),
     fit: BoardFit,
+    key: u64,
 ) -> impl FnMut(f32, f32) -> bool + '_ {
-    let mut expected = None;
-    move |x, y| {
-        let at = sceno::Vec2::new(x, y);
-        let held = Modifiers::NONE;
-        let down = Input::Down {
-            pointer: 1,
-            kind: PointerKind::Mouse,
-            button: Button::Right,
-            at,
-            held,
-            time: 0,
-        };
-        board.input(stamp, size, fit, &down).unwrap();
-        let events = board
-            .input(
-                stamp,
-                size,
-                fit,
-                &Input::Up {
-                    pointer: 1,
-                    at,
-                    held,
-                    time: 1,
-                },
-            )
-            .unwrap();
-        events.into_iter().any(|event| match event {
-            BoardEvent::Context(Some(id), _) => expected.get_or_insert_with(|| id.clone()) == &id,
-            _ => false,
-        })
-    }
+    let frame = board.scene().displayed(board.board(), size.0, size.1, fit).unwrap();
+    assert_eq!(stamp, frame.stamp());
+    let expected = frame.instance(&u32::try_from(key).unwrap().to_string()).unwrap();
+    move |x, y| frame.view().item_at(sceno::Vec2::new(x, y)) == Some(expected)
 }

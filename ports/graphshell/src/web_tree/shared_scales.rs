@@ -73,10 +73,10 @@ fn targets(ctx: &Context<'_>, surface: &str, scale: f32) -> Option<(String, [i32
     let shared = &ctx.runner.state().shared;
     let (x, y, _, _) = ctx.producer_content_rect(CANVAS_KEY)?;
     if surface == "board" {
-        let mut remote = shared.remote.borrow_mut();
+        let remote = shared.remote.borrow();
         let (stamp, (w, h), fit) = remote.displayed_board()?;
-        let (_, name, rect) = remote.board.semantic_cards(w, h, fit).into_iter().nth(5)?;
-        let mut test = board_hits(&mut remote.board, stamp, (w, h), fit);
+        let (key, name, rect) = remote.board.semantic_cards(w, h, fit).into_iter().nth(5)?;
+        let mut test = board_hits(&remote.board, stamp, (w, h), fit, key);
         let pick = scan(rect, (x, y), &mut test);
         return Some((name, pick));
     }
@@ -102,7 +102,15 @@ pub(super) fn observe(ctx: &Context<'_>) {
         return;
     };
     if let Some((name, pick)) = targets(ctx, &surface, frame.layout_scale) {
-        let data = json!({"surface": surface,"frame":frame.sequence,"scale":frame.layout_scale,"name":name,"pick":pick});
+        let mut data = json!({"surface": surface,"frame":frame.sequence,"scale":frame.layout_scale,"name":name,"pick":pick});
+        if surface == "board" {
+            let remote = ctx.runner.state().shared.remote.borrow();
+            data["board"] = json!({
+                "selected": remote.board.selected_cards(),
+                "focus": remote.board.focused_card(),
+                "revision": remote.mounted().map(|m| m.scene.revision.0),
+            });
+        }
         let _ = root.set_attribute("data-sample", &data.to_string());
         let _ = root.remove_attribute("data-measure");
     }

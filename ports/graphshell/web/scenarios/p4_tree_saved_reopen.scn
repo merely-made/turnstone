@@ -4,7 +4,9 @@ click role:button Fit graph
 settle 3
 click-node https://example.test/i2p-port
 settle 2
-key Enter
+click role:button Panes
+click role:button Document tools
+click role:button Open details
 settle 2
 assert snap detail-open == true
 assert snap detail-title == TreeSavedTitle

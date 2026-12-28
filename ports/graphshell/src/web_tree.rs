@@ -2172,7 +2172,7 @@ fn hooks(shared: Rc<Shared>) -> HostHooks<TreePage, Logic, Child> {
                 }
             }
             if let Some(request) = frame_shared.command_request.borrow_mut().take() {
-                if matches!(&request, commands::Request::Selection) {
+                if !matches!(&request, commands::Request::Context { .. }) {
                     ctx.runner.update(|page| page.commands.focus_graph = false);
                 }
                 ctx.runner.update(|page| commands::open(page, request));

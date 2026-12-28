@@ -40,6 +40,8 @@ pub(super) enum Request {
         node: Option<uuid::Uuid>,
     },
     Selection,
+    #[cfg(feature = "remote")]
+    BoardFocus,
 }
 
 pub(super) fn catalog(page: &TreePage) -> CommandSet {
@@ -160,6 +162,13 @@ pub(super) fn catalog(page: &TreePage) -> CommandSet {
 }
 
 pub(super) fn open(page: &mut TreePage, request: Request) {
+    #[cfg(feature = "remote")]
+    if matches!(request, Request::BoardFocus) {
+        if page.shared.remote_is_shown() && !page.shared.selection_locked() {
+            page.commands.focus_graph = true;
+        }
+        return;
+    }
     if cfg!(feature = "page-controls") {
         return;
     }

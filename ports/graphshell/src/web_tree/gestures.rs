@@ -240,6 +240,13 @@ impl Listeners {
                     _ => PointerKind::Mouse,
                 };
                 self.shared.gestures.borrow_mut().board_pointers.insert(id);
+                // This capture listener consumes the press before Cambium sees
+                // it. Give both the browser and the graph key handler focus.
+                if !self.shared.selection_locked() {
+                    let _ = self.canvas.focus();
+                    *self.shared.command_request.borrow_mut() = Some(commands::Request::BoardFocus);
+                    self.redraw();
+                }
                 if let Some(target) = event.target().and_then(|e| e.dyn_into::<Element>().ok()) {
                     target.set_pointer_capture(id).ok();
                 }
