@@ -175,7 +175,16 @@ impl taproot::Driveable for Shell {
                 .ok_or_else(|| "primary frame control refused the action".into());
         }
 
-        if let Some(size) = line.strip_prefix("resize ") {
+        let resize = if let Some(args) = line.strip_prefix("resize-window ") {
+            let (slot, size) = args
+                .split_once(char::is_whitespace)
+                .ok_or("resize-window needs a window slot, width and height")?;
+            let slot = slot.parse::<usize>().map_err(|_| "invalid window slot")?;
+            Some((slot, size))
+        } else {
+            line.strip_prefix("resize ").map(|size| (0, size))
+        };
+        if let Some((slot, size)) = resize {
             let mut values = size.split_whitespace();
             let width: f64 = values
                 .next()
@@ -195,10 +204,21 @@ impl taproot::Driveable for Shell {
             {
                 return Err("resize needs two positive finite dimensions".into());
             }
-            let window = self.window.as_ref().ok_or("main window is unavailable")?;
             let size = winit::dpi::LogicalSize::new(width, height);
-            if let Some(size) = window.request_surface_size(size.into()) {
-                self.surface_resized(size);
+            if slot == 0 {
+                let window = self.window.as_ref().ok_or("main window is unavailable")?;
+                if let Some(size) = window.request_surface_size(size.into()) {
+                    self.surface_resized(size);
+                }
+            } else {
+                let lens = self
+                    .lens_windows
+                    .values_mut()
+                    .find(|lens| lens.ordinal + 1 == slot)
+                    .ok_or("lens window is unavailable")?;
+                if let Some(size) = lens.window.request_surface_size(size.into()) {
+                    lens.surface_resized(size);
+                }
             }
             return Ok(());
         }

@@ -127,6 +127,13 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
+- 2026-12-29: The remaining D10 assertions described older layouts. A narrow
+  [lens](../scenarios/frame_lens_accessibility.scn) presents a switcher, not
+  a draggable divider. The split returns when there is room. In the
+  [source scenario](../scenarios/r1_source_keep_seed.scn) the web row offers
+  to choose a provider. The visited address matches locally, but a word found
+  only in the unkept body does not. See [synthesis](2026-12-01_graphshell_synthesis_plan.md)
+  D11, D18, D19, D27, D72 and D76.
 - 2026-12-29: With two windows on Windows, a waiting foreground lens could
   repeatedly receive redraws while the primary still owned the shared GPU
   batch. Only its owner can poll that batch. [The queue](../src/shell/native_frames.rs)
@@ -150,6 +157,9 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Progress
 
+- 2026-12-29: The native driver can resize a named window. The lens scenario
+  now checks the restored split's movement and focus in each window. The
+  source scenario checks the full suggestion lists with the default provider setting.
 - 2026-12-29: Primary and lens windows take turns presenting. A press on
   Inspect over the Map now reaches Save source and keep. The [native checks](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md)
   reached the missing captures. The accessibility findings remain open.

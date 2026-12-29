@@ -1,5 +1,17 @@
 use super::*;
 
+impl LensWindow {
+    pub(in super::super) fn surface_resized(&mut self, size: PhysicalSize<u32>) {
+        self.a11y.update_window_bounds(self.window.as_ref());
+        self.width = size.width.max(1);
+        self.height = size.height.max(1);
+        if let Some(host) = self.host.as_mut() {
+            host.resize(self.width, self.height);
+        }
+        self.window.request_redraw();
+    }
+}
+
 impl Shell {
     pub(in super::super) fn lens_event(
         &mut self,
@@ -55,9 +67,7 @@ impl Shell {
         };
         if matches!(
             event,
-            WindowEvent::Moved(_)
-                | WindowEvent::SurfaceResized(_)
-                | WindowEvent::ScaleFactorChanged { .. }
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
         ) {
             lens.a11y.update_window_bounds(lens.window.as_ref());
         }
@@ -147,12 +157,7 @@ impl Shell {
                 return;
             },
             WindowEvent::SurfaceResized(size) => {
-                lens.width = size.width.max(1);
-                lens.height = size.height.max(1);
-                if let Some(host) = lens.host.as_mut() {
-                    host.resize(lens.width, lens.height);
-                }
-                lens.window.request_redraw();
+                lens.surface_resized(size);
                 return;
             },
             WindowEvent::RedrawRequested => {

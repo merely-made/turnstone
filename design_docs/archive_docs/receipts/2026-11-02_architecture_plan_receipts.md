@@ -31,3 +31,22 @@ in `recovered.json`). Under `Code/testing/cambium/2026-12-28-cf/` the
 runs are `fixed`, `zverified` and `zzprimary`; `zbutton` is the independent
 button run. The survey totals and other failures are in Cambium's
 `design_docs/archive_docs/receipts/2026-12-22_conformance_plan_receipts.md`.
+
+### 2026-12-29: four remaining scenario failures
+
+On O-PC the same native build reproduced the old expectations and passed
+both corrected scripts without survey instrumentation. At 390 logical pixels
+the lens had no divider and the stored split stayed at 0.50. At 1,040 the
+accessibility increment moved it to 0.51. Closing Settings repaired focus in
+the lens. Creating a second primary pane exposed the Map tab for the focus
+and Escape checks without a rail-coordinate click.
+
+The source run matched the provider prompt and Visited X for `/X`, and only
+the prompt for `orchid-only`. The seven capture records still showed four
+saves, two stale refusals and an explicit replacement save. A separate
+instrumented run paired all 12 native checks with nonblank captures. It
+reported 1,314 accessibility findings and zero other failures. This is a
+two-script rerun, not a replacement for the earlier survey.
+
+Evidence: `Code/testing/turnstone/2026-12-29-d10-assertions/`, including
+`verify-old`, `verify-narrow`, `verify-absent`, `verify-plain` and `verify-lint`.
