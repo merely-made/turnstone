@@ -362,6 +362,27 @@ fn rail_keyboard_and_accessibility_context_use_the_same_placement_menu() {
         .find(|(_, _, source, _, _)| chrome.activity_control(*source) == Some(kind::GRAPH))
         .unwrap();
     assert!(node.supports_action(accesskit::Action::ShowContextMenu));
+    assert!(chrome.routes_accessibility_action(source, accesskit::Action::ShowContextMenu));
+    assert!(!chrome.routes_accessibility_action(source, accesskit::Action::SetValue));
+    let (_, _, ordinary, _, _) = chrome
+        .accessibility_controls(SIZE.0, SIZE.1)
+        .into_iter()
+        .find(|(_, node, source, _, _)| {
+            !node.is_disabled() && chrome.activity_control(*source).is_none()
+        })
+        .unwrap();
+    assert!(!chrome.routes_accessibility_action(ordinary, accesskit::Action::ShowContextMenu));
+    assert!(
+        chrome
+            .accessibility_action(
+                source,
+                generation.wrapping_add(1),
+                accesskit::Action::ShowContextMenu,
+                SIZE.0,
+                SIZE.1,
+            )
+            .is_none()
+    );
     chrome
         .accessibility_action(
             source,

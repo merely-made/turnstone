@@ -49,6 +49,15 @@ keyboard, and the missing native checks have run at their own captures.
 Keep the presentation deadline, the stale-action refusals and the separate
 Workshop count.
 
+### Primary accessibility observations (landed 2026-12-29)
+
+Apply the Derived observation and action admission rules of Graphshell's
+uxtree spine (P5, P7 and P10) and [synthesis D124](2026-12-01_graphshell_synthesis_plan.md#decisions).
+Done when both D10 scripts expose the primary producer's envelopes to lint
+and tooling, an observation confers no action, and the checker distinguishes
+a real rail menu route from unsupported requests. Keep graft ownership,
+redaction, generation checks and the original scenario assertions intact.
+
 ## Open work
 
 ### O1. Rung 4 remainder: re-verify, then gate or drop
@@ -127,6 +136,13 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
+- 2026-12-29: The D10 missing-envelope reports were false positives. The
+  [primary projection](../src/shell/shell_push_primary_a11y_tree.rs) supplies
+  Derived observations even for labels and groups. Lint and the
+  [tooling snapshot](../src/shell/shell_uxtree_snapshot.rs) were looking up
+  only action routes. A host observation does not identify a guest node with
+  the same local ID. After D124, lint also missed the existing context menu
+  handler on [activity controls](../src/chrome_view/retained_accessibility.rs).
 - 2026-12-29: The remaining D10 assertions described older layouts. A narrow
   [lens](../scenarios/frame_lens_accessibility.scn) presents a switcher, not
   a draggable divider. The split returns when there is room. In the
@@ -157,6 +173,10 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Progress
 
+- 2026-12-29: The D10 [two-script rerun](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md)
+  is clear. Lint and tooling share the primary projection's observations.
+  Retained controls use the same action lookup for lint and dispatch. The
+  rest of the conformance survey has not been reclassified.
 - 2026-12-29: The native driver can resize a named window. The lens scenario
   now checks the restored split's movement and focus in each window. The
   source scenario checks the full suggestion lists with the default provider setting.

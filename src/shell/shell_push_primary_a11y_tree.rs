@@ -37,6 +37,7 @@ impl Shell {
         &mut self,
         override_placements: Option<Vec<(uuid::Uuid, accesskit::Rect)>>,
         plan: &[crate::surface::Surface],
+        observations: Option<&mut shell_uxtree_snapshot::HostObservations>,
     ) -> PrimaryA11yFrame {
         let placements = override_placements
             .unwrap_or_else(|| self.window_foreign_a11y_placements_with(0, plan.to_vec()));
@@ -137,6 +138,9 @@ impl Shell {
         )
         .filter(|id| published.contains(id));
         routes.retain(|id, _| published.contains(id));
+        if let Some(observations) = observations {
+            observations.collect_from(&tree);
+        }
         let mut update = tree.to_tree_update(focus);
         let bounds = accesskit::Rect {
             x0: 0.0,
@@ -175,7 +179,7 @@ impl Shell {
             self.a11y_epoch = epoch;
         }
         let ordinary_publication = override_placements.is_none();
-        let frame = self.primary_a11y_frame(override_placements, plan);
+        let frame = self.primary_a11y_frame(override_placements, plan, None);
         let projected = std::time::Instant::now();
         let ms = |span: std::time::Duration| span.as_secs_f64() * 1000.0;
         let reusable = ordinary_publication
@@ -248,9 +252,7 @@ impl Shell {
         use crate::a11y::A11yRoute;
         use accesskit::{Action, TreeId};
 
-        self.sync_content_placements();
-        self.drain_surface_accessibility();
-        let plan = self.surface_plan();
+        let (frame, observations) = self.observed_primary_a11y();
         let PrimaryA11yFrame {
             update,
             visible,
@@ -258,7 +260,7 @@ impl Shell {
             admissions,
             routes,
             ..
-        } = self.primary_a11y_frame(None, &plan);
+        } = frame;
         let foreign = self.surface_a11y.snapshots_for_lint(&visible);
         let forward: std::collections::HashSet<_> =
             foreign.iter().map(|tree| tree.tree_id).collect();
@@ -268,15 +270,14 @@ impl Shell {
         uxtree::lint::inspect(
             TreeId::ROOT,
             &trees,
-            |(tree, local)| tree == TreeId::ROOT && routes.contains_key(&local),
+            |address| observations.get(address).is_some(),
             |address @ (tree, local), action| {
                 if tree == TreeId::ROOT {
                     return match routes.get(&local).map(|envelope| &envelope.provenance) {
                         Some(A11yRoute::Frame(_)) => true,
-                        Some(A11yRoute::RetainedChrome { .. }) => matches!(
-                            action,
-                            Action::Click | Action::Focus | Action::Expand | Action::Collapse
-                        ),
+                        Some(A11yRoute::RetainedChrome { node, .. }) => {
+                            self.chrome.routes_accessibility_action(*node, action)
+                        },
                         Some(A11yRoute::OpenOmnibar) => {
                             matches!(action, Action::Click | Action::Focus)
                         },
@@ -471,9 +472,10 @@ impl Shell {
                 })
                 .flatten();
             if let Some(intents) = intents {
-                if matches!(request.action,
-                    accesskit::Action::Focus | accesskit::Action::ShowContextMenu)
-                    && let Some(area) = self.chrome.area()
+                if matches!(
+                    request.action,
+                    accesskit::Action::Focus | accesskit::Action::ShowContextMenu
+                ) && let Some(area) = self.chrome.area()
                 {
                     self.hold_header_focus(0, Some(area));
                     self.focus_from_keys = true;

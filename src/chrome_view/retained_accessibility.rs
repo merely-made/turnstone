@@ -1,5 +1,11 @@
 use super::*;
 
+enum RetainedAction {
+    ActivityMenu(&'static str),
+    Focus,
+    Click,
+}
+
 impl ChromeSurfaces {
     pub(crate) fn accessibility_controls(
         &mut self,
@@ -56,15 +62,21 @@ impl ChromeSurfaces {
                     return None;
                 }
                 if in_menu && self.runner.state().menu == Some(ChromeMenu::ConnectionReport) {
-                    let summary = self.runner.state().connection_report.iter()
+                    let summary = self
+                        .runner
+                        .state()
+                        .connection_report
+                        .iter()
                         .map(|(key, value)| format!("{key}: {value}"))
-                        .collect::<Vec<_>>().join(". ");
+                        .collect::<Vec<_>>()
+                        .join(". ");
                     node.set_description(summary);
                 }
                 node.set_children(Vec::new());
                 if !node.is_disabled() {
                     node.add_action(accesskit::Action::Focus);
-                    if self.activity_control(source).is_some() {
+                    if self.routes_accessibility_action(source, accesskit::Action::ShowContextMenu)
+                    {
                         node.add_action(accesskit::Action::ShowContextMenu);
                     }
                     if let Some(expanded) = node.is_expanded() {
@@ -105,6 +117,32 @@ impl ChromeSurfaces {
         published
     }
 
+    pub(crate) fn routes_accessibility_action(
+        &self,
+        node: genet_scripted_dom::NodeId,
+        action: accesskit::Action,
+    ) -> bool {
+        self.retained_action(node, action).is_some()
+    }
+
+    // Lint and dispatch must agree on the handler. Dispatch also requires
+    // an enabled control advertising this action at the captured generation.
+    fn retained_action(
+        &self,
+        node: genet_scripted_dom::NodeId,
+        action: accesskit::Action,
+    ) -> Option<RetainedAction> {
+        use accesskit::Action;
+        match action {
+            Action::ShowContextMenu => self
+                .activity_control(node)
+                .map(RetainedAction::ActivityMenu),
+            Action::Focus => Some(RetainedAction::Focus),
+            Action::Click | Action::Expand | Action::Collapse => Some(RetainedAction::Click),
+            _ => None,
+        }
+    }
+
     pub(crate) fn accessibility_action(
         &mut self,
         node: genet_scripted_dom::NodeId,
@@ -126,18 +164,17 @@ impl ChromeSurfaces {
             return None;
         }
         let projection = *self.projections.first()?;
-        match action {
-            accesskit::Action::ShowContextMenu => {
-                let role = self.activity_control(node)?;
+        match self.retained_action(node, action)? {
+            RetainedAction::ActivityMenu(role) => {
                 self.focus_for_reader(node);
                 self.activity_menu(role, None);
                 Some(vec![ChromeIntent::MenuChanged])
             },
-            accesskit::Action::Focus => {
+            RetainedAction::Focus => {
                 self.focus_for_reader(node);
                 Some(Vec::new())
             },
-            accesskit::Action::Click | accesskit::Action::Expand | accesskit::Action::Collapse => {
+            RetainedAction::Click => {
                 let had_menu = self.has_menu();
                 let intents =
                     self.runner
@@ -154,7 +191,6 @@ impl ChromeSurfaces {
                 self.settle_menu_keys();
                 Some(intents)
             },
-            _ => None,
         }
     }
 }

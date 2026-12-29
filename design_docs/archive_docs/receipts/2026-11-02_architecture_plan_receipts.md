@@ -50,3 +50,37 @@ two-script rerun, not a replacement for the earlier survey.
 
 Evidence: `Code/testing/turnstone/2026-12-29-d10-assertions/`, including
 `verify-old`, `verify-narrow`, `verify-absent`, `verify-plain` and `verify-lint`.
+
+### 2026-12-29: primary observations and activity menu routes
+
+On O-PC at Turnstone `58bd673b`, temporary full-report instrumentation
+reproduced all 1,314 findings at the same 12 primary captures: 18 in
+`frame_lens_accessibility` and 1,296 in `r1_source_keep_seed`. All were
+`MissingEnvelope` on host nodes with no advertised action. Lint used the
+action map where it needed the producer's observation envelopes. The same
+omission left passive nodes without metadata in `record-uxtree`.
+
+At `6d7e663f`, the same roles and counts recurred. The activity rail added
+63 `UnroutedAction(ShowContextMenu)` reports (8 and 55). They were false
+positives too: the handler opened the placement menu, while lint's separate
+action list omitted it. A normal control still refuses that action.
+
+The ordinary native debug binary, SHA-256
+`475ef0cc1a56b38c9f73f5f76085875b42c254c32ad56937fc45cd025f34cfc1`,
+passed both unchanged scripts, then passed all 12 paired native lint checks
+with zero findings. The saved trees contained 1,765 observations. Every
+flagged ID on the integrated revision retained its role and advertised
+actions. Both lens pictures were separate from the primary checks. The
+source records contained four saves, two stale refusals and an explicit
+replacement. Runs used disposable profiles, loopback fixtures and a synthetic
+test custodian after ten minutes of desktop idle per launch.
+
+`cargo test -p turnstone --lib`: 2,093 passed, 20 ignored. Controls caught
+a removed envelope, an unrouted click, a colliding guest ID, an unsupported
+menu and a stale generation. `cargo test -p graphshell-mcp --test server`:
+16 passed, including snapshot redaction and tool compatibility. Both Clippy
+commands passed with warnings. Manifests unchanged.
+
+Evidence: `Code/testing/turnstone/2026-12-29-d10-lint/`, including `diag`,
+`integrated`, `verify-plain`, `verify-lint` and `verify-comparison.json`.
+The earlier survey and separate Workshop receipts stand as recorded.

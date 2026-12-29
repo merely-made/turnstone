@@ -25,7 +25,22 @@
             "value": null,
             "description": null
           },
-          "envelope": null
+          "envelope": {
+            "address": {
+              "instance": {
+                "producer": "1"
+              },
+              "node_id": "1"
+            },
+            "stability": {
+              "kind": "derived",
+              "generation": null
+            },
+            "provenance": "turnstone",
+            "action_ids": [],
+            "domain_ref": null,
+            "authored_key": null
+          }
         },
         {
           "node_id": "2",
@@ -101,7 +116,22 @@
           "actions": [],
           "text_redacted": true,
           "text": null,
-          "envelope": null
+          "envelope": {
+            "address": {
+              "instance": {
+                "producer": "1"
+              },
+              "node_id": "4"
+            },
+            "stability": {
+              "kind": "derived",
+              "generation": null
+            },
+            "provenance": "turnstone",
+            "action_ids": null,
+            "domain_ref": null,
+            "authored_key": null
+          }
         }
       ]
     },

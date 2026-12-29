@@ -5,7 +5,7 @@ use uuid::Uuid;
 const GOLDEN: &str = include_str!("../../tests/fixtures/uxtree-snapshot.json");
 const SECRET: &str = "P10-PLANTED-PRIVATE-TEXT";
 
-fn fixture() -> (Vec<TreeUpdate>, ActionEnvelopes) {
+fn fixture() -> (Vec<TreeUpdate>, HostObservations, ActionEnvelopes) {
     let guest_id = TreeId(Uuid::from_u128(1));
     let mut root = Node::new(Role::Window);
     root.set_children(vec![NodeId(2), NodeId(3)]);
@@ -23,10 +23,8 @@ fn fixture() -> (Vec<TreeUpdate>, ActionEnvelopes) {
     graft.set_label(SECRET);
     let mut child = Node::new(Role::Label);
     child.set_label(SECRET);
-    let root_update = TreeUpdate {
-        tree_id: TreeId::ROOT,
-        tree: Some(TreeInfo::new(NodeId(1))),
-        focus: NodeId(3),
+    let host = uxtree::UxTree {
+        root: NodeId(1),
         nodes: vec![
             (NodeId(1), root),
             (NodeId(2), button),
@@ -34,6 +32,9 @@ fn fixture() -> (Vec<TreeUpdate>, ActionEnvelopes) {
             (NodeId(4), graft),
         ],
     };
+    let mut observations = HostObservations::default();
+    observations.collect_from(&host);
+    let root_update = host.to_tree_update(Some(NodeId(3)));
     let guest_update = TreeUpdate {
         tree_id: guest_id,
         tree: Some(TreeInfo::new(NodeId(1))),
@@ -50,12 +51,16 @@ fn fixture() -> (Vec<TreeUpdate>, ActionEnvelopes) {
         crate::a11y::action_envelope(NodeId(1), NodeId(3), crate::a11y::A11yRoute::OpenOmnibar);
     protected.authored_key = Some(SECRET.into());
     protected.action_ids.push(SECRET.into());
-    (forest, [(NodeId(2), public), (NodeId(3), protected)].into())
+    (
+        forest,
+        observations,
+        [(NodeId(2), public), (NodeId(3), protected)].into(),
+    )
 }
 
 #[test]
 fn uxtree_snapshot_checks_redaction_before_reading_and_matches_golden() {
-    let (forest, routes) = fixture();
+    let (forest, observations, routes) = fixture();
     assert!(forest.iter().any(|tree| {
         tree.nodes
             .iter()
@@ -63,14 +68,54 @@ fn uxtree_snapshot_checks_redaction_before_reading_and_matches_golden() {
     }));
 
     TEXT_READS.with(|reads| reads.set(0));
-    let private = tooling_snapshot(&forest, &routes, false).to_string();
+    let private = tooling_snapshot(&forest, &observations, &routes, false).to_string();
     assert_eq!(TEXT_READS.with(|reads| reads.get()), 0);
     assert!(!private.contains("Public fixture"));
     assert!(!private.contains("fixture.open"));
     assert!(!private.contains(SECRET));
 
-    let public = tooling_snapshot(&forest, &routes, true);
+    let public = tooling_snapshot(&forest, &observations, &routes, true);
     assert_eq!(TEXT_READS.with(|reads| reads.get()), 2);
     assert!(!public.to_string().contains(SECRET));
     assert_eq!(public, serde_json::from_str::<Value>(GOLDEN).unwrap());
+}
+
+#[test]
+fn observations_are_neither_action_routes_nor_evidence_for_another_tree() {
+    use uxtree::lint::{Finding, FindingKind};
+
+    let (mut forest, mut observations, mut routes) = fixture();
+    for tree in &mut forest {
+        for (_, node) in &mut tree.nodes {
+            node.set_bounds(accesskit::Rect::new(0.0, 0.0, 10.0, 10.0));
+        }
+    }
+    let guest = TreeId(Uuid::from_u128(1));
+    assert!(observations.get((TreeId::ROOT, NodeId(1))).is_some());
+    assert!(observations.get((guest, NodeId(1))).is_none());
+    assert!(!routes.contains_key(&NodeId(1)));
+
+    // Remove one identity and a different node's route. The checker must
+    // still report both, plus the guest with the host root's local ID.
+    observations.0.remove(&NodeId(4)).unwrap();
+    routes.remove(&NodeId(2)).unwrap();
+    let report = uxtree::lint::inspect(
+        TreeId::ROOT,
+        &forest,
+        |address| observations.get(address).is_some(),
+        |(tree, id), _| tree == TreeId::ROOT && routes.contains_key(&id),
+    );
+    let faults = report.findings;
+    assert_eq!(faults.len(), 3, "{faults:?}");
+    for (tree, node, kind) in [
+        (TreeId::ROOT, 4, FindingKind::MissingEnvelope),
+        (guest, 1, FindingKind::MissingEnvelope),
+        (TreeId::ROOT, 2, FindingKind::UnroutedAction(Action::Click)),
+    ] {
+        assert!(faults.contains(&Finding {
+            tree,
+            node: Some(NodeId(node)),
+            kind
+        }));
+    }
 }
