@@ -59,6 +59,60 @@ impl Window {
     }
 }
 
+#[test]
+fn mounted_inspector_source_row_and_button_reach_the_displayed_offer() {
+    use crate::inspector_pane::{InspectorIntent, InspectorPane};
+
+    let mut window = Window::new();
+    let mut app = App::test_stub();
+    let url = "https://example.test/source";
+    let key = app.graph_runtimes.visit(url);
+    let node = app.graph_runtimes.graph().get_node(key).unwrap().id;
+    let body = "<html><main>Source A</main></html>";
+    app.content.note_fetched(
+        node,
+        url.into(),
+        crate::content::FetchedDocument {
+            bytes: body.as_bytes().to_vec(),
+            body: body.into(),
+            content_type: Some("text/html".into()),
+            effective_url: Some(url.into()),
+            http_response: None,
+            acquired_at_ms: 1,
+        },
+        body.len(),
+    );
+    let target = app.source_capture_target(node).unwrap();
+    let size = (510, 680);
+    window.place(size);
+    let mount = RetainedMount::new(window.frame.controls.dom.clone());
+    let mut pane = InspectorPane::new_in(Some(mount.clone()));
+    pane.bind_inline(&window.frame.layout);
+    pane.sync(&app, app.default_graph_pane(), None, None, "");
+    window
+        .frame
+        .controls
+        .set_mounts(HashMap::from([(TileId(PANE.0), mount)]));
+    let area = window.place(size);
+    let (w, h) = (area.w.round() as u32, area.h.round() as u32);
+    let _ = pane.scene(w, h, 1.0);
+    window.place(size);
+    let label = target.keep_label();
+    let row = taproot::Selector::class("list-row").containing(label);
+    let button = taproot::Selector::role("button")
+        .containing(label)
+        .on_surface("inspector");
+    let point = pane
+        .selector_point(&row)
+        .unwrap()
+        .expect("visible Save source row");
+    assert_eq!(pane.selector_point(&button).unwrap(), Some(point));
+    assert_eq!(
+        pane.click(point.0, point.1, w, h),
+        vec![InspectorIntent::CaptureSourceDocument { target }]
+    );
+}
+
 macro_rules! fills_its_tile {
     ($($name:ident in $layouts:expr, $new:expr, $sync:expr;)+) => { $(
         #[test]

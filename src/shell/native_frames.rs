@@ -88,8 +88,13 @@ impl NativeFrameQueue {
     pub fn active(&self) -> bool {
         !self.pending.is_empty() || !self.waiting.is_empty()
     }
-    pub fn wants(&self, id: WindowId) -> bool {
-        self.has(id) || self.waiting.front() == Some(&id)
+    pub fn wants(&self, id: WindowId, requested: bool) -> bool {
+        redraw_due(
+            id,
+            self.pending.keys().next().copied(),
+            &self.waiting,
+            requested,
+        )
     }
     pub fn prepare(&mut self, id: WindowId) -> bool {
         if !self.waiting.contains(&id) {
@@ -129,6 +134,19 @@ impl NativeFrameQueue {
         self.pane_raster = None;
     }
 }
+fn redraw_due(
+    id: WindowId,
+    pending: Option<WindowId>,
+    waiting: &VecDeque<WindowId>,
+    requested: bool,
+) -> bool {
+    // Only the owner can poll the shared GPU batch. Repeatedly invalidating a
+    // waiting foreground window can starve the owner's WM_PAINT on Windows.
+    // Admit new demand once so it can join the queue, then respect FIFO.
+    pending.or_else(|| waiting.front().copied()) == Some(id)
+        || (requested && !waiting.contains(&id))
+}
+
 impl Shell {
     pub(super) fn cancel_native_window(&mut self, ordinal: u64, reason: &str) {
         if ordinal == 0 {
@@ -432,17 +450,17 @@ impl Shell {
     }
     pub(super) fn request_native_frame_redraws(&self) {
         for window in self.native_child_windows() {
-            if self.native_frames.wants(window.id()) {
+            if self.native_frames.wants(window.id(), false) {
                 window.request_redraw();
             }
         }
         if let Some(window) = &self.window
-            && self.native_frames.wants(window.id())
+            && self.native_frames.wants(window.id(), false)
         {
             window.request_redraw();
         }
         for (id, lens) in &self.lens_windows {
-            if self.native_frames.wants(*id) {
+            if self.native_frames.wants(*id, false) {
                 lens.window.request_redraw();
             }
         }

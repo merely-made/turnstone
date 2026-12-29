@@ -39,6 +39,16 @@ Mark, 2026-11-02: "Fix status, archive here". The plan's slices 1 to 5 are marke
 
 Links: area documentation · draws on 2026-07-17_genet_probe_automatability_plan · summary status fixed, archived here, follow-ons handed to genet
 
+## Native presentation and Inspector dispatch (landed 2026-12-29)
+
+Applies D7 and D10 of `cambium/design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md`.
+Keep the native frame rules above and [the page lifecycle rulings](2026-11-02_page_lifecycle_plan.md).
+Done when both windows can present through a tear-out and a return, the
+Inspector's visible source button reaches the same bound action as the
+keyboard, and the missing native checks have run at their own captures.
+Keep the presentation deadline, the stale-action refusals and the separate
+Workshop count.
+
 ## Open work
 
 ### O1. Rung 4 remainder: re-verify, then gate or drop
@@ -117,6 +127,16 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Findings
 
+- 2026-12-29: With two windows on Windows, a waiting foreground lens could
+  repeatedly receive redraws while the primary still owned the shared GPU
+  batch. Only its owner can poll that batch. [The queue](../src/shell/native_frames.rs)
+  admits new demand once, then wakes the owner or, when free, the first
+  waiter. This preserves same-redraw continuation and the presentation deadline.
+- 2026-12-29: The Inspector's Save source row and button resolved to the
+  same point. In an overlay that point hit the Map underneath. The drawer
+  traversal visits the last sibling first, so [the outer frame](../src/outer_frame/outer_frame_set_main_view_switch.rs)
+  reverses that order for the back-to-front surface list used by both windows.
+  A successful click still requires private storage authority to save.
 - 2026-11-02: the archived plan's text still says frisket lives at turnstone's `crates/frisket` (L525-526, L854); it is `cambium/crates/cambium/cambium/src/frisket.rs` (`Cargo.toml:151`, "`frisket` went to `cambium::frisket`").
 - 2026-11-02: rung 8 has code (`src/place.rs`, `src/place/`, `src/place_service.rs`) though the module map says `place` is absent.
 - 2026-11-02: source size is enforced in CI (`scripts/check_source_size.py:8`, `LIMIT = 600`; `.github/workflows/boundaries.yml:11`); `Cargo.toml:347` has `default = []`.
@@ -130,4 +150,7 @@ Capabilities the donor shipped that Turnstone does not yet, each with its named 
 
 ## Progress
 
+- 2026-12-29: Primary and lens windows take turns presenting. A press on
+  Inspect over the Map now reaches Save source and keep. The [native checks](archive_docs/receipts/2026-11-02_architecture_plan_receipts.md)
+  reached the missing captures. The accessibility findings remain open.
 - 2026-11-02: plan cut from the architecture plan; decisions D1 to D5 recorded; open points of five archived documents carried as O8 to O12. The evidence index and old-to-main hash table are in the receipts file.

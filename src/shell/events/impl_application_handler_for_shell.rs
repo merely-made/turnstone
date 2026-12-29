@@ -35,21 +35,20 @@ impl ApplicationHandler for Shell {
                 self.poll_recorders();
             }
             let dirty = self.poll_hosted_frames();
-            if (self.shared_scenario.is_some()
-                || dirty.contains(&0)
-                || self
-                    .window
-                    .as_ref()
-                    .is_some_and(|w| self.native_frames.wants(w.id())))
-                && let Some(window) = &self.window
+            if let Some(window) = &self.window
+                && self.native_frames.wants(
+                    window.id(),
+                    self.shared_scenario.is_some() || dirty.contains(&0),
+                )
             {
                 window.request_redraw();
             }
             for (id, lens) in &self.lens_windows {
-                if self.native_frames.wants(*id)
-                    || self.pending_lens_capture_window == Some(*id)
-                    || dirty.contains(&(lens.ordinal as u64 + 1))
-                {
+                if self.native_frames.wants(
+                    *id,
+                    self.pending_lens_capture_window == Some(*id)
+                        || dirty.contains(&(lens.ordinal as u64 + 1)),
+                ) {
                     lens.window.request_redraw();
                 }
             }

@@ -61,7 +61,24 @@ fn retired_window_stops_driving_the_native_completion_clock() {
     assert!(queue.active());
     queue.cancel(window);
     assert!(!queue.active());
-    assert!(!queue.wants(window));
+    assert!(!queue.wants(window, false));
+}
+
+#[test]
+fn only_the_pending_window_can_advance_a_queued_redraw() {
+    let primary = WindowId::from_raw(1);
+    let lens = WindowId::from_raw(2);
+    for (owner, other) in [(primary, lens), (lens, primary)] {
+        let mut waiting = VecDeque::new();
+        assert!(redraw_due(other, Some(owner), &waiting, true));
+        waiting.push_back(other);
+        assert!(redraw_due(owner, Some(owner), &waiting, false));
+        assert!(!redraw_due(other, Some(owner), &waiting, false));
+        assert!(!redraw_due(other, Some(owner), &waiting, true));
+        assert!(redraw_due(other, None, &waiting, false));
+        waiting.push_back(owner);
+        assert!(!redraw_due(owner, None, &waiting, true));
+    }
 }
 
 #[test]

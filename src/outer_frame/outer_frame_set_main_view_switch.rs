@@ -221,7 +221,9 @@ impl OuterFrame {
         }
         let dom = self.controls.dom.borrow();
         let mut out = Vec::new();
-        for (id, _, node) in body_slots(&dom, self.controls.root()) {
+        // body_slots visits the last sibling first. Surface plans need back-to-front
+        // order: the right-hand drawer paints over the stage when it cannot dock.
+        for (id, _, node) in body_slots(&dom, self.controls.root()).into_iter().rev() {
             if !active.contains(&id) || maximize.is_some_and(|pane| pane.0 != id.0) {
                 continue;
             }
